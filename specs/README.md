@@ -31,6 +31,11 @@ Specify → Clarify → Plan → Tasks → Analyze → Implement → Converge
 - **Implement** — execute the tasks.
 - **Converge** — reconcile the actual codebase against spec/plan/tasks, closing any gap.
 
+Each Spec Kit feature maps to a Git branch `feature/<NNN>-<feature-name>` matching its
+`specs/<NNN>-<feature-name>/` directory. Full branch-naming convention and mandatory agent Git
+write-action safety rules live in `.specify/memory/constitution.md` (Git Branching Convention;
+Principle X) — not duplicated here.
+
 ## Global specs vs. feature specs
 
 Documents directly under `/specs` (this directory) are **global** — they apply to every feature.
