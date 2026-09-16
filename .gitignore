@@ -85,3 +85,10 @@ Desktop.ini
 !.wolf/STATUS.md
 !.wolf/memory.md
 !.wolf/cerebrum.md
+
+# ============================================
+# Local-only development tools
+# Never committed — machine-local visual/dev
+# checks, not part of the shipped app.
+# ============================================
+src/dev/DesignSystemPreview.tsx
