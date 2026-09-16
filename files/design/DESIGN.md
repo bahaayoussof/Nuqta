@@ -1,0 +1,1259 @@
+# Nuqta Design System
+
+> Status: Approved baseline for implementation
+> Product: Nuqta
+> Platform: Android-first
+> Language: Arabic-first / RTL-first / English-ready
+> Theme: Light / Dark / System
+> Role: Visual source of truth for implementation together with the approved Component Showcase and approved product screens.
+
+---
+
+## 1. Design Principles
+
+Nuqta should feel calm, clear, lightweight, and personal.
+
+The app is a personal social-money ledger, not banking software and not accounting software.
+
+Core principles:
+
+- One purpose = one shared component.
+- Reuse before creating.
+- Prefer simple, familiar mobile interactions.
+- Keep financial meaning obvious without making the product feel heavy.
+- Use semantic design tokens instead of arbitrary values.
+- Preserve spatial consistency across all screens.
+- Feedback should be immediate and understandable.
+- Motion should support understanding, not decorate unnecessarily.
+- RTL is a first-class layout direction, not a patch applied later.
+- Accessibility is part of the design system, not a separate finishing step.
+
+---
+
+## 2. Source of Truth
+
+When implementation decisions conflict, use this order:
+
+1. Approved Component Showcase
+2. `files/design/DESIGN.md`
+3. Approved product screens
+4. Feature specs
+
+Do not invent a new visual treatment for a feature when an approved component already serves the same purpose.
+
+---
+
+## 3. Component Governance
+
+### One purpose = one component
+
+Do not create multiple visual implementations for the same semantic job.
+
+Examples:
+
+- One `Button`
+- One `Badge`
+- One input family
+- One `TransactionRow`
+- One `PersonRow`
+- One `AppHeader`
+- One `BottomNavigation`
+- One `Dialog`
+- One `BottomSheet`
+- One `EmptyState`
+
+Screen-specific variants are not allowed unless the semantic purpose is genuinely different.
+
+Shared component changes must propagate everywhere that component is used.
+
+---
+
+## 4. Design Tokens
+
+Implementation must use typed tokens.
+
+Do not use arbitrary values inside screens such as:
+
+- random hex colors
+- random spacing
+- random radii
+- one-off shadows
+- one-off typography sizes
+
+Token groups should cover:
+
+- colors
+- spacing
+- typography
+- radius
+- elevation
+- motion
+- icon sizing
+- component sizing
+
+Exact numeric values should match the approved Component Showcase and visual references.
+
+---
+
+## 5. Color System
+
+Use semantic color roles rather than raw color names in feature code.
+
+Recommended semantic roles:
+
+- `background`
+- `surface`
+- `surfaceSubtle`
+- `textPrimary`
+- `textSecondary`
+- `textMuted`
+- `divider`
+- `primary`
+- `primaryText`
+- `received`
+- `receivedSurface`
+- `paid`
+- `paidSurface`
+- `neutral`
+- `neutralSurface`
+- `destructive`
+- `destructiveSurface`
+- `focus`
+- `error`
+- `success`
+
+### Financial semantics
+
+Received / positive:
+- green semantic family
+
+Paid / negative:
+- red semantic family
+
+Settled / zero:
+- neutral gray semantic family
+
+Do not rely on color alone. Text labels must communicate meaning too.
+
+---
+
+## 6. Surface System
+
+Default surfaces:
+
+- neutral surface
+- no visible border
+- shared radius
+- subtle elevation when needed
+
+### Elevation guidance
+
+Use subtle `elevation-1` for standalone hero surfaces such as:
+
+- balance summary
+- MoneyInput
+- chart container
+- major summary card
+
+Dense repeated content should NOT become separate floating cards.
+
+For repeated rows:
+
+- grouped surface
+- subtle dividers
+- no card-per-row treatment
+
+Borders are reserved for semantic state:
+
+- focus
+- error
+- selected
+
+Do not place permanent borders around every card or input.
+
+---
+
+## 7. Radius System
+
+Use shared radius tokens.
+
+Important locked rule:
+
+- `badge-radius = 4px`
+
+Badges must not become pill-shaped.
+
+This applies to:
+
+- استلمت
+- دفعت
+- عنده
+- عليك
+- ليك فلوس
+- خالص
+- status badges
+- filter badges
+- informational badges
+
+Chips and segmented controls may use different radii because they are different components.
+
+---
+
+## 8. Typography
+
+Use a consistent type hierarchy.
+
+Recommended semantic levels:
+
+- screen title
+- section title
+- body
+- body strong
+- secondary
+- caption
+- amount large
+- amount medium
+- button label
+
+Rules:
+
+- Arabic text must remain highly readable.
+- Financial amounts may be visually stronger than surrounding text.
+- Avoid oversized headings in auth/settings screens.
+- Avoid using multiple font sizes for the same semantic role.
+- Currency should be visually secondary to the numeric amount when shown together.
+
+---
+
+## 9. Iconography
+
+Use one icon family only.
+
+Approved implementation direction:
+
+- Lucide React Native
+
+Rules:
+
+- do not mix icon families
+- do not create custom SVG assets for common UI icons
+- keep stroke weight visually consistent
+- mirror directional icons appropriately in RTL
+- non-directional icons should not be mirrored
+
+---
+
+## 10. Input System
+
+All form controls belong to one shared input family.
+
+This family includes:
+
+- `TextInput`
+- `PhoneInput`
+- `NotesInput`
+- `SearchInput`
+- `MoneyInput`
+- `FormSelector`
+- date selector
+- person selector
+- occasion selector
+
+### Default style
+
+- no permanent visible border
+- neutral surface
+- subtle elevation
+- shared radius
+- shared internal padding
+- shared label style
+- shared helper/error style
+
+### Focus state
+
+May use:
+
+- subtle focus ring
+- semantic focus border
+
+### Error state
+
+May use:
+
+- error ring/border
+- concise localized helper text
+
+### NotesInput
+
+`NotesInput` is a multiline variant of the same input family, not a separate visual system.
+
+### FormSelector
+
+Selectors must visually belong to the same family as text fields.
+
+Do not create outlined selector cards.
+
+---
+
+## 11. Button System
+
+Use one shared `Button` component.
+
+Supported semantic variants should include at least:
+
+- primary
+- secondary
+- neutral
+- destructive-outline
+
+Rules:
+
+- primary action should be visually obvious
+- avoid multiple primary actions competing on one screen
+- destructive actions must use the shared destructive treatment
+- delete actions must not appear as casual plain text links
+- do not create screen-specific button styles
+
+### Delete action
+
+Use:
+
+- shared `Button`
+- destructive-outline variant
+
+Do not use:
+
+- filled primary style
+- plain text link as the main destructive action
+
+---
+
+## 12. Badge
+
+One shared `Badge` component.
+
+Required semantic variants:
+
+- received / positive
+- paid / negative
+- neutral / settled
+- informational where approved
+
+Locked rule:
+
+- radius = 4px
+
+Do not repeat a numeric amount inside a badge when the amount is already shown nearby.
+
+---
+
+## 13. SegmentedControl
+
+Use for mutually exclusive short choices.
+
+Primary known use:
+
+- استلمت
+- دفعت
+
+Rules:
+
+- one component
+- selected state must be obvious
+- must work correctly in RTL
+- avoid recreating segmented controls per screen
+
+---
+
+## 14. MoneyInput
+
+One canonical `MoneyInput` component.
+
+Layout:
+
+- small top label: `المبلغ`
+- large centered amount
+- smaller currency beside amount
+- subtle decorative circle partially entering from a corner
+- small semantic helper/status under the amount
+
+Semantic states:
+
+### Received
+Helper example:
+- `هيتسجل المبلغ كاستلام`
+
+Use green semantic accent.
+
+### Paid
+Helper example:
+- `هيتسجل المبلغ كدفع`
+
+Use red semantic accent.
+
+Rules:
+
+- same layout in received and paid states
+- same dimensions
+- same padding
+- same type scale
+- same currency placement
+- same decorative-shape position
+- only semantic color/helper changes
+- no permanent colored border
+- focus may add a subtle ring
+- must still look editable
+- Arabic currency label: `ج.م`
+
+Do not use `EGP` in the Arabic UI.
+
+---
+
+## 15. TransactionRow
+
+There is ONE canonical `TransactionRow`.
+
+It must be reused in:
+
+- Home recent transactions
+- Person Details history
+- Transactions List
+- future transaction histories
+
+It must not have screen-specific visual variants.
+
+Supported semantic states:
+
+- received
+- paid
+
+Typical content:
+
+- person name
+- amount
+- badge
+- metadata line
+
+Example metadata:
+
+- occasion
+- relative date or formatted date
+
+Example:
+
+- محمد طارق
+- 1,000 ج.م
+- استلمت
+- فرح إسلام • منذ يومين
+
+The row layout must remain consistent everywhere.
+
+---
+
+## 16. PersonRow
+
+`PersonRow` is a distinct semantic component from `TransactionRow`, but both belong to the same visual row family.
+
+Content:
+
+- person name
+- balance amount
+- balance badge
+
+Do not add by default:
+
+- avatars
+- initials
+- occasion
+- last transaction date
+- transaction count
+- secondary analytics
+
+Balance badge semantics:
+
+- `عنده` / positive family when appropriate
+- `عليك` / negative family when appropriate
+- `خالص` neutral when zero
+
+Financial wording must stay consistent with approved domain semantics.
+
+---
+
+## 17. Balance Summary
+
+Canonical Person Details balance summary:
+
+- top-right label: `صافي الحساب`
+- large centered amount
+- smaller currency
+- centered semantic badge below amount
+
+Do not repeat the amount inside the badge.
+
+Status labels:
+
+- `ليك فلوس`
+- `عليك فلوس`
+- `خالص`
+
+Do not use:
+- `متعادل`
+
+Do not show the old lower breakdown blocks such as:
+
+- استلمت منه
+- دفعت له
+
+Surface:
+
+- no visible border
+- elevation-1
+- shared radius
+- calm spacing
+
+---
+
+## 18. AppHeader
+
+One shared `AppHeader`.
+
+Use consistent:
+
+- title alignment
+- back action
+- close action
+- spacing
+- safe-area handling
+
+Arabic screens must preserve RTL behavior correctly.
+
+Do not create screen-specific top bars unless the interaction purpose is genuinely different.
+
+---
+
+## 19. BottomNavigation
+
+One canonical `BottomNavigation`.
+
+Order:
+
+1. الرئيسية
+2. الأشخاص
+3. المعاملات
+4. المناسبات
+5. الإعدادات
+
+Show it ONLY on root/tab screens:
+
+- Home
+- Persons List
+- Transactions List
+- Occasions List
+- Settings
+
+Do NOT show it on:
+
+- Person Details
+- Transaction Details
+- Add Transaction
+- Edit Transaction
+- Add/Edit Person
+- Add/Edit Occasion
+- Account/Profile
+- Welcome
+- Sign In
+- Create Account
+- Forgot Password
+- filter bottom sheet
+- dialogs
+
+The same exact component must be used everywhere.
+
+---
+
+## 20. SearchInput
+
+Use one shared `SearchInput`.
+
+Rules:
+
+- same input family
+- no permanent border
+- neutral surface
+- shared icon treatment
+- localized placeholder
+- clear/reset behavior where useful
+
+Do not create separate search styles for Persons, Transactions, or Occasions.
+
+---
+
+## 21. EmptyState
+
+Use one shared `EmptyState`.
+
+Only content changes.
+
+Examples:
+
+- no persons
+- no transactions
+- no occasions
+- no search results
+
+Structure should remain consistent.
+
+Avoid decorative overload.
+
+---
+
+## 22. BottomSheet
+
+One shared `BottomSheet`.
+
+Primary known use:
+
+- transaction filters
+
+Rules:
+
+- appropriate Android mobile behavior
+- clear title/hierarchy
+- shared selectors/buttons
+- no BottomNavigation inside
+- natural dismissal behavior
+- accessible focus and gestures
+
+---
+
+## 23. Dialog
+
+One shared `Dialog`.
+
+Known use:
+
+- delete confirmation
+
+For destructive dialogs:
+
+- clearly explain consequence
+- cancel action
+- destructive action
+- destructive action uses approved destructive style
+
+Do not create a new modal visual pattern per feature.
+
+---
+
+## 24. Toast / Feedback
+
+Use one shared feedback pattern.
+
+Examples:
+
+- تم حفظ المعاملة
+- تم حفظ الشخص
+- تم حفظ المناسبة
+
+Rules:
+
+- short
+- clear
+- localized
+- non-blocking when appropriate
+- same visual structure across features
+
+---
+
+## 25. Home Composition
+
+Approved Home direction:
+
+- app header with title `دفتر النقوط`
+- greeting such as `أهلاً بيك، أحمد`
+- summary card
+- received / paid / current difference
+- primary CTA: `سجّل معاملة`
+- secondary CTA: `أضف شخص`
+- simple 4-month received/paid chart
+- recent transactions using canonical `TransactionRow`
+- canonical BottomNavigation
+
+Home is an approved baseline screen.
+
+Do not redesign it during feature implementation unless a system-wide component change requires propagation.
+
+---
+
+## 26. Add Transaction Composition
+
+Approved direction:
+
+- title: `تسجيل معاملة` or approved final copy
+- segmented control: `استلمت / دفعت`
+- canonical `MoneyInput`
+- grouped selectors:
+  - person
+  - occasion
+  - date
+- optional note
+- primary save action
+- top close action
+- no duplicate bottom cancel button
+
+No BottomNavigation.
+
+This screen is an approved baseline screen.
+
+---
+
+## 27. Persons List
+
+Structure:
+
+- AppHeader
+- SearchInput
+- add-person action
+- grouped PersonRows
+- canonical BottomNavigation
+
+Keep it simple.
+
+Do not add:
+- profile avatars
+- transaction counts
+- extra analytics
+- secondary metadata unless later approved
+
+---
+
+## 28. Person Details
+
+Structure:
+
+- AppHeader
+- canonical balance summary
+- CTA to record transaction
+- transaction history using canonical `TransactionRow`
+
+No BottomNavigation.
+
+---
+
+## 29. Transactions List
+
+Structure:
+
+- AppHeader
+- SearchInput
+- filter action
+- grouped canonical TransactionRows
+- canonical BottomNavigation
+
+Do not add:
+
+- hero marketing card
+- duplicate financial summary
+- alternate transaction-row style
+
+---
+
+## 30. Transaction Filter Bottom Sheet
+
+Use:
+
+- BottomSheet
+- FormSelector
+- SegmentedControl
+- Button
+
+No BottomNavigation.
+
+Do not create a separate form system for filters.
+
+---
+
+## 31. Transaction Details
+
+Use approved detail layout.
+
+Actions:
+
+- primary: `تعديل المعاملة`
+- destructive-outline: `حذف المعاملة`
+
+No BottomNavigation.
+
+---
+
+## 32. Add/Edit Person
+
+Use:
+
+- AppHeader
+- shared input family
+- shared Button
+
+No BottomNavigation.
+
+Keep the form minimal.
+
+---
+
+## 33. Occasions List
+
+Root screen.
+
+Use:
+
+- AppHeader
+- search/filter if approved
+- occasion rows/cards from shared system
+- canonical BottomNavigation
+
+---
+
+## 34. Add/Edit Occasion
+
+Use:
+
+- AppHeader
+- shared input family
+- shared selectors
+- shared Button
+
+No BottomNavigation.
+
+---
+
+## 35. Settings
+
+Settings should feel calm and scan-friendly.
+
+Use grouped sections with shared rows.
+
+Recommended sections:
+
+### الحساب
+- الحساب والملف الشخصي
+
+### التفضيلات
+- المظهر
+- اللغة
+
+### البيانات
+- النسخ الاحتياطي
+- استعادة البيانات
+- تصدير البيانات
+
+### الخصوصية
+- سياسة الخصوصية
+- حذف الحساب
+
+### عن التطبيق
+- عن دفتر النقوط
+- الإصدار
+- الدعم
+
+Rules:
+
+- one grouped surface per section where needed
+- subtle dividers
+- no card-per-row
+- no excessive helper copy
+- canonical BottomNavigation
+
+---
+
+## 36. Account / Profile
+
+Keep identity information in the upper content area.
+
+Show:
+
+- display name
+- email
+- sign-in method if useful
+
+Current MVP behavior:
+
+- identity fields are view-only
+- display-name editing is deferred to Settings
+
+Bottom action area:
+
+- sign out
+- delete account
+
+Rules:
+
+- actions stay at the bottom
+- sign out uses neutral/secondary treatment
+- delete account uses destructive treatment
+- no BottomNavigation
+
+---
+
+## 37. Welcome / Authentication Entry
+
+Keep branding/content in the upper area:
+
+- app identity
+- app name
+- short explanation
+
+Bottom action area:
+
+- continue with Google
+- sign in with email
+- create account link/action
+
+Rules:
+
+- Google may be primary convenience action
+- email is fully supported, not secondary in product capability
+- actions grouped at the bottom
+- no feature cards
+- no marketing panels
+- no multi-step onboarding
+- no BottomNavigation
+
+---
+
+## 38. Sign In
+
+Use:
+
+- title
+- email input
+- password input
+- forgot-password action
+- primary sign-in button
+- Google sign-in alternative
+- create-account link
+
+Use the shared input and button system.
+
+No separate auth-card visual language.
+
+---
+
+## 39. Create Account
+
+Use:
+
+- display name
+- email
+- password
+- confirm password
+- primary create-account button
+- Google sign-in alternative
+- sign-in link
+
+After successful email/password signup:
+
+- show a calm inline `check your email` state
+- support resend verification action
+- do not invent a large separate success screen unless later approved
+
+---
+
+## 40. Forgot Password
+
+Use:
+
+- title
+- short explanation
+- email input
+- primary send action
+
+After successful request:
+
+- show concise inline success feedback
+- do not create a large standalone success card
+
+---
+
+## 41. Reset Password
+
+Use:
+
+- new password
+- confirm password
+- primary update action
+
+Deep-link return should land in a clear single-purpose reset flow.
+
+Use the shared input/button system.
+
+---
+
+## 42. Authentication Callback State
+
+Callback handling is primarily a routing/state concern.
+
+Do not create a visually unique callback page unless necessary.
+
+Use:
+
+- loading state
+- concise error feedback if needed
+
+Then route to:
+
+- authenticated app after verification
+- reset-password flow for recovery
+
+---
+
+## 43. Shared States
+
+Canonical reusable states:
+
+### Empty
+- one shared EmptyState component
+
+### Search no results
+- shared pattern
+- concise message
+- optional clear/reset action
+
+### Loading
+Prefer:
+- skeletons
+- inline activity
+
+Avoid full-screen spinner for ordinary small operations.
+
+### Save error
+- preserve entered data
+- clear localized error
+- retry when appropriate
+
+### Delete confirmation
+- shared Dialog
+- cancel
+- destructive confirm
+
+### Success
+- shared Toast / feedback pattern
+
+---
+
+## 44. Dark Mode
+
+Dark mode changes semantic tokens only.
+
+Do not redesign layouts.
+
+Reference samples should include at least:
+
+- Home
+- Add Transaction
+- Settings
+
+Preserve:
+
+- readable hierarchy
+- received green
+- paid red
+- neutral surfaces
+- accessible contrast
+- subtle elevation
+
+Do not surround every dark card with a bright border.
+
+---
+
+## 45. RTL Rules
+
+RTL is mandatory.
+
+Requirements:
+
+- screen layout follows locale direction
+- text alignment follows semantic context
+- back/navigation icons mirror correctly
+- chevrons mirror when directional
+- non-directional icons do not mirror
+- segmented controls preserve correct logical meaning
+- financial sign/meaning must not depend on left/right position alone
+
+Test Arabic screens first.
+
+---
+
+## 46. Localization
+
+User-facing strings must not be hardcoded inside screens.
+
+Use translation keys.
+
+Arabic copy should be:
+
+- natural
+- concise
+- friendly
+- not overly formal
+- not accounting-heavy
+
+Examples:
+
+Prefer:
+- `ليك فلوس`
+- `عليك فلوس`
+- `خالص`
+
+Avoid unnecessarily formal accounting terminology.
+
+---
+
+## 47. Currency Presentation
+
+Arabic UI currency:
+
+- `ج.م`
+
+Amount presentation should visually prioritize the number.
+
+Currency should be smaller and secondary.
+
+Formatting must be locale-aware.
+
+Do not hardcode raw formatting logic inside screens.
+
+---
+
+## 48. Motion
+
+Motion should reinforce spatial understanding.
+
+Principles:
+
+- immediate feedback
+- short, purposeful transitions
+- interruptible interactions where appropriate
+- spring motion only where it improves natural feel
+- avoid decorative animation overload
+
+Support reduced-motion preferences where available.
+
+---
+
+## 49. Haptics
+
+Use sparingly.
+
+Good candidates:
+
+- successful save
+- destructive confirmation
+- segmented-control selection
+- important completed action
+
+Do not use haptics on every tap.
+
+---
+
+## 50. Accessibility
+
+Requirements:
+
+- accessible labels for interactive controls
+- adequate touch target sizes
+- readable contrast
+- correct focus order
+- keyboard-safe forms
+- clear validation feedback
+- status meaning must not depend on color only
+- support dynamic text reasonably where practical
+- preserve usability in RTL and LTR
+
+---
+
+## 51. Mobile Frame Rules
+
+Approved screens are mobile Android frames.
+
+Do not design or implement:
+
+- desktop layouts
+- tablet presentation canvases
+- web-style sidebars
+
+Content should scroll naturally inside the mobile viewport.
+
+---
+
+## 52. Implementation Mapping
+
+Expected shared React Native component mapping:
+
+```text
+src/design-system/
+├── tokens/
+├── theme/
+└── components/
+    ├── Button/
+    ├── Badge/
+    ├── TextInput/
+    ├── SearchInput/
+    ├── MoneyInput/
+    ├── FormSelector/
+    ├── SegmentedControl/
+    ├── TransactionRow/
+    ├── PersonRow/
+    ├── AppHeader/
+    ├── BottomNavigation/
+    ├── BottomSheet/
+    ├── Dialog/
+    ├── EmptyState/
+    └── Toast/
+```
+
+Feature screens must compose these components rather than recreate their styles locally.
+
+---
+
+## 53. Anti-Patterns
+
+Do not:
+
+- create duplicate component styles
+- invent new input families
+- add visible borders to every surface
+- make all badges pills
+- use different transaction-row layouts per screen
+- use different icon families
+- hardcode Arabic copy in screens
+- use arbitrary spacing/radius/color values
+- show BottomNavigation on detail/form/auth screens
+- use avatars/initials everywhere without product value
+- turn Settings into a dense enterprise control panel
+- turn Auth into a separate visual product
+- overuse floating cards
+- repeat the same amount multiple times in the same summary
+- introduce screen-specific one-off primitives when a shared component exists
+
+---
+
+## 54. Final Design Review Checklist
+
+Before a screen is considered complete, verify:
+
+- shared components reused
+- no duplicate visual pattern introduced
+- design tokens used
+- no arbitrary values
+- input family consistent
+- badge radius is 4px
+- row patterns consistent
+- BottomNavigation used only where allowed
+- Arabic copy localized
+- RTL behavior correct
+- dark mode token-safe
+- accessible labels/focus/touch targets considered
+- loading/error/empty states accounted for
+- destructive actions use shared destructive treatment
+
+If a screen feels like it belongs to a different app, simplify it until it matches the approved Nuqta visual system.

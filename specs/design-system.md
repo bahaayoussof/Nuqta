@@ -1,0 +1,69 @@
+# Design System — Implementation Bridge
+
+This document is a bridge between **approved visual design** and **implementation**. It does
+**not** duplicate the full visual design specification.
+
+## Sources of truth
+
+- `files/design/DESIGN.md` — the visual source of truth (colors, spacing, typography, etc.).
+- The approved **Component Showcase** — also a visual source of truth for how components should
+  look/behave.
+- **This file** — defines implementation *mapping* only: how approved design becomes typed
+  tokens and shared components in code. It does not invent values.
+
+If `files/design/DESIGN.md` is still a placeholder (see that file), no token values or visual
+specifics are assumed here — they are filled in once the approved spec is copied in.
+
+## Ratified implementation rules (Constitution Principle V + related decisions)
+
+- One purpose = one shared component. Do not create a second component for a pattern that already
+  has one.
+- No duplicate visual/component patterns — similar appearance does not justify a duplicated
+  implementation (see below).
+- One icon family (Lucide React Native) — no mixing icon sets.
+- Badge radius = 4px.
+- Default surfaces have no visible border.
+- Subtle elevation for standalone surfaces (not borders).
+- Borders/rings are reserved for semantic states (error, focus, selected), not decoration.
+- One shared input family — text inputs share a common base rather than each screen rolling its
+  own.
+- `BottomNavigation` appears only on root/tab screens, never on nested/detail screens.
+- Design values come from typed tokens (`design-system/tokens`), never arbitrary inline values
+  (no magic hex colors, no ad hoc spacing numbers in component code).
+
+## "Similar appearance ≠ duplicated implementation"
+
+If two places in the app look alike, that is a signal to **reuse** the existing shared component
+(possibly with a prop/variant), not to build a visually-similar one-off. New components are only
+justified when the *purpose* differs, not when only the *content* differs.
+
+## Expected reusable components
+
+These are expected to exist once implementation begins (created per-feature, not now):
+
+- `Button`
+- `Badge`
+- `TextInput`
+- `PhoneInput` (if needed)
+- `NotesInput`
+- `SearchInput`
+- `MoneyInput`
+- `FormSelector`
+- `SegmentedControl`
+- `TransactionRow`
+- `PersonRow`
+- `AppHeader`
+- `BottomNavigation`
+- `BottomSheet`
+- `Dialog`
+- `EmptyState`
+- `Toast` / feedback component
+
+This list is a planning reference, not a build order — actual creation happens as features need
+them, following the "one purpose = one shared component" rule.
+
+## What this document does not do
+
+- It does not set concrete token values (colors, spacing scale, type scale) — those come from
+  `files/design/DESIGN.md`.
+- It does not create any component code — that happens during feature implementation.

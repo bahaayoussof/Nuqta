@@ -1,0 +1,87 @@
+# ============================================
+# Dependencies
+# ============================================
+node_modules/
+
+# ============================================
+# Expo / React Native build artifacts
+# ============================================
+.expo/
+dist/
+web-build/
+coverage/
+expo-env.d.ts
+
+# ============================================
+# Environment variables / secrets
+# ============================================
+.env
+.env.*
+!.env.example
+
+# ============================================
+# Signing keys / certificates / credentials
+# ============================================
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+credentials.json
+
+# Android machine-local config
+android/local.properties
+
+# ============================================
+# Package manager / local auth
+# ============================================
+.npmrc
+.yarnrc
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+pnpm-debug.*
+
+# ============================================
+# Logs / temporary files
+# ============================================
+*.log
+*.tmp
+*.temp
+*.orig.*
+
+# ============================================
+# OS files
+# ============================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ============================================
+# IDE / editor local state
+# ============================================
+.vscode/
+.idea/
+
+# ============================================
+# AI / Agent local configuration
+# May contain API keys, MCP config, sessions,
+# permissions, machine paths, or local state.
+# ============================================
+.claude/
+.codex/
+.cursor/
+.opencode/
+
+# ============================================
+# OpenWolf
+# Ignore local/runtime state but preserve
+# selected project knowledge files.
+# ============================================
+.wolf/*
+
+!.wolf/STATUS.md
+!.wolf/memory.md
+!.wolf/cerebrum.md
