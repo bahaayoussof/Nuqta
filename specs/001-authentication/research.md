@@ -222,11 +222,28 @@ wrong. Re-checked against the current official Supabase Auth docs
 - **Rationale**: Matches Constitution Principle VI and `specs/localization.md` directly.
 - **Alternatives considered**: none — direct application of an already-decided pattern.
 
+## Deep-link scheme and redirect URLs (T024, resolved during Phase 3 implementation)
+
+- **Decision**: Custom URL scheme `nuqta` (declared as `expo.scheme` in `app.json`), not
+  App Links/Universal Links — simplest option for MVP, no domain/`assetlinks.json` hosting
+  required, and Expo's config plugin generates the Android `VIEW`/`BROWSABLE` intent-filter for a
+  custom scheme automatically at build time (`expo prebuild`/EAS Build) — no manual
+  `android.intentFilters` entry is needed in `app.json` for this choice.
+- **Redirect routes**: both Supabase email flows land on the single generic callback route
+  (`src/app/(auth)/callback.tsx`, built in Phase 5/US2 — T041), reached via:
+  - Signup confirmation: `nuqta://callback` (configure as the `emailRedirectTo` passed to
+    `supabase.auth.signUp`, T037)
+  - Password recovery: `nuqta://callback` (configure as the `redirectTo` passed to
+    `supabase.auth.resetPasswordForEmail`, T054) — `callback.tsx` distinguishes the two by the
+    session/link type Supabase attaches, per `plan.md`'s route structure decision.
+- **Manual step — external to this repo**: both `nuqta://callback` URLs above must be added to the
+  Supabase project's Auth → URL Configuration → Redirect URLs allow-list before T042/T060 can be
+  verified against a real project. This is a dashboard action outside the codebase — tracked as an
+  external blocker in `.wolf/STATUS.md`, not something a migration or app-config file can do.
+
 ## Unresolved / to verify during implementation (not blocking planning)
 
 - Exact obfuscated-response payload shape for a colliding sign-up email, and the precise moment
   Supabase applies automatic linking for the OAuth-then-password direction, under this project's
   specific configuration (see Cross-method identity collision above) — verify against the actual
   Supabase project at implementation time.
-- Exact Android deep-link scheme/intent-filter for the password-reset and email-confirmation
-  return flows — implementation detail, not a planning blocker.

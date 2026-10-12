@@ -3,6 +3,7 @@
     "name": "nuqta",
     "slug": "nuqta",
     "version": "0.1.0",
+    "scheme": "nuqta",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "platforms": [

@@ -1,9 +1,7 @@
-import { Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
 
+// Entry point defers to the `(auth)` group's guard (T022), which redirects into `(app)` itself
+// when a valid session already exists — this route never renders UI of its own.
 export default function Index() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>nuqta</Text>
-    </View>
-  );
+  return <Redirect href="/(auth)/welcome" />;
 }

@@ -92,3 +92,10 @@ Desktop.ini
 # checks, not part of the shipped app.
 # ============================================
 src/dev/DesignSystemPreview.tsx
+
+# ============================================
+# Local-only AI handoff workspace
+# Machine-local context/reports/watcher state
+# between agent sessions — never committed.
+# ============================================
+.local/
