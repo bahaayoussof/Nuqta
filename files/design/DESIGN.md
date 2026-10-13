@@ -1030,6 +1030,14 @@ Avoid full-screen spinner for ordinary small operations.
 - clear localized error
 - retry when appropriate
 
+### Session check
+One shared view for the app-open session check, used by every route group:
+- in flight: centered activity indicator (the auth-loading state)
+- could not complete: one short localized message (body text, centered) and one shared `Button`
+  to retry
+
+Existing tokens and components only — no new visual pattern, no illustration, no automatic retry.
+
 ### Delete confirmation
 - shared Dialog
 - cancel

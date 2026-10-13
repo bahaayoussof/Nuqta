@@ -95,7 +95,19 @@ concern.
   Supabase (surfacing an "invalid/expired" result if the backend rejects it) — this is the
   app-open validity check from FR-008. Method-agnostic — works the same whether the session came
   from Google or email/password.
-- **Output**: `{ session, profile } | null` (null = signed out or invalid session).
+- **Output (success)**: `{ session, profile } | null`. `null` means signed out, or a session the
+  backend has **confirmed** invalid — never "the check could not be completed".
+- **Output (failure)**: a typed `network` or `server_error` error (per the shared error contract
+  below) when the check cannot be completed — backend unreachable, or backend failing. The
+  locally-persisted session MUST be left untouched in that case (FR-007), so the caller can retry.
+- **What counts as confirmed invalid** (clarified 2026-10-13): only the auth server rejecting the
+  session itself — no session to load, or its refresh refused. An HTTP 401 on the profile request
+  is **not** sufficient on its own: the access token may only need refreshing. On such a 401 the
+  method refreshes the session once and repeats the request; it returns `null` (and clears the
+  local session) only if the auth server refuses that refresh. If the refresh cannot be completed
+  it fails with `network`/`server_error`; if a freshly refreshed token is still answered 401, the
+  session is not what is wrong and it fails with `server_error`.
+- `invalid_session` is therefore never surfaced by this method — that outcome is the `null` result.
 
 ## `signOut()`
 

@@ -90,3 +90,17 @@
 | 13:40 | Resume audit (read-only): git, SDD docs, source, typecheck/lint/jest/expo-doctor | repo-wide | Phase 3 uncommitted; 0 tests run; expo-doctor 20/21 | ~60k |
 | 14:05 | Phase 3 stabilization: reverted accidental typo Gvernance→Governance; confirmed user renamed .env key to EXPO_PUBLIC_SUPABASE_ANON_KEY (publishable key, client-safe); expo-sqlite + url-polyfill confirmed unused | .specify/memory/constitution.md | tsc 0, eslint 0, jest 4 skipped; awaiting approval for dep removal + commit | ~15k |
 | 14:40 | Removed unused expo-sqlite (npm uninstall + app.json plugin); rewrote STATUS.md with verified facts; Metro start + Android bundle OK (1383 modules) | package.json, package-lock.json, app.json, .wolf/STATUS.md | tsc 0, eslint 0, jest 0 executed/4 skipped, expo-doctor 20/21; not committed | ~25k |
+
+## Session: 2026-10-12 13:43
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 2026-10-12 | Phase 3 runtime verification (read-only): tsc/eslint pass, jest 0 executed/4 skipped, expo-doctor 20/21, android bundle OK, emulator failed to start (ANDROID_SDK_HOME hides AVD; API 35 system image missing) | repo-wide | T015/T019/T024 over-claimed; useAuth hang confirmed | ~90k |
+| 2026-10-13 | Fixed T019/T020: signOut scope local; getSession throws typed network/server_error, null only for signed-out/invalid; useAuth moved to shared TanStack Query entry; guard gained error destination + retry UI; QueryClientProvider in root layout; 21 mocked tests | src/services/auth/authRepository.ts, src/features/auth/{useAuth,routeGuard}.ts, src/app/{_layout,(auth)/_layout,(app)/_layout}.tsx, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/authSession.test.ts | jest 21 passed/4 skipped/0 failed, tsc 0, eslint 0, bundle OK; not committed; no device run | ~70k |
+
+## Session: 2026-10-13 12:18
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 2026-10-13 | Read-only SDD alignment review of uncommitted T019/T020 fixes | specs/001-authentication/*, src/services/auth, src/features/auth | report only; gaps G1-G9 | ~80k |
+| 2026-10-13 | Applied approved decisions: contract/spec/research/plan/DESIGN/tasks clarified; 401 -> refresh once before invalidating; auth 5xx = server_error; shared SessionCheckView; neutral session.checkFailed copy; 10 new mocked tests | specs/001-authentication/{spec,plan,research,tasks}.md, contracts/auth-service.md, files/design/DESIGN.md, src/services/auth/authRepository.ts, src/features/auth/SessionCheckView.tsx, src/app/{(auth),(app)}/_layout.tsx, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/authSession.test.ts | jest 31 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; not committed; no device run | ~90k |

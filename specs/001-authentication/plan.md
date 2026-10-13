@@ -162,13 +162,16 @@ src/
 │       ├── usePasswordReset.ts    # forgot-password request + completion use case
 │       ├── useDeleteAccount.ts    # account-deletion use case (confirmation → delete → sign out)
 │       ├── schemas.ts             # Zod schemas: sign-in, sign-up, forgot-password, reset-password
-│       └── routeGuard.ts          # signed-out guard / signed-in redirect logic used by (auth) and (app) route groups
+│       ├── routeGuard.ts          # signed-out guard / signed-in redirect logic used by (auth) and (app) route groups
+│       └── SessionCheckView.tsx   # the one auth-loading / session-check error+retry view both route-group layouts render
 ├── services/
 │   └── auth/
 │       └── authRepository.ts      # only module calling supabase.auth.* and the profiles table
 ├── design-system/                 # existing shared Button/TextInput/Dialog reused, not modified by this feature
 ├── i18n/
-│   └── (auth-related keys added to existing resources: welcome, sign-in, sign-up, forgot-password, reset-password, account)
+│   └── (auth-related keys added to existing resources: welcome, sign-in, sign-up, forgot-password, reset-password, account,
+│        session — `session.checkFailed` (message when the app-open session check cannot be completed) and
+│        `session.retry` (its manual retry action), in the `auth` namespace, ar + en)
 └── types/
     └── auth.ts                    # Profile/Session domain types
 ```

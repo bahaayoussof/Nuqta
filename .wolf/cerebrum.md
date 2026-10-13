@@ -36,3 +36,24 @@
 - Key Learning: Expo SDK 57 ships built-in `URL`/`URLSearchParams` on native (`expo/src/winter`), replacing React Native's shims.
 - Key Learning: `expo start --port <n>` plus a request for `node_modules/expo-router/entry.bundle?platform=android` verifies Metro bundling without a device and without running app code. The bundle inlines `EXPO_PUBLIC_*` values, so never keep or print it.
 - User Preference: user stages files themselves and approves each step separately (dependency removal, STATUS update, commit). Report evidence first, then wait.
+
+## Session notes 2026-10-13
+
+- Key Learning: `supabase.auth.signOut()` defaults to `scope: 'global'` (all devices). This app must always pass `{ scope: 'local' }` (FR-009).
+- Key Learning: postgrest-js reports a request that never reached the backend as `status: 0` with an `error` object; it does not throw. `supabase.auth.getSession()` returns an `AuthRetryableFetchError` (check with `isAuthRetryableFetchError`) when an expired session cannot be refreshed offline.
+- Key Learning: `jest-expo` maps the tsconfig `@/*` alias to `<rootDir>/src` automatically; tests can import `@/…` and `jest.mock('@/…')` with no `moduleNameMapper`.
+- Key Learning: hook logic can be tested without a renderer by exporting the `queryOptions` and a pure selector, then driving `QueryObserver` from `@tanstack/react-query`. Create each observer and subscribe before creating the next (an observer created before the fetch starts keeps a stale result until the next update), and use `gcTime: Infinity` or Jest will not exit.
+- Decision: auth session state lives in one TanStack Query entry (`['auth','session']`), not per-hook `useState` and not Zustand — it is remote state (Constitution VIII). `QueryClientProvider` is mounted in `src/app/_layout.tsx`.
+- Decision: `getSession()` returns `null` only for signed-out/invalid; `network`/`server_error` throw `AuthRepositoryError` and the guard shows a retry state instead of redirecting to Welcome.
+- Do-Not-Repeat: [2026-10-13] `.wolf/STATUS.md` said Phase 3 was uncommitted after it had been committed (`9831f10`). Check `git log` before trusting STATUS on commit state.
+- Do-Not-Repeat: [2026-10-13] A Jest run that exits 0 with every test skipped is not a pass; report executed/passed/failed/skipped separately.
+
+## Session notes 2026-10-13 (SDD alignment)
+
+- Decision (user-approved): a profile-request HTTP 401 alone never invalidates a stored session. `getSession()` refreshes once (`supabase.auth.refreshSession()`) and repeats the request; only the auth server rejecting the refresh returns `null` + local sign-out. Written into `contracts/auth-service.md`.
+- Decision (user-approved): session-check failure shows a minimal localized error + manual retry; `retry: false` stays; no component-testing library for now.
+- Key Learning: auth-js wraps 502/503/504 as `AuthRetryableFetchError` with the real status, and uses status 0 only for "no response". Classify status 0 as `network`, any 5xx as `server_error`.
+- Key Learning: TanStack Query structurally shares replaced query data, so a refetched object is `toEqual`, not `toBe`, the mocked value.
+- Key Learning: `tests/` is outside `tsconfig.json`; a scratch tsconfig extending it (absolute `include`, `types: ["jest"]`) typechecks tests without touching the repo.
+- Key Learning: multi-line Bash heredocs containing apostrophes fail in this Git Bash tool ("unexpected EOF"); write the script with the Write tool into the scratchpad and run it.
+- User Preference: review first (read-only), then a separate change pass after the user approves each decision; SDD docs are edited only for approved decisions.

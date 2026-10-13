@@ -1,44 +1,54 @@
-import { useCallback, useEffect, useState } from 'react';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import * as authRepository from '@/services/auth/authRepository';
-import type { Profile } from '@/types/auth';
 
-interface AuthState {
-  session: NonNullable<Awaited<ReturnType<typeof authRepository.getSession>>>['session'] | null;
-  profile: Profile | null;
-  loading: boolean;
+/**
+ * The session check is remote state, so TanStack Query owns it (Constitution Principle VIII):
+ * every `useAuth()` caller reads the same cache entry, which keeps both route-group guards and
+ * any screen in agreement. `staleTime: Infinity` keeps it to one check per app open (FR-008)
+ * unless `refresh()` is called; `retry: false` surfaces a failure immediately instead of
+ * holding the loading state through backoff — retrying is the user's explicit action.
+ */
+export const authSessionQueryOptions = queryOptions({
+  queryKey: ['auth', 'session'] as const,
+  queryFn: () => authRepository.getSession(),
+  staleTime: Infinity,
+  retry: false,
+});
+
+interface AuthSessionQueryState {
+  data: authRepository.SessionResult | null | undefined;
+  error: Error | null;
 }
 
-/** Wraps `getSession()`; exposes `session`/`profile`/`loading` to the route guard and screens. */
+/**
+ * Maps the query to what consumers need. `loading` and `error` only apply while there is no
+ * resolved answer yet (`data` is `undefined` until a check succeeds; `null` is a resolved
+ * "signed out"): once a check has succeeded, a later failed `refresh()` keeps the last known
+ * session rather than signing the user out or blocking the app. A retry after a failed first
+ * check clears `error`, so it reads as `loading` again.
+ */
+export function selectAuthState({ data, error }: AuthSessionQueryState) {
+  const unresolved = data === undefined;
+  return {
+    session: data?.session ?? null,
+    profile: data?.profile ?? null,
+    loading: unresolved && !error,
+    error: unresolved ? error : null,
+  };
+}
+
+/** Wraps `getSession()`; exposes `session`/`profile`/`loading`/`error` to the route guard and screens. */
 export function useAuth() {
-  const [state, setState] = useState<AuthState>({ session: null, profile: null, loading: true });
+  const query = useQuery(authSessionQueryOptions);
+  const { refetch } = query;
 
   const refresh = useCallback(async () => {
-    setState((current) => ({ ...current, loading: true }));
-    const result = await authRepository.getSession();
-    setState({ session: result?.session ?? null, profile: result?.profile ?? null, loading: false });
-  }, []);
+    await refetch();
+  }, [refetch]);
 
-  // Mount-time load is intentionally not `refresh()` called from the effect: `refresh` sets
-  // state synchronously (before its first `await`), and an Effect invoking a function that does
-  // that trips `react-hooks/set-state-in-effect` ("calling setState directly within an effect").
-  // The rule's own guidance is to synchronize with the external system and call setState only in
-  // a callback once that system responds — this is that shape: the effect owns its own fetch,
-  // gated by an `ignore` flag, and only calls setState after the awaited result comes back.
-  useEffect(() => {
-    let ignore = false;
-
-    authRepository.getSession().then((result) => {
-      if (ignore) return;
-      setState({ session: result?.session ?? null, profile: result?.profile ?? null, loading: false });
-    });
-
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  return { ...state, refresh };
+  return { ...selectAuthState(query), refresh };
 }
 
 export default useAuth;

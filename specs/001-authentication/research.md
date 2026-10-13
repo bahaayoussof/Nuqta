@@ -209,6 +209,14 @@ wrong. Re-checked against the current official Supabase Auth docs
   "auth loading" state is shown (not a full app skeleton) while the initial `getSession()` check is
   in flight, per Technical Context performance guidance (no perceptible added delay beyond normal
   launch).
+- **Session check that cannot complete** (added 2026-10-13): when `getSession()` fails with
+  `network`/`server_error` before any answer exists, the guard resolves to neither group. Both
+  layouts render the same shared view (`features/auth/SessionCheckView.tsx`) — the auth-loading
+  indicator, or a localized message plus a manual retry — per `spec.md` Edge Cases and
+  `DESIGN.md` §43. The session query does not auto-retry (`retry: false`): retries would hold
+  the loading state through backoff, against the "no perceptible added delay" guidance; retrying
+  is the user's explicit action. Once a check has resolved, a later failed re-check keeps the
+  last known answer.
 - **Rationale**: Centralizes FR-008/FR-011 enforcement in one place rather than duplicating guard
   logic per screen, consistent with Principle VIII (Clear Responsibility Boundaries).
 - **Alternatives considered**: Per-screen ad hoc guards — rejected as duplication-prone and easy to

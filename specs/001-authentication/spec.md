@@ -239,6 +239,12 @@ user is signed out with no way to recover the account under the old identity.
   password changed elsewhere, or the account was deleted from another device)? The app must detect
   this on the next app open or next network call (not via a real-time push listener) and return
   the user to a signed-out state rather than showing broken or stale authenticated screens.
+- What happens when the app-open session check cannot be completed (no connectivity, or the
+  backend is failing) while a session is stored on the device? That is not an invalid session
+  (FR-007/FR-008): the user is not signed out and is not sent to the Welcome screen. The app shows
+  a minimal localized error with a manual "try again" action in place of the auth-loading state,
+  and re-runs the check when the user asks. No automatic retry is specified. (Clarified
+  2026-10-13.)
 - What happens when sign-up is attempted with an email address that already belongs to a verified
   account, whether via Google or email/password? The system does not reveal that the email is
   already in use (same "check your email" state as any sign-up, per FR-029); confirming later

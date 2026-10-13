@@ -1,22 +1,16 @@
 import { Redirect, Slot } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/useAuth';
 import { resolveRouteGuardDestination } from '@/features/auth/routeGuard';
-import { useColors } from '@/design-system/tokens';
+import { SessionCheckView } from '@/features/auth/SessionCheckView';
 
 /** Signed-in route group. No/invalid session → redirect into `(auth)` at `welcome`. */
 export default function AppLayout() {
-  const { session, loading } = useAuth();
-  const colors = useColors();
-  const destination = resolveRouteGuardDestination(loading, Boolean(session));
+  const { session, loading, error, refresh } = useAuth();
+  const destination = resolveRouteGuardDestination(loading, Boolean(session), Boolean(error));
 
-  if (destination === 'loading') {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
-        <ActivityIndicator color={colors.textPrimary} />
-      </View>
-    );
+  if (destination === 'loading' || destination === 'error') {
+    return <SessionCheckView failed={destination === 'error'} onRetry={() => void refresh()} />;
   }
 
   if (destination === 'auth') {
