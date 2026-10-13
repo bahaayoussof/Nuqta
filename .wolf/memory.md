@@ -104,3 +104,18 @@
 |------|--------|---------|---------|--------|
 | 2026-10-13 | Read-only SDD alignment review of uncommitted T019/T020 fixes | specs/001-authentication/*, src/services/auth, src/features/auth | report only; gaps G1-G9 | ~80k |
 | 2026-10-13 | Applied approved decisions: contract/spec/research/plan/DESIGN/tasks clarified; 401 -> refresh once before invalidating; auth 5xx = server_error; shared SessionCheckView; neutral session.checkFailed copy; 10 new mocked tests | specs/001-authentication/{spec,plan,research,tasks}.md, contracts/auth-service.md, files/design/DESIGN.md, src/services/auth/authRepository.ts, src/features/auth/SessionCheckView.tsx, src/app/{(auth),(app)}/_layout.tsx, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/authSession.test.ts | jest 31 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; not committed; no device run | ~90k |
+
+## Session: 2026-10-13 13:57
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 2026-10-13 | Phase 4 dependency decisions: ADR-019 (expo-web-browser) and ADR-020 (Jest/jest-expo runner; RNTL deferred) accepted; architecture, testing-strategy, research wording aligned | specs/decisions.md, specs/architecture.md, specs/testing-strategy.md, specs/001-authentication/research.md, .wolf/STATUS.md, .wolf/cerebrum.md | docs only; nothing installed, no code, no Supabase, not committed | ~60k |
+| 2026-10-13 | ADR-021 (PKCE S256, expo-crypto, fail closed) written; architecture, research, auth-service contract, tasks T027/T041 aligned | specs/decisions.md, specs/architecture.md, specs/001-authentication/{research,tasks}.md, contracts/auth-service.md, .wolf/STATUS.md, .wolf/cerebrum.md | docs only; nothing installed, no code, no Supabase, not committed | ~70k |
+| 2026-10-13 | T027 implemented with T025/T026/T030; plan.md dependency statements corrected; expo-web-browser + expo-crypto installed | src/services/auth/{authRepository,supabaseClient}.ts, tests/unit/auth/{pkce,profileBootstrap}.test.ts, tests/integration/auth/google-sign-in{,-cancel}.test.tsx, tests/helpers/fakeAuthBackend.ts, package.json, package-lock.json, app.json, specs/001-authentication/{plan,tasks}.md | jest 58 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; T027 left unchecked (no device/real-backend run); not committed | ~120k |
+| 2026-10-13 | T028 + T029 implemented: Google button on Welcome via useAuth, localized error copy + mapping | src/app/(auth)/welcome.tsx, src/features/auth/useAuth.ts, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/googleSignInAction.test.ts | jest 69 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; tasks.md not ticked; no render/device run; not committed | ~60k |
+
+## Session: 2026-10-13 15:14
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:20 | Read-only US1 verification: Welcome run on Nuqta_API_34 in Expo Go via own Metro on :8082 with placeholder Supabase env (existing Metro on :8081 left alone); Google button not pressed | none (no code/SDD edits) | Welcome renders: Arabic title + Google button, no JS errors, device layout LTR (ldltr); 69/69 mocked auth tests pass; T027/T028/T029 boxes unchanged | ~60k |

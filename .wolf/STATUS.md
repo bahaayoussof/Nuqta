@@ -15,8 +15,15 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 - **001-authentication Phase 3 (Foundational, T013–T024)** — **committed** in `9831f10` (local only, not pushed): `profiles` migration + RLS policies, `Profile`/`Session` types, i18n auth namespace + i18next init, Supabase client (AsyncStorage-backed), `authRepository.getSession()`/`signOut()`, `useAuth`, `routeGuard`, `(auth)`/`(app)` layouts wired to the guard, static Welcome shell, `nuqta://` scheme in `app.json` (documented in `research.md`).
 - **Stabilization pass 2026-10-12** — reverted an accidental typo in `.specify/memory/constitution.md`; removed unused `expo-sqlite` (dependency + `app.json` plugin; it was outside the approved stack and nothing imported it).
 
-- **T019/T020 corrections 2026-10-13** — implemented and verified by mocked tests, **not committed** (awaiting approval): `signOut` is `scope: 'local'` (FR-009); `getSession()` returns `null` only for signed-out/invalid and throws a typed `AuthRepositoryError` (`network` / `server_error`) otherwise; `useAuth` reads one shared TanStack Query entry (`['auth','session']`), so both layout guards and screens agree; the guard has an `error` destination with a localized retry state; `QueryClientProvider` mounted in `src/app/_layout.tsx`. Tests: `tests/unit/auth/authSession.test.ts`.
-- **T019/T020 SDD alignment 2026-10-13 (second pass)** — implemented and verified by mocked tests, **not committed** (awaiting approval). User-approved decisions, now written into the SDD docs: `contracts/auth-service.md` `getSession()` (null = signed-out/confirmed invalid; `network`/`server_error` thrown; a profile-request 401 alone is not invalid), `spec.md` Edge Cases (session check that cannot complete → localized error + manual retry, no auto-retry), `research.md` §Auth route guards, `plan.md` (new file + `session.*` keys), `DESIGN.md` §43 "Session check", `tasks.md` T019/T020/T022 wording. Code: on a profile 401 `getSession()` calls `supabase.auth.refreshSession()` once and repeats the request — `null` + local sign-out only if the auth server rejects the refresh; auth-server 5xx (incl. retryable 502/503/504) is `server_error`, status 0 is `network`; loading + error/retry UI lives once in `src/features/auth/SessionCheckView.tsx`; `session.checkFailed` copy no longer blames the internet connection (it also covers `server_error`).
+- **T019/T020 corrections 2026-10-13** — implemented and verified by mocked tests, **committed** in `3251f6f` (local only, not pushed): `signOut` is `scope: 'local'` (FR-009); `getSession()` returns `null` only for signed-out/invalid and throws a typed `AuthRepositoryError` (`network` / `server_error`) otherwise; `useAuth` reads one shared TanStack Query entry (`['auth','session']`), so both layout guards and screens agree; the guard has an `error` destination with a localized retry state; `QueryClientProvider` mounted in `src/app/_layout.tsx`. Tests: `tests/unit/auth/authSession.test.ts`.
+- **T019/T020 SDD alignment 2026-10-13 (second pass)** — implemented and verified by mocked tests, **committed** in `3251f6f` (local only, not pushed). User-approved decisions, now written into the SDD docs: `contracts/auth-service.md` `getSession()` (null = signed-out/confirmed invalid; `network`/`server_error` thrown; a profile-request 401 alone is not invalid), `spec.md` Edge Cases (session check that cannot complete → localized error + manual retry, no auto-retry), `research.md` §Auth route guards, `plan.md` (new file + `session.*` keys), `DESIGN.md` §43 "Session check", `tasks.md` T019/T020/T022 wording. Code: on a profile 401 `getSession()` calls `supabase.auth.refreshSession()` once and repeats the request — `null` + local sign-out only if the auth server rejects the refresh; auth-server 5xx (incl. retryable 502/503/504) is `server_error`, status 0 is `network`; loading + error/retry UI lives once in `src/features/auth/SessionCheckView.tsx`; `session.checkFailed` copy no longer blames the internet connection (it also covers `server_error`).
+
+- **Phase 4 dependency decisions 2026-10-13** — documentation only, **not committed**: ADR-019 (`expo-web-browser` for Google OAuth), ADR-020 (Jest + `jest-expo` runner; React Native Testing Library deferred) and ADR-021 (PKCE S256 via `expo-crypto`) accepted in `specs/decisions.md`; `specs/architecture.md`, `specs/testing-strategy.md`, `research.md`, `contracts/auth-service.md` and `tasks.md` (T027, T041) aligned. Nothing installed, no code changed.
+
+- **T027 + T025/T026/T030 (US1 repository layer) 2026-10-13** — implemented and verified by mocked/local tests, **not committed**. `expo-web-browser ~57.0.3` + `expo-crypto ~57.0.4` installed (`expo install` also added the `expo-web-browser` config plugin to `app.json`). `supabaseClient.ts`: `flowType: 'pkce'` + partial `expo-crypto` adapter, fails closed. `authRepository.signInWithGoogle()`: S256 check before the browser opens, one code exchange, `ON CONFLICT DO NOTHING` profile bootstrap, typed `cancelled`/`network`/`provider_error`/`server_error`, local sign-out if the bootstrap fails. Tests: `tests/unit/auth/pkce.test.ts` (real auth-js, placeholder URL, no network), `tests/unit/auth/profileBootstrap.test.ts`, `tests/integration/auth/google-sign-in{,-cancel}.test.tsx`, shared fake in `tests/helpers/fakeAuthBackend.ts`. `tasks.md`: T025/T026/T030 `[X]`; **T027 left `[ ]`** — code done, but real OAuth, the real RLS insert and S256 on a device have never run.
+
+- **T028 + T029 (US1 Welcome button, error copy) 2026-10-13** — implemented, logic verified by mocked tests, **not committed**, `tasks.md` boxes **not ticked** (SDD edits need approval; T028 has never been rendered or run on a device). `useAuth()` now also returns `signInWithGoogle` / `signingIn` / `signInErrorKey`; success writes the result into the `['auth','session']` entry (`googleSignInMutationOptions`), so the guards redirect into `(app)`. `googleSignInErrorKey` maps `cancelled` / `network` / everything else to `welcome.google.errors.{cancelled,network,provider}` (ar + en). `welcome.tsx`: identity in the upper area, bottom action area with the shared `Button` and an inline localized error (DESIGN.md §37). Tests: `tests/unit/auth/googleSignInAction.test.ts`.
+- `app.json` `expo-web-browser` plugin entry: a no-op without options (it only acts on `experimentalLauncherActivity`). Not required by the approved implementation; left in place, awaiting a keep/remove decision.
 
 ### Verification state (2026-10-13)
 
@@ -24,10 +31,10 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 |---|---|
 | `npm run typecheck` | Passed (exit 0). `tsconfig.json` includes only `src`, so `tests/` is not typechecked by this script; `tests/unit` was typechecked once with a scratch tsconfig (exit 0). |
 | `npm run lint` | Passed (exit 0). |
-| `npm test` (Jest) | 31 executed, 31 passed, 0 failed, 4 skipped (the T015 RLS suite). All 31 are mocked; none touch Supabase. No test renders a component (`SessionCheckView`, the layouts and `useAuth()` itself are unrendered — no component-testing library installed). |
+| `npm test` (Jest) | 69 executed, 69 passed, 0 failed, 4 skipped (the T015 RLS suite). All 69 are mocked or local; none touch Supabase. No test renders a component (`SessionCheckView`, the layouts and `useAuth()` itself are unrendered — no component-testing library installed). `tests/` typechecked with a scratch tsconfig: clean except pre-existing errors in `rls-isolation.test.ts` (untyped client). |
 | `npx expo-doctor` | 20/21 (run 2026-10-12). Patch mismatches: `expo`, `expo-constants`, `expo-linking`, `expo-router`. |
 | Android JS bundle | `expo export --platform android` succeeds (bundling only, dummy env values). |
-| App launched on device/emulator | **Not done.** Emulator will not start: `ANDROID_SDK_HOME=C:\Android` hides the AVD, and `Medium_Phone_API_35` points at an API 35 system image that is not installed (only API 34 is). Boot, routing, the new error/retry state, Arabic/RTL rendering and session behaviour are unverified. |
+| App launched on device/emulator | **Done 2026-10-13, Expo Go only** (`Nuqta_API_34`, placeholder Supabase env, Metro on :8082). Observed: signed-out launch lands on Welcome; Arabic title `نقطة` and the `المتابعة باستخدام Google` button render (button clickable, accessibility label set); no JS errors or warnings. Device layout direction is LTR (`ldltr`) — RTL not forced. **Not observed:** button press, error text, the session-check error/retry state, anything involving Supabase or Google, a development build. |
 | Supabase migrations applied | **Not confirmed.** Nothing in this repo has connected to the Supabase project. |
 | RLS isolation (T015) | Test written, never executed (self-skips without test accounts). |
 
@@ -38,7 +45,7 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 **Goal:** Close out Phase 3 before starting any user story. No authentication user story (US1–US7, T025–T082) is implemented yet.
 
 ### Acceptance criteria
-1. T019/T020 corrections committed (needs explicit user approval for the commit).
+1. ~~T019/T020 corrections committed~~ — done, `3251f6f`.
 2. App launches on an Android device/emulator and shows the Welcome screen with the Arabic title (blocked by the emulator setup above).
 3. Migrations `0001`/`0002` applied to the Supabase project; T015 runs 4/4 passing, not skipped.
 4. ~~`useAuth` handles a failed `getSession()`~~ — done 2026-10-13 (mocked tests only).
@@ -53,12 +60,16 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 | T024 | Scheme configured; Android intent filter never built/verified; redirect allow-list is a dashboard step, not done. |
 | `tasks.md` | T001–T004 still `[ ]` though done; T015 and T024 are `[X]` though not verified/complete. Not corrected (SDD edit needs approval). |
 
-### Then: Phase 4 (US1 — Google sign-in, T025–T030)
-- `signInWithGoogle()` in `authRepository.ts`, profile bootstrap create-if-missing (DB defaults; do not re-specify `locale`/`theme`/`currency`).
-- Google button in `welcome.tsx`; cancel/network/provider errors via i18next copy.
-- Tests T025/T026/T030.
+### Phase 4 (US1 — Google sign-in) — remaining
+- **US1 runtime close-out (T027, T028)**: on a development build + real project verify: Welcome renders (Arabic, RTL, button, error text); S256 declared; the redirect returns; the exchange works; RLS allows the `ON CONFLICT DO NOTHING` insert; the user lands in `(app)`. Then tick T027/T028/T029 (needs approval to edit `tasks.md`).
+- **Open, undecided**: on Android the `nuqta://callback` return also reaches Expo Router, which has no `callback` route until T041 — likely an unmatched-route screen during Google sign-in. Not fixed in T028 (any fix, e.g. `src/app/+native-intent.ts`, is a file outside `plan.md`).
+- Quickstart Scenario 1 (US1 checkpoint) has not been run.
 
 ### Closed decisions
+- ADR-021 (accepted 2026-10-13, device check pending): PKCE with S256 and a secure verifier is mandatory; `expo-crypto` supplies `getRandomValues` + `subtle.digest` in `supabaseClient.ts` only (partial adapter, not WebCrypto); fail closed, never `plain`. Install with `expo-web-browser` when T027 starts.
+- T027 details (approved 2026-10-13, written into `contracts/auth-service.md` + `tasks.md`): redirect `nuqta://callback`; new `provider_error` category; display name falls back to the Google email; an existing profile row is never modified.
+- ADR-019 (accepted 2026-10-13): `expo-web-browser` for the Google OAuth browser session; `expo-auth-session` not used. Install it when T027 starts.
+- ADR-020 (accepted 2026-10-13): Jest + `jest-expo` is the runner. React Native Testing Library is deferred until a task needs a rendered screen (version chosen then); T025/T026 use Jest mocks; mocked tests never replace T015/T042/T060/T079; Maestro undecided.
 - Deep-link scheme: custom `nuqta://` (not Universal/App Links) — see `research.md` §Deep-link scheme and redirect URLs.
 - Session storage: AsyncStorage (per `research.md`), not `expo-sqlite` localStorage.
 - Session-check failure UX (approved 2026-10-13): minimal localized error + manual retry, `retry: false`, no auto-retry — `spec.md` Edge Cases, `DESIGN.md` §43.
@@ -66,8 +77,13 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 
 ### Open decisions
 - `react-native-url-polyfill`: installed, never imported. Keep or remove — pending user decision.
-- Test tooling: Jest (`jest-expo`) is installed and configured, but `specs/testing-strategy.md` still says the runner is undecided and there is no ADR. `@testing-library/react-native` is **not** in `package.json`; component tests (T025 onward) need it.
-- `expo-web-browser` (required by `research.md` for Google OAuth) is not installed and not in the approved stack — needs an ADR before T027.
+- Device-only questions (do not block mocked T025–T027; block real US1 verification):
+  - Does the runtime + `expo-crypto` adapter really yield `code_challenge_method=s256`? If not, T027 is blocked (ADR-021), not relaxed.
+  - On Android the OAuth return to `nuqta://callback` also reaches Expo Router, which has no `callback` route until T041 — likely an unmatched-route screen. Decide at T028 (candidate: `src/app/+native-intent.ts`, not in `plan.md`).
+  - Android browser close returns `dismiss`; a successful return may race with it.
+  - How the development build is produced is undecided (`android/` is not gitignored; `expo-dev-client` is not approved).
+- `plan.md` still says "no new dependency beyond what was already approved" and its dependency list omits `expo-web-browser`/`expo-crypto` — not updated (needs approval).
+- T041: name the error category for an email link opened on a device with no stored PKCE verifier.
 - `.agents/` and `skills-lock.json` (third-party Supabase agent skills): already committed in `9831f10`; keep or remove.
 
 ---
@@ -84,7 +100,7 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 
 - **Supabase project:** apply `supabase/migrations/0001_*` and `0002_*`; status unknown.
 - **RLS isolation test (T015) needs 2 test accounts:** `SUPABASE_TEST_USER_A_EMAIL/PASSWORD`, `SUPABASE_TEST_USER_B_EMAIL/PASSWORD` (already-confirmed email/password accounts) — see `.env.example`. Test self-skips if unset.
-- **Deep-link redirect allow-list:** add `nuqta://callback` to Supabase Auth → URL Configuration → Redirect URLs (dashboard action) before T042/T060.
+- **Deep-link redirect allow-list:** add `nuqta://callback` to Supabase Auth → URL Configuration → Redirect URLs (dashboard action) before T042/T060 — and before Google sign-in (T027/T028) can be verified on a device.
 - **Google OAuth provider:** must be configured in the Supabase project before US1; status unknown.
 
 ---

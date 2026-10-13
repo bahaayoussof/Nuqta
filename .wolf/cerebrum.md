@@ -57,3 +57,37 @@
 - Key Learning: `tests/` is outside `tsconfig.json`; a scratch tsconfig extending it (absolute `include`, `types: ["jest"]`) typechecks tests without touching the repo.
 - Key Learning: multi-line Bash heredocs containing apostrophes fail in this Git Bash tool ("unexpected EOF"); write the script with the Write tool into the scratchpad and run it.
 - User Preference: review first (read-only), then a separate change pass after the user approves each decision; SDD docs are edited only for approved decisions.
+
+## Session notes 2026-10-13 (Phase 4 dependency decisions)
+
+- Decision (user-approved, ADR-019): `expo-web-browser` is the OAuth browser tool for Google sign-in; `expo-auth-session` is not used. Imported only by `authRepository.ts`. Install at T027, not before.
+- Decision (user-approved, ADR-020): Jest + `jest-expo` is the test runner. React Native Testing Library is deferred until a task needs a rendered screen; its version is chosen at install. T025/T026 use existing Jest mocks. Mocked tests never replace real-backend tasks (T015, T042, T060, T079). Maestro undecided.
+- Key Learning: auth-js defaults to `flowType: 'implicit'`; PKCE must be set in the client options and is client-wide (it also changes the email confirmation/recovery links to `?code=`). Without WebCrypto, auth-js falls back to the `plain` PKCE challenge with a console warning. `exchangeCodeForSession` returns `redirectType` (`recovery` or null).
+- Key Learning: the custom `nuqta://` scheme is not registered inside Expo Go, so an OAuth or email redirect to `nuqta://callback` cannot return to the app there; a development build is needed to verify it.
+- User Preference: new dependencies are proposed as ADRs with Status Proposed first, accepted in a separate pass, and installed only when the task that needs them starts.
+
+## Session notes 2026-10-13 (ADR-021, PKCE S256)
+
+- Decision (user-approved, ADR-021): PKCE with S256 and a secure verifier is mandatory for Supabase Auth; never fall back to `plain`. `expo-crypto` supplies `crypto.getRandomValues` + `crypto.subtle.digest` in `supabaseClient.ts` only; fail closed at client creation and before opening the OAuth browser. Device verification still pending.
+- Key Learning: auth-js cannot be told to force S256. With no global `crypto` it builds the PKCE verifier from `Math.random()` and sends `plain`; a polyfill must provide BOTH `getRandomValues` and `subtle.digest` (defining `crypto` with only `subtle` makes auth-js call a missing `getRandomValues`).
+- Key Learning: `signInWithOAuth` with `skipBrowserRedirect` builds its URL locally with no network call, so the declared `code_challenge_method` can be asserted in a unit test and checked before the browser opens.
+- Do-Not-Repeat: [2026-10-13] The `expo-crypto` adapter is partial (`digest` only on `subtle`). Do not call `supabase.auth.getClaims()` or any other `crypto.subtle` API without extending it under a new decision.
+- Decision (user-approved): new `provider_error` category; Google display name falls back to the Google email; `signInWithGoogle()` never modifies an existing profile row.
+- User Preference: a security requirement is never weakened to fit tooling; report the blocker instead.
+
+## Session notes 2026-10-13 (T027 implementation)
+
+- Key Learning: `await import()` is not transformed in this Jest setup. To re-load a module with different mocks: `jest.resetModules()` + `jest.doMock()` + `jest.requireActual()` (nested dependencies still get their mocks).
+- Key Learning: `@react-native-async-storage/async-storage/jest/async-storage-mock` is a working in-memory store and a CommonJS module (no `default`); the real supabase client runs on it in Jest.
+- Key Learning: the real auth-js client can be exercised offline in Jest (`signInWithOAuth` + `skipBrowserRedirect` makes no request). Jest's global `crypto` can be removed with `Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true, writable: true })` to simulate the native runtime.
+- Key Learning: `npx expo install <pkg>` also adds the package's config plugin to `app.json` (it added `expo-web-browser`). Check the `app.json` diff after installing.
+- Key Learning: `upsert(row, { onConflict: 'id', ignoreDuplicates: true })` is the create-if-missing profile bootstrap (never updates an existing row). Not yet run against real RLS.
+- Do-Not-Repeat: [2026-10-13] Test fixtures for auth errors must be real `AuthApiError` / `AuthRetryableFetchError` instances; plain objects fail `isAuthRetryableFetchError` and get misclassified.
+- User Preference: a task whose real-device/real-backend behaviour has not run stays unchecked in `tasks.md`, even when its mocked tests pass (my reading of "do not mark tasks complete without verification").
+
+## Session notes 2026-10-13 (T028/T029)
+
+- Decision: the Google sign-in action lives in `useAuth()` as a TanStack mutation; `onSuccess` is in the mutation options (not per-call) and writes the result into `['auth','session']`, so it still runs if Welcome is unmounted and no second session check is made.
+- Key Learning: a mutation can be tested without a renderer with `MutationObserver(client, options).mutate()`; give the test QueryClient `mutations: { gcTime: Infinity }` too.
+- Key Learning: the `expo-web-browser` config plugin is a no-op unless given `experimentalLauncherActivity`.
+- User Preference: SDD documents (including `tasks.md` checkboxes) are not edited without explicit approval; report completion and let the user approve the tick.

@@ -38,7 +38,8 @@ Native runtime.
 TanStack Query, Zustand (transient UI state only), **React Hook Form + Zod** (email/password
 sign-in form, sign-up form, forgot-password request form, set-new-password form — see Forms
 below), i18next, AsyncStorage (Supabase session persistence + local preferences), Lucide React
-Native (icons).
+Native (icons), `expo-web-browser` (Google OAuth browser session — ADR-019), `expo-crypto` (secure
+random values and SHA-256 for the PKCE flow — ADR-021).
 
 **Storage**: Supabase Postgres — a single `profiles` table for this feature (see
 `data-model.md`). Session tokens persisted via Supabase's supported client storage adapter
@@ -99,7 +100,8 @@ No violations — Complexity Tracking table intentionally omitted (nothing to ju
 
 **Post-Phase 1 re-check**: `research.md`, `data-model.md`, and `contracts/` introduce no new
 dependency beyond what was already approved (React Hook Form + Zod were already in
-`specs/architecture.md`'s approved stack), no custom sync/credential engine, no custom
+`specs/architecture.md`'s approved stack; `expo-web-browser` and `expo-crypto` were approved
+afterwards, on 2026-10-13, by ADR-019 and ADR-021), no custom sync/credential engine, no custom
 account-merge system (relies on Supabase's own automatic identity linking instead), and no
 service-role exposure to the client (deletion and any privileged Auth-record removal route through
 a trusted server-side function). RLS remains the sole authorization boundary on `profiles`. All ten

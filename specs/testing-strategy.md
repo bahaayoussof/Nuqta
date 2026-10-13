@@ -37,12 +37,15 @@
 - Excessive coverage targets pursued without corresponding value — coverage is a signal, not a
   goal.
 
-## Tooling (conceptual, not locked in)
+## Tooling (see ADR-020)
 
-- React Native Testing Library — component/integration tests.
-- Jest or Vitest — exact choice depends on final Expo/RN tooling compatibility once the project is
-  initialized; not decided now.
-- Maestro — for E2E, later, once core flows exist to test.
+- Jest with the `jest-expo` preset — the test runner (decided; already installed). Vitest is not
+  used.
+- React Native Testing Library — intended for rendered component tests. Not installed yet: it is
+  added, and its version chosen, when the first task needs a rendered screen to verify its
+  acceptance criteria. Until then tests use Jest mocks at the repository, hook and route-guard
+  level.
+- Maestro — for E2E, later, once core flows exist to test; not decided.
 
-No test runner or E2E tool is being installed or configured by this document — this is a strategy
-reference for when implementation begins.
+Mocked tests do not replace verification against a real backend where a task requires it (for
+example RLS isolation and the email deep-link checks).

@@ -1,4 +1,5 @@
-import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type AuthError, type User } from '@supabase/supabase-js';
+import * as WebBrowser from 'expo-web-browser';
 
 import type { Profile } from '@/types/auth';
 
@@ -9,17 +10,22 @@ import { supabase } from './supabaseClient';
  * (contracts/auth-service.md, Constitution Principle VIII). Feature hooks and UI never import
  * `supabaseClient` themselves.
  *
- * This phase implements `getSession()` and `signOut()` only — the method-agnostic session check
- * (FR-008) and local-only sign-out (FR-009/FR-010) needed by the Foundational route guard.
- * `signInWithGoogle`, `signUpWithPassword`, `signInWithPassword`, password-reset, and
- * `deleteAccount` are added by their respective user-story phases (US1–US4, US7).
+ * Implemented so far: `getSession()` and `signOut()` — the method-agnostic session check
+ * (FR-008) and local-only sign-out (FR-009/FR-010) — and `signInWithGoogle()` (US1).
+ * `signUpWithPassword`, `signInWithPassword`, password-reset, and `deleteAccount` are added by
+ * their respective user-story phases (US2–US4, US7).
  */
 
 /**
  * Subset of the closed error-category set in contracts/auth-service.md §Error handling contract
  * that this phase can actually produce. Later phases extend the union as their methods land.
  */
-export type AuthErrorCategory = 'network' | 'invalid_session' | 'server_error';
+export type AuthErrorCategory =
+  | 'network'
+  | 'invalid_session'
+  | 'server_error'
+  | 'cancelled'
+  | 'provider_error';
 
 /** Typed failure surfaced to feature hooks instead of a raw provider exception. */
 export class AuthRepositoryError extends Error {
@@ -168,4 +174,103 @@ export async function getSession(): Promise<SessionResult | null> {
 export async function signOut(): Promise<{ success: boolean }> {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   return { success: !error };
+}
+
+/** Redirect URL of the OAuth browser session (research.md §Deep-link scheme and redirect URLs). */
+const OAUTH_REDIRECT_URL = 'nuqta://callback';
+
+/**
+ * Create-if-missing profile bootstrap (FR-005/FR-006). `ignoreDuplicates` makes it an
+ * `ON CONFLICT DO NOTHING` insert: safe to retry, and an existing row — including its display
+ * name — is never modified. `locale`/`theme`/`currency` are omitted on purpose so the database
+ * defaults apply (tasks.md U1).
+ */
+async function ensureProfile(user: User): Promise<Profile> {
+  if (!user.email) {
+    throw new AuthRepositoryError('provider_error');
+  }
+
+  const metadata = user.user_metadata as Record<string, unknown>;
+  const googleName = [metadata.full_name, metadata.name].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== '',
+  );
+
+  const { error, status } = await supabase
+    .from('profiles')
+    .upsert(
+      { id: user.id, email: user.email, display_name: googleName ?? user.email },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
+
+  if (error) {
+    throw new AuthRepositoryError(status === 0 ? 'network' : 'server_error', error);
+  }
+
+  const { profile } = await fetchProfile(user.id);
+  if (!profile) {
+    throw new AuthRepositoryError('server_error');
+  }
+  return profile;
+}
+
+/**
+ * Google sign-in (FR-001) per contracts/auth-service.md: PKCE with S256, consent in the in-app
+ * browser session (ADR-019), one code exchange, then the profile bootstrap. Fails with a typed
+ * `cancelled` / `network` / `provider_error` / `server_error`; a failed or cancelled attempt
+ * leaves no session and no profile row, so it is safe to call again.
+ */
+export async function signInWithGoogle(): Promise<SessionResult> {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: OAUTH_REDIRECT_URL, skipBrowserRedirect: true },
+  });
+
+  if (error || !data.url) {
+    throw new AuthRepositoryError('provider_error', error);
+  }
+
+  // ADR-021, fail closed: never start a sign-in whose PKCE challenge is not S256.
+  if (new URL(data.url).searchParams.get('code_challenge_method') !== 's256') {
+    throw new AuthRepositoryError('server_error');
+  }
+
+  let result: WebBrowser.WebBrowserAuthSessionResult;
+  try {
+    result = await WebBrowser.openAuthSessionAsync(data.url, OAUTH_REDIRECT_URL);
+  } catch (cause) {
+    throw new AuthRepositoryError('provider_error', cause);
+  }
+
+  // Anything but a redirect back to the app is the user closing the browser session.
+  if (result.type !== 'success') {
+    throw new AuthRepositoryError('cancelled');
+  }
+
+  const params = new URL(result.url).searchParams;
+  const code = params.get('code');
+  if (!code) {
+    // Denying consent comes back as an OAuth `access_denied` error.
+    throw new AuthRepositoryError(
+      params.get('error') === 'access_denied' ? 'cancelled' : 'provider_error',
+    );
+  }
+
+  const exchanged = await supabase.auth.exchangeCodeForSession(code);
+  if (exchanged.error || !exchanged.data.session) {
+    const category = exchanged.error ? classifyAuthError(exchanged.error) : 'provider_error';
+    // A 4xx here is the exchange itself being refused, not an existing session going invalid.
+    throw new AuthRepositoryError(
+      category === 'invalid_session' ? 'provider_error' : category,
+      exchanged.error,
+    );
+  }
+
+  const { session } = exchanged.data;
+  try {
+    return { session, profile: await ensureProfile(session.user) };
+  } catch (cause) {
+    // No half-signed-in state: without a profile the session must not stay on the device.
+    await signOut();
+    throw cause;
+  }
 }

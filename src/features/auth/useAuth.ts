@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import * as authRepository from '@/services/auth/authRepository';
@@ -39,7 +39,45 @@ export function selectAuthState({ data, error }: AuthSessionQueryState) {
   };
 }
 
-/** Wraps `getSession()`; exposes `session`/`profile`/`loading`/`error` to the route guard and screens. */
+export type GoogleSignInErrorKey =
+  | 'welcome.google.errors.cancelled'
+  | 'welcome.google.errors.network'
+  | 'welcome.google.errors.provider';
+
+/**
+ * Maps a failed Google sign-in to its localized copy (`auth` namespace). Anything that is not a
+ * cancel or a connectivity failure reads as the generic "could not sign in" message.
+ */
+export function googleSignInErrorKey(error: unknown): GoogleSignInErrorKey {
+  const category = error instanceof authRepository.AuthRepositoryError ? error.category : null;
+  if (category === 'cancelled') {
+    return 'welcome.google.errors.cancelled';
+  }
+  if (category === 'network') {
+    return 'welcome.google.errors.network';
+  }
+  return 'welcome.google.errors.provider';
+}
+
+/**
+ * Google sign-in use case. On success the result becomes the shared session entry, so the route
+ * guards move the user into `(app)` without a second backend check. `onSuccess` lives here, not
+ * on the caller, so it still runs if the screen that started the sign-in is gone by then.
+ */
+export function googleSignInMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationKey: ['auth', 'googleSignIn'] as const,
+    mutationFn: () => authRepository.signInWithGoogle(),
+    onSuccess: (result: authRepository.SessionResult) => {
+      queryClient.setQueryData(authSessionQueryOptions.queryKey, result);
+    },
+  };
+}
+
+/**
+ * Wraps `getSession()`; exposes `session`/`profile`/`loading`/`error` to the route guard and
+ * screens, plus the Google sign-in action with its pending state and localized error key.
+ */
 export function useAuth() {
   const query = useQuery(authSessionQueryOptions);
   const { refetch } = query;
@@ -48,7 +86,17 @@ export function useAuth() {
     await refetch();
   }, [refetch]);
 
-  return { ...selectAuthState(query), refresh };
+  const googleSignIn = useMutation(googleSignInMutationOptions(useQueryClient()));
+  const { mutate } = googleSignIn;
+  const signInWithGoogle = useCallback(() => mutate(), [mutate]);
+
+  return {
+    ...selectAuthState(query),
+    refresh,
+    signInWithGoogle,
+    signingIn: googleSignIn.isPending,
+    signInErrorKey: googleSignIn.error ? googleSignInErrorKey(googleSignIn.error) : null,
+  };
 }
 
 export default useAuth;

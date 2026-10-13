@@ -17,9 +17,20 @@ concern.
   method ensures a `profiles` row exists for the resulting user id (create-if-missing with
   defaults per `data-model.md`, using Google's email/display name only if the row doesn't already
   exist), then returns the active session/user.
+- **Flow** (clarified 2026-10-13, ADR-019/ADR-021): PKCE with the S256 challenge method and the
+  redirect URL `nuqta://callback`. The consent page opens in the in-app browser session; this
+  method reads the code from the returned redirect and exchanges it once. If the authorization URL
+  does not declare `code_challenge_method=s256`, the browser is not opened and the method fails
+  with `server_error` — there is no fallback to `plain`.
+- **Display name** (clarified 2026-10-13): when a new row is created, the display name is the one
+  Google provides; if Google provides none, the Google email is used instead. An existing
+  `profiles` row is never modified by this method — in particular its display name is never
+  overwritten.
 - **Output (success)**: `{ session, profile }`.
-- **Output (failure)**: a typed error distinguishing at least: user-cancelled, network failure,
-  provider error (FR-001, edge cases in `spec.md`).
+- **Output (failure)**: a typed error — `cancelled` (the user closed the browser session or
+  denied consent), `network`, `provider_error` (Google or the OAuth exchange reported a failure),
+  `server_error` (FR-001, edge cases in `spec.md`). No session and no profile row is left behind
+  by a failed or cancelled attempt.
 - **Idempotency**: safe to call again after a cancelled/failed attempt with no side effects beyond
   a retry.
 
@@ -136,7 +147,7 @@ concern.
 
 - Errors are surfaced as a small closed set of categories (e.g. `network`, `cancelled`,
   `invalid_credentials`, `weak_password`, `link_expired_or_used`, `rate_limited`,
-  `invalid_session`, `server_error`) rather than raw provider exceptions, so feature hooks and UI
+  `invalid_session`, `provider_error`, `server_error`) rather than raw provider exceptions, so feature hooks and UI
   can map them to localized (i18next) user-facing copy without depending on Supabase's internal
   error shapes. Note there is intentionally no `email_in_use` category (removed in this
   correction) — see `signUpWithPassword` above.

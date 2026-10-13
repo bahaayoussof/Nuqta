@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import * as ExpoCrypto from 'expo-crypto';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -10,15 +11,54 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+interface PkceCrypto {
+  getRandomValues?: unknown;
+  subtle?: { digest?: unknown };
+}
+
+/**
+ * ADR-021. The auth library picks the PKCE method from what the runtime offers and cannot be
+ * told to force it: without `crypto.getRandomValues` it builds the verifier from `Math.random()`,
+ * and without `crypto.subtle.digest` it sends a `plain` challenge. This supplies those two
+ * functions from `expo-crypto` where the runtime lacks them, then fails closed if S256 still
+ * cannot be produced.
+ *
+ * This is a partial adapter, not a WebCrypto implementation: `crypto.subtle` gets `digest` only.
+ * Do not use any other `crypto.subtle` API (e.g. `supabase.auth.getClaims()`) on top of it.
+ */
+function ensurePkceCrypto(): void {
+  const scope = globalThis as { crypto?: PkceCrypto };
+  const webCrypto: PkceCrypto = scope.crypto ?? {};
+
+  try {
+    webCrypto.getRandomValues ??= ExpoCrypto.getRandomValues;
+    webCrypto.subtle ??= { digest: ExpoCrypto.digest };
+    scope.crypto ??= webCrypto;
+  } catch {
+    // A read-only host object: the check below decides.
+  }
+
+  if (
+    typeof scope.crypto?.getRandomValues !== 'function' ||
+    typeof scope.crypto.subtle?.digest !== 'function' ||
+    typeof TextEncoder === 'undefined'
+  ) {
+    throw new Error('Secure PKCE (S256) is unavailable in this runtime — see ADR-021.');
+  }
+}
+
+ensurePkceCrypto();
+
 // AsyncStorage-backed session persistence per research.md §Session persistence and validity
-// checks. `detectSessionInUrl: false` — session tokens arrive via the deep-link callback route
-// (T024/T041/T059), not a browser URL, so no auto-parsing is needed here.
+// checks. `flowType: 'pkce'` is client-wide (research.md §Google sign-in): OAuth and email links
+// return a code, which the repository exchanges itself — hence `detectSessionInUrl: false`.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    flowType: 'pkce',
   },
 });
 

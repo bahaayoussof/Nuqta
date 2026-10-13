@@ -10,7 +10,7 @@ choices into a concrete approach.
 
 - **Decision**: Use Supabase Auth's OAuth provider flow for Google (`supabase.auth.signInWithOAuth`
   with provider `google`), opening the OAuth consent screen via Expo's supported in-app browser
-  session (`expo-web-browser` / `expo-auth-session` redirect handling), then letting the Supabase
+  session (`expo-web-browser`, per ADR-019 — `expo-auth-session` is not used), then letting the Supabase
   client exchange the resulting code for a session.
 - **Rationale**: Keeps all OAuth token exchange inside Supabase Auth (ADR-002) rather than a
   custom-built OAuth client — no client-side handling of client secrets, consistent with FR-017
@@ -18,6 +18,25 @@ choices into a concrete approach.
 - **Alternatives considered**: Google's native Android Sign-In SDK directly, then federating the
   token to Supabase — rejected for MVP as it adds a second native integration surface for no
   functional gain over the redirect-based flow; can be revisited later if UX friction is found.
+- **Flow type — PKCE with S256** (clarified 2026-10-13, ADR-021): "exchange the resulting code"
+  above is the PKCE flow. The Supabase client is configured with `flowType: 'pkce'`; the redirect
+  URL is `nuqta://callback`; `signInWithGoogle()` reads the code from the redirect the browser
+  session returns and exchanges it itself — no route is involved in that exchange.
+  - The challenge method MUST be S256 and the verifier MUST come from a cryptographically secure
+    random source. The auth library would otherwise fall back silently to `plain` and to
+    `Math.random()` when the runtime has no `crypto`; that fallback is not allowed. `expo-crypto`
+    supplies `crypto.getRandomValues` and `crypto.subtle.digest` where the runtime lacks them, the
+    client fails to start without them, and `signInWithGoogle()` refuses to open the browser
+    unless the authorization URL declares `code_challenge_method=s256`.
+  - That adapter is partial (`digest` and `getRandomValues` only). It is not a complete WebCrypto
+    implementation; anything else on `crypto.subtle` is unavailable.
+  - The flow type is client-wide, so the email-confirmation and password-reset links (US2, US4)
+    also return a code instead of tokens, and `callback.tsx` learns the link type from the result
+    of the exchange. The verifier is stored on the device that started the flow: **a link opened
+    on a different device cannot complete there.** An authorization code can be exchanged once
+    only, so exactly one place exchanges any given code.
+  - Actual redirect behavior can only be verified in a development build: the `nuqta://` scheme is
+    not registered inside Expo Go.
 
 ## Email/password sign-up, sign-in, and password recovery via Supabase Auth
 
@@ -255,3 +274,9 @@ wrong. Re-checked against the current official Supabase Auth docs
   Supabase applies automatic linking for the OAuth-then-password direction, under this project's
   specific configuration (see Cross-method identity collision above) — verify against the actual
   Supabase project at implementation time.
+- Whether the native runtime already provides `crypto.getRandomValues`, `crypto.subtle.digest` and
+  `TextEncoder`, and whether the `expo-crypto`-backed adapter yields `code_challenge_method=s256`
+  on a device (ADR-021) — verify in a development build, without logging verifiers, codes or
+  tokens. If S256 cannot be produced, T027 is blocked rather than the requirement relaxed.
+- What the Android browser session reports when the user closes it, and whether a successful
+  return can be misread as a close — verify on a device before relying on the `cancelled` outcome.

@@ -246,3 +246,112 @@ Neither is deferred.
 feature must implement Welcome/entry, Google sign-in, email/password sign-up and sign-in, and
 password recovery, not Google alone. No other OAuth providers (Apple, Facebook, etc.) are added by
 this decision — those remain out of scope.
+
+---
+
+### ADR-019 — `expo-web-browser` for the Google OAuth browser session
+**Status**: Accepted
+
+**Context**: `specs/001-authentication/research.md` (§Google sign-in) decides that Google sign-in
+uses `supabase.auth.signInWithOAuth`, with the consent screen opened in Expo's in-app browser
+session. `contracts/auth-service.md` requires `signInWithGoogle()` to report a user-cancelled
+attempt as its own typed error (also `spec.md` US1 scenario 3 and task T026). No package in the
+approved stack (`specs/architecture.md`) could do this: `expo-linking`, the only approved tool
+that can open a URL, hands the consent page to the external browser and reports nothing back when
+the user closes it, so it cannot produce the `cancelled` outcome. Alternatives considered:
+`expo-linking` alone (no new dependency, but no cancel signal, and the user leaves the app);
+`expo-auth-session` (builds and exchanges OAuth requests itself, which Supabase Auth already does
+under ADR-002, and brings further packages with it); Google's native Android sign-in SDK (already
+rejected in `research.md`).
+
+**Decision**: Add `expo-web-browser`, at the version bundled with the project's Expo SDK, as the
+one new runtime dependency for Google sign-in. Only `src/services/auth/authRepository.ts` imports
+it. It opens the URL that `signInWithOAuth` returns and hands back the redirect result or the
+cancellation; Supabase Auth still performs the entire token exchange. `expo-auth-session` is not
+adopted.
+
+**Consequences**: One more Expo native module in the app; it is installed when task T027 starts,
+not by this ADR. `specs/architecture.md` (approved stack) and `research.md` (§Google sign-in) are
+updated to match. This ADR does not decide the OAuth flow type (PKCE code exchange or implicit
+tokens), the redirect path the browser session returns to, or any Supabase project configuration
+— those stay with task T027 and `research.md`. Automated tests replace the module with a mock;
+real browser behavior is verified on a device.
+
+---
+
+### ADR-020 — Jest (`jest-expo`) is the test runner; rendered-component tooling is deferred
+**Status**: Accepted
+
+**Context**: `specs/testing-strategy.md` left the test runner open ("Jest or Vitest … not
+decided now") and named React Native Testing Library only conceptually. `jest` and `jest-expo`
+were nevertheless already installed, configured in `package.json`, and running the existing
+suites, with no recorded decision. `specs/001-authentication/plan.md` §Testing commits the feature
+to component/integration tests; T025/T026 are the first such files. The existing setup runs unit
+tests and module mocks, but has no supported way to render a screen, find an element by its text,
+or press it. Alternatives considered: Vitest (no Expo-maintained React Native preset);
+`react-test-renderer` used directly (present only as a `jest-expo` dependency, deprecated by
+React, and ties tests to the component tree); adding React Native Testing Library immediately
+(not yet needed — the outcomes T025/T026 name can be checked at the repository, hook and
+route-guard level).
+
+**Decision**: (1) Jest with the `jest-expo` preset is the test runner — this records the tooling
+already in the repository; Vitest is not used. (2) React Native Testing Library remains the
+intended library for rendered component tests, but it is not installed now: it is added when the
+first task needs a rendered screen to verify its acceptance criteria, and its version is chosen
+then. (3) T025/T026 use the existing Jest mocks wherever their acceptance criteria can be verified
+that way. (4) Mocked tests do not replace verification against a real backend: every task that
+requires a real or staging Supabase project (T015, T042, T060, T079) still requires it.
+(5) End-to-end tooling (Maestro) stays undecided.
+
+**Consequences**: No dependency is added by this ADR. `specs/testing-strategy.md` §Tooling is
+updated to match. Until React Native Testing Library is installed, no test renders a screen, so
+the rendered-screen coverage that `plan.md` §Testing lists (for example the Welcome screen and
+its Google sign-in button) is still owed and must be supplied by the task that first needs it. No
+visual snapshot tests are introduced (Constitution Principle VII).
+
+---
+
+### ADR-021 — Secure PKCE (S256) for Supabase Auth, with `expo-crypto` as the cryptographic provider
+**Status**: Accepted — runtime compatibility still to be verified on a device (see Consequences)
+
+**Context**: Google sign-in exchanges an authorization code (`research.md` §Google sign-in), which
+in `@supabase/supabase-js` is the PKCE flow. The installed auth library chooses the PKCE method
+from what the runtime offers and has no option to force it. With no global `crypto` it builds the
+code verifier from `Math.random()` and sends a `plain` challenge. With `crypto` but no
+`crypto.subtle` it still sends `plain`. Only with `crypto.getRandomValues`, `crypto.subtle.digest`
+and `TextEncoder` all present does it produce a securely random verifier and an S256 challenge. No
+package installed in this project provides a global `crypto` to the native runtime (inferred from
+the installed packages; to be confirmed on a device). Alternatives considered: accepting `plain`
+(rejected — a weak verifier and challenge on an authentication path);
+`expo-standard-web-crypto` (random values only, no digest, and it needs `expo-crypto` anyway);
+`react-native-quick-crypto` (a complete WebCrypto, far larger than this need); a hand-written
+SHA-256 (no dependency, but home-made cryptography).
+
+**Decision**: (1) PKCE with the S256 challenge method and a securely random verifier is required
+for every Supabase Auth flow that uses a code exchange. The flow type is set once, client-wide
+(`flowType: 'pkce'`). (2) Add `expo-crypto`, at the version bundled with the project's Expo SDK,
+as the native cryptographic provider. Only `src/services/auth/supabaseClient.ts` imports it, and
+only to supply the two functions the auth library needs where the runtime lacks them:
+`crypto.getRandomValues` and `crypto.subtle.digest`. (3) Fail closed — there is never a silent
+fallback to `plain` or to a non-cryptographic verifier. If `crypto.getRandomValues`,
+`crypto.subtle.digest` or `TextEncoder` is unavailable when the client is created, the client
+module fails instead of continuing. `signInWithGoogle()` additionally checks that the
+authorization URL it is about to open declares `code_challenge_method=s256`; otherwise it does not
+open the browser and fails. (4) The adapter is deliberately partial. It is not a WebCrypto
+implementation and must not be treated or advertised as one.
+
+**Consequences**: One more Expo native module in the app; it is installed when task T027 starts,
+not by this ADR. `specs/architecture.md`, `research.md`, `contracts/auth-service.md` and
+`tasks.md` (T027, T041) are updated to match.
+*Partial adapter*: `crypto.subtle` exposes `digest` only. Code that detects `crypto.subtle` and
+then calls anything else will fail at that call — for example the auth library's `getClaims()`,
+which verifies tokens locally with `importKey`/`verify`. No such API may be used unless the
+adapter is extended under a new decision.
+*Same device*: because PKCE is client-wide, email-confirmation and password-reset links also
+return a code, and the verifier is stored on the device that started the flow. A link opened on a
+different device cannot complete there.
+*Validation*: automated tests check the declared challenge method, the challenge value, and the
+source of the verifier against the real auth library, with no network and no real project.
+Runtime compatibility is checked on a development build by confirming that the required functions
+exist and that the declared method is `s256` — never by logging a verifier, a code or a token.
+If a device shows that S256 cannot be produced, T027 is blocked; the requirement is not weakened.

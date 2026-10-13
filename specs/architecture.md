@@ -21,6 +21,10 @@
 - typed design tokens
 - React Native StyleSheet
 - EAS Build
+- `expo-web-browser` — Google OAuth browser session only (ADR-019)
+- Jest with `jest-expo` — test runner, development only (ADR-020)
+- `expo-crypto` — secure random values and SHA-256 for the PKCE sign-in flow only; a partial
+  adapter, not a general WebCrypto implementation (ADR-021)
 
 No other frameworks/libraries are assumed approved. New dependencies go through `specs/decisions.md`.
 
