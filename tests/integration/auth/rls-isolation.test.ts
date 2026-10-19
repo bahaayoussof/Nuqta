@@ -54,8 +54,19 @@ describeIfConfigured('profiles RLS isolation (contracts/rls-policies.md)', () =>
 
     // Idempotent bootstrap of each user's own row — same create-if-missing pattern as
     // authRepository, RLS-permitted since each insert targets the caller's own id.
-    await clientA.from('profiles').upsert({ id: userAId, email: userAEmail, display_name: 'Test User A' });
-    await clientB.from('profiles').upsert({ id: userBId, email: userBEmail, display_name: 'Test User B' });
+    // A failed bootstrap must stop the suite: without both rows, (b)–(d) would pass vacuously.
+    const { error: upsertErrA } = await clientA
+      .from('profiles')
+      .upsert({ id: userAId, email: userAEmail, display_name: 'Test User A' });
+    if (upsertErrA) {
+      throw new Error(`Test setup failed: could not bootstrap profile A: ${upsertErrA.code}`);
+    }
+    const { error: upsertErrB } = await clientB
+      .from('profiles')
+      .upsert({ id: userBId, email: userBEmail, display_name: 'Test User B' });
+    if (upsertErrB) {
+      throw new Error(`Test setup failed: could not bootstrap profile B: ${upsertErrB.code}`);
+    }
   });
 
   it('(a) user A can read their own profile', async () => {
@@ -81,11 +92,13 @@ describeIfConfigured('profiles RLS isolation (contracts/rls-policies.md)', () =>
     expect(error).toBeNull();
     expect(data).toEqual([]);
 
-    const { data: unchanged } = await clientB
+    const { data: unchanged, error: readBackError } = await clientB
       .from('profiles')
       .select('display_name')
       .eq('id', userBId)
       .maybeSingle();
+    expect(readBackError).toBeNull();
+    expect(unchanged).not.toBeNull();
     expect(unchanged?.display_name).not.toBe('Hijacked');
   });
 
@@ -94,6 +107,9 @@ describeIfConfigured('profiles RLS isolation (contracts/rls-policies.md)', () =>
       .from('profiles')
       .insert({ id: userBId, email: 'attacker@example.com', display_name: 'Attacker' });
 
-    expect(error).not.toBeNull();
+    // userBId already has a row, so any error alone proves nothing: without the insert policy
+    // this fails on the primary key (23505). Postgres checks RLS WITH CHECK before the unique
+    // index, so only 42501 shows the insert policy rejected the row.
+    expect(error?.code).toBe('42501');
   });
 });

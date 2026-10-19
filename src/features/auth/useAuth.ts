@@ -1,4 +1,11 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import * as authRepository from '@/services/auth/authRepository';
@@ -86,16 +93,24 @@ export function useAuth() {
     await refetch();
   }, [refetch]);
 
-  const googleSignIn = useMutation(googleSignInMutationOptions(useQueryClient()));
-  const { mutate } = googleSignIn;
+  const googleSignInOptions = googleSignInMutationOptions(useQueryClient());
+  const { mutate } = useMutation(googleSignInOptions);
   const signInWithGoogle = useCallback(() => mutate(), [mutate]);
+
+  // Read from the mutation cache, not the observer: on Android the OAuth return also navigates
+  // to `callback`, so the screen that reads the attempt may not be the one that started it.
+  const attempts = useMutationState({
+    filters: { mutationKey: googleSignInOptions.mutationKey },
+    select: (mutation) => mutation.state,
+  });
+  const latest = attempts.at(-1);
 
   return {
     ...selectAuthState(query),
     refresh,
     signInWithGoogle,
-    signingIn: googleSignIn.isPending,
-    signInErrorKey: googleSignIn.error ? googleSignInErrorKey(googleSignIn.error) : null,
+    signingIn: latest?.status === 'pending',
+    signInErrorKey: latest?.status === 'error' ? googleSignInErrorKey(latest.error) : null,
   };
 }
 

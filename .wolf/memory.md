@@ -119,3 +119,83 @@
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
 | 15:20 | Read-only US1 verification: Welcome run on Nuqta_API_34 in Expo Go via own Metro on :8082 with placeholder Supabase env (existing Metro on :8081 left alone); Google button not pressed | none (no code/SDD edits) | Welcome renders: Arabic title + Google button, no JS errors, device layout LTR (ldltr); 69/69 mocked auth tests pass; T027/T028/T029 boxes unchanged | ~60k |
+
+## Session: 2026-10-13 16:36
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 10:15
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 10:53
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 10:53
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 10:54
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 10:57
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 11:00
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 11:00
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 11:00
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 11:40 | T015 test-user setup: blocked — no service-role key/CLI/MCP; intended project ref undocumented | .env (read keys only) | stopped, no users created | ~3k |
+
+## Session: 2026-10-15 11:44
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 11:46
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-15 12:08
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-18 13:29
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-18 15:18
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-18 15:19
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 17:05 | Android debug build on Nuqta_API_34: Google sign-in reproduced -> Google 'Error 400: redirect_uri_mismatch' (external Google Cloud config); unit auth suites fail: expo-modules-core not hoisted | buglog.json | root cause found, no code change | ~40k |
+| 17:58 | Google sign-in verified end-to-end on emulator debug build after the user's Google Cloud fix (pkce token 200, profile untouched, session persists across restart) | STATUS.md, buglog.json | success, no code change | ~25k |
+| -- | 2026-10-19: restored jest (expo-modules-core lockfile hoist, 1 line); jest 69 pass/4 skip (T015), tsc+eslint clean; ticked T027/T028/T029 in tasks.md (user-authorized) | package-lock.json, tasks.md | done | ~20k |
+| -- | 2026-10-19 commit prep: .gitignore /android/ + .mcp.json; npm uninstall @types/react-native; jest 69 pass/4 skip, tsc+eslint clean; integration config --listTests ok (not run) | .gitignore, package.json, package-lock.json | ready, not staged | ~15k |

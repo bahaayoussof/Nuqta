@@ -2,7 +2,7 @@
 
 > Single source of truth for resuming work. Read this FIRST when starting a session.
 > Update this file at the end of every work phase so the next `/clear` resumes in 1 read.
-> Last updated: 2026-10-13
+> Last updated: 2026-10-18
 
 ---
 
@@ -35,8 +35,8 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 | `npx expo-doctor` | 20/21 (run 2026-10-12). Patch mismatches: `expo`, `expo-constants`, `expo-linking`, `expo-router`. |
 | Android JS bundle | `expo export --platform android` succeeds (bundling only, dummy env values). |
 | App launched on device/emulator | **Done 2026-10-13, Expo Go only** (`Nuqta_API_34`, placeholder Supabase env, Metro on :8082). Observed: signed-out launch lands on Welcome; Arabic title `نقطة` and the `المتابعة باستخدام Google` button render (button clickable, accessibility label set); no JS errors or warnings. Device layout direction is LTR (`ldltr`) — RTL not forced. **Not observed:** button press, error text, the session-check error/retry state, anything involving Supabase or Google, a development build. |
-| Supabase migrations applied | **Not confirmed.** Nothing in this repo has connected to the Supabase project. |
-| RLS isolation (T015) | Test written, never executed (self-skips without test accounts). |
+| Supabase migrations applied | **Schema live, history not tracked** (checked 2026-10-15 via Supabase MCP, dev project `niekogblyvzkoeoemdpb`): `public.profiles` exists, RLS enabled (not forced), 4 policies `profiles_{select,insert,update,delete}_own`. `list_migrations` returns `[]` — `0001`/`0002` not recorded as applied; live policies not diffed against the repo SQL. |
+| RLS isolation (T015) | **Verified 2026-10-15: 4 passed, 0 failed, 0 skipped** against dev project `niekogblyvzkoeoemdpb`, publishable key only (secret key unset). (a) own read ok; (b) cross read → `null`, no error; (c) cross update → 0 rows, B unchanged; (d) foreign-id insert → `42501`. DB after: 2 profiles (A, B), 0 tampered rows. The test-file fix (42501 check, checked bootstrap) is **uncommitted**. **Runs only with a temporary out-of-repo config** — under the project `jest-expo` preset it fails in setup (`"undefined" is not valid JSON`: jest-expo installs `expo/fetch` with a stubbed native module). Temporary config: `{"rootDir":"<repo>","testEnvironment":"node","testMatch":["<rootDir>/tests/integration/auth/rls-isolation.test.ts"],"transform":{"\\.[jt]sx?$":"babel-jest"},"transformIgnorePatterns":["/node_modules/(?!expo/virtual/)"]}`; env loaded shell-only: `set -a; . ./.env.test.local; set +a; npx jest --config <file> --forceExit` (`--forceExit`: open handles, likely supabase-js refresh timers). Test users: dedicated, email-confirmed, created via Auth Admin API; credentials only in Git-ignored `.env.test.local`; admin key only in Git-ignored `.env.admin.local`. |
 
 ---
 
@@ -47,20 +47,27 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 ### Acceptance criteria
 1. ~~T019/T020 corrections committed~~ — done, `3251f6f`.
 2. App launches on an Android device/emulator and shows the Welcome screen with the Arabic title (blocked by the emulator setup above).
-3. Migrations `0001`/`0002` applied to the Supabase project; T015 runs 4/4 passing, not skipped.
+3. Migrations `0001`/`0002` applied to the Supabase project; T015 runs 4/4 passing, not skipped. — **partial (2026-10-15):** T015 4/4 passed (temporary Node Jest config); migration history still empty and live policies not diffed against repo SQL.
 4. ~~`useAuth` handles a failed `getSession()`~~ — done 2026-10-13 (mocked tests only).
 5. ~~`npm test` executes at least one test~~ — done 2026-10-13.
 
 ### Known gaps in the Phase 3 code (to fix in close-out or US1)
 | File | Gap |
 |---|---|
-| `tests/integration/auth/rls-isolation.test.ts` (T015) | Never executed. Case (d) inserts an `id` that already exists, so it fails on the primary key even with RLS off — it cannot detect a broken insert policy. `upsert` results in `beforeAll` are unchecked. |
+| `tests/integration/auth/rls-isolation.test.ts` (T015) | Fixed (uncommitted) and passing 4/4 on 2026-10-15. Remaining: fails under the project `jest-expo` runner (stubbed `expo/fetch`); needs the temporary Node config until an integration-test Jest setup is approved — same will hit T042/T060/T079. |
 | `src/services/auth/authRepository.ts` | The backend validity check (FR-008) happens through the profile fetch; a revoked session whose JWT has not yet expired is still accepted until expiry. A session with no profile row returns `null` but stays in local storage. The 401 → refresh path is proven against mocks only, never against a real Supabase response. |
 | `src/i18n/index.ts` | Sets `lng: 'ar'` but nothing forces RTL layout; `AppHeader` follows `I18nManager.isRTL` (device direction). |
 | T024 | Scheme configured; Android intent filter never built/verified; redirect allow-list is a dashboard step, not done. |
-| `tasks.md` | T001–T004 still `[ ]` though done; T015 and T024 are `[X]` though not verified/complete. Not corrected (SDD edit needs approval). |
+| `tasks.md` | T001–T004 still `[ ]` though done; T024 is `[X]` though not verified/complete. (T015 `[X]` now backed by the 2026-10-15 run.) Not corrected (SDD edit needs approval). |
 
 ### Phase 4 (US1 — Google sign-in) — remaining
+- **US1 Google sign-in VERIFIED END-TO-END (2026-10-18 17:53 local, Android debug build on `Nuqta_API_34` emulator, real project, after the user fixed the Google Cloud redirect URI + Supabase allow-list):** clean state (`pm clear`) → Welcome → button → Custom Tab → Google (remembered account, no consent prompt) → `nuqta://callback` delivered to MainActivity → `/token grant_type=pkce` 200 + `login` audit → `(app)` placeholder screen. Existing profile row untouched (`updated_at` = `created_at`, 1 row — ON CONFLICT DO NOTHING works). Force-stop + relaunch → still `(app)` (AsyncStorage session persisted, `getSession()` accepted). First-ever profile (14:41 UTC) has Google display name and DB defaults `ar`/`system`/`EGP`. The uncommitted `callback.tsx` + `useMutationState` change was in the tested bundle. Not observed: the first-time consent screen (account was remembered); RTL; physical phone. Open: server logs from the user's earlier tries (14:35, 14:37, 14:41:59 UTC) show Google callbacks with no `/token` — not reproduced on the clean run; likely Site-URL redirects before the allow-list fix or a double tap; the Android `dismiss`-vs-redirect race in expo-web-browser stays a hypothesis. T027/T028/T029 tick still needs approval to edit `tasks.md`.
+- ~~**BLOCKER (2026-10-18):** Google shows `Error 400: redirect_uri_mismatch`~~ — resolved by user (Google Cloud config). Supabase sends `redirect_uri=https://niekogblyvzkoeoemdpb.supabase.co/auth/v1/callback`; the Google Cloud OAuth client (Web application type) used by Supabase's Google provider must list it under Authorized redirect URIs — user action, no code fix. Verified working up to that point: Welcome renders, button → `signInWithOAuth`, S256 check passes, Custom Tab opens Supabase authorize → Google; closing the tab shows the localized `cancelled` error. Still unverified: `nuqta://callback` in Supabase Redirect URLs, the return, exchange, profile bootstrap, `(app)` navigation, and the uncommitted `callback.tsx` / `useMutationState` change.
+- Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk` (built 2026-10-18, no `expo-dev-client`). Launch emulator from a persistent background shell (PowerShell `Start-Process` emulators died with the tool call). Metro: `CI=1 npx expo start --port 8081` + `adb reverse tcp:8081 tcp:8081`. Chrome first-run on the AVD: tap "Use without an account".
+- ~~Unit tests broken (`Cannot find module 'expo-modules-core'`)~~ — fixed 2026-10-19 (uncommitted): one-line `package-lock.json` move of `expo-modules-core@57.0.23` to top level + `npm install --ignore-scripts`. `npx jest`: 6 suites/69 tests pass, 1 suite/4 tests skipped (T015 RLS, no test creds in env). `tsc --noEmit` and `eslint .` clean.
+- **T027/T028/T029 ticked `[X]` 2026-10-19** (user-authorized). Evidence: device run above + mocked suites. Network/provider error copy proven by mocked tests only.
+- **Commit prep done 2026-10-19 (not committed):** `.gitignore` gained `/android/` (Expo CNG approved — native project regenerated by `expo prebuild`/EAS; local `android/` kept) and `.mcp.json` (agent-local). `@types/react-native` removed via `npm uninstall` (lockfile −26 lines, only its entries). `jest.integration.config.js` approved as the dedicated Node runner for live Supabase tests (`npm run test:integration`); `jest-expo` stays for `npm test`. Ready set: `.gitignore`, `.wolf/{STATUS,cerebrum,memory}.md`, `package.json`, `package-lock.json`, `specs/001-authentication/tasks.md`, `src/features/auth/useAuth.ts`, `src/app/(auth)/callback.tsx`, `tests/integration/auth/rls-isolation.test.ts`, `jest.integration.config.js`.
+- **Next existing SDD task:** Phase 5 / US2 — T031 (sign-up integration test). Not started. Open first: `src/app/(auth)/callback.tsx` (uncommitted, tested on device) is the T041 route created early to absorb the Android OAuth return — note it when T041 starts. Also still open: T001–T004 unticked though done; `react-native-url-polyfill` keep/remove.
 - **US1 runtime close-out (T027, T028)**: on a development build + real project verify: Welcome renders (Arabic, RTL, button, error text); S256 declared; the redirect returns; the exchange works; RLS allows the `ON CONFLICT DO NOTHING` insert; the user lands in `(app)`. Then tick T027/T028/T029 (needs approval to edit `tasks.md`).
 - **Open, undecided**: on Android the `nuqta://callback` return also reaches Expo Router, which has no `callback` route until T041 — likely an unmatched-route screen during Google sign-in. Not fixed in T028 (any fix, e.g. `src/app/+native-intent.ts`, is a file outside `plan.md`).
 - Quickstart Scenario 1 (US1 checkpoint) has not been run.
