@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { icon, spacing, typography, useColors } from './tokens';
@@ -27,9 +28,11 @@ export function AppHeader({
 }: AppHeaderProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { i18n } = useTranslation();
 
-  // Chevrons are directional and must mirror in RTL; X (close) is non-directional and must not.
-  const BackIcon = I18nManager.isRTL ? ChevronRight : ChevronLeft;
+  // Chevrons are directional and must mirror with the app language's direction (not the
+  // device's); X (close) is non-directional and must not.
+  const BackIcon = i18n.dir() === 'rtl' ? ChevronRight : ChevronLeft;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.surface }]}>

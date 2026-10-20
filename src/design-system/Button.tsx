@@ -119,6 +119,8 @@ const styles = StyleSheet.create({
     fontSize: typography.bodyStrong.fontSize,
     fontWeight: typography.bodyStrong.fontWeight,
     lineHeight: typography.bodyStrong.lineHeight,
+    // A label that wraps (e.g. a long English label in a half-width Dialog button) stays centered.
+    textAlign: 'center',
   },
 });
 

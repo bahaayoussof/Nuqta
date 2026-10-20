@@ -1,4 +1,10 @@
-import { isAuthRetryableFetchError, type AuthError, type User } from '@supabase/supabase-js';
+import {
+  FunctionsFetchError,
+  FunctionsHttpError,
+  isAuthRetryableFetchError,
+  type AuthError,
+  type User,
+} from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 
 import type { Profile } from '@/types/auth';
@@ -10,22 +16,25 @@ import { supabase } from './supabaseClient';
  * (contracts/auth-service.md, Constitution Principle VIII). Feature hooks and UI never import
  * `supabaseClient` themselves.
  *
- * Implemented so far: `getSession()` and `signOut()` — the method-agnostic session check
- * (FR-008) and local-only sign-out (FR-009/FR-010) — and `signInWithGoogle()` (US1).
- * `signUpWithPassword`, `signInWithPassword`, password-reset, and `deleteAccount` are added by
- * their respective user-story phases (US2–US4, US7).
+ * Methods: `getSession()` and `signOut()` — the method-agnostic session check (FR-008) and
+ * local-only sign-out (FR-009/FR-010) — `signInWithGoogle()` (US1),
+ * `signUpWithPassword()` / `resendConfirmationEmail()` / `exchangeEmailLinkCode()` /
+ * `completeSignUpConfirmation()` (US2),
+ * `signInWithPassword()` (US3), `requestPasswordReset()` / `completePasswordReset()` (US4) and
+ * `deleteAccount()` (US7).
  */
 
-/**
- * Subset of the closed error-category set in contracts/auth-service.md §Error handling contract
- * that this phase can actually produce. Later phases extend the union as their methods land.
- */
+/** The closed error-category set of contracts/auth-service.md §Error handling contract. */
 export type AuthErrorCategory =
   | 'network'
   | 'invalid_session'
+  | 'invalid_credentials'
   | 'server_error'
   | 'cancelled'
-  | 'provider_error';
+  | 'provider_error'
+  | 'weak_password'
+  | 'link_expired_or_used'
+  | 'rate_limited';
 
 /** Typed failure surfaced to feature hooks instead of a raw provider exception. */
 export class AuthRepositoryError extends Error {
@@ -73,6 +82,24 @@ function classifyAuthError(error: AuthError): AuthErrorCategory {
     return error.status ? 'server_error' : 'network';
   }
   return error.status !== undefined && error.status >= 500 ? 'server_error' : 'invalid_session';
+}
+
+/** A request the backend could not answer: unreachable is `network`, anything else `server_error`. */
+function requestFailureCategory(error: AuthError): 'network' | 'server_error' {
+  return isAuthRetryableFetchError(error) && !error.status ? 'network' : 'server_error';
+}
+
+/**
+ * True when the backend did not answer the request itself: unreachable, failing (5xx) or rate
+ * limiting (429). Any other answer is about the submitted data.
+ */
+function isRequestFailure(error: AuthError): boolean {
+  return (
+    isAuthRetryableFetchError(error) ||
+    error.status === undefined ||
+    error.status >= 500 ||
+    error.status === 429
+  );
 }
 
 /**
@@ -176,7 +203,10 @@ export async function signOut(): Promise<{ success: boolean }> {
   return { success: !error };
 }
 
-/** Redirect URL of the OAuth browser session (research.md §Deep-link scheme and redirect URLs). */
+/**
+ * Redirect URL of the OAuth browser session and of the sign-up confirmation email
+ * (research.md §Deep-link scheme and redirect URLs).
+ */
 const OAUTH_REDIRECT_URL = 'nuqta://callback';
 
 /**
@@ -184,6 +214,9 @@ const OAUTH_REDIRECT_URL = 'nuqta://callback';
  * `ON CONFLICT DO NOTHING` insert: safe to retry, and an existing row — including its display
  * name — is never modified. `locale`/`theme`/`currency` are omitted on purpose so the database
  * defaults apply (tasks.md U1).
+ *
+ * The display name is the one entered at email/password sign-up (`display_name`, stored in the
+ * user metadata by `signUpWithPassword`), else Google's, else the email.
  */
 async function ensureProfile(user: User): Promise<Profile> {
   if (!user.email) {
@@ -191,14 +224,14 @@ async function ensureProfile(user: User): Promise<Profile> {
   }
 
   const metadata = user.user_metadata as Record<string, unknown>;
-  const googleName = [metadata.full_name, metadata.name].find(
+  const name = [metadata.display_name, metadata.full_name, metadata.name].find(
     (value): value is string => typeof value === 'string' && value.trim() !== '',
   );
 
   const { error, status } = await supabase
     .from('profiles')
     .upsert(
-      { id: user.id, email: user.email, display_name: googleName ?? user.email },
+      { id: user.id, email: user.email, display_name: name ?? user.email },
       { onConflict: 'id', ignoreDuplicates: true },
     );
 
@@ -273,4 +306,229 @@ export async function signInWithGoogle(): Promise<SessionResult> {
     await signOut();
     throw cause;
   }
+}
+
+const PENDING_CONFIRMATION = { status: 'pending_confirmation' } as const;
+
+/**
+ * Email/password sign-up (FR-026, FR-029) per contracts/auth-service.md: creates an unconfirmed
+ * identity and has Supabase send the confirmation email, which links back to
+ * `nuqta://callback`. No session and no profile yet — the profile is created on confirmation by
+ * `completeSignUpConfirmation()`, so the entered display name travels in the user metadata.
+ *
+ * The outcome is the same whether the email is new or already belongs to a verified account: an
+ * "already registered" answer is reported as pending too, so it never reveals account existence.
+ */
+export async function signUpWithPassword({
+  email,
+  password,
+  displayName,
+}: {
+  email: string;
+  password: string;
+  displayName: string;
+}): Promise<typeof PENDING_CONFIRMATION> {
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: OAUTH_REDIRECT_URL, data: { display_name: displayName } },
+  });
+
+  if (error) {
+    if (error.code === 'weak_password') {
+      throw new AuthRepositoryError('weak_password', error);
+    }
+    if (error.code === 'user_already_exists' || error.code === 'email_exists') {
+      return PENDING_CONFIRMATION;
+    }
+    throw new AuthRepositoryError(requestFailureCategory(error), error);
+  }
+
+  return PENDING_CONFIRMATION;
+}
+
+/**
+ * Exchanges the `?code=` of a `nuqta://callback` email link (sign-up confirmation or password
+ * recovery) exactly once and reports which kind it was (contracts/auth-service.md, ADR-021). A code
+ * the auth server refuses — expired, already used, or opened on a device without the PKCE verifier
+ * that started the flow — is `link_expired_or_used`.
+ */
+export async function exchangeEmailLinkCode({
+  code,
+}: {
+  code: string;
+}): Promise<{ type: 'signup' | 'recovery' }> {
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (error || !data.session) {
+    const category = error ? classifyAuthError(error) : 'link_expired_or_used';
+    throw new AuthRepositoryError(
+      category === 'invalid_session' ? 'link_expired_or_used' : category,
+      error,
+    );
+  }
+
+  // auth-js returns `redirectType` (documented on `exchangeCodeForSession`) but its type omits it.
+  const { redirectType } = data as { redirectType?: string | null };
+  return { type: redirectType === 'recovery' ? 'recovery' : 'signup' };
+}
+
+/**
+ * Completes an email/password sign-up once the confirmation link has established a session
+ * (FR-005, FR-024). Supabase's automatic identity linking may have attached the new identity to
+ * an existing verified user (e.g. one created via Google): the create-if-missing bootstrap then
+ * leaves that user's profile untouched. Without a session the link did not confirm anything:
+ * `link_expired_or_used`.
+ */
+export async function completeSignUpConfirmation(): Promise<SessionResult> {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) {
+    const category = classifyAuthError(error);
+    throw new AuthRepositoryError(
+      category === 'invalid_session' ? 'link_expired_or_used' : category,
+      error,
+    );
+  }
+  if (!data.session) {
+    throw new AuthRepositoryError('link_expired_or_used');
+  }
+
+  const { session } = data;
+  try {
+    return { session, profile: await ensureProfile(session.user) };
+  } catch (cause) {
+    // Same rule as Google sign-in: no session stays on the device without its profile.
+    await signOut();
+    throw cause;
+  }
+}
+
+/**
+ * Sends the sign-up confirmation email again for a still-pending sign-up (FR-027). Supabase rate
+ * limits it; hitting that limit is `rate_limited`. Like sign-up, the answer does not depend on
+ * whether the email belongs to an account.
+ */
+export async function resendConfirmationEmail({ email }: { email: string }): Promise<void> {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: OAUTH_REDIRECT_URL },
+  });
+
+  if (error) {
+    throw new AuthRepositoryError(
+      error.status === 429 ? 'rate_limited' : requestFailureCategory(error),
+      error,
+    );
+  }
+}
+
+/**
+ * Email/password sign-in (FR-003, FR-006). "No such account", "wrong password" and "email not
+ * confirmed yet" all fail with the one generic `invalid_credentials`, so the answer never reveals
+ * whether an email is registered. On success the same create-if-missing bootstrap as the other
+ * paths runs: a confirmed account whose confirmation link was opened elsewhere has no profile yet,
+ * and an existing profile is never modified.
+ */
+export async function signInWithPassword({
+  email,
+  password,
+}: {
+  email: string;
+  password: string;
+}): Promise<SessionResult> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    throw new AuthRepositoryError(
+      isRequestFailure(error) ? requestFailureCategory(error) : 'invalid_credentials',
+      error,
+    );
+  }
+  if (!data.session) {
+    throw new AuthRepositoryError('invalid_credentials');
+  }
+
+  const { session } = data;
+  try {
+    return { session, profile: await ensureProfile(session.user) };
+  } catch (cause) {
+    // Same rule as the other sign-in paths: no session stays on the device without its profile.
+    await signOut();
+    throw cause;
+  }
+}
+
+/**
+ * Requests the password-reset email (FR-004), which links back to `nuqta://callback`. The outcome
+ * is the same whether or not the email belongs to an account (FR-025): only a request the backend
+ * did not answer fails (`network` / `server_error`); any other answer reads as sent.
+ */
+export async function requestPasswordReset({ email }: { email: string }): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: OAUTH_REDIRECT_URL,
+  });
+
+  if (error && isRequestFailure(error)) {
+    throw new AuthRepositoryError(requestFailureCategory(error), error);
+  }
+}
+
+/**
+ * Sets the new password with the recovery session the reset link established (FR-004), then ends
+ * that session on this device so the user signs in with the new password. Without a recovery
+ * session the link did not authorize anything: `link_expired_or_used`.
+ */
+export async function completePasswordReset({
+  newPassword,
+}: {
+  newPassword: string;
+}): Promise<void> {
+  const { data, error: sessionError } = await supabase.auth.getSession();
+
+  if (sessionError) {
+    const category = classifyAuthError(sessionError);
+    throw new AuthRepositoryError(
+      category === 'invalid_session' ? 'link_expired_or_used' : category,
+      sessionError,
+    );
+  }
+  if (!data.session) {
+    throw new AuthRepositoryError('link_expired_or_used');
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+  if (error) {
+    if (error.code === 'weak_password' || error.code === 'same_password') {
+      throw new AuthRepositoryError('weak_password', error);
+    }
+    throw new AuthRepositoryError(
+      isRequestFailure(error) ? requestFailureCategory(error) : 'link_expired_or_used',
+      error,
+    );
+  }
+
+  await signOut();
+}
+
+/**
+ * Permanent account deletion (FR-013–FR-017) through the `delete-account` Edge Function, which
+ * identifies the caller from the session's JWT and holds the privileged key server-side
+ * (research.md §Account deletion architecture). The local session is dropped only after the
+ * function confirmed the deletion; on any failure nothing is cleaned up locally.
+ */
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+
+  if (error) {
+    if (error instanceof FunctionsFetchError) {
+      throw new AuthRepositoryError('network', error);
+    }
+    const status = error instanceof FunctionsHttpError ? (error.context as Response).status : 0;
+    throw new AuthRepositoryError(status === 401 ? 'invalid_session' : 'server_error', error);
+  }
+
+  await signOut();
 }

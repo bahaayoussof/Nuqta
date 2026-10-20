@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
@@ -31,10 +32,12 @@ export function Dialog({
 }: DialogProps) {
   const colors = useColors();
   const shadow = elevation.elevation2[useElevationScheme()];
+  const { i18n } = useTranslation();
 
+  // A Modal is its own native root, so it does not inherit the app's layout direction.
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+      <View style={[styles.overlay, { backgroundColor: colors.overlay, direction: i18n.dir() }]}>
         <View
           style={[
             styles.card,

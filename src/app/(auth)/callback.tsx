@@ -1,24 +1,106 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuth } from '@/features/auth/useAuth';
+import { Button } from '@/design-system/Button';
+import { spacing, typography, useColors } from '@/design-system/tokens';
+import { useAuth, useEmailLink } from '@/features/auth/useAuth';
 import { SessionCheckView } from '@/features/auth/SessionCheckView';
+
+/** Codes already exchanged in this app run: a code is exchanged once, even if the route remounts. */
+const exchangedCodes = new Set<string>();
 
 /**
  * Deep-link landing route for `nuqta://callback` (plan.md, research.md §Deep-link scheme and
- * redirect URLs). On Android the Google OAuth return reaches this route as well as the browser
- * session. It never exchanges a code: the Google exchange belongs to `signInWithGoogle()`
- * (T027, T041 (a)). While that attempt is in flight it shows the session-check loading state;
- * on success the `(auth)` guard moves the user into `(app)`, otherwise this returns to Welcome,
- * which shows the attempt's error.
+ * redirect URLs, contracts/auth-service.md `exchangeEmailLinkCode`).
  *
- * Email confirmation and recovery links are handled here by T041/T059.
+ * - Google sign-in in flight: the Android OAuth return lands here too, but `signInWithGoogle()`
+ *   owns that code (T041 (a)), so this only shows the loading state.
+ * - Email link with `?code=` (T041 sign-up confirmation, T059 recovery): exchanged once; sign-up
+ *   lets the `(auth)` guard move the user into `(app)`, recovery goes to `reset-password`.
+ * - Expired, used or wrong-device link (Supabase `?error=`, or a refused code): a localized error
+ *   with "request new confirmation email" and "request a new link" actions (FR-028).
+ * - Anything else (a finished or failed Google attempt) returns to Welcome, which shows its result.
  */
 export default function CallbackScreen() {
-  const { signingIn } = useAuth();
+  const { t } = useTranslation('auth');
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { signingIn, signInErrorKey } = useAuth();
+  const { exchange, exchanging, linkType, emailLinkErrorKey } = useEmailLink();
+  const params = useLocalSearchParams<{ code?: string; error?: string }>();
+  const code = typeof params.code === 'string' ? params.code : undefined;
 
-  if (signingIn) {
-    return <SessionCheckView failed={false} onRetry={() => undefined} />;
+  useEffect(() => {
+    if (code && !signingIn && !exchangedCodes.has(code)) {
+      exchangedCodes.add(code);
+      exchange(code);
+    }
+  }, [code, signingIn, exchange]);
+
+  if (linkType === 'recovery') {
+    return <Redirect href="/(auth)/reset-password" />;
   }
 
-  return <Redirect href="/(auth)/welcome" />;
+  const errorKey =
+    emailLinkErrorKey ?? (params.error && !signInErrorKey ? 'callback.errors.linkExpired' : null);
+
+  if (!errorKey) {
+    if (signingIn || code) {
+      // Exchanging, or signed in and about to be redirected by the `(auth)` guard.
+      return <SessionCheckView failed={false} onRetry={() => undefined} />;
+    }
+    return <Redirect href="/(auth)/welcome" />;
+  }
+
+  return (
+    <ScrollView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + spacing.space6, paddingBottom: insets.bottom + spacing.space6 },
+      ]}
+    >
+      <Text accessibilityRole="alert" style={[styles.body, { color: colors.textPrimary }]}>
+        {t(errorKey)}
+      </Text>
+      {errorKey === 'callback.errors.linkExpired' ? (
+        <>
+          <Button
+            label={t('callback.requestConfirmationEmail')}
+            onPress={() => router.replace('/(auth)/sign-up')}
+          />
+          <Button
+            label={t('resetPassword.requestNewLink')}
+            variant="secondary"
+            onPress={() => router.replace('/(auth)/forgot-password')}
+          />
+        </>
+      ) : (
+        <Button
+          label={t('session.retry')}
+          loading={exchanging}
+          onPress={() => code && exchange(code)}
+        />
+      )}
+    </ScrollView>
+  );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  content: {
+    gap: spacing.space4,
+    paddingHorizontal: spacing.space6,
+  },
+  body: {
+    fontSize: typography.body.fontSize,
+    fontWeight: typography.body.fontWeight,
+    lineHeight: typography.body.lineHeight,
+  },
+});

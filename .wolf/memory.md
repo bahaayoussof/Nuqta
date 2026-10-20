@@ -199,3 +199,101 @@
 | 17:58 | Google sign-in verified end-to-end on emulator debug build after the user's Google Cloud fix (pkce token 200, profile untouched, session persists across restart) | STATUS.md, buglog.json | success, no code change | ~25k |
 | -- | 2026-10-19: restored jest (expo-modules-core lockfile hoist, 1 line); jest 69 pass/4 skip (T015), tsc+eslint clean; ticked T027/T028/T029 in tasks.md (user-authorized) | package-lock.json, tasks.md | done | ~20k |
 | -- | 2026-10-19 commit prep: .gitignore /android/ + .mcp.json; npm uninstall @types/react-native; jest 69 pass/4 skip, tsc+eslint clean; integration config --listTests ok (not run) | .gitignore, package.json, package-lock.json | ready, not staged | ~15k |
+
+## Session: 2026-10-19 10:32
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 13:05 | US2: schema, signUp/resend/completeSignUpConfirmation, useSignUp, sign-up screen, Welcome create-account; 5 test files; device check | src/features/auth/schemas.ts, authRepository.ts, useAuth.ts, (auth)/sign-up.tsx, welcome.tsx, i18n, tests/* | jest 104 pass/4 skip; T032,T033,T035,T036,T039,T043 ticked; T041 blocked on contract | ~60k |
+
+## Session: 2026-10-19 13:15
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-19 13:16
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 13:16 | Merged safe allow + ask rules into Claude Code local permissions (ask overrides old broad allows) | .claude/settings.local.json | 126 allow / 111 ask, JSON valid | ~3k |
+
+## Session: 2026-10-19 13:18
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:30 | US3–US7 + Polish pass: sign-in/forgot/reset/account screens, repository methods, delete-account Edge Function (not deployed), 13 new test files; ticked T044–T053,T056,T061–T073,T078,T080,T082 | src/**, tests/**, supabase/functions/delete-account, tasks.md | jest 151/151 pass (4 skipped), tsc/eslint clean, T015 live 4/4, device run OK | ~200k |
+
+## Session: 2026-10-19 14:42
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:10 | RTL/UI alignment fix: direction from i18n.dir() at root layout + Dialog Modal + AppHeader chevron; verified ar+en on Nuqta_API_34 (sign-in, sign-up, forgot, reset, account, delete dialog); jest 151 pass, tsc+eslint clean | src/app/_layout.tsx, src/design-system/{Dialog,AppHeader}.tsx | done, uncommitted | ~60k |
+
+## Session: 2026-10-19 15:13
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 12:30 | T041: contract `exchangeEmailLinkCode` (approved), repo + `useEmailLink` + callback.tsx + callback.* i18n + 8 tests; device: bogus code / ?error= → expired-link screen | contracts/auth-service.md, authRepository.ts, useAuth.ts, (auth)/callback.tsx, locales, sign-up.test.tsx | jest 159/4 skip, tsc/eslint 0 | ~40k |
+| 12:30 | Deployed delete-account v1 (verify_jwt) + live script + device delete of throwaway users; ticked T001–T004, T074–T077, T081; Button label centered | supabase fn, tasks.md, Button.tsx, STATUS.md | verified | ~30k |
+
+## Session: 2026-10-20 12:34
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-20 12:34
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 14:01 | Real-email pass (sign-up pending verified; links not delivered to app) then deferred; verified+ticked T031/T037/T038/T054/T057/T058 | tasks.md, STATUS.md | tsc/eslint 0, jest 159/4 skip | ~60k |
+
+## Session: 2026-10-20 14:10
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 14:14 | Permissions cleanup: moved all rules to settings.local.json, pruned ~45 one-off rules, narrowed adb shell/gh pr/npx expo/tsc, kept+extended ask list | .claude/settings*.json | verified (JSON valid, old ask preserved, no overlap, live test ok) | ~6k |
+
+## Session: 2026-10-20 14:16
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-20 14:22
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 14:25 | Permissions fix: narrowed ask rules overriding routine work (adb install/input/force-stop, expo run:android, get_publishable_keys); added PS mirrors, emulator.exe, openwolf, Supabase read-only MCP | .claude/settings.local.json | verified: typecheck, lint, adb, git status, supabase list_* ran without prompts | ~3k |
+
+## Session: 2026-10-20 14:30
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 14:47 | T034 verified: rebuilt baha2youssof as email/password user 59e82be9, Google sign-in linked onto it (email+google identities, 1 profile untouched); ticked T034 | tasks.md, STATUS.md | pass | ~8k |
+
+## Session: 2026-10-20 14:48
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 14:55 | Rebuilt .claude/settings.local.json permissions (acceptEdits, 211 allow/128 ask/0 deny); backup .claude/settings.local.json.bak-2026-10-20 | .claude/settings.local.json | verified typecheck/lint/git/adb/supabase MCP read | ~25k |
+| 15:10 | Simplified permissions: dontAsk mode, 224 allow / 35 ask; routine adb/gradle/prebuild/pm clear moved to allow | .claude/settings.local.json | sim + live tests OK | ~15k |
+| 15:25 | Permissions final: acceptEdits, 225 allow / 75 ask, sensitive git/supabase/secrets/destructive asks restored | .claude/settings.local.json | sim + lint/adb/git/MCP OK | ~8k |
+
+## Session: 2026-10-20 15:00
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-20 15:02
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:04 | UI-inspection prompts fixed: split dump/pull/Grep, PowerShell for /sdcard paths; no settings change | .wolf/cerebrum.md | verified no prompt | ~2k |
+
+## Session: 2026-10-20 15:05
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:21 | T055/T059/T060 verified on device with real recovery email (2nd link; 1st killed by double /recover); ticked [X]; deleted bc39919a via in-app Delete after identity check | specs/001-authentication/tasks.md, .wolf/buglog.json, .wolf/cerebrum.md | pass | ~40k |
+| 15:30 | Diagnosed sign-up generic error: /signup 429 over_email_send_rate_limit x2; no code change | .wolf/buglog.json, .wolf/STATUS.md | diagnosed | ~8k |
+| 15:35 | Real-email tests stopped per user; reverted T055/T059/T060 ticks; no approved next task (002 Persons unspecified) | specs/001-authentication/tasks.md, .wolf/STATUS.md | stopped | ~3k |
+| 15:40 | Reconciled T055/T059/T060 against recorded evidence; re-ticked [X]; 4 auth tasks remain (T040/T041/T042/T079) | specs/001-authentication/tasks.md, .wolf/STATUS.md | done | ~2k |

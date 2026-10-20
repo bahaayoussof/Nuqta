@@ -47,10 +47,10 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 **Purpose**: Project initialization — this is the first feature in a greenfield repo, so the base project doesn't exist yet.
 
-- [ ] T001 Initialize Expo + TypeScript (strict mode) project with the proposed source structure (`src/app`, `src/features`, `src/services`, `src/design-system`, `src/hooks`, `src/lib`, `src/i18n`, `src/types`) per `specs/architecture.md`
-- [ ] T002 [P] Configure ESLint/Prettier/TypeScript strict config per `specs/architecture.md`
-- [ ] T003 [P] Install and configure the approved stack needed by this feature: `expo-router`, `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `react-hook-form`, `zod`, `i18next`/`react-i18next`, `@react-native-async-storage/async-storage`, `lucide-react-native` (per `specs/architecture.md` approved stack — no other libraries)
-- [ ] T004 Configure Supabase URL/anon-key environment variables for the client (no service-role key anywhere in client config, per FR-017) in app config
+- [X] T001 Initialize Expo + TypeScript (strict mode) project with the proposed source structure (`src/app`, `src/features`, `src/services`, `src/design-system`, `src/hooks`, `src/lib`, `src/i18n`, `src/types`) per `specs/architecture.md`
+- [X] T002 [P] Configure ESLint/Prettier/TypeScript strict config per `specs/architecture.md`
+- [X] T003 [P] Install and configure the approved stack needed by this feature: `expo-router`, `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `react-hook-form`, `zod`, `i18next`/`react-i18next`, `@react-native-async-storage/async-storage`, `lucide-react-native` (per `specs/architecture.md` approved stack — no other libraries)
+- [X] T004 Configure Supabase URL/anon-key environment variables for the client (no service-role key anywhere in client config, per FR-017) in app config
 
 ---
 
@@ -136,23 +136,24 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 2
 
-- [ ] T031 [P] [US2] Integration test: sign-up happy path — submit → pending "check your email" state → confirm via deep link → profile created → authenticated in `tests/integration/auth/sign-up.test.tsx`
-- [ ] T032 [P] [US2] Integration test: mismatched password/confirmation blocks submission with inline error, no account created in `tests/integration/auth/sign-up-validation.test.tsx`
-- [ ] T033 [P] [US2] Integration test: sign-up on an email already verified via Google returns the identical "check your email" response as a fresh email (no distinguishable signal); confirming resolves to the existing Google-linked profile, not a new one in `tests/integration/auth/sign-up-collision.test.tsx`
-- [ ] T034 [P] [US2] **(item 7 — reverse identity-linking direction)** Integration test: given an existing, confirmed email/password account, signing in with Google using that same verified email resolves to the same profile/auth user (not a new one) in `tests/integration/auth/google-links-existing-password-account.test.tsx` — depends on T027 (US1's `signInWithGoogle`) and T038 below (needs a confirmed email/password account to exist first); no custom merge logic is added — this only verifies Supabase's automatic linking, per `research.md`
-- [ ] T035 [P] [US2] Unit test: sign-up Zod schema — email well-formed, password meets configured minimum, password confirmation must equal password, display name required non-empty — in `tests/unit/auth/signUpSchema.test.ts`
+- [X] T031 [P] [US2] Integration test: sign-up happy path — submit → pending "check your email" state → confirm via deep link → profile created → authenticated in `tests/integration/auth/sign-up.test.tsx`
+- [X] T032 [P] [US2] Integration test: mismatched password/confirmation blocks submission with inline error, no account created in `tests/integration/auth/sign-up-validation.test.tsx`
+- [X] T033 [P] [US2] Integration test: sign-up on an email already verified via Google returns the identical "check your email" response as a fresh email (no distinguishable signal); confirming resolves to the existing Google-linked profile, not a new one in `tests/integration/auth/sign-up-collision.test.tsx`
+- [X] T034 [P] [US2] **(item 7 — reverse identity-linking direction)** Integration test: given an existing, confirmed email/password account, signing in with Google using that same verified email resolves to the same profile/auth user (not a new one) in `tests/integration/auth/google-links-existing-password-account.test.tsx` — depends on T027 (US1's `signInWithGoogle`) and T038 below (needs a confirmed email/password account to exist first); no custom merge logic is added — this only verifies Supabase's automatic linking, per `research.md`
+- [X] T035 [P] [US2] Unit test: sign-up Zod schema — email well-formed, password meets configured minimum, password confirmation must equal password, display name required non-empty — in `tests/unit/auth/signUpSchema.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T036 [P] [US2] Define the sign-up Zod schema in `src/features/auth/schemas.ts`: `email` (well-formed, required), `password` (provider-minimum only, no invented complexity rules per FR-018), `passwordConfirmation` (`refine` equal to `password`, FR-019), `displayName` (required, non-empty, reasonable max length, FR-020)
-- [ ] T037 [US2] Implement `signUpWithPassword({ email, password, displayName })` in `src/services/auth/authRepository.ts`: creates an unconfirmed Supabase identity and triggers the confirmation email; returns `{ status: 'pending_confirmation' }` with no session/profile yet and no distinguishable "already in use" error, whether the email is new or already verified elsewhere (FR-026, FR-029) — depends on T018
-- [ ] T038 [US2] Implement `completeSignUpConfirmation()` in `src/services/auth/authRepository.ts`: on confirmation, ensure a `profiles` row exists for the resulting user id (create-if-missing using the sign-up form's email/display name — **omitting `locale`/`theme`/`currency` so DB defaults apply, per U1** — or leave an existing Google-linked profile untouched if automatic identity linking attached this identity to it) then return `{ session, profile }` (FR-005, FR-024) — depends on T037
-- [ ] T039 [US2] Build the sign-up form screen (React Hook Form + Zod, using the shared `TextInput`/`Button` primitives) in `src/app/(auth)/sign-up.tsx`: email, password, password confirmation, display name fields with inline validation errors — all labels/errors via i18next keys added to `src/i18n/locales/{en,ar}/auth.json` as this screen is built, no hardcoded strings — depends on T036, T008, T007
+- [X] T036 [P] [US2] Define the sign-up Zod schema in `src/features/auth/schemas.ts`: `email` (well-formed, required), `password` (provider-minimum only, no invented complexity rules per FR-018), `passwordConfirmation` (`refine` equal to `password`, FR-019), `displayName` (required, non-empty, reasonable max length, FR-020)
+- [X] T037 [US2] Implement `signUpWithPassword({ email, password, displayName })` in `src/services/auth/authRepository.ts`: creates an unconfirmed Supabase identity and triggers the confirmation email; returns `{ status: 'pending_confirmation' }` with no session/profile yet and no distinguishable "already in use" error, whether the email is new or already verified elsewhere (FR-026, FR-029) — depends on T018
+- [X] T038 [US2] Implement `completeSignUpConfirmation()` in `src/services/auth/authRepository.ts`: on confirmation, ensure a `profiles` row exists for the resulting user id (create-if-missing using the sign-up form's email/display name — **omitting `locale`/`theme`/`currency` so DB defaults apply, per U1** — or leave an existing Google-linked profile untouched if automatic identity linking attached this identity to it) then return `{ session, profile }` (FR-005, FR-024) — depends on T037
+- [X] T039 [US2] Build the sign-up form screen (React Hook Form + Zod, using the shared `TextInput`/`Button` primitives) in `src/app/(auth)/sign-up.tsx`: email, password, password confirmation, display name fields with inline validation errors — all labels/errors via i18next keys added to `src/i18n/locales/{en,ar}/auth.json` as this screen is built, no hardcoded strings — depends on T036, T008, T007
 - [ ] T040 [US2] Add the inline "check your email" pending state and resend action (using the Toast/feedback primitive for the "resent" confirmation) to `src/app/(auth)/sign-up.tsx` (FR-027) — i18next keys, no hardcoded strings — depends on T037, T039, T011
 - [ ] T041 [US2] Implement the deep-link callback route `src/app/(auth)/callback.tsx`: inspect the returned link/session type; on a signup-confirmation type, call `completeSignUpConfirmation()` and let the route guard proceed into `(app)`; on an expired/already-used link, show a clear i18next-localized error with a "request new confirmation email" action (FR-028) — depends on T038, T021, T024
   - **Clarified 2026-10-13 (ADR-021)**: the client uses PKCE, so the link arrives carrying a code, not tokens, and the link type comes from the result of the exchange. Acceptance criteria added: (a) a code is exchanged exactly once — this route must not exchange a code that belongs to a Google sign-in browser session still in progress (T027 owns that exchange); (b) a link opened on a device that did not start the flow has no stored verifier and cannot complete — it is shown the same clear error and "request new confirmation email" action as an expired link; the error category for that case must be named in `contracts/auth-service.md` before this task starts; (c) this route uses no `crypto.subtle` API beyond what ADR-021's partial adapter provides.
+  - **Resolved 2026-10-19 (user-approved)**: the wrong-device case is `link_expired_or_used`; the exchange is the new repository method `exchangeEmailLinkCode({ code })` → `{ type: 'signup' | 'recovery' }` (`contracts/auth-service.md`).
 - [ ] T042 [US2] **(resolves G2 verification — signup side)** Verify against a real/staging Supabase project: (a) a signup-confirmation email link opens the app via the scheme configured in T024; (b) `callback.tsx` routing receives the expected `signup`/confirmation session type; (c) the user lands authenticated per T041 — depends on T024, T041
-- [ ] T043 [US2] Add a "Create account" link (shared `Button`/link style, i18next keys) on `src/app/(auth)/welcome.tsx` routing to `sign-up.tsx` (FR-021) — depends on T023, T039
+- [X] T043 [US2] Add a "Create account" link (shared `Button`/link style, i18next keys) on `src/app/(auth)/welcome.tsx` routing to `sign-up.tsx` (FR-021) — depends on T023, T039
 
 **Checkpoint**: User Stories 1 AND 2 both work independently, including both directions of identity linking.
 
@@ -166,15 +167,15 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 3
 
-- [ ] T044 [P] [US3] Integration test: sign-in with correct email/password authenticates into the existing profile in `tests/integration/auth/sign-in.test.tsx`
-- [ ] T045 [P] [US3] Integration test: sign-in with a non-matching combination shows one generic error that does not reveal whether the email is registered in `tests/integration/auth/sign-in-invalid.test.tsx`
+- [X] T044 [P] [US3] Integration test: sign-in with correct email/password authenticates into the existing profile in `tests/integration/auth/sign-in.test.tsx`
+- [X] T045 [P] [US3] Integration test: sign-in with a non-matching combination shows one generic error that does not reveal whether the email is registered in `tests/integration/auth/sign-in-invalid.test.tsx`
 
 ### Implementation for User Story 3
 
-- [ ] T046 [P] [US3] Define the sign-in Zod schema in `src/features/auth/schemas.ts`: `email` (well-formed, required), `password` (non-empty — correctness is verified server-side, not re-validated client-side)
-- [ ] T047 [US3] Implement `signInWithPassword({ email, password })` in `src/services/auth/authRepository.ts`, mapping every failure mode ("no such account" and "wrong password") to a single generic `invalid_credentials` error (FR-003) — depends on T018
-- [ ] T048 [US3] Build the sign-in form screen (React Hook Form + Zod, shared `TextInput`/`Button` primitives) in `src/app/(auth)/sign-in.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T046, T047, T008, T007
-- [ ] T049 [US3] Add a "Sign in" link on `src/app/(auth)/welcome.tsx` routing to `sign-in.tsx` (FR-021) — depends on T023, T048
+- [X] T046 [P] [US3] Define the sign-in Zod schema in `src/features/auth/schemas.ts`: `email` (well-formed, required), `password` (non-empty — correctness is verified server-side, not re-validated client-side)
+- [X] T047 [US3] Implement `signInWithPassword({ email, password })` in `src/services/auth/authRepository.ts`, mapping every failure mode ("no such account" and "wrong password") to a single generic `invalid_credentials` error (FR-003) — depends on T018
+- [X] T048 [US3] Build the sign-in form screen (React Hook Form + Zod, shared `TextInput`/`Button` primitives) in `src/app/(auth)/sign-in.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T046, T047, T008, T007
+- [X] T049 [US3] Add a "Sign in" link on `src/app/(auth)/welcome.tsx` routing to `sign-in.tsx` (FR-021) — depends on T023, T048
 
 **Checkpoint**: All three P1 stories (Welcome entry fully wired) work independently.
 
@@ -188,21 +189,21 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 4
 
-- [ ] T050 [P] [US4] Integration test: forgot-password request returns an identical generic response for a known vs. an unknown email in `tests/integration/auth/forgot-password.test.tsx`
-- [ ] T051 [P] [US4] Integration test: completing reset with a valid link sets the new password and a subsequent sign-in succeeds with it in `tests/integration/auth/reset-password.test.tsx`
-- [ ] T052 [P] [US4] Integration test: an expired/already-used reset link shows a clear error with a "request new link" option in `tests/integration/auth/reset-password-expired.test.tsx`
+- [X] T050 [P] [US4] Integration test: forgot-password request returns an identical generic response for a known vs. an unknown email in `tests/integration/auth/forgot-password.test.tsx`
+- [X] T051 [P] [US4] Integration test: completing reset with a valid link sets the new password and a subsequent sign-in succeeds with it in `tests/integration/auth/reset-password.test.tsx`
+- [X] T052 [P] [US4] Integration test: an expired/already-used reset link shows a clear error with a "request new link" option in `tests/integration/auth/reset-password-expired.test.tsx`
 
 ### Implementation for User Story 4
 
-- [ ] T053 [P] [US4] Define the forgot-password-request Zod schema (`email`, well-formed) and reset-password-completion Zod schema (`newPassword` provider-minimum, `passwordConfirmation` refine-equal) in `src/features/auth/schemas.ts`
-- [ ] T054 [US4] Implement `requestPasswordReset({ email })` in `src/services/auth/authRepository.ts`: always the same generic success outcome regardless of whether the email matches an account (FR-004, FR-025) — depends on T018
-- [ ] T055 [US4] Implement `completePasswordReset({ newPassword })` in `src/services/auth/authRepository.ts` using the recovery session attached by the deep link (FR-004) — depends on T018
-- [ ] T056 [US4] Implement the `usePasswordReset` hook wrapping request/complete calls in `src/features/auth/usePasswordReset.ts` — depends on T054, T055
-- [ ] T057 [US4] Build the forgot-password request screen (email field, shared `TextInput`/`Button`, concise inline success feedback per DESIGN.md §40) in `src/app/(auth)/forgot-password.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T053, T056, T008, T007
-- [ ] T058 [US4] Build the reset-password completion screen (new password + confirmation fields, shared `TextInput`/`Button`) in `src/app/(auth)/reset-password.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T053, T056, T008, T007
-- [ ] T059 [US4] Extend `src/app/(auth)/callback.tsx` to handle the `recovery` link type by routing to `reset-password.tsx` with the recovery session, and to show a clear i18next-localized error + "request new link" action for an expired/used recovery link — depends on T041, T058, T024
-- [ ] T060 [US4] **(resolves G2 verification — reset side)** Verify against a real/staging Supabase project: (a) a password-reset email link opens the app via the scheme configured in T024; (b) `callback.tsx` routing receives the expected `recovery` session type; (c) the user lands on `reset-password.tsx` per T059 — depends on T024, T059
-- [ ] T061 [US4] Add a "Forgot password" link on `src/app/(auth)/sign-in.tsx` routing to `forgot-password.tsx` — depends on T048, T057
+- [X] T053 [P] [US4] Define the forgot-password-request Zod schema (`email`, well-formed) and reset-password-completion Zod schema (`newPassword` provider-minimum, `passwordConfirmation` refine-equal) in `src/features/auth/schemas.ts`
+- [X] T054 [US4] Implement `requestPasswordReset({ email })` in `src/services/auth/authRepository.ts`: always the same generic success outcome regardless of whether the email matches an account (FR-004, FR-025) — depends on T018
+- [X] T055 [US4] Implement `completePasswordReset({ newPassword })` in `src/services/auth/authRepository.ts` using the recovery session attached by the deep link (FR-004) — depends on T018
+- [X] T056 [US4] Implement the `usePasswordReset` hook wrapping request/complete calls in `src/features/auth/usePasswordReset.ts` — depends on T054, T055
+- [X] T057 [US4] Build the forgot-password request screen (email field, shared `TextInput`/`Button`, concise inline success feedback per DESIGN.md §40) in `src/app/(auth)/forgot-password.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T053, T056, T008, T007
+- [X] T058 [US4] Build the reset-password completion screen (new password + confirmation fields, shared `TextInput`/`Button`) in `src/app/(auth)/reset-password.tsx` — i18next keys added as this screen is built, no hardcoded strings — depends on T053, T056, T008, T007
+- [X] T059 [US4] Extend `src/app/(auth)/callback.tsx` to handle the `recovery` link type by routing to `reset-password.tsx` with the recovery session, and to show a clear i18next-localized error + "request new link" action for an expired/used recovery link — depends on T041, T058, T024
+- [X] T060 [US4] **(resolves G2 verification — reset side)** Verify against a real/staging Supabase project: (a) a password-reset email link opens the app via the scheme configured in T024; (b) `callback.tsx` routing receives the expected `recovery` session type; (c) the user lands on `reset-password.tsx` per T059 — depends on T024, T059
+- [X] T061 [US4] Add a "Forgot password" link on `src/app/(auth)/sign-in.tsx` routing to `forgot-password.tsx` — depends on T048, T057
 
 **Checkpoint**: Password recovery works independently alongside US1–US3.
 
@@ -216,15 +217,15 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 5
 
-- [ ] T062 [P] [US5] Integration test: session persists across a simulated app restart with no re-prompt in `tests/integration/auth/session-persistence.test.tsx`
-- [ ] T063 [P] [US5] Integration test: sign-out clears the session and blocks access to previously visible data in `tests/integration/auth/sign-out.test.tsx`
-- [ ] T064 [P] [US5] Unit test: session-validity check transitions to signed-out when a check finds the session invalid, with no real-time listener involved (FR-008) in `tests/unit/auth/sessionValidity.test.ts`
+- [X] T062 [P] [US5] Integration test: session persists across a simulated app restart with no re-prompt in `tests/integration/auth/session-persistence.test.tsx`
+- [X] T063 [P] [US5] Integration test: sign-out clears the session and blocks access to previously visible data in `tests/integration/auth/sign-out.test.tsx`
+- [X] T064 [P] [US5] Unit test: session-validity check transitions to signed-out when a check finds the session invalid, with no real-time listener involved (FR-008) in `tests/unit/auth/sessionValidity.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T065 [US5] Add a sign-out action to `useAuth` (calls `authRepository.signOut()`, clears TanStack Query cache) in `src/features/auth/useAuth.ts` — depends on T019, T020
-- [ ] T066 [US5] Wire the session-validity check into `routeGuard.ts` on app open and on backend network calls, transitioning to signed-out on an invalid session (FR-008) — depends on T021
-- [ ] T067 [P] [US5] Unit test asserting `signInWithGoogle`/`signInWithPassword` never call any session-revocation API (i.e. multi-device concurrent sessions are never invalidated by a new sign-in, FR-009) in `tests/unit/auth/noCrossDeviceInvalidation.test.ts`
+- [X] T065 [US5] Add a sign-out action to `useAuth` (calls `authRepository.signOut()`, clears TanStack Query cache) in `src/features/auth/useAuth.ts` — depends on T019, T020
+- [X] T066 [US5] Wire the session-validity check into `routeGuard.ts` on app open and on backend network calls, transitioning to signed-out on an invalid session (FR-008) — depends on T021
+- [X] T067 [P] [US5] Unit test asserting `signInWithGoogle`/`signInWithPassword` never call any session-revocation API (i.e. multi-device concurrent sessions are never invalidated by a new sign-in, FR-009) in `tests/unit/auth/noCrossDeviceInvalidation.test.ts`
 
 **Checkpoint**: Session lifecycle (persistence, validity check, sign-out, multi-device) complete.
 
@@ -238,12 +239,12 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 6
 
-- [ ] T068 [P] [US6] Integration test: Account/Profile shows display name + email view-only, with no display-name/email edit controls and no language/theme/currency controls in `tests/integration/auth/account-profile-view.test.tsx`
+- [X] T068 [P] [US6] Integration test: Account/Profile shows display name + email view-only, with no display-name/email edit controls and no language/theme/currency controls in `tests/integration/auth/account-profile-view.test.tsx`
 
 ### Implementation for User Story 6
 
-- [ ] T069 [US6] Build the view-only Account/Profile screen in `src/app/(app)/account/index.tsx` using the shared `AppHeader` (back navigation, per DESIGN.md §36) and `Button` primitives: display name + email from `useAuth`'s profile, sign-out button, delete-account entry point — no editing controls of any kind (FR-022, FR-023) — i18next keys added as this screen is built, no hardcoded strings — depends on T020, T065, T010, T007
-- [ ] T070 [US6] Complete the localized `account` namespace copy in `src/i18n/locales/{en,ar}/auth.json` (extends the keys added inline in T069; this task closes out any remaining copy, it is not the first time localization is added) — depends on T017, T069
+- [X] T069 [US6] Build the view-only Account/Profile screen in `src/app/(app)/account/index.tsx` using the shared `AppHeader` (back navigation, per DESIGN.md §36) and `Button` primitives: display name + email from `useAuth`'s profile, sign-out button, delete-account entry point — no editing controls of any kind (FR-022, FR-023) — i18next keys added as this screen is built, no hardcoded strings — depends on T020, T065, T010, T007
+- [X] T070 [US6] Complete the localized `account` namespace copy in `src/i18n/locales/{en,ar}/auth.json` (extends the keys added inline in T069; this task closes out any remaining copy, it is not the first time localization is added) — depends on T017, T069
 
 **Checkpoint**: Identity view complete.
 
@@ -257,16 +258,16 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ### Tests for User Story 7
 
-- [ ] T071 [P] [US7] Integration test: delete-account confirmation blocks until explicit confirm; cancelling leaves the account fully intact and still signed in in `tests/integration/auth/delete-account-confirm.test.tsx`
-- [ ] T072 [P] [US7] Integration test: confirmed deletion removes the profile and owned data, signs the user out, and a subsequent sign-in with the same identity creates a brand-new profile in `tests/integration/auth/delete-account.test.tsx`
-- [ ] T073 [P] [US7] Integration test: a failure during deletion leaves the account and data fully intact — no partially-deleted state in `tests/integration/auth/delete-account-failure.test.tsx`
+- [X] T071 [P] [US7] Integration test: delete-account confirmation blocks until explicit confirm; cancelling leaves the account fully intact and still signed in in `tests/integration/auth/delete-account-confirm.test.tsx`
+- [X] T072 [P] [US7] Integration test: confirmed deletion removes the profile and owned data, signs the user out, and a subsequent sign-in with the same identity creates a brand-new profile in `tests/integration/auth/delete-account.test.tsx`
+- [X] T073 [P] [US7] Integration test: a failure during deletion leaves the account and data fully intact — no partially-deleted state in `tests/integration/auth/delete-account-failure.test.tsx`
 
 ### Implementation for User Story 7
 
-- [ ] T074 [US7] Implement a Supabase Edge Function for trusted account deletion in `supabase/functions/delete-account/index.ts`: identifies the caller from their own session/JWT, then uses the service role internally (never shipped to the client) to remove owned application data and the `auth.users` record as a single trusted, all-or-nothing operation (FR-013–FR-017; `research.md` §Account deletion architecture)
-- [ ] T075 [US7] Implement `deleteAccount()` in `src/services/auth/authRepository.ts` invoking the Edge Function with the current session; clears the local session only on confirmed success (no partial local cleanup on failure) — depends on T074
-- [ ] T076 [US7] Implement the `useDeleteAccount` hook (confirmation gating with no re-authentication parameter, calls `deleteAccount()`, routes to signed-out on success) in `src/features/auth/useDeleteAccount.ts` — depends on T075
-- [ ] T077 [US7] Add a delete-account confirmation `Dialog` (shared primitive) and trigger to `src/app/(app)/account/index.tsx`, describing the action as permanent, with no re-authentication step, and Toast feedback on success/failure (FR-014) — i18next keys, no hardcoded strings — depends on T069, T076, T009, T011
+- [X] T074 [US7] Implement a Supabase Edge Function for trusted account deletion in `supabase/functions/delete-account/index.ts`: identifies the caller from their own session/JWT, then uses the service role internally (never shipped to the client) to remove owned application data and the `auth.users` record as a single trusted, all-or-nothing operation (FR-013–FR-017; `research.md` §Account deletion architecture)
+- [X] T075 [US7] Implement `deleteAccount()` in `src/services/auth/authRepository.ts` invoking the Edge Function with the current session; clears the local session only on confirmed success (no partial local cleanup on failure) — depends on T074
+- [X] T076 [US7] Implement the `useDeleteAccount` hook (confirmation gating with no re-authentication parameter, calls `deleteAccount()`, routes to signed-out on success) in `src/features/auth/useDeleteAccount.ts` — depends on T075
+- [X] T077 [US7] Add a delete-account confirmation `Dialog` (shared primitive) and trigger to `src/app/(app)/account/index.tsx`, describing the action as permanent, with no re-authentication step, and Toast feedback on success/failure (FR-014) — i18next keys, no hardcoded strings — depends on T069, T076, T009, T011
 
 **Checkpoint**: All seven user stories independently functional — feature complete.
 
@@ -276,11 +277,11 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T078 [P] Localization consistency review across all auth-flow keys added in Phases 4–10 in `src/i18n/locales/ar/auth.json` and `src/i18n/locales/en/auth.json` — this is a final review pass, not the first time any screen is localized (Constitution Principle VI)
+- [X] T078 [P] Localization consistency review across all auth-flow keys added in Phases 4–10 in `src/i18n/locales/ar/auth.json` and `src/i18n/locales/en/auth.json` — this is a final review pass, not the first time any screen is localized (Constitution Principle VI)
 - [ ] T079 Run all 11 `quickstart.md` validation scenarios end-to-end against a real/staging Supabase project and record results
-- [ ] T080 Security review: confirm no service-role key is reachable from the client bundle, and that deployed RLS policies match `contracts/rls-policies.md` exactly, cross-checked against the automated T015 result (Constitution Principle IV)
-- [ ] T081 [P] RTL/localization pass on all new screens (`welcome`, `sign-in`, `sign-up`, `forgot-password`, `reset-password`, `account/index`) per `specs/localization.md`
-- [ ] T082 Code-boundary review: confirm no screen or hook calls Supabase directly — only `src/services/auth/authRepository.ts` does (Constitution Principle VIII, `specs/architecture.md`)
+- [X] T080 Security review: confirm no service-role key is reachable from the client bundle, and that deployed RLS policies match `contracts/rls-policies.md` exactly, cross-checked against the automated T015 result (Constitution Principle IV)
+- [X] T081 [P] RTL/localization pass on all new screens (`welcome`, `sign-in`, `sign-up`, `forgot-password`, `reset-password`, `account/index`) per `specs/localization.md`
+- [X] T082 Code-boundary review: confirm no screen or hook calls Supabase directly — only `src/services/auth/authRepository.ts` does (Constitution Principle VIII, `specs/architecture.md`)
 
 ---
 

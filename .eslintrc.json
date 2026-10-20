@@ -1,4 +1,4 @@
 {
   "extends": "expo",
-  "ignorePatterns": ["/dist/*"]
+  "ignorePatterns": ["/dist/*", "/supabase/functions/*"]
 }

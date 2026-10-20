@@ -9,6 +9,8 @@
 <!-- How the user likes things done. Code style, tools, patterns, communication. -->
 
 ## Key Learnings
+- [2026-10-20] Claude Code permission rules evaluate deny → ask → allow; a broad `ask` (e.g. `Bash(adb install *)`) beats any narrower `allow`. To auto-allow a safe subset, remove/narrow the broad ask, then add the specific allow. Live-Supabase `npm run test:integration`, Git writes, `supabase` CLI, execute_sql/apply_migration stay in ask on purpose.
+- Live scratch Jest on Windows (jest.live.config.js with roots in the scratchpad): `testMatch`/`testRegex` find 0 files for the scratch path; run with `--runTestsByPath "$(cygpath -w <file>)" --testTimeout 60000` (real network exceeds the 5 s default).
 
 - **Project:** nuqta
 - This session's sandbox denies ALL `Bash`/`PowerShell` invocations of `npm`, `npx`, `tsc`, or the `.specify/scripts/powershell/check-prerequisites.ps1` script — "no approval surface" error, not a transient failure. Trivial commands (`echo`, `ls`, `mkdir`, `rm`) still work. Do not retry blocked commands; fall back to manual file reads (Glob/Read) to reconstruct feature-dir/prereq state, and do a manual code self-review instead of running the compiler/test suite.
@@ -18,8 +20,18 @@
 - Proving a Google sign-in on the server without exposing tokens: in auth_logs, look for `/callback` 302 → `/token grant_type=pkce` 200 → audit `login`. A `/callback` 302 with no `/token` after it means the app never exchanged that code. Edge logs keep full callback URLs including Google `code` values, so never paste them.
 - An in-place `expo` patch bump can make npm nest `expo-modules-core` under `node_modules/expo/node_modules`, which breaks the jest-expo preset (`Cannot find module 'expo-modules-core'`). The smallest fix is to move that one lockfile key to `node_modules/expo-modules-core` and run `npm install`. Plain `npm dedupe` also changes unrelated packages, so avoid it.
 - Supabase public `GET /auth/v1/settings` (anon key) shows which providers are enabled — safe read-only check.
+- RTL (2026-10-19): layout direction follows the **app language** via `direction: i18n.dir()` on the root View in `src/app/_layout.tsx` — not `I18nManager` (device). A `Modal` is its own native root and does NOT inherit it: any Modal-based component must set `direction: i18n.dir()` itself (Dialog does). Directional icons pick from `i18n.dir()`, never `I18nManager.isRTL`. Screens use no left/right; they inherit. Android quirks seen on device: Latin values (email) inside RTL fields stay LTR-aligned (firstStrong) and password dots are always LTR (platform) — both correct.
+- Device verification gotcha: `CI=1 npx expo start` disables Metro reloads/watch — edits never reach the device. Use watch mode (`npx expo start --port 8081 < /dev/null` in a background task) when iterating on UI.
+- To preview English, temporarily set `lng: 'en'` in `src/i18n/index.ts` (no language switcher in this feature) and revert.
+- Permissions live ONLY in `.claude/settings.local.json` (whole `.claude/` is gitignored; project `settings.json` holds OpenWolf hooks only). `ask` beats `allow`; git writes, deps, gradle/prebuild, supabase CLI + mutating MCP, adb input/install/rm/pm clear, rm/mv/Remove-Item stay in `ask`. Add new allows as generic wildcard rules there, never per-session one-offs.
 
 ## Do-Not-Repeat
+- [2026-10-20] Only ONE `/recover` (or sign-up/resend) per email link test. A later request for the same user — even one that 429s — creates a newer `auth.flow_state`; GoTrue `/verify` binds the code to the user's LATEST flow, and auth-js deletes that flow's verifier on the 429 → earlier email's link fails locally (`AuthPKCECodeVerifierMissingError`, no `/token` in logs). Diagnose: `auth.flow_state` (`created_at`, `auth_code_issued_at`) + auth_logs. Built-in SMTP limit observed = 2 emails/h per project. Recovery flow exchanged fine 2.5 min after creation (12:13→12:15:31); a 46-min-old flow failed `flow_state_expired`.
+- [2026-10-20] Reading app AsyncStorage on the debug APK: `adb exec-out run-as com.nuqta.app cat databases/RKStorage > <scratch>/rk.db` then `python -I` sqlite3 on table `catalystLocalStorage` (no sqlite3 binary on the AVD). Holds session tokens — print keys/lengths only.
+- [2026-10-20] Permission prompts on "safe" commands came from: `cd …;`/`&&`-chained Bash (every segment must match a rule), args/redirects not covered by exact rules (`Bash(npm test)` ≠ `npm test -- x`), and scripts run from per-session scratchpad paths (UUID changes each session → rule never reused). Run one plain command per call, no `cd` prefix, no scratchpad wrapper scripts for adb/UI driving.
+- [2026-10-20] UI hierarchy inspection without prompts = 3 separate already-allowed calls, never a piped `uiautomator dump | Select-String | ForEach-Object` one-liner: (1) PowerShell `adb shell uiautomator dump /sdcard/ui.xml`, (2) PowerShell `adb pull /sdcard/ui.xml <scratchpad>\ui.xml`, (3) Grep tool on that file (e.g. `text="[^"]+"`, `-o`). Use the PowerShell tool, not Git Bash, for device paths: Git Bash rewrites `/sdcard/...` to `C:/Program Files/Git/sdcard/...` (dump lands at `/Files/Git/sdcard`), and an `MSYS_NO_PATHCONV=1` prefix would break rule matching. No new permission rules were needed.
+- [2026-10-20] Google sign-in Custom Tab on the emulator silently reuses the one Google account signed into Chrome (`baha2youssof@gmail.com`) — no chooser; the app does not send `prompt=select_account`. Since T034 (2026-10-20) that address is user `59e82be9` (email+google identities, password in session scratch only); old Google-only user `a376ecab` was deleted. `baha2youssef@gmail.com` (e) is the separate email/password user `bc39919a`.
+- [2026-10-20] Real email links (sign-up/recovery) only work when opened ON the emulator that started the flow (PKCE verifier in app AsyncStorage). A click on the PC browser consumes the one-time token (`/verify` 303, email confirmed) with no `/token` exchange → account confirmed, no session/profile, link dead. Tell the user to copy the link (not click) into a scratch file and fire it with `adb shell am start -d "$(cat file)"`. Diagnose via auth_logs: `/verify` vs `/token` events.
 
 <!-- Mistakes made and corrected. Each entry prevents the same mistake recurring. -->
 <!-- Format: [YYYY-MM-DD] Description of what went wrong and what to do instead. -->
@@ -98,3 +110,38 @@
 - Key Learning: a mutation can be tested without a renderer with `MutationObserver(client, options).mutate()`; give the test QueryClient `mutations: { gcTime: Infinity }` too.
 - Key Learning: the `expo-web-browser` config plugin is a no-op unless given `experimentalLauncherActivity`.
 - User Preference: SDD documents (including `tasks.md` checkboxes) are not edited without explicit approval; report completion and let the user approve the tick.
+
+## Session notes 2026-10-19 (US2)
+
+- User Preference: "mark it complete only when verified" — ticks allowed for tasks verified this session; tasks whose real-backend/device behaviour has not run (T037/T038/T040) stay `[ ]`, same rule as T027.
+- Key Learning: `@hookform/resolvers` is not installed (not in approved stack). `src/features/auth/schemas.ts` has a local `zodFormResolver`; reuse it for sign-in/forgot/reset forms.
+- Key Learning: RHF 7.88 `createFormControl(options)` + `setValue` + `await handleSubmit(fn)()` + `getFieldState(name).error` tests the real submit pipeline with no renderer.
+- Key Learning: Expo Router dev bundles split routes lazily — grepping `entry.bundle` for route code finds nothing; that is not a stale bundle.
+- Key Learning: emulator debug build fetches JS from `10.0.2.2:8081` (host directly), so `adb reverse` to another port is ignored. To use another Metro: `run-as com.nuqta.app` write `shared_prefs/com.nuqta.app_preferences.xml` with `debug_http_host=localhost:8081`, then `adb reverse tcp:8081 tcp:<port>`. Git Bash needs `MSYS_NO_PATHCONV=1` for `adb push ... /data/...`. Metro processes left from earlier days may have dead watchers.
+- Key Learning: live project `GET /auth/v1/settings`: email provider on, `mailer_autoconfirm: false` (confirmation required). Password min length is not exposed there; app uses Supabase default 6.
+- Do-Not-Repeat: [2026-10-19] Don't feed a heredoc to `python -` in this Git Bash — it hangs (Store python stub). Use `node -e`; `return` is illegal at top level of `node -e`.
+
+## Session notes 2026-10-19 (US3–US7)
+
+- Key Learning: auth-js `signOut({scope:'local'})` removes the stored session even when the server call fails (non-401/403/404 errors still call `_removeSession`), so the app can treat sign-out as done regardless of the result.
+- Key Learning: Supabase `signInWithPassword` answers 400 `invalid_credentials` for both unknown email and wrong password (verified live 2026-10-19); `email_not_confirmed` is also 400 and must be mapped to the same generic error.
+- Key Learning: expo-router typed routes list `(app)/account/index.tsx` only as `/account/index`; `router.push('/(app)/account' as Href)` is needed. The generator also scans tests/ and supabase/ (odd, harmless).
+- Key Learning: expo-router SDK 57 ships its own `Stack` (no `@react-navigation/native-stack` in node_modules); `Slot`-only layouts have no back history, so `router.back()`/hardware back fails — group layouts now use `<Stack screenOptions={{ headerShown: false }} />`.
+- Key Learning: `adb shell input text` stops at `@`; type the local part, `input keyevent KEYCODE_AT`, then the domain. Git Bash needs `MSYS_NO_PATHCONV=1` for `/sdcard/...` paths. UI helper: scratchpad `ui.sh` (dump/tap/text/wait via uiautomator).
+- Key Learning: a Metro left running from a previous day can keep regenerating `.expo/types/router.d.ts` while serving a stale bundle — new screens missing on device = restart Metro (or run a fresh one on 8082 + `adb reverse tcp:8081 tcp:8082`). `TaskStop` on a background `npx expo start` does not kill the node child; stop it by PID.
+- Key Learning: scratch live Jest against the real project: config with `rootDir` = repo, `modulePaths: ['<rootDir>/node_modules']`, babel-jest `configFile` = repo babel.config.js, run with `--runTestsByPath` (testMatch does not find files outside the repo).
+- Key Learning: the hbc bundle string table concatenates strings, so grepping it for `sb_secret_` hits supabase-js's own `startsWith('sb_secret_')` literal — not a leaked key.
+- Decision: Edge Functions are linted out (`.eslintrc.json` ignores `/supabase/functions/*`, Deno `npm:` imports). Deploying them is an outward action — needs explicit user approval.
+- Decision: account-deleted confirmation crosses the redirect to Welcome via a tiny Zustand store (`useAccountDeletedNotice`), cleared when Welcome unmounts.
+
+## Session notes 2026-10-20 (T041, delete-account deploy)
+
+- Decision (user-approved): an email link opened without the PKCE verifier is `link_expired_or_used` (same UX as expired). `exchangeEmailLinkCode({ code })` is the only email-link code exchange; the callback route calls it, never for a Google sign-in in flight.
+- Key Learning: auth-js `exchangeCodeForSession` returns `data.redirectType` ('recovery' or null) at runtime, but `AuthTokenResponse` type omits it — read with a narrow cast. Missing verifier → `AuthPKCECodeVerifierMissingError` (status 400, code `pkce_code_verifier_not_found`), returned as `error`, not thrown.
+- Key Learning: nothing subscribes to `onAuthStateChange`; `['auth','session']` changes only via explicit `setQueryData`/refetch. So a recovery-link session stays out of the guard → user stays in `(auth)` on reset-password.
+- Key Learning: deployed Edge Function with verify_jwt answers 401 to no-auth and to the anon key as bearer.
+- Key Learning: Supabase default SMTP only delivers to project team-member addresses and ~2 emails/hour — real email tests need a user-supplied inbox.
+- Do-Not-Repeat: [2026-10-20] `adb shell input keyevent 82` opens the RN dev menu in a debug build (can trigger reload). Use KEYCODE_WAKEUP only.
+- Do-Not-Repeat: [2026-10-20] Polling `uiautomator dump` in a loop on the swiftshader AVD while it is ANR-ing makes it worse; after host sleep, cold-boot the emulator (`adb emu kill`, relaunch `-no-snapshot-load`) and tap "Wait" until settled before driving UI.
+
+- [2026-10-20] Permissions live in `.claude/settings.local.json` (git-ignored). User final choice (2026-10-20, reversed dontAsk same day): `defaultMode: acceptEdits` — routine = allow, sensitive = ask, unmatched = normal prompt. NEVER use dontAsk (it auto-denies normal work and ask rules). Run one plain command per call to stay inside allow rules. Never allow `adb exec-out *` (runs any device shell incl. run-as) and never add an ask pattern like `*integration*` (mocked tests live in `tests/integration/`).

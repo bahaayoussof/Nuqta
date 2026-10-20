@@ -82,8 +82,35 @@ export function googleSignInMutationOptions(queryClient: QueryClient) {
 }
 
 /**
+ * Sign-out (FR-009–FR-011): ends this device's session only, then forgets every cached query so
+ * nothing of the previous user stays visible. The session entry becomes a resolved "signed out",
+ * so both guards send the user to Welcome without another backend check. A failed server call
+ * still counts as signed out: the local sign-out has already removed the stored session.
+ */
+export async function signOutAndClearCache(queryClient: QueryClient) {
+  await authRepository.signOut();
+  forgetSignedInUser(queryClient);
+}
+
+/**
+ * Resolves the session entry to "signed out" and drops every other cached query, plus earlier
+ * Google sign-in attempts so Welcome does not show an old attempt's error again.
+ */
+export function forgetSignedInUser(queryClient: QueryClient) {
+  queryClient.setQueryData(authSessionQueryOptions.queryKey, null);
+  queryClient.removeQueries({
+    predicate: (query) => query.queryHash !== JSON.stringify(authSessionQueryOptions.queryKey),
+  });
+  const mutations = queryClient.getMutationCache();
+  for (const attempt of mutations.findAll({ mutationKey: ['auth', 'googleSignIn'] })) {
+    mutations.remove(attempt);
+  }
+}
+
+/**
  * Wraps `getSession()`; exposes `session`/`profile`/`loading`/`error` to the route guard and
- * screens, plus the Google sign-in action with its pending state and localized error key.
+ * screens, plus the Google sign-in action with its pending state and localized error key, and
+ * the sign-out action.
  */
 export function useAuth() {
   const query = useQuery(authSessionQueryOptions);
@@ -93,9 +120,14 @@ export function useAuth() {
     await refetch();
   }, [refetch]);
 
-  const googleSignInOptions = googleSignInMutationOptions(useQueryClient());
+  const queryClient = useQueryClient();
+  const googleSignInOptions = googleSignInMutationOptions(queryClient);
   const { mutate } = useMutation(googleSignInOptions);
   const signInWithGoogle = useCallback(() => mutate(), [mutate]);
+
+  const signOutMutation = useMutation({ mutationFn: () => signOutAndClearCache(queryClient) });
+  const { mutate: mutateSignOut } = signOutMutation;
+  const signOut = useCallback(() => mutateSignOut(), [mutateSignOut]);
 
   // Read from the mutation cache, not the observer: on Android the OAuth return also navigates
   // to `callback`, so the screen that reads the attempt may not be the one that started it.
@@ -111,6 +143,142 @@ export function useAuth() {
     signInWithGoogle,
     signingIn: latest?.status === 'pending',
     signInErrorKey: latest?.status === 'error' ? googleSignInErrorKey(latest.error) : null,
+    signOut,
+    signingOut: signOutMutation.isPending,
+  };
+}
+
+/**
+ * Email/password sign-in (US3). Like Google sign-in, success becomes the shared session entry,
+ * so the guards move the user into `(app)` without a second backend check.
+ */
+export function passwordSignInMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationFn: authRepository.signInWithPassword,
+    onSuccess: (result: authRepository.SessionResult) => {
+      queryClient.setQueryData(authSessionQueryOptions.queryKey, result);
+    },
+  };
+}
+
+export type SignInErrorKey =
+  'signIn.errors.invalidCredentials' | 'signIn.errors.network' | 'signIn.errors.generic';
+
+/** One generic message for every credentials failure: it never says which part was wrong (FR-003). */
+export function signInErrorKey(error: unknown): SignInErrorKey {
+  const category = error instanceof authRepository.AuthRepositoryError ? error.category : null;
+  if (category === 'invalid_credentials') {
+    return 'signIn.errors.invalidCredentials';
+  }
+  if (category === 'network') {
+    return 'signIn.errors.network';
+  }
+  return 'signIn.errors.generic';
+}
+
+export function useSignIn() {
+  const signIn = useMutation(passwordSignInMutationOptions(useQueryClient()));
+
+  return {
+    signIn: signIn.mutate,
+    submitting: signIn.isPending,
+    signInErrorKey: signIn.isError ? signInErrorKey(signIn.error) : null,
+  };
+}
+
+export type SignUpErrorKey =
+  'signUp.errors.weakPassword' | 'signUp.errors.network' | 'signUp.errors.generic';
+
+/** Maps a failed sign-up to its localized copy; there is no "already registered" key (FR-029). */
+export function signUpErrorKey(error: unknown): SignUpErrorKey {
+  const category = error instanceof authRepository.AuthRepositoryError ? error.category : null;
+  if (category === 'weak_password') {
+    return 'signUp.errors.weakPassword';
+  }
+  if (category === 'network') {
+    return 'signUp.errors.network';
+  }
+  return 'signUp.errors.generic';
+}
+
+export type ResendErrorKey =
+  'signUp.pending.errors.rateLimited' | 'signUp.errors.network' | 'signUp.pending.errors.generic';
+
+export function resendErrorKey(error: unknown): ResendErrorKey {
+  const category = error instanceof authRepository.AuthRepositoryError ? error.category : null;
+  if (category === 'rate_limited') {
+    return 'signUp.pending.errors.rateLimited';
+  }
+  if (category === 'network') {
+    return 'signUp.errors.network';
+  }
+  return 'signUp.pending.errors.generic';
+}
+
+/**
+ * Email/password sign-up use case (US2): submit, then the "check your email" state with resend.
+ * `pendingEmail` is the address the confirmation was sent to once sign-up succeeded.
+ */
+export function useSignUp() {
+  const signUp = useMutation({ mutationFn: authRepository.signUpWithPassword });
+  const resend = useMutation({ mutationFn: authRepository.resendConfirmationEmail });
+
+  return {
+    signUp: signUp.mutate,
+    submitting: signUp.isPending,
+    pendingEmail: signUp.isSuccess ? signUp.variables.email : null,
+    signUpErrorKey: signUp.isError ? signUpErrorKey(signUp.error) : null,
+    resend: resend.mutate,
+    resending: resend.isPending,
+    resent: resend.isSuccess,
+    resendErrorKey: resend.isError ? resendErrorKey(resend.error) : null,
+  };
+}
+
+export type EmailLinkErrorKey =
+  'callback.errors.linkExpired' | 'callback.errors.network' | 'callback.errors.generic';
+
+export function emailLinkErrorKey(error: unknown): EmailLinkErrorKey {
+  const category = error instanceof authRepository.AuthRepositoryError ? error.category : null;
+  if (category === 'link_expired_or_used') {
+    return 'callback.errors.linkExpired';
+  }
+  if (category === 'network') {
+    return 'callback.errors.network';
+  }
+  return 'callback.errors.generic';
+}
+
+/**
+ * Email link use case (T041/T059): exchanges the link's code once; a sign-up confirmation then
+ * completes the sign-up and becomes the shared session entry (the guards move the user into
+ * `(app)`), while a recovery link resolves to `'recovery'` and stays out of the session entry, so
+ * the user remains in `(auth)` to set the new password.
+ */
+export function emailLinkMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationFn: async (code: string) => {
+      const { type } = await authRepository.exchangeEmailLinkCode({ code });
+      if (type === 'recovery') {
+        return type;
+      }
+      queryClient.setQueryData(
+        authSessionQueryOptions.queryKey,
+        await authRepository.completeSignUpConfirmation(),
+      );
+      return type;
+    },
+  };
+}
+
+export function useEmailLink() {
+  const exchange = useMutation(emailLinkMutationOptions(useQueryClient()));
+
+  return {
+    exchange: exchange.mutate,
+    exchanging: exchange.isPending,
+    linkType: exchange.data ?? null,
+    emailLinkErrorKey: exchange.isError ? emailLinkErrorKey(exchange.error) : null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { Redirect, Slot } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 
 import { useAuth } from '@/features/auth/useAuth';
 import { resolveRouteGuardDestination } from '@/features/auth/routeGuard';
@@ -17,5 +17,6 @@ export default function AuthLayout() {
     return <Redirect href="/(app)" />;
   }
 
-  return <Slot />;
+  // A stack (headers hidden — DESIGN.md §37–41 show none) so back returns to the previous screen.
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

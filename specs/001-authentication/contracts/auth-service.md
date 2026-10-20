@@ -59,6 +59,22 @@ concern.
   subject to the provider's own rate limiting.
 - **Output**: success (generic) or `network`/`server_error`/`rate_limited`.
 
+## `exchangeEmailLinkCode({ code })` (invoked from the deep-link callback route)
+
+Added 2026-10-19 (user-approved, resolves the T041 PKCE questions).
+
+- **Input**: the `code` query parameter of a `nuqta://callback` email link (signup confirmation or
+  password recovery).
+- **Behavior**: exchanges the code exactly once for a session (PKCE, ADR-021) and reports which
+  kind of link it was, from the exchange result. The callback route never calls it for a code that
+  belongs to a Google sign-in still in progress (`signInWithGoogle()` owns that exchange), nor when
+  a session already exists.
+- **Output (success)**: `{ type: 'signup' | 'recovery' }`. The caller then calls
+  `completeSignUpConfirmation()` (signup) or routes to the reset-password screen (recovery).
+- **Output (failure)**: `link_expired_or_used` — also for a link opened on a device that did not
+  start the flow (no stored PKCE verifier): the user sees the same error and "request new
+  email" action as for an expired link. Plus `network`/`server_error`.
+
 ## `completeSignUpConfirmation()` (invoked from the deep-link callback route)
 
 - **Input**: none — called after the app resumes from the signup-confirmation deep link, using the
