@@ -1,0 +1,147 @@
+<!DOCTYPE html><html dir="rtl" lang="ar"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>إضافة / تعديل مناسبة (Add / Edit Occasion)</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Noto Sans Arabic', 'sans-serif'],
+          },
+          colors: {
+            surface: '#fbf8fa',
+            'surface-container-lowest': '#ffffff',
+            'surface-container-low': '#f5f3f4',
+            'surface-container-high': '#ece9eb',
+            'text-primary': '#191c1d',
+            'text-secondary': '#64748b',
+            'text-tertiary': '#94a3b8',
+            received: '#10b981',
+            'received-subtle': '#ecfdf5',
+            paid: '#ef4444',
+            'paid-subtle': '#fef2f2',
+            settled: '#64748b',
+            'settled-subtle': '#f1f5f9',
+            'border-subtle': '#f1f5f9',
+            brand: '#0f172a',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Cairo', 'Noto Sans Arabic', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .elevation-0 { box-shadow: none; }
+    .elevation-1 { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+    .elevation-2 { box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07); }
+    .elevation-3 { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); }
+  </style>
+</head>
+<body class="bg-surface text-text-primary min-h-screen antialiased selection:bg-emerald-100 flex flex-col justify-between">
+<!-- Mobile Viewport Container (Android Mobile ~390px-412px, full width on mobile) -->
+<div class="w-full max-w-[412px] mx-auto min-h-screen flex flex-col justify-between bg-surface relative">
+<!-- Header (Form Variant - Close/Cancel + Title) -->
+<header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md px-4 py-3.5 flex items-center justify-between border-b border-border-subtle/50">
+<div class="flex items-center gap-3">
+<button aria-label="إلغاء" class="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 active:scale-95 transition-transform" type="button">
+<svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+<path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<h1 class="text-base font-bold text-slate-900">إضافة مناسبة جديدة</h1>
+</div>
+<span class="text-xs text-slate-400 font-medium">دفتر المناسبات</span>
+</header>
+<!-- Main Content: Shared Form with Grouped Surface Pattern -->
+<main class="px-4 pt-4 pb-6 flex-1 space-y-4">
+<!-- Occasion Icon Indicator / Visual Header -->
+<div class="flex flex-col items-center justify-center py-2">
+<div class="w-16 h-16 rounded-full bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-500 mb-2">
+<svg class="w-8 h-8 stroke-[1.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9V9a2 2 0 00-2-2H8a2 2 0 00-2 2v3h12z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<span class="text-xs text-slate-400 font-medium">توثيق مناسبة لجمع وحصر معاملات النقطة</span>
+</div>
+<!-- Grouped Surface: Form Inputs (Single container + subtle dividers) -->
+<div class="bg-white rounded-2xl elevation-1 divide-y divide-slate-100 overflow-hidden">
+<!-- Field 1: اسم المناسبة * -->
+<div class="p-4">
+<label class="text-[11px] font-bold text-slate-400 block mb-1">اسم المناسبة *</label>
+<div class="flex items-center gap-2.5">
+<svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+<path d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 01-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9V9a2 2 0 00-2-2H8a2 2 0 00-2 2v3h12z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<input class="w-full text-sm font-semibold text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none border-0 p-0" placeholder="مثال: فرح أحمد ومنى" type="text">
+</div>
+</div>
+<!-- Field 2: نوع المناسبة (FormSelector) -->
+<button class="w-full p-4 flex items-center justify-between text-right hover:bg-slate-50/50 transition-colors" type="button">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600">
+<svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<div>
+<span class="text-[11px] text-slate-400 block font-medium">نوع المناسبة</span>
+<span class="text-sm font-bold text-slate-800">زفاف / فرح</span>
+</div>
+</div>
+<svg class="w-4 h-4 text-slate-400 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Field 3: التاريخ (FormSelector - اختياري) -->
+<button class="w-full p-4 flex items-center justify-between text-right hover:bg-slate-50/50 transition-colors" type="button">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600">
+<svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<div>
+<span class="text-[11px] text-slate-400 block font-medium">تاريخ المناسبة (اختياري)</span>
+<span class="text-sm font-semibold text-slate-800">اليوم، 12 يوليو 2025</span>
+</div>
+</div>
+<svg class="w-4 h-4 text-slate-400 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Field 4: ملاحظات (اختياري) -->
+<div class="p-4">
+<label class="text-[11px] font-bold text-slate-400 block mb-1">ملاحظات (اختياري)</label>
+<div class="flex items-start gap-2.5">
+<svg class="w-5 h-5 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+<path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<textarea class="w-full text-sm text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none resize-none border-0 p-0" placeholder="المكان أو قاعة الاحتفال، تفاصيل أخرى..." rows="2"></textarea>
+</div>
+</div>
+</div>
+<!-- Quick Tips -->
+<div class="flex items-center gap-2 px-1 text-slate-400 text-xs">
+<svg class="w-4 h-4 shrink-0 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>يمكنك ربط أي معاملة نقدية بهذه المناسبة مباشرة أثناء التسجيل.</span>
+</div>
+</main>
+<!-- Bottom Actions: Save / Primary Button -->
+<footer class="p-4 bg-surface border-t border-border-subtle/50">
+<button class="w-full h-12 bg-slate-900 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-slate-800 active:scale-[0.99] transition-all elevation-1" type="button">
+<svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>حفظ المناسبة</span>
+</button>
+</footer>
+</div>
+</body></html>

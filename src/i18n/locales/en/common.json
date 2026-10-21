@@ -1,0 +1,22 @@
+{
+  "nav": {
+    "home": "Home",
+    "persons": "People"
+  },
+  "currency": {
+    "EGP": "EGP"
+  },
+  "balance": {
+    "summaryTitle": "Net balance",
+    "row": {
+      "positive": "Owes you",
+      "negative": "You owe",
+      "settled": "Settled"
+    },
+    "summary": {
+      "positive": "You're owed",
+      "negative": "You owe",
+      "settled": "Settled"
+    }
+  }
+}

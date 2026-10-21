@@ -2,19 +2,26 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import authAr from './locales/ar/auth.json';
+import commonAr from './locales/ar/common.json';
+import personsAr from './locales/ar/persons.json';
 import authEn from './locales/en/auth.json';
+import commonEn from './locales/en/common.json';
+import personsEn from './locales/en/persons.json';
 
 // Arabic-first per Constitution Principle VI / specs/product.md — 'ar' is the default language,
 // not a fallback. Not itself a numbered task: minimal plumbing required for the auth namespace
 // (T017) and every i18next-keyed screen task to actually render.
+/** The app language, fixed at startup (no in-app language switcher yet). */
+export const appLanguage: 'ar' | 'en' = 'ar';
+
 void i18n.use(initReactI18next).init({
-  lng: 'ar',
+  lng: appLanguage,
   fallbackLng: 'en',
-  ns: ['auth'],
+  ns: ['auth', 'common', 'persons'],
   defaultNS: 'auth',
   resources: {
-    ar: { auth: authAr },
-    en: { auth: authEn },
+    ar: { auth: authAr, common: commonAr, persons: personsAr },
+    en: { auth: authEn, common: commonEn, persons: personsEn },
   },
   interpolation: { escapeValue: false },
 });

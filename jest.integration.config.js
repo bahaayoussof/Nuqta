@@ -16,7 +16,10 @@ for (const file of ['.env', '.env.test.local']) {
 module.exports = {
   rootDir: __dirname,
   testEnvironment: 'node',
-  testMatch: ['<rootDir>/tests/integration/auth/rls-isolation.test.ts'],
+  testMatch: [
+    '<rootDir>/tests/integration/auth/rls-isolation.test.ts',
+    '<rootDir>/tests/integration/persons/rls-isolation.test.ts',
+  ],
   transform: { '\\.[jt]sx?$': 'babel-jest' },
   transformIgnorePatterns: ['/node_modules/(?!expo/virtual/)'],
   // supabase-js keeps auto-refresh timers alive after the suite finishes.

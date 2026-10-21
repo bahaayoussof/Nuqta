@@ -2,7 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
-import { elevation, radius, spacing, typography, useColors, useElevationScheme } from './tokens';
+import {
+  elevation,
+  fontFamily,
+  radius,
+  spacing,
+  typography,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
  * Shared Dialog primitive (DESIGN.md §23). Known use: destructive confirmation (e.g. account
@@ -18,6 +26,8 @@ export interface DialogProps {
   onCancel: () => void;
   onConfirm: () => void;
   confirmLoading?: boolean;
+  /** Localized failure shown above the actions; the dialog stays open (e.g. a failed delete). */
+  errorText?: string | null;
 }
 
 export function Dialog({
@@ -29,6 +39,7 @@ export function Dialog({
   onCancel,
   onConfirm,
   confirmLoading = false,
+  errorText,
 }: DialogProps) {
   const colors = useColors();
   const shadow = elevation.elevation2[useElevationScheme()];
@@ -53,8 +64,11 @@ export function Dialog({
         >
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
           {description ? (
-            <Text style={[styles.description, { color: colors.textSecondary }]}>
-              {description}
+            <Text style={[styles.description, { color: colors.textSecondary }]}>{description}</Text>
+          ) : null}
+          {errorText ? (
+            <Text accessibilityRole="alert" style={[styles.description, { color: colors.error }]}>
+              {errorText}
             </Text>
           ) : null}
           <View style={styles.actions}>
@@ -91,11 +105,13 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   title: {
+    fontFamily,
     fontSize: typography.headline.fontSize,
     fontWeight: typography.headline.fontWeight,
     lineHeight: typography.headline.lineHeight,
   },
   description: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
   },

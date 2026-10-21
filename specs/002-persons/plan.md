@@ -1,0 +1,189 @@
+# Implementation Plan: Persons
+
+**Branch**: `feature/002-persons` (convention; not created — Git writes need explicit request) |
+**Date**: 2026-10-20 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `specs/002-persons/spec.md` (approved 2026-10-20, Q1–Q3
+clarified; "record transaction" CTA confirmed deferred to the Transactions feature).
+
+## Summary
+
+Signed-in users add, list, search, view, edit, and delete (archive) the persons they exchange money
+with. One `persons` table with RLS owner isolation, a nullable `archived_at` that RLS makes one-way,
+and an optional normalized phone. Balances are derived by one pure function from the person's
+transactions; until the Transactions feature exists the transaction source is empty, so every
+person shows `0` / `خالص` and an empty history — no stored balance, no mock data. Screens are
+Persons List (new root tab), Person Details, and one shared Add/Edit form, built from existing and
+DESIGN.md-defined shared components, Arabic RTL first, English LTR ready.
+
+**Design alignment (2026-10-20)**: the Stitch exports for Persons List, Person Details and Add
+Person are now the primary visual reference (research R16, `contracts/ui-screens.md`). This adds
+shared-component extensions (AppHeader variants, Button icon/compact, TextInput grouped
+presentation, new FormGroup) but no new behavior. Design decisions DA1–DA7 were approved the same
+day (spec.md §Clarifications): exported filters, relationship, notes, row caption and call action
+are not built; only Home + Persons tabs; delete is a `destructive-outline` Button at the bottom of
+Person Details. `tasks.md` was regenerated from these final documents.
+
+## Technical Context
+
+**Language/Version**: TypeScript (strict) on Expo SDK 57 / React Native 0.86 / React 19.2
+
+**Primary Dependencies**: existing approved stack only — Expo Router, `@supabase/supabase-js`,
+TanStack Query, React Hook Form, Zod, i18next/react-i18next, Lucide React Native. No new package.
+
+**Storage**: Supabase Postgres — new `public.persons` table (+ `moddatetime` extension trigger).
+
+**Testing**: Jest + `jest-expo` (`npm test`, mocked); Node Jest for live RLS
+(`npm run test:integration`). RNTL remains deferred (ADR-020).
+
+**Target Platform**: Android-first (emulator `Nuqta_API_34` for verification)
+
+**Project Type**: mobile app (Expo Router), Supabase as backend
+
+**Performance Goals**: list + search responsive with ~200 persons (SC-002); add-person flow under
+20 s (SC-001)
+
+**Constraints**: online only (no offline sync, Principle IX); RLS authoritative; money as integer
+minor units; no hardcoded copy
+
+**Scale/Scope**: 3 screens + 1 tab layout, 7 new shared components, 3 extended, 1 table, 2 migrations
+
+No `NEEDS CLARIFICATION` remains; all planning unknowns are resolved in [research.md](research.md).
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Principle | Status | Evidence |
+|---|---|---|
+| I Spec-Driven | ✅ | Spec approved + clarified; plan only; no code before tasks approval |
+| II Simplicity/YAGNI | ✅ | No new deps; no `TransactionRow`/transactions table ahead of their feature (R7, R8); no phone library (R5); no separate `PhoneInput` (R6); client-side search (R11); one-way archive via an RLS predicate, not a trigger (R2) |
+| III Domain Correctness | ✅ | Balance only from `deriveBalance` over integer minor units; nothing stored; unit-tested (R7, R15) |
+| IV Security by Default | ✅ | RLS on `persons`, owner via `auth.uid()` default + checks, no delete policy, archived rows immutable, DB check constraints; service role untouched (contracts/rls-policies.md) |
+| V Shared Design System | ✅ | Reuses Dialog/Toast; extends shared AppHeader/Button/TextInput with optional props instead of Persons-only variants; new components are the DESIGN.md canonical ones (BottomNavigation, SearchInput, EmptyState, Badge, PersonRow, BalanceSummary) plus FormGroup (§10 grouped form surface, shared with Occasions); export values mapped to tokens (R16) |
+| VI Arabic/RTL | ✅ | `ar` + `en` resources, `i18n.dir()` layout, mirrored chevrons, LTR phone, locale-aware amount formatting (R9) |
+| VII Test Critical Behavior | ✅ | Balance, validation, search, error mapping, mutations, live RLS (R15) |
+| VIII Responsibility Boundaries | ✅ | Screens → `features/persons` hooks → `services/persons` repository → Supabase; TanStack Query owns data; no Zustand needed |
+| IX Scope Discipline | ✅ | Only spec items; no restore, no extra contact fields, no record-transaction CTA |
+| X Agent Safety | ✅ | No Git writes; Authentication spec/tasks (incl. deferred T040/T041/T042/T079) untouched |
+
+**Touches to Authentication-owned code** (behavior unchanged, flagged for review):
+1. `src/app/(app)/index.tsx` moves to `src/app/(app)/(tabs)/index.tsx` with the same content —
+   the hand-off its own comment and `001-authentication/plan.md` (`(tabs)/` reserved) anticipate.
+2. `jest.integration.config.js` `testMatch` gains the persons RLS suite.
+3. Shared `TextInput` gains one optional LTR-digit prop (design-system, not auth).
+
+Added by the design alignment — **approved 2026-10-20**, all optional props with unchanged
+defaults, so Authentication screens stay visually and behaviorally unchanged:
+
+4. Shared `AppHeader`: root/detail/form variants — `subtitle`, leading icon badge, trailing action
+   slot and trailing caption, circular back/icon actions (DESIGN.md §27/§28/§32).
+5. Shared `Button`: optional leading `icon` and `size: 'compact'`.
+6. Shared `TextInput`: `grouped` presentation + optional `leadingIcon` (DESIGN.md §10 grouped
+   form surface), in addition to change 3.
+
+**Post-design re-check**: ✅ still passes — Phase 1 artifacts add no dependency, no stored
+balance, no out-of-scope behavior.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/002-persons/
+├── spec.md
+├── plan.md              # this file
+├── research.md          # Phase 0 (R1–R15)
+├── data-model.md        # Phase 1
+├── quickstart.md        # Phase 1
+├── contracts/
+│   ├── rls-policies.md
+│   ├── persons-service.md
+│   └── ui-screens.md
+├── checklists/requirements.md
+└── tasks.md             # Phase 2 — /speckit-tasks, NOT created here
+```
+
+### Source Code (repository root)
+
+```text
+supabase/migrations/
+├── 0003_create_persons.sql        # table, checks, index, moddatetime trigger
+└── 0004_persons_rls.sql           # RLS + 3 policies, no delete policy
+
+src/
+├── app/(app)/
+│   ├── (tabs)/
+│   │   ├── _layout.tsx            # Tabs; tabBar = BottomNavigation
+│   │   ├── index.tsx              # moved Home placeholder (unchanged content)
+│   │   └── persons.tsx            # Persons List
+│   └── person/
+│       ├── new.tsx                # Add Person
+│       └── [id]/
+│           ├── index.tsx          # Person Details
+│           └── edit.tsx           # Edit Person
+├── design-system/
+│   ├── BottomNavigation.tsx       # new
+│   ├── SearchInput.tsx            # new
+│   ├── EmptyState.tsx             # new
+│   ├── Badge.tsx                  # new
+│   ├── PersonRow.tsx              # new
+│   ├── BalanceSummary.tsx         # new
+│   ├── FormGroup.tsx              # new — grouped form surface (§10)
+│   ├── AppHeader.tsx              # + root/detail/form variant props
+│   ├── Button.tsx                 # + optional icon, compact size
+│   └── TextInput.tsx              # + LTR-digit prop, grouped presentation, leadingIcon
+├── features/persons/
+│   ├── usePersons.ts              # list/detail queries, save/archive mutations, personTransactions seam
+│   ├── search.ts                  # normalizeForSearch, matchesSearch
+│   ├── schemas.ts                 # Zod personSchema (name, phone normalization)
+│   └── PersonForm.tsx             # shared Add/Edit form
+├── services/persons/
+│   └── personsRepository.ts       # only Supabase access for persons
+├── lib/
+│   ├── balance.ts                 # deriveBalance
+│   └── money.ts                   # formatAmount
+├── types/persons.ts               # Person, PersonInput
+└── i18n/
+    ├── index.ts                   # register `common`, `persons`
+    └── locales/{ar,en}/{common,persons}.json
+
+tests/
+├── unit/persons/                  # schema, search, repository error mapping
+├── unit/lib/                      # balance, money
+├── integration/persons/
+│   ├── persons-crud.test.ts       # mocked: create/list/update/archive, invalidation, not_found, save error
+│   └── rls-isolation.test.ts      # live: contracts/rls-policies.md G1–G11
+└── helpers/fakePersonsBackend.ts  # fake Supabase table for mocked suites
+```
+
+**Structure Decision**: same single Expo Router app and layering as `001-authentication`
+(`specs/architecture.md`). Persons adds one feature folder, one repository, two pure libs, the
+`(tabs)` group reserved by the auth plan, and the DESIGN.md shared components the screens need.
+
+## Implementation notes for /speckit-tasks
+
+- Order: migrations → types/schemas/libs (+ unit tests) → repository (+ error tests) → hooks
+  (+ mocked integration) → shared components → tabs layout + Home move → screens → i18n →
+  live RLS test → device walkthrough (quickstart §5).
+- Applying migrations to the dev project and running live tests are separate steps that need the
+  user's go-ahead (remote, outward-facing).
+- `personTransactions()` carries a `ponytail:` comment: "always [] until Transactions feature;
+  replace with its repository query".
+
+## Deferred product decision (not a Persons blocker)
+
+User decision 2026-10-20: keep the approved balance formula and DESIGN.md labels unchanged for
+Persons; resolve the wording below **before the Transactions feature** (roadmap #4) is specified.
+
+- **D1 (formerly O1) — Positive/negative balance wording.** DESIGN.md pairs `عنده` (PersonRow) and `ليك فلوس`
+  (summary) with the positive/green family and `عليك` / `عليك فلوس` with negative/red. Under the
+  authoritative formula, *positive* means the user **received more** from the person than they
+  paid. `specs/domain-model.md` already warns this wording can read the opposite way. Persons can
+  only show the zero state (`خالص`), so nothing visible depends on it now; the plan implements
+  DESIGN.md's pairing as written. It must be confirmed (or the copy corrected) before the
+  Transactions feature makes non-zero balances reachable.
+
+## Complexity Tracking
+
+No constitution violations — section intentionally empty.

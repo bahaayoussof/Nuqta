@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth, useEmailLink } from '@/features/auth/useAuth';
 import { SessionCheckView } from '@/features/auth/SessionCheckView';
 
@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   body: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     fontWeight: typography.body.fontWeight,
     lineHeight: typography.body.lineHeight,

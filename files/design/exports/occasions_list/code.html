@@ -1,0 +1,227 @@
+<!DOCTYPE html><html dir="rtl" lang="ar" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>قائمة المناسبات (Occasions List)</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Noto Sans Arabic', 'sans-serif'],
+          },
+          colors: {
+            surface: '#fbf8fa',
+            'surface-container-lowest': '#ffffff',
+            'surface-container-low': '#f5f3f4',
+            'surface-container-high': '#ece9eb',
+            'text-primary': '#191c1d',
+            'text-secondary': '#64748b',
+            'text-tertiary': '#94a3b8',
+            received: '#10b981',
+            'received-subtle': '#ecfdf5',
+            paid: '#ef4444',
+            'paid-subtle': '#fef2f2',
+            settled: '#64748b',
+            'settled-subtle': '#f1f5f9',
+            'border-subtle': '#f1f5f9',
+            brand: '#0f172a',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Cairo', 'Noto Sans Arabic', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .elevation-0 { box-shadow: none; }
+    .elevation-1 { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+    .elevation-2 { box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07); }
+    .elevation-3 { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); }
+  </style>
+</head>
+<body class="bg-surface text-text-primary min-h-screen flex flex-col antialiased selection:bg-emerald-100 pb-20">
+
+  <!-- AppHeader (Root Variant) -->
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-border-subtle/60">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg font-extrabold text-slate-900 tracking-tight">سجل المناسبات</h1>
+    </div>
+    <!-- Primary Action: أضف مناسبة -->
+    <button class="h-9 px-3 bg-slate-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-slate-800 active:scale-95 transition-all" type="button">
+      <svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      <span class="">أضف مناسبة</span>
+    </button>
+  </header>
+
+  <!-- Main Content -->
+  <main class="w-full px-4 pt-3 flex-1 space-y-4">
+
+    <!-- SearchInput (Canonical Component) -->
+    <div class="relative">
+      <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+        <svg class="w-4 h-4 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+      <input class="w-full h-11 pr-10 pl-4 bg-white rounded-xl text-xs text-slate-800 placeholder-slate-400 elevation-1 focus:outline-none focus:ring-1 focus:ring-slate-300 transition-all border-0" placeholder="بحث في المناسبات..." type="text">
+    </div>
+
+    <!-- Summary Metric Strip (Calm, scannable) -->
+    <div class="flex items-center justify-between px-1 text-xs text-slate-400 font-medium">
+      <span class="">إجمالي المناسبات (4)</span>
+      <span class="">مرتبة حسب الأحدث</span>
+    </div>
+
+    <!-- Occasions List: Shared Row Pattern in Grouped Surface (elevation-1 + divide-y) -->
+    <section class="bg-white rounded-2xl elevation-1 divide-y divide-slate-100 overflow-hidden">
+      
+      <!-- Occasion Item 1 -->
+      <div class="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0">
+            <!-- Occasion Outline Icon -->
+            <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9V9a2 2 0 00-2-2H8a2 2 0 00-2 2v3h12z" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[15px] font-bold text-slate-800 block leading-snug">فرح إسلام</span>
+            <span class="text-xs text-slate-400 mt-0.5 block">زفاف • 12 يوليو 2025</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1">
+          <!-- Badge with Strict 4px Radius -->
+          <span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-[4px]">
+            3 معاملات
+          </span>
+          <svg class="w-4 h-4 text-slate-300 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Occasion Item 2 -->
+      <div class="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0">
+            <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[15px] font-bold text-slate-800 block leading-snug">سبوع ندى</span>
+            <span class="text-xs text-slate-400 mt-0.5 block">سبوع / عقيقة • الأسبوع الماضي</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1">
+          <span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-[4px]">
+            معاملة واحدة
+          </span>
+          <svg class="w-4 h-4 text-slate-300 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Occasion Item 3 -->
+      <div class="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0">
+            <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[15px] font-bold text-slate-800 block leading-snug">كتب كتاب كريم</span>
+            <span class="text-xs text-slate-400 mt-0.5 block">عقد قران • 15 يونيو 2025</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1">
+          <span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-[4px]">
+            معاملة واحدة
+          </span>
+          <svg class="w-4 h-4 text-slate-300 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Occasion Item 4 -->
+      <div class="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors cursor-pointer">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0">
+            <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[15px] font-bold text-slate-800 block leading-snug">عيد ميلاد مريم</span>
+            <span class="text-xs text-slate-400 mt-0.5 block">عيد ميلاد • 12 مايو 2025</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1">
+          <span class="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-[4px]">
+            معاملة واحدة
+          </span>
+          <svg class="w-4 h-4 text-slate-300 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Subtitle Note -->
+    <p class="text-center text-xs text-slate-400 pt-2">
+      توثيق النقطة والواجب لكل مناسبة اجتماعية
+    </p>
+
+  </main>
+
+  <!-- BottomNavigation (Canonical Component - المناسبات Active) -->
+  <nav class="fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe shadow-[0_-2px_12px_rgba(0,0,0,0.03)]">
+<div class="max-w-md mx-auto flex justify-around items-center h-16 px-1"><!-- الرئيسية -->
+<a class="flex flex-col items-center justify-center flex-1 h-full gap-1 text-slate-400 hover:text-slate-800 transition-colors" href="#">
+  <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <span class="text-[11px] font-medium leading-none">الرئيسية</span>
+</a>
+<!-- الأشخاص -->
+<a class="flex flex-col items-center justify-center flex-1 h-full gap-1 text-slate-400 hover:text-slate-800 transition-colors" href="#">
+  <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <span class="text-[11px] font-medium leading-none">الأشخاص</span>
+</a>
+<!-- المعاملات -->
+<a class="flex flex-col items-center justify-center flex-1 h-full gap-1 text-slate-400 hover:text-slate-800 transition-colors" href="#">
+  <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <span class="text-[11px] font-medium leading-none">المعاملات</span>
+</a>
+<!-- المناسبات (Active Destination) -->
+<a class="flex flex-col items-center justify-center flex-1 h-full gap-1 text-slate-900 font-bold transition-colors" href="#" aria-current="page">
+  <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <span class="text-[11px] leading-none">المناسبات</span>
+</a>
+<!-- الإعدادات -->
+<a class="flex flex-col items-center justify-center flex-1 h-full gap-1 text-slate-400 hover:text-slate-800 transition-colors" href="#">
+  <svg class="w-5 h-5 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <span class="text-[11px] font-medium leading-none">الإعدادات</span>
+</a></div>
+</nav>
+
+</body></html>

@@ -1,8 +1,18 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type GestureResponderEvent } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 
 import {
   componentSize,
+  fontFamily,
   hairlineWidth,
+  icon as iconToken,
   radius,
   spacing,
   typography,
@@ -20,6 +30,12 @@ import {
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'destructive-outline';
 
+/**
+ * `compact` is the small header action of DESIGN.md §27 (`أضف شخص`); its hit area stays ≥ 44px
+ * via `hitSlop`. `default` is every existing button, unchanged.
+ */
+export type ButtonSize = 'default' | 'compact';
+
 export interface ButtonProps {
   label: string;
   onPress?: (event: GestureResponderEvent) => void;
@@ -28,6 +44,9 @@ export interface ButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  /** Optional leading icon (Lucide, non-directional), e.g. `UserPlus`, `Check`. */
+  icon?: LucideIcon;
+  size?: ButtonSize;
 }
 
 function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>) {
@@ -74,10 +93,13 @@ export function Button({
   loading = false,
   fullWidth = true,
   accessibilityLabel,
+  icon: Icon,
+  size = 'default',
 }: ButtonProps) {
   const colors = useColors();
   const { backgroundColor, borderColor, borderWidth, textColor } = variantStyle(variant, colors);
   const isDisabled = disabled || loading;
+  const compact = size === 'compact';
 
   return (
     <Pressable
@@ -86,8 +108,10 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      hitSlop={compact ? spacing.space2 : undefined}
       style={({ pressed }) => [
         styles.base,
+        compact && styles.compact,
         {
           backgroundColor,
           borderColor,
@@ -100,8 +124,22 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator color={textColor} />
+      ) : Icon ? (
+        <View style={styles.content}>
+          <Icon
+            size={compact ? iconToken.size - spacing.space2 : iconToken.size - spacing.space1}
+            strokeWidth={iconToken.strokeWidth}
+            color={textColor}
+          />
+          <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
+            {label}
+          </Text>
+        </View>
       ) : (
-        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+        // No icon: the original single-Text rendering every existing button uses.
+        <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );
@@ -115,12 +153,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.space4,
   },
+  compact: {
+    height: undefined,
+    paddingHorizontal: spacing.space3,
+    paddingVertical: spacing.space2,
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.space2,
+  },
   label: {
+    fontFamily,
     fontSize: typography.bodyStrong.fontSize,
     fontWeight: typography.bodyStrong.fontWeight,
     lineHeight: typography.bodyStrong.lineHeight,
     // A label that wraps (e.g. a long English label in a half-width Dialog button) stays centered.
     textAlign: 'center',
+  },
+  compactLabel: {
+    fontFamily,
+    fontSize: typography.secondary.fontSize,
+    lineHeight: typography.secondary.lineHeight,
   },
 });
 

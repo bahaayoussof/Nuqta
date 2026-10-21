@@ -14,7 +14,7 @@ export default function AuthLayout() {
   }
 
   if (destination === 'app') {
-    return <Redirect href="/(app)" />;
+    return <Redirect href="/(app)/(tabs)" />;
   }
 
   // A stack (headers hidden — DESIGN.md §37–41 show none) so back returns to the previous screen.

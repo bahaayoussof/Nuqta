@@ -1,0 +1,192 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { deriveBalance, type BalanceInput, type BalanceStatus } from '@/lib/balance';
+import * as personsRepository from '@/services/persons/personsRepository';
+import type { Person, PersonInput } from '@/types/persons';
+
+/** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
+export const personsKeys = {
+  all: ['persons'] as const,
+  list: ['persons', 'list'] as const,
+  detail: (id: string) => ['persons', 'detail', id] as const,
+};
+
+export const personsMutationKeys = {
+  save: ['persons', 'save'] as const,
+  archive: ['persons', 'archive'] as const,
+};
+
+/**
+ * The single source of a person's transactions for balance and history (research R7). No
+ * transactions table exists before the Transactions feature, so every person truly has none:
+ * balance 0 / settled, empty history. Not mock data.
+ */
+// ponytail: always [] until the Transactions feature; replace with its repository query
+export function personTransactions(_personId: string): BalanceInput[] {
+  return [];
+}
+
+export interface PersonListItem extends Person {
+  balanceMinor: number;
+  status: BalanceStatus;
+}
+
+/** Alphabetical for the active language (DESIGN.md §27 `مرتبة أبجدياً`), each with its derived balance. */
+export function toPersonListItems(persons: Person[], language: string): PersonListItem[] {
+  return [...persons]
+    .sort((a, b) => a.name.localeCompare(b.name, language))
+    .map((person) => ({ ...person, ...deriveBalance(personTransactions(person.id)) }));
+}
+
+export const personDetailQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: personsKeys.detail(id),
+    queryFn: () => personsRepository.getPerson(id),
+    retry: false,
+  });
+
+export const personsListQueryOptions = queryOptions({
+  queryKey: personsKeys.list,
+  queryFn: () => personsRepository.listActivePersons(),
+  // Failures surface at once; retrying is the user's explicit action (same as the session check).
+  retry: false,
+});
+
+export type PersonsErrorKey = 'errors.network' | 'errors.generic' | 'errors.notFound';
+
+/** Maps a failed persons call to its `persons`-namespace copy (contracts/persons-service.md). */
+export function personsErrorKey(error: unknown): PersonsErrorKey {
+  const category =
+    error instanceof personsRepository.PersonsRepositoryError ? error.category : null;
+  if (category === 'network') return 'errors.network';
+  if (category === 'not_found') return 'errors.notFound';
+  return 'errors.generic';
+}
+
+export interface SavePersonVariables {
+  id?: string;
+  input: PersonInput;
+}
+
+/** Create (no `id`) or update. Invalidates every persons query so all screens show the change (FR-014). */
+export function savePersonMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationKey: personsMutationKeys.save,
+    mutationFn: ({ id, input }: SavePersonVariables) =>
+      id ? personsRepository.updatePerson(id, input) : personsRepository.createPerson(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: personsKeys.all }),
+  };
+}
+
+/** One-way archive (ADR-012). Invalidates every persons query, so the list drops the person. */
+export function archivePersonMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationKey: personsMutationKeys.archive,
+    mutationFn: (id: string) => personsRepository.archivePerson(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: personsKeys.all }),
+  };
+}
+
+/** A tap while a save is still pending is ignored, so one tap sequence creates one person (FR-016). */
+export function guardedMutate<T>(
+  mutation: { isPending: boolean; mutate: (variables: T) => void },
+  variables: T,
+) {
+  if (!mutation.isPending) {
+    mutation.mutate(variables);
+  }
+}
+
+/** Active persons for the Persons List, sorted and with derived balances. */
+export function usePersons() {
+  const { i18n } = useTranslation();
+  const query = useQuery(personsListQueryOptions);
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    persons: query.data ? toPersonListItems(query.data, i18n.language) : [],
+    loading: query.isPending && !query.isError,
+    error: query.isError ? personsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/** One person (active or archived) for Person Details / Edit, with its derived balance and history. */
+export function usePerson(id: string) {
+  const query = useQuery(personDetailQueryOptions(id));
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  const transactions = personTransactions(id);
+  return {
+    person: query.data ?? null,
+    ...deriveBalance(transactions),
+    transactions,
+    loading: query.isPending && !query.isError,
+    error: query.isError ? personsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/**
+ * Add (no `id`) or Edit Person use case: save, then return to where the user came from. A
+ * `not_found` edit (archived meanwhile) surfaces `errors.notFound`; the screen offers the way
+ * back to the list.
+ */
+export function useSavePerson(id?: string) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const mutation = useMutation(savePersonMutationOptions(queryClient));
+  const { isPending, mutate } = mutation;
+
+  const save = useCallback(
+    (input: PersonInput) =>
+      guardedMutate(
+        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
+        { id, input },
+      ),
+    [id, isPending, mutate, router],
+  );
+
+  return {
+    save,
+    saving: isPending,
+    errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
+  };
+}
+
+/** Delete (archive) a person: on success the list drops them and the user lands on the Persons tab. */
+export function useArchivePerson(id: string) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const mutation = useMutation(archivePersonMutationOptions(queryClient));
+  const { isPending, mutate, reset } = mutation;
+
+  const archive = useCallback(
+    () =>
+      guardedMutate(
+        {
+          isPending,
+          mutate: (variables) =>
+            mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
+        },
+        id,
+      ),
+    [id, isPending, mutate, router],
+  );
+
+  return {
+    archive,
+    archiving: isPending,
+    errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
+    reset,
+  };
+}

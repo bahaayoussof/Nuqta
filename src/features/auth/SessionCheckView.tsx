@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 
 interface SessionCheckViewProps {
   /** `false` while the session check is in flight; `true` once it could not be completed. */
@@ -31,7 +31,12 @@ export function SessionCheckView({ failed, onRetry }: SessionCheckViewProps) {
     >
       {failed ? (
         <>
-          <Text style={[typography.body, { color: colors.textPrimary, textAlign: 'center' }]}>
+          <Text
+            style={[
+              typography.body,
+              { fontFamily, color: colors.textPrimary, textAlign: 'center' },
+            ]}
+          >
             {t('session.checkFailed')}
           </Text>
           <Button label={t('session.retry')} onPress={onRetry} />

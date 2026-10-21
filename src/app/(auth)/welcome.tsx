@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { Toast } from '@/design-system/Toast';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useAccountDeletedNotice } from '@/features/auth/useDeleteAccount';
 
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
+    fontFamily,
     fontSize: typography.display.fontSize,
     fontWeight: typography.display.fontWeight,
     lineHeight: typography.display.lineHeight,
@@ -79,6 +80,7 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   error: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     fontWeight: typography.body.fontWeight,
     lineHeight: typography.body.lineHeight,

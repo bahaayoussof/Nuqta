@@ -1,6 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { elevation, radius, spacing, typography, useColors, useElevationScheme } from './tokens';
+import {
+  elevation,
+  fontFamily,
+  radius,
+  spacing,
+  typography,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
  * Shared Toast / feedback primitive (DESIGN.md §24/§43). Short, localized, non-blocking
@@ -59,6 +67,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space3,
   },
   message: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
   },

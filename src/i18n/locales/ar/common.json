@@ -1,0 +1,22 @@
+{
+  "nav": {
+    "home": "الرئيسية",
+    "persons": "الأشخاص"
+  },
+  "currency": {
+    "EGP": "ج.م"
+  },
+  "balance": {
+    "summaryTitle": "صافي الحساب",
+    "row": {
+      "positive": "عنده",
+      "negative": "عليك",
+      "settled": "خالص"
+    },
+    "summary": {
+      "positive": "ليك فلوس",
+      "negative": "عليك فلوس",
+      "settled": "خالص"
+    }
+  }
+}

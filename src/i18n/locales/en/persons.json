@@ -1,0 +1,65 @@
+{
+  "title": "People",
+  "subtitle": "Your balances with the people you know",
+  "searchPlaceholder": "Search by name...",
+  "searchClear": "Clear search",
+  "add": "Add person",
+  "sectionTitle": "People",
+  "sortedAlphabetically": "Sorted A–Z",
+  "balanceFootnote": "Balances are calculated automatically from recorded transactions",
+  "empty": {
+    "title": "No people yet",
+    "body": "Add your first person to start recording transactions with them.",
+    "action": "Add person"
+  },
+  "noResults": {
+    "title": "No matching people",
+    "action": "Clear search"
+  },
+  "loadFailed": "Couldn't load people.",
+  "retry": "Try again",
+  "form": {
+    "addTitle": "Add a new person",
+    "context": "People",
+    "identityCaption": "Who this person is, so you can find them later",
+    "name": "Full name *",
+    "namePlaceholder": "e.g. Hossam Elsayed",
+    "phone": "Mobile number (optional)",
+    "phonePlaceholder": "010XXXXXXXX",
+    "balanceNote": "This person's balance appears once the first transaction is recorded.",
+    "save": "Save person",
+    "close": "Close",
+    "nameRequired": "Enter the person's name.",
+    "nameTooLong": "The name is too long.",
+    "phoneInvalid": "Enter a valid mobile number.",
+    "editTitle": "Edit person"
+  },
+  "toast": {
+    "saved": "Person saved",
+    "deleted": "Person deleted"
+  },
+  "errors": {
+    "network": "Couldn't connect. Check your internet connection and try again.",
+    "generic": "Couldn't save the person. Try again.",
+    "notFound": "This person doesn't exist or was deleted."
+  },
+  "details": {
+    "back": "Back",
+    "edit": "Edit person",
+    "delete": "Delete person",
+    "backToList": "Back to people"
+  },
+  "history": {
+    "title": "Shared transactions",
+    "empty": {
+      "title": "No transactions yet",
+      "body": "Transactions you record with this person will appear here."
+    }
+  },
+  "delete": {
+    "title": "Delete this person?",
+    "body": "This person will leave your people list. Their existing records are kept. This can't be undone.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  }
+}

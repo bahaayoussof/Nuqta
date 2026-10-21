@@ -203,6 +203,18 @@ Chips and segmented controls may use different radii because they are different 
 
 Use a consistent type hierarchy.
 
+Arabic UI font: **Tajawal** (Google Fonts, SIL Open Font License 1.1; approved 2026-10-21,
+replacing Noto Sans Arabic).
+
+- Bundled with the app (`assets/fonts/Tajawal/`, licence in `OFL.txt` beside the files); never
+  rely on a system Arabic font, and do not substitute Cairo, Noto Naskh Arabic or another family.
+- Weights in use: Regular 400, Medium 500, Bold 700. Tajawal has no SemiBold, so tokens at 600
+  render with Bold.
+- Applies to the Arabic UI, including Latin names, emails and digits shown inside it. The English
+  UI keeps the platform system font.
+- Sizes, line heights and weights come from the typography tokens; the font family is one token
+  applied by every text style.
+
 Recommended semantic levels:
 
 - screen title
@@ -292,6 +304,17 @@ May use:
 Selectors must visually belong to the same family as text fields.
 
 Do not create outlined selector cards.
+
+### Grouped form surface
+
+Visual reference: `files/design/exports/add_edit_person/`, `files/design/exports/add_edit_occasion_unified_inputs/` (same pattern in both, so it is a shared input-family presentation, not a per-screen style).
+
+- all fields of a form sit in ONE grouped surface (`surface`, radius `lg`, subtle elevation), separated by subtle dividers — no card per field, no border per field
+- each field row: padding `space4`; caption-size label in muted secondary text above the value (required marker `*` after the label; optional fields say `(اختياري)` in the label)
+- a leading, non-directional icon at the start of the value line (Lucide, muted)
+- the input itself has no surface, border or ring of its own inside the group; focus/error states use the input family's semantic focus/error treatment on the row
+- the error helper text appears under the field's value line inside the same row
+- primary save action sits in a footer pinned to the bottom of the screen (full-width shared `Button`, primary), above the keyboard
 
 ---
 
@@ -454,11 +477,24 @@ The row layout must remain consistent everywhere.
 
 `PersonRow` is a distinct semantic component from `TransactionRow`, but both belong to the same visual row family.
 
+Visual reference: `files/design/exports/persons_list_canonical/`.
+
 Content:
 
 - person name
 - balance amount
 - balance badge
+
+Layout (RTL shown; mirrors in LTR):
+
+- one row inside the grouped list surface, padding `space4`, subtle divider between rows
+- start side: person name (body strong, `textPrimary`, one line, ellipsis)
+- end side, stacked and end-aligned: amount on top, badge below (gap `space1`)
+- amount: number only in the row — no currency label (the export shows none); strong weight, tabular digits; color by status: positive `received`, negative `paid`, zero `textMuted`
+- badge: shared `Badge`, 4px radius, semantic surface tone of the status
+- the whole row is one pressable target opening Person Details
+
+The export also shows a secondary caption line under the name (relationship + last activity / last occasion, e.g. `صديق مقرب • آخر تعامل منذ يومين`). Decided (Persons design decisions, 2026-10-20, DA4): not used — PersonRow stays name, amount, badge (see "Do not add by default" below).
 
 Do not add by default:
 
@@ -483,10 +519,15 @@ Financial wording must stay consistent with approved domain semantics.
 
 Canonical Person Details balance summary:
 
-- top-right label: `صافي الحساب`
-- large centered amount
-- smaller currency
-- centered semantic badge below amount
+Visual reference: `files/design/exports/person_details_canonical/`.
+
+- top-right label: `صافي الحساب` (start edge; caption/secondary text)
+- large centered amount (amount large, colored by status: positive `received`, negative `paid`, zero `textMuted`)
+- smaller currency, muted, on the same baseline right after the number in reading order
+- centered semantic badge below amount (shared `Badge`, slightly larger padding than in rows)
+- padding `space5`, radius `lg`
+
+The export shows a soft blurred green decorative blob in the card corner. It is not adopted: it is decoration only, would need a blur dependency, and would carry status by color alone.
 
 Do not repeat the amount inside the badge.
 
@@ -569,6 +610,15 @@ Do NOT show it on:
 
 The same exact component must be used everywhere.
 
+Visual (reference: `files/design/exports/persons_list_canonical/`):
+
+- `surface` background with a top hairline `divider`, bottom safe-area inset
+- each tab: icon above a caption-size label
+- icons (Lucide equivalents of the export's symbols): الرئيسية `Home`, الأشخاص `Users`, المعاملات `ReceiptText`, المناسبات `PartyPopper`, الإعدادات `Settings`
+- active tab: `textPrimary`, bold label, filled/stronger icon; inactive: `textMuted`, regular label — active state is never color alone
+
+The export shows all five tabs. Decided (Persons design decisions, 2026-10-20, DA6): BottomNavigation shows only tabs whose feature exists, in the canonical order above. Persons ships Home and Persons; Transactions, Occasions and Settings add their tabs with their features.
+
 ---
 
 ## 20. SearchInput
@@ -585,6 +635,10 @@ Rules:
 - clear/reset behavior where useful
 
 Do not create separate search styles for Persons, Transactions, or Occasions.
+
+Visual (reference: `files/design/exports/persons_list_canonical/`): `surface` background, radius `md`, subtle elevation, no border; search icon at the start (not mirrored); placeholder in muted text; focus shows the family's subtle focus ring.
+
+The export also places a filter (`tune`) icon at the end of the Persons search field. Decided (Persons design decisions, 2026-10-20, DA1): deferred until balances/transactions make filtering useful; Persons search is name search only, with no filter action.
 
 ---
 
@@ -709,13 +763,28 @@ This screen is an approved baseline screen.
 
 ## 27. Persons List
 
-Structure:
+Visual reference: `files/design/exports/persons_list_canonical/` (light, Arabic).
 
-- AppHeader
-- SearchInput
-- add-person action
-- grouped PersonRows
+Structure (top to bottom):
+
+- AppHeader, root variant:
+  - start: small circular `primary` icon badge (Lucide `Users`, `primaryText`) next to the title block — screen identity icon, not an avatar
+  - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
+  - end: compact primary `Button` with leading `UserPlus` icon: `أضف شخص` (this IS the add-person action)
+- SearchInput, name search only, placeholder `ابحث بالاسم...` (the export's `أو الصلة` is dropped — no relationship field, DA2)
+- section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical
+- grouped PersonRows: one `surface` container, radius `lg`, subtle elevation, subtle dividers
+- footnote under the list, centered caption, muted: `يتم احتساب الرصيد تلقائياً من واقع المعاملات المسجلة`
 - canonical BottomNavigation
+- spacing: screen gutter `space4`, vertical gap between blocks `space4`
+
+Not in the export (use shared patterns, no new visual): loading, load error + retry, empty list, search no results (§43).
+
+Shown in the export but not built (Persons design decisions, 2026-10-20):
+
+- balance filter chips with counts (`الكل (18)` `عنده (9)` `عليك (4)` `خالص (5)`) and the search filter (`tune`) action — deferred until balances/transactions make them useful (DA1)
+- relationship wording in the search placeholder — no relationship field (DA2)
+- secondary caption line in rows (relationship • last activity / occasion) — not shown (DA4)
 
 Keep it simple.
 
@@ -729,14 +798,29 @@ Do not add:
 
 ## 28. Person Details
 
-Structure:
+Visual reference: `files/design/exports/person_details_canonical/` (light, Arabic).
 
-- AppHeader
-- canonical balance summary
-- CTA to record transaction
-- transaction history using canonical `TransactionRow`
+Structure (top to bottom):
+
+- AppHeader, detail variant:
+  - start: circular back action (`surface`, subtle elevation; directional arrow, mirrored per language — points right in Arabic)
+  - title: person name (screen title); caption subtitle below: phone number when saved (always LTR digits)
+  - end: circular icon action `edit` (Lucide `Pencil`) → Edit Person
+- canonical balance summary (§17)
+- CTA to record transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — owned by the Transactions feature; NOT shown until that feature exists
+- transaction history:
+  - section header row: start `سجل المعاملات المشتركة` (caption bold, `textPrimary`) followed by an informational badge with the count (`3 معاملات`); end `مرتبة حسب الأحدث` (caption, muted) — order is newest first
+  - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
+  - with no transactions: shared `EmptyState` in place of the rows (not in the export)
+- delete action at the bottom of the screen, after the history: full-width shared `Button`, `destructive-outline` variant, label `حذف الشخص`; opens the shared delete-confirmation `Dialog` (§23). Not in the export — placement decided (Persons design decisions, 2026-10-20, DA7)
 
 No BottomNavigation.
+
+Shown in the export but not built (Persons design decisions, 2026-10-20):
+
+- `call` icon action in the header — deferred; the phone is for identification only (DA5)
+- relationship text before the phone in the header subtitle — no relationship field (DA2); the subtitle is the phone alone
+- `ملاحظات التواصل` notes card — no notes (DA3)
 
 ---
 
@@ -797,6 +881,25 @@ Use:
 No BottomNavigation.
 
 Keep the form minimal.
+
+Visual reference: `files/design/exports/add_edit_person/` (add mode, light, Arabic).
+
+Structure (top to bottom):
+
+- AppHeader, form variant: start close action (`X`, non-directional); title `إضافة شخص جديد`; end muted caption `دفتر الأشخاص`; subtle bottom divider
+- identity header, centered: circular `surfaceSubtle` icon well with Lucide `User` (decorative, hidden from accessibility), caption below `بيانات الشخص للتواصل والمتابعة`
+- grouped form surface (§10 Grouped form surface):
+  - `الاسم بالكامل *` — leading `User` icon — placeholder `مثال: حسام السيد`
+  - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
+- info note under the form: leading `Info` icon + muted caption `سيظهر رصيد الشخص تلقائياً فور تسجيل أول معاملة متبادلة.`
+- footer pinned to the bottom: full-width primary `Button` with leading `Check` icon: `حفظ الشخص`
+- no separate cancel button (close lives in the header)
+
+Edit mode (not exported): same layout, fields pre-filled, header title `تعديل بيانات الشخص` (approved Persons design decisions, 2026-10-20).
+
+Shown in the export but not built (Persons design decisions, 2026-10-20):
+
+- `ملاحظات (اختياري)` notes field — no notes (DA3)
 
 ---
 

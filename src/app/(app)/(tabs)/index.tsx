@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
-import { spacing, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 
 /**
  * Routing shell only — `(app)` needs a matchable index for the route guard's redirect target
@@ -26,7 +26,7 @@ export default function AppIndex() {
         backgroundColor: colors.background,
       }}
     >
-      <Text style={{ color: colors.textPrimary }}>nuqta</Text>
+      <Text style={[typography.body, { fontFamily, color: colors.textPrimary }]}>nuqta</Text>
       <Button
         label={t('account.title')}
         variant="secondary"

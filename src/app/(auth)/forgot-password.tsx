@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput } from '@/design-system/TextInput';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { forgotPasswordFormOptions, type ForgotPasswordValues } from '@/features/auth/schemas';
 import { usePasswordReset } from '@/features/auth/usePasswordReset';
 
@@ -30,9 +30,7 @@ export default function ForgotPasswordScreen() {
       ]}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={[styles.title, { color: colors.textPrimary }]}>
-        {t('forgotPassword.title')}
-      </Text>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{t('forgotPassword.title')}</Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         {t('forgotPassword.explanation')}
       </Text>
@@ -83,11 +81,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   title: {
+    fontFamily,
     fontSize: typography.title.fontSize,
     fontWeight: typography.title.fontWeight,
     lineHeight: typography.title.lineHeight,
   },
   body: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     fontWeight: typography.body.fontWeight,
     lineHeight: typography.body.lineHeight,

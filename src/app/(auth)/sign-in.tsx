@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput, type TextInputPrimitiveProps } from '@/design-system/TextInput';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { signInFormOptions, type SignInValues } from '@/features/auth/schemas';
 import { useSignIn } from '@/features/auth/useAuth';
 
@@ -102,11 +102,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   title: {
+    fontFamily,
     fontSize: typography.title.fontSize,
     fontWeight: typography.title.fontWeight,
     lineHeight: typography.title.lineHeight,
   },
   body: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     fontWeight: typography.body.fontWeight,
     lineHeight: typography.body.lineHeight,

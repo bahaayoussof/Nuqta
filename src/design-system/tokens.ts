@@ -28,6 +28,8 @@
 
 import { useColorScheme } from 'react-native';
 
+import { appLanguage } from '@/i18n';
+
 // ---------------------------------------------------------------------------
 // Color
 // ---------------------------------------------------------------------------
@@ -154,7 +156,12 @@ export const typography = {
   amountSmall: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
 } as const;
 
-export const fontFamily = 'Noto Sans';
+// Tajawal is the Arabic UI font (DESIGN.md §8, approved 2026-10-21). Registered natively by the
+// `expo-font` config plugin (app.json) as one family; the `fontWeight` tokens above pick the face:
+// 400 Regular, 500 Medium, 600 and 700 Bold (Tajawal has no SemiBold; 600 takes the nearer heavier
+// face, as in CSS). Applied only to the Arabic UI — Tajawal also carries Latin glyphs, and English
+// keeps the system font.
+export const fontFamily = appLanguage === 'ar' ? 'Tajawal' : undefined;
 
 // ---------------------------------------------------------------------------
 // Radius

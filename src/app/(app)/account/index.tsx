@@ -7,7 +7,7 @@ import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { Toast } from '@/design-system/Toast';
-import { spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 
@@ -86,11 +86,13 @@ const styles = StyleSheet.create({
     padding: spacing.space6,
   },
   label: {
+    fontFamily,
     fontSize: typography.body.fontSize,
     fontWeight: typography.body.fontWeight,
     lineHeight: typography.body.lineHeight,
   },
   value: {
+    fontFamily,
     fontSize: typography.bodyStrong.fontSize,
     fontWeight: typography.bodyStrong.fontWeight,
     lineHeight: typography.bodyStrong.lineHeight,

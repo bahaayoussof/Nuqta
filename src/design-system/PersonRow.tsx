@@ -1,0 +1,95 @@
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { BalanceStatus } from '@/lib/balance';
+import { formatAmount } from '@/lib/money';
+
+import { Badge, type BadgeTone } from './Badge';
+import { fontFamily, spacing, typography, useColors, type ColorRole } from './tokens';
+
+/**
+ * Canonical PersonRow (DESIGN.md §16, Stitch `persons_list_canonical`): name at the start; amount
+ * over the balance badge at the end. Number only — no currency in rows. No avatar, initials, or
+ * secondary line (DA4). Sits inside a grouped surface; the parent draws the dividers.
+ */
+const statusTone: Record<BalanceStatus, BadgeTone> = {
+  positive: 'received',
+  negative: 'paid',
+  settled: 'neutral',
+};
+
+const amountRole: Record<BalanceStatus, ColorRole> = {
+  positive: 'received',
+  negative: 'paid',
+  settled: 'textMuted',
+};
+
+export interface PersonRowProps {
+  name: string;
+  balanceMinor: number;
+  status: BalanceStatus;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}
+
+export function PersonRow({
+  name,
+  balanceMinor,
+  status,
+  onPress,
+  accessibilityLabel,
+}: PersonRowProps) {
+  const colors = useColors();
+  const { t, i18n } = useTranslation('common');
+  const amount = formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
+  const label = t(`balance.row.${status}`);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? `${name}, ${amount}, ${label}`}
+      // Pressed tint = canvas (export `slate-50`); `surfaceSubtle` would hide the settled badge.
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
+    >
+      <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+        {name}
+      </Text>
+      <View style={styles.balance}>
+        <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
+        <Badge label={label} tone={statusTone[status]} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.space3,
+    padding: spacing.space4,
+  },
+  name: {
+    flexShrink: 1,
+    fontFamily,
+    fontSize: typography.bodyStrong.fontSize,
+    fontWeight: typography.bodyStrong.fontWeight,
+    lineHeight: typography.bodyStrong.lineHeight,
+  },
+  balance: {
+    alignItems: 'flex-end',
+    gap: spacing.space1,
+  },
+  amount: {
+    fontFamily,
+    fontSize: typography.amountSmall.fontSize,
+    fontWeight: typography.amountMedium.fontWeight,
+    lineHeight: typography.amountSmall.lineHeight,
+    fontVariant: ['tabular-nums'],
+  },
+});
+
+export default PersonRow;
