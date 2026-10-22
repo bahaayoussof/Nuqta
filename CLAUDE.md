@@ -4,6 +4,16 @@
 
 This project uses OpenWolf for context management. Read and follow .wolf/OPENWOLF.md every session. Check .wolf/cerebrum.md before generating code. Check .wolf/anatomy.md before reading files.
 
+## Development Workflow Rules
+
+### Repository inspection: built-in tools only
+- Use the built-in Read, Grep and Glob tools exclusively for reading files, searching text,
+  listing files and counting lines.
+- Do not use Bash commands containing `cd`, `grep`, `head`, `tail`, `wc`, `cat`, `sed`, `echo`,
+  `ls`, pipes or semicolon chaining for inspection.
+- The working directory is already the project root — no `cd` needed.
+- Do not modify permission settings or weaken security protections to work around prompts.
+
 <!-- git-governance:begin -->
 ## Git Workflow & Safety
 

@@ -268,7 +268,7 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
-| 14:47 | T034 verified: rebuilt baha2youssof as email/password user 59e82be9, Google sign-in linked onto it (email+google identities, 1 profile untouched); ticked T034 | tasks.md, STATUS.md | pass | ~8k |
+| 14:47 | T034 verified: rebuilt the Google test account as an email/password user, Google sign-in linked onto it (email+google identities, 1 profile untouched); ticked T034 | tasks.md, STATUS.md | pass | ~8k |
 
 ## Session: 2026-10-20 14:48
 
@@ -293,7 +293,133 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
-| 15:21 | T055/T059/T060 verified on device with real recovery email (2nd link; 1st killed by double /recover); ticked [X]; deleted bc39919a via in-app Delete after identity check | specs/001-authentication/tasks.md, .wolf/buglog.json, .wolf/cerebrum.md | pass | ~40k |
+| 15:21 | T055/T059/T060 verified on device with real recovery email (2nd link; 1st killed by double /recover); ticked [X]; deleted the email test user via in-app Delete after identity check | specs/001-authentication/tasks.md, .wolf/buglog.json, .wolf/cerebrum.md | pass | ~40k |
 | 15:30 | Diagnosed sign-up generic error: /signup 429 over_email_send_rate_limit x2; no code change | .wolf/buglog.json, .wolf/STATUS.md | diagnosed | ~8k |
 | 15:35 | Real-email tests stopped per user; reverted T055/T059/T060 ticks; no approved next task (002 Persons unspecified) | specs/001-authentication/tasks.md, .wolf/STATUS.md | stopped | ~3k |
 | 15:40 | Reconciled T055/T059/T060 against recorded evidence; re-ticked [X]; 4 auth tasks remain (T040/T041/T042/T079) | specs/001-authentication/tasks.md, .wolf/STATUS.md | done | ~2k |
+
+## Session: 2026-10-20 16:06
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-20 16:06
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 16:10 | /speckit-specify: drafted Persons spec (3 open Qs) + checklist; feature.json → 002-persons | specs/002-persons/spec.md, checklists/requirements.md, .specify/feature.json | awaiting user review | ~25k |
+| 16:14 | Persons spec: resolved Q1-Q3 per user (balance/history derived+zero states, optional phone, one-way archive); checklist all pass | specs/002-persons/spec.md, checklists/requirements.md, .wolf/STATUS.md | ready for review | ~8k |
+| 16:45 | /speckit-plan 002 Persons: plan, research R1-R15, data-model, 3 contracts, quickstart | specs/002-persons/* | awaiting review | ~30k |
+| 16:54 | /speckit-tasks 002 Persons: 61 tasks, 8 phases; D1 wording recorded as deferred in plan/research/data-model | specs/002-persons/tasks.md, plan.md, research.md, data-model.md, contracts/persons-service.md | awaiting approval | ~20k |
+| 17:17 | Persons design alignment with Stitch exports: DESIGN.md Persons sections + §10 grouped form; spec/plan/research/ui-screens/quickstart/checklist updated; DA1-DA7 raised; tasks.md stale | files/design/DESIGN.md, specs/002-persons/* | awaiting user decisions | ~45k |
+| 17:30 | Applied DA1-DA7 + component/title approvals to DESIGN.md + 002 docs; regenerated tasks.md (68 tasks) | files/design/DESIGN.md, specs/002-persons/* | awaiting implementation approval | ~40k |
+
+## Session: 2026-10-20 17:38
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-20 17:39
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 18:45 | /speckit-implement 002 Phases 1-3: 31/32 tasks [X] (T024 needs device), tsc/eslint clean, jest 190 pass; branch feature/002-persons | src/**, tests/**, supabase/migrations/0003-0004 | review | ~120k |
+
+## Session: 2026-10-20 18:47
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 2026-10-21 | 002 Persons Phase 4 (T033–T038): search.ts + SearchInput + list states + 3s save toast + i18n + tests | src/features/persons/search.ts, src/design-system/SearchInput.tsx, src/app/(app)/(tabs)/persons.tsx, persons.json, tests/unit/persons/search.test.ts, tests/integration/persons/persons-list.test.ts | tsc/eslint clean, jest 31 passed/2 skipped/204 tests, android export OK | ~40k |
+
+## Session: 2026-10-21 09:56
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 10:06 | 002 Persons Phases 5-7 (T039-T056): details, BalanceSummary, edit, archive, tests | repo/hooks/person/[id]/*, BalanceSummary, Dialog errorText, useMutationToast, locales, 3 tests | jest 34 pass/2 skip, tsc+eslint clean, export ok | ~60k |
+| 10:29 | 002 Persons Phase 8 local T057-T062: i18n parity test, audits, design-review.md, header/currency fixes | tests/unit/persons/i18nParity.test.ts, AppHeader, BalanceSummary, checklists/design-review.md | npm test 35 pass/2 skip, tsc+eslint clean | ~40k |
+| 10:37 | 002 Persons T063/T064/T066: applied 0003+0004 to DEV project, advisors, live RLS | supabase DEV, tasks.md | 14/14 live tests pass; no new persons warnings | ~25k |
+
+## Session: 2026-10-21 11:10
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 11:10
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 11:18 | Moved Nuqta_API_34 AVD to a larger drive (ini repointed, cold boot verified, old copy deleted) | AVD .ini | ok | ~8k |
+| 11:50 | 002 emulator walkthroughs T024/T065/T067/T068 passed + ticked; temp lng en reverted; Metro restarted | specs/002-persons/tasks.md, .wolf/STATUS.md | ok | ~60k |
+
+## Session: 2026-10-21 11:57
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:00
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 12:01 | Added repo-scoped cd, sed -n, realpath/basename/dirname, PowerShell pwd/cd/ls/dir/cat/Get-Item/Resolve-Path allow rules; find dropped (guards denied) | .claude/settings.local.json | ok | ~2k |
+
+## Session: 2026-10-21 12:01
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:03
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:06
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:07
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:07
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-21 12:09
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 12:15 | Added "Development Workflow Rules" to CLAUDE.md: inspection via Read/Grep/Glob only, no Bash cd/grep/cat/etc., no permission changes | CLAUDE.md | ok | ~2k |
+
+## Session: 2026-10-21 12:11
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 12:25 | Persons UI alignment pass vs Stitch: grouped TextInput start-align, PersonRow pressed tint, SearchInput icon 20, auth redirect typed href; font conflict reported | TextInput.tsx, PersonRow.tsx, SearchInput.tsx, (auth)/_layout.tsx, design-review.md | tsc/eslint/jest pass, device light+dark verified | ~60k |
+| 13:22 | Bundled Noto Sans Arabic (notofonts v2.013, 4 weights, OFL) via expo-font plugin; fontFamily on all text styles; rebuilt APK; device-verified Persons+Auth light/dark | assets/fonts/NotoSansArabic/*, app.json, package.json, package-lock.json, tokens.ts + 24 src files, design-review.md | tsc/eslint/jest/expo-doctor pass | ~90k |
+| 15:12 | Arabic UI font Noto Sans Arabic -> Tajawal (google/fonts OFL, 400/500/700; 600->Bold), Arabic-only token, DESIGN.md s8; rebuilt APK; device-verified Persons+Auth light/dark | assets/fonts/Tajawal/*, app.json, tokens.ts, i18n/index.ts, DESIGN.md, specs 002 docs | tsc/eslint/jest/expo-doctor pass | ~80k |
+
+## Session: 2026-10-21 15:15
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:20 | DS consistency audit (Auth+Persons): all Pressable/TextInput/Modal only in design-system, no hex/numeric styles outside tokens, fontFamily on every text style except Home placeholder -> fixed (typography.body + fontFamily); Add Person dark re-captured vs Stitch export: pass; tsc/eslint 0, jest 223/14 skipped | src/app/(app)/(tabs)/index.tsx | ok | ~25k |
+
+## Session: 2026-10-21 15:55
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 10:25 | 002 scope revision: SDD DA1-DA6 revised, 0005 migration, chips/BottomSheet/SegmentedControl/caption/notes/call/5 tabs, 0005 applied DEV, live + device verified | specs/002-persons/*, DESIGN.md, src/**, tests/** | T069-T092 done, not committed | ~350k |
+
+## Session: 2026-10-22 10:28
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-22 10:28
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 10:42 | Persons keyboard fix (KeyboardAvoidingView) + security.md Privacy update; device-verified Add/Edit ar/en light/dark | PersonForm.tsx, specs/security.md, design-review.md | ok, not committed | ~40k |
