@@ -31,7 +31,12 @@ feature during implementation, following these principles.
   with banking-adjacent care regardless of product framing.
 - Data about a Person is entered by the User about that Person — the Person is not necessarily an
   app user themselves and has not separately consented; minimize what's stored to what the product
-  actually needs (name, contact info if provided).
+  actually needs. A Person record holds only: a required name, and optionally one phone number, a
+  short free-text relationship label, and free-text notes (002 Persons data model). No other
+  contact fields, identifiers, or imported contacts; balance is derived, never stored.
+- Relationship and notes are user-written free text about a third party: owner-only like every
+  other Person field (same RLS), never logged, never sent to any service beyond Supabase, and
+  never shown outside the owner's own screens.
 
 ## Account deletion
 

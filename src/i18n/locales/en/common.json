@@ -1,7 +1,12 @@
 {
   "nav": {
     "home": "Home",
-    "persons": "People"
+    "persons": "People",
+    "transactions": "Transactions",
+    "occasions": "Occasions",
+    "settings": "Settings",
+    "comingSoon": "Coming soon",
+    "comingSoonToast": "This feature is coming soon"
   },
   "currency": {
     "EGP": "EGP"

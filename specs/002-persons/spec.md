@@ -5,7 +5,9 @@
 **Created**: 2026-10-20
 
 **Status**: Approved 2026-10-20; aligned with Stitch exports and design decisions DA1–DA7 approved
-2026-10-20
+2026-10-20. **Scope revised 2026-10-21**: DA1–DA6 reversed — the Stitch exports' filter chips,
+filter sheet, relationship, notes, row caption, call action and five-tab bar are now in scope
+(see §Clarifications, Session 2026-10-21). DA7 unchanged.
 
 **Input**: User description: "Start the next Nuqta feature: Persons, using the existing Spec Kit SDD
 workflow — based strictly on the approved project requirements and documentation; apply the Arabic
@@ -36,7 +38,41 @@ archive, ADR-016 account deletion, ADR-017 non-unique names), `specs/security.md
   no archived-person list and no restore action in MVP. Archived records and every reference to
   them are preserved (ADR-012).
 
-### Session 2026-10-20 (design alignment with Stitch exports)
+### Session 2026-10-21 (scope revision — Stitch exports are the approved functional reference)
+
+The product decision changed: `files/design/exports/` is the approved visual **and functional**
+reference for Persons. DA1–DA6 of 2026-10-20 are superseded as follows; DA7 stays.
+
+- DA1 (revised): balance filter chips `الكل (n)` / `عنده (n)` / `عليك (n)` / `خالص (n)` ship on the
+  Persons List. The search filter (`tune`) control opens a new shared `BottomSheet` with the same
+  four balance options (shared `SegmentedControl`), Apply, Clear and Close. Chips and sheet show
+  and change one shared filter value. The sheet holds only the four balance filters — the
+  Transactions sheet's type/person/occasion/period fields are not copied.
+- DA2 (revised): optional free-text relationship (`الصلة (اختياري)`, max 50 characters) as its
+  own field in the Add/Edit form, between phone and notes (the export has no input for it).
+  Shown in the row caption and before the phone in the Person Details header subtitle. Search
+  matches name or relationship (export placeholder `ابحث بالاسم أو الصلة...`).
+- DA3 (revised): optional notes (`ملاحظات (اختياري)`, multiline, max 500 characters) in the form;
+  `ملاحظات التواصل` card on Person Details, shown only when notes exist.
+- DA4 (revised): the PersonRow caption line shows the relationship only, hidden when there is
+  none. The export's `• last activity / occasion` part is not stored data; the Transactions
+  feature may add it from real transactions.
+- DA5 (revised): call icon action in the Person Details header when the person has a phone; it
+  opens the device dialer with the number (no in-app calling, no SMS). A dialer that cannot open
+  shows a localized error.
+- DA6 (revised): BottomNavigation shows all five tabs in the canonical order. Unbuilt tabs
+  (Transactions, Occasions, Settings) are shown dimmed (`textDisabled`), announced as disabled
+  with a "coming soon" hint, never navigate, and on tap show a short Toast `هذه الميزة قريباً`.
+  No placeholder screens.
+- Kept: "record transaction" CTA stays out until the Transactions feature (not part of DA1–DA6;
+  it would lead nowhere).
+- Planning details (set in planning, not product decisions): chip counts are over all active
+  persons (not narrowed by search); search and balance filter combine; the no-results action
+  clears both; in the sheet, Clear resets the choice to `الكل` without closing, Apply commits and
+  closes, Close/back/overlay discards the unapplied choice; the notes placeholder drops the
+  export's `صلة القرابة،` (relationship has its own field).
+
+### Session 2026-10-20 (design alignment with Stitch exports — DA1–DA6 superseded 2026-10-21)
 
 - Q (DA1): Add the exported balance filter chips and search filter button? → A: Deferred until
   balances/transactions make them useful. Keep name search.
@@ -89,6 +125,9 @@ the Persons List and still appears after the app is closed and reopened.
    empty, **Then** the person is stored with no phone number.
 7. **Given** the Add Person form, **When** the user enters an invalid phone number and saves,
    **Then** the save is blocked and a concise localized error is shown next to the phone field.
+8. **Given** the Add Person form, **When** the user also enters a relationship (e.g. `صديق مقرب`)
+   and notes and saves, **Then** both are stored with the person; **When** either is left empty,
+   **Then** it is stored as none. Text over the maximum length is blocked with a localized error.
 
 ---
 
@@ -105,11 +144,12 @@ type part of a name in search, and see only matching persons; clear search and s
 **Acceptance Scenarios**:
 
 1. **Given** a signed-in user with saved persons, **When** they open the Persons tab, **Then** they
-   see a header with the title, subtitle, and the `أضف شخص` add action; a search field; a
-   `سجل الأشخاص` section header marked `مرتبة أبجدياً`; their active persons in alphabetical
-   order as `PersonRow`s (name, derived balance amount, balance badge) on one grouped surface; the
-   footnote that balances are calculated from recorded transactions; and the canonical
-   BottomNavigation with "الأشخاص" selected (DESIGN.md §27).
+   see a header with the title, subtitle, and the `أضف شخص` add action; a search field with a
+   filter control; the balance filter chips with counts; a `سجل الأشخاص` section header marked
+   `مرتبة أبجدياً`; their active persons in alphabetical order as `PersonRow`s (name,
+   relationship caption when saved, derived balance amount, balance badge) on one grouped
+   surface; the footnote that balances are calculated from recorded transactions; and the
+   canonical five-tab BottomNavigation with "الأشخاص" selected (DESIGN.md §27).
 2. **Given** a person with no transactions (always the case until the Transactions feature
    exists), **When** their row is shown, **Then** it shows a zero amount and the neutral `خالص`
    badge — derived from the empty transaction history, not a stored or placeholder value.
@@ -123,6 +163,19 @@ type part of a name in search, and see only matching persons; clear search and s
    sees only their own persons — never the other user's.
 7. **Given** the Persons List is loading or fails to load, **Then** a non-blocking loading state
    (skeleton/inline activity) is shown while loading, and a localized error with retry on failure.
+8. **Given** the Persons List, **When** the user types part of a person's relationship, **Then**
+   persons whose relationship contains that text are shown too.
+9. **Given** the Persons List, **When** the user taps a balance chip (`عنده`, `عليك`, `خالص`),
+   **Then** only persons with that derived balance status are shown and that chip is selected;
+   `الكل` shows every active person. Each chip shows the count of active persons in that status
+   (until Transactions exists: `الكل` and `خالص` = all persons, `عنده` and `عليك` = 0).
+10. **Given** the Persons List, **When** the user taps the filter control in the search field,
+    **Then** the shared filter bottom sheet opens with the current balance filter selected;
+    **Apply** applies the chosen filter (chips update) and closes; **Clear** resets the choice to
+    `الكل`; **Close**, back, or tapping outside closes without changing the filter.
+11. **Given** the Persons List, **When** the user taps the Transactions, Occasions, or Settings
+    tab, **Then** nothing navigates and a short "coming soon" message is shown; those tabs look
+    disabled.
 
 ---
 
@@ -150,10 +203,16 @@ action returns to the list.
 4. **Given** a person with no transactions, **When** Person Details opens, **Then** the balance
    summary shows zero with the neutral `خالص` badge, and the history area shows the shared
    EmptyState ("no transactions") — never mock or sample transactions.
-5. **Given** a person whose phone number was saved, **When** Person Details opens, **Then** the
-   phone number is shown under the name in the header so same-name persons can be told apart.
+5. **Given** a person whose relationship and/or phone number was saved, **When** Person Details
+   opens, **Then** they are shown under the name in the header (`relationship • phone`, whichever
+   exist) so same-name persons can be told apart.
 6. **Given** Person Details, **Then** the header offers an edit icon action, and no "record
    transaction" CTA is shown until the Transactions feature exists.
+7. **Given** a person with a phone number, **When** Person Details opens, **Then** the header also
+   offers a call icon action that opens the device dialer with that number; **Given** no phone
+   number, **Then** no call action is shown.
+8. **Given** a person with notes, **When** Person Details opens, **Then** a `ملاحظات التواصل` card
+   shows the notes; **Given** no notes, **Then** no notes card is shown.
 
 ---
 
@@ -177,8 +236,8 @@ values show on Person Details and the new name in the Persons List.
    the new name.
 3. **Given** the edit form, **When** the user clears the name and saves, **Then** the save is
    blocked with the same validation error as when adding.
-4. **Given** a person with a phone number, **When** the user clears the phone field and saves,
-   **Then** the person no longer has a phone number.
+4. **Given** a person with a phone number, relationship, or notes, **When** the user clears that
+   field and saves, **Then** the person no longer has it.
 5. **Given** the edit form, **When** the user closes it without saving, **Then** the person is
    unchanged.
 
@@ -215,13 +274,20 @@ List and the app state shows it was archived, not removed.
 
 ### Edge Cases
 
-- **Same names**: two or more active persons may share a name. Rows keep the approved PersonRow
-  content (name, balance, badge — DESIGN.md §16); the optional phone number on Person Details is
-  what tells them apart. How the later person selector disambiguates is a Transactions-feature
-  concern.
+- **Same names**: two or more active persons may share a name. The relationship caption in rows
+  and the relationship + phone on Person Details tell them apart. How the later person selector
+  disambiguates is a Transactions-feature concern.
 - **Phone number**: optional; spaces around it are trimmed; an empty field means no phone number.
-  Not required to be unique, never verified (no SMS), and never used to contact the person.
-  Accepted format and length limits are set in planning.
+  Not required to be unique and never verified (no SMS). The only use is the call action, which
+  hands the number to the device dialer; the app itself never calls or messages. Accepted format
+  and length limits are set in planning.
+- **No dialer**: if the device cannot open the dialer (e.g. a tablet without telephony), a
+  localized error is shown; nothing else happens.
+- **Relationship / notes**: optional free text; leading/trailing spaces are trimmed; empty means
+  none; over the maximum length is rejected with a localized message. Notes keep their line
+  breaks. Long relationship text truncates in rows and the header subtitle.
+- **Filter with no matches**: a balance filter (alone or with search) that matches nobody shows
+  the shared no-results state with one action that clears search and filter.
 - **Archived by mistake**: there is no restore in MVP, so the delete confirmation must make the
   consequence clear before the user confirms.
 - **Whitespace**: leading/trailing spaces in a name are removed before saving; a name made only of
@@ -261,20 +327,30 @@ List and the app state shows it was archived, not removed.
   with the shared phone input, and reject an invalid phone number with a concise localized
   validation message. An empty phone field MUST store no phone number.
 - **FR-006**: The system MUST NOT store any person data beyond name, the optional phone number,
-  archived status, and record timestamps — no other contact fields (`specs/security.md` §Privacy).
+  the optional relationship (≤ 50 characters), optional notes (≤ 500 characters), archived
+  status, and record timestamps — no other contact fields (`specs/security.md` §Privacy).
+- **FR-006a**: The system MUST let the user optionally store a free-text relationship and free-text
+  notes per person, trimmed, empty stored as none, over-length rejected with a localized message.
 
 **Persons List**
 
 - **FR-007**: The Persons List MUST be a root/tab screen reachable from the "الأشخاص" item of the
   canonical BottomNavigation, composed per DESIGN.md §27: root AppHeader (title `الأشخاص`,
-  subtitle, `أضف شخص` add action), SearchInput, section header (`سجل الأشخاص` / `مرتبة أبجدياً`),
-  `PersonRow`s on one grouped surface showing name, derived balance amount (number only), and
+  subtitle, `أضف شخص` add action), SearchInput with the filter control, balance filter chips with
+  counts, section header (`سجل الأشخاص` / `مرتبة أبجدياً`), `PersonRow`s on one grouped surface
+  showing name, relationship caption (when saved), derived balance amount (number only), and
   balance badge (§16), and the balance footnote.
 - **FR-008**: The Persons List MUST show only active (non-archived) persons by default (ADR-012).
 - **FR-009**: The Persons List MUST NOT show avatars, initials, transaction counts, last-transaction
-  dates, occasions, or other analytics (DESIGN.md §16, §27).
-- **FR-010**: Users MUST be able to filter the list by typing part of a name; the shared "search no
-  results" state MUST appear when nothing matches, with a way to clear the search.
+  dates, occasions, or other analytics (DESIGN.md §16, §27). The row caption shows stored
+  relationship text only.
+- **FR-010**: Users MUST be able to filter the list by typing part of a name or relationship; the
+  shared "search no results" state MUST appear when nothing matches, with a way to clear the
+  search and filter.
+- **FR-010a**: Users MUST be able to filter by derived balance status (all / positive / negative /
+  settled) from the chips and from the shared filter bottom sheet opened by the search field's
+  filter control; both show and change the same filter. Chip counts MUST come from the derived
+  balances of active persons — never stored or sample numbers.
 - **FR-011**: When the user has no active persons, the shared EmptyState MUST appear with a way to
   add a person.
 - **FR-012**: The Persons List MUST show a non-blocking loading state while loading and a
@@ -285,8 +361,9 @@ List and the app state shows it was archived, not removed.
 - **FR-013**: Adding and editing MUST use one shared Add/Edit Person form built from the shared
   input family and shared Button, with the shared AppHeader and no BottomNavigation; the form
   stays minimal (DESIGN.md §32): form AppHeader (close, title, `دفتر الأشخاص` caption), identity
-  header, name (`الاسم بالكامل *`) and phone (`رقم الموبايل (اختياري)`) in one grouped form
-  surface (§10), the info note that the balance appears after the first transaction, and the
+  header, name (`الاسم بالكامل *`), phone (`رقم الموبايل (اختياري)`), relationship
+  (`الصلة (اختياري)`) and notes (`ملاحظات (اختياري)`, multiline) in one grouped form surface
+  (§10), the info note that the balance appears after the first transaction, and the
   `حفظ الشخص` save button pinned to the bottom.
 - **FR-014**: A successful save MUST show the shared success feedback ("تم حفظ الشخص" / English
   equivalent) and the change MUST be reflected everywhere the person is shown without a manual
@@ -298,10 +375,11 @@ List and the app state shows it was archived, not removed.
 **Person Details**
 
 - **FR-017**: Tapping a person MUST open Person Details with the shared AppHeader (back action) and
-  no BottomNavigation, show the person's name as the header title with the phone number (if saved)
-  as its subtitle, offer edit as a header icon action, and offer delete as a full-width
-  `destructive-outline` Button at the bottom of the screen (DESIGN.md §28). No call action, notes,
-  or relationship text.
+  no BottomNavigation, show the person's name as the header title with `relationship • phone`
+  (whichever are saved) as its subtitle, offer edit as a header icon action and — when a phone
+  number is saved — a call icon action that opens the device dialer, show the `ملاحظات التواصل`
+  notes card when notes are saved, and offer delete as a full-width `destructive-outline` Button
+  at the bottom of the screen (DESIGN.md §28).
 - **FR-018**: Person Details MUST show the canonical Balance Summary (DESIGN.md §17) and the
   person's transaction history using the canonical `TransactionRow` (§15) — no Persons-specific
   variants.
@@ -349,11 +427,19 @@ List and the app state shows it was archived, not removed.
 - **FR-029**: All Persons screens MUST work in light, dark, and system themes using semantic tokens
   only.
 
+**Navigation shell**
+
+- **FR-030**: The BottomNavigation MUST show all five canonical tabs (DESIGN.md §19). Tabs whose
+  feature is not built MUST look disabled, be announced as disabled with a "coming soon" hint,
+  never navigate or open a placeholder screen, and show a short localized "coming soon" Toast
+  when tapped.
+
 ### Key Entities
 
 - **Person**: someone the user exchanges money with; not an app user and has not consented to
   being stored, so data is minimal. Attributes: name (required, not unique), phone number
-  (optional, not unique), active/archived status, created and last-updated times. Owned by exactly
+  (optional, not unique), relationship (optional free text), notes (optional free text),
+  active/archived status, created and last-updated times. Owned by exactly
   one user. Has many Transactions (added by the Transactions feature); its balance is derived from
   them, never stored. Never physically deleted except through account deletion.
 - **User / Profile** (existing, from Authentication): owner of persons; holds the preferred
@@ -389,13 +475,15 @@ List and the app state shows it was archived, not removed.
   the system behavior behind it is archive (ADR-012). Final copy is set in localization.
 - "Grouped PersonRows" (DESIGN.md §27) are rows on one shared grouped surface. List order is
   alphabetical by name for the active language (confirmed by the export's `مرتبة أبجدياً`); no
-  other sorting is added. Balance filters are deferred (DA1); search is by name only.
+  other sorting is added. Filters are the four balance statuses only (DA1 revised); search is by
+  name or relationship.
 - Search matches by "name contains" text; Arabic letter-variant normalization (e.g. أ/ا/إ, ة/ه) is
   a planning detail, not a new product capability.
 - The Home secondary CTA "أضف شخص" (DESIGN.md §25) belongs to the Dashboard feature; this feature
   provides the Add Person form it will open.
-- Other BottomNavigation tabs (Home, Transactions, Occasions, Settings) belong to their own
-  features and are added with them; until then only Home and Persons are shown (DA6).
+- Other BottomNavigation tabs (Transactions, Occasions, Settings) belong to their own features;
+  until built they are shown in the disabled "coming soon" state (DA6 revised, FR-030). The
+  Account screen stays reachable from Home; the Settings tab does not open it.
 - Stitch exports exist for Persons List, Person Details, and Add Person (add mode only). They are
   the primary visual reference for those screens; DESIGN.md §16, §17, §19, §20, §27, §28, §32 and
   §10 (grouped form surface) record their layout. Export values are mapped to the existing typed
@@ -404,15 +492,18 @@ List and the app state shows it was archived, not removed.
   export's `0.00` vs `500` zero formatting (one locale-aware format is used for all amounts).
 - Not in the exports and therefore built from the shared patterns (DESIGN.md §43) without new
   visuals: loading, load error, empty list, search no results, empty history, save error, delete
-  confirmation, dark mode, English LTR, and the edit-mode form (same layout as add, edit title).
+  confirmation, dark mode, English LTR, the edit-mode form (same layout as add, edit title), the
+  relationship input (styled like the other grouped fields), the "coming soon" tab state, and
+  the Persons filter sheet (layout follows `filter_bottom_sheet_canonical`: handle, `tune` icon +
+  title, close, `SegmentedControl` section, Apply + Clear buttons).
 - The export's decorative blurred blob in the balance card is not adopted (decoration only; needs a
   blur dependency; status by color alone).
 - The "record transaction" CTA on Person Details (DESIGN.md §28) opens the Add Transaction screen,
   which belongs to the Transactions feature. This feature does not show a CTA that leads nowhere;
   the Transactions feature adds it to Person Details.
 - Out of scope: duplicate detection/merge (ADR-017), importing from phone contacts, avatars/photos,
-  sharing persons between users, notes on a person (DA3), a relationship field (DA2), contact
-  fields other than one phone number, phone verification or calling/messaging from the app (DA5),
-  balance filter chips and a search filter action (DA1), a secondary caption line in rows (DA4),
-  tabs for features not yet built (DA6), an archived-person list, restoring archived persons, and
-  any analytics.
+  sharing persons between users, contact fields other than one phone number, phone verification,
+  in-app calling or messaging (the call action only opens the device dialer), a fixed
+  relationship list, filters other than the four balance statuses, last-activity/occasion text
+  in rows (until Transactions provides real data), screens for unbuilt tabs, an archived-person
+  list, restoring archived persons, and any analytics.

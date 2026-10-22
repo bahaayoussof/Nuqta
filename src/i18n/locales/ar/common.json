@@ -1,7 +1,12 @@
 {
   "nav": {
     "home": "الرئيسية",
-    "persons": "الأشخاص"
+    "persons": "الأشخاص",
+    "transactions": "المعاملات",
+    "occasions": "المناسبات",
+    "settings": "الإعدادات",
+    "comingSoon": "قريباً",
+    "comingSoonToast": "هذه الميزة قريباً"
   },
   "currency": {
     "EGP": "ج.م"

@@ -70,7 +70,8 @@ wrap on Person Details (spec edge case).
   → ASCII; spaces, `-`, `(`, `)` removed.
 - Valid form: optional leading `+`, then 7–15 digits (`^\+?[0-9]{7,15}$`; 15 = E.164 maximum).
   Same regex as a DB check.
-- No uniqueness, no verification, no dialing/messaging (spec out of scope).
+- No uniqueness, no verification, no in-app dialing/messaging. Since 2026-10-21 (DA5 revised)
+  the Person Details call action hands the stored number to the device dialer (R19).
 - Displayed and typed left-to-right inside Arabic screens, so `+20 …` never reorders.
 
 **Rationale**: the target audience types on Arabic keyboards that often emit Arabic-Indic digits;
@@ -169,8 +170,13 @@ reachable. Not a Persons blocker.
 **Decision**: client-side over the already-loaded active list.
 - Normalize both query and name: trim, lowercase, strip Arabic diacritics (tashkeel, tatweel),
   unify `أ إ آ → ا`, `ة → ه`, `ى → ي`, Arabic-Indic digits → ASCII. Match = normalized name
-  contains normalized query.
+  contains normalized query — or, since 2026-10-21, normalized relationship contains it (export
+  placeholder `ابحث بالاسم أو الصلة...`).
 - Order: `localeCompare` by name using the active language.
+- Balance filter (2026-10-21, DA1 revised): one screen-local value `'all' | BalanceStatus`,
+  applied after search over each item's derived `status`. Chip counts come from the same derived
+  statuses over all active persons (not narrowed by search, so the numbers stay stable while
+  typing). No server filter: the status is derived client-side anyway (R7).
 
 **Rationale**: SC-002 sizes the list at ~200 persons; a server round trip per keystroke adds
 latency and code for no gain. Normalization is what makes Arabic "contains" search usable
@@ -184,13 +190,15 @@ without extra extensions.
 **Decision**:
 - New `src/app/(app)/(tabs)/` group — the location `001-authentication/plan.md` already reserved
   for root tabs. Its layout renders the shared `BottomNavigation` as the tab bar.
-- **DA6 approved 2026-10-20**: the export shows all five tabs, but only built tabs are shown
-  (decision below).
 - Tabs registered by this feature: Home (the existing signed-in placeholder, moved unchanged from
   `(app)/index.tsx` to `(app)/(tabs)/index.tsx`, still the guard's `/(app)` target and still the
-  way into Account) and Persons. `BottomNavigation` renders the canonical order (DESIGN.md §19)
-  but only for tabs that have a screen; Transactions, Occasions and Settings add themselves when
-  built. No dead tabs.
+  way into Account) and Persons.
+- **DA6 revised 2026-10-21**: `BottomNavigation` renders all five canonical tabs. The tab bar
+  passes Transactions, Occasions and Settings as `comingSoon` tabs: no route, no screen, dimmed
+  (`textDisabled`), `accessibilityState.disabled` + hint, tap → the shared `Toast`
+  `common:nav.comingSoonToast` above the bar for 3 s (same duration as the Persons toasts). When a
+  feature ships it registers its route and the tab leaves the coming-soon state. (Superseded:
+  2026-10-20 "only built tabs".)
 - Person Details and Add/Edit Person are pushed on the existing `(app)` stack, outside `(tabs)`,
   so the bottom bar is hidden on them (DESIGN.md §19).
 
@@ -250,10 +258,11 @@ needed (search text is local component state).
   `leadingIcon`. New: `FormGroup` (grouped form surface, also used by the Occasion form export).
 - Not adopted: the decorative blurred blob in the balance card (decoration; would need a blur
   dependency; color-only status).
-- Exported items outside the approved spec were decided 2026-10-20 (spec.md §Clarifications,
-  DA1–DA7): filter chips + filter action deferred, no relationship field, no notes, no row caption
-  line, call action deferred, only Home + Persons tabs, delete as a `destructive-outline` Button
-  at the bottom of Person Details (not in the export). Edit title `تعديل بيانات الشخص`.
+- Exported items outside the original spec were decided 2026-10-20 (DA1–DA7) and **revised
+  2026-10-21** (spec.md §Clarifications): filter chips + filter sheet, relationship, notes,
+  relationship row caption, call action and the five-tab bar are built (R17–R19); delete stays a
+  `destructive-outline` Button at the bottom of Person Details (DA7, not in the export). Edit
+  title `تعديل بيانات الشخص`.
 - Shared-component extensions approved 2026-10-20 with the constraint that Authentication screens
   stay visually and behaviorally unchanged — each extension is opt-in with current defaults.
 
@@ -262,3 +271,50 @@ components keeps one component per purpose (Principle V) instead of Persons-only
 
 **Alternatives**: copy export values literally (raw px/hex, Cairo) — violates DESIGN.md §4 and the
 token source order. Build Persons-specific header/form components — duplicates the shared family.
+
+## R17 — Relationship and notes columns (2026-10-21)
+
+**Decision**: two nullable `text` columns on `persons`, added by a new additive migration
+`0005_persons_relationship_notes.sql` (`alter table … add column if not exists`, named check
+constraints). `0003`/`0004` are already applied to DEV and are not edited.
+- `relationship`: free text (user choice over a fixed list), trimmed, 1–50 chars, `null` = none.
+- `notes`: free text, trimmed, 1–500 chars, inner line breaks kept, `null` = none.
+- DB checks mirror the Zod rules (`= btrim(...)`, `char_length` range), same pattern as `name`.
+  Postgres `btrim` strips only spaces, and the client trims all whitespace first, so every valid
+  client value passes; a client bypassing the app cannot store padded or oversized text.
+- RLS: unchanged. The three policies are row-level, so the new columns get the same owner
+  isolation; G1–G11 still hold, and G12 adds the new check constraints to the live suite.
+- Privacy (`specs/security.md` §Privacy, minimize data about non-consenting persons): both fields
+  are optional, bounded, never required, never shared; stored only because the product now
+  requires them (2026-10-21).
+
+**Alternatives**: a fixed relationship enum — needs a selector component and an approved list,
+rejected by the user. A JSON `extras` column — schema-less, unvalidated, rejected. Editing 0003 —
+forbidden (already applied).
+
+## R18 — Filter chips, SegmentedControl and BottomSheet (2026-10-21)
+
+**Decision**:
+- New shared components, all from DESIGN.md's canonical list: `FilterChips` (§20), `SegmentedControl`
+  (§13), `BottomSheet` (§22). `SearchInput` gains an optional filter action
+  (`onFilterPress` + label), default unchanged.
+- `BottomSheet` = RN `Modal` (`transparent`, `animationType="slide"`), scrim press / back / close
+  button all call `onClose`; sets `direction: i18n.dir()` itself (a Modal is its own native root,
+  same as `Dialog`). No gesture/drag dependency: the handle is decorative (no
+  `react-native-gesture-handler` bottom-sheet library — Principle II, no new dependency).
+- Persons sheet content: section `حالة الرصيد` + `SegmentedControl` with the four options; actions
+  Apply (commit + close) and Clear (draft → `all`, stays open). The sheet edits a draft copy of the
+  screen's filter, so dismissal discards it.
+
+**Alternatives**: `@gorhom/bottom-sheet` — new dependency (+ reanimated/gesture-handler setup) for
+a static sheet. Reusing the chips inside the sheet instead of a `SegmentedControl` — diverges from
+the Stitch sheet, which uses a segmented control for its first section.
+
+## R19 — Call action (2026-10-21)
+
+**Decision**: `Linking.openURL('tel:' + phone)` from React Native (no new dependency). The stored
+phone is already normalized to `^\+?[0-9]{7,15}$`, so the URL needs no escaping. A rejected promise
+(no dialer, e.g. tablet/emulator without telephony) shows a localized error Toast on Person
+Details for 3 s. No `canOpenURL` pre-check: on Android 11+ it needs a manifest `<queries>` entry
+and adds nothing over handling the rejection. `ACTION_DIAL` (opened by `tel:`) needs no
+`CALL_PHONE` permission — the user confirms the call in the dialer.

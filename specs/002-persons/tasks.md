@@ -7,9 +7,16 @@ description: "Task list for Feature 002 — Persons"
 
 **Input**: Design documents from `/specs/002-persons/`
 
-**Prerequisites**: plan.md, spec.md, research.md (R1–R16), data-model.md, contracts/
-(`rls-policies.md`, `persons-service.md`, `ui-screens.md`), quickstart.md — all approved
-2026-10-20, including the Stitch design alignment and decisions DA1–DA7.
+**Prerequisites**: plan.md, spec.md, research.md (R1–R19), data-model.md, contracts/
+(`rls-policies.md`, `persons-service.md`, `ui-screens.md`), quickstart.md — approved 2026-10-20,
+including the Stitch design alignment and decisions DA1–DA7; **scope revised 2026-10-21**
+(DA1–DA6 reversed, spec.md §Clarifications Session 2026-10-21).
+
+**Scope revision note (2026-10-21)**: T001–T068 stay as completed. Phase 9 (T069–T092) adds the
+Stitch elements previously excluded: relationship + notes (migration 0005), filter chips + filter
+sheet, row caption, call action, notes card, five-tab bar with coming-soon tabs. Where a Phase 1–8
+task text says "no notes / no relationship / no filter / only Home + Persons", Phase 9 supersedes
+it; those completed tasks are not rewritten so the history stays readable.
 
 **Regeneration note (2026-10-20)**: regenerated after the Stitch export alignment
 (`files/design/exports/{persons_list_canonical,person_details_canonical,add_edit_person}`) and the
@@ -31,10 +38,9 @@ Library — ADR-020), and a live RLS suite (`npm run test:integration`).
 tests, advisors) or need the emulator. They MUST NOT run until the user explicitly approves that
 exact step. No task performs a Git write (Constitution X).
 
-**Not built (approved decisions)**: balance filter chips + search filter action (DA1, deferred),
-relationship field (DA2), notes (DA3), PersonRow secondary line (DA4), call action (DA5,
-deferred), tabs for unbuilt features (DA6), `TransactionRow`, transactions table,
-record-transaction CTA, archived list, restore.
+**Not built (approved decisions)**: `TransactionRow`, transactions table, record-transaction CTA,
+screens for unbuilt tabs, last-activity/occasion row text, archived list, restore. (DA1–DA6 items
+were in this list until 2026-10-21; Phase 9 builds them.)
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -255,6 +261,57 @@ archived row.
 
 ---
 
+## Phase 9: Scope revision 2026-10-21 — Stitch elements (DA1–DA6 revised)
+
+**Purpose**: Build the export elements excluded on 2026-10-20 (spec.md §Clarifications Session
+2026-10-21, research R17–R19, ui-screens.md). Only real stored or derived data; no new package;
+0003/0004 untouched.
+
+**Independent Test**: quickstart §5 steps 1–18; each screen side by side with its Stitch export.
+
+### Data (relationship, notes)
+
+- [X] T069 Create `supabase/migrations/0005_persons_relationship_notes.sql`: `alter table public.persons add column if not exists relationship text null` with named check `persons_relationship_check` (`relationship is null or (relationship = btrim(relationship) and char_length(relationship) between 1 and 50)`) and `add column if not exists notes text null` with `persons_notes_check` (same, 1–500); column comments; header comment (additive, 0003/0004 untouched, RLS unchanged). Written only — applying is T090.
+- [X] T070 [P] `src/types/persons.ts`: add `relationship: string | null` and `notes: string | null` to `Person` and `PersonInput`.
+- [X] T071 `src/features/persons/schemas.ts`: `relationship` (trim → empty ⇒ `null` → max 50, `form.relationshipTooLong`), `notes` (trim → empty ⇒ `null` → max 500, `form.notesTooLong`); export `PERSON_RELATIONSHIP_MAX_LENGTH`, `PERSON_NOTES_MAX_LENGTH`; `PersonFormValues` + defaults gain both strings.
+- [X] T072 [P] Extend `tests/unit/persons/personSchema.test.ts`: relationship/notes trimmed, empty/whitespace → `null`, 50/500 accepted, 51/501 rejected with their keys, notes keep inner line breaks.
+- [X] T073 `src/services/persons/personsRepository.ts`: `PERSON_COLUMNS` and `PersonRow` gain `relationship`, `notes`; `mapPersonRow`, `createPerson`, `updatePerson` write/read both.
+- [X] T074 [P] `tests/helpers/fakePersonsBackend.ts`: store both columns; mirror the 0005 checks on insert and update.
+- [X] T075 Extend `tests/integration/persons/persons-create.test.ts` and `persons-update.test.ts`: relationship + notes round-trip; clearing them stores `null`.
+- [X] T076 [P] Add G12 to `tests/integration/persons/rls-isolation.test.ts` (over-long / padded relationship and notes rejected; valid values round-trip). Written only — running it is T091.
+
+### List filter and search
+
+- [X] T077 `src/features/persons/search.ts`: `BalanceFilter` type, `filterPersons(items, query, filter)` (name or relationship match AND status), `countByStatus(items)`; extend `tests/unit/persons/search.test.ts` (relationship match, each filter, combined, counts over all items).
+
+### Shared components (optional props, defaults unchanged)
+
+- [X] T078 [P] Create `src/design-system/FilterChips.tsx` per DESIGN.md §20 FilterChips / ui-screens.md.
+- [X] T079 [P] Create `src/design-system/SegmentedControl.tsx` per DESIGN.md §13 (optional status dot per option).
+- [X] T080 [P] Create `src/design-system/BottomSheet.tsx` per DESIGN.md §22 (`Modal` slide, scrim/back/close → `onClose`, `direction: i18n.dir()`, decorative handle, header icon + title + close, safe-area bottom).
+- [X] T081 [P] Extend `src/design-system/SearchInput.tsx`: optional `onFilterPress` + `filterAccessibilityLabel` → `SlidersHorizontal` action at the end.
+- [X] T082 [P] Extend `src/design-system/PersonRow.tsx`: optional `caption` line under the name (caption, `textMuted`, one line); included in the default accessibility label.
+- [X] T083 [P] Extend `src/design-system/TextInput.tsx` grouped presentation for `multiline`: icon on the first line, min 2 lines, top-aligned, regular weight.
+- [X] T084 Extend `src/design-system/BottomNavigation.tsx` (`comingSoon` tab: `textDisabled`, `accessibilityState.disabled`, hint) and `src/app/(app)/(tabs)/_layout.tsx` (all five tabs; unbuilt ones `comingSoon`, tap → `Toast` `common:nav.comingSoonToast` above the bar for 3 s via new `src/lib/useTimedFlag.ts`, which also exports `TOAST_MS` reused by `useMutationToast`).
+
+### Screens and copy
+
+- [X] T085 `src/app/(app)/(tabs)/persons.tsx`: relationship search + filter action + `FilterChips` (counts) + Persons filter `BottomSheet` (draft, Apply, Clear, Close) + row `caption`; no-results action clears search and filter; chips hidden when the user has no persons.
+- [X] T086 `src/features/persons/PersonForm.tsx` + `src/app/(app)/person/[id]/edit.tsx`: relationship and notes grouped fields (order name, phone, relationship, notes); edit pre-fills them.
+- [X] T087 `src/app/(app)/person/[id]/index.tsx` + new `src/features/persons/callPerson.ts`: subtitle `relationship • phone`; call `HeaderIconAction` (`Phone`) when a phone exists, failure → error `Toast` 3 s; notes card when notes exist (before the delete button).
+- [X] T088 i18n `src/i18n/locales/{ar,en}/common.json` (`nav.transactions|occasions|settings|comingSoon|comingSoonToast`) and `persons.json` (`searchPlaceholder` with relationship, `noResults.action`, `filter.*`, `details.call|callFailed|notesTitle`, `form.relationship*|notes*`); parity test stays green.
+
+### Verification
+
+- [X] T089 `npm run typecheck`, `npm run lint`, `npm test`; prettier on changed files; hardcoded-copy/token audit of Phase 9 files; Auth no-regression (new props optional, no `(auth)`/`account` file changed); append a "Scope revision 2026-10-21" section to `specs/002-persons/checklists/design-review.md`.
+- [X] T090 ⛔ GATED (explicit user approval required) Apply `0005_persons_relationship_notes.sql` to the dev project; confirm columns + checks; run advisors (no new `persons` warning).
+- [X] T091 ⛔ GATED (explicit user approval required, after T090) `npm run test:integration` — G1–G12 + auth suite.
+- [X] T092 ⛔ GATED (emulator, after T090) quickstart §5 steps 1–18 in Arabic light + dark, step 11 in English; compare Persons List, filter sheet, Person Details, Add/Edit Person side by side with `persons_list_canonical`, `filter_bottom_sheet_canonical`, `person_details_canonical`, `add_edit_person`; record in `checklists/design-review.md`.
+
+**Checkpoint**: all Stitch Persons elements present with real data; T090–T092 need approval.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -267,6 +324,8 @@ archived row.
 - **US4 (Phase 6)**: after US3 (edit action on details T043) and US1 (`PersonForm` T029).
 - **US5 (Phase 7)**: after US3 (delete button on details T043).
 - **Polish (Phase 8)**: after all stories; T063 → T064, T065, T066, T067 → T068.
+- **Scope revision (Phase 9)**: after Phase 8. T069–T074 first (data), T077 and T078–T084 in
+  parallel, then T085–T088, then T089; T090 (gated) → T091, T092.
 
 ### User Story Dependencies
 

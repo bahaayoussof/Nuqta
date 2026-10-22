@@ -44,7 +44,12 @@ export default function EditPersonScreen() {
   } else {
     body = (
       <PersonForm
-        initialValues={{ name: person.name, phone: person.phone ?? '' }}
+        initialValues={{
+          name: person.name,
+          phone: person.phone ?? '',
+          relationship: person.relationship ?? '',
+          notes: person.notes ?? '',
+        }}
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}

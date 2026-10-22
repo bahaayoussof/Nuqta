@@ -32,8 +32,8 @@ function newClient() {
   });
 }
 
-async function resolveForm(values: PersonFormValues) {
-  return personFormOptions.resolver(values, undefined, {
+async function resolveForm(values: Partial<PersonFormValues>) {
+  return personFormOptions.resolver({ ...personFormOptions.defaultValues, ...values }, undefined, {
     fields: {},
     shouldUseNativeValidation: false,
   });
@@ -87,12 +87,30 @@ describe('add a person (US1)', () => {
 
   it('an empty phone field is stored as null', async () => {
     const parsed = await resolveForm({ name: ' محمد ', phone: '   ' });
-    expect(parsed.values).toEqual({ name: 'محمد', phone: null });
+    expect(parsed.values).toEqual({ name: 'محمد', phone: null, relationship: null, notes: null });
 
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     await observer.mutate({ input: parsed.values as PersonInput });
     expect([...fakePersons.rows.values()][0]?.phone).toBeNull();
+  });
+
+  it('relationship and notes are stored trimmed, notes keep their line breaks (T075)', async () => {
+    const parsed = await resolveForm({
+      name: 'سارة',
+      relationship: '  صديق مقرب ',
+      notes: ' من أيام الجامعة.\nباقي له نقطة فرح. ',
+    });
+    const queryClient = newClient();
+    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
+    const person = await observer.mutate({ input: parsed.values as PersonInput });
+
+    expect(person).toMatchObject({
+      relationship: 'صديق مقرب',
+      notes: 'من أيام الجامعة.\nباقي له نقطة فرح.',
+    });
+    const details = await queryClient.fetchQuery(personsListQueryOptions);
+    expect(details[0]).toMatchObject({ relationship: 'صديق مقرب' });
   });
 
   it('an invalid name or phone is rejected by the form before any request', async () => {

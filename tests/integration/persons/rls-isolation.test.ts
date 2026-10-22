@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 /**
  * T025 — verifies `supabase/migrations/0004_persons_rls.sql` against a real Supabase project
- * (contracts/rls-policies.md G1–G11). RLS cannot be meaningfully mocked. Needs the same two
+ * (contracts/rls-policies.md G1–G12). RLS cannot be meaningfully mocked. Needs the same two
  * confirmed test accounts and env as `tests/integration/auth/rls-isolation.test.ts`, and the
  * persons migrations applied; without the env the suite is skipped.
  *
@@ -200,5 +200,26 @@ describeIfConfigured('persons RLS isolation (contracts/rls-policies.md)', () => 
       const { error } = await clientA.from('persons').insert(payload);
       expect(error?.code).toBe('23514');
     }
+  });
+
+  // Needs 0005_persons_relationship_notes.sql applied.
+  it('G12: relationship/notes checks reject over-long or padded text; valid values round-trip', async () => {
+    for (const payload of [
+      { name: 'Long relationship', relationship: 'ا'.repeat(51) },
+      { name: 'Long notes', notes: 'ا'.repeat(501) },
+      { name: 'Padded relationship', relationship: ' صديق ' },
+    ]) {
+      const { error } = await clientA.from('persons').insert(payload);
+      expect(error?.code).toBe('23514');
+    }
+
+    const { data, error } = await clientA
+      .from('persons')
+      .insert({ name: 'G12', relationship: 'صديق مقرب', notes: 'سطر ١\nسطر ٢' })
+      .select('id, relationship, notes')
+      .single();
+    expect(error).toBeNull();
+    created.push(data!.id as string);
+    expect(data).toMatchObject({ relationship: 'صديق مقرب', notes: 'سطر ١\nسطر ٢' });
   });
 });

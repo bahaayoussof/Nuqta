@@ -1,7 +1,7 @@
-import { Check, Info, Phone, User } from 'lucide-react-native';
+import { Check, HeartHandshake, Info, Phone, SquarePen, User } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
@@ -23,8 +23,8 @@ import type { PersonsErrorKey } from './usePersons';
 
 /**
  * The one Add/Edit Person form (DESIGN.md §32 + §10, Stitch `add_edit_person`): identity header,
- * name + optional phone in one grouped surface, the balance note, and the save button pinned to
- * the bottom. No notes or relationship fields (DA2, DA3). A failed save keeps every value (FR-015).
+ * name, optional phone, relationship (DA2) and notes (DA3) in one grouped surface, the balance
+ * note, and the save button pinned to the bottom. A failed save keeps every value (FR-015).
  */
 export interface PersonFormProps {
   initialValues?: PersonFormValues;
@@ -42,8 +42,14 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
     defaultValues: initialValues ?? personFormOptions.defaultValues,
   });
 
+  // Edge-to-edge Android ignores adjustResize, so lift the pinned footer above the keyboard on both
+  // platforms. The negative offset drops the footer's bottom inset while the keyboard covers it.
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior="padding"
+      keyboardVerticalOffset={-insets.bottom}
+    >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View
           style={styles.identity}
@@ -102,6 +108,39 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
               />
             )}
           />
+          <Controller
+            control={control}
+            name="relationship"
+            render={({ field, fieldState }) => (
+              <TextInput
+                presentation="grouped"
+                leadingIcon={HeartHandshake}
+                label={t('form.relationship')}
+                placeholder={t('form.relationshipPlaceholder')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                errorText={fieldState.error?.message && t(fieldState.error.message)}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="notes"
+            render={({ field, fieldState }) => (
+              <TextInput
+                presentation="grouped"
+                leadingIcon={SquarePen}
+                multiline
+                label={t('form.notes')}
+                placeholder={t('form.notesPlaceholder')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                errorText={fieldState.error?.message && t(fieldState.error.message)}
+              />
+            )}
+          />
         </FormGroup>
 
         <View style={styles.note}>
@@ -138,7 +177,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           onPress={handleSubmit(onSubmit)}
         />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

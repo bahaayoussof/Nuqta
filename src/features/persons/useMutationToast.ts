@@ -2,8 +2,7 @@ import { useMutationState, useQueryClient, type MutationKey } from '@tanstack/re
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
-/** Approved 2026-10-20 for the Persons toasts only; the shared Toast defines no timing. */
-const TOAST_MS = 3000;
+import { TOAST_MS } from '@/lib/useTimedFlag';
 
 /**
  * Whether a finished mutation's success toast should show on this screen (e.g. "تم حفظ الشخص"

@@ -8,9 +8,10 @@ import { Badge, type BadgeTone } from './Badge';
 import { fontFamily, spacing, typography, useColors, type ColorRole } from './tokens';
 
 /**
- * Canonical PersonRow (DESIGN.md §16, Stitch `persons_list_canonical`): name at the start; amount
- * over the balance badge at the end. Number only — no currency in rows. No avatar, initials, or
- * secondary line (DA4). Sits inside a grouped surface; the parent draws the dividers.
+ * Canonical PersonRow (DESIGN.md §16, Stitch `persons_list_canonical`): name (+ optional caption
+ * line, the stored relationship — DA4) at the start; amount over the balance badge at the end.
+ * Number only — no currency in rows. No avatar or initials. Sits inside a grouped surface; the
+ * parent draws the dividers.
  */
 const statusTone: Record<BalanceStatus, BadgeTone> = {
   positive: 'received',
@@ -26,6 +27,8 @@ const amountRole: Record<BalanceStatus, ColorRole> = {
 
 export interface PersonRowProps {
   name: string;
+  /** Secondary caption line under the name; omitted when empty. */
+  caption?: string | null;
   balanceMinor: number;
   status: BalanceStatus;
   onPress?: () => void;
@@ -34,6 +37,7 @@ export interface PersonRowProps {
 
 export function PersonRow({
   name,
+  caption,
   balanceMinor,
   status,
   onPress,
@@ -49,13 +53,22 @@ export function PersonRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? `${name}, ${amount}, ${label}`}
+      accessibilityLabel={
+        accessibilityLabel ?? [name, caption, amount, label].filter(Boolean).join(', ')
+      }
       // Pressed tint = canvas (export `slate-50`); `surfaceSubtle` would hide the settled badge.
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
     >
-      <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-        {name}
-      </Text>
+      <View style={styles.identity}>
+        <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+          {name}
+        </Text>
+        {caption ? (
+          <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+            {caption}
+          </Text>
+        ) : null}
+      </View>
       <View style={styles.balance}>
         <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
         <Badge label={label} tone={statusTone[status]} />
@@ -72,12 +85,22 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
     padding: spacing.space4,
   },
-  name: {
+  // `flex-start`, not stretch: a stretched Text aligns by its first strong character, so a Latin
+  // name would jump to the far edge in RTL.
+  identity: {
     flexShrink: 1,
+    alignItems: 'flex-start',
+  },
+  name: {
     fontFamily,
     fontSize: typography.bodyStrong.fontSize,
     fontWeight: typography.bodyStrong.fontWeight,
     lineHeight: typography.bodyStrong.lineHeight,
+  },
+  caption: {
+    fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   balance: {
     alignItems: 'flex-end',

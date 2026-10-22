@@ -1,15 +1,46 @@
-import { PERSON_NAME_MAX_LENGTH, personSchema } from '@/features/persons/schemas';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+  personSchema,
+} from '@/features/persons/schemas';
 
-/** T010 — data-model.md §Validation (name 1–100 trimmed; phone optional, normalized, 7–15 digits). */
+/**
+ * T010/T072 — data-model.md §Validation (name 1–100 trimmed; phone optional, normalized, 7–15
+ * digits; relationship ≤ 50 and notes ≤ 500, optional, trimmed).
+ */
 
-function parse(name: string, phone = '') {
-  return personSchema.safeParse({ name, phone });
+function parse(name: string, phone = '', relationship = '', notes = '') {
+  return personSchema.safeParse({ name, phone, relationship, notes });
 }
 
-function firstMessage(name: string, phone = '') {
-  const result = parse(name, phone);
+function firstMessage(name: string, phone = '', relationship = '', notes = '') {
+  const result = parse(name, phone, relationship, notes);
   return result.success ? null : result.error.issues[0]?.message;
 }
+
+describe('personSchema relationship and notes', () => {
+  it('empty or whitespace → null', () => {
+    expect(parse('محمد', '', '  ', '\n ')).toMatchObject({
+      success: true,
+      data: { relationship: null, notes: null },
+    });
+  });
+
+  it('trims, keeping inner line breaks in notes', () => {
+    expect(parse('محمد', '', ' صديق مقرب ', '  سطر ١\nسطر ٢  ')).toMatchObject({
+      data: { relationship: 'صديق مقرب', notes: 'سطر ١\nسطر ٢' },
+    });
+  });
+
+  it('accepts the maximum, rejects one more', () => {
+    expect(PERSON_RELATIONSHIP_MAX_LENGTH).toBe(50);
+    expect(PERSON_NOTES_MAX_LENGTH).toBe(500);
+    expect(parse('محمد', '', 'ا'.repeat(50), 'ا'.repeat(500)).success).toBe(true);
+    expect(firstMessage('محمد', '', 'ا'.repeat(51))).toBe('form.relationshipTooLong');
+    expect(firstMessage('محمد', '', '', 'ا'.repeat(501))).toBe('form.notesTooLong');
+  });
+});
 
 describe('personSchema name', () => {
   it('trims the name', () => {

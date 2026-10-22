@@ -116,3 +116,54 @@ Not changed:
   transition frame, then repainted every time. Not reproducible as persistent; no change.
 - Settled amount `0` vs export `0.00` (research R9), BottomNavigation 2 tabs at half width each
   (DA6), header title sizes (tokens) — as recorded above.
+
+## Scope revision 2026-10-21 / device pass 2026-10-22 (T089, T092)
+
+DA1–DA6 revised (spec §Clarifications 2026-10-21). Migration 0005 applied to DEV first (T090).
+Device `Nuqta_API_34`, debug APK, fresh Metro bundle (verified to contain the new copy), signed in
+as T015 user A (one person, `Ahmed Ali`). Arabic RTL light + dark; English LTR (temporary
+`lng: 'en'`, reverted).
+
+| Screen / element | Export | Result |
+|---|---|---|
+| List — search placeholder `ابحث بالاسم أو الصلة...` + filter (`tune` → `SlidersHorizontal`) at the end | `persons_list_canonical` | ✅ match; relationship search `friend` finds `Ahmed Ali` via `Close friend` |
+| List — chips `الكل (1)` `عنده (0)` `عليك (0)` `خالص (1)` | same | ✅ pill chips, selected `primary`; counts derived. Row wraps instead of scrolling (DESIGN.md §20) — fits one line in ar and en |
+| List — row caption (relationship) | same (`صديق مقرب • …`) | ✅ caption under name, start-aligned, muted; no activity text (DA4) |
+| List — chip with no matches | not exported | ✅ shared no-results + `مسح البحث والتصفية` |
+| Filter sheet | `filter_bottom_sheet_canonical` | ✅ handle, `tune` icon + `تصفية الأشخاص`, circular close, `حالة الرصيد` + SegmentedControl with status dots, `تطبيق الفلاتر` + `مسح الكل`; opens with the current filter; Clear resets the draft only; Apply commits + closes; Android back closes without change. Transactions fields not copied |
+| Details — header `Close friend • 01001223456`, edit + call | `person_details_canonical` | ✅ order matches (edit, then call at the far end); call opens the Google dialer with the number pre-filled, no call placed |
+| Details — `ملاحظات التواصل` card | same | ✅ icon + title, two lines kept, start-aligned |
+| Add/Edit — relationship + notes grouped fields | `add_edit_person` (+ relationship, not exported) | ✅ same row style; notes multiline, icon on first line, regular weight; edit pre-fills |
+| Tabs — 5 canonical tabs, 3 coming-soon | `persons_list_canonical` nav | ✅ dimmed `textDisabled`, uiautomator `enabled=false`; tap → Toast `هذه الميزة قريباً` above the bar, no navigation |
+| Dark theme — list, sheet | n/a | ✅ tokens only, readable |
+| English LTR — list, chips, tabs | n/a | ✅ mirrored, chips one line |
+
+Fixed during the pass: coming-soon Toast was laid out but covered (tab-bar wrapper z-order) →
+wrapper `zIndex`/`elevation` (buglog bug-029); Latin query in `SearchInput` aligned to the far edge
+in RTL → start-edge `textAlign` (same fix as grouped TextInput); sheet handle invisible in dark
+(`borderDefault`) → `borderStrong`.
+
+Not exercised on device (covered by unit/mocked tests only): 51/501-char validation errors, scrim
+tap and X close of the sheet, the call-failure Toast (the AVD has a dialer), Arabic-typed
+relationship/notes (adb cannot type Arabic; Latin values used — Arabic copy itself renders
+throughout). ~~Pre-existing: the open keyboard covers the pinned save footer on the form~~ —
+fixed 2026-10-22, see below.
+
+## Keyboard-safe form pass 2026-10-22 (DESIGN.md §10 "above the keyboard", §32)
+
+Fix: `PersonForm` root is RN `KeyboardAvoidingView` (`behavior="padding"`, offset
+`-insets.bottom`) — edge-to-edge Android ignores `adjustResize`. No new dependency. Device
+`Nuqta_API_34`, Gboard open, T015 user A.
+
+| Case | Result |
+|---|---|
+| Add — Arabic RTL, light, notes focused | ✅ footer + `حفظ الشخص` directly above the keyboard; focused field visible; tapping Save with keyboard open runs validation (`أدخل اسم الشخص.`) |
+| Add — Arabic RTL, dark, name focused | ✅ same; tokens readable |
+| Add — keyboard dismissed | ✅ footer back at the bottom, layout unchanged from before the fix |
+| Edit — Arabic RTL, dark + light, notes focused | ✅ pre-filled values, Save above keyboard |
+| Add + Edit — English LTR, light (temporary `lng: 'en'`, reverted) | ✅ mirrored, Save above keyboard |
+
+Not exercised: an Edit save with the keyboard open (no data written this pass; the Add tap proves
+the button receives presses). Seen, unrelated: after a live light→dark switch the empty
+relationship placeholder rendered blank (same pre-existing `placeholderTextColor` behaviour noted
+for search).

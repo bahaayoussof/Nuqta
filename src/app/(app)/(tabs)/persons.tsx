@@ -1,26 +1,33 @@
 import { useRouter, type Href } from 'expo-router';
-import { UserPlus, Users } from 'lucide-react-native';
+import { Check, SlidersHorizontal, UserPlus, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
+import { FilterChips } from '@/design-system/FilterChips';
 import { FormGroup } from '@/design-system/FormGroup';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
+import { SegmentedControl, type SegmentOption } from '@/design-system/SegmentedControl';
 import { Toast } from '@/design-system/Toast';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
-import { matchesSearch } from '@/features/persons/search';
+import { countByStatus, filterPersons, type BalanceFilter } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
 
+const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
+
 /**
  * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): root header with
- * the add action, name search, section header, persons on one grouped surface, balance footnote.
- * Loading / error / empty / no-results follow the shared states (§43). Not built: filter
- * chips/filter action (DA1), row caption line (DA4).
+ * the add action, name/relationship search with the filter action, balance chips with counts,
+ * section header, persons (relationship caption) on one grouped surface, balance footnote. The
+ * filter action opens the Persons filter sheet (`filter_bottom_sheet_canonical` layout, balance
+ * status only); chips and sheet share one filter. Loading / error / empty / no-results follow
+ * the shared states (§43).
  */
 export default function PersonsScreen() {
   const { t } = useTranslation('persons');
@@ -28,7 +35,34 @@ export default function PersonsScreen() {
   const router = useRouter();
   const { persons, loading, error, retry } = usePersons();
   const [query, setQuery] = useState('');
-  const visible = persons.filter((person) => matchesSearch(person.name, query));
+  const [filter, setFilter] = useState<BalanceFilter>('all');
+  // Unapplied choice inside the sheet; `null` = sheet closed.
+  const [draft, setDraft] = useState<BalanceFilter | null>(null);
+  const visible = filterPersons(persons, query, filter);
+  const counts = countByStatus(persons);
+
+  const filterLabel = (value: BalanceFilter) =>
+    value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
+  const chips = FILTERS.map((value) => ({
+    value,
+    label: t('filter.chip', { label: filterLabel(value), n: counts[value] }),
+  }));
+  const segments: SegmentOption<BalanceFilter>[] = FILTERS.map((value) => ({
+    value,
+    label: filterLabel(value),
+    dot:
+      value === 'positive'
+        ? 'received'
+        : value === 'negative'
+          ? 'paid'
+          : value === 'settled'
+            ? 'neutral'
+            : undefined,
+  }));
+  const clearAll = () => {
+    setQuery('');
+    setFilter('all');
+  };
 
   // "تم حفظ الشخص" / "تم حذف الشخص" after returning from a save or a delete.
   const saved = useMutationToast(personsMutationKeys.save);
@@ -62,7 +96,7 @@ export default function PersonsScreen() {
       <EmptyState
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
-        onAction={() => setQuery('')}
+        onAction={clearAll}
       />
     );
   } else {
@@ -82,6 +116,7 @@ export default function PersonsScreen() {
             <PersonRow
               key={person.id}
               name={person.name}
+              caption={person.relationship}
               balanceMinor={person.balanceMinor}
               status={person.status}
               onPress={() => router.push(`/person/${person.id}` as Href)}
@@ -121,9 +156,52 @@ export default function PersonsScreen() {
           onChangeText={setQuery}
           placeholder={t('searchPlaceholder')}
           clearAccessibilityLabel={t('searchClear')}
+          onFilterPress={() => setDraft(filter)}
+          filterAccessibilityLabel={t('filter.open')}
         />
+        {!loading && !error && persons.length > 0 ? (
+          <FilterChips options={chips} selected={filter} onSelect={setFilter} />
+        ) : null}
         {body}
       </ScrollView>
+
+      <BottomSheet
+        visible={draft !== null}
+        title={t('filter.title')}
+        icon={SlidersHorizontal}
+        closeAccessibilityLabel={t('filter.close')}
+        onClose={() => setDraft(null)}
+      >
+        <View style={styles.sheetSection}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t('filter.balanceStatus')}
+          </Text>
+          <SegmentedControl
+            options={segments}
+            selected={draft ?? filter}
+            onSelect={setDraft}
+            accessibilityLabel={t('filter.balanceStatus')}
+          />
+        </View>
+        <View style={styles.sheetActions}>
+          <View style={styles.sheetApply}>
+            <Button
+              label={t('filter.apply')}
+              icon={Check}
+              onPress={() => {
+                setFilter(draft ?? filter);
+                setDraft(null);
+              }}
+            />
+          </View>
+          <Button
+            label={t('filter.clear')}
+            variant="neutral"
+            fullWidth={false}
+            onPress={() => setDraft('all')}
+          />
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -154,6 +232,16 @@ const styles = StyleSheet.create({
   },
   footnote: {
     textAlign: 'center',
+  },
+  sheetSection: {
+    gap: spacing.space2,
+  },
+  sheetActions: {
+    flexDirection: 'row',
+    gap: spacing.space3,
+  },
+  sheetApply: {
+    flex: 1,
   },
   loading: {
     paddingVertical: spacing.space8,

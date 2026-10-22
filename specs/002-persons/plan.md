@@ -24,6 +24,15 @@ day (spec.md §Clarifications): exported filters, relationship, notes, row capti
 are not built; only Home + Persons tabs; delete is a `destructive-outline` Button at the bottom of
 Person Details. `tasks.md` was regenerated from these final documents.
 
+**Scope revision (2026-10-21)**: the Stitch exports became the approved functional reference.
+DA1–DA6 are reversed (spec.md §Clarifications, Session 2026-10-21; research R17–R19): optional
+`relationship` + `notes` columns via a new additive migration `0005` (0003/0004 are applied and
+untouched); balance filter chips + a Persons filter sheet on new shared `FilterChips`,
+`SegmentedControl` and `BottomSheet` components; relationship caption in `PersonRow`; relationship
+in the details subtitle; notes card; call action via `Linking` (device dialer); all five tabs with
+a coming-soon state for unbuilt ones. Still no new package. New tasks T069–T090 in `tasks.md`;
+T001–T068 stay done. Applying `0005` is gated on separate user approval.
+
 ## Technical Context
 
 **Language/Version**: TypeScript (strict) on Expo SDK 57 / React Native 0.86 / React 19.2
@@ -46,7 +55,8 @@ TanStack Query, React Hook Form, Zod, i18next/react-i18next, Lucide React Native
 **Constraints**: online only (no offline sync, Principle IX); RLS authoritative; money as integer
 minor units; no hardcoded copy
 
-**Scale/Scope**: 3 screens + 1 tab layout, 7 new shared components, 3 extended, 1 table, 2 migrations
+**Scale/Scope**: 3 screens + 1 tab layout + 1 filter sheet, 10 new shared components, 6 extended,
+1 table, 3 migrations (0005 additive, 2026-10-21)
 
 No `NEEDS CLARIFICATION` remains; all planning unknowns are resolved in [research.md](research.md).
 
@@ -85,6 +95,14 @@ defaults, so Authentication screens stay visually and behaviorally unchanged:
 **Post-design re-check**: ✅ still passes — Phase 1 artifacts add no dependency, no stored
 balance, no out-of-scope behavior.
 
+**Re-check after the 2026-10-21 scope revision**: ✅ — II: no new dependency (`Linking` is React
+Native; `BottomSheet` is a `Modal`); III: chip counts and filters read derived status only; IV:
+new columns get DB check constraints, RLS unchanged and row-level, migration additive; V: chips,
+segmented control and bottom sheet are DESIGN.md's canonical shared components, `SearchInput`,
+`PersonRow`, `TextInput`, `BottomNavigation` extended with optional props (defaults unchanged);
+IX: scope follows the user's revised decisions (spec §Clarifications 2026-10-21); X: `0005` is
+written locally, applying it is a gated step.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -108,8 +126,9 @@ specs/002-persons/
 
 ```text
 supabase/migrations/
-├── 0003_create_persons.sql        # table, checks, index, moddatetime trigger
-└── 0004_persons_rls.sql           # RLS + 3 policies, no delete policy
+├── 0003_create_persons.sql        # table, checks, index, moddatetime trigger (applied, frozen)
+├── 0004_persons_rls.sql           # RLS + 3 policies, no delete policy (applied, frozen)
+└── 0005_persons_relationship_notes.sql  # + relationship, notes (nullable, checked) — 2026-10-21
 
 src/
 ├── app/(app)/
@@ -130,20 +149,25 @@ src/
 │   ├── PersonRow.tsx              # new
 │   ├── BalanceSummary.tsx         # new
 │   ├── FormGroup.tsx              # new — grouped form surface (§10)
+│   ├── FilterChips.tsx            # new 2026-10-21 (§20)
+│   ├── SegmentedControl.tsx       # new 2026-10-21 (§13)
+│   ├── BottomSheet.tsx            # new 2026-10-21 (§22)
 │   ├── AppHeader.tsx              # + root/detail/form variant props
 │   ├── Button.tsx                 # + optional icon, compact size
-│   └── TextInput.tsx              # + LTR-digit prop, grouped presentation, leadingIcon
+│   └── TextInput.tsx              # + LTR-digit prop, grouped presentation, leadingIcon, grouped multiline
 ├── features/persons/
 │   ├── usePersons.ts              # list/detail queries, save/archive mutations, personTransactions seam
-│   ├── search.ts                  # normalizeForSearch, matchesSearch
+│   ├── search.ts                  # normalizeForSearch, matchesSearch, filterPersons, countByStatus
+│   ├── callPerson.ts              # tel: via Linking (2026-10-21)
 │   ├── schemas.ts                 # Zod personSchema (name, phone normalization)
 │   └── PersonForm.tsx             # shared Add/Edit form
 ├── services/persons/
 │   └── personsRepository.ts       # only Supabase access for persons
 ├── lib/
 │   ├── balance.ts                 # deriveBalance
-│   └── money.ts                   # formatAmount
-├── types/persons.ts               # Person, PersonInput
+│   ├── money.ts                   # formatAmount
+│   └── useTimedFlag.ts            # TOAST_MS + 3 s flag for screen-local toasts (tab coming-soon, call failed) — 2026-10-21
+├── types/persons.ts               # Person, PersonInput (+ relationship, notes)
 └── i18n/
     ├── index.ts                   # register `common`, `persons`
     └── locales/{ar,en}/{common,persons}.json

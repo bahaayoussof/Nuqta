@@ -1,7 +1,17 @@
 {
   "title": "الأشخاص",
   "subtitle": "سجل الحسابات والعلاقات المالية",
-  "searchPlaceholder": "ابحث بالاسم...",
+  "searchPlaceholder": "ابحث بالاسم أو الصلة...",
+  "filter": {
+    "open": "تصفية الأشخاص",
+    "title": "تصفية الأشخاص",
+    "close": "إغلاق",
+    "balanceStatus": "حالة الرصيد",
+    "all": "الكل",
+    "chip": "{{label}} ({{n}})",
+    "apply": "تطبيق الفلاتر",
+    "clear": "مسح الكل"
+  },
   "searchClear": "مسح البحث",
   "add": "أضف شخص",
   "sectionTitle": "سجل الأشخاص",
@@ -14,7 +24,7 @@
   },
   "noResults": {
     "title": "لا توجد نتائج مطابقة",
-    "action": "مسح البحث"
+    "action": "مسح البحث والتصفية"
   },
   "loadFailed": "تعذّر تحميل الأشخاص.",
   "retry": "حاول مرة أخرى",
@@ -26,6 +36,12 @@
     "namePlaceholder": "مثال: حسام السيد",
     "phone": "رقم الموبايل (اختياري)",
     "phonePlaceholder": "010XXXXXXXX",
+    "relationship": "الصلة (اختياري)",
+    "relationshipPlaceholder": "مثال: صديق، قريب، زميل عمل",
+    "relationshipTooLong": "الصلة طويلة جدًا.",
+    "notes": "ملاحظات (اختياري)",
+    "notesPlaceholder": "العنوان أو تفاصيل إضافية...",
+    "notesTooLong": "الملاحظات طويلة جدًا.",
     "balanceNote": "سيظهر رصيد الشخص تلقائياً فور تسجيل أول معاملة متبادلة.",
     "save": "حفظ الشخص",
     "close": "إغلاق",
@@ -46,6 +62,9 @@
   "details": {
     "back": "رجوع",
     "edit": "تعديل بيانات الشخص",
+    "call": "اتصال",
+    "callFailed": "تعذّر فتح تطبيق الاتصال.",
+    "notesTitle": "ملاحظات التواصل",
     "delete": "حذف الشخص",
     "backToList": "العودة إلى الأشخاص"
   },

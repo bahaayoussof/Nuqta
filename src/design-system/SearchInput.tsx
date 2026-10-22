@@ -1,5 +1,6 @@
-import { Search, X } from 'lucide-react-native';
+import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, TextInput as RNTextInput, StyleSheet, View } from 'react-native';
 
 import {
@@ -17,13 +18,16 @@ import {
 /**
  * Shared SearchInput (DESIGN.md §20, Stitch `persons_list_canonical`): `surface`, radius `md`,
  * subtle elevation, no permanent border — the input family's focus ring only while focused.
- * Search icon at the start (not mirrored); clear action while non-empty. No filter action (DA1).
+ * Search icon at the start (not mirrored); clear action while non-empty; optional filter action
+ * (export `tune`) at the end that opens the screen's filter sheet (DA1, 2026-10-21).
  */
 export interface SearchInputProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder: string;
   clearAccessibilityLabel: string;
+  onFilterPress?: () => void;
+  filterAccessibilityLabel?: string;
 }
 
 export function SearchInput({
@@ -31,8 +35,11 @@ export function SearchInput({
   onChangeText,
   placeholder,
   clearAccessibilityLabel,
+  onFilterPress,
+  filterAccessibilityLabel,
 }: SearchInputProps) {
   const colors = useColors();
+  const { i18n } = useTranslation();
   const shadow = elevation.elevation1[useElevationScheme()];
   const [isFocused, setIsFocused] = useState(false);
 
@@ -65,7 +72,11 @@ export function SearchInput({
         accessibilityLabel={placeholder}
         returnKeyType="search"
         autoCorrect={false}
-        style={[styles.input, { color: colors.textPrimary }]}
+        // Start-edge aligned: Android otherwise aligns by the query's first strong character.
+        style={[
+          styles.input,
+          { color: colors.textPrimary, textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' },
+        ]}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
       />
@@ -77,6 +88,20 @@ export function SearchInput({
           hitSlop={spacing.space3}
         >
           <X
+            size={icon.size - spacing.space1}
+            strokeWidth={icon.strokeWidth}
+            color={colors.textMuted}
+          />
+        </Pressable>
+      ) : null}
+      {onFilterPress ? (
+        <Pressable
+          onPress={onFilterPress}
+          accessibilityRole="button"
+          accessibilityLabel={filterAccessibilityLabel}
+          hitSlop={spacing.space3}
+        >
+          <SlidersHorizontal
             size={icon.size - spacing.space1}
             strokeWidth={icon.strokeWidth}
             color={colors.textMuted}

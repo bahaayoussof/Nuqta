@@ -386,6 +386,8 @@ Rules:
 - must work correctly in RTL
 - avoid recreating segmented controls per screen
 
+Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): one `surfaceSubtle` track, radius `md`, inner padding `space1`, equal-width segments; selected segment `surface` with subtle elevation, `textPrimary`, bold; unselected `textSecondary`. A segment may carry a small leading status dot (`received` / `paid` / `neutral`) — the label always carries the meaning, never the dot alone. Second known use: the Persons balance filter (`الكل` / `عنده` / `عليك` / `خالص`, approved 2026-10-21).
+
 ---
 
 ## 14. MoneyInput
@@ -482,19 +484,20 @@ Visual reference: `files/design/exports/persons_list_canonical/`.
 Content:
 
 - person name
+- secondary caption line (stored relationship, when saved)
 - balance amount
 - balance badge
 
 Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows
-- start side: person name (body strong, `textPrimary`, one line, ellipsis)
+- start side: person name (body strong, `textPrimary`, one line, ellipsis); below it, when the person has a relationship, the caption line (caption, `textMuted`, one line, ellipsis)
 - end side, stacked and end-aligned: amount on top, badge below (gap `space1`)
 - amount: number only in the row — no currency label (the export shows none); strong weight, tabular digits; color by status: positive `received`, negative `paid`, zero `textMuted`
 - badge: shared `Badge`, 4px radius, semantic surface tone of the status
 - the whole row is one pressable target opening Person Details
 
-The export also shows a secondary caption line under the name (relationship + last activity / last occasion, e.g. `صديق مقرب • آخر تعامل منذ يومين`). Decided (Persons design decisions, 2026-10-20, DA4): not used — PersonRow stays name, amount, badge (see "Do not add by default" below).
+The export's caption line is `relationship • last activity / last occasion` (e.g. `صديق مقرب • آخر تعامل منذ يومين`). Decided (scope revision 2026-10-21, DA4): the caption shows the stored relationship only, hidden when there is none. The `• last activity / occasion` part is not stored data; the Transactions feature may add it from real transactions. Never placeholder or sample text.
 
 Do not add by default:
 
@@ -617,7 +620,14 @@ Visual (reference: `files/design/exports/persons_list_canonical/`):
 - icons (Lucide equivalents of the export's symbols): الرئيسية `Home`, الأشخاص `Users`, المعاملات `ReceiptText`, المناسبات `PartyPopper`, الإعدادات `Settings`
 - active tab: `textPrimary`, bold label, filled/stronger icon; inactive: `textMuted`, regular label — active state is never color alone
 
-The export shows all five tabs. Decided (Persons design decisions, 2026-10-20, DA6): BottomNavigation shows only tabs whose feature exists, in the canonical order above. Persons ships Home and Persons; Transactions, Occasions and Settings add their tabs with their features.
+The export shows all five tabs. Decided (scope revision 2026-10-21, DA6): all five tabs are always shown in the canonical order. A tab whose feature is not built yet is in the **coming-soon state**:
+
+- icon and label in `textDisabled`, regular weight
+- announced as disabled (`accessibilityState.disabled`) with the localized hint `قريباً`
+- never navigates and never opens a placeholder screen
+- on tap shows the shared `Toast` `هذه الميزة قريباً` just above the bar for a few seconds
+
+A feature removes its tab from this state when it ships its screen.
 
 ---
 
@@ -638,7 +648,11 @@ Do not create separate search styles for Persons, Transactions, or Occasions.
 
 Visual (reference: `files/design/exports/persons_list_canonical/`): `surface` background, radius `md`, subtle elevation, no border; search icon at the start (not mirrored); placeholder in muted text; focus shows the family's subtle focus ring.
 
-The export also places a filter (`tune`) icon at the end of the Persons search field. Decided (Persons design decisions, 2026-10-20, DA1): deferred until balances/transactions make filtering useful; Persons search is name search only, with no filter action.
+Optional filter action (export `tune`): a non-directional Lucide `SlidersHorizontal` icon button at the end of the field (after the clear action when both show), muted, with an accessible label, ≥ 44px hit area. It opens the screen's filter `BottomSheet` (§22). Approved for Persons 2026-10-21 (DA1); Transactions reuses it.
+
+### FilterChips
+
+Quick filters under a SearchInput (reference: `persons_list_canonical`): one row starting at the start edge, gap `space2`, wrapping to a second line if it does not fit (the export scrolls horizontally; React Native's horizontal scroll does not follow the app-language direction, so the row wraps instead); each chip pill-shaped (`radius.full` — chips are a different component from badges, §7), padding `space1` vertical and `space3` horizontal (export `py-1.5 px-3.5` mapped to tokens), caption-size bold label; selected chip `primary` background with `primaryText`; unselected `surface` with subtle elevation and `textSecondary`. Exactly one chip selected; `accessibilityState.selected`. A label may include a count, e.g. `الكل (18)` — counts are derived, never stored or sample numbers. Chips and the filter sheet show the same filter value.
 
 ---
 
@@ -668,6 +682,9 @@ One shared `BottomSheet`.
 Primary known use:
 
 - transaction filters
+- Persons balance filter (approved 2026-10-21)
+
+Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق الفلاتر` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
 
 Rules:
 
@@ -771,7 +788,8 @@ Structure (top to bottom):
   - start: small circular `primary` icon badge (Lucide `Users`, `primaryText`) next to the title block — screen identity icon, not an avatar
   - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
   - end: compact primary `Button` with leading `UserPlus` icon: `أضف شخص` (this IS the add-person action)
-- SearchInput, name search only, placeholder `ابحث بالاسم...` (the export's `أو الصلة` is dropped — no relationship field, DA2)
+- SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عنده` / `عليك` / `خالص`; actions `تطبيق الفلاتر` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
+- FilterChips row (§20): `الكل (n)` `عنده (n)` `عليك (n)` `خالص (n)`; counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
 - section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical
 - grouped PersonRows: one `surface` container, radius `lg`, subtle elevation, subtle dividers
 - footnote under the list, centered caption, muted: `يتم احتساب الرصيد تلقائياً من واقع المعاملات المسجلة`
@@ -780,11 +798,7 @@ Structure (top to bottom):
 
 Not in the export (use shared patterns, no new visual): loading, load error + retry, empty list, search no results (§43).
 
-Shown in the export but not built (Persons design decisions, 2026-10-20):
-
-- balance filter chips with counts (`الكل (18)` `عنده (9)` `عليك (4)` `خالص (5)`) and the search filter (`tune`) action — deferred until balances/transactions make them useful (DA1)
-- relationship wording in the search placeholder — no relationship field (DA2)
-- secondary caption line in rows (relationship • last activity / occasion) — not shown (DA4)
+Rows show the relationship caption line (§16, DA4). With a balance filter or search that matches nobody, the no-results `EmptyState` offers one action that clears both. The BottomNavigation shows all five tabs; Transactions, Occasions and Settings are in the coming-soon state until built (§19, DA6). (Scope revision 2026-10-21: chips, filter action, relationship and caption line — deferred/rejected on 2026-10-20 — are now built.)
 
 Keep it simple.
 
@@ -804,23 +818,20 @@ Structure (top to bottom):
 
 - AppHeader, detail variant:
   - start: circular back action (`surface`, subtle elevation; directional arrow, mirrored per language — points right in Arabic)
-  - title: person name (screen title); caption subtitle below: phone number when saved (always LTR digits)
-  - end: circular icon action `edit` (Lucide `Pencil`) → Edit Person
+  - title: person name (screen title); caption subtitle below: `relationship • phone` with whichever are saved (phone always LTR digits), omitted when neither
+  - end: circular icon actions `edit` (Lucide `Pencil`) → Edit Person, then `call` (Lucide `Phone`) only when a phone is saved → opens the device dialer with the number (localized error Toast if no dialer can open)
 - canonical balance summary (§17)
 - CTA to record transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — owned by the Transactions feature; NOT shown until that feature exists
 - transaction history:
   - section header row: start `سجل المعاملات المشتركة` (caption bold, `textPrimary`) followed by an informational badge with the count (`3 معاملات`); end `مرتبة حسب الأحدث` (caption, muted) — order is newest first
   - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
   - with no transactions: shared `EmptyState` in place of the rows (not in the export)
+- notes card (only when the person has notes): one `surface` card, radius `lg`, padding `space4`, subtle elevation; header line = muted `NotebookText` icon + `ملاحظات التواصل` (caption bold); notes text below (secondary size, `textSecondary`, line breaks kept)
 - delete action at the bottom of the screen, after the history: full-width shared `Button`, `destructive-outline` variant, label `حذف الشخص`; opens the shared delete-confirmation `Dialog` (§23). Not in the export — placement decided (Persons design decisions, 2026-10-20, DA7)
 
 No BottomNavigation.
 
-Shown in the export but not built (Persons design decisions, 2026-10-20):
-
-- `call` icon action in the header — deferred; the phone is for identification only (DA5)
-- relationship text before the phone in the header subtitle — no relationship field (DA2); the subtitle is the phone alone
-- `ملاحظات التواصل` notes card — no notes (DA3)
+Built from the export since the scope revision 2026-10-21: call action (DA5), relationship in the subtitle (DA2), notes card (DA3). Still not shown: the record-transaction CTA (Transactions feature).
 
 ---
 
@@ -891,15 +902,15 @@ Structure (top to bottom):
 - grouped form surface (§10 Grouped form surface):
   - `الاسم بالكامل *` — leading `User` icon — placeholder `مثال: حسام السيد`
   - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
+  - `الصلة (اختياري)` — leading `HeartHandshake` icon — placeholder `مثال: صديق، قريب، زميل عمل`; free text, max 50 (not in the export; same grouped-row style; approved 2026-10-21, DA2)
+  - `ملاحظات (اختياري)` — leading `SquarePen` icon aligned to the first line — multiline (2 lines minimum, grows), regular weight — placeholder `العنوان أو تفاصيل إضافية...` (export's `صلة القرابة،` dropped: relationship has its own field); max 500 (DA3)
 - info note under the form: leading `Info` icon + muted caption `سيظهر رصيد الشخص تلقائياً فور تسجيل أول معاملة متبادلة.`
 - footer pinned to the bottom: full-width primary `Button` with leading `Check` icon: `حفظ الشخص`
 - no separate cancel button (close lives in the header)
 
 Edit mode (not exported): same layout, fields pre-filled, header title `تعديل بيانات الشخص` (approved Persons design decisions, 2026-10-20).
 
-Shown in the export but not built (Persons design decisions, 2026-10-20):
-
-- `ملاحظات (اختياري)` notes field — no notes (DA3)
+The export's notes field is built since the scope revision 2026-10-21 (DA3).
 
 ---
 

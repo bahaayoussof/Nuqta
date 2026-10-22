@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Pencil } from 'lucide-react-native';
+import { NotebookText, Pencil, Phone } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,21 +10,24 @@ import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
+import { FormGroup } from '@/design-system/FormGroup';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, icon, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
+import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
+import { useTimedFlag } from '@/lib/useTimedFlag';
 
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
 const ltr = (text: string) => `⁦${text}⁩`;
 
 /**
  * Person Details (spec US3–US5, DESIGN.md §28, Stitch `person_details_canonical`): detail header
- * (back, name, phone, edit), derived balance summary, transaction history (always empty until the
- * Transactions feature — real data only, no mock rows), and the delete (archive) action at the
- * bottom (DA7). Not built: record-transaction CTA (Transactions feature), call action (DA5),
- * relationship text (DA2), notes card (DA3). No BottomNavigation.
+ * (back, name, `relationship • phone`, edit, call when a phone exists — DA2/DA5), derived balance
+ * summary, transaction history (always empty until the Transactions feature — real data only, no
+ * mock rows), notes card when notes exist (DA3), and the delete (archive) action at the bottom
+ * (DA7). Not built: record-transaction CTA (Transactions feature). No BottomNavigation.
  */
 export default function PersonDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +40,12 @@ export default function PersonDetailsScreen() {
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(personsMutationKeys.save);
+  const [callFailed, showCallFailed] = useTimedFlag();
+  const phone = person?.phone;
+  const call = async () => {
+    if (phone && !(await callPerson(phone))) showCallFailed();
+  };
+  const subtitle = [person?.relationship, phone ? ltr(phone) : null].filter(Boolean).join(' • ');
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/persons' as Href);
@@ -70,6 +79,7 @@ export default function PersonDetailsScreen() {
     body = (
       <>
         <Toast visible={saved} message={t('toast.saved')} />
+        <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
         <BalanceSummary balanceMinor={balanceMinor} status={status} currencyLabel={currencyLabel} />
 
         <Text
@@ -80,6 +90,29 @@ export default function PersonDetailsScreen() {
         </Text>
         {transactions.length === 0 ? (
           <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+        ) : null}
+
+        {person.notes ? (
+          <FormGroup>
+            <View style={styles.notes}>
+              <View style={styles.notesTitleRow}>
+                <NotebookText
+                  size={icon.size - spacing.space2}
+                  strokeWidth={icon.strokeWidth}
+                  color={colors.textMuted}
+                />
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.sectionTitle, { color: colors.textPrimary }]}
+                >
+                  {t('details.notesTitle')}
+                </Text>
+              </View>
+              <Text style={[styles.notesText, { color: colors.textSecondary }]}>
+                {person.notes}
+              </Text>
+            </View>
+          </FormGroup>
         ) : null}
 
         {person.archivedAt ? null : (
@@ -100,16 +133,27 @@ export default function PersonDetailsScreen() {
       <AppHeader
         variant="detail"
         title={person?.name ?? ''}
-        subtitle={person?.phone ? ltr(person.phone) : undefined}
+        subtitle={subtitle || undefined}
         onBack={back}
         backAccessibilityLabel={t('details.back')}
         trailing={
-          person && !person.archivedAt ? (
-            <HeaderIconAction
-              icon={Pencil}
-              accessibilityLabel={t('details.edit')}
-              onPress={() => router.push(`/person/${id}/edit` as Href)}
-            />
+          person ? (
+            <>
+              {person.archivedAt ? null : (
+                <HeaderIconAction
+                  icon={Pencil}
+                  accessibilityLabel={t('details.edit')}
+                  onPress={() => router.push(`/person/${id}/edit` as Href)}
+                />
+              )}
+              {phone ? (
+                <HeaderIconAction
+                  icon={Phone}
+                  accessibilityLabel={t('details.call')}
+                  onPress={call}
+                />
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -148,6 +192,22 @@ const styles = StyleSheet.create({
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
     fontWeight: typography.bodyStrong.fontWeight,
+  },
+  // `flex-start`: a stretched Text aligns by its first strong character (Latin notes in RTL).
+  notes: {
+    alignItems: 'flex-start',
+    gap: spacing.space2,
+    padding: spacing.space4,
+  },
+  notesTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+  },
+  notesText: {
+    fontFamily,
+    fontSize: typography.secondary.fontSize,
+    lineHeight: typography.secondary.lineHeight,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
   delete: {

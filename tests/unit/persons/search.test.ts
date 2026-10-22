@@ -1,4 +1,51 @@
-import { matchesSearch, normalizeForSearch } from '@/features/persons/search';
+import {
+  countByStatus,
+  filterPersons,
+  matchesSearch,
+  normalizeForSearch,
+} from '@/features/persons/search';
+import type { BalanceStatus } from '@/lib/balance';
+
+/** T077 — relationship search, balance filter and chip counts (DA1/DA2 revised 2026-10-21). */
+describe('filterPersons / countByStatus', () => {
+  const item = (name: string, relationship: string | null, status: BalanceStatus) => ({
+    name,
+    relationship,
+    status,
+  });
+  const items = [
+    item('محمد طارق', 'صديق مقرب', 'positive'),
+    item('عمر', 'ابن عم', 'negative'),
+    item('خالد', null, 'settled'),
+    item('أحمد', 'صديق', 'settled'),
+  ];
+  const names = (list: { name: string }[]) => list.map((entry) => entry.name);
+
+  it('all + empty query keeps everything', () => {
+    expect(filterPersons(items, '', 'all')).toHaveLength(4);
+  });
+
+  it('matches the relationship as well as the name', () => {
+    expect(names(filterPersons(items, 'صديق', 'all'))).toEqual(['محمد طارق', 'أحمد']);
+    expect(names(filterPersons(items, 'احمد', 'all'))).toEqual(['أحمد']);
+  });
+
+  it('filters by derived status', () => {
+    expect(names(filterPersons(items, '', 'positive'))).toEqual(['محمد طارق']);
+    expect(names(filterPersons(items, '', 'negative'))).toEqual(['عمر']);
+    expect(names(filterPersons(items, '', 'settled'))).toEqual(['خالد', 'أحمد']);
+  });
+
+  it('search and filter combine', () => {
+    expect(names(filterPersons(items, 'صديق', 'settled'))).toEqual(['أحمد']);
+    expect(filterPersons(items, 'عمر', 'positive')).toEqual([]);
+  });
+
+  it('counts every status over all items', () => {
+    expect(countByStatus(items)).toEqual({ all: 4, positive: 1, negative: 1, settled: 2 });
+    expect(countByStatus([])).toEqual({ all: 0, positive: 0, negative: 0, settled: 0 });
+  });
+});
 
 /** T033 — name search normalization (spec US2, research R11). */
 describe('persons name search', () => {

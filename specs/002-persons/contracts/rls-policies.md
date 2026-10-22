@@ -28,6 +28,11 @@ research R2). Implemented in `supabase/migrations/0004_persons_rls.sql`. Same st
 | G9 | User A archives own active person, then edits or un-archives it | archive succeeds; the later update affects 0 rows |
 | G10 | Anonymous (no session) selects/inserts | 0 rows / rejected |
 | G11 | User A inserts an empty/101-char name or `12ab` phone | rejected by check constraint |
+| G12 | User A inserts a 51-char relationship, 501-char notes, or `' padded '` relationship (after 0005) | rejected by check constraint; a valid relationship + notes round-trip unchanged |
+
+Migration `0005_persons_relationship_notes.sql` (2026-10-21) adds two nullable columns and their
+check constraints only — no policy is added, changed or removed; G1–G11 apply to the new columns
+unchanged because every policy is row-level.
 
 ## Out of this contract
 

@@ -21,8 +21,9 @@ import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors
  * `presentation="grouped"` is the DESIGN.md §10 grouped form surface row (Stitch
  * `add_edit_person`): caption label above, optional leading icon, no own surface — the parent
  * `FormGroup` provides it. `ltrDigits` keeps a phone number's digit order left-to-right while the
- * field stays aligned to the screen's start edge. All three are opt-in; the default rendering is
- * unchanged.
+ * field stays aligned to the screen's start edge. A grouped `multiline` field is the notes variant
+ * (icon on the first line, two lines minimum, regular weight). All are opt-in; the default
+ * rendering is unchanged.
  */
 export type TextInputPresentation = 'default' | 'grouped';
 
@@ -78,7 +79,8 @@ export function TextInput({
       style={[
         styles.input,
         { color: colors.textPrimary },
-        presentation === 'grouped' && styles.groupedInput,
+        presentation === 'grouped' && !rest.multiline && styles.groupedInput,
+        presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
         // Pin the value to the screen's start edge: Android aligns by the value's first strong
         // character, so a Latin name in an RTL grouped row would jump to the far edge. With
         // `ltrDigits` the paragraph is LTR so a leading `+` stays before the digits.
@@ -101,7 +103,7 @@ export function TextInput({
     return (
       <View style={[styles.groupedRow, { borderColor, borderWidth: hairlineWidth }]}>
         <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{label}</Text>
-        <View style={styles.valueLine}>
+        <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
           {LeadingIcon ? (
             <LeadingIcon
               size={icon.size - spacing.space1}
@@ -191,6 +193,14 @@ const styles = StyleSheet.create({
   },
   groupedInput: {
     fontWeight: typography.bodyStrong.fontWeight,
+  },
+  // Notes (`NotesInput`, DESIGN.md §10): icon on the first line, two lines minimum, text from the top.
+  valueLineTop: {
+    alignItems: 'flex-start',
+  },
+  groupedMultiline: {
+    minHeight: typography.body.lineHeight * 2,
+    textAlignVertical: 'top',
   },
   ltr: {
     direction: 'ltr',

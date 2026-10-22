@@ -26,8 +26,8 @@ function newClient() {
   });
 }
 
-async function resolveForm(name: string, phone: string) {
-  return personFormOptions.resolver({ name, phone }, undefined, {
+async function resolveForm(name: string, phone: string, relationship = '', notes = '') {
+  return personFormOptions.resolver({ name, phone, relationship, notes }, undefined, {
     fields: {},
     shouldUseNativeValidation: false,
   });
@@ -64,6 +64,23 @@ describe('edit a person (US4)', () => {
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     await observer.mutate({ id: row.id, input: parsed.values as PersonInput });
     expect(fakePersons.rows.get(row.id)?.phone).toBeNull();
+  });
+
+  it('relationship and notes can be set and cleared (T075)', async () => {
+    const row = fakePersons.seed({ name: 'محمد' });
+    const queryClient = newClient();
+    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
+
+    const set = await resolveForm('محمد', '', 'جار', 'الدور الثالث');
+    await observer.mutate({ id: row.id, input: set.values as PersonInput });
+    expect(fakePersons.rows.get(row.id)).toMatchObject({
+      relationship: 'جار',
+      notes: 'الدور الثالث',
+    });
+
+    const cleared = await resolveForm('محمد', '', '  ', '');
+    await observer.mutate({ id: row.id, input: cleared.values as PersonInput });
+    expect(fakePersons.rows.get(row.id)).toMatchObject({ relationship: null, notes: null });
   });
 
   it('an empty name is rejected by the schema before any request', async () => {

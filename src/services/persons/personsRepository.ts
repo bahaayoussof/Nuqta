@@ -42,12 +42,15 @@ export function toRepositoryError({ error, status }: PostgrestFailure): PersonsR
   return new PersonsRepositoryError('server_error', error);
 }
 
-export const PERSON_COLUMNS = 'id, name, phone, archived_at, created_at, updated_at';
+export const PERSON_COLUMNS =
+  'id, name, phone, relationship, notes, archived_at, created_at, updated_at';
 
 export interface PersonRow {
   id: string;
   name: string;
   phone: string | null;
+  relationship: string | null;
+  notes: string | null;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
@@ -58,11 +61,21 @@ export function mapPersonRow(row: PersonRow): Person {
     id: row.id,
     name: row.name,
     phone: row.phone,
+    relationship: row.relationship,
+    notes: row.notes,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
+
+/** The editable columns of a create/update — never `user_id` or `archived_at`. */
+const toColumns = ({ name, phone, relationship, notes }: PersonInput) => ({
+  name,
+  phone,
+  relationship,
+  notes,
+});
 
 /** Active persons of the signed-in user (archived ones are excluded, ADR-012). Unsorted. */
 export async function listActivePersons(): Promise<Person[]> {
@@ -80,7 +93,7 @@ export async function listActivePersons(): Promise<Person[]> {
 export async function createPerson(input: PersonInput): Promise<Person> {
   const { data, error, status } = await supabase
     .from('persons')
-    .insert({ name: input.name, phone: input.phone })
+    .insert(toColumns(input))
     .select(PERSON_COLUMNS)
     .single();
   if (error) {
@@ -106,7 +119,7 @@ export async function getPerson(id: string): Promise<Person> {
 export async function updatePerson(id: string, input: PersonInput): Promise<Person> {
   const { data, error, status } = await supabase
     .from('persons')
-    .update({ name: input.name, phone: input.phone })
+    .update(toColumns(input))
     .eq('id', id)
     .is('archived_at', null)
     .select(PERSON_COLUMNS)

@@ -14,8 +14,9 @@ import { fontFamily, hairlineWidth, icon, spacing, typography, useColors } from 
 
 /**
  * Canonical BottomNavigation (DESIGN.md §19, Stitch `persons_list_canonical`). The order and
- * icons are fixed here; only tabs whose feature exists are passed in (DA6), so no tab leads
- * nowhere. Active state is label weight + icon stroke + `selected`, never color alone.
+ * icons are fixed here. A `comingSoon` tab (feature not built, DA6) is dimmed, announced as
+ * disabled with a hint, and only calls its `onPress` (the caller shows a toast) — it never
+ * navigates. Active state is label weight + icon stroke + `selected`, never color alone.
  */
 export type BottomTabName = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
 
@@ -31,6 +32,7 @@ export interface BottomNavigationTab {
   name: BottomTabName;
   selected: boolean;
   onPress: () => void;
+  comingSoon?: boolean;
 }
 
 export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
@@ -53,7 +55,11 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
       {CANONICAL.map(({ name, icon: Icon }) => {
         const tab = tabs.find((candidate) => candidate.name === name);
         if (!tab) return null;
-        const color = tab.selected ? colors.textPrimary : colors.textMuted;
+        const color = tab.selected
+          ? colors.textPrimary
+          : tab.comingSoon
+            ? colors.textDisabled
+            : colors.textMuted;
         const label = t(`nav.${name}`);
         return (
           <Pressable
@@ -61,7 +67,8 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
             onPress={tab.onPress}
             accessibilityRole="tab"
             accessibilityLabel={label}
-            accessibilityState={{ selected: tab.selected }}
+            accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
+            accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
             style={styles.tab}
           >
             <Icon

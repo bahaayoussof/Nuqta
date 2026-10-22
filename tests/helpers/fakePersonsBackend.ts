@@ -30,6 +30,19 @@ function failureResult(failure: Exclude<Failure, null>): Result {
 
 const strip = ({ user_id: _owner, ...row }: StoredRow): PersonRow => row;
 
+/** `persons_relationship_check` / `persons_notes_check` (0005): null, or trimmed 1–max chars. */
+const badText = (value: string | null | undefined, max: number) =>
+  value != null && (value === '' || value !== value.trim() || value.length > max);
+
+const violatesTextChecks = (payload: Partial<PersonRow>) =>
+  badText(payload.relationship, 50) || badText(payload.notes, 500);
+
+const checkViolation: Result = {
+  data: null,
+  error: { code: '23514', message: 'check violation' },
+  status: 400,
+};
+
 class Query implements PromiseLike<Result> {
   private filters: ((row: StoredRow) => boolean)[] = [(row) => row.user_id === currentUser];
   private expectOne = false;
@@ -74,15 +87,18 @@ class Query implements PromiseLike<Result> {
         payload.name !== payload.name.trim() ||
         payload.name.length > 100 ||
         (payload.phone != null && !/^\+?[0-9]{7,15}$/.test(payload.phone)) ||
+        violatesTextChecks(payload) ||
         payload.archived_at != null
       ) {
-        return { data: null, error: { code: '23514', message: 'check violation' }, status: 400 };
+        return checkViolation;
       }
       idCounter += 1;
       const row: StoredRow = {
         id: `person-${idCounter}`,
         name: payload.name,
         phone: payload.phone ?? null,
+        relationship: payload.relationship ?? null,
+        notes: payload.notes ?? null,
         archived_at: null,
         created_at: '2026-10-20T00:00:00Z',
         updated_at: '2026-10-20T00:00:00Z',
@@ -92,6 +108,9 @@ class Query implements PromiseLike<Result> {
       affected = [row];
     } else {
       const matching = [...rows.values()].filter((row) => this.filters.every((keep) => keep(row)));
+      if (this.op === 'update' && violatesTextChecks(this.payload ?? {})) {
+        return checkViolation;
+      }
       if (this.op === 'update') {
         // persons_update_own_active: archived rows are never updated.
         affected = matching
@@ -145,6 +164,8 @@ export const fakePersons = {
     const stored: StoredRow = {
       id: `person-${idCounter}`,
       phone: null,
+      relationship: null,
+      notes: null,
       archived_at: null,
       created_at: '2026-10-20T00:00:00Z',
       updated_at: '2026-10-20T00:00:00Z',
