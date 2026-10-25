@@ -2,11 +2,23 @@
 
 > Single source of truth for resuming work. Read this FIRST when starting a session.
 > Update this file at the end of every work phase so the next `/clear` resumes in 1 read.
-> Last updated: 2026-10-25 (003 Occasions ALL tasks T001a–T050 `[X]` on `feature/003-occasions`; nothing committed)
+> Last updated: 2026-10-25 (003 Occasions COMPLETE — committed `ca50043` on `feature/003-occasions`, merged locally into `master`, not pushed)
 
 ---
 
-## 🚀 Next phase — 003 Occasions: user review → commit / merge to `master` ONLY on explicit request → next feature (Transactions, roadmap #4)
+## 🚀 Next phase — next feature (Transactions, roadmap #4) — NOT started; begins only when the user starts `/speckit-specify`
+
+- Push of `master` / `feature/003-occasions` to GitHub: only on explicit user request. Feature branch kept.
+- Open follow-up carried forward (NOT implemented): **lost response** — server saves, app shows network error (a retry may duplicate). Recorded under ADR-004 in `specs/decisions.md` + `specs/003-occasions/checklists/design-review.md` §Follow-up; input for a future Offline-First / synchronization spec (idempotent writes, client-generated id / request key, reconciliation on retry).
+
+## ✅ 003 Occasions — DONE 2026-10-25
+
+- **Committed `ca50043`** "feat(occasions): implement occasions management" on `feature/003-occasions` (56 files, local); merged into local `master` with a normal merge after this status commit (user-approved). Not pushed.
+- **All 51 tasks (T001a–T050) `[X]`**, each with recorded evidence in `specs/003-occasions/checklists/design-review.md`.
+- **DEV migrations applied:** 0006 → `20261022104835`, 0007 → `20261022104852` (T043); advisors 0 occasions findings (T045); live RLS suite passed (T044, `npm run test:integration` 26 passed).
+- **Acceptance passed:** emulator T046–T049 (Arabic RTL quickstart §5, Stitch comparison + §54, dark, English, user B isolation, Persons regression) + FormSelector export-variant check (ar light/dark, en). Final checks before commit: tsc 0, eslint 0, jest 46 passed / 3 skipped suites, 310 passed / 26 skipped, prettier clean on changed code.
+
+### (history) 003 Occasions wrap-up entry
 
 - **FormSelector decision DONE 2026-10-25 (user-approved):** shared `src/design-system/FormSelector.tsx` now = Stitch export variant — 36 dp `surfaceSubtle` icon well (radius `md`, icon `textSecondary`) at start, caption label stacked over value/placeholder + error, chevron at end; props unchanged, `OccasionForm` untouched. RTL fix during check: text column `alignItems: 'flex-start'`, no `textAlign` (bug-035). Docs: DESIGN.md §10, `contracts/ui-screens.md` (Selector rows), research R6, `checklists/design-review.md` §FormSelector export variant (T047 row → decided). Device: Add Occasion Arabic light (empty/errors/values) + dark, English LTR (temporary `appLanguage='en'` reverted, git diff checked). Checks: tsc 0, eslint 0, jest 46 passed / 3 skipped suites, 310 passed / 26 skipped, prettier clean on FormSelector.
 - **T050 DONE**: anatomy rescanned (current), STATUS/memory/cerebrum/buglog updated, tasks.md 0 open boxes.
