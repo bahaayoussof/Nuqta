@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { NotebookText, Pencil, Phone } from 'lucide-react-native';
+import { Pencil, Phone } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,9 +10,9 @@ import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
-import { FormGroup } from '@/design-system/FormGroup';
+import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, icon, spacing, typography, useColors } from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -92,28 +92,7 @@ export default function PersonDetailsScreen() {
           <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
 
-        {person.notes ? (
-          <FormGroup>
-            <View style={styles.notes}>
-              <View style={styles.notesTitleRow}>
-                <NotebookText
-                  size={icon.size - spacing.space2}
-                  strokeWidth={icon.strokeWidth}
-                  color={colors.textMuted}
-                />
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.sectionTitle, { color: colors.textPrimary }]}
-                >
-                  {t('details.notesTitle')}
-                </Text>
-              </View>
-              <Text style={[styles.notesText, { color: colors.textSecondary }]}>
-                {person.notes}
-              </Text>
-            </View>
-          </FormGroup>
-        ) : null}
+        {person.notes ? <NotesCard title={t('details.notesTitle')} text={person.notes} /> : null}
 
         {person.archivedAt ? null : (
           <View style={styles.delete}>
@@ -192,22 +171,6 @@ const styles = StyleSheet.create({
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
     fontWeight: typography.bodyStrong.fontWeight,
-  },
-  // `flex-start`: a stretched Text aligns by its first strong character (Latin notes in RTL).
-  notes: {
-    alignItems: 'flex-start',
-    gap: spacing.space2,
-    padding: spacing.space4,
-  },
-  notesTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.space2,
-  },
-  notesText: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
   delete: {

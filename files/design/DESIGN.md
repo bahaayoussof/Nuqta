@@ -305,6 +305,19 @@ Selectors must visually belong to the same family as text fields.
 
 Do not create outlined selector cards.
 
+Shared `FormSelector` row (approved for Occasions 2026-10-22; reused by Transactions §26/§30), reference `files/design/exports/add_edit_occasion_unified_inputs/`:
+
+- a row of the grouped form surface below, same padding (`space4`) and focus/error ring treatment as a grouped `TextInput`
+- layout (Stitch export variant, approved 2026-10-25): one horizontal row — at the start a rounded icon well (36 dp, radius `md`, `surfaceSubtle`, non-directional Lucide icon in `textSecondary`) · beside it a text column with the label stacked over the value · direction-aware chevron at the end (mirrors with the app language). Selector rows differ from text-field rows on purpose: the well marks the row as a picker, not a typing field
+- label: caption size, medium weight, muted text (`*` for required, `(اختياري)` for optional)
+- value: body strong, `textPrimary`; when nothing is chosen, a placeholder (body, `textMuted`)
+- the text column aligns to the start edge (RTL right, LTR left), also for a Latin value in RTL
+- error helper text under the value inside the same text column
+- the whole row is one button (`accessibilityRole="button"`; label = field label + value or placeholder; hint `اضغط للاختيار`), ≥ 44 dp
+- it opens a `BottomSheet` (§22) with the choices; a selector never shows a preselected value unless the user (or the saved record) chose it
+
+Date selector = `FormSelector` opening the shared `DatePickerSheet`: a month calendar inside the `BottomSheet` (icon `CalendarDays`, title of the field); header row with previous-year / previous-month · month + year label (app language) · next-month / next-year icon buttons (chevrons mirror, each labelled); weekday row starting Saturday in Arabic and Sunday in English; 7-column day grid; today marked with a ring; the selected day `primary` background with `primaryText`; tap a day = choose and close; a `neutral` `مسح التاريخ` button only when a date is set; close/back/scrim discard. Month and weekday names follow the app language, not the device. Dates display as `12 يوليو 2025` (Latin digits).
+
 ### Grouped form surface
 
 Visual reference: `files/design/exports/add_edit_person/`, `files/design/exports/add_edit_occasion_unified_inputs/` (same pattern in both, so it is a shared input-family presentation, not a per-screen style).
@@ -315,6 +328,8 @@ Visual reference: `files/design/exports/add_edit_person/`, `files/design/exports
 - the input itself has no surface, border or ring of its own inside the group; focus/error states use the input family's semantic focus/error treatment on the row
 - the error helper text appears under the field's value line inside the same row
 - primary save action sits in a footer pinned to the bottom of the screen (full-width shared `Button`, primary), above the keyboard
+
+`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32) and Add/Edit Occasion (§34): a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an info note (`Info` icon + muted text), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
 
 ---
 
@@ -516,6 +531,18 @@ Balance badge semantics:
 
 Financial wording must stay consistent with approved domain semantics.
 
+### OccasionRow
+
+`OccasionRow` is the occasion member of the same row family (one purpose = one component; no balance). Visual reference: `files/design/exports/occasions_list/`.
+
+Layout (RTL shown; mirrors in LTR):
+
+- one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
+- start: rounded (`radius.md`) `surfaceSubtle` icon well with the occasion type's icon (non-directional, `textSecondary`)
+- then title (body strong, `textPrimary`, one line, ellipsis) over the caption `type • date` (caption, `textMuted`, one line; date part omitted when the occasion has none)
+- end, stacked and end-aligned: shared `Badge` tone `info` with the linked-transaction count (`لا معاملات` / `معاملة واحدة` / `3 معاملات` — derived, never sample numbers) above a direction-aware chevron
+- accessibility label: title, caption, count
+
 ---
 
 ## 17. Balance Summary
@@ -603,6 +630,7 @@ Do NOT show it on:
 - Edit Transaction
 - Add/Edit Person
 - Add/Edit Occasion
+- Occasion Details
 - Account/Profile
 - Welcome
 - Sign In
@@ -627,7 +655,7 @@ The export shows all five tabs. Decided (scope revision 2026-10-21, DA6): all fi
 - never navigates and never opens a placeholder screen
 - on tap shows the shared `Toast` `هذه الميزة قريباً` just above the bar for a few seconds
 
-A feature removes its tab from this state when it ships its screen.
+A feature removes its tab from this state when it ships its screen. Shipped: الرئيسية, الأشخاص, المناسبات (Occasions, 2026-10-22). Still coming-soon: المعاملات, الإعدادات.
 
 ---
 
@@ -683,6 +711,8 @@ Primary known use:
 
 - transaction filters
 - Persons balance filter (approved 2026-10-21)
+- Occasion type picker (approved 2026-10-22): title `نوع المناسبة` with `Tag`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no actions row
+- date picker (`DatePickerSheet`, §10): same sheet, calendar content
 
 Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق الفلاتر` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
 
@@ -826,7 +856,7 @@ Structure (top to bottom):
   - section header row: start `سجل المعاملات المشتركة` (caption bold, `textPrimary`) followed by an informational badge with the count (`3 معاملات`); end `مرتبة حسب الأحدث` (caption, muted) — order is newest first
   - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
   - with no transactions: shared `EmptyState` in place of the rows (not in the export)
-- notes card (only when the person has notes): one `surface` card, radius `lg`, padding `space4`, subtle elevation; header line = muted `NotebookText` icon + `ملاحظات التواصل` (caption bold); notes text below (secondary size, `textSecondary`, line breaks kept)
+- notes card (only when the person has notes): one `surface` card, radius `lg`, padding `space4`, subtle elevation; header line = muted `NotebookText` icon + `ملاحظات التواصل` (caption bold); notes text below (secondary size, `textSecondary`, line breaks kept). This is the shared `NotesCard` (title prop), also used on Occasion Details (§33)
 - delete action at the bottom of the screen, after the history: full-width shared `Button`, `destructive-outline` variant, label `حذف الشخص`; opens the shared delete-confirmation `Dialog` (§23). Not in the export — placement decided (Persons design decisions, 2026-10-20, DA7)
 
 No BottomNavigation.
@@ -925,6 +955,33 @@ Use:
 - occasion rows/cards from shared system
 - canonical BottomNavigation
 
+Visual reference: `files/design/exports/occasions_list/` (light, Arabic).
+
+Structure (top to bottom):
+
+- AppHeader, root variant: title `سجل المناسبات`; end compact primary `Button` `أضف مناسبة` with `Plus` → Add Occasion; no subtitle, no leading badge
+- shared `SearchInput`, placeholder `بحث في المناسبات...`, clear action; no filter action (no filter approved for occasions); searches the title only
+- section header row (only when occasions exist): start `إجمالي المناسبات (n)` = all active occasions, not narrowed by search; end `مرتبة حسب الأحدث` (both caption, muted)
+- `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
+- centered muted footnote `توثيق النقطة والواجب لكل مناسبة اجتماعية` (only when occasions exist)
+- canonical BottomNavigation with `المناسبات` active
+
+States (§43): loading indicator; load error + retry; empty `EmptyState` + add action; no results `EmptyState` + clear search. Toasts `تم حفظ المناسبة` / `تم حذف المناسبة`.
+
+Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count badge shows the real count, `لا معاملات` until Transactions exists.
+
+### Occasion Details
+
+Pushed from an `OccasionRow`; same pattern as Person Details (§28, `person_details_canonical`), without a balance.
+
+- AppHeader, detail variant: back (mirrored); title = occasion title; subtitle `type • date` (date omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
+- section title `المعاملات المرتبطة` (caption bold) + shared `EmptyState` `لا توجد معاملات بعد` while there are none (always, until Transactions)
+- shared `NotesCard` titled `ملاحظات`, only when notes exist
+- delete at the bottom: full-width `destructive-outline` `Button` `حذف المناسبة` (hidden when archived) → shared `Dialog` `حذف المناسبة؟`
+- states: loading; error + retry; not found + `العودة إلى المناسبات`
+
+Not shown: Balance Summary, money totals, record-transaction action, BottomNavigation.
+
 ---
 
 ## 34. Add/Edit Occasion
@@ -937,6 +994,22 @@ Use:
 - shared Button
 
 No BottomNavigation.
+
+Visual reference: `files/design/exports/add_edit_occasion_unified_inputs/` (add mode, light, Arabic). Layout = `FormScreen` (§10).
+
+Structure (top to bottom):
+
+- AppHeader, form variant: start close `X`; title `إضافة مناسبة جديدة` (edit: `تعديل المناسبة`); end muted caption `دفتر المناسبات`
+- identity header: `surfaceSubtle` well with `Cake`, caption `توثيق مناسبة لجمع وحصر معاملات النقطة`
+- grouped form surface:
+  - `اسم المناسبة *` — grouped `TextInput`, leading `Cake` — placeholder `مثال: فرح أحمد ومنى`; max 100
+  - `نوع المناسبة *` — `FormSelector`, leading `Tag` — placeholder `اختر نوع المناسبة`; opens the type picker (§22) with the six types and their icons
+  - `تاريخ المناسبة (اختياري)` — `FormSelector`, leading `CalendarDays` — placeholder `اختر التاريخ`; opens the `DatePickerSheet`
+  - `ملاحظات (اختياري)` — grouped multiline `TextInput`, leading `SquarePen` — placeholder `المكان أو قاعة الاحتفال، تفاصيل أخرى...`; max 500
+- info note: `Info` + `يمكنك ربط أي معاملة نقدية بهذه المناسبة مباشرة أثناء التسجيل.`
+- pinned footer: primary `Button` with `Check` `حفظ المناسبة`
+
+Approved deviations from the export: the type starts unselected (placeholder; the export preselects `زفاف / فرح`), the date starts empty (the export shows `اليوم، 12 يوليو 2025`), the type label carries `*`. Edit mode: same layout, values pre-filled.
 
 ---
 

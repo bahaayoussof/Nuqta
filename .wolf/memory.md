@@ -423,3 +423,42 @@
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
 | 10:42 | Persons keyboard fix (KeyboardAvoidingView) + security.md Privacy update; device-verified Add/Edit ar/en light/dark | PersonForm.tsx, specs/security.md, design-review.md | ok, not committed | ~40k |
+
+## Session: 2026-10-22 11:48
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 11:52 | /speckit-specify 003 Occasions: spec + requirements checklist, 3 open Qs | specs/003-occasions/, .specify/feature.json, .wolf/STATUS.md | awaiting approval | ~25k |
+| 11:57 | 003 Occasions: applied Q1-Q3 + type-unselected decision to spec; /speckit-clarify 0 Qs; checklist 16/16 | specs/003-occasions/ | awaiting approval | ~12k |
+| 12:06 | 003 Occasions /speckit-plan: plan, research R1-R17, data-model, 3 contracts, quickstart; blockers B1 date picker, B2 shared form/notes extraction | specs/003-occasions/ | awaiting review | ~60k |
+| 12:19 | 003 Occasions: B1/B2 approved + recorded; /speckit-tasks -> tasks.md 50 tasks | specs/003-occasions/ | awaiting approval | ~25k |
+| 12:35 | 003 Occasions: analyze remediation I1 D1 U1 L1-L3 applied; re-analysis 0 critical/high; ready to implement | specs/003-occasions/{spec,plan,research,tasks}.md | ready | ~15k |
+
+## Session: 2026-10-22 12:39
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-10-22 (003 Occasions Phases 1–2)
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 16:00 | Created branch feature/003-occasions (user request) | git | ok, uncommitted work kept | ~0.1k |
+| 16:10 | T001a DESIGN.md Occasions docs | files/design/DESIGN.md | ok | ~3k |
+| 16:20 | T001–T006 migrations (not applied), types, i18n, integration testMatch | supabase/migrations/0006,0007; src/types/occasions.ts; src/i18n/** ; jest.integration.config.js | ok | ~4k |
+| 16:40 | T007–T017 dates, schema, types icons, search, repository, fake backend, hooks base + unit tests | src/lib/dates.ts; src/features/occasions/*; src/services/occasions/*; tests/** | ok (bug-031 en-GB, bug-032 lucide mock) | ~8k |
+| 17:00 | T018–T024 FormScreen/NotesCard extracted (Persons swapped), FormSelector, OptionList, DatePickerSheet, OccasionRow | src/design-system/*; PersonForm.tsx; person/[id]/index.tsx | tsc/eslint 0, jest 282 passed/15 skipped | ~8k |
+| 17:10 | T020 evidence + tasks ticked T001a–T024 | specs/003-occasions/{tasks.md,checklists/design-review.md} | ok | ~1k |
+| 18:00 | 003 Phases 3–7: hooks, OccasionForm, list/new/details/edit routes, occasions tab enabled, 5 mocked integration suites | src/features/occasions/*; src/app/(app)/{(tabs)/occasions.tsx,(tabs)/_layout.tsx,occasion/**}; tests/integration/occasions/* | tsc/eslint 0, jest 310 passed/15 skipped, android bundle ok | ~15k |
+| 18:10 | `total` copy {{count}} → {{n}} (avoid i18next plural path, R8); tasks T025–T040 ticked | src/i18n/locales/*/occasions.json; tasks.md | ok | ~1k |
+| 18:40 | T041 audit (parity, keys, hardcoded, tokens, fontFamily, mirroring, a11y, DESIGN.md); fix: DatePickerSheet todayLabel + date.today | src/design-system/DatePickerSheet.tsx; OccasionForm.tsx; occasions.json ×2 | ok | ~6k |
+| 18:50 | T042 checks: tsc/eslint 0, jest 310 passed/15 skipped, prettier changed files; T041/T042 ticked | specs/003-occasions/{tasks.md,checklists/design-review.md} | ok | ~3k |
+| 19:00 | T043 applied 0006+0007 to Nuqta DEV, verified structure/RLS/history, data md5 unchanged; rolled-back runtime check declined by user | supabase (DEV); specs/003-occasions/{tasks.md,checklists/design-review.md} | ok | ~5k |
+| 19:30 | T044 live RLS suite written + run (26/26 incl. auth/persons), T045 advisors (no occasions findings); ticked | tests/integration/occasions/rls-isolation.test.ts; specs/003-occasions/{tasks.md,checklists/design-review.md} | ok | ~6k |
+| 10:30 | T046–T049 emulator walkthroughs (ar/en, light/dark, user B, Persons regression), fix OccasionForm keyboard refocus (bug-034); ticked; only T050 left | src/features/occasions/OccasionForm.tsx; specs/003-occasions/{tasks.md,checklists/design-review.md} | ok | ~60k |
+
+## Session: 2026-10-25 10:28
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 10:45 | FormSelector export variant (icon well + stacked label/value), RTL align fix (bug-035), docs DESIGN §10/ui-screens/R6/design-review/ADR-004 lost-response note, T050 [X] | src/design-system/FormSelector.tsx; files/design/DESIGN.md; specs/003-occasions/*; specs/decisions.md | device ar light/dark + en OK; tsc/eslint 0, jest 310 passed/26 skipped | ~25k |

@@ -7,11 +7,15 @@ import { Toast } from '@/design-system/Toast';
 import { spacing } from '@/design-system/tokens';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
-/** Route name → canonical tab. Only built features have a route: Home and Persons. */
-const tabNames: Record<string, BottomTabName> = { index: 'home', persons: 'persons' };
+/** Route name → canonical tab. Only built features have a route: Home, Persons and Occasions. */
+const tabNames: Record<string, BottomTabName> = {
+  index: 'home',
+  persons: 'persons',
+  occasions: 'occasions',
+};
 
 /** Canonical tabs with no screen yet (DA6): shown in the coming-soon state, never navigating. */
-const comingSoonTabs: BottomTabName[] = ['transactions', 'occasions', 'settings'];
+const comingSoonTabs: BottomTabName[] = ['transactions', 'settings'];
 
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const { t } = useTranslation('common');
@@ -49,14 +53,15 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
 
 /**
  * Root tabs of the signed-in area (reserved by 001-authentication/plan.md). Pushed screens
- * (Person Details, Add/Edit Person, Account) live on the parent `(app)` stack, so the bar is
- * hidden on them (DESIGN.md §19).
+ * (Person/Occasion Details, Add/Edit Person/Occasion, Account) live on the parent `(app)` stack,
+ * so the bar is hidden on them (DESIGN.md §19).
  */
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="persons" />
+      <Tabs.Screen name="occasions" />
     </Tabs>
   );
 }

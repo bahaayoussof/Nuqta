@@ -19,6 +19,7 @@ module.exports = {
   testMatch: [
     '<rootDir>/tests/integration/auth/rls-isolation.test.ts',
     '<rootDir>/tests/integration/persons/rls-isolation.test.ts',
+    '<rootDir>/tests/integration/occasions/rls-isolation.test.ts',
   ],
   transform: { '\\.[jt]sx?$': 'babel-jest' },
   transformIgnorePatterns: ['/node_modules/(?!expo/virtual/)'],

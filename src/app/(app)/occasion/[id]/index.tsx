@@ -1,0 +1,177 @@
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Pencil } from 'lucide-react-native';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
+import { Button } from '@/design-system/Button';
+import { Dialog } from '@/design-system/Dialog';
+import { EmptyState } from '@/design-system/EmptyState';
+import { NotesCard } from '@/design-system/NotesCard';
+import { Toast } from '@/design-system/Toast';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import {
+  occasionsMutationKeys,
+  useArchiveOccasion,
+  useOccasion,
+} from '@/features/occasions/useOccasions';
+import { useMutationToast } from '@/features/persons/useMutationToast';
+import { formatCalendarDate } from '@/lib/dates';
+
+/**
+ * Occasion Details (spec US3/US5, DESIGN.md §33 Occasion Details; Person Details pattern without a
+ * balance): detail header (back, title, `type • date`, edit), the linked-transactions section —
+ * always the empty state until the Transactions feature (real data only, no mock rows) — the
+ * notes card when notes exist, and the delete (archive) action at the bottom. Not built: Balance
+ * Summary, totals, record-transaction action. No BottomNavigation.
+ */
+export default function OccasionDetailsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, i18n } = useTranslation('occasions');
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { occasion, transactionCount, loading, error, retry } = useOccasion(id);
+  const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
+  const [confirming, setConfirming] = useState(false);
+  const saved = useMutationToast(occasionsMutationKeys.save);
+
+  const subtitle = occasion
+    ? [
+        t(`types.${occasion.type}`),
+        occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
+      ]
+        .filter(Boolean)
+        .join(' • ')
+    : undefined;
+
+  const toList = () => router.dismissTo('/occasions' as Href);
+  const closeDialog = () => {
+    setConfirming(false);
+    reset();
+  };
+
+  let body;
+  if (loading) {
+    body = <ActivityIndicator color={colors.primary} style={styles.state} />;
+  } else if (error || !occasion) {
+    const notFound = error === 'errors.notFound';
+    body = (
+      <View style={[styles.state, styles.error]}>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+          {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
+        </Text>
+        <Button
+          label={t(notFound ? 'details.backToList' : 'retry')}
+          variant="secondary"
+          fullWidth={false}
+          onPress={notFound ? toList : retry}
+        />
+      </View>
+    );
+  } else {
+    body = (
+      <>
+        <Toast visible={saved} message={t('toast.saved')} />
+
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: colors.textPrimary }]}
+        >
+          {t('history.title')}
+        </Text>
+        {transactionCount === 0 ? (
+          <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+        ) : null}
+
+        {occasion.notes ? (
+          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
+        ) : null}
+
+        {occasion.archivedAt ? null : (
+          <View style={styles.delete}>
+            <Button
+              label={t('details.delete')}
+              variant="destructive-outline"
+              onPress={() => setConfirming(true)}
+            />
+          </View>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        variant="detail"
+        title={occasion?.title ?? ''}
+        subtitle={subtitle}
+        onBack={() => router.back()}
+        backAccessibilityLabel={t('details.back')}
+        trailing={
+          occasion && !occasion.archivedAt ? (
+            <HeaderIconAction
+              icon={Pencil}
+              accessibilityLabel={t('details.edit')}
+              onPress={() => router.push(`/occasion/${id}/edit` as Href)}
+            />
+          ) : undefined
+        }
+      />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
+      >
+        {body}
+      </ScrollView>
+
+      <Dialog
+        visible={confirming}
+        title={t('delete.title')}
+        description={t('delete.body')}
+        cancelLabel={t('delete.cancel')}
+        confirmLabel={t('delete.confirm')}
+        onCancel={closeDialog}
+        onConfirm={archive}
+        confirmLoading={archiving}
+        errorText={archiveError && !archiving ? t(archiveError) : null}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    gap: spacing.space4,
+    padding: spacing.space4,
+  },
+  sectionTitle: {
+    fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
+    fontWeight: typography.bodyStrong.fontWeight,
+  },
+  // Pinned to the bottom when the content is short; after the notes when it is long.
+  delete: {
+    marginTop: 'auto',
+  },
+  state: {
+    paddingVertical: spacing.space8,
+  },
+  error: {
+    alignItems: 'center',
+    gap: spacing.space3,
+  },
+  errorText: {
+    fontFamily,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
+    textAlign: 'center',
+  },
+});

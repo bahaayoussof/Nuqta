@@ -1,0 +1,76 @@
+import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } from '@/lib/dates';
+
+/** T008 — research R4/R5: calendar days as `YYYY-MM-DD`, formatted without a time-zone shift. */
+
+describe('formatCalendarDate', () => {
+  it('formats Arabic and English with Latin digits', () => {
+    expect(formatCalendarDate('2025-07-12', 'ar')).toBe('12 يوليو 2025');
+    expect(formatCalendarDate('2025-07-12', 'en')).toBe('12 July 2025');
+  });
+
+  it('never shifts the day at year edges', () => {
+    expect(formatCalendarDate('2025-01-01', 'en')).toBe('1 January 2025');
+    expect(formatCalendarDate('2025-12-31', 'en')).toBe('31 December 2025');
+    expect(formatCalendarDate('2025-01-01', 'ar')).toBe('1 يناير 2025');
+  });
+});
+
+describe('parseIsoDate', () => {
+  it('accepts a real day', () => {
+    expect(parseIsoDate('2028-02-29')).toEqual({ year: 2028, month: 2, day: 29 });
+  });
+
+  it.each(['2025-02-30', '2025-13-01', '2025-00-10', '2025-7-12', '12/07/2025', '', 'abc'])(
+    'rejects %p',
+    (input) => {
+      expect(parseIsoDate(input)).toBeNull();
+    },
+  );
+});
+
+describe('todayIso', () => {
+  it('uses the local calendar day', () => {
+    expect(todayIso(new Date(2025, 0, 5, 23, 59))).toBe('2025-01-05');
+  });
+});
+
+describe('monthGrid', () => {
+  const days = (weeks: (string | null)[][]) => weeks.flat().filter(Boolean);
+
+  it('every week has 7 cells', () => {
+    for (const weekStart of [0, 6] as const) {
+      for (const week of monthGrid(2025, 7, weekStart)) expect(week).toHaveLength(7);
+    }
+  });
+
+  it('leap February 2028 has 29 days', () => {
+    const list = days(monthGrid(2028, 2, 6));
+    expect(list).toHaveLength(29);
+    expect(list[0]).toBe('2028-02-01');
+    expect(list[28]).toBe('2028-02-29');
+  });
+
+  // 1 February 2025 is a Saturday.
+  it('a month starting on Saturday: no padding with week start 6, 6 cells with 0', () => {
+    expect(monthGrid(2025, 2, 6)[0]![0]).toBe('2025-02-01');
+    const sundayFirst = monthGrid(2025, 2, 0)[0]!;
+    expect(sundayFirst.slice(0, 6)).toEqual([null, null, null, null, null, null]);
+    expect(sundayFirst[6]).toBe('2025-02-01');
+  });
+
+  it('pads the last week with null', () => {
+    const last = monthGrid(2025, 2, 6).at(-1)!;
+    expect(last[0]).toBe('2025-02-22');
+    expect(last.at(-1)).toBe('2025-02-28');
+    const sundayLast = monthGrid(2025, 2, 0).at(-1)!;
+    expect(sundayLast[5]).toBe('2025-02-28');
+    expect(sundayLast[6]).toBeNull();
+  });
+});
+
+describe('weekStartFor', () => {
+  it('Saturday for Arabic, Sunday for English', () => {
+    expect(weekStartFor('ar')).toBe(6);
+    expect(weekStartFor('en')).toBe(0);
+  });
+});

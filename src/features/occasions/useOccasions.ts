@@ -1,0 +1,168 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { useCallback } from 'react';
+
+import { guardedMutate } from '@/features/persons/usePersons';
+import * as occasionsRepository from '@/services/occasions/occasionsRepository';
+import type { OccasionInput } from '@/types/occasions';
+
+/** TanStack Query keys for occasions. Every occasions mutation invalidates `all` (persons untouched). */
+export const occasionsKeys = {
+  all: ['occasions'] as const,
+  list: ['occasions', 'list'] as const,
+  detail: (id: string) => ['occasions', 'detail', id] as const,
+};
+
+export const occasionsMutationKeys = {
+  save: ['occasions', 'save'] as const,
+  archive: ['occasions', 'archive'] as const,
+};
+
+/**
+ * Linked transactions of an occasion (research R8). No transactions table exists before the
+ * Transactions feature, so every occasion truly has none. Not mock data.
+ */
+// ponytail: always 0 until the Transactions feature; replace with its count query
+export function occasionTransactionCount(_occasionId: string): number {
+  return 0;
+}
+
+export const occasionsListQueryOptions = queryOptions({
+  queryKey: occasionsKeys.list,
+  // Server order (newest date first, undated last) is kept as is.
+  queryFn: () => occasionsRepository.listActiveOccasions(),
+  // Failures surface at once; retrying is the user's explicit action.
+  retry: false,
+});
+
+export const occasionDetailQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: occasionsKeys.detail(id),
+    queryFn: () => occasionsRepository.getOccasion(id),
+    retry: false,
+  });
+
+export type OccasionsErrorKey = 'errors.network' | 'errors.generic' | 'errors.notFound';
+
+/** Maps a failed occasions call to its `occasions`-namespace copy (contracts/occasions-service.md). */
+export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
+  const category =
+    error instanceof occasionsRepository.OccasionsRepositoryError ? error.category : null;
+  if (category === 'network') return 'errors.network';
+  if (category === 'not_found') return 'errors.notFound';
+  return 'errors.generic';
+}
+
+export interface SaveOccasionVariables {
+  id?: string;
+  input: OccasionInput;
+}
+
+/** Create (no `id`) or update. Invalidates every occasions query so all screens show the change (FR-017). */
+export function saveOccasionMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationKey: occasionsMutationKeys.save,
+    mutationFn: ({ id, input }: SaveOccasionVariables) =>
+      id
+        ? occasionsRepository.updateOccasion(id, input)
+        : occasionsRepository.createOccasion(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: occasionsKeys.all }),
+  };
+}
+
+/** One-way archive (spec Q1). Invalidates every occasions query, so the list drops the occasion. */
+export function archiveOccasionMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationKey: occasionsMutationKeys.archive,
+    mutationFn: (id: string) => occasionsRepository.archiveOccasion(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: occasionsKeys.all }),
+  };
+}
+
+/** Active occasions for the Occasions List, in server order (newest date first, undated last). */
+export function useOccasions() {
+  const query = useQuery(occasionsListQueryOptions);
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    occasions: query.data ?? [],
+    loading: query.isPending && !query.isError,
+    error: query.isError ? occasionsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/** One occasion (active or archived) for Occasion Details / Edit, with its linked-transaction count. */
+export function useOccasion(id: string) {
+  const query = useQuery(occasionDetailQueryOptions(id));
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    occasion: query.data ?? null,
+    transactionCount: occasionTransactionCount(id),
+    loading: query.isPending && !query.isError,
+    error: query.isError ? occasionsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/**
+ * Add (no `id`) or Edit Occasion use case: save, then return to where the user came from. A
+ * second tap while saving is ignored (one tap sequence = one occasion). A `not_found` edit
+ * (archived meanwhile) surfaces `errors.notFound`; the screen offers the way back to the list.
+ */
+export function useSaveOccasion(id?: string) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const mutation = useMutation(saveOccasionMutationOptions(queryClient));
+  const { isPending, mutate } = mutation;
+
+  const save = useCallback(
+    (input: OccasionInput) =>
+      guardedMutate(
+        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
+        { id, input },
+      ),
+    [id, isPending, mutate, router],
+  );
+
+  return {
+    save,
+    saving: isPending,
+    errorKey: mutation.isError ? occasionsErrorKey(mutation.error) : null,
+  };
+}
+
+/** Delete (archive) an occasion: on success the list drops it and the user lands on the Occasions tab. */
+export function useArchiveOccasion(id: string) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const mutation = useMutation(archiveOccasionMutationOptions(queryClient));
+  const { isPending, mutate, reset } = mutation;
+
+  const archive = useCallback(
+    () =>
+      guardedMutate(
+        {
+          isPending,
+          mutate: (variables) =>
+            mutate(variables, { onSuccess: () => router.dismissTo('/occasions' as Href) }),
+        },
+        id,
+      ),
+    [id, isPending, mutate, router],
+  );
+
+  return {
+    archive,
+    archiving: isPending,
+    errorKey: mutation.isError ? occasionsErrorKey(mutation.error) : null,
+    reset,
+  };
+}

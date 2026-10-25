@@ -2,7 +2,58 @@
 
 > Single source of truth for resuming work. Read this FIRST when starting a session.
 > Update this file at the end of every work phase so the next `/clear` resumes in 1 read.
-> Last updated: 2026-10-22 (002 Persons scope revision: Stitch elements built, 0005 applied to DEV, T069–T092 all `[X]`; nothing committed since d30f92b)
+> Last updated: 2026-10-25 (003 Occasions ALL tasks T001a–T050 `[X]` on `feature/003-occasions`; nothing committed)
+
+---
+
+## 🚀 Next phase — 003 Occasions: user review → commit / merge to `master` ONLY on explicit request → next feature (Transactions, roadmap #4)
+
+- **FormSelector decision DONE 2026-10-25 (user-approved):** shared `src/design-system/FormSelector.tsx` now = Stitch export variant — 36 dp `surfaceSubtle` icon well (radius `md`, icon `textSecondary`) at start, caption label stacked over value/placeholder + error, chevron at end; props unchanged, `OccasionForm` untouched. RTL fix during check: text column `alignItems: 'flex-start'`, no `textAlign` (bug-035). Docs: DESIGN.md §10, `contracts/ui-screens.md` (Selector rows), research R6, `checklists/design-review.md` §FormSelector export variant (T047 row → decided). Device: Add Occasion Arabic light (empty/errors/values) + dark, English LTR (temporary `appLanguage='en'` reverted, git diff checked). Checks: tsc 0, eslint 0, jest 46 passed / 3 skipped suites, 310 passed / 26 skipped, prettier clean on FormSelector.
+- **T050 DONE**: anatomy rescanned (current), STATUS/memory/cerebrum/buglog updated, tasks.md 0 open boxes.
+- **Future concern recorded (NOT implemented):** lost response — server saves, app shows network error (retry may duplicate). Logged under ADR-004 in `specs/decisions.md` + design-review §Follow-up, for a future Offline-First / sync spec (idempotent writes, client id / request key).
+- Commit scope when asked: 003 code/specs/migrations/tests + modified Persons swap files + DESIGN.md + `specs/decisions.md`; `.wolf/*` / `CLAUDE.md` were excluded in past commits — ask.
+- Device left: Arabic, light, signed in as T015 A, on app home (relaunched). Metro background on 8081.
+
+### (done) 003 Occasions T050 entry
+
+- **T046–T049 DONE 2026-10-22/25** on `Nuqta_API_34` (evidence `specs/003-occasions/checklists/design-review.md` §T046–T049). Fix: `OccasionForm` `Keyboard.dismiss()` before opening a sheet (keyboard re-popped over the form after the sheet closed; bug-034). Open decision for user: selector row style (export = icon well + stacked label/value; ours = grouped-TextInput row per DESIGN §10).
+- Emulator very unstable (host ~2.4 GB free RAM): stalls, one SystemUI ANR, one dev-inspector crash, one cold boot. Metro restarted (background `npx expo start --dev-client --port 8081 --clear`). Device left Arabic, light, signed in as T015 A.
+- DEV test data (user A): active فرح إسلام (engagement, notes "Line one/Line two"), سبوع ندى, كتب كتاب كريم; archived فرح إسلام (wedding), Offline test, Toast test, + 12 `RLS test …`.
+- Checks after fix: tsc 0, eslint 0, jest 310 passed / 26 skipped, prettier clean.
+
+### (done) 003 Occasions T044–T045 entry
+
+- **T044 DONE**: `tests/integration/occasions/rls-isolation.test.ts` (relative import — Node runner has no `@/` alias); `npm run test:integration` 3 suites / 26 passed (occasions 11, persons 11, auth 4). Left on DEV: 12 archived `RLS test …` occasions + 7 archived persons (test user A). Pre-existing data md5 unchanged.
+- **T045 DONE**: advisors — 0 occasions findings; pre-existing only (rls_auto_enable definer ×2, leaked-password off, profiles initplan ×4), untouched.
+- `npm test` now 3 skipped suites / 26 skipped (live suites without env), 310 passed.
+- Next: T046 quickstart §5 Arabic, T047 Stitch visual + §54 checklist, T048 dark/English/user B, T049 Persons regression; then T050.
+
+### (done) 003 Occasions T044 entry
+
+- **T043 DONE 2026-10-22**: 0006 → `20261022104835`, 0007 → `20261022104852` on Nuqta DEV (MCP). Structure/policies verified exactly per contract; persons/profiles/auth.users/old policies md5 unchanged; occasions 0 rows. Evidence `specs/003-occasions/checklists/design-review.md` §T043. A rolled-back runtime archive check (DO block as authenticated) was **declined by the user** — don't retry; runtime behavior = T044.
+- Org now lists 3 projects (Nuqta active; EventPay, No2oot inactive) — always target the `.env` ref.
+- Then T045 advisors, T046–T049 emulator (app can now load Occasions on DEV), T050.
+
+### (done) 003 Occasions T043 entry
+
+- **T041 + T042 DONE 2026-10-22** (evidence `specs/003-occasions/checklists/design-review.md` §T041/§T042). One fix: `DatePickerSheet` required `todayLabel` prop + key `date.today` (today state announced). Checks: tsc 0, eslint 0, jest 46/2 suites, 310 passed / 15 skipped; tests typecheck clean; prettier clean on changed code (DESIGN.md + untouched i18n JSON warnings pre-existing; `tasks.md` warns too — Spec Kit file, only checkboxes edited, not reformatted). No auth file in diff.
+- Then: T044 live RLS suite (write + run), T045 advisors, T046–T049 emulator, T050 wrap-up — each needs explicit approval.
+
+### (earlier) 003 Occasions Phase 8 entry
+
+- **Phases 3–7 DONE 2026-10-22 (T025–T040 `[X]`)**, user approved Phase 1–2 extra keys, English zero badge, FormSelector pressed ring. Hooks `useOccasions`/`useOccasion`/`useSaveOccasion`/`useArchiveOccasion` in `src/features/occasions/useOccasions.ts`; `OccasionForm.tsx` (FormScreen + type BottomSheet/OptionList + DatePickerSheet, local sheet state); routes `(tabs)/occasions.tsx`, `occasion/new.tsx`, `occasion/[id]/index.tsx` (details + delete Dialog), `occasion/[id]/edit.tsx`; tabs layout: occasions routed, coming-soon = transactions + settings. Tests `tests/integration/occasions/occasions-{create,list,detail,update,archive}.test.ts` (28, incl. 200-row search smoke < 50 ms).
+- Fix during work: `total` copy interpolates `{{n}}`, not `{{count}}` (count would hit i18next plurals / Intl.PluralRules, R8) — contract said `({{count}})`; text unchanged.
+- Evidence: tsc 0, eslint 0, prettier clean on changed files, jest 46 passed / 2 skipped suites, 310 passed / 15 skipped; tests typechecked with scratch tsconfig (clean); `expo export --platform android` bundles. NOT verified: any rendered screen (no RNTL) — gated T046–T049; migrations 0006/0007 not applied, so the app's Occasions tab will error on DEV until T043.
+- Next: Phase 8 — T041 audit, T042 checks (ungated); then gated T043 apply → T044 live RLS → T045 advisors → T046–T049 emulator.
+
+## (done) 003 Occasions Phase 3 (US1 Add, T025–T028)
+
+- Branch `feature/003-occasions` created from `master` 2026-10-22 (user request; uncommitted `.wolf/*` + `specs/003-occasions/` carried over). Nothing staged/committed.
+- **Phases 1–2 DONE (T001a–T024 `[X]`)**: DESIGN.md §10 FormSelector/date selector/FormScreen, §16 OccasionRow, §19, §22, §28 NotesCard, §33 Occasions List + Occasion Details, §34; migrations `0006_create_occasions.sql` / `0007_occasions_rls.sql` written (**NOT applied**); `src/types/occasions.ts`; i18n `occasions` ar/en + registered; `jest.integration.config.js` testMatch (suite file itself is T044, gated); `src/lib/dates.ts`; `src/features/occasions/{schemas,occasionTypes,search,useOccasions}.ts` (useOccasions = base: keys, count seam, query/mutation options, error key — use-case hooks come with US1–US5); `src/services/occasions/occasionsRepository.ts`; `tests/helpers/fakeOccasionsBackend.ts`; DS `FormScreen`, `NotesCard` (extracted, Persons swapped), `FormSelector`, `OptionList`, `DatePickerSheet`, `OccasionRow`.
+- Evidence: tsc 0, eslint 0, jest 41 passed / 2 skipped suites, 282 passed / 15 skipped (was 233); prettier written on changed files; Persons diff = swap only (`specs/003-occasions/checklists/design-review.md` §Persons regression). Fake backend + repository exercised once by a scratch test (deleted; T025/T029 add permanent ones).
+- Decisions made in implementation (flag at review): English dates via `en-GB` (`12 July 2025`); en has `row.transactions_zero` too (explicit zero key also used in English); extra keys `searchClear`, `form.close`, `form.typeSheetTitle`, `form.selectHint`, `date.sheetTitle`, `date.close`; DatePickerSheet takes `navigationLabels` prop; FormSelector shows focus ring while pressed.
+- Not verified: any rendered screen (no RNTL; gated T046–T049), Hermes Intl date/weekday output.
+- Next: user approves → Phase 3 (T025 test, T026 `useSaveOccasion`, T027 `OccasionForm`, T028 `occasion/new.tsx`). Gated later: T043 apply 0006/0007, T044 live RLS, T045 advisors, T046–T049 emulator.
 
 ---
 
@@ -41,6 +92,31 @@ Each entry says how far it is proven: **committed**, **implemented** (code exist
 ---
 
 ## 🚀 Next phase
+
+### (done — see top) 003 Occasions — `/speckit-analyze` remediated 2026-10-22: READY for `/speckit-implement` (51 tasks T001a–T050; 0 critical/high)
+- Applied I1 (spec FR-014 + Assumption allow approved B2 extraction), D1 (T001a DESIGN.md docs task), U1 (T031 explicit zero key `row.transactions_zero`, T046 device check; research R8), L1 (spec status Approved), L2 ([P] T018/T019, T023 after T007), L3 (T029 200-row search smoke, T047 DESIGN §54 checklist). Re-analysis clean.
+- Implementation needs user's explicit request incl. branch `feature/003-occasions` (Git write).
+
+### 003 Occasions — `/speckit-tasks` DONE 2026-10-22: 50 tasks (T001–T050), awaiting approval to implement
+- B1 = A (custom DatePickerSheet, no dep, Sat/Sun week start, clear), B2 = A (extract FormScreen + NotesCard, Persons swap T018/T019 approved, no visible change), R3 icons approved — recorded in plan/research/contracts/quickstart.
+- Phases: 1 Setup T001–T006 · 2 Foundational T007–T024 (incl. B2 extraction + Persons no-regression T020) · US1 Add T025–T028 · US2 List/tab T029–T032 · US3 Details T033–T035 · US4 Edit T036–T037 · US5 Archive T038–T040 · Polish/gated T041–T050 (⛔ T043 apply 0006/0007, T044 live RLS G1–G12, T045 advisors, T046–T049 emulator + Stitch visual + Persons regression).
+- Next: user approves → `/speckit-analyze` (pipeline step) or `/speckit-implement`. No code/migrations/branch yet.
+
+### 003 Occasions — `/speckit-plan` DONE 2026-10-22, awaiting review (no tasks/code/migrations/branch/commit)
+- Artifacts: `specs/003-occasions/{plan,research,data-model,quickstart}.md`, `contracts/{rls-policies,occasions-service,ui-screens}.md`.
+- Design: table `occasions` (title 1–100, type text check 6 keys, `occasion_date date` null, notes ≤500, archived_at) migrations 0006/0007 (not written yet — tasks phase); RLS = persons pattern; new shared `OccasionRow`, `FormSelector`, `OptionList`, `DatePickerSheet`; count seam `occasionTransactionCount()`=0; reuse persons `guardedMutate`/`useMutationToast`/`matchesSearch` unchanged; tabs layout + i18n index + jest.integration config touched.
+- **Blockers for user:** B1 date picker (a: custom DatePickerSheet no dep — recommended; b: @react-native-community/datetimepicker, device-locale dialog). B2 notes card + form layout inline in Persons (a: extract FormScreen/NotesCard + migrate Persons, needs exception — recommended; b: Occasions-only shared, Persons later refactor).
+- Also for approval: agent-written copy + English type labels; icons Gem/Baby/Gift/CalendarHeart; week start Sat(ar)/Sun(en).
+- Next: user answers B1/B2 → `/speckit-tasks`.
+
+### 003 Occasions — spec CLARIFIED 2026-10-22 (Q1 A archive, Q2 A six fixed types no custom, Q3 A Occasion Details screen, type unselected+required); `/speckit-clarify` 0 questions; checklist 16/16. Next: user approval → `/speckit-plan`. (Open-Qs lines below are superseded.)
+
+### 003 Occasions — `/speckit-specify` DONE 2026-10-22, awaiting user approval (nothing committed, no branch)
+- On `master` (8082321, Persons merged). Next roadmap feature = Occasions (#3; depends only on Auth + Persons-era DS/nav shell).
+- Created `specs/003-occasions/spec.md` + `checklists/requirements.md`; `.specify/feature.json` → `specs/003-occasions`. Branch `feature/003-occasions` NOT created (git write needs explicit request).
+- Open Qs (markers in spec): Q1 removal = archive vs permanent delete (linked tx → no occasion); Q2 fixed type list (product.md vs exports' `عقد قران`; "custom" = `أخرى` or typed); Q3 row tap → new Occasion Details screen vs Edit form directly.
+- Defaults taken (overridable): date starts empty; type preselected; formatted dates; row count badge = real derived tx count (zero state); search title only; notes ≤500; no filter control; enabling Occasions tab is only nav-shell touch.
+- Next: user answers Q1–Q3 → `/speckit-clarify` → `/speckit-plan`. No plan/tasks/code yet.
 
 ### 002 Persons — scope revision (Stitch elements) DONE 2026-10-21/22 — NOT committed, NOT merged
 - User changed product decision: Stitch exports = functional reference. DA1–DA6 revised (spec §Clarifications 2026-10-21); DA7 kept. User answers: relationship = free-text field (max 50) between phone and notes; row caption = relationship only; unbuilt tabs = dimmed + `هذه الميزة قريباً` toast; tune = reusable BottomSheet with 4 balance filters (Apply/Clear/Close), chips synced. Record-transaction CTA still hidden.

@@ -56,6 +56,12 @@ Supabase directly (online-first).
 **Consequences**: Simpler MVP (Constitution Principle II); offline support, if needed later, is a
 separate future spec, not an MVP concern.
 
+**Known gap (observed 2026-10-25, 003 Occasions emulator pass)**: lost response — the server saves
+a create successfully but the response never reaches the app, so the app reports a network error
+for a record that exists, and a user retry can create a duplicate. Input for the future
+Offline-First / synchronization spec (idempotent writes via a client-generated id or request key,
+reconciliation on retry). Not addressed in the MVP.
+
 ---
 
 ### ADR-005 — TanStack Query owns remote/server state
