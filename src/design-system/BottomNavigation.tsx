@@ -48,7 +48,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.divider,
-          paddingBottom: insets.bottom + spacing.space2,
+          paddingBottom: insets.bottom + spacing.space1,
         },
       ]}
     >
@@ -94,14 +94,14 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     borderTopWidth: hairlineWidth,
     paddingTop: spacing.space2,
-    paddingHorizontal: spacing.space6,
+    paddingHorizontal: spacing.space4,
   },
   tab: {
     alignItems: 'center',
-    gap: spacing.space1,
+    gap: spacing.space2,
     minWidth: 44,
     minHeight: 44,
   },
