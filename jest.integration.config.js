@@ -18,6 +18,7 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: [
     '<rootDir>/tests/integration/auth/rls-isolation.test.ts',
+    '<rootDir>/tests/integration/auth/account-deletion.test.ts',
     '<rootDir>/tests/integration/persons/rls-isolation.test.ts',
     '<rootDir>/tests/integration/occasions/rls-isolation.test.ts',
   ],

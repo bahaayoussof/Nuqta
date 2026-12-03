@@ -7,9 +7,15 @@ import {
 } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 
+import {
+  completePendingRemovals,
+  getActiveLocalAccount,
+  openAccountStore,
+} from '@/services/local/accountStore';
 import type { Profile } from '@/types/auth';
 
 import { supabase } from './supabaseClient';
+import { fetchWithTimeout } from './fetchWithTimeout';
 
 /**
  * The only module permitted to call `supabase.auth.*` or touch `profiles` directly
@@ -126,14 +132,55 @@ async function fetchProfile(userId: string): Promise<{ profile: Profile | null; 
 }
 
 export interface SessionResult {
-  session: NonNullable<Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']>;
+  /**
+   * `null` (004, ADR-026): opened from the current local account's store without a usable
+   * session — offline, or expired/rejected (sync paused). `profile.id` is the account either way.
+   */
+  session: NonNullable<
+    Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']
+  > | null;
   profile: Profile;
 }
 
 /**
- * App-open validity check (FR-008): returns the locally-persisted session if Supabase still
- * considers it valid, together with the caller's profile, or `null` for signed-out/invalid.
- * Method-agnostic — works the same whether the session came from Google or email/password.
+ * FR-004 / ADR-026: the initialized current local account opens without a server check, with its
+ * cached profile (FR-037). `authRejected` pauses sync only — the store, its records and queued
+ * changes are untouched; never removal, never deletion. `null` when there is no current local
+ * account or it was never initialized (the 001 behavior then applies).
+ */
+// ponytail: opens the store a second time (the guard opens it again); share the handle if it shows up in profiling
+async function openLocally(authRejected: boolean): Promise<SessionResult | null> {
+  const userId = await getActiveLocalAccount();
+  if (!userId) return null;
+  try {
+    const { store, initialized } = await openAccountStore(userId);
+    const profile = initialized ? ((await store.profile()) as Profile | null) : null;
+    if (!profile) return null;
+    if (authRejected) await store.pauseSync('auth_required');
+    return { session: null, profile };
+  } catch {
+    return null; // a store that cannot open → the 001 behavior; the guard reports it after sign-in
+  }
+}
+
+/**
+ * App-open validity check (FR-008), local-first since 004 (FR-004): the online answer when there
+ * is one; otherwise the initialized current local account (`openLocally`).
+ */
+export async function getSession(): Promise<SessionResult | null> {
+  await completePendingRemovals(); // before the session is read or any store opens (T055 finding)
+  try {
+    return (await checkSessionOnline()) ?? (await openLocally(true));
+  } catch (error) {
+    // Offline or backend failing: not an answer about the session, so sync is not paused.
+    return (await openLocally(false)) ?? Promise.reject(error);
+  }
+}
+
+/**
+ * The 001 check: returns the locally-persisted session if Supabase still considers it valid,
+ * together with the caller's profile, or `null` for signed-out/invalid. Method-agnostic — works
+ * the same whether the session came from Google or email/password.
  *
  * `null` means only "signed out, or a session the backend confirmed invalid". A check that could
  * not be completed (offline, backend failure) throws `AuthRepositoryError` (`network` /
@@ -143,7 +190,7 @@ export interface SessionResult {
  * A 401 on the profile request is not such a confirmation: the session is refreshed once and the
  * request repeated. Only the auth server rejecting that refresh ends the session.
  */
-export async function getSession(): Promise<SessionResult | null> {
+async function checkSessionOnline(): Promise<SessionResult | null> {
   const { data, error } = await supabase.auth.getSession();
 
   if (error) {
@@ -519,8 +566,14 @@ export async function completePasswordReset({
  * (research.md §Account deletion architecture). The local session is dropped only after the
  * function confirmed the deletion; on any failure nothing is cleaned up locally.
  */
-export async function deleteAccount(): Promise<void> {
-  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+export async function deleteAccount(request: {
+  requestId: string;
+  verifier: string;
+}): Promise<void> {
+  const { error } = await supabase.functions.invoke('delete-account', {
+    method: 'POST',
+    body: { op: 'delete', request_id: request.requestId, verifier: request.verifier },
+  });
 
   if (error) {
     if (error instanceof FunctionsFetchError) {
@@ -531,4 +584,35 @@ export async function deleteAccount(): Promise<void> {
   }
 
   await signOut();
+}
+
+/**
+ * T063 status check (backend-api §B5), anon key only. Deliberately not `supabase.functions.invoke`:
+ * that attaches the session JWT, which this read-only question neither needs nor should carry.
+ * `null` = no answer (offline, timeout); a non-2xx answer proves nothing (`unknown`).
+ */
+export async function deletionStatus(
+  requestId: string,
+  secret: string,
+): Promise<'completed' | 'not_completed' | 'unknown' | null> {
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+  try {
+    const response = await fetchWithTimeout(
+      `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ op: 'status', request_id: requestId, secret }),
+      },
+    );
+    if (!response.ok) return 'unknown';
+    const { status } = (await response.json()) as { status?: unknown };
+    return status === 'completed' || status === 'not_completed' ? status : 'unknown';
+  } catch {
+    return null;
+  }
 }

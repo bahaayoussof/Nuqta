@@ -1233,6 +1233,55 @@ Existing tokens and components only — no new visual pattern, no illustration, 
 ### Success
 - shared Toast / feedback pattern
 
+### Sync state (004 Offline-First)
+
+**No Stitch export exists for any sync state. Layout derived from existing tokens and components;
+approved by the user (004 T040), including the `warning` badge tone.**
+Copy and states: `specs/004-offline-first/contracts/ui-states.md` (`sync` namespace).
+
+`SyncStatusBar` (shared DS component, one instance, under the tabs header):
+
+- full-width strip between the header and the screen content; `surfaceSubtle` background, padding
+  `space2` vertical / `space4` horizontal, no radius, no shadow
+- hidden when synced (no "all synced" message)
+- start-aligned (RTL: right): Lucide icon (16, non-directional) + one caption line (caption,
+  `textSecondary`, up to 2 lines); end: direction-aware chevron only when the state has an action
+- icons: offline_pending `CloudOff`, waiting `Clock`, syncing `RefreshCw` (static, no spin),
+  attention `AlertTriangle` in `warning`, sign_in_required `LogIn`, deletion_pending `Clock`,
+  account_deleted `CloudOff`
+- whole strip one pressable target (min height 44) when it has an action; tap targets:
+  pending → `status.foregroundOnlyInfo` in the shared `Dialog` (one OK button);
+  attention → Needs Attention; sign_in_required → `signInRequiredHelp` Dialog with "Sign in";
+  deletion_pending → Retry; account_deleted → keep/remove Dialog
+- `accessibilityLiveRegion="polite"`, accessibility label = visible text
+
+Record markers (`marker.pending`, `marker.blocked`):
+
+- shared `Badge`, 4px radius. Pending = tone `neutral`. Blocked = **new tone `warning`** (existing
+  `warning` color token; text `warning`, surface the token at low alpha) — decision: a `paid`
+  (negative/red) badge would read as a financial status, so it is not reused
+- `PersonRow`: the end side already holds the balance badge, so the marker sits in the start
+  column under the name/caption line (gap `space1`)
+- `OccasionRow`: same position (start column, under the caption); the end count badge is unchanged
+- Person / Occasion Details: the marker sits directly under the title in the header block
+- synced records show no marker; the row layout is otherwise unchanged
+
+Needs Attention screen (`(app)/sync-issues.tsx`):
+
+- `AppHeader` with back + title; grouped list surface, one card per blocked record
+- card: record name/title (body strong) · reason copy (caption, `textSecondary`) · actions as
+  shared `Button`s in one row (secondary; Discard = destructive variant, always via the shared
+  `Dialog` destructive confirmation)
+- conflict (edit): a two-column field list "Your change" / "Saved version", one row per field;
+  fields you changed in body strong with a `warning` start border; `conflict.keepMineHint` caption
+  under it
+- Keep mine / Use saved failure offline → inline `errors.needsConnection` under the card's
+  actions (same pattern as Save error)
+- empty list → shared `EmptyState`
+
+Sign-out with unsynchronized changes (D2) and deletion keep/remove: shared `Dialog` only; 3–4
+actions stacked vertically, full width, destructive last; no new dialog layout.
+
 ---
 
 ## 44. Dark Mode

@@ -1,15 +1,22 @@
+import { randomUUID } from 'expo-crypto';
+
+import {
+  type AccountStore,
+  requireCurrentStore,
+  type SyncState,
+} from '@/services/local/accountStore';
+import { LocalStoreError } from '@/services/local/db';
 import type { Person, PersonInput } from '@/types/persons';
 
-import { supabase } from '../auth/supabaseClient';
-
 /**
- * The only module that talks to Supabase for persons (contracts/persons-service.md,
- * Constitution VIII). Ownership comes from RLS and the `user_id` column default — never from a
- * client-supplied id. There is deliberately no delete and no restore function (ADR-012, spec Q3).
+ * Persons data access (contracts/persons-service.md, Constitution VIII). Since 004 every call reads
+ * and writes the current account's local store (offline-first); the sync engine sends the queued
+ * changes (`remote.ts` reuses `PERSON_COLUMNS` / `toRepositoryError`). Ownership on the server
+ * still comes from RLS. There is deliberately no delete and no restore function (ADR-012, spec Q3).
  */
 
-/** The closed error-category set of contracts/persons-service.md §Errors. */
-export type PersonsErrorCategory = 'network' | 'not_found' | 'server_error';
+/** The closed error-category set of contracts/persons-service.md §Errors (+ 004 `storage_full`). */
+export type PersonsErrorCategory = 'network' | 'not_found' | 'server_error' | 'storage_full';
 
 export class PersonsRepositoryError extends Error {
   readonly category: PersonsErrorCategory;
@@ -54,6 +61,7 @@ export interface PersonRow {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+  sync_state?: SyncState;
 }
 
 export function mapPersonRow(row: PersonRow): Person {
@@ -66,6 +74,7 @@ export function mapPersonRow(row: PersonRow): Person {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    syncState: row.sync_state,
   };
 }
 
@@ -77,74 +86,59 @@ const toColumns = ({ name, phone, relationship, notes }: PersonInput) => ({
   notes,
 });
 
-/** Active persons of the signed-in user (archived ones are excluded, ADR-012). Unsorted. */
-export async function listActivePersons(): Promise<Person[]> {
-  const { data, error, status } = await supabase
-    .from('persons')
-    .select(PERSON_COLUMNS)
-    .is('archived_at', null);
-  if (error) {
-    throw toRepositoryError({ error, status });
+/** Runs `fn` on the current store; local failures map to this repository's categories. */
+async function local<T>(fn: (store: AccountStore) => Promise<T>): Promise<T> {
+  try {
+    return await fn(requireCurrentStore());
+  } catch (e) {
+    if (e instanceof PersonsRepositoryError) throw e;
+    const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    throw new PersonsRepositoryError(full ? 'storage_full' : 'server_error', e);
   }
-  return (data as PersonRow[]).map(mapPersonRow);
 }
 
-/** Inserts a person owned by the caller (`user_id` is the column default `auth.uid()`). */
-export async function createPerson(input: PersonInput): Promise<Person> {
-  const { data, error, status } = await supabase
-    .from('persons')
-    .insert(toColumns(input))
-    .select(PERSON_COLUMNS)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapPersonRow(data as PersonRow);
+const toPerson = (row: unknown) => mapPersonRow(row as PersonRow);
+
+/** An active person of this account, else `not_found` (archived, missing). */
+async function activeRecord(store: AccountStore, id: string) {
+  const rec = await store.get('person', id);
+  if (!rec || rec.archived_at !== null) throw new PersonsRepositoryError('not_found');
+  return rec;
+}
+
+/** Active persons of the current account (archived ones are excluded, ADR-012). Unsorted. */
+export function listActivePersons(): Promise<Person[]> {
+  return local(async (store) => (await store.list('person')).map(toPerson));
+}
+
+/** Creates a person locally with a client id (004: idempotent create on sync). */
+export function createPerson(input: PersonInput): Promise<Person> {
+  return local(async (store) =>
+    toPerson(await store.writeChange('person', 'create', randomUUID(), toColumns(input))),
+  );
 }
 
 /** One own person by id, active or archived (FR-021: records keep resolving their person). */
-export async function getPerson(id: string): Promise<Person> {
-  const { data, error, status } = await supabase
-    .from('persons')
-    .select(PERSON_COLUMNS)
-    .eq('id', id)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapPersonRow(data as PersonRow);
+export function getPerson(id: string): Promise<Person> {
+  return local(async (store) => {
+    const rec = await store.get('person', id);
+    if (!rec) throw new PersonsRepositoryError('not_found');
+    return toPerson(rec);
+  });
 }
 
-/** Edits an active own person. Archived, missing, or another user's row → `not_found`. */
-export async function updatePerson(id: string, input: PersonInput): Promise<Person> {
-  const { data, error, status } = await supabase
-    .from('persons')
-    .update(toColumns(input))
-    .eq('id', id)
-    .is('archived_at', null)
-    .select(PERSON_COLUMNS)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapPersonRow(data as PersonRow);
+/** Edits an active own person. Archived or missing → `not_found`. */
+export function updatePerson(id: string, input: PersonInput): Promise<Person> {
+  return local(async (store) => {
+    await activeRecord(store, id);
+    return toPerson(await store.writeChange('person', 'update', id, toColumns(input)));
+  });
 }
 
-/**
- * One-way archive (ADR-012). Client time is fine: only null vs non-null matters (research R1).
- * Already archived, missing, or another user's row → `not_found`.
- */
-export async function archivePerson(id: string): Promise<void> {
-  const { data, error, status } = await supabase
-    .from('persons')
-    .update({ archived_at: new Date().toISOString() })
-    .eq('id', id)
-    .is('archived_at', null)
-    .select('id');
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  if ((data as unknown[]).length === 0) {
-    throw new PersonsRepositoryError('not_found');
-  }
+/** One-way archive (ADR-012). Already archived or missing → `not_found`. */
+export function archivePerson(id: string): Promise<void> {
+  return local(async (store) => {
+    await activeRecord(store, id);
+    await store.writeChange('person', 'archive', id, {});
+  });
 }

@@ -1,5 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
+import { describeSyncGuarantees } from '../../helpers/liveSyncGuarantees';
+
+describeSyncGuarantees('persons', { name: 'G 0008' });
+
 /**
  * T025 — verifies `supabase/migrations/0004_persons_rls.sql` against a real Supabase project
  * (contracts/rls-policies.md G1–G12). RLS cannot be meaningfully mocked. Needs the same two

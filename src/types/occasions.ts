@@ -1,3 +1,5 @@
+import type { SyncState } from '@/services/local/accountStore';
+
 /**
  * The six fixed occasion types in display order (research R3). Mirrored by the `occasions.type`
  * check constraint; drives the schema, the picker, the icon map and the i18n parity test.
@@ -24,6 +26,8 @@ export interface Occasion {
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** 004: local sync state (record marker); absent on server rows. */
+  syncState?: SyncState;
 }
 
 /** Create/update payload after schema parsing — never `user_id` or `archived_at`. */

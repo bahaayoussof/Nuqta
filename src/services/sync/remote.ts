@@ -1,0 +1,155 @@
+// Server side of sync (004): one PostgREST request per outbox op plus reconciliation reads, and
+// the full pull. Contract: specs/004-offline-first/contracts/sync-protocol.md §Operation →
+// request → outcome and §Error classification. Every send is idempotent: client id on create,
+// `last_op_id` + `version` guard on update/archive.
+import { supabase } from '@/services/auth/supabaseClient';
+import type { Entity, OutboxOp, ServerRow, SyncErrorCategory } from '@/services/local/accountStore';
+import { OCCASION_COLUMNS } from '@/services/occasions/occasionsRepository';
+import { PERSON_COLUMNS } from '@/services/persons/personsRepository';
+
+import { takeRetryAfterMs } from './retryAfter';
+
+export type RetryCategory = Extract<
+  SyncErrorCategory,
+  'network' | 'timeout' | 'server_error' | 'rate_limited' | 'unknown_error'
+>;
+
+export type Failure =
+  | { outcome: 'retry'; category: RetryCategory; retryAfterMs?: number }
+  | { outcome: 'blocked'; category: SyncErrorCategory }
+  | { outcome: 'auth_required' };
+
+export type SendOutcome = { outcome: 'confirmed'; row: ServerRow } | Failure;
+
+type Response = {
+  data: unknown;
+  error: { code?: string; message: string } | null;
+  status: number;
+};
+
+const TABLES: Record<Entity, { table: 'persons' | 'occasions'; columns: string }> = {
+  person: { table: 'persons', columns: `${PERSON_COLUMNS}, version, last_op_id` },
+  occasion: { table: 'occasions', columns: `${OCCASION_COLUMNS}, version, last_op_id` },
+};
+
+const AUTH_REQUIRED = { outcome: 'auth_required' } as const;
+const blocked = (category: SyncErrorCategory): Failure => ({ outcome: 'blocked', category });
+const NO_ROWS = 'PGRST116';
+
+/** §Error classification; 401 is handled by `withAuthRetry` before this runs. */
+function classify({ error, status }: Response): Failure {
+  if (status === 0) {
+    const category = /abort/i.test(error?.message ?? '') ? 'timeout' : 'network';
+    return { outcome: 'retry', category };
+  }
+  if (status === 401) return AUTH_REQUIRED;
+  if (status === 429) {
+    const retryAfterMs = takeRetryAfterMs();
+    return { outcome: 'retry', category: 'rate_limited', ...(retryAfterMs && { retryAfterMs }) };
+  }
+  const code = error?.code ?? '';
+  if (status >= 500 || /^PGRST00[0-3]$/.test(code)) {
+    return { outcome: 'retry', category: 'server_error' };
+  }
+  if (code === '23514' || code.startsWith('22')) return blocked('validation');
+  if (code === '42501') return blocked('forbidden');
+  return { outcome: 'retry', category: 'unknown_error' };
+}
+
+/** 401 → `refreshSession()` once, then the request once more; still rejected → auth_required. */
+async function withAuthRetry(request: () => PromiseLike<Response>): Promise<Response | null> {
+  const first = await request();
+  if (first.status !== 401) return first;
+  const { error } = await supabase.auth.refreshSession();
+  if (error) return null;
+  const second = await request();
+  return second.status === 401 ? null : second;
+}
+
+/** The own server row (`null` = none visible), or why it could not be read. */
+export async function readById(entity: Entity, id: string): Promise<ServerRow | null | Failure> {
+  const { table, columns } = TABLES[entity];
+  const res = await withAuthRetry(() => supabase.from(table).select(columns).eq('id', id).single());
+  if (!res) return AUTH_REQUIRED;
+  if (!res.error) return res.data as ServerRow;
+  return res.error.code === NO_ROWS ? null : classify(res);
+}
+
+export const isFailure = (v: unknown): v is Failure =>
+  typeof v === 'object' && v !== null && 'outcome' in v;
+
+/**
+ * `ownerId` = the store's account. A create names it as `user_id`, so RLS `with check` rejects the
+ * insert if the session changed to another account after the gate check (never lands in another
+ * account); updates/archives under another identity match no row (RLS `using`).
+ */
+export async function sendOp(
+  op: OutboxOp,
+  baseVersion: number | null,
+  ownerId: string,
+): Promise<SendOutcome> {
+  const { table, columns } = TABLES[op.entity];
+  const payload = JSON.parse(op.payload) as Record<string, unknown>;
+
+  if (op.kind === 'create') {
+    const res = await withAuthRetry(() =>
+      supabase
+        .from(table)
+        .insert({ ...payload, id: op.entity_id, user_id: ownerId, last_op_id: op.op_id })
+        .select(columns)
+        .single(),
+    );
+    if (!res) return AUTH_REQUIRED;
+    if (!res.error) return { outcome: 'confirmed', row: res.data as ServerRow };
+    if (res.error.code !== '23505') return classify(res);
+    // Same id already exists: our earlier send landed (visible), or the id is not ours.
+    const row = await readById(op.entity, op.entity_id);
+    if (isFailure(row)) return row;
+    return row ? { outcome: 'confirmed', row } : blocked('server_error');
+  }
+
+  if (baseVersion === null) return blocked('not_found'); // never created on the server
+  const changes =
+    op.kind === 'archive'
+      ? { archived_at: new Date().toISOString(), last_op_id: op.op_id }
+      : { ...payload, last_op_id: op.op_id };
+  const res = await withAuthRetry(() =>
+    supabase
+      .from(table)
+      .update(changes)
+      .eq('id', op.entity_id)
+      .eq('version', baseVersion)
+      .is('archived_at', null)
+      .select(columns)
+      .single(),
+  );
+  if (!res) return AUTH_REQUIRED;
+  if (!res.error) return { outcome: 'confirmed', row: res.data as ServerRow };
+  if (res.error.code !== NO_ROWS) return classify(res);
+
+  // 0 rows: find out why (reconciliation read).
+  const row = await readById(op.entity, op.entity_id);
+  if (isFailure(row)) return row;
+  if (!row) return blocked('not_found');
+  if (row.last_op_id === op.op_id) return { outcome: 'confirmed', row };
+  if (row.archived_at !== null) {
+    return op.kind === 'archive' ? { outcome: 'confirmed', row } : blocked('archived_remotely');
+  }
+  if (row.version !== baseVersion) return blocked('conflict');
+  return { outcome: 'retry', category: 'unknown_error' };
+}
+
+export type PullResult = { outcome: 'ok'; rows: Record<Entity, ServerRow[]> } | Failure;
+
+/** Every own row of both tables, archived included (RLS scopes to the caller). */
+export async function pullAll(): Promise<PullResult> {
+  const rows = {} as Record<Entity, ServerRow[]>;
+  for (const entity of ['person', 'occasion'] as const) {
+    const { table, columns } = TABLES[entity];
+    const res = await withAuthRetry(() => supabase.from(table).select(columns));
+    if (!res) return AUTH_REQUIRED;
+    if (res.error) return classify(res);
+    rows[entity] = res.data as ServerRow[];
+  }
+  return { outcome: 'ok', rows };
+}

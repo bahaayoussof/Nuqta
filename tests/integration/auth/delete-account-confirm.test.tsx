@@ -47,7 +47,7 @@ describe('delete-account confirmation (T071)', () => {
   });
 
   it('no re-authentication: deletion takes no credential of any kind', () => {
-    expect(deleteAccount.length).toBe(0);
+    expect(deleteAccount.length).toBe(1); // the optional §B5 request id + verifier, not a credential
     expect(screen).not.toMatch(/password|signInWith/i);
   });
 

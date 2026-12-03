@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
+import type { SyncState } from '@/services/local/accountStore';
 
-import { Badge, type BadgeTone } from './Badge';
+import { Badge, SyncStateBadge, type BadgeTone } from './Badge';
 import { fontFamily, spacing, typography, useColors, type ColorRole } from './tokens';
 
 /**
@@ -31,6 +32,8 @@ export interface PersonRowProps {
   caption?: string | null;
   balanceMinor: number;
   status: BalanceStatus;
+  /** 004 record marker under the name/caption (DESIGN.md §43 Sync state). */
+  syncState?: SyncState;
   onPress?: () => void;
   accessibilityLabel?: string;
 }
@@ -40,6 +43,7 @@ export function PersonRow({
   caption,
   balanceMinor,
   status,
+  syncState,
   onPress,
   accessibilityLabel,
 }: PersonRowProps) {
@@ -47,6 +51,7 @@ export function PersonRow({
   const { t, i18n } = useTranslation('common');
   const amount = formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
   const label = t(`balance.row.${status}`);
+  const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
 
   return (
     <Pressable
@@ -54,7 +59,7 @@ export function PersonRow({
       disabled={!onPress}
       accessibilityRole="button"
       accessibilityLabel={
-        accessibilityLabel ?? [name, caption, amount, label].filter(Boolean).join(', ')
+        accessibilityLabel ?? [name, caption, amount, label, marker].filter(Boolean).join(', ')
       }
       // Pressed tint = canvas (export `slate-50`); `surfaceSubtle` would hide the settled badge.
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
@@ -68,6 +73,7 @@ export function PersonRow({
             {caption}
           </Text>
         ) : null}
+        <SyncStateBadge state={syncState} />
       </View>
       <View style={styles.balance}>
         <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>

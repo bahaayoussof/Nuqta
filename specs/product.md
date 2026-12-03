@@ -61,7 +61,11 @@ Users can record money:
 
 - custom backend
 - Google Drive as primary storage
-- custom offline synchronization engine
+- offline synchronization beyond the scope approved by spec `004-offline-first` (Constitution IX,
+  ADR-022). That spec approves only a per-account local store, a durable outbox, and
+  synchronization with Supabase under RLS, for one active device per account. Multi-device
+  synchronization, background synchronization, and synchronizing additional entities remain out
+  of scope unless separately approved and specified.
 - family/shared accounts
 - attachments
 - push notifications

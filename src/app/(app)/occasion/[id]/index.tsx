@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
+import { SyncStateBadge } from '@/design-system/Badge';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
@@ -109,6 +110,7 @@ export default function OccasionDetailsScreen() {
         variant="detail"
         title={occasion?.title ?? ''}
         subtitle={subtitle}
+        marker={<SyncStateBadge state={occasion?.syncState} />}
         onBack={() => router.back()}
         backAccessibilityLabel={t('details.back')}
         trailing={

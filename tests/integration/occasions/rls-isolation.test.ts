@@ -2,6 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 
 // Relative, not `@/`: the Node integration runner (jest.integration.config.js) has no path alias.
 import { OCCASION_TYPES } from '../../../src/types/occasions';
+import { describeSyncGuarantees } from '../../helpers/liveSyncGuarantees';
+
+describeSyncGuarantees('occasions', { title: 'G 0008', type: 'other' });
 
 /**
  * T044 — verifies `supabase/migrations/0006_create_occasions.sql` + `0007_occasions_rls.sql`

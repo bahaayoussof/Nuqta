@@ -2,32 +2,44 @@ import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native'
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from './Badge';
+import type { SyncState } from '@/services/local/accountStore';
+
+import { Badge, SyncStateBadge } from './Badge';
 import { fontFamily, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
  * Canonical OccasionRow (DESIGN.md §16 OccasionRow, research R7, Stitch `occasions_list`): type
  * icon well, title over the `type • date` caption, and the linked-transaction count badge above a
  * direction-aware chevron. One pressable row inside a grouped surface; the parent draws dividers.
+ * 004: optional sync marker under the caption (§43 Sync state).
  */
 export interface OccasionRowProps {
   title: string;
   caption: string;
   countLabel: string;
   icon: LucideIcon;
+  syncState?: SyncState;
   onPress: () => void;
 }
 
-export function OccasionRow({ title, caption, countLabel, icon: Icon, onPress }: OccasionRowProps) {
+export function OccasionRow({
+  title,
+  caption,
+  countLabel,
+  icon: Icon,
+  syncState,
+  onPress,
+}: OccasionRowProps) {
   const colors = useColors();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const Chevron = i18n.dir() === 'rtl' ? ChevronLeft : ChevronRight;
+  const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[title, caption, countLabel].join(', ')}
+      accessibilityLabel={[title, caption, countLabel, marker].filter(Boolean).join(', ')}
       // Pressed tint = canvas (export `slate-50`), as PersonRow.
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
     >
@@ -45,6 +57,7 @@ export function OccasionRow({ title, caption, countLabel, icon: Icon, onPress }:
         <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
           {caption}
         </Text>
+        <SyncStateBadge state={syncState} />
       </View>
       <View style={styles.end}>
         <Badge label={countLabel} tone="info" />

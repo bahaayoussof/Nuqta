@@ -10,11 +10,21 @@ import {
 import type { OccasionInput } from '@/types/occasions';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-/** T036 — Edit an occasion (spec.md US4, FR-015–FR-019), against the in-memory occasions fake. */
+/**
+ * T036 — Edit an occasion (spec.md US4, FR-015–FR-019). Since 004 (T027) against the local account
+ * store: no request is made; only the changed fields are queued.
+ */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -33,13 +43,21 @@ async function resolveForm(values: OccasionFormValues) {
   });
 }
 
-beforeEach(() => {
+let local: LocalHarness;
+
+beforeEach(async () => {
   fakeOccasions.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('edit an occasion (US4)', () => {
   it('title/type change is stored and invalidates the list and the details', async () => {
-    const row = fakeOccasions.seed({ title: 'فرح', occasion_date: '2025-07-12' });
+    const row = await local.seedOccasion({ title: 'فرح', occasion_date: '2025-07-12' });
     const queryClient = newClient();
     await queryClient.fetchQuery(occasionsListQueryOptions);
     await queryClient.fetchQuery(occasionDetailQueryOptions(row.id));
@@ -51,7 +69,11 @@ describe('edit an occasion (US4)', () => {
     });
 
     expect(occasion).toMatchObject({ id: row.id, title: 'خطوبة كريم', type: 'engagement' });
-    expect(fakeOccasions.rows.size).toBe(1);
+    expect(await local.store.list('occasion')).toHaveLength(1);
+    expect(JSON.parse((await local.outbox())[0]!.payload)).toEqual({
+      title: 'خطوبة كريم',
+      type: 'engagement',
+    });
     expect(queryClient.getQueryState(occasionsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(
       queryClient.getQueryState(occasionDetailQueryOptions(row.id).queryKey)?.isInvalidated,
@@ -59,17 +81,24 @@ describe('edit an occasion (US4)', () => {
   });
 
   it('clearing the date and notes stores null', async () => {
-    const row = fakeOccasions.seed({ title: 'فرح', occasion_date: '2025-07-12', notes: 'قاعة' });
+    const row = await local.seedOccasion({
+      title: 'فرح',
+      occasion_date: '2025-07-12',
+      notes: 'قاعة',
+    });
     const parsed = await resolveForm({ title: 'فرح', type: 'wedding', date: '', notes: '  ' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     await observer.mutate({ id: row.id, input: parsed.values as OccasionInput });
-    expect(fakeOccasions.rows.get(row.id)).toMatchObject({ occasion_date: null, notes: null });
+    expect(await local.store.get('occasion', row.id)).toMatchObject({
+      occasion_date: null,
+      notes: null,
+    });
   });
 
   it('a new date re-sorts the list', async () => {
-    const first = fakeOccasions.seed({ title: 'أ', occasion_date: '2025-07-12' });
-    fakeOccasions.seed({ title: 'ب', occasion_date: '2025-06-15' });
+    const first = await local.seedOccasion({ title: 'أ', occasion_date: '2025-07-12' });
+    await local.seedOccasion({ title: 'ب', occasion_date: '2025-06-15' });
     const queryClient = newClient();
     const titles = async () =>
       (await queryClient.fetchQuery(occasionsListQueryOptions)).map((item) => item.title);
@@ -83,20 +112,21 @@ describe('edit an occasion (US4)', () => {
     expect(await titles()).toEqual(['ب', 'أ']);
   });
 
-  it('an empty title is rejected by the schema before any request', async () => {
+  it('an empty title is rejected by the schema before anything is saved', async () => {
     const parsed = await resolveForm({ title: '  ', type: 'wedding', date: '', notes: '' });
     expect(parsed.errors).toMatchObject({ title: { message: 'form.titleRequired' } });
-    expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
+    expect(await local.outbox()).toEqual([]);
   });
 
   it('an archived occasion → errors.notFound, unchanged', async () => {
-    const row = fakeOccasions.seed({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
+    const row = await local.seedOccasion({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     const error = await observer
       .mutate({ id: row.id, input: { title: 'جديد', type: 'other', date: null, notes: null } })
       .catch((caught: unknown) => caught);
     expect(occasionsErrorKey(error)).toBe('errors.notFound');
-    expect(fakeOccasions.rows.get(row.id)?.title).toBe('قديمة');
+    expect((await local.store.get('occasion', row.id))?.title).toBe('قديمة');
+    expect(await local.outbox()).toEqual([]);
   });
 });

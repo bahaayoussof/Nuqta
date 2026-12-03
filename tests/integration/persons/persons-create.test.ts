@@ -9,17 +9,25 @@ import {
   toPersonListItems,
 } from '@/features/persons/usePersons';
 import type { PersonFormValues } from '@/features/persons/schemas';
+import { LocalStoreError } from '@/services/local/db';
 import type { PersonInput } from '@/types/persons';
 
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
- * T026 — Add a person (spec.md US1, FR-001/003/005/015/016), against the in-memory persons fake
- * (ADR-020): no real project, no rendered screen.
+ * T026 — Add a person (spec.md US1, FR-001/003/005/015/016). Since 004 (T027) against the local
+ * account store: no request is made; the change is queued for sync.
  */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -44,20 +52,30 @@ async function listNames(queryClient: QueryClient) {
   return toPersonListItems(persons, 'ar').map((item) => item.name);
 }
 
-beforeEach(() => {
+let local: LocalHarness;
+const stored = () => local.store.list('person');
+
+beforeEach(async () => {
   fakePersons.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('add a person (US1)', () => {
-  it('a valid input creates one row, and the list then contains it', async () => {
+  it('a valid input creates one record, and the list then contains it', async () => {
     const queryClient = newClient();
     expect(await listNames(queryClient)).toEqual([]);
 
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    const person = await observer.mutate({ input: { name: 'محمد', phone: null } });
+    const person = await observer.mutate({ input: { name: 'محمد', phone: null } as PersonInput });
 
     expect(person).toMatchObject({ name: 'محمد', phone: null, archivedAt: null });
-    expect(fakePersons.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
+    expect((await local.outbox()).map((op) => op.kind)).toEqual(['create']);
     // onSuccess invalidated ['persons'], so the next read refetches.
     expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(await listNames(queryClient)).toEqual(['محمد']);
@@ -66,17 +84,17 @@ describe('add a person (US1)', () => {
   it('a duplicate name creates a second, separate person (ADR-017)', async () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    await observer.mutate({ input: { name: 'محمد', phone: null } });
-    await observer.mutate({ input: { name: 'محمد', phone: '01012345678' } });
+    await observer.mutate({ input: { name: 'محمد', phone: null } as PersonInput });
+    await observer.mutate({ input: { name: 'محمد', phone: '01012345678' } as PersonInput });
 
-    expect(fakePersons.rows.size).toBe(2);
+    expect(await stored()).toHaveLength(2);
     expect(await listNames(queryClient)).toEqual(['محمد', 'محمد']);
   });
 
   it('every new person has balance 0 / settled (derived, no transactions yet)', async () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    await observer.mutate({ input: { name: 'محمد', phone: null } });
+    await observer.mutate({ input: { name: 'محمد', phone: null } as PersonInput });
 
     const persons = await queryClient.fetchQuery(personsListQueryOptions);
     expect(toPersonListItems(persons, 'ar')[0]).toMatchObject({
@@ -92,7 +110,7 @@ describe('add a person (US1)', () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     await observer.mutate({ input: parsed.values as PersonInput });
-    expect([...fakePersons.rows.values()][0]?.phone).toBeNull();
+    expect((await stored())[0]?.phone).toBeNull();
   });
 
   it('relationship and notes are stored trimmed, notes keep their line breaks (T075)', async () => {
@@ -113,40 +131,40 @@ describe('add a person (US1)', () => {
     expect(details[0]).toMatchObject({ relationship: 'صديق مقرب' });
   });
 
-  it('an invalid name or phone is rejected by the form before any request', async () => {
+  it('an invalid name or phone is rejected by the form before anything is saved', async () => {
     const emptyName = await resolveForm({ name: '  ', phone: '' });
     expect(emptyName.errors).toMatchObject({ name: { message: 'form.nameRequired' } });
 
     const badPhone = await resolveForm({ name: 'محمد', phone: '12ab' });
     expect(badPhone.errors).toMatchObject({ phone: { message: 'form.phoneInvalid' } });
 
-    expect(fakePersons.supabase.from).not.toHaveBeenCalled();
+    expect(await local.outbox()).toEqual([]);
   });
 
   it.each([
-    ['network', 'errors.network'],
-    ['server_error', 'errors.generic'],
-  ] as const)('a %s failure maps to %s and keeps the submitted values', async (failure, key) => {
+    ['storage_full', new LocalStoreError('storage_full'), 'errors.storageFull'],
+    ['an unexpected local failure', new Error('io'), 'errors.generic'],
+  ] as const)('%s maps to %s and keeps the submitted values', async (_case, failure, key) => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    const input = { name: 'محمد', phone: '01012345678' };
+    const input = { name: 'محمد', phone: '01012345678' } as PersonInput;
 
-    fakePersons.failNext(failure);
+    jest.spyOn(local.store, 'writeChange').mockRejectedValueOnce(failure);
     const error = await observer.mutate({ input }).catch((caught: unknown) => caught);
 
     expect(personsErrorKey(error)).toBe(key);
     expect(observer.getCurrentResult().variables).toEqual({ input });
-    expect(fakePersons.rows.size).toBe(0);
+    expect(await stored()).toHaveLength(0);
 
     // Retry with the same values succeeds (FR-015).
     await observer.mutate({ input });
-    expect(fakePersons.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
   });
 
   it('a second submit while the save is pending does not create a second person (FR-016)', async () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    const variables = { input: { name: 'محمد', phone: null } };
+    const variables = { input: { name: 'محمد', phone: null } as PersonInput };
     const tap = () =>
       guardedMutate(
         {
@@ -162,6 +180,6 @@ describe('add a person (US1)', () => {
     while (observer.getCurrentResult().isPending) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    expect(fakePersons.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
   });
 });

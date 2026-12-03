@@ -10,6 +10,7 @@ import { useCallback } from 'react';
 
 import { guardedMutate } from '@/features/persons/usePersons';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
+import { syncEngine } from '@/services/sync/syncEngine';
 import type { OccasionInput } from '@/types/occasions';
 
 /** TanStack Query keys for occasions. Every occasions mutation invalidates `all` (persons untouched). */
@@ -33,12 +34,14 @@ export function occasionTransactionCount(_occasionId: string): number {
   return 0;
 }
 
+// 004: reads and writes hit the local store, so TanStack's online detection never pauses them.
 export const occasionsListQueryOptions = queryOptions({
   queryKey: occasionsKeys.list,
-  // Server order (newest date first, undated last) is kept as is.
+  // Repository order (newest date first, undated last) is kept as is.
   queryFn: () => occasionsRepository.listActiveOccasions(),
   // Failures surface at once; retrying is the user's explicit action.
   retry: false,
+  networkMode: 'always',
 });
 
 export const occasionDetailQueryOptions = (id: string) =>
@@ -46,9 +49,11 @@ export const occasionDetailQueryOptions = (id: string) =>
     queryKey: occasionsKeys.detail(id),
     queryFn: () => occasionsRepository.getOccasion(id),
     retry: false,
+    networkMode: 'always',
   });
 
-export type OccasionsErrorKey = 'errors.network' | 'errors.generic' | 'errors.notFound';
+export type OccasionsErrorKey =
+  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed occasions call to its `occasions`-namespace copy (contracts/occasions-service.md). */
 export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
@@ -56,7 +61,14 @@ export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
     error instanceof occasionsRepository.OccasionsRepositoryError ? error.category : null;
   if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
+  if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';
+}
+
+/** Saved locally: refresh every occasions query and let the engine send the change (004). */
+function afterLocalWrite(queryClient: QueryClient) {
+  syncEngine.trigger();
+  return queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
 }
 
 export interface SaveOccasionVariables {
@@ -72,7 +84,8 @@ export function saveOccasionMutationOptions(queryClient: QueryClient) {
       id
         ? occasionsRepository.updateOccasion(id, input)
         : occasionsRepository.createOccasion(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: occasionsKeys.all }),
+    onSuccess: () => afterLocalWrite(queryClient),
+    networkMode: 'always' as const,
   };
 }
 
@@ -81,7 +94,8 @@ export function archiveOccasionMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: occasionsMutationKeys.archive,
     mutationFn: (id: string) => occasionsRepository.archiveOccasion(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: occasionsKeys.all }),
+    onSuccess: () => afterLocalWrite(queryClient),
+    networkMode: 'always' as const,
   };
 }
 

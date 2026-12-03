@@ -10,11 +10,21 @@ import {
 import type { PersonInput } from '@/types/persons';
 
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-/** T046 — Edit a person (spec.md US4, FR-014), against the in-memory persons fake (ADR-020). */
+/**
+ * T046 — Edit a person (spec.md US4, FR-014). Since 004 (T027) against the local account store:
+ * no request is made; only the changed fields are queued.
+ */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -33,76 +43,101 @@ async function resolveForm(name: string, phone: string, relationship = '', notes
   });
 }
 
-beforeEach(() => {
+let local: LocalHarness;
+
+beforeEach(async () => {
   fakePersons.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('edit a person (US4)', () => {
-  it('a valid update changes the row and invalidates the list and the details', async () => {
-    const row = fakePersons.seed({ name: 'محمد', phone: '01012345678' });
+  it('a valid update changes the record and invalidates the list and the details', async () => {
+    const row = await local.seedPerson({ name: 'محمد', phone: '01012345678' });
     const queryClient = newClient();
     await queryClient.fetchQuery(personsListQueryOptions);
     await queryClient.fetchQuery(personDetailQueryOptions(row.id));
 
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    const person = await observer.mutate({ id: row.id, input: { name: 'أحمد', phone: null } });
+    const person = await observer.mutate({
+      id: row.id,
+      input: { name: 'أحمد', phone: null } as PersonInput,
+    });
 
     expect(person).toMatchObject({ id: row.id, name: 'أحمد', phone: null });
-    expect(fakePersons.rows.size).toBe(1);
+    expect(await local.store.list('person')).toHaveLength(1);
     expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(
       queryClient.getQueryState(personDetailQueryOptions(row.id).queryKey)?.isInvalidated,
     ).toBe(true);
     const details = await queryClient.fetchQuery(personDetailQueryOptions(row.id));
     expect(details.name).toBe('أحمد');
+    expect(JSON.parse((await local.outbox())[0]!.payload)).toEqual({ name: 'أحمد', phone: null });
   });
 
   it('clearing the phone stores null', async () => {
-    const row = fakePersons.seed({ name: 'محمد', phone: '01012345678' });
+    const row = await local.seedPerson({ name: 'محمد', phone: '01012345678' });
     const parsed = await resolveForm('محمد', '');
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     await observer.mutate({ id: row.id, input: parsed.values as PersonInput });
-    expect(fakePersons.rows.get(row.id)?.phone).toBeNull();
+    expect((await local.store.get('person', row.id))?.phone).toBeNull();
   });
 
   it('relationship and notes can be set and cleared (T075)', async () => {
-    const row = fakePersons.seed({ name: 'محمد' });
+    const row = await local.seedPerson({ name: 'محمد' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
 
     const set = await resolveForm('محمد', '', 'جار', 'الدور الثالث');
     await observer.mutate({ id: row.id, input: set.values as PersonInput });
-    expect(fakePersons.rows.get(row.id)).toMatchObject({
+    expect(await local.store.get('person', row.id)).toMatchObject({
       relationship: 'جار',
       notes: 'الدور الثالث',
     });
 
     const cleared = await resolveForm('محمد', '', '  ', '');
     await observer.mutate({ id: row.id, input: cleared.values as PersonInput });
-    expect(fakePersons.rows.get(row.id)).toMatchObject({ relationship: null, notes: null });
+    expect(await local.store.get('person', row.id)).toMatchObject({
+      relationship: null,
+      notes: null,
+    });
   });
 
-  it('an empty name is rejected by the schema before any request', async () => {
+  it('an empty name is rejected by the schema before anything is saved', async () => {
     const parsed = await resolveForm('   ', '');
     expect(parsed.errors).toMatchObject({ name: { message: 'form.nameRequired' } });
-    expect(fakePersons.supabase.from).not.toHaveBeenCalled();
+    expect(await local.outbox()).toEqual([]);
   });
 
-  it.each([
-    [
-      'an archived row',
-      () => fakePersons.seed({ name: 'محمد', archived_at: '2026-10-21T00:00:00Z' }),
-    ],
-    ['a row of another user', () => fakePersons.seed({ name: 'غريب', user_id: 'user-b' })],
-  ])('%s → not_found, unchanged', async (_case, seed) => {
-    const row = seed();
+  it('an archived person → not_found, unchanged', async () => {
+    const row = await local.seedPerson({ name: 'محمد', archived_at: '2026-10-21T00:00:00Z' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     const error = await observer
-      .mutate({ id: row.id, input: { name: 'جديد', phone: null } })
+      .mutate({ id: row.id, input: { name: 'جديد', phone: null } as PersonInput })
       .catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.notFound');
-    expect(fakePersons.rows.get(row.id)?.name).toBe(row.name);
+    expect((await local.store.get('person', row.id))?.name).toBe('محمد');
+    expect(await local.outbox()).toEqual([]);
+  });
+
+  it("another account's person (in its own store) → not_found, unchanged", async () => {
+    const other = await openLocalHarness('user-b');
+    const row = await other.seedPerson({ name: 'غريب' });
+    local.activate();
+    const queryClient = newClient();
+    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
+    const error = await observer
+      .mutate({ id: row.id, input: { name: 'جديد', phone: null } as PersonInput })
+      .catch((caught: unknown) => caught);
+    expect(personsErrorKey(error)).toBe('errors.notFound');
+    expect((await other.store.get('person', row.id))?.name).toBe('غريب');
+    expect(await other.outbox()).toEqual([]);
+    other.db.close();
   });
 });

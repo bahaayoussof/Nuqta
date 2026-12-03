@@ -45,7 +45,7 @@ and authorization instead of file-based storage hacks.
 ---
 
 ### ADR-004 — No custom SQLite/Supabase sync engine in MVP
-**Status**: Accepted
+**Status**: Superseded by ADR-022
 
 **Context**: Offline-first sync engines are complex and easy to get wrong (conflict resolution,
 merge semantics).
@@ -60,12 +60,14 @@ separate future spec, not an MVP concern.
 a create successfully but the response never reaches the app, so the app reports a network error
 for a record that exists, and a user retry can create a duplicate. Input for the future
 Offline-First / synchronization spec (idempotent writes via a client-generated id or request key,
-reconciliation on retry). Not addressed in the MVP.
+reconciliation on retry). Not addressed in the MVP. Addressed by ADR-022 (client-generated ids +
+`last_op_id` reconciliation).
 
 ---
 
 ### ADR-005 — TanStack Query owns remote/server state
-**Status**: Accepted
+**Status**: Accepted — amended by ADR-022 (local store is the read source for offline-first
+entities; TanStack Query keeps the lifecycle)
 
 **Decision**: All server/remote data (fetch, cache, mutate, invalidate) goes through TanStack
 Query.
@@ -361,3 +363,233 @@ source of the verifier against the real auth library, with no network and no rea
 Runtime compatibility is checked on a development build by confirming that the required functions
 exist and that the declared method is `s256` — never by logging a verifier, a code or a token.
 If a device shows that S256 cannot be produced, T027 is blocked; the requirement is not weakened.
+
+---
+
+### ADR-022 — Local-first storage and synchronization (spec 004)
+**Status**: Accepted. Supersedes ADR-004; amends ADR-005. Open item RB-1 split by ADR-025: RB-1a
+(deletion started on this device) resolved at planning level; RB-1b (deletion elsewhere) open.
+Session-lock part of "Session lock (D3)" superseded by ADR-026 (sync pause; local use continues).
+
+**Context**: The app was online-only (ADR-004). Users need Persons and Occasions to work without
+a connection after a successful online sign-in and initialization, with changes saved locally at
+once and synchronized automatically. The lost-response gap recorded under ADR-004 (a saved
+record reported as a network error, retried into a duplicate) must be closed. Constitution IX
+allows this only through an approved spec (spec 004-offline-first).
+
+**Decision**:
+- **Local store**: one on-device database per account (ADR-023); the UI reads only the local
+  store through the existing repositories; TanStack Query keeps the query/mutation lifecycle.
+- **Durable outbox**: every add/edit/archive is one local transaction that updates the record and
+  appends an operation. Creates carry all fields; **edits carry only the fields that edit
+  changed**; archives carry none. The local record is always the last server-confirmed copy with
+  all queued operations applied in order (rebuilt in every transaction).
+- **Sync**: **foreground only** (app open, return to foreground, after a save, retry timer while
+  open); no background synchronization. Per-record order (FIFO), one request in flight,
+  temporary failures retried with backoff and no attempt limit; only unclassifiable failures may
+  become blocked after repeated attempts. Nothing is ever discarded without the user's
+  confirmation.
+- **Idempotency**: client-generated record ids, a per-operation `last_op_id` written on the row,
+  and a server-incremented `version` (migration 0008) make every retry produce one effect.
+- **Conflicts (D1, single active device per account)**: a change based on an outdated server
+  version is rejected by a version guard and blocked until the user chooses **Keep mine** or
+  **Use saved version**; both re-read the server version first. **Keep mine** applies only the
+  fields whose net local value differs from the last server-confirmed value — a field changed and
+  changed back is excluded — on top of the re-read version; the local value wins on a same-field
+  collision; the write stays version-guarded and the choice is repeatable; later queued edits
+  keep only their own fields; an archive conflict re-sends the archive. **Use saved version**
+  discards the record's queued changes and shows the re-read server values. A newer server
+  version is never overwritten with stale data. No automatic or field-level merge UI.
+- **User sign-out (D2)**: counts all unsynchronized changes (pending, in progress, blocked); with
+  any, offers Sync now / Cancel / Delete and sign out (second confirmation); after Sync now it
+  proceeds only if every change is confirmed, otherwise asks again with the remaining count.
+  Removal of an account's local data (sign-out, confirmed account deletion) is protected by a
+  durable removal marker and completed on next start if interrupted.
+- **Session lock (D3)**: a session the server rejects — at app open or during sync — pauses
+  synchronization and locks the account's local data behind sign-in as the same account; it never
+  deletes local data or unsynchronized changes and is never treated as a user sign-out. After a
+  restart, Welcome shows a generic notice that saved data exists on the device, without any
+  account identity, account count or record content. A different account only opens its own
+  store.
+- **No app-imposed offline-duration limit** (D5), subject to session security and server
+  authorization.
+
+**Consequences**: Persons and Occasions work offline with exactly-once server effects and no
+silent data loss. Accepted limitations: foreground-only sync (changes wait until the next open);
+one active device per account (conflicts are resolved by the user); OS-level data protection only
+(ADR-024). Open item **RB-1** — the lifecycle of a locked store whose account was deleted on the
+server (including an interruption between confirmed account deletion and the removal marker) is
+deferred and **blocks the final release** until decided and tested. Multi-device merging,
+background sync and new synchronized entities each need their own approved spec.
+
+---
+
+### ADR-023 — `expo-sqlite` for the local store
+**Status**: Accepted
+
+**Decision**: `expo-sqlite` `~57.0.4` (the SDK 57 bundled version) is the local store of
+offline-first entities (ADR-022), one database file per account.
+
+**Consequences**: Compatibility is unverified until the install (spec 004 task T005) and the
+`node:sqlite` test spike (task T004).
+
+---
+
+### ADR-024 — Local data protection at rest
+**Status**: Accepted
+
+**Decision**: OS-level protection (app sandbox + device file-based encryption); the local
+database is excluded from cloud backup and device transfer; release builds are verified
+non-debuggable; no app-level database encryption or new encryption dependency in this release.
+
+**Consequences**: Session storage (AsyncStorage) is unchanged; its limitations are documented
+separately in `specs/security.md`.
+
+---
+
+### ADR-025 — Durable account-deletion record for recoverable deletion outcomes (spec 004)
+**Status**: Accepted (planning level; implementation and live verification pending). Refines
+ADR-016 (deletion mechanics) and ADR-022 (RB-1a). Client-side local-data behavior (store locked
+while uncertain; all local data removed on confirmation) amended by ADR-026; server record and
+protocol unchanged.
+
+**Context**: With local-first data (ADR-022) a deletion started on this device can be
+interrupted: the server may delete the account while the app loses the answer, the app may be
+killed, or the session may expire before the app is online again. Today the client maps a lost
+connection to `network` and any `401` to `invalid_session`, and `delete-account` answers `401`
+both for a bad token and for a user that no longer exists — so the client could neither prove a
+deletion nor safely remove the account's local data. User decision 2026-10-28: deletion needs a
+connection; only a server-confirmed deletion counts; then all local data (including
+unsynchronized changes, not uploaded) is deleted crash-safely; an uncertain outcome is never
+treated as success and keeps the data locked until reconciled.
+
+**Decision**:
+- **Server record** `public.account_deletions (request_id uuid pk, user_id uuid null references
+  auth.users on delete set null, verifier_hash text not null, requested_at, completed_at)`, RLS on
+  with no policies and no client privileges (migration 0009). The FK nulls `user_id` in the same
+  transaction that deletes the user, so "account gone" is recorded atomically; status is derived
+  from it (`null` → completed, else not completed). No personal data is stored.
+- **Protocol** on the existing `delete-account` Edge Function: `delete` (user JWT validated by the
+  auth server; row bound to that caller; `insert … on conflict do nothing`; foreign or completed
+  `request_id` → `409`; idempotent) and `status` (anon key, no session; requires the secret whose
+  SHA-256 is the stored verifier; wrong secret or unknown id → the same `unknown`).
+- **Client**: before the request it records `request_id`, a 32-byte secret and the start time in
+  the account's local store, adds the account to `nuqta.lockedStores`, and stops sync. Only `200`
+  or `completed` mean deleted → removal sequence with the removal marker. Only `not_completed`
+  means not deleted → data unlocked unchanged. **Amended 2026-11-02 (user decision)**: an ordinary
+  same-account sign-in never clears `deletion_pending` or resumes its queue; `not_completed` is withheld
+  (`unknown`) while a `delete` attempt may still be running. Timeout,
+  network error, `401`, invalid credentials, `5xx`, `409`, `unknown` or an outage keep the store
+  locked; the outcome is checked again on app open, foreground and Retry while online.
+- `request_id`, secret and verifier come from `expo-crypto` (already installed).
+
+**Consequences**: Deletions started on this device are always recoverable and never unlock or
+lose data on an uncertain outcome. The `delete-account` request gains a body (no backward
+compatibility: the app is unreleased, DEV data is development-only). One table, one migration,
+one changed function — no new endpoint. **Not solved**: an account deleted elsewhere (another
+device, support) leaves no request on this device; it stays a locked store (RB-1b, open,
+blocks the final release). Record retention (RET-1) is open; purging later cannot cause wrong
+deletions, because a missing record is never treated as proof.
+
+---
+
+### ADR-026 — Local-first usage with sync gating (spec 004)
+**Status**: Accepted (planning level, 2026-10-29; implementation and verification pending).
+Amends ADR-022 (supersedes its session lock) and ADR-025 (client-side local-data behavior).
+Amended 2026-10-29 (see "Amendment" below): OQ-2 resolved at planning level; local-access
+trade-off accepted. Final planning decisions 2026-10-29 (below): Sign out and keep, no sign-out
+deletion without an explicit choice, IR-1 approach (`expo-file-system`, verification pending),
+`{ userId, inactiveSince }` format; RB-1b still release-blocking, RET-1 open.
+
+**Context**: ADR-022/ADR-025 locked an account's local data on a rejected session and on an
+uncertain deletion, and removed all local data after a confirmed deletion. User decision
+2026-10-29: keep the offline experience usable wherever possible and gate only what is unsafe —
+synchronization and anything that could tie local data to another account.
+
+**Decision**:
+- **Local access and sync permission are separate.** The current local account
+  (`nuqta.activeLocalAccount`) is opened without needing a valid session; its data stays fully
+  readable and writable in every sync state.
+- **Sync gate**: sync runs only for the current local account, only while the server accepts that
+  account's own session, and only if the store has no pause reason. Pause reasons:
+  `auth_required` (expired/rejected session — cleared when the same account signs in again),
+  `deletion_pending` (this device's deletion outcome uncertain), `account_deleted` (confirmed;
+  permanent). A `401`, an expired session, a network error or a server error is never proof of
+  deletion and never locks local data.
+- **Confirmed deletion** (ADR-025 `200` or status `completed`): sync for that account stops for
+  good and its queue is never sent to any account; the user is told the account no longer exists
+  and its data is still on this device, and chooses Keep (local-only) or Remove (second
+  confirmation; removal-marker sequence; affects no other account; not presented as proof of the
+  server deletion).
+- **No reassignment**: another account signing in makes the previous store inactive
+  (`nuqta.lockedStores`); it opens again only after its own account signs in. Local data or an old
+  queue is never moved to, shown under or sent with another account — no account-reassignment
+  mechanism exists in this release.
+- Continued local use never implies that the remote account is valid or reachable; the UI says so.
+
+**Consequences**: Offline work never stops because of auth or connectivity. Accepted trade-off:
+after a revoked session or a deletion, whoever holds the unlocked phone can still use the current
+local account's data (device lock is the protection). Adds a third narrowly scoped AsyncStorage
+key, `nuqta.activeLocalAccount` (user id only, never rendered). Supersedes the 2026-10-28
+"Persons and Occasions are never usable without an account" rule for a deleted account's kept
+data (local-only). Open: RB-1b (data of an account deleted elsewhere stays usable with sync paused
+indefinitely; removable only by user sign-out — release-blocking until confirmed) and OQ-2 (kept
+data of a deleted account after another account signs in cannot be reopened or removed).
+
+**Amendment (user decisions, 2026-10-29)**:
+- **Signing in with a different account** never deletes the previous account's local data and
+  never requires a keep/remove decision first; the previous store becomes inactive and the new
+  account never sees, syncs or inherits its data or queue. A separate, explicit action
+  **"Remove saved data from another account"** on the current account's screen lists the inactive
+  stores, identified without revealing identity or content (label = the date the data became
+  inactive), and removes the selected one after a confirmation that warns its unsynchronized
+  changes are lost. Removal runs the crash-safe removal-marker sequence scoped to that store only;
+  it never touches the current local account's store, session or `nuqta.activeLocalAccount`.
+  Resolves OQ-2 at planning level (a deleted account's kept data that became inactive is removed
+  the same way).
+- To label entries, `nuqta.lockedStores` entries become `{ userId, inactiveSince }` (epoch ms);
+  still no record data, payloads or tokens, never rendered except the date. No new key.
+- **Local-access trade-off accepted**: a rejected session or a deleted remote account does not
+  lock the current local account's data; anyone who can open the app on an unlocked device can use
+  it. The device lock screen is the accepted primary protection — not a complete protection (a
+  device without a lock screen, or an unlocked device in someone else's hands, exposes the data).
+  No app-level local authentication prompt or store lock is added. Accepted at planning level, not
+  a verified control.
+- **Invariant (user directive, final review 2026-10-29)**: local data is never locked by being
+  offline, an expired/rejected session, uncertain account status or a confirmed remote deletion;
+  only synchronization pauses. **D2 sign-out aligned**: with unsynchronized changes it also offers
+  "Sign out and keep on this device" (store becomes inactive; removable later via the explicit
+  action above). *(The "with none, sign-out removes the data" rule is superseded by the final
+  planning decisions below.)*
+- **Open implementation requirement IR-1**: `nuqta.lockedStores` and `nuqta.activeLocalAccount`
+  are the only index of store files; if lost, the files stay untouched and reappear when their
+  account signs in, but cannot be listed or removed meanwhile. *(Approach decided below.)*
+
+**Final planning decisions (user, 2026-10-29)** — planning approval only; nothing implemented or
+runtime-verified:
+- **Sign out and keep on this device** approved. It deactivates and isolates the account's store
+  without deleting its data or pending changes; those changes are never synchronized under another
+  account. Local-data deletion is always an explicit, user-confirmed choice — a sign-out alone never
+  deletes local data. With zero unsynchronized changes the sign-out dialog offers Cancel, Sign out
+  and keep on this device, or Remove from this device and sign out (the explicit choice is the
+  confirmation); with unsynchronized changes deletion additionally needs the second confirmation.
+  Local availability (the store opens on this device) stays separate from remote authorization
+  (the server accepts the session).
+- **IR-1 approach**: `expo-file-system` selected as the proposed way to discover Nuqta database
+  files when the AsyncStorage index is missing or corrupt. Safety requirements: discover only names
+  matching `nuqta-<uuid>.db`; never infer ownership from a file name; never automatically open,
+  sync, reassign or delete a discovered file; preserve unknown or ambiguous files until ownership
+  and safe handling are established; recovery never exposes one account's data to another; recovery
+  and any later cleanup are crash-safe and repeatable. Ownership is established only when that
+  account signs in and `openAccountStore` confirms `meta.owner_user_id`. Algorithm: data-model §3.
+  Not a proof of API compatibility or runtime correctness; adding the direct dependency stays a
+  gated task (T068).
+- **Inactive-store management**: the explicit removal action stays inside the authenticated app
+  (account screen), not on Welcome. `nuqta.lockedStores` entry format `{ userId, inactiveSince }`
+  approved, subject to implementation tests for migration, corruption and recovery; not
+  runtime-verified.
+- **Release gate**: RB-1b stays a release blocker until A12 #9 and quickstart F15 pass; RET-1 stays
+  open, not release-blocking.
+- **Invariant restated**: local data stays usable offline, after session expiry or rejection, with
+  uncertain account status, and after a confirmed remote deletion; only synchronization pauses. No
+  local-store lock and no automatic local-data deletion in these cases.

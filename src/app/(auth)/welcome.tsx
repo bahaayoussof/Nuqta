@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { Toast } from '@/design-system/Toast';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useAccountDeletedNotice } from '@/features/auth/useDeleteAccount';
+import { showLockedDataNotice } from '@/services/local/accountStore';
 
 /**
  * Welcome / authentication entry (FR-021, DESIGN.md §37): identity in the upper area, actions
@@ -25,6 +27,12 @@ export default function WelcomeScreen() {
   const { signInWithGoogle, signingIn, signInErrorKey } = useAuth();
   const accountDeleted = useAccountDeletedNotice((state) => state.visible);
   const setAccountDeleted = useAccountDeletedNotice((state) => state.setVisible);
+  const { data: lockedData } = useQuery({
+    queryKey: ['lockedDataNotice'],
+    queryFn: showLockedDataNotice,
+    networkMode: 'always', // local read
+    gcTime: 0, // re-read on every Welcome visit
+  });
 
   // The deletion confirmation is shown once, on the Welcome visit that follows it.
   useEffect(() => () => setAccountDeleted(false), [setAccountDeleted]);
@@ -37,6 +45,11 @@ export default function WelcomeScreen() {
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
         <Toast visible={accountDeleted} message={t('account.delete.succeeded')} />
+        {lockedData ? (
+          <Text style={[styles.notice, { color: colors.textSecondary }]}>
+            {t('welcome.lockedDataNotice')}
+          </Text>
+        ) : null}
         {signInErrorKey && !signingIn ? (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
             {t(signInErrorKey)}
@@ -78,6 +91,12 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.space3,
+  },
+  notice: {
+    fontFamily,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
+    textAlign: 'center',
   },
   error: {
     fontFamily,

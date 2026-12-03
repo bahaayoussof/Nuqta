@@ -1,32 +1,27 @@
 /**
  * In-memory stand-in for `supabase.from('persons')` (ADR-020: Jest mocks, no real project). Rows are
  * scoped like the real RLS policies (contracts/rls-policies.md): another user's rows are invisible,
- * archived rows are not updatable, and `user_id` comes from the signed-in user, never the payload.
+ * archived rows are not updatable, and `user_id` comes from the signed-in user (a payload naming
+ * another owner is rejected like `with check`).
  * Results use postgrest-js shapes: `{ data, error, status }`, `status: 0` when the request never
  * reached the backend, `PGRST116` when `.single()` finds no row.
  */
 
 import type { PersonRow } from '@/services/persons/personsRepository';
 
-type StoredRow = PersonRow & { user_id: string };
-type Failure = 'network' | 'server_error' | null;
+import { duplicateKey, type Failure, failureResult, type Result, rlsViolation } from './fakeFailures';
+
+/** `version` / `last_op_id`: migration 0008 (004) — the server bumps `version` on every update. */
+type StoredRow = PersonRow & { user_id: string; version: number; last_op_id: string | null };
+type Payload = Partial<StoredRow>;
 
 const rows = new Map<string, StoredRow>();
 let currentUser = 'user-a';
-let nextFailure: Failure = null;
+let nextFailure: Failure | null = null;
+let dropNext = false;
 let idCounter = 0;
-
-interface Result {
-  data: unknown;
-  error: { code?: string; message: string } | null;
-  status: number;
-}
-
-function failureResult(failure: Exclude<Failure, null>): Result {
-  return failure === 'network'
-    ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
-    : { data: null, error: { code: '500', message: 'internal error' }, status: 500 };
-}
+/** Column set of each update request, in order (004: updates send only changed fields). */
+const updates: { id?: string; columns: string[] }[] = [];
 
 const strip = ({ user_id: _owner, ...row }: StoredRow): PersonRow => row;
 
@@ -34,7 +29,7 @@ const strip = ({ user_id: _owner, ...row }: StoredRow): PersonRow => row;
 const badText = (value: string | null | undefined, max: number) =>
   value != null && (value === '' || value !== value.trim() || value.length > max);
 
-const violatesTextChecks = (payload: Partial<PersonRow>) =>
+const violatesTextChecks = (payload: Payload) =>
   badText(payload.relationship, 50) || badText(payload.notes, 500);
 
 const checkViolation: Result = {
@@ -49,19 +44,20 @@ class Query implements PromiseLike<Result> {
 
   constructor(
     private readonly op: 'select' | 'insert' | 'update',
-    private readonly payload?: Partial<PersonRow>,
+    private readonly payload?: Payload,
   ) {}
 
   select(_columns?: string) {
     return this;
   }
 
-  eq(column: keyof PersonRow, value: unknown) {
+  eq(column: keyof StoredRow, value: unknown) {
     this.filters.push((row) => row[column] === value);
+    if (this.op === 'update' && column === 'id') updates.at(-1)!.id = value as string;
     return this;
   }
 
-  is(column: keyof PersonRow, value: null) {
+  is(column: keyof StoredRow, value: null) {
     this.filters.push((row) => row[column] === value);
     return this;
   }
@@ -77,10 +73,19 @@ class Query implements PromiseLike<Result> {
       nextFailure = null;
       return failureResult(failure);
     }
+    const result = this.apply();
+    if (dropNext && this.op !== 'select') {
+      dropNext = false;
+      return failureResult('network'); // applied, response lost
+    }
+    return result;
+  }
 
+  private apply(): Result {
     let affected: StoredRow[];
     if (this.op === 'insert') {
       const payload = this.payload ?? {};
+      if (payload.user_id !== undefined && payload.user_id !== currentUser) return rlsViolation;
       // Same checks as the table's constraints; RLS rejects a pre-archived insert.
       if (
         !payload.name ||
@@ -93,8 +98,10 @@ class Query implements PromiseLike<Result> {
         return checkViolation;
       }
       idCounter += 1;
+      const id = payload.id ?? `person-${idCounter}`;
+      if (rows.has(id)) return duplicateKey; // primary key spans all owners
       const row: StoredRow = {
-        id: `person-${idCounter}`,
+        id,
         name: payload.name,
         phone: payload.phone ?? null,
         relationship: payload.relationship ?? null,
@@ -103,6 +110,8 @@ class Query implements PromiseLike<Result> {
         created_at: '2026-10-20T00:00:00Z',
         updated_at: '2026-10-20T00:00:00Z',
         user_id: currentUser,
+        version: 1,
+        last_op_id: payload.last_op_id ?? null,
       };
       rows.set(row.id, row);
       affected = [row];
@@ -116,7 +125,12 @@ class Query implements PromiseLike<Result> {
         affected = matching
           .filter((row) => row.archived_at === null)
           .map((row) => {
-            const updated = { ...row, ...this.payload, updated_at: '2026-10-21T00:00:00Z' };
+            const updated = {
+              ...row,
+              ...this.payload,
+              updated_at: '2026-10-21T00:00:00Z',
+              version: row.version + 1, // bump_version trigger; client value ignored
+            };
             rows.set(row.id, updated);
             return updated;
           });
@@ -143,20 +157,33 @@ class Query implements PromiseLike<Result> {
 
 const from = jest.fn((_table: 'persons') => ({
   select: (_columns?: string) => new Query('select'),
-  insert: (payload: Partial<PersonRow>) => new Query('insert', payload),
-  update: (payload: Partial<PersonRow>) => new Query('update', payload),
+  insert: (payload: Payload) => new Query('insert', payload),
+  update: (payload: Payload) => {
+    updates.push({ columns: Object.keys(payload) });
+    return new Query('update', payload);
+  },
 }));
 
 export const fakePersons = {
   supabase: { from },
   rows,
+  updates,
   /** Signed-in user for the next calls (RLS owner). */
   signInAs(userId: string) {
     currentUser = userId;
   },
-  /** Makes the next request fail like an unreachable (`network`) or failing (`server_error`) backend. */
-  failNext(failure: Exclude<Failure, null>) {
+  /** Makes the next request fail without reaching the table (see `fakeFailures.ts`). */
+  failNext(failure: Failure) {
     nextFailure = failure;
+  },
+  /** The next write is applied, then its response is lost (`status: 0`). */
+  applyThenDrop() {
+    dropNext = true;
+  },
+  /** Another device updates `id` (version +1), bypassing this client. */
+  bumpBehind(id: string, fields: Payload = {}) {
+    const row = rows.get(id)!;
+    rows.set(id, { ...row, ...fields, version: row.version + 1, last_op_id: 'other-device' });
   },
   /** Seeds a row as if it already existed for `userId`. */
   seed(row: Partial<StoredRow> & { name: string; user_id?: string }) {
@@ -170,6 +197,8 @@ export const fakePersons = {
       created_at: '2026-10-20T00:00:00Z',
       updated_at: '2026-10-20T00:00:00Z',
       user_id: currentUser,
+      version: 1,
+      last_op_id: null,
       ...row,
     };
     rows.set(stored.id, stored);
@@ -177,8 +206,10 @@ export const fakePersons = {
   },
   reset() {
     rows.clear();
+    updates.length = 0;
     currentUser = 'user-a';
     nextFailure = null;
+    dropNext = false;
     idCounter = 0;
     from.mockClear();
   },

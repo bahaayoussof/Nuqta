@@ -1,15 +1,22 @@
+import { randomUUID } from 'expo-crypto';
+
+import {
+  type AccountStore,
+  requireCurrentStore,
+  type SyncState,
+} from '@/services/local/accountStore';
+import { LocalStoreError } from '@/services/local/db';
 import type { Occasion, OccasionInput, OccasionType } from '@/types/occasions';
 
-import { supabase } from '../auth/supabaseClient';
-
 /**
- * The only module that talks to Supabase for occasions (contracts/occasions-service.md,
- * Constitution VIII). Ownership comes from RLS and the `user_id` column default — never from a
- * client-supplied id. There is deliberately no delete and no restore function (spec Q1).
+ * Occasions data access (contracts/occasions-service.md, Constitution VIII). Since 004 every call
+ * reads and writes the current account's local store (offline-first); the sync engine sends the
+ * queued changes (`remote.ts` reuses `OCCASION_COLUMNS`). Ownership on the server still comes
+ * from RLS. There is deliberately no delete and no restore function (spec Q1).
  */
 
-/** The closed error-category set of contracts/occasions-service.md §Errors. */
-export type OccasionsErrorCategory = 'network' | 'not_found' | 'server_error';
+/** The closed error-category set of contracts/occasions-service.md §Errors (+ 004 `storage_full`). */
+export type OccasionsErrorCategory = 'network' | 'not_found' | 'server_error' | 'storage_full';
 
 export class OccasionsRepositoryError extends Error {
   readonly category: OccasionsErrorCategory;
@@ -54,6 +61,7 @@ export interface OccasionRow {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+  sync_state?: SyncState;
 }
 
 export function mapOccasionRow(row: OccasionRow): Occasion {
@@ -66,6 +74,7 @@ export function mapOccasionRow(row: OccasionRow): Occasion {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    syncState: row.sync_state,
   };
 }
 
@@ -77,76 +86,69 @@ const toColumns = ({ title, type, date, notes }: OccasionInput) => ({
   notes,
 });
 
-/** Active occasions of the signed-in user, newest date first, undated last (FR-010). */
-export async function listActiveOccasions(): Promise<Occasion[]> {
-  const { data, error, status } = await supabase
-    .from('occasions')
-    .select(OCCASION_COLUMNS)
-    .is('archived_at', null)
-    .order('occasion_date', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false });
-  if (error) {
-    throw toRepositoryError({ error, status });
+/** Runs `fn` on the current store; local failures map to this repository's categories. */
+async function local<T>(fn: (store: AccountStore) => Promise<T>): Promise<T> {
+  try {
+    return await fn(requireCurrentStore());
+  } catch (e) {
+    if (e instanceof OccasionsRepositoryError) throw e;
+    const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    throw new OccasionsRepositoryError(full ? 'storage_full' : 'server_error', e);
   }
-  return (data as OccasionRow[]).map(mapOccasionRow);
+}
+
+const toOccasion = (row: unknown) => mapOccasionRow(row as OccasionRow);
+
+/** An active occasion of this account, else `not_found` (archived, missing). */
+async function activeRecord(store: AccountStore, id: string) {
+  const rec = await store.get('occasion', id);
+  if (!rec || rec.archived_at !== null) throw new OccasionsRepositoryError('not_found');
+  return rec;
+}
+
+/** Newest date first, undated last, then newest created first — the former server order (FR-010). */
+function byDateDesc(a: Occasion, b: Occasion): number {
+  if (a.date !== b.date) {
+    if (a.date === null) return 1;
+    if (b.date === null) return -1;
+    return a.date < b.date ? 1 : -1;
+  }
+  return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
+}
+
+/** Active occasions of the current account, newest date first, undated last (FR-010). */
+export function listActiveOccasions(): Promise<Occasion[]> {
+  return local(async (store) => (await store.list('occasion')).map(toOccasion).sort(byDateDesc));
 }
 
 /** One own occasion by id, active or archived (FR-022: records keep resolving their occasion). */
-export async function getOccasion(id: string): Promise<Occasion> {
-  const { data, error, status } = await supabase
-    .from('occasions')
-    .select(OCCASION_COLUMNS)
-    .eq('id', id)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapOccasionRow(data as OccasionRow);
+export function getOccasion(id: string): Promise<Occasion> {
+  return local(async (store) => {
+    const rec = await store.get('occasion', id);
+    if (!rec) throw new OccasionsRepositoryError('not_found');
+    return toOccasion(rec);
+  });
 }
 
-/** Inserts an occasion owned by the caller (`user_id` is the column default `auth.uid()`). */
-export async function createOccasion(input: OccasionInput): Promise<Occasion> {
-  const { data, error, status } = await supabase
-    .from('occasions')
-    .insert(toColumns(input))
-    .select(OCCASION_COLUMNS)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapOccasionRow(data as OccasionRow);
+/** Creates an occasion locally with a client id (004: idempotent create on sync). */
+export function createOccasion(input: OccasionInput): Promise<Occasion> {
+  return local(async (store) =>
+    toOccasion(await store.writeChange('occasion', 'create', randomUUID(), toColumns(input))),
+  );
 }
 
-/** Edits an active own occasion. Archived, missing, or another user's row → `not_found`. */
-export async function updateOccasion(id: string, input: OccasionInput): Promise<Occasion> {
-  const { data, error, status } = await supabase
-    .from('occasions')
-    .update(toColumns(input))
-    .eq('id', id)
-    .is('archived_at', null)
-    .select(OCCASION_COLUMNS)
-    .single();
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  return mapOccasionRow(data as OccasionRow);
+/** Edits an active own occasion. Archived or missing → `not_found`. */
+export function updateOccasion(id: string, input: OccasionInput): Promise<Occasion> {
+  return local(async (store) => {
+    await activeRecord(store, id);
+    return toOccasion(await store.writeChange('occasion', 'update', id, toColumns(input)));
+  });
 }
 
-/**
- * One-way archive (spec Q1). Client time is fine: only null vs non-null matters.
- * Already archived, missing, or another user's row → `not_found`.
- */
-export async function archiveOccasion(id: string): Promise<void> {
-  const { data, error, status } = await supabase
-    .from('occasions')
-    .update({ archived_at: new Date().toISOString() })
-    .eq('id', id)
-    .is('archived_at', null)
-    .select('id');
-  if (error) {
-    throw toRepositoryError({ error, status });
-  }
-  if ((data as unknown[]).length === 0) {
-    throw new OccasionsRepositoryError('not_found');
-  }
+/** One-way archive (spec Q1). Already archived or missing → `not_found`. */
+export function archiveOccasion(id: string): Promise<void> {
+  return local(async (store) => {
+    await activeRecord(store, id);
+    await store.writeChange('occasion', 'archive', id, {});
+  });
 }

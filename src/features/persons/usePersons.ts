@@ -6,11 +6,12 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { deriveBalance, type BalanceInput, type BalanceStatus } from '@/lib/balance';
 import * as personsRepository from '@/services/persons/personsRepository';
+import { syncEngine } from '@/services/sync/syncEngine';
 import type { Person, PersonInput } from '@/types/persons';
 
 /** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
@@ -41,17 +42,31 @@ export interface PersonListItem extends Person {
 }
 
 /** Alphabetical for the active language (DESIGN.md §27 `مرتبة أبجدياً`), each with its derived balance. */
+// One collator per language: `localeCompare(…, language)` builds one per comparison, which took
+// ~2 s for 420 names on a phone (SC-002).
+let collator: { language: string; compare: (a: string, b: string) => number } | null = null;
+
+function compareNames(language: string) {
+  if (collator?.language !== language) {
+    collator = { language, compare: new Intl.Collator(language).compare };
+  }
+  return collator.compare;
+}
+
 export function toPersonListItems(persons: Person[], language: string): PersonListItem[] {
+  const compare = compareNames(language);
   return [...persons]
-    .sort((a, b) => a.name.localeCompare(b.name, language))
+    .sort((a, b) => compare(a.name, b.name))
     .map((person) => ({ ...person, ...deriveBalance(personTransactions(person.id)) }));
 }
 
+// 004: reads and writes hit the local store, so TanStack's online detection never pauses them.
 export const personDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: personsKeys.detail(id),
     queryFn: () => personsRepository.getPerson(id),
     retry: false,
+    networkMode: 'always',
   });
 
 export const personsListQueryOptions = queryOptions({
@@ -59,9 +74,11 @@ export const personsListQueryOptions = queryOptions({
   queryFn: () => personsRepository.listActivePersons(),
   // Failures surface at once; retrying is the user's explicit action (same as the session check).
   retry: false,
+  networkMode: 'always',
 });
 
-export type PersonsErrorKey = 'errors.network' | 'errors.generic' | 'errors.notFound';
+export type PersonsErrorKey =
+  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed persons call to its `persons`-namespace copy (contracts/persons-service.md). */
 export function personsErrorKey(error: unknown): PersonsErrorKey {
@@ -69,7 +86,14 @@ export function personsErrorKey(error: unknown): PersonsErrorKey {
     error instanceof personsRepository.PersonsRepositoryError ? error.category : null;
   if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
+  if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';
+}
+
+/** Saved locally: refresh every persons query and let the engine send the change (004). */
+function afterLocalWrite(queryClient: QueryClient) {
+  syncEngine.trigger();
+  return queryClient.invalidateQueries({ queryKey: personsKeys.all });
 }
 
 export interface SavePersonVariables {
@@ -83,7 +107,8 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
     mutationKey: personsMutationKeys.save,
     mutationFn: ({ id, input }: SavePersonVariables) =>
       id ? personsRepository.updatePerson(id, input) : personsRepository.createPerson(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: personsKeys.all }),
+    onSuccess: () => afterLocalWrite(queryClient),
+    networkMode: 'always' as const,
   };
 }
 
@@ -92,7 +117,8 @@ export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
     mutationFn: (id: string) => personsRepository.archivePerson(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: personsKeys.all }),
+    onSuccess: () => afterLocalWrite(queryClient),
+    networkMode: 'always' as const,
   };
 }
 
@@ -110,10 +136,14 @@ export function guardedMutate<T>(
 export function usePersons() {
   const { i18n } = useTranslation();
   const query = useQuery(personsListQueryOptions);
-  const { refetch } = query;
+  const { refetch, data } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const persons = useMemo(
+    () => (data ? toPersonListItems(data, i18n.language) : []),
+    [data, i18n.language],
+  );
   return {
-    persons: query.data ? toPersonListItems(query.data, i18n.language) : [],
+    persons,
     loading: query.isPending && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,

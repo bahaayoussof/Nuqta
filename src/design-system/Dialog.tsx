@@ -22,12 +22,24 @@ export interface DialogProps {
   title: string;
   description?: string;
   cancelLabel: string;
-  confirmLabel: string;
+  /** Omitted → information dialog with the cancel (close) action only (004 sync notices). */
+  confirmLabel?: string;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm?: () => void;
+  /** Default destructive; `primary` for a non-destructive next step (004 "Sign in"). */
+  confirmVariant?: 'destructive-outline' | 'primary';
   confirmLoading?: boolean;
   /** Localized failure shown above the actions; the dialog stays open (e.g. a failed delete). */
   errorText?: string | null;
+  /** Stacked above cancel/confirm, for more than two choices (004 sign-out, D2). */
+  extraActions?: {
+    label: string;
+    onPress: () => void;
+    variant?: 'primary' | 'secondary' | 'destructive-outline';
+    loading?: boolean;
+    /** Short context under the button, so the label itself can stay short (one line). */
+    hint?: string;
+  }[];
 }
 
 export function Dialog({
@@ -38,8 +50,10 @@ export function Dialog({
   confirmLabel,
   onCancel,
   onConfirm,
+  confirmVariant = 'destructive-outline',
   confirmLoading = false,
   errorText,
+  extraActions,
 }: DialogProps) {
   const colors = useColors();
   const shadow = elevation.elevation2[useElevationScheme()];
@@ -71,18 +85,33 @@ export function Dialog({
               {errorText}
             </Text>
           ) : null}
+          {extraActions?.map((action) => (
+            <View key={action.label} style={styles.actionGroup}>
+              <Button
+                label={action.label}
+                variant={action.variant ?? 'secondary'}
+                onPress={action.onPress}
+                loading={action.loading}
+              />
+              {action.hint ? (
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>{action.hint}</Text>
+              ) : null}
+            </View>
+          ))}
           <View style={styles.actions}>
             <View style={styles.actionSlot}>
               <Button label={cancelLabel} variant="neutral" onPress={onCancel} />
             </View>
-            <View style={styles.actionSlot}>
-              <Button
-                label={confirmLabel}
-                variant="destructive-outline"
-                onPress={onConfirm}
-                loading={confirmLoading}
-              />
-            </View>
+            {confirmLabel ? (
+              <View style={styles.actionSlot}>
+                <Button
+                  label={confirmLabel}
+                  variant={confirmVariant}
+                  onPress={onConfirm}
+                  loading={confirmLoading}
+                />
+              </View>
+            ) : null}
           </View>
         </View>
       </View>
@@ -122,6 +151,15 @@ const styles = StyleSheet.create({
   },
   actionSlot: {
     flex: 1,
+  },
+  actionGroup: {
+    gap: spacing.space1,
+  },
+  hint: {
+    fontFamily,
+    fontSize: typography.secondary.fontSize,
+    lineHeight: typography.secondary.lineHeight,
+    textAlign: 'center',
   },
 });
 

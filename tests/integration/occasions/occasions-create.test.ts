@@ -7,17 +7,25 @@ import {
   saveOccasionMutationOptions,
 } from '@/features/occasions/useOccasions';
 import { guardedMutate } from '@/features/persons/usePersons';
+import { LocalStoreError } from '@/services/local/db';
 import type { OccasionInput } from '@/types/occasions';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
- * T025 — Add an occasion (spec.md US1), against the in-memory occasions fake (ADR-020): no real
- * project, no rendered screen.
+ * T025 — Add an occasion (spec.md US1). Since 004 (T027) against the local account store: no
+ * request is made; the change is queued for sync.
  */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -40,8 +48,17 @@ async function resolveForm(values: Partial<OccasionFormValues>) {
 
 const minimal: OccasionInput = { title: 'فرح إسلام', type: 'wedding', date: null, notes: null };
 
-beforeEach(() => {
+let local: LocalHarness;
+const stored = () => local.store.list('occasion');
+
+beforeEach(async () => {
   fakeOccasions.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('add an occasion (US1)', () => {
@@ -55,7 +72,8 @@ describe('add an occasion (US1)', () => {
     const occasion = await observer.mutate({ input: parsed.values as OccasionInput });
 
     expect(occasion).toMatchObject({ ...minimal, archivedAt: null });
-    expect(fakeOccasions.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
+    expect((await local.outbox()).map((op) => op.kind)).toEqual(['create']);
     const list = await queryClient.fetchQuery(occasionsListQueryOptions);
     expect(list.map((item) => item.title)).toEqual(['فرح إسلام']);
   });
@@ -71,13 +89,13 @@ describe('add an occasion (US1)', () => {
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     const occasion = await observer.mutate({ input: parsed.values as OccasionInput });
     expect(occasion).toMatchObject({ date: '2025-07-12', notes: 'قاعة النيل\nالساعة 8' });
-    expect([...fakeOccasions.rows.values()][0]?.occasion_date).toBe('2025-07-12');
+    expect((await stored())[0]?.occasion_date).toBe('2025-07-12');
   });
 
-  it('the type must be chosen: an unselected type is rejected before any request', async () => {
+  it('the type must be chosen: an unselected type is rejected before anything is saved', async () => {
     const parsed = await resolveForm({ title: 'فرح' });
     expect(parsed.errors).toMatchObject({ type: { message: 'form.typeRequired' } });
-    expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
+    expect(await local.outbox()).toEqual([]);
   });
 
   it('the same title twice creates two separate occasions (FR-003)', async () => {
@@ -85,21 +103,21 @@ describe('add an occasion (US1)', () => {
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     await observer.mutate({ input: minimal });
     await observer.mutate({ input: minimal });
-    expect(fakeOccasions.rows.size).toBe(2);
+    expect(await stored()).toHaveLength(2);
   });
 
-  it('a network failure maps to errors.network, stores nothing and keeps the values', async () => {
+  it('a full device maps to errors.storageFull, stores nothing and keeps the values', async () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
-    fakeOccasions.failNext('network');
+    jest.spyOn(local.store, 'writeChange').mockRejectedValueOnce(new LocalStoreError('storage_full'));
     const error = await observer.mutate({ input: minimal }).catch((caught: unknown) => caught);
 
-    expect(occasionsErrorKey(error)).toBe('errors.network');
+    expect(occasionsErrorKey(error)).toBe('errors.storageFull');
     expect(observer.getCurrentResult().variables).toEqual({ input: minimal });
-    expect(fakeOccasions.rows.size).toBe(0);
+    expect(await stored()).toHaveLength(0);
 
     await observer.mutate({ input: minimal });
-    expect(fakeOccasions.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
   });
 
   it('a second submit while the save is pending does not create a second occasion', async () => {
@@ -121,7 +139,7 @@ describe('add an occasion (US1)', () => {
     while (observer.getCurrentResult().isPending) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    expect(fakeOccasions.rows.size).toBe(1);
+    expect(await stored()).toHaveLength(1);
   });
 
   it("success invalidates ['occasions'] and never ['persons']", async () => {

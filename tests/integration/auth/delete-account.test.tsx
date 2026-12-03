@@ -22,6 +22,16 @@ jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakeAuthBackend').fake.supabase,
 }));
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
+jest.mock('expo-crypto', () => {
+  const crypto = jest.requireActual('node:crypto');
+  return {
+    randomUUID: () => crypto.randomUUID(),
+    getRandomBytes: (n: number) => crypto.randomBytes(n),
+    digestStringAsync: async (_: string, s: string) =>
+      crypto.createHash('sha256').update(s).digest('hex'),
+    CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  };
+});
 
 const user = googleUser();
 
@@ -59,7 +69,10 @@ describe('account deletion (T072)', () => {
     await new MutationObserver(client, deleteAccountMutationOptions(client)).mutate();
 
     // The trusted function is called with the user's own session — no credential parameter.
-    expect(fake.functions.invoke).toHaveBeenCalledWith('delete-account', { method: 'POST' });
+    expect(fake.functions.invoke).toHaveBeenCalledWith('delete-account', {
+      method: 'POST',
+      body: { op: 'delete', request_id: expect.any(String), verifier: expect.any(String) },
+    });
     expect(fake.rows.size).toBe(0);
     expect(fake.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(guardDestination(client)).toBe('auth');

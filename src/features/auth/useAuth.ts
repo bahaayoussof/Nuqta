@@ -7,8 +7,12 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { create } from 'zustand';
 
+import { accountStoreKey, noteExplicitSignIn } from '@/features/sync/useAccountStore';
 import * as authRepository from '@/services/auth/authRepository';
+import { deactivateStore } from '@/services/local/accountStore';
+import { syncEngine } from '@/services/sync/syncEngine';
 
 /**
  * The session check is remote state, so TanStack Query owns it (Constitution Principle VIII):
@@ -40,6 +44,8 @@ export function selectAuthState({ data, error }: AuthSessionQueryState) {
   const unresolved = data === undefined;
   return {
     session: data?.session ?? null,
+    /** The signed-in (or, offline/sync-paused, the current local) account — what the guards use. */
+    userId: data?.profile.id ?? null,
     profile: data?.profile ?? null,
     loading: unresolved && !error,
     error: unresolved ? error : null,
@@ -67,6 +73,47 @@ export function googleSignInErrorKey(error: unknown): GoogleSignInErrorKey {
 }
 
 /**
+ * T037: set when the user asks to sign in again from local mode (sync paused `auth_required`), so
+ * the `(auth)` guard lets them reach the sign-in screens instead of returning them to `(app)`.
+ */
+export const useReauthentication = create<{
+  requested: boolean;
+  setRequested: (requested: boolean) => void;
+}>((set) => ({ requested: false, setRequested: (requested) => set({ requested }) }));
+
+/**
+ * Opens the sign-in screens from local mode; no run outlives the identity change that may follow.
+ * A pause found mid-run leaves the rejected session in the cache, which would send the `(auth)`
+ * guard straight back to `(app)`, so it is dropped here (the account and its store stay).
+ */
+export function requestReauthentication(queryClient: QueryClient) {
+  syncEngine.stop();
+  queryClient.setQueryData(
+    authSessionQueryOptions.queryKey,
+    (data) => data && { ...data, session: null },
+  );
+  useReauthentication.getState().setRequested(true);
+}
+
+/**
+ * Every explicit, successful sign-in (T037). Another account than the one in the cache: the engine
+ * stops and every cached query is forgotten first, so nothing of the previous account is shown
+ * under the new one (its store turns inactive in `loadAccountStore`). The same account: its store
+ * reloads, which resumes an `auth_required` pause — never a deletion pause.
+ */
+export function acceptSignIn(queryClient: QueryClient, result: authRepository.SessionResult) {
+  const previous = queryClient.getQueryData(authSessionQueryOptions.queryKey)?.profile.id;
+  if (previous && previous !== result.profile.id) {
+    syncEngine.stop();
+    forgetSignedInUser(queryClient);
+  }
+  noteExplicitSignIn(result.profile.id);
+  useReauthentication.getState().setRequested(false);
+  queryClient.setQueryData(authSessionQueryOptions.queryKey, result);
+  void queryClient.invalidateQueries({ queryKey: accountStoreKey(result.profile.id) });
+}
+
+/**
  * Google sign-in use case. On success the result becomes the shared session entry, so the route
  * guards move the user into `(app)` without a second backend check. `onSuccess` lives here, not
  * on the caller, so it still runs if the screen that started the sign-in is gone by then.
@@ -75,9 +122,7 @@ export function googleSignInMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: ['auth', 'googleSignIn'] as const,
     mutationFn: () => authRepository.signInWithGoogle(),
-    onSuccess: (result: authRepository.SessionResult) => {
-      queryClient.setQueryData(authSessionQueryOptions.queryKey, result);
-    },
+    onSuccess: (result: authRepository.SessionResult) => acceptSignIn(queryClient, result),
   };
 }
 
@@ -88,6 +133,13 @@ export function googleSignInMutationOptions(queryClient: QueryClient) {
  * still counts as signed out: the local sign-out has already removed the stored session.
  */
 export async function signOutAndClearCache(queryClient: QueryClient) {
+  // 004 (ADR-026 "Sign out and keep"): the account's local store becomes inactive — nothing is
+  // removed — so the next app open does not reopen it without a sign-in. The keep/remove dialog
+  // comes with T046.
+  // The engine stops before any identity change, so no run sends or applies anything after it.
+  syncEngine.stop();
+  const userId = queryClient.getQueryData(authSessionQueryOptions.queryKey)?.profile.id;
+  if (userId) await deactivateStore(userId);
   await authRepository.signOut();
   forgetSignedInUser(queryClient);
 }
@@ -155,9 +207,7 @@ export function useAuth() {
 export function passwordSignInMutationOptions(queryClient: QueryClient) {
   return {
     mutationFn: authRepository.signInWithPassword,
-    onSuccess: (result: authRepository.SessionResult) => {
-      queryClient.setQueryData(authSessionQueryOptions.queryKey, result);
-    },
+    onSuccess: (result: authRepository.SessionResult) => acceptSignIn(queryClient, result),
   };
 }
 
@@ -262,10 +312,7 @@ export function emailLinkMutationOptions(queryClient: QueryClient) {
       if (type === 'recovery') {
         return type;
       }
-      queryClient.setQueryData(
-        authSessionQueryOptions.queryKey,
-        await authRepository.completeSignUpConfirmation(),
-      );
+      acceptSignIn(queryClient, await authRepository.completeSignUpConfirmation());
       return type;
     },
   };

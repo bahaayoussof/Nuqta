@@ -62,13 +62,19 @@ implementation details MUST NOT be over-tested (no brittle snapshot/pixel-level 
 
 ### VIII. Clear Responsibility Boundaries
 Business logic MUST NOT live in UI components. Screens MUST NOT contain database logic. Preferred
-flow: UI → feature hooks/use cases → repository/API layer → Supabase. TanStack Query owns remote
-state; Zustand is only for transient UI/client state.
+flow: UI → feature hooks/use cases → repository/API layer → Supabase. For offline-first entities
+the repository reads and writes the per-account local store, and only the synchronization and
+authentication layers talk to Supabase. TanStack Query owns the query and mutation lifecycle
+(loading, caching, invalidation); Zustand is only for transient UI/client state.
 
 ### IX. Scope Discipline
 MVP scope MUST stay focused. The following are out of scope unless explicitly approved in a later
-spec: custom backend, offline sync engine, Google Drive as primary storage, AI features, push
-notifications, attachments, shared accounts, advanced analytics.
+spec: custom backend, Google Drive as primary storage, AI features, push notifications,
+attachments, shared accounts, advanced analytics. Offline-first local storage and synchronization
+are approved by spec 004-offline-first in exactly that scope: a per-account on-device store, a
+durable outbox, and synchronization over the existing Supabase API under RLS, for one active
+device per account. Multi-device merging, background synchronization, and extending
+synchronization to new entities each require approval in their own spec.
 
 ### X. Agent Safety and Change Discipline
 Agents MUST read the constitution and relevant specs before substantial work. Changes MUST stay
@@ -93,9 +99,11 @@ operation requested, never implied by task/workflow completion.
 
 ## Architecture Layering
 
-Layering MUST follow: UI (screens/components) → feature hooks/use cases → repository/API layer →
-Supabase. TanStack Query is the single owner of remote/server state (fetching, caching,
-mutations). Zustand is reserved for transient, client-only UI state (e.g. modal open state, form
+Layering MUST follow: UI (screens/components) → feature hooks/use cases → repository layer →
+local store (offline-first entities) or Supabase (other calls); a synchronization layer moves
+local changes to Supabase. TanStack Query is the single owner of the query/mutation lifecycle
+(fetching, caching, invalidation, mutations), whether the source is the local store or Supabase.
+Zustand is reserved for transient, client-only UI state (e.g. modal open state, form
 step) — it MUST NOT hold server data or duplicate what TanStack Query already owns. RLS policies
 are the enforced authorization boundary; application code MUST NOT assume it is the only guard
 against cross-user data access.
@@ -153,4 +161,10 @@ redefinitions, MINOR for new principles or materially expanded guidance, PATCH f
 and wording fixes). All specs, plans, and implementations MUST verify compliance with this
 constitution; unjustified complexity or scope expansion MUST be flagged during review.
 
-**Version**: 1.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-09-16
+Amendment history:
+
+- 1.2.0 (2026-10-28) — IX scoped approval of offline-first local storage and synchronization;
+  VIII and Architecture Layering reworded for the per-account local store and sync layer; source
+  spec 004-offline-first (governance-drafts.md §1–§4, ADR-022).
+
+**Version**: 1.2.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-10-28

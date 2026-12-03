@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
+import { SyncStateBadge } from '@/design-system/Badge';
 import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
@@ -113,6 +114,7 @@ export default function PersonDetailsScreen() {
         variant="detail"
         title={person?.name ?? ''}
         subtitle={subtitle || undefined}
+        marker={<SyncStateBadge state={person?.syncState} />}
         onBack={back}
         backAccessibilityLabel={t('details.back')}
         trailing={

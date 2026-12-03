@@ -1,19 +1,24 @@
 import { Redirect, Stack } from 'expo-router';
 
-import { useAuth } from '@/features/auth/useAuth';
+import { useAuth, useReauthentication } from '@/features/auth/useAuth';
 import { resolveRouteGuardDestination } from '@/features/auth/routeGuard';
 import { SessionCheckView } from '@/features/auth/SessionCheckView';
 
-/** Signed-out route group. Valid session → redirect into `(app)` (research.md §Auth route guards). */
+/**
+ * Signed-out route group. Valid session → redirect into `(app)` (research.md §Auth route guards).
+ * The current local account without a session also goes to `(app)` (FR-004), unless the user
+ * asked to sign in again (T037).
+ */
 export default function AuthLayout() {
-  const { session, loading, error, refresh } = useAuth();
-  const destination = resolveRouteGuardDestination(loading, Boolean(session), Boolean(error));
+  const { session, userId, loading, error, refresh } = useAuth();
+  const reauthenticating = useReauthentication((s) => s.requested) && session === null;
+  const destination = resolveRouteGuardDestination(loading, Boolean(userId), Boolean(error));
 
   if (destination === 'loading' || destination === 'error') {
     return <SessionCheckView failed={destination === 'error'} onRetry={() => void refresh()} />;
   }
 
-  if (destination === 'app') {
+  if (destination === 'app' && !reauthenticating) {
     return <Redirect href="/(app)/(tabs)" />;
   }
 

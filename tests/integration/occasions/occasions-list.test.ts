@@ -8,14 +8,21 @@ import {
 } from '@/features/occasions/useOccasions';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
- * T029 — Browse and search occasions (spec.md US2), against the in-memory occasions fake
- * (ADR-020): no real project, no rendered screen.
+ * T029 — Browse and search occasions (spec.md US2). Since 004 (T027) against the local account
+ * store: no request is made; the repository keeps the former server order.
  */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -26,23 +33,34 @@ function newClient() {
 
 const load = () => newClient().fetchQuery(occasionsListQueryOptions);
 
-beforeEach(() => {
+let local: LocalHarness;
+
+beforeEach(async () => {
   fakeOccasions.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('browse occasions (US2)', () => {
-  it('excludes archived rows and other users’ rows', async () => {
-    fakeOccasions.seed({ title: 'فرح إسلام' });
-    fakeOccasions.seed({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
-    fakeOccasions.seed({ title: 'غريب', user_id: 'user-b' });
+  it('excludes archived records and other accounts’ records', async () => {
+    const other = await openLocalHarness('user-b');
+    await other.seedOccasion({ title: 'غريب' });
+    local.activate();
+    await local.seedOccasion({ title: 'فرح إسلام' });
+    await local.seedOccasion({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
     expect((await load()).map((item) => item.title)).toEqual(['فرح إسلام']);
+    other.db.close();
   });
 
   it('orders newest date first, then undated (newest created first)', async () => {
-    fakeOccasions.seed({ title: 'بدون تاريخ قديم' });
-    fakeOccasions.seed({ title: 'يونيو', occasion_date: '2025-06-15' });
-    fakeOccasions.seed({ title: 'بدون تاريخ جديد' });
-    fakeOccasions.seed({ title: 'يوليو', occasion_date: '2025-07-12' });
+    await local.seedOccasion({ title: 'بدون تاريخ قديم' });
+    await local.seedOccasion({ title: 'يونيو', occasion_date: '2025-06-15' });
+    await local.seedOccasion({ title: 'بدون تاريخ جديد' });
+    await local.seedOccasion({ title: 'يوليو', occasion_date: '2025-07-12' });
     expect((await load()).map((item) => item.title)).toEqual([
       'يوليو',
       'يونيو',
@@ -51,10 +69,10 @@ describe('browse occasions (US2)', () => {
     ]);
   });
 
-  it('search narrows by title, keeping the server order', async () => {
-    fakeOccasions.seed({ title: 'فرح إسلام', occasion_date: '2025-06-15' });
-    fakeOccasions.seed({ title: 'سبوع ندى' });
-    fakeOccasions.seed({ title: 'عيد ميلاد إسلام', occasion_date: '2025-07-12' });
+  it('search narrows by title, keeping the list order', async () => {
+    await local.seedOccasion({ title: 'فرح إسلام', occasion_date: '2025-06-15' });
+    await local.seedOccasion({ title: 'سبوع ندى' });
+    await local.seedOccasion({ title: 'عيد ميلاد إسلام', occasion_date: '2025-07-12' });
     const list = await load();
     expect(filterOccasions(list, 'اسلام').map((item) => item.title)).toEqual([
       'عيد ميلاد إسلام',
@@ -67,21 +85,21 @@ describe('browse occasions (US2)', () => {
     expect(await load()).toEqual([]);
   });
 
-  it('every row has a linked-transaction count of 0 (real data, no transactions yet)', async () => {
-    fakeOccasions.seed({ title: 'أ' });
-    fakeOccasions.seed({ title: 'ب' });
+  it('every record has a linked-transaction count of 0 (real data, no transactions yet)', async () => {
+    await local.seedOccasion({ title: 'أ' });
+    await local.seedOccasion({ title: 'ب' });
     for (const occasion of await load()) expect(occasionTransactionCount(occasion.id)).toBe(0);
   });
 
-  it('a failed load exposes errors.network and retry refetches successfully', async () => {
-    fakeOccasions.seed({ title: 'فرح إسلام' });
-    fakeOccasions.failNext('network');
+  it('a failed load exposes errors.generic and retry refetches successfully', async () => {
+    await local.seedOccasion({ title: 'فرح إسلام' });
+    jest.spyOn(local.store, 'list').mockRejectedValueOnce(new Error('io'));
 
     // Not subscribed: no automatic fetch, so the first refetch is the one that fails.
     const observer = new QueryObserver(newClient(), occasionsListQueryOptions);
     const failed = await observer.refetch();
     expect(failed.isError).toBe(true);
-    expect(occasionsErrorKey(failed.error)).toBe('errors.network');
+    expect(occasionsErrorKey(failed.error)).toBe('errors.generic');
 
     // `useOccasions().retry` is this refetch.
     const retried = await observer.refetch();
@@ -92,7 +110,7 @@ describe('browse occasions (US2)', () => {
   // SC-002 smoke guard, not a benchmark.
   it('searching 200 loaded occasions is correct and fast', async () => {
     for (let i = 0; i < 200; i += 1) {
-      fakeOccasions.seed({ title: i % 10 === 0 ? `فرح إسلام ${i}` : `مناسبة ${i}` });
+      await local.seedOccasion({ title: i % 10 === 0 ? `فرح إسلام ${i}` : `مناسبة ${i}` });
     }
     const list = await load();
     expect(list).toHaveLength(200);

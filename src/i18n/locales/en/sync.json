@@ -1,0 +1,108 @@
+{
+  "status": {
+    "offlinePending": "Changes saved on this device: {{n}}. They sync while the app is open and online.",
+    "waiting": "Changes waiting to sync: {{n}}. We'll try again shortly.",
+    "syncing": "Syncing your changes…",
+    "attention": "Changes that need your attention: {{n}}",
+    "signInRequired": "Sign in again to sync. Your changes stay on this device.",
+    "signInRequiredHelp": "If this account can no longer sign in, you can keep using this data here, or remove it when you sign out.",
+    "foregroundOnlyInfo": "Changes are kept on this device and sync only while the app is open. Open the app when you are online to send them.",
+    "close": "Close",
+    "signIn": "Sign in"
+  },
+  "marker": {
+    "pending": "Not synced yet",
+    "blocked": "Needs attention"
+  },
+  "reason": {
+    "validation": "This change was not accepted. Edit it or discard it.",
+    "conflict": "This record was changed on another device.",
+    "conflictArchive": "This record was changed on another device before your delete.",
+    "archivedRemotely": "This record was deleted on another device.",
+    "generic": "This change could not be synced."
+  },
+  "conflict": {
+    "keepMineHint": "Only the fields you changed are applied on top of the saved version."
+  },
+  "help": {
+    "singleDevice": "The app supports one active device per account. If you also edit on another device, a change based on older data is never applied silently: you choose which version to keep."
+  },
+  "discard": {
+    "title": "Discard this change?",
+    "body": "Your unsynced change to this record will be removed from this device.",
+    "confirm": "Discard"
+  },
+  "signOut": {
+    "title": "Sign out",
+    "chooseBody": "Keep your data on this device, or remove it? Everything is already synced.",
+    "pendingTitle": "Changes not synced yet",
+    "pendingBody": "Changes only on this device: {{n}}. Changes are kept on this device and sync only while the app is open. Open the app when you are online to send them.",
+    "blockedNote": "Need your attention and cannot sync until you resolve them: {{b}}.",
+    "confirmDelete": "Remove the unsynced changes from this device for good and sign out? Changes: {{n}}.",
+    "cancel": "Cancel",
+    "syncNow": "Sync now",
+    "signOutKeep": "Keep and sign out",
+    "signOutRemove": "Remove and sign out",
+    "signOutAnyway": "Remove anyway",
+    "keepHint": "Your data stays on this device and comes back when you sign in with the same account.",
+    "removeHint": "Removed from this device only; the synced copy stays saved.",
+    "anywayHint": "Unsynced changes are deleted for good."
+  },
+  "init": {
+    "preparing": "Preparing your data…",
+    "failed": "We couldn't load your data. Try again.",
+    "needsConnection": "Connect to the internet to set up your data on this device for the first time.",
+    "upgradeFailed": "We couldn't open your data on this device. Your data has not been changed.",
+    "retry": "Try again",
+    "rebuild": "Rebuild from server"
+  },
+  "deletion": {
+    "pending": "We're confirming your account deletion. Sync is paused; your data on this device is unchanged.",
+    "localOnly": "This account no longer exists. Your data is only on this device and won't sync.",
+    "confirmedTitle": "Account deleted",
+    "confirmedBody": "Your account no longer exists. Its data is still on this device and won't sync. Keeping it does not restore the account.",
+    "keep": "Keep on this device",
+    "remove": "Remove from this device",
+    "removeConfirm": "Remove this account's data from this device? This cannot be undone.",
+    "notCompleted": "Your account was not deleted. Your data is unchanged and will sync.",
+    "stillPending": "We could not confirm the result yet. Sync stays paused and your data is unchanged. Try again later.",
+    "keepAction": "Keep on this device",
+    "removeAction": "Remove from this device"
+  },
+  "otherData": {
+    "title": "Saved data from other accounts",
+    "item": "Saved data from another account — inactive since {{date}}",
+    "remove": "Remove",
+    "confirmTitle": "Remove saved data?",
+    "confirmBody": "This removes that account's data from this device, including changes that were never synced. Your current account is not affected."
+  },
+  "errors": {
+    "needsConnection": "You need an internet connection for this.",
+    "recordMissing": "This record is no longer on the server. Retry or discard your change."
+  },
+  "issues": {
+    "title": "Needs attention",
+    "empty": "Nothing needs your attention.",
+    "yourChange": "Your change",
+    "savedVersion": "Saved version",
+    "retry": "Retry",
+    "discard": "Discard",
+    "edit": "Edit",
+    "keepMine": "Keep mine",
+    "keepMineDelete": "Delete anyway",
+    "useSaved": "Use saved version",
+    "useSavedTitle": "Use the saved version?",
+    "useSavedBody": "Your change to this record will be replaced by the saved version:",
+    "cancel": "Cancel",
+    "emptyValue": "—"
+  },
+  "field": {
+    "name": "Full name",
+    "phone": "Mobile number",
+    "relationship": "Relationship",
+    "notes": "Notes",
+    "title": "Occasion name",
+    "type": "Occasion type",
+    "occasion_date": "Occasion date"
+  }
+}

@@ -1,19 +1,23 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
+
+import type { SyncState } from '@/services/local/accountStore';
 
 import { fontFamily, radius, spacing, typography, useColors, type ColorRole } from './tokens';
 
 /**
  * Shared Badge (DESIGN.md §12). Radius is locked at 4px — never a pill. The label always carries
  * the meaning, so status never depends on color alone. `summary` is the slightly larger badge of
- * the balance summary (§17).
+ * the balance summary (§17). `warning` = blocked sync record only (§43 Sync state).
  */
-export type BadgeTone = 'received' | 'paid' | 'neutral' | 'info';
+export type BadgeTone = 'received' | 'paid' | 'neutral' | 'info' | 'warning';
 
 const toneRoles: Record<BadgeTone, { text: ColorRole; surface: ColorRole }> = {
   received: { text: 'received', surface: 'receivedSurface' },
   paid: { text: 'paid', surface: 'paidSurface' },
   neutral: { text: 'neutral', surface: 'neutralSurface' },
   info: { text: 'textSecondary', surface: 'surfaceSubtle' },
+  warning: { text: 'warning', surface: 'warningSurface' },
 };
 
 export function Badge({
@@ -47,12 +51,29 @@ export function Badge({
   );
 }
 
+/**
+ * Record marker under a row's name/caption or a details title (004 `marker.pending` /
+ * `marker.blocked`, DESIGN.md §43); nothing for a synced record.
+ */
+export function SyncStateBadge({ state }: { state?: SyncState }) {
+  const { t } = useTranslation('sync');
+  if (!state || state === 'synced') return null;
+  return (
+    <View style={styles.marker}>
+      <Badge label={t(`marker.${state}`)} tone={state === 'blocked' ? 'warning' : 'neutral'} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
     borderRadius: radius.badge,
     paddingHorizontal: spacing.space2,
     paddingVertical: spacing.space1 / 2,
+  },
+  marker: {
+    marginTop: spacing.space1,
   },
   summary: {
     alignSelf: 'center',

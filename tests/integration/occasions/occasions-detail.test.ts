@@ -7,11 +7,21 @@ import {
 } from '@/features/occasions/useOccasions';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-/** T033 — View an occasion's details (spec.md US3, FR-020–FR-022), against the occasions fake. */
+/**
+ * T033 — View an occasion's details (spec.md US3, FR-020–FR-022). Since 004 (T027) against the
+ * local account store: no request is made.
+ */
 
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 
 function newClient() {
@@ -25,13 +35,21 @@ async function loadDetail(id: string) {
   return new QueryObserver(newClient(), occasionDetailQueryOptions(id)).refetch();
 }
 
-beforeEach(() => {
+let local: LocalHarness;
+
+beforeEach(async () => {
   fakeOccasions.reset();
+  local = await openLocalHarness();
+});
+
+afterEach(() => {
+  local.close();
+  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('occasion details (US3)', () => {
   it('an active occasion loads with its fields and 0 linked transactions', async () => {
-    const row = fakeOccasions.seed({
+    const row = await local.seedOccasion({
       title: 'فرح إسلام',
       occasion_date: '2025-07-12',
       notes: 'قاعة النيل',
@@ -49,24 +67,30 @@ describe('occasion details (US3)', () => {
   });
 
   it('an archived occasion still loads (stays resolvable, FR-022)', async () => {
-    const row = fakeOccasions.seed({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
+    const row = await local.seedOccasion({ title: 'قديمة', archived_at: '2026-10-20T00:00:00Z' });
     const result = await loadDetail(row.id);
     expect(result.data?.archivedAt).toBe('2026-10-20T00:00:00Z');
   });
 
-  it.each([
-    ['an unknown id', () => 'occasion-missing'],
-    ['another user’s occasion', () => fakeOccasions.seed({ title: 'غريب', user_id: 'user-b' }).id],
-  ])('%s → errors.notFound', async (_case, id) => {
-    const result = await loadDetail(id());
+  it('an unknown id → errors.notFound', async () => {
+    const result = await loadDetail('occasion-missing');
     expect(result.isError).toBe(true);
     expect(occasionsErrorKey(result.error)).toBe('errors.notFound');
   });
 
-  it('a network failure → errors.network', async () => {
-    const row = fakeOccasions.seed({ title: 'فرح' });
-    fakeOccasions.failNext('network');
+  it('another account’s occasion (in its own store) → errors.notFound', async () => {
+    const other = await openLocalHarness('user-b');
+    const row = await other.seedOccasion({ title: 'غريب' });
+    local.activate();
     const result = await loadDetail(row.id);
-    expect(occasionsErrorKey(result.error)).toBe('errors.network');
+    expect(occasionsErrorKey(result.error)).toBe('errors.notFound');
+    other.db.close();
+  });
+
+  it('a local read failure → errors.generic', async () => {
+    const row = await local.seedOccasion({ title: 'فرح' });
+    jest.spyOn(local.store, 'get').mockRejectedValueOnce(new Error('io'));
+    const result = await loadDetail(row.id);
+    expect(occasionsErrorKey(result.error)).toBe('errors.generic');
   });
 });

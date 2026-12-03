@@ -20,6 +20,7 @@ import {
   useOccasions,
 } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
+import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatCalendarDate } from '@/lib/dates';
 
 /**
@@ -101,6 +102,7 @@ export default function OccasionsScreen() {
                 .join(' • ')}
               countLabel={countLabel(occasion.id)}
               icon={occasionTypeIcon[occasion.type]}
+              syncState={occasion.syncState}
               onPress={() => router.push(`/occasion/${occasion.id}` as Href)}
             />
           ))}
@@ -128,6 +130,7 @@ export default function OccasionsScreen() {
           />
         }
       />
+      <SyncStatusIndicator />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Toast visible={saved} message={t('toast.saved')} />
         <Toast visible={deleted} message={t('toast.deleted')} />

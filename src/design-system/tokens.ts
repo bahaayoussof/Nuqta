@@ -79,6 +79,8 @@ export const colorsLight = {
   error: '#DC2626',
   success: '#16A34A',
   warning: '#D97706',
+  // 004 blocked-record badge (DESIGN.md §43 Sync state): the warning hue at a subtle surface tone.
+  warningSurface: '#FEF3C7',
 } as const;
 
 export const colorsDark = {
@@ -117,6 +119,7 @@ export const colorsDark = {
   error: '#EF4444',
   success: '#22C55E',
   warning: '#F59E0B',
+  warningSurface: '#451A03',
 } as const;
 
 export type ColorRole = keyof typeof colorsLight;

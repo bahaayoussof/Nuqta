@@ -29,7 +29,7 @@ describe('Account/Profile view (T068)', () => {
   });
 
   it('offers sign-out and delete account, with Arabic and English copy', () => {
-    expect(screen).toMatch(/onPress=\{signOut\}/);
+    expect(screen).toMatch(/signOutFlow\.start\(\)/);
     expect(screen).toMatch(/onPress=\{requestDeletion\}/);
     for (const locale of [authEn, authAr]) {
       for (const copy of [

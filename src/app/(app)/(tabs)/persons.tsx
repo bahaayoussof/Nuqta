@@ -18,6 +18,7 @@ import { fontFamily, spacing, typography, useColors } from '@/design-system/toke
 import { countByStatus, filterPersons, type BalanceFilter } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
+import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
 
@@ -119,6 +120,7 @@ export default function PersonsScreen() {
               caption={person.relationship}
               balanceMinor={person.balanceMinor}
               status={person.status}
+              syncState={person.syncState}
               onPress={() => router.push(`/person/${person.id}` as Href)}
             />
           ))}
@@ -148,6 +150,7 @@ export default function PersonsScreen() {
           />
         }
       />
+      <SyncStatusIndicator />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Toast visible={saved} message={t('toast.saved')} />
         <Toast visible={deleted} message={t('toast.deleted')} />
