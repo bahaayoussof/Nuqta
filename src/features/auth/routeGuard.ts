@@ -4,7 +4,7 @@ import { AuthRepositoryError } from '@/services/auth/authRepository';
 import { currentStoreOrNull } from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 
-import { authSessionQueryOptions, signOutAndClearCache } from './useAuth';
+import { authSessionQueryOptions, signOutAndClearCache, withoutSession } from './useAuth';
 
 /**
  * Centralizes FR-008/FR-011 redirect logic (research.md §Auth route guards) so the two route
@@ -42,5 +42,5 @@ export async function handleBackendError(queryClient: QueryClient, error: unknow
   if (!store) return signOutAndClearCache(queryClient);
   syncEngine.stop();
   await store.pauseSync('auth_required');
-  queryClient.setQueryData(authSessionQueryOptions.queryKey, (data) => data && { ...data, session: null });
+  queryClient.setQueryData(authSessionQueryOptions.queryKey, withoutSession);
 }

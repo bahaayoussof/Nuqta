@@ -1,6 +1,7 @@
 // T012 (file level): open by account, owner check, removal marker sequence, inactive removal,
-// Sign out and keep. expo-sqlite is replaced by node:sqlite files in a temp directory; its delete
-// removes only the main file and throws when the file is missing, like the Android module.
+// Sign out and keep. expo-sqlite is replaced by node:sqlite files in a temp directory, and
+// expo-file-system by the same directory on disk (007 T010: removal deletes the four files
+// itself and never opens the database; schema detection reads them before open).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,20 +25,21 @@ const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-files-'));
 const mockSignOut = jest.fn(async () => ({ error: null }));
 let mockSessionUser: string | null = null;
 
+const mockOpened: string[] = [];
 jest.mock('expo-sqlite', () => {
   const { openNodeSqliteDb } = jest.requireActual('../../helpers/nodeSqliteDb');
-  const fs = jest.requireActual('node:fs');
   const path = jest.requireActual('node:path');
   return {
     openDatabaseAsync: async (name: string) => {
+      mockOpened.push(name);
       const db = openNodeSqliteDb(path.join(mockDir, name));
       return { ...db, closeAsync: async () => db.close() };
     },
-    deleteDatabaseAsync: async (name: string) => {
-      fs.rmSync(path.join(mockDir, name)); // throws if missing; side files untouched
-    },
   };
 });
+jest.mock('expo-file-system', () =>
+  jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
+);
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: {
     auth: {
@@ -166,22 +168,20 @@ test('Sign out and keep: file byte-identical, inactive, current cleared, signed 
   expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
 });
 
-test('removal never deletes the main file while WAL cannot be left: marker kept, retried later', async () => {
+test('removal never opens the database; a surviving file keeps the marker, retried later', async () => {
   mockSessionUser = A;
   await (await openAccountStore(A)).store.writeChange('person', 'create', P, person);
   await closeAccountStore(A);
-  // Another connection still holds the file, so the journal switch cannot happen.
-  const { DatabaseSync } = jest.requireActual('node:sqlite');
-  const other = new DatabaseSync(join(mockDir, `nuqta-${A}.db`));
-  other.prepare('BEGIN').run();
-  other.prepare('SELECT count(*) FROM persons').get();
+  mockOpened.length = 0;
+  const faults = jest.requireMock('expo-file-system').__faults;
+  faults.survive = /\.db$/;
 
   await expect(removeAccountStore(A, { signOut: true })).rejects.toThrow();
   expect(files()).toContain(`nuqta-${A}.db`);
   expect(JSON.parse((await AsyncStorage.getItem('nuqta.pendingStoreRemoval')) ?? '[]')).toEqual([A]);
 
-  other.prepare('COMMIT').run();
-  other.close();
+  delete faults.survive;
   await completePendingRemovals();
   expect(files().filter((f) => f.includes(A))).toEqual([]);
+  expect(mockOpened).toEqual([]);
 });

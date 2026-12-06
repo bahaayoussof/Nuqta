@@ -81,6 +81,9 @@ export const migrations: string[] = [
   `,
 ];
 
+/** The newest schema this build can open; a store with a higher `user_version` is never opened. */
+export const SCHEMA_VERSION = migrations.length;
+
 export async function runMigrations(db: Db, steps: string[] = migrations): Promise<void> {
   const [{ user_version: from }] = await db.getAllAsync<{ user_version: number }>(
     'PRAGMA user_version',

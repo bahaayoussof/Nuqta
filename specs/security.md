@@ -83,6 +83,8 @@ feature during implementation, following these principles.
   account's local data from the device (protected against interruption). "Sign out and keep on
   this device" makes the store inactive instead. Removing an inactive store never touches the
   current account's store or session. Nothing else removes or locks local data.
+- Store safety (ADR-027): newer-schema stores are never modified; removal deletes all four SQLite
+  files.
 - Lost device-state keys (IR-1; approach decided at planning level 2026-10-29, implementation and
   compatibility verification pending): a read-only `expo-file-system` scan finds files named
   `nuqta-<uuid>.db`; a file name never proves ownership, so discovered files are never opened,

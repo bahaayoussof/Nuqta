@@ -137,7 +137,7 @@ export function Button({
         </View>
       ) : (
         // No icon: the original single-Text rendering every existing button uses.
-        <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
+        <Text style={[styles.label, fullWidth && styles.fill, compact && styles.compactLabel, { color: textColor }]}>
           {label}
         </Text>
       )}
@@ -171,6 +171,12 @@ const styles = StyleSheet.create({
     lineHeight: typography.bodyStrong.lineHeight,
     // A label that wraps (e.g. a long English label in a half-width Dialog button) stays centered.
     textAlign: 'center',
+  },
+  // Android can measure a Tajawal Bold line a few px narrower than it draws it, so the last word
+  // of a long label wrapped onto a hidden second line (D6-007). A full-width label takes the whole
+  // button width instead of its measured width.
+  fill: {
+    alignSelf: 'stretch',
   },
   compactLabel: {
     fontFamily,

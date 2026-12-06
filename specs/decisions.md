@@ -593,3 +593,20 @@ runtime-verified:
 - **Invariant restated**: local data stays usable offline, after session expiry or rejection, with
   uncertain account status, and after a confirmed remote deletion; only synchronization pauses. No
   local-store lock and no automatic local-data deletion in these cases.
+
+### ADR-027 — Local store safety: schema detection before open, file-level removal (spec 007)
+**Status**: Accepted (text approved by the user 2026-12-03; applied by 007 T001-007). **Extends**:
+ADR-022, ADR-023, ADR-026.
+
+**Decision**: the schema version is read from the database files before
+any store is opened (WAL-aware, no write; WAL frames read by SQLite's documented recovery rules,
+stopping at the first invalid frame); any state that cannot be classified safely (any rollback
+journal, an unverifiable WAL header, or a case where the parser and real SQLite disagree) is
+unreadable, never "absent"; a store newer
+than the app is never written, migrated,
+rebuilt or deleted automatically (update-required state); every removal of local data deletes
+the database file and its `-wal`/`-shm`/`-journal` at file level under the existing removal
+marker, without opening the database.
+
+**Consequences**: older (004) builds have no guard; downgrade over an upgraded store is
+unsupported (accepted limitation, spec FR-025j).

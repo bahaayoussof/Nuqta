@@ -36,6 +36,10 @@ jest.mock('expo-sqlite', () => {
     deleteDatabaseAsync: async (name: string) => fs.rmSync(path.join(mockDir, name)),
   };
 });
+// 007: removal and schema detection reach the store files through expo-file-system.
+jest.mock('expo-file-system', () =>
+  jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
+);
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: {
     auth: {

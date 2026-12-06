@@ -33,19 +33,11 @@ jest.mock('expo-sqlite', () => {
     deleteDatabaseAsync: async (name: string) => fs.rmSync(path.join(mockDir, name)),
   };
 });
-// The SQLite directory of the real API, backed by the test directory (listing only).
-jest.mock('expo-file-system', () => {
-  const fs = jest.requireActual('node:fs');
-  class Directory {
-    get exists() {
-      return fs.existsSync(mockDir);
-    }
-    list() {
-      return fs.readdirSync(mockDir).map((name: string) => ({ name }));
-    }
-  }
-  return { Directory, Paths: { document: {} } };
-});
+// The SQLite directory of the real API, backed by the test directory (007: detection and removal
+// also read it through expo-file-system).
+jest.mock('expo-file-system', () =>
+  jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
+);
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
 }));

@@ -13,8 +13,9 @@ import { supabase } from '@/services/auth/supabaseClient';
 
 import { MAX_RETRY_DELAY_MS } from '@/services/sync/backoff';
 
-import { type Db, deleteDb, LocalStoreError, openDb, type OpenDb } from './db';
-import { runMigrations } from './schema';
+import { type Db, LocalStoreError, openDb, type OpenDb } from './db';
+import { deleteDbFiles, readSchemaVersion } from './dbFiles';
+import { runMigrations, SCHEMA_VERSION } from './schema';
 
 export type Entity = 'person' | 'occasion';
 export type OpKind = 'create' | 'update' | 'archive';
@@ -691,13 +692,42 @@ function fileOf(userId: string): string {
 }
 
 /**
+ * 007 (FR-025f, FR-025k): from the files only, before anything opens them. `newer_schema` /
+ * `unreadable` → the store must not be opened, migrated, written or rebuilt.
+ */
+async function assertSupportedFiles(file: string): Promise<void> {
+  const v = await readSchemaVersion(file);
+  if (v === 'unreadable') throw new LocalStoreError('unreadable');
+  if (v !== 'absent' && v.version > SCHEMA_VERSION) throw new LocalStoreError('newer_schema');
+}
+
+/** Guard state of a store that must stay unopened (research R11). */
+export type BlockedStoreState = 'update_required' | 'unreadable';
+
+export function blockedStoreState(e: unknown): BlockedStoreState | null {
+  if (!(e instanceof LocalStoreError)) return null;
+  if (e.category === 'newer_schema') return 'update_required';
+  return e.category === 'unreadable' ? 'unreadable' : null;
+}
+
+/** True when the files prove nothing unknown would be lost: absent or a supported version. */
+async function filesSupported(file: string): Promise<boolean> {
+  return assertSupportedFiles(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
  * Opens the account's store; needs no valid session (ADR-026). The caller opens only the current
- * local account. Throws `LocalStoreError` (`owner_mismatch` leaves the file untouched).
+ * local account. Throws `LocalStoreError` (`owner_mismatch`, `newer_schema` and `unreadable`
+ * leave the files untouched).
  */
 export async function openAccountStore(userId: string) {
   const file = fileOf(userId);
   let db = openHandles.get(userId);
   if (!db) {
+    await assertSupportedFiles(file); // an open handle means it was proven this session
     try {
       db = await openDb(file);
     } catch (e) {
@@ -721,9 +751,14 @@ export async function openAccountStore(userId: string) {
 
 /**
  * Ops of a store that could not open (`upgrade_failed`), read without migrating; `null` when they
- * cannot be counted. FR-032: rebuild is offered only at 0.
+ * cannot be counted — always for a store whose files do not prove a supported version (FR-025k).
+ * FR-032: rebuild is offered only at 0.
  */
 export async function countQueuedOps(userId: string): Promise<number | null> {
+  if (!openHandles.has(userId)) {
+    const v = await readSchemaVersion(fileOf(userId));
+    if (typeof v !== 'object' || v.version > SCHEMA_VERSION) return null; // absent: nothing to count
+  }
   const db = await openDb(fileOf(userId)).catch(() => null);
   if (!db) return null;
   try {
@@ -786,7 +821,7 @@ async function signOutLocalIf(userId: string) {
 /** Steps 3, 4 and 6 for one marked id; repeatable after a crash at any point. */
 async function finishRemoval(userId: string, signOut: boolean) {
   await closeAccountStore(userId);
-  await deleteDb(fileOf(userId));
+  await deleteDbFiles(fileOf(userId));
   if (signOut) await signOutLocalIf(userId);
   await clearLocked(userId);
   await clearActiveIf(userId);
@@ -846,6 +881,7 @@ export async function reconcilePendingDeletions(
   if (current) await reconcile(current);
   for (const { userId } of await listInactiveStores()) {
     if (userId === current?.userId) continue;
+    if (!(await inactiveStoreReadable(userId))) continue; // newer / unreadable: never opened
     try {
       await reconcile((await openAccountStore(userId)).store);
     } catch {
@@ -855,6 +891,14 @@ export async function reconcilePendingDeletions(
     }
   }
   return results;
+}
+
+/**
+ * FR-025i.2: an inactive store can be counted / opened only when its files prove a supported
+ * version (or no file exists). `false` → removal needs the unknown-count confirmations.
+ */
+export async function inactiveStoreReadable(userId: string): Promise<boolean> {
+  return filesSupported(fileOf(userId));
 }
 
 /** FR-017e: never the current local account; its session and current-account key stay. */

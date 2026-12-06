@@ -77,6 +77,7 @@ UI
 - React Hook Form owns form state where applicable.
 - Zod owns input/domain validation where appropriate, and its schemas are the shared contract
   between forms, feature hooks, and (conceptually) the data layer.
+- Local store (ADR-027): Local schema version is detected from files before open; removal is file-level.
 
 ## Proposed source structure
 

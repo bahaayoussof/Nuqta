@@ -56,6 +56,20 @@
     "retry": "Try again",
     "rebuild": "Rebuild from server"
   },
+  "updateRequired": {
+    "title": "Update required",
+    "body": "Your data on this device was saved by a newer version of the app. Update the app to open it. Nothing in your data has changed.",
+    "signOut": "Sign out"
+  },
+  "unreadable": {
+    "remove": "Remove from this device",
+    "confirmTitle": "Remove data from this device?",
+    "confirmBody": "This version of the app can't read this data, so the number of unsynced changes is unknown. Any unsynced changes will be deleted for good. Updating the app keeps them.",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "finalBody": "Delete this data from this device for good? This cannot be undone.",
+    "finalConfirm": "Remove for good"
+  },
   "deletion": {
     "pending": "We're confirming your account deletion. Sync is paused; your data on this device is unchanged.",
     "localOnly": "This account no longer exists. Your data is only on this device and won't sync.",

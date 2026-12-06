@@ -2,7 +2,13 @@
 // the store and sync engine use; tests pass a `node:sqlite` adapter (tests/helpers/nodeSqliteDb.ts).
 import * as SQLite from 'expo-sqlite';
 
-export type LocalStoreErrorCategory = 'upgrade_failed' | 'owner_mismatch' | 'storage_full' | 'io';
+export type LocalStoreErrorCategory =
+  | 'upgrade_failed'
+  | 'owner_mismatch'
+  | 'storage_full'
+  | 'io'
+  | 'newer_schema'
+  | 'unreadable';
 
 export class LocalStoreError extends Error {
   constructor(
@@ -77,27 +83,4 @@ export function guardClose(db: Db, close: () => Promise<void>): OpenDb {
       return closing;
     },
   };
-}
-
-/**
- * Deletes `fileName` with its `-wal` / `-shm`. expo-sqlite's delete removes only the main file
- * (and throws if it is missing or open), so the WAL is checkpointed and the journal switched to
- * DELETE first — SQLite then removes both side files itself. Idempotent: a missing file is
- * created empty and deleted. The caller closes its own handle first.
- */
-export async function deleteDb(fileName: string): Promise<void> {
-  const db = await SQLite.openDatabaseAsync(fileName);
-  try {
-    await db.execAsync('PRAGMA wal_checkpoint(TRUNCATE);');
-    // SQLite answers with the mode in effect and does not throw when it cannot leave WAL (e.g.
-    // another connection is open): deleting now would orphan -wal/-shm. Fail instead, so the
-    // removal marker stays and the removal is retried at the next start.
-    const [row] = await db.getAllAsync<{ journal_mode: string }>('PRAGMA journal_mode = DELETE');
-    if (row?.journal_mode?.toLowerCase() !== 'delete') {
-      throw new LocalStoreError('io', new Error(`journal_mode still ${row?.journal_mode}`));
-    }
-  } finally {
-    await db.closeAsync();
-  }
-  await SQLite.deleteDatabaseAsync(fileName);
 }
