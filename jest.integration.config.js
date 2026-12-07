@@ -21,6 +21,7 @@ module.exports = {
     '<rootDir>/tests/integration/auth/account-deletion.test.ts',
     '<rootDir>/tests/integration/persons/rls-isolation.test.ts',
     '<rootDir>/tests/integration/occasions/rls-isolation.test.ts',
+    '<rootDir>/tests/integration/transactions/rls-isolation.test.ts',
   ],
   transform: { '\\.[jt]sx?$': 'babel-jest' },
   transformIgnorePatterns: ['/node_modules/(?!expo/virtual/)'],

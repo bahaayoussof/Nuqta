@@ -14,7 +14,7 @@ import { syncEngine } from '@/services/sync/syncEngine';
 
 import { useDeletionNotices } from '@/features/sync/useDeletionCheck';
 
-import { authSessionQueryOptions, forgetSignedInUser } from './useAuth';
+import { authSessionQueryOptions, forgetSignedInUser, withoutSession } from './useAuth';
 
 /** FR-025: no connection → the `sync` namespace's needs-connection copy; else the 001 failure copy. */
 export function deleteAccountErrorKey(error: unknown) {
@@ -80,10 +80,7 @@ export function deleteAccountMutationOptions(queryClient: QueryClient) {
       }
       // T047: confirmed. Nothing is removed before the user's choice; the app stays open locally.
       await store.markAccountDeleted();
-      queryClient.setQueryData(
-        authSessionQueryOptions.queryKey,
-        (data) => data && { ...data, session: null },
-      );
+      queryClient.setQueryData(authSessionQueryOptions.queryKey, withoutSession);
       useDeletionNotices.getState().set({ confirmed: true });
     },
   };

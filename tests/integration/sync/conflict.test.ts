@@ -8,6 +8,7 @@ import { type AccountStore, createAccountStore } from '@/services/local/accountS
 import { syncEngine } from '@/services/sync/syncEngine';
 
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { fakeTransactions } from '../../helpers/fakeTransactionsBackend';
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
 jest.mock('@/services/auth/supabaseClient', () => {
@@ -151,6 +152,66 @@ test('server archived + pending edit → archived_remotely, discard is the only 
   await syncEngine.syncUntilIdle();
   expect(await store.ops(X)).toEqual([]);
   expect(await local()).toMatchObject({ phone: null, sync_state: 'synced' });
+});
+
+// --- 006 T032b: transactions (FR-019c/d, U9) -----------------------------------------------------
+
+describe('transactions (006)', () => {
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const tx = {
+    person_id: X,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 1000,
+    transaction_date: '2026-12-01',
+    note: null,
+  };
+  const tServer = () => fakeTransactions.rows.get(T)!;
+  const tReason = async () => (await store.ops(T))[0]?.last_error;
+
+  beforeEach(async () => {
+    await store.writeChange('transaction', 'create', T, tx);
+    await syncEngine.syncUntilIdle();
+  });
+
+  test('false conflict (same value set elsewhere) → conflict, never overwritten silently', async () => {
+    fakeTransactions.bumpBehind(T, { amount_minor: 2000 });
+    await store.writeChange('transaction', 'update', T, { amount_minor: 2000 });
+    await syncEngine.syncUntilIdle();
+    expect(await tReason()).toBe('conflict');
+    expect(tServer()).toMatchObject({ amount_minor: 2000, version: 2 });
+  });
+
+  test('edit of a transaction deleted elsewhere → archived_remotely ("deleted elsewhere"), discard only', async () => {
+    fakeTransactions.bumpBehind(T, { archived_at: '2026-12-02T00:00:00Z' });
+    await store.writeChange('transaction', 'update', T, { note: 'mine' });
+    await syncEngine.syncUntilIdle();
+    const [issue] = await listSyncIssues(store);
+    expect(issue).toMatchObject({ entity: 'transaction', reason: 'archived_remotely' });
+    expect(syncIssueView(issue!).actions).toEqual(['discard']);
+    expect(tServer().note).toBeNull();
+  });
+
+  test('delete of a transaction already deleted elsewhere → confirmed', async () => {
+    fakeTransactions.bumpBehind(T, { archived_at: '2026-12-02T00:00:00Z' });
+    await store.writeChange('transaction', 'archive', T, {});
+    await syncEngine.syncUntilIdle();
+    expect(await store.ops(T)).toEqual([]);
+    expect(await store.get('transaction', T)).toMatchObject({ sync_state: 'synced' });
+  });
+
+  test('U9: id taken by another account → blocked id_collision, never re-created under another id', async () => {
+    const T2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    fakeTransactions.signInAs('user-b');
+    fakeTransactions.seed({ id: T2, person_id: 'theirs' });
+    fakeTransactions.signInAs('user-a');
+    await store.writeChange('transaction', 'create', T2, { ...tx, amount_minor: 5 });
+    await syncEngine.syncUntilIdle();
+    await syncEngine.syncUntilIdle();
+    expect((await store.ops(T2))[0]).toMatchObject({ state: 'blocked', last_error: 'id_collision' });
+    expect([...fakeTransactions.rows.values()].filter((r) => r.amount_minor === 5)).toEqual([]);
+    expect(fakeTransactions.rows.size).toBe(2);
+  });
 });
 
 test('server-changed record without a pending op → pull shows the server version', async () => {

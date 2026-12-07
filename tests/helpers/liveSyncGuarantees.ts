@@ -22,41 +22,48 @@ function adminKey() {
 
 type Table = 'persons' | 'occasions';
 
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+const secretKey = process.env.SUPABASE_SECRET_KEY ?? adminKey() ?? '';
+export const liveUrl = url;
+export const liveAnonKey = anonKey;
+export const describeLive = url && anonKey && secretKey ? describe : describe.skip;
+
+/** Disposable users with a profile (app's first sign-in); `users` collects ids for cleanup. */
+export function disposableUsers() {
+  const admin = createClient(url || 'http://skipped', secretKey || 'skipped', {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const users: string[] = [];
+  async function disposable() {
+    const email = `disposable-${randomUUID()}@nuqta-test.invalid`;
+    const password = randomBytes(24).toString('hex');
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+    users.push(data.user.id);
+    const client = createClient(url, anonKey, { auth: { persistSession: false } });
+    const { error: signInError } = await client.auth.signInWithPassword({ email, password });
+    if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
+    const { error: profileError } = await client
+      .from('profiles')
+      .upsert({ id: data.user.id, email, display_name: email }, { onConflict: 'id' });
+    if (profileError) throw new Error(`profile failed: ${profileError.message}`);
+    return client;
+  }
+  return { admin, users, disposable };
+}
+
 export function describeSyncGuarantees(table: Table, base: Record<string, string>) {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  const secretKey = process.env.SUPABASE_SECRET_KEY ?? adminKey() ?? '';
-  const describeIf = url && anonKey && secretKey ? describe : describe.skip;
   const label = Object.keys(base)[0]!; // `name` / `title`
 
-  describeIf(`${table} 0008 sync guarantees G1–G8, G10 (live, disposable users)`, () => {
-    const admin = createClient(url || 'http://skipped', secretKey || 'skipped', {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const users: string[] = [];
+  describeLive(`${table} 0008 sync guarantees G1–G8, G10 (live, disposable users)`, () => {
+    const { admin, users, disposable } = disposableUsers();
     let a: SupabaseClient;
     let b: SupabaseClient;
-
-    async function disposable() {
-      const email = `disposable-${randomUUID()}@nuqta-test.invalid`;
-      const password = randomBytes(24).toString('hex');
-      const { data, error } = await admin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-      });
-      if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
-      users.push(data.user.id);
-      const client = createClient(url, anonKey, { auth: { persistSession: false } });
-      const { error: signInError } = await client.auth.signInWithPassword({ email, password });
-      if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
-      // Same as the app's first sign-in (authRepository): rows need the caller's profile.
-      const { error: profileError } = await client
-        .from('profiles')
-        .upsert({ id: data.user.id, email, display_name: email }, { onConflict: 'id' });
-      if (profileError) throw new Error(`profile failed: ${profileError.message}`);
-      return client;
-    }
 
     const read = async (id: string) =>
       (await a.from(table).select('*').eq('id', id).single()).data as Record<string, unknown>;

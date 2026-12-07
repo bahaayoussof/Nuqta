@@ -22,20 +22,22 @@ import {
  * it on the same baseline, and the summary badge below. The amount is never repeated in the
  * badge. No decorative blob (§17). The balance is derived by the caller, never stored.
  */
-const statusTone: Record<BalanceStatus, BadgeTone> = {
-  positive: 'received',
-  negative: 'paid',
+// 005 FR-030: positive = the user owes the person → red `paid`; negative = owed to the user → green.
+export const statusTone: Record<BalanceStatus, BadgeTone> = {
+  positive: 'paid',
+  negative: 'received',
   settled: 'neutral',
 };
 
-const amountRole: Record<BalanceStatus, ColorRole> = {
-  positive: 'received',
-  negative: 'paid',
+export const amountRole: Record<BalanceStatus, ColorRole> = {
+  positive: 'paid',
+  negative: 'received',
   settled: 'textMuted',
 };
 
 export interface BalanceSummaryProps {
-  balanceMinor: number;
+  /** Derived balance (005: exact `bigint`, never converted to `number`). */
+  balanceMinor: bigint;
   status: BalanceStatus;
   /** Localized currency label, e.g. `ج.م`. */
   currencyLabel: string;

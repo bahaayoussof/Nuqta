@@ -29,9 +29,17 @@ export const authSessionQueryOptions = queryOptions({
 });
 
 interface AuthSessionQueryState {
-  data: authRepository.SessionResult | null | undefined;
+  data: authRepository.SessionResult | authRepository.BlockedSessionResult | null | undefined;
   error: Error | null;
 }
+
+/** The session entry kept, minus its session (generic, so a blocked local result stays one). */
+export const withoutSession = <T extends { session: unknown }>(data: T | null | undefined) =>
+  data && { ...data, session: null };
+
+/** 007: a blocked local store has no readable profile; its account id comes with the result. */
+const accountOf = (data: AuthSessionQueryState['data']) =>
+  data ? (data.profile?.id ?? (data as authRepository.BlockedSessionResult).userId) : null;
 
 /**
  * Maps the query to what consumers need. `loading` and `error` only apply while there is no
@@ -45,7 +53,7 @@ export function selectAuthState({ data, error }: AuthSessionQueryState) {
   return {
     session: data?.session ?? null,
     /** The signed-in (or, offline/sync-paused, the current local) account — what the guards use. */
-    userId: data?.profile.id ?? null,
+    userId: accountOf(data),
     profile: data?.profile ?? null,
     loading: unresolved && !error,
     error: unresolved ? error : null,
@@ -88,10 +96,7 @@ export const useReauthentication = create<{
  */
 export function requestReauthentication(queryClient: QueryClient) {
   syncEngine.stop();
-  queryClient.setQueryData(
-    authSessionQueryOptions.queryKey,
-    (data) => data && { ...data, session: null },
-  );
+  queryClient.setQueryData(authSessionQueryOptions.queryKey, withoutSession);
   useReauthentication.getState().setRequested(true);
 }
 
@@ -102,7 +107,7 @@ export function requestReauthentication(queryClient: QueryClient) {
  * reloads, which resumes an `auth_required` pause — never a deletion pause.
  */
 export function acceptSignIn(queryClient: QueryClient, result: authRepository.SessionResult) {
-  const previous = queryClient.getQueryData(authSessionQueryOptions.queryKey)?.profile.id;
+  const previous = accountOf(queryClient.getQueryData(authSessionQueryOptions.queryKey));
   if (previous && previous !== result.profile.id) {
     syncEngine.stop();
     forgetSignedInUser(queryClient);
@@ -138,7 +143,7 @@ export async function signOutAndClearCache(queryClient: QueryClient) {
   // comes with T046.
   // The engine stops before any identity change, so no run sends or applies anything after it.
   syncEngine.stop();
-  const userId = queryClient.getQueryData(authSessionQueryOptions.queryKey)?.profile.id;
+  const userId = accountOf(queryClient.getQueryData(authSessionQueryOptions.queryKey));
   if (userId) await deactivateStore(userId);
   await authRepository.signOut();
   forgetSignedInUser(queryClient);

@@ -391,3 +391,39 @@ describe('deletion reconciliation', () => {
     expect(a.names).toEqual(['A queued']);
   });
 });
+
+// --- 005 T081 (FR-026 local, US5 #5) -------------------------------------------------------------
+
+// 006: transactions now sync, so A's transaction is sent under A's identity only (was: held).
+test("005: account switch never shows or sends another account's transactions; switching back restores them", async () => {
+  const { fakeTransactions } = jest.requireActual('../../helpers/fakeTransactionsBackend');
+  const qc = newClient();
+  const storeA = await signIn(A, qc);
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const PA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  await storeA.writeChange('person', 'create', PA, person('A person'));
+  await storeA.writeChange('transaction', 'create', T, {
+    person_id: PA,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 700,
+    transaction_date: '2026-12-01',
+    note: null,
+  });
+  syncEngine.trigger();
+  await settle();
+
+  await signOutAndClearCache(qc);
+  const storeB = await signIn(B, qc);
+  syncEngine.trigger();
+  await settle();
+  expect(await storeB.get('transaction', T)).toBeNull();
+  expect(await storeB.list('transaction')).toEqual([]);
+  expect((await storeB.status()).unsynchronized).toBe(0);
+
+  await signOutAndClearCache(qc);
+  const back = await signIn(A, qc);
+  expect(await back.get('transaction', T)).toMatchObject({ amount_minor: 700, sync_state: 'synced' });
+  expect(await back.ops(T)).toEqual([]);
+  expect([...fakeTransactions.rows.values()].map((r: { id: string; user_id: string }) => [r.id, r.user_id])).toEqual([[T, A]]);
+});

@@ -36,6 +36,10 @@ jest.mock('expo-sqlite', () => {
     deleteDatabaseAsync: async (name: string) => fs.rmSync(path.join(mockDir, name)),
   };
 });
+// 007: removal and schema detection reach the store files through expo-file-system.
+jest.mock('expo-file-system', () =>
+  jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
+);
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: {
     auth: {
@@ -214,4 +218,45 @@ test('interrupted remove-and-sign-out: app start finishes it before the session 
   expect(mockSessionUser).toBeNull();
   expect(await getActiveLocalAccount()).toBeNull();
   expect(await AsyncStorage.getItem('nuqta.pendingStoreRemoval')).toBe('[]');
+});
+
+// --- 005 T081 (FR-026 local, US5 #5): transactions and held transaction changes -----------------
+
+const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const txValues = {
+  person_id: R,
+  occasion_id: null,
+  direction: 'PAID',
+  amount_minor: 2500,
+  transaction_date: '2026-12-01',
+  note: null,
+};
+
+test('005: counts before sign-out include held transaction changes', async () => {
+  const store = await current(A);
+  await store.writeChange('person', 'create', R, person);
+  await store.writeChange('transaction', 'create', T, txValues);
+  await store.writeChange('transaction', 'update', T, { amount_minor: 3000 });
+  expect(stepFor(await store.status())).toEqual({ kind: 'pending', n: 3, blocked: 0 });
+});
+
+test('005: sign out and keep keeps transactions and their held queue', async () => {
+  const store = await current(A);
+  await store.writeChange('transaction', 'create', T, txValues);
+  await deactivateCurrentStore(A);
+  const again = await current(A);
+  expect(await again.get('transaction', T)).toMatchObject({ amount_minor: 2500, sync_state: 'pending' });
+  expect((await again.ops(T)).map((o) => [o.entity, o.state, o.attempts])).toEqual([
+    ['transaction', 'pending', 0],
+  ]);
+});
+
+test('005: explicit removal deletes transactions with the store (file-level)', async () => {
+  const store = await current(A);
+  await store.writeChange('transaction', 'create', T, txValues);
+  await removeAccountStore(A, { signOut: true });
+  expect(readdirSync(mockDir).some((f) => f.includes(A))).toBe(false);
+  const fresh = await current(A);
+  expect(await fresh.get('transaction', T)).toBeNull();
+  expect((await fresh.status()).unsynchronized).toBe(0);
 });

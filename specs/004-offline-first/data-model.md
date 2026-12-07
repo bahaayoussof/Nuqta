@@ -158,6 +158,13 @@ http_status integer` — no field values (FR-036, privacy).
    auth_required pauses the whole queue (meta.sync_paused_reason), ops stay pending
 ```
 
+> **Amended 2026-12-03 by `specs/006-transactions-sync/spec.md` FR-022–022f** (moved from 005 by
+> the 2026-12-03 split): "discard" of a
+> never-created person/occasion with dependent transactions becomes a cascade discard (every
+> dependent never confirmed; distinct confirmation; one transaction) or is refused (any dependent
+> confirmed). A transaction op may also be *waiting* on a dependency (006 FR-021): pending, not
+> picked, no attempt counted.
+
 ### Record `sync_state`
 
 `synced` ⇄ `pending` (has ≥1 non-blocked op, none blocked) → `blocked` (its head op is blocked).
@@ -359,7 +366,16 @@ before any local write (FR-008). Server check constraints remain the final autho
   previous version.
 - Version 1 = the schema above.
 
+> **Amended 2026-12-03 by `specs/007-store-safety/spec.md` FR-025f–025j (1) and
+> `specs/005-transactions/spec.md` FR-025–025e (2)** (split 2026-12-03): (1) the schema version is
+> read first, before any step, owner check, in-flight reset or other write; a version newer than the
+> app knows → update-required state, store never written, no rebuild offered; (2) one controlled
+> exception to "never drop/recreate `outbox`": the 005 step rebuilds `outbox` atomically to accept
+> `transaction`, preserving every op, its `seq`, the AUTOINCREMENT counter, the index and all
+> constraints, verified before commit (FR-025a–e).
+
 ## 6. Relationships
 
 No foreign keys between persons and occasions today. Future Transactions will reference both;
-its spec adds outbox dependency ordering (research R6).
+its spec adds outbox dependency ordering (research R6). → Specified in
+`specs/006-transactions-sync/spec.md` FR-021–021d (2026-12-03; moved from 005 by the split).

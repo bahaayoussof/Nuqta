@@ -412,6 +412,12 @@ List and the app state shows it was archived, not removed.
   `خالص` (PersonRow, §16) and `ليك فلوس` / `عليك فلوس` / `خالص` (Balance Summary, §17);
   `متعادل` MUST NOT be used.
 
+> **Superseded 2026-12-03 by `specs/005-transactions/spec.md` FR-030 (Q1, R1, R3)** for the
+> sign-to-label and sign-to-color pairing in FR-023/FR-024: positive balance (user owes the person)
+> = `عليك` / `عليك فلوس`, paid/red; negative (person owes the user) = `عنده` / `ليك فلوس`,
+> received/green; chips in status order `الكل / عليك / عنده / خالص`. The rules "label as well as
+> color", "same meaning in badge and summary" and "never `متعادل`" still apply.
+
 **Localization, RTL, accessibility**
 
 - **FR-025**: All user-facing text MUST come from translation resources in Arabic and English; no

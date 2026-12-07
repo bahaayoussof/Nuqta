@@ -158,6 +158,49 @@ describeIfConfigured('delete-account §B5 (live, disposable users)', () => {
     await expect(askStatus(r)).resolves.toBe('completed');
   });
 
+  test('006 G24: deletion cascades persons, occasions and transactions (incl. archived refs)', async () => {
+    const user = await disposableUser();
+    const c = user.client;
+    const one = async (table: string, fields: Record<string, unknown>) => {
+      const { data, error } = await c.from(table).insert(fields).select('id').single();
+      if (error || !data) throw new Error(`setup ${table}: ${error?.code}`);
+      return data.id as string;
+    };
+    const archive = async (table: string, id: string) => {
+      const { error } = await c
+        .from(table)
+        .update({ archived_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) throw new Error(`archive ${table}: ${error.code}`);
+    };
+    const { error: profileError } = await c
+      .from('profiles')
+      .upsert({ id: user.id, email: 'g24@nuqta-test.invalid', display_name: 'G24' }, { onConflict: 'id' });
+    expect(profileError).toBeNull();
+    const person = await one('persons', { name: 'G24' });
+    const occasion = await one('occasions', { title: 'G24', type: 'other' });
+    const oldPerson = await one('persons', { name: 'G24 archived' });
+    const oldOccasion = await one('occasions', { title: 'G24 archived', type: 'other' });
+    await archive('persons', oldPerson);
+    await archive('occasions', oldOccasion);
+    const tx = { direction: 'PAID', amount_minor: 100, transaction_date: '2026-12-07' };
+    await one('transactions', { ...tx, person_id: person, occasion_id: occasion });
+    await one('transactions', { ...tx, person_id: oldPerson });
+    await one('transactions', { ...tx, person_id: person, occasion_id: oldOccasion });
+
+    const r = newRequest();
+    requests.push(r.request_id);
+    await expect(sendDelete(r, user.token)).resolves.toEqual({ status: 200, body: { deleted: true } });
+    expect(await exists(user.id)).toBe(false);
+    for (const table of ['transactions', 'persons', 'occasions']) {
+      const { count } = await admin
+        .from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id);
+      expect(count).toBe(0);
+    }
+  });
+
   test('G14: another account\'s request_id → 409, that row and account unchanged', async () => {
     const owner = await disposableUser();
     const other = await disposableUser();

@@ -8,6 +8,8 @@ import {
 import * as WebBrowser from 'expo-web-browser';
 
 import {
+  blockedStoreState,
+  type BlockedStoreState,
   completePendingRemovals,
   getActiveLocalAccount,
   openAccountStore,
@@ -143,13 +145,28 @@ export interface SessionResult {
 }
 
 /**
+ * 007 (U3, research R11): the current local account's store is newer or unreadable, so nothing in
+ * it (not even the cached profile) is read. The guard enters `(app)` for `userId` and shows the
+ * update-required / unreadable state instead of Welcome.
+ */
+export interface BlockedSessionResult {
+  session: null;
+  profile: null;
+  userId: string;
+  blockedStore: BlockedStoreState;
+}
+
+/**
  * FR-004 / ADR-026: the initialized current local account opens without a server check, with its
  * cached profile (FR-037). `authRejected` pauses sync only — the store, its records and queued
  * changes are untouched; never removal, never deletion. `null` when there is no current local
- * account or it was never initialized (the 001 behavior then applies).
+ * account or it was never initialized (the 001 behavior then applies). A newer / unreadable store
+ * is reported as such, untouched (no sync pause is written).
  */
 // ponytail: opens the store a second time (the guard opens it again); share the handle if it shows up in profiling
-async function openLocally(authRejected: boolean): Promise<SessionResult | null> {
+async function openLocally(
+  authRejected: boolean,
+): Promise<SessionResult | BlockedSessionResult | null> {
   const userId = await getActiveLocalAccount();
   if (!userId) return null;
   try {
@@ -158,7 +175,9 @@ async function openLocally(authRejected: boolean): Promise<SessionResult | null>
     if (!profile) return null;
     if (authRejected) await store.pauseSync('auth_required');
     return { session: null, profile };
-  } catch {
+  } catch (e) {
+    const blockedStore = blockedStoreState(e);
+    if (blockedStore) return { session: null, profile: null, userId, blockedStore };
     return null; // a store that cannot open → the 001 behavior; the guard reports it after sign-in
   }
 }
@@ -167,7 +186,7 @@ async function openLocally(authRejected: boolean): Promise<SessionResult | null>
  * App-open validity check (FR-008), local-first since 004 (FR-004): the online answer when there
  * is one; otherwise the initialized current local account (`openLocally`).
  */
-export async function getSession(): Promise<SessionResult | null> {
+export async function getSession(): Promise<SessionResult | BlockedSessionResult | null> {
   await completePendingRemovals(); // before the session is read or any store opens (T055 finding)
   try {
     return (await checkSessionOnline()) ?? (await openLocally(true));

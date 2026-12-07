@@ -12,6 +12,8 @@ This project uses OpenWolf for context management. Read and follow .wolf/OPENWOL
 - Do not use Bash commands containing `cd`, `grep`, `head`, `tail`, `wc`, `cat`, `sed`, `echo`,
   `ls`, pipes or semicolon chaining for inspection.
 - The working directory is already the project root — no `cd` needed.
+- Exception: running the Spec Kit scripts under `.specify/scripts/` (e.g. `create-new-feature.ps1`) and
+  `specify` CLI commands is allowed through Bash.
 - Do not modify permission settings or weaken security protections to work around prompts.
 
 <!-- git-governance:begin -->
@@ -25,6 +27,9 @@ Summary — full rules live in the constitution, not here:
 - Default integration branch: `master`. Never renamed to `main`.
 - Branch prefixes: `feature/<NNN>-<name>`, `fix/`, `hotfix/`, `chore/`, `refactor/`, `docs/`,
   `test/`, `spike/`, `release/<version>`.
+- Exception: when I invoke `/speckit-specify` (new feature), the agent may create and switch to that
+  feature's branch `feature/<NNN>-<slug>` (naming per `.specify/extensions/git/git-config.yml`).
+  All other Git write operations still need my explicit request. Full wording: constitution Principle X.
 - Read-only Git commands (`status`, `diff`, `log`, `branch` listing) are always allowed.
 - Every Git write operation (add, commit, push, pull, merge, rebase, reset, stash, tag, branch
   create/switch/rename/delete, PR create/merge, and anything else that mutates repo state) requires

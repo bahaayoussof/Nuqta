@@ -1,10 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 
-import {
-  occasionDetailQueryOptions,
-  occasionsErrorKey,
-  occasionTransactionCount,
-} from '@/features/occasions/useOccasions';
+import { occasionDetailQueryOptions, occasionsErrorKey } from '@/features/occasions/useOccasions';
+import { occasionCountsQueryOptions } from '@/features/transactions/queries';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -63,7 +60,11 @@ describe('occasion details (US3)', () => {
       notes: 'قاعة النيل',
       archivedAt: null,
     });
-    expect(occasionTransactionCount(row.id)).toBe(0);
+    // 005 T049: the count comes from the `occasionCounts()` query (no transactions → 0).
+    const counts = await new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }).fetchQuery(
+      occasionCountsQueryOptions,
+    );
+    expect(counts.get(row.id) ?? 0).toBe(0);
   });
 
   it('an archived occasion still loads (stays resolvable, FR-022)', async () => {

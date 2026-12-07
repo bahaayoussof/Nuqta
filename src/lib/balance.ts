@@ -11,16 +11,19 @@ export type BalanceStatus = 'positive' | 'negative' | 'settled';
 /**
  * The authoritative balance formula (specs/domain-model.md, Constitution III):
  * `balance = total_received − total_paid`, in integer minor units. Balances are always derived
- * from transactions — never stored or edited.
+ * from transactions — never stored or edited. 005 (research R9, U13): accumulated in `BigInt`, so
+ * the result is exact for any number of transactions. Never convert it with `Number(...)` and
+ * never JSON-serialize it; compare with `0n`, display only through `formatAmount`.
  */
-export function deriveBalance(items: readonly BalanceInput[]): {
-  balanceMinor: number;
+export function deriveBalance(items: Iterable<BalanceInput>): {
+  balanceMinor: bigint;
   status: BalanceStatus;
 } {
-  let balanceMinor = 0;
+  let balanceMinor = 0n;
   for (const { direction, amountMinor } of items) {
-    balanceMinor += direction === 'RECEIVED' ? amountMinor : -amountMinor;
+    const amount = BigInt(amountMinor);
+    balanceMinor += direction === 'RECEIVED' ? amount : -amount;
   }
-  const status = balanceMinor > 0 ? 'positive' : balanceMinor < 0 ? 'negative' : 'settled';
+  const status = balanceMinor > 0n ? 'positive' : balanceMinor < 0n ? 'negative' : 'settled';
   return { balanceMinor, status };
 }

@@ -4,12 +4,16 @@ import { QueryClient } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 
 import {
+  issueTitle,
   listSyncIssues,
   NeedsConnectionError,
+  planDiscard,
   RecordMissingError,
   runSyncIssueAction,
   syncIssueErrorKey,
+  syncIssueView,
 } from '@/features/sync/useSyncIssues';
+import { formatAmount } from '@/lib/money';
 import { type AccountStore, createAccountStore } from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 
@@ -163,6 +167,98 @@ test('retry: a generic block is sent again with a fresh backoff and confirmed', 
     sync_state: 'synced',
   });
   expect(await listSyncIssues(store)).toEqual([]);
+});
+
+// --- 006 T055b: transactions and cascade discard in Needs Attention ------------------------------
+
+describe('transactions (006)', () => {
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const Y = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+  const tx = (over: Record<string, unknown> = {}) => ({
+    person_id: X,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 1000,
+    transaction_date: '2026-12-01',
+    note: null,
+    ...over,
+  });
+  const invalidated = () => {
+    const spy = jest.spyOn(qc, 'invalidateQueries');
+    return () => spy.mock.calls.map(([f]) => JSON.stringify(f?.queryKey));
+  };
+
+  test('waiting and blocked transaction changes count in the sync indicator (FR-023)', async () => {
+    syncEngine.stop();
+    await store.writeChange('transaction', 'create', T, tx());
+    expect(await store.status()).toMatchObject({ pending: 1, unsynchronized: 1 });
+  });
+
+  test('dependency_missing: listed with person name, Edit / Discard; discard refreshes lists', async () => {
+    await store.writeChange('transaction', 'create', T, tx({ person_id: 'missing-id' }));
+    await syncEngine.syncUntilIdle();
+    const [issue] = await listSyncIssues(store);
+    expect(issue).toMatchObject({ entity: 'transaction', reason: 'dependency_missing', personName: null });
+    expect(syncIssueView(issue!)).toMatchObject({ reasonKey: 'reason.dependencyMissing', actions: ['edit', 'discard'] });
+
+    const keys = invalidated();
+    await runSyncIssueAction(qc, store, 'discard', T);
+    expect(await store.get('transaction', T)).toBeNull();
+    expect(keys()).toEqual(expect.arrayContaining(['["transactions"]', '["persons"]', '["occasions"]']));
+  });
+
+  test('id_collision: Discard only (no Retry); card title is person name + amount', async () => {
+    fakePersons.signInAs('user-b');
+    const { fakeTransactions } = jest.requireActual('../../helpers/fakeTransactionsBackend');
+    fakeTransactions.seed({ id: T, person_id: 'theirs' });
+    fakePersons.signInAs('user-a');
+    await store.writeChange('transaction', 'create', T, tx({ amount_minor: 2500 }));
+    await syncEngine.syncUntilIdle();
+    const [issue] = await listSyncIssues(store);
+    expect(issue).toMatchObject({ reason: 'id_collision', personName: 'X' });
+    expect(syncIssueView(issue!).actions).toEqual(['discard']);
+    expect(issueTitle(issue!, 'en')).toBe(`X · ${formatAmount(2500, 'en')}`);
+  });
+
+  describe('discard of a never-confirmed person', () => {
+    beforeEach(async () => {
+      await store.writeChange('person', 'create', Y, person(' bad ')); // blocked validation
+      await syncEngine.syncUntilIdle();
+    });
+
+    test('no dependents → simple (existing discard dialog)', async () => {
+      expect(await planDiscard(store, Y)).toEqual({ kind: 'simple' });
+      await runSyncIssueAction(qc, store, 'discard', Y, { kind: 'simple' });
+      expect(await store.get('person', Y)).toBeNull();
+    });
+
+    test('cascade → removes dependents; transactions, persons, occasions refresh (FR-022f)', async () => {
+      await store.writeChange('transaction', 'create', T, tx({ person_id: Y }));
+      const plan = await planDiscard(store, Y);
+      expect(plan).toEqual({ kind: 'cascade', ids: [T], n: 1 });
+      const keys = invalidated();
+      await runSyncIssueAction(qc, store, 'discard', Y, plan);
+      expect(await store.get('transaction', T)).toBeNull();
+      expect(await store.status()).toMatchObject({ unsynchronized: 0 });
+      expect(keys()).toEqual(expect.arrayContaining(['["transactions"]', '["persons"]', '["occasions"]']));
+    });
+
+    test('refused → cascade.refused; changed → cascade.changed; failure → cascade.failed', async () => {
+      await store.applyPull('transaction', [
+        { id: T, ...tx(), archived_at: null, created_at: 'x', updated_at: 'x', version: 1, last_op_id: null },
+      ]);
+      await store.writeChange('transaction', 'update', T, { person_id: Y });
+      expect(await planDiscard(store, Y)).toEqual({ kind: 'refused', n: 1 });
+
+      const err = await runSyncIssueAction(qc, store, 'discard', Y, { kind: 'simple' }).catch((e: unknown) => e);
+      expect(syncIssueErrorKey(err)).toBe('sync:cascade.changed');
+
+      jest.spyOn(store, 'discard').mockRejectedValueOnce(new Error('disk'));
+      const failed = await runSyncIssueAction(qc, store, 'discard', Y, { kind: 'simple' }).catch((e: unknown) => e);
+      expect(syncIssueErrorKey(failed)).toBe('sync:cascade.failed');
+      expect(await store.get('person', Y)).not.toBeNull();
+    });
+  });
 });
 
 test('discard: the blocked change is removed, the confirmed values come back', async () => {

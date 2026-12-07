@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { resolveRouteGuardDestination } from '@/features/auth/routeGuard';
 import { SessionCheckView } from '@/features/auth/SessionCheckView';
 import { AccountDeletedDialog } from '@/features/sync/AccountDeletedDialog';
+import { BlockedStoreView } from '@/features/sync/BlockedStoreView';
 import { useAccountStore } from '@/features/sync/useAccountStore';
 import { useDeletionCheck } from '@/features/sync/useDeletionCheck';
 import { useSyncEngine } from '@/features/sync/useSyncEngine';
@@ -26,6 +27,12 @@ export default function AppLayout() {
 
   if (destination === 'auth') {
     return <Redirect href="/(auth)/welcome" />;
+  }
+
+  // 007: a newer or unreadable store stays unopened; never the 004 recovery actions (FR-025g/k).
+  // (`userId` is set here: the store query only runs for the guard's account.)
+  if (account.state === 'update_required' || account.state === 'unreadable') {
+    return <BlockedStoreView state={account.state} userId={userId ?? ''} onRetry={account.retry} />;
   }
 
   if (account.state !== 'ready') {

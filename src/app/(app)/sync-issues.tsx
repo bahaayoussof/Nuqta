@@ -17,6 +17,7 @@ import {
   useColors,
 } from '@/design-system/tokens';
 import {
+  issueTitle,
   reRead,
   type SyncIssue,
   type SyncIssueAction,
@@ -25,12 +26,17 @@ import {
   useSyncIssues,
 } from '@/features/sync/useSyncIssues';
 import { formatCalendarDate } from '@/lib/dates';
-import type { Entity, ServerRow } from '@/services/local/accountStore';
+import { formatAmount } from '@/lib/money';
+import type { DiscardPlan, Entity, ServerRow } from '@/services/local/accountStore';
 
 const FIELDS: Record<Entity, string[]> = {
   person: ['name', 'phone', 'relationship', 'notes'],
   occasion: ['title', 'type', 'occasion_date', 'notes'],
+  transaction: ['amount_minor', 'person_id', 'occasion_id', 'direction', 'transaction_date', 'note'],
 };
+
+/** 006: the discard dialog in view — plan evaluated when Discard is tapped (FR-022b). */
+type DiscardState = { entityId: string; entity: Entity; plan: DiscardPlan };
 
 type Values = Record<string, unknown>;
 
@@ -47,21 +53,42 @@ export default function SyncIssuesScreen() {
   const insets = useSafeAreaInsets();
   const { issues, serverRows, loading, run, running, errorKey, errorEntityId, store } =
     useSyncIssues();
-  const [discardId, setDiscardId] = useState<string | null>(null);
+  const [discard, setDiscard] = useState<DiscardState | null>(null);
+  const language = i18n.language === 'ar' ? 'ar' : 'en';
   const [savedConfirm, setSavedConfirm] = useState<{ issue: SyncIssue; row: ServerRow } | null>(
     null,
   );
   const [peek, setPeek] = useState<{ id: string; error: string | null } | null>(null);
 
-  const act = (action: SyncIssueAction, entityId: string) => {
+  const act = (action: SyncIssueAction, entityId: string, expected?: DiscardPlan) => {
     setPeek(null);
-    run({ action, entityId });
+    run({ action, entityId, expected });
   };
 
-  const display = (field: string, value: unknown) => {
+  /** Never-confirmed person/occasion: the dialog depends on its dependents now (006 FR-022b). */
+  const openDiscard = async (issue: SyncIssue) => {
+    const plan: DiscardPlan =
+      store && issue.entity !== 'transaction' ? await store.discardPlan(issue.entityId) : { kind: 'n/a' };
+    setDiscard({ entityId: issue.entityId, entity: issue.entity, plan });
+  };
+
+  const confirmDiscard = () => {
+    if (discard) {
+      const { plan } = discard;
+      act('discard', discard.entityId, plan.kind === 'n/a' ? undefined : plan);
+    }
+    setDiscard(null);
+  };
+
+  const display = (field: string, value: unknown, issue?: SyncIssue) => {
     if (value === null || value === undefined || value === '') return t('issues.emptyValue');
     if (field === 'type') return t(`occasions:types.${String(value)}`);
-    if (field === 'occasion_date') return formatCalendarDate(String(value), i18n.language);
+    if (field === 'occasion_date' || field === 'transaction_date')
+      return formatCalendarDate(String(value), i18n.language);
+    if (field === 'amount_minor') return formatAmount(Number(value), language);
+    if (field === 'direction') return t(`transactions:direction.${String(value).toLowerCase()}`);
+    if (field === 'person_id' || field === 'occasion_id')
+      return issue?.refNames[String(value)] ?? t('issues.emptyValue');
     return String(value);
   };
 
@@ -115,12 +142,12 @@ export default function SyncIssuesScreen() {
                     { color: colors.textPrimary },
                   ]}
                 >
-                  {display(field, issue.record[field])}
+                  {display(field, issue.record[field], issue)}
                 </Text>
               ) : null}
               {mode !== 'mine' ? (
                 <Text style={[styles.fieldValue, { color: colors.textPrimary }]}>
-                  {display(field, before[field])}
+                  {display(field, before[field], issue)}
                 </Text>
               ) : null}
             </View>
@@ -132,7 +159,7 @@ export default function SyncIssuesScreen() {
 
   const card = (issue: SyncIssue) => {
     const view = syncIssueView(issue);
-    const name = String(issue.record.name ?? issue.record.title ?? '');
+    const name = issueTitle(issue, language);
     const inlineError =
       peek?.id === issue.entityId && peek.error
         ? peek.error
@@ -149,7 +176,7 @@ export default function SyncIssuesScreen() {
       }[action];
       const onPress = {
         retry: () => act('retry', issue.entityId),
-        discard: () => setDiscardId(issue.entityId),
+        discard: () => void openDiscard(issue),
         edit: () => router.push(`/${issue.entity}/${issue.entityId}/edit` as Href),
         keepMine: () => act('keepMine', issue.entityId),
         useSaved: () => void openUseSaved(issue),
@@ -207,9 +234,10 @@ export default function SyncIssuesScreen() {
 
   const savedValues = savedConfirm
     ? FIELDS[savedConfirm.issue.entity]
-        .map((f) => `${t(`field.${f}`)}: ${display(f, savedConfirm.row[f])}`)
+        .map((f) => `${t(`field.${f}`)}: ${display(f, savedConfirm.row[f], savedConfirm.issue)}`)
         .join('\n')
     : '';
+  const plan = discard?.plan;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -226,16 +254,31 @@ export default function SyncIssuesScreen() {
       </ScrollView>
 
       <Dialog
-        visible={discardId !== null}
+        visible={plan?.kind === 'n/a' || plan?.kind === 'simple'}
         title={t('discard.title')}
         description={t('discard.body')}
         cancelLabel={t('issues.cancel')}
         confirmLabel={t('discard.confirm')}
-        onCancel={() => setDiscardId(null)}
-        onConfirm={() => {
-          if (discardId) act('discard', discardId);
-          setDiscardId(null);
-        }}
+        onCancel={() => setDiscard(null)}
+        onConfirm={confirmDiscard}
+      />
+      <Dialog
+        visible={plan?.kind === 'cascade'}
+        title={t(discard?.entity === 'occasion' ? 'cascade.titleOccasion' : 'cascade.titlePerson')}
+        description={t('cascade.body', { n: plan?.kind === 'cascade' ? plan.n : 0 })}
+        cancelLabel={t('cascade.cancel')}
+        confirmLabel={t('cascade.confirm')}
+        onCancel={() => setDiscard(null)}
+        onConfirm={confirmDiscard}
+      />
+      <Dialog
+        visible={plan?.kind === 'refused' || plan?.kind === 'changed'}
+        title={t('issues.title')}
+        description={
+          plan?.kind === 'refused' ? t('cascade.refused', { n: plan.n }) : t('cascade.changed')
+        }
+        cancelLabel={t('status.close')}
+        onCancel={() => setDiscard(null)}
       />
       <Dialog
         visible={savedConfirm !== null}

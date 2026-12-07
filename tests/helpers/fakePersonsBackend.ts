@@ -10,6 +10,7 @@
 import type { PersonRow } from '@/services/persons/personsRepository';
 
 import { duplicateKey, type Failure, failureResult, type Result, rlsViolation } from './fakeFailures';
+import { fakeTransactions } from './fakeTransactionsBackend';
 
 /** `version` / `last_op_id`: migration 0008 (004) — the server bumps `version` on every update. */
 type StoredRow = PersonRow & { user_id: string; version: number; last_op_id: string | null };
@@ -19,6 +20,7 @@ const rows = new Map<string, StoredRow>();
 let currentUser = 'user-a';
 let nextFailure: Failure | null = null;
 let dropNext = false;
+let maxRows = Infinity;
 let idCounter = 0;
 /** Column set of each update request, in order (004: updates send only changed fields). */
 const updates: { id?: string; columns: string[] }[] = [];
@@ -40,6 +42,8 @@ const checkViolation: Result = {
 
 class Query implements PromiseLike<Result> {
   private filters: ((row: StoredRow) => boolean)[] = [(row) => row.user_id === currentUser];
+  private orderBy: keyof StoredRow | null = null;
+  private max = Infinity;
   private expectOne = false;
 
   constructor(
@@ -59,6 +63,22 @@ class Query implements PromiseLike<Result> {
 
   is(column: keyof StoredRow, value: null) {
     this.filters.push((row) => row[column] === value);
+    return this;
+  }
+
+  /** 006 T006: PostgREST keyset paging (`order('id')`, `gt('id', x)`, `limit(n)`). */
+  order(column: keyof StoredRow) {
+    this.orderBy = column;
+    return this;
+  }
+
+  gt(column: keyof StoredRow, value: string) {
+    this.filters.push((row) => String(row[column]) > value);
+    return this;
+  }
+
+  limit(n: number) {
+    this.max = n;
     return this;
   }
 
@@ -136,6 +156,11 @@ class Query implements PromiseLike<Result> {
           });
       } else {
         affected = matching;
+        if (this.orderBy) {
+          const col = this.orderBy;
+          affected.sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : String(a[col]) > String(b[col]) ? 1 : 0));
+        }
+        affected = affected.slice(0, Math.min(this.max, maxRows)); // max_rows truncates silently
       }
     }
 
@@ -155,22 +180,30 @@ class Query implements PromiseLike<Result> {
   }
 }
 
-const from = jest.fn((_table: 'persons') => ({
+/**
+ * 006 T006: `transactions` is answered by its own fake, so suites whose mock routes every
+ * non-occasions table here keep working once the pull reads `transactions`.
+ */
+const from = jest.fn((table: 'persons' | 'transactions') =>
+  table === 'transactions' ? fakeTransactions.supabase.from(table) : personsTable());
+
+const personsTable = () => ({
   select: (_columns?: string) => new Query('select'),
   insert: (payload: Payload) => new Query('insert', payload),
   update: (payload: Payload) => {
     updates.push({ columns: Object.keys(payload) });
     return new Query('update', payload);
   },
-}));
+});
 
 export const fakePersons = {
   supabase: { from },
   rows,
   updates,
-  /** Signed-in user for the next calls (RLS owner). */
+  /** Signed-in user for the next calls (RLS owner); the transactions fake follows (006). */
   signInAs(userId: string) {
     currentUser = userId;
+    fakeTransactions.signInAs(userId);
   },
   /** Makes the next request fail without reaching the table (see `fakeFailures.ts`). */
   failNext(failure: Failure) {
@@ -184,6 +217,10 @@ export const fakePersons = {
   bumpBehind(id: string, fields: Payload = {}) {
     const row = rows.get(id)!;
     rows.set(id, { ...row, ...fields, version: row.version + 1, last_op_id: 'other-device' });
+  },
+  /** PostgREST `max_rows`: every select page is silently cut to `n` rows (006 F9/R8). */
+  setMaxRows(n: number) {
+    maxRows = n;
   },
   /** Seeds a row as if it already existed for `userId`. */
   seed(row: Partial<StoredRow> & { name: string; user_id?: string }) {
@@ -210,7 +247,9 @@ export const fakePersons = {
     currentUser = 'user-a';
     nextFailure = null;
     dropNext = false;
+    maxRows = Infinity;
     idCounter = 0;
     from.mockClear();
+    fakeTransactions.reset(); // transactions reference persons: never outlive them
   },
 };

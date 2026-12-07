@@ -22,6 +22,32 @@ export const stepFor = (s: StoreStatus): SignOutStep =>
     ? { kind: 'choose' }
     : { kind: 'pending', n: s.unsynchronized, blocked: s.blocked };
 
+/** One confirmation dialog (`sync` copy keys); Cancel is the dismiss action of each. */
+export type ConfirmDialog = { title: string; body: string; confirm: string; cancel: string };
+
+/**
+ * FR-025i.2 / FR-025k: removing a store this version cannot read. The count of unsynchronized
+ * changes is stated as unknown; removal starts only after both (spec §Copy flow rules).
+ */
+export const UNKNOWN_COUNT_CONFIRMATIONS: readonly ConfirmDialog[] = [
+  { title: 'unreadable.confirmTitle', body: 'unreadable.confirmBody', confirm: 'unreadable.continue', cancel: 'unreadable.cancel' },
+  { title: 'unreadable.confirmTitle', body: 'unreadable.finalBody', confirm: 'unreadable.finalConfirm', cancel: 'unreadable.cancel' },
+];
+
+/** The 004 single confirmation of "Remove saved data from another account" (FR-017e). */
+export const OTHER_DATA_CONFIRMATION: ConfirmDialog = {
+  title: 'otherData.confirmTitle',
+  body: 'otherData.confirmBody',
+  confirm: 'otherData.remove',
+  cancel: 'issues.cancel',
+};
+
+export const removalConfirmations = (readable: boolean): readonly ConfirmDialog[] =>
+  readable ? [OTHER_DATA_CONFIRMATION] : UNKNOWN_COUNT_CONFIRMATIONS;
+
+/** Sign out from the update-required state: Keep never touches the files; Remove → the two above. */
+export const BLOCKED_SIGN_OUT_CHOICES = ['keep', 'remove'] as const;
+
 const PAUSE_NOTE = {
   auth_required: 'status.signInRequired',
   deletion_pending: 'deletion.pending',
@@ -91,11 +117,12 @@ export function useSignOutFlow() {
         close();
       }),
     askRemove: (n: number) => setStep({ kind: 'confirmDelete', n }),
-    remove: () =>
+    /** `userId`: a blocked store (007) that never became the current store. */
+    remove: (userId?: string) =>
       during('remove', async () => {
-        const store = currentStoreOrNull();
+        const id = userId ?? currentStoreOrNull()?.userId;
         syncEngine.stop();
-        if (store) await removeAccountStore(store.userId, { signOut: true });
+        if (id) await removeAccountStore(id, { signOut: true });
         forgetSignedInUser(queryClient);
         close();
       }),

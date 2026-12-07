@@ -33,17 +33,25 @@ export function parseIsoDate(iso: string): CalendarDay | null {
 }
 
 /** `'2025-07-12'` → `12 يوليو 2025` (ar) / `12 July 2025` (en), Latin digits, no day shift. */
+// One formatter per language: building one per row cost seconds for 2 000 rows on Hermes (D5).
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatCalendarDate(iso: string, language: string): string {
   const parts = parseIsoDate(iso);
   if (!parts) return iso;
-  // Plain `en` is en-US (`July 12, 2025`); en-GB gives the day-month-year order of the Arabic UI.
-  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    numberingSystem: 'latn',
-    timeZone: 'UTC',
-  }).format(Date.UTC(parts.year, parts.month - 1, parts.day));
+  let format = dateFormats.get(language);
+  if (!format) {
+    // Plain `en` is en-US (`July 12, 2025`); en-GB gives the day-month-year order of the Arabic UI.
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      numberingSystem: 'latn',
+      timeZone: 'UTC',
+    });
+    dateFormats.set(language, format);
+  }
+  return format.format(Date.UTC(parts.year, parts.month - 1, parts.day));
 }
 
 /** Today on the device's calendar (local time, the user's "today"), as `YYYY-MM-DD`. */

@@ -208,6 +208,11 @@ Persons; resolve the wording below **before the Transactions feature** (roadmap 
   DESIGN.md's pairing as written. It must be confirmed (or the copy corrected) before the
   Transactions feature makes non-zero balances reachable.
 
+> **Resolved 2026-12-03 by `specs/005-transactions/spec.md` (Q1, R1, R3, FR-030)** — copy
+> corrected: positive (user owes the person) = `عليك` / `عليك فلوس`, paid/red; negative (person
+> owes the user) = `عنده` / `ليك فلوس`, received/green; chips in status order. Spec 005 is the
+> current authority; DESIGN.md §5/§12/§16/§17/§27 updated the same day.
+
 ## Complexity Tracking
 
 No constitution violations — section intentionally empty.

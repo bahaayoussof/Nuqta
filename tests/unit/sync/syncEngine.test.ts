@@ -3,10 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 
 import { type AccountStore, createAccountStore } from '@/services/local/accountStore';
-import { createSyncEngine } from '@/services/sync/syncEngine';
+import * as remote from '@/services/sync/remote';
+import { createSyncEngine, initializeStore } from '@/services/sync/syncEngine';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { fakeTransactions } from '../../helpers/fakeTransactionsBackend';
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
 let mockSessionUser: string | null = 'user-a';
@@ -70,6 +72,46 @@ afterEach(() => {
 });
 
 const outbox = () => db.getAllAsync('SELECT * FROM outbox');
+
+test('006: pull failure on page 3 of transactions → applyPull / initialize never called, store unchanged', async () => {
+  fakePersons.seed({ id: P, name: 'Ali' });
+  for (const n of [1, 2, 3, 4, 5]) fakeTransactions.seed({ id: `t-${n}`, person_id: P });
+  fakeTransactions.setMaxRows(2);
+  // Every pull: transactions pages 1–2 arrive, page 3 fails.
+  let txRequests = 0;
+  mockOnRequest = (table) => {
+    if (table === 'transactions' && ++txRequests % 3 === 0) fakeTransactions.failNext('server_error');
+  };
+  const applyPull = jest.spyOn(store, 'applyPull');
+  engine.start(store);
+  await engine.syncUntilIdle();
+  engine.stop();
+  expect(applyPull).not.toHaveBeenCalled();
+  expect(await db.getAllAsync('SELECT id FROM persons UNION ALL SELECT id FROM transactions')).toEqual([]);
+
+  const initialize = jest.spyOn(store, 'initialize');
+  expect(await initializeStore(store, { id: 'user-a' })).toBe('init_failed');
+  expect(initialize).not.toHaveBeenCalled();
+  expect(await store.isInitialized()).toBe(false);
+});
+
+test('006: markInFlight → false (op removed meanwhile) ⇒ 0 requests for that op', async () => {
+  await store.writeChange('person', 'create', P, person);
+  const send = jest.spyOn(remote, 'sendOp');
+  // The op is discarded after `nextOps` returned it, before it goes in flight.
+  const real = store.markInFlight;
+  jest.spyOn(store, 'markInFlight').mockImplementation(async (op) => {
+    await store.discard(op.entity_id);
+    return real(op);
+  });
+  engine.start(store);
+  await engine.syncUntilIdle();
+  expect(store.markInFlight).toHaveBeenCalledTimes(1);
+  expect(fakePersons.rows.size).toBe(0);
+  expect(send).not.toHaveBeenCalled(); // 0 requests for the op (only pulls ran)
+  expect(await outbox()).toEqual([]);
+  send.mockRestore();
+});
 
 test('drains ops per record in order, confirms, then pulls', async () => {
   await store.writeChange('person', 'create', P, person);

@@ -6,6 +6,7 @@ import { pullAll, sendOp } from '@/services/sync/remote';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { fakeTransactions } from '../../helpers/fakeTransactionsBackend';
 
 const mockRefreshSession = jest.fn();
 
@@ -228,4 +229,141 @@ test('pullAll returns own rows of both tables including archived', async () => {
 test('pullAll failure is classified', async () => {
   fakePersons.failNext('network');
   expect(await pullAll()).toEqual({ outcome: 'retry', category: 'network' });
+});
+
+// --- 006 T029: transactions ---------------------------------------------------------------------
+
+describe('transactions (006)', () => {
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const O = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const fields = {
+    person_id: P,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 1000,
+    transaction_date: '2026-12-01',
+    note: null,
+  };
+  const txOp = (kind: OutboxOp['kind'], payload: object) => op(kind, payload, { entity: 'transaction', entity_id: T });
+
+  beforeEach(() => {
+    fakePersons.seed({ id: P, name: 'Ali' });
+  });
+
+  test('create → insert with client id, user_id, last_op_id; confirmed with version 1', async () => {
+    const o = txOp('create', fields);
+    const result = await sendOp(o, null, OWNER);
+    expect(result).toMatchObject({ outcome: 'confirmed', row: { id: T, version: 1, last_op_id: o.op_id, amount_minor: 1000 } });
+    expect(fakeTransactions.rows.get(T)).toMatchObject({ user_id: OWNER });
+  });
+
+  test('update and archive carry the version guard and archived_at is null (C1)', async () => {
+    fakeTransactions.seed({ id: T, person_id: P });
+    expect(await sendOp(txOp('update', { amount_minor: 5 }), 1, OWNER)).toMatchObject({
+      outcome: 'confirmed',
+      row: { amount_minor: 5, version: 2 },
+    });
+    expect(await sendOp(txOp('archive', {}), 2, OWNER)).toMatchObject({ outcome: 'confirmed', row: { version: 3 } });
+    expect(fakeTransactions.updates.map((u) => [u.columns, u.eq, u.is])).toEqual([
+      [['amount_minor', 'last_op_id'], { id: T, version: 1 }, { archived_at: null }],
+      [['archived_at', 'last_op_id'], { id: T, version: 2 }, { archived_at: null }],
+    ]);
+  });
+
+  test('23503 (unknown or other-user person/occasion) → blocked dependency_missing', async () => {
+    expect(await sendOp(txOp('create', { ...fields, occasion_id: O }), null, OWNER)).toEqual({
+      outcome: 'blocked',
+      category: 'dependency_missing',
+    });
+    fakeOccasions.signInAs('user-b');
+    fakeOccasions.seed({ id: O, title: 'Theirs' });
+    expect(await sendOp(txOp('create', { ...fields, occasion_id: O }), null, OWNER)).toEqual({
+      outcome: 'blocked',
+      category: 'dependency_missing',
+    });
+    fakeTransactions.seed({ id: T, person_id: P });
+    expect(await sendOp(txOp('update', { person_id: 'missing' }), 1, OWNER)).toEqual({
+      outcome: 'blocked',
+      category: 'dependency_missing',
+    });
+  });
+
+  test('create 23505 + row not visible → blocked id_collision; person keeps server_error', async () => {
+    fakeTransactions.signInAs('user-b');
+    fakeTransactions.seed({ id: T, person_id: 'theirs' });
+    fakeTransactions.signInAs('user-a');
+    expect(await sendOp(txOp('create', fields), null, OWNER)).toEqual({ outcome: 'blocked', category: 'id_collision' });
+  });
+
+  test('create 23505 + row visible (lost response) → confirmed, one row', async () => {
+    const o = txOp('create', fields);
+    fakeTransactions.applyThenDrop();
+    expect(await sendOp(o, null, OWNER)).toEqual({ outcome: 'retry', category: 'network' });
+    expect(await sendOp(o, null, OWNER)).toMatchObject({ outcome: 'confirmed', row: { id: T } });
+    expect(fakeTransactions.rows.size).toBe(1);
+  });
+});
+
+describe('pullAll paging (006 R8)', () => {
+  const id = (n: number) => `t-${String(n).padStart(5, '0')}`;
+  const seedTx = (n: number) => {
+    for (let i = 1; i <= n; i += 1) fakeTransactions.seed({ id: id(i), person_id: P });
+  };
+  const txPages = () => fakeTransactions.requests.filter((r) => r.op === 'select');
+
+  test('server cap 3 < requested page 1 000: every row, in id order, ends on an empty page', async () => {
+    seedTx(10);
+    fakeTransactions.setMaxRows(3);
+    const result = await pullAll();
+    if (result.outcome !== 'ok') throw new Error(result.outcome);
+    expect(result.rows.transaction.map((r) => r.id)).toEqual(Array.from({ length: 10 }, (_, i) => id(i + 1)));
+    expect(txPages().map((r) => [r.gt, r.limit])).toEqual([
+      [undefined, 1000],
+      [id(3), 1000],
+      [id(6), 1000],
+      [id(9), 1000],
+      [id(10), 1000],
+    ]);
+  });
+
+  test.each([
+    [2345, 4],
+    [1000, 2],
+    [2000, 3],
+    [0, 1],
+  ])('%i rows → all returned in %i requests (last page empty)', async (n, requests) => {
+    seedTx(n);
+    const result = await pullAll();
+    if (result.outcome !== 'ok') throw new Error(result.outcome);
+    expect(result.rows.transaction).toHaveLength(n);
+    expect(new Set(result.rows.transaction.map((r) => r.id)).size).toBe(n);
+    expect(txPages()).toHaveLength(requests);
+  });
+
+  test('failure on page 3 of transactions → the whole pull fails', async () => {
+    seedTx(5);
+    fakeTransactions.setMaxRows(2);
+    fakeTransactions.failNext('server_error', 2);
+    expect(await pullAll()).toEqual({ outcome: 'retry', category: 'server_error' });
+    expect(txPages()).toHaveLength(3);
+  });
+
+  test('independent cursors per table', async () => {
+    for (const n of ['p-1', 'p-2', 'p-3']) fakePersons.seed({ id: n, name: n });
+    fakePersons.setMaxRows(2);
+    seedTx(3);
+    fakeTransactions.setMaxRows(1);
+    const result = await pullAll();
+    if (result.outcome !== 'ok') throw new Error(result.outcome);
+    expect(result.rows.person.map((r) => r.id)).toEqual(['p-1', 'p-2', 'p-3']);
+    expect(result.rows.transaction).toHaveLength(3);
+    expect(txPages()[1]!.gt).toBe(id(1)); // not a persons id
+  });
+
+  test('server ignoring the cursor (repeated id) → failure, no rows returned', async () => {
+    seedTx(3);
+    fakeTransactions.setMaxRows(2);
+    fakeTransactions.ignoreCursor();
+    expect(await pullAll()).toEqual({ outcome: 'retry', category: 'server_error' });
+  });
 });

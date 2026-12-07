@@ -73,7 +73,10 @@ Desktop.ini
 # May contain API keys, MCP config, sessions,
 # permissions, machine paths, or local state.
 # ============================================
-.claude/
+.claude/*
+!.claude/commands/
+!.claude/skills/
+
 .codex/
 .cursor/
 .opencode/
@@ -89,6 +92,7 @@ Desktop.ini
 !.wolf/STATUS.md
 !.wolf/memory.md
 !.wolf/cerebrum.md
+!.wolf/OPENWOLF.md
 
 # ============================================
 # Local-only development tools
@@ -103,3 +107,5 @@ src/dev/DesignSystemPreview.tsx
 # between agent sessions — never committed.
 # ============================================
 .local/
+# Local spec archives (not source)
+specs/005-transactions.zip

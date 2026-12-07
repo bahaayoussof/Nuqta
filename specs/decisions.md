@@ -593,3 +593,38 @@ runtime-verified:
 - **Invariant restated**: local data stays usable offline, after session expiry or rejection, with
   uncertain account status, and after a confirmed remote deletion; only synchronization pauses. No
   local-store lock and no automatic local-data deletion in these cases.
+
+### ADR-027 — Local store safety: schema detection before open, file-level removal (spec 007)
+**Status**: Accepted (text approved by the user 2026-12-03; applied by 007 T001-007). **Extends**:
+ADR-022, ADR-023, ADR-026.
+
+**Decision**: the schema version is read from the database files before
+any store is opened (WAL-aware, no write; WAL frames read by SQLite's documented recovery rules,
+stopping at the first invalid frame); any state that cannot be classified safely (any rollback
+journal, an unverifiable WAL header, or a case where the parser and real SQLite disagree) is
+unreadable, never "absent"; a store newer
+than the app is never written, migrated,
+rebuilt or deleted automatically (update-required state); every removal of local data deletes
+the database file and its `-wal`/`-shm`/`-journal` at file level under the existing removal
+marker, without opening the database.
+
+**Consequences**: older (004) builds have no guard; downgrade over an upgraded store is
+unsupported (accepted limitation, spec FR-025j).
+
+### ADR-028 — Transactions are synchronized offline-first (specs 005 + 006)
+**Status**: Accepted (text approved by the user 2026-12-07; applied by 006 T001-006). Spec 006 P2
+approves the *scope* (syncing transactions). **Extends**: ADR-022, ADR-026, ADR-027.
+
+**Decision**: Transactions use the per-account local store, the single outbox and the foreground
+sync engine of ADR-022, unchanged in scope (one active device, foreground only, Supabase
+PostgREST under RLS). Server `transactions` carries `version` + `last_op_id` like persons and
+occasions; "delete" is a one-way archive (`archived_at`). References are owner-checked by
+composite foreign keys `(person_id|occasion_id, user_id)`, `NO ACTION`, so account deletion
+still cascades. A transaction change is sent only after the person and occasion it will
+reference (its effective references) are confirmed; waiting is not failing and costs no attempt.
+
+**Local store** (spec 005, released together with 006): the outbox is rebuilt once (1 → 2) in one
+transaction that preserves every queued change and the sequence high-water mark.
+
+**Consequences**: Full pull is paged by id and each table ends
+only on an empty page (independent of the server's `max_rows`).

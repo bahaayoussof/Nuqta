@@ -124,14 +124,20 @@ Recommended semantic roles:
 
 ### Financial semantics
 
-Received / positive:
-- green semantic family
+Transaction direction (`TransactionRow`, `MoneyInput`, direction chips):
 
-Paid / negative:
-- red semantic family
+- Received (`استلمت`): green semantic family (`received`)
+- Paid (`دفعت`): red semantic family (`paid`)
 
-Settled / zero:
-- neutral gray semantic family
+Person balance status (`PersonRow`, Balance Summary, balance chips/segments) — balance =
+received − paid (formula unchanged); approved 2026-12-03 (spec 005 Q1/R3):
+
+- Positive (> 0) — the user owes the person (`عليك` / `عليك فلوس`): red semantic family (`paid` tokens)
+- Negative (< 0) — the person owes the user (`عنده` / `ليك فلوس`): green semantic family (`received` tokens)
+- Settled / zero (`خالص`): neutral gray semantic family
+
+Balance color follows who owes whom, not the direction of the transactions behind it. The
+`warning` tone stays reserved for sync state (§43) and is not used for balances.
 
 Do not rely on color alone. Text labels must communicate meaning too.
 
@@ -372,9 +378,12 @@ One shared `Badge` component.
 
 Required semantic variants:
 
-- received / positive
-- paid / negative
+- received (green) — transaction `استلمت`; negative balance `عنده` / `ليك فلوس`
+- paid (red) — transaction `دفعت`; positive balance `عليك` / `عليك فلوس`
 - neutral / settled
+
+Balance-status → tone mapping: §5 (approved 2026-12-03, spec 005 Q1/R3).
+
 - informational where approved
 
 Locked rule:
@@ -420,14 +429,18 @@ Layout:
 Semantic states:
 
 ### Received
+
 Helper example:
-- `هيتسجل المبلغ كاستلام`
+
+- `سيُسجّل المبلغ كمبلغ مستلَم`
 
 Use green semantic accent.
 
 ### Paid
+
 Helper example:
-- `هيتسجل المبلغ كدفع`
+
+- `سيُسجّل المبلغ كمبلغ مدفوع`
 
 Use red semantic accent.
 
@@ -446,6 +459,11 @@ Rules:
 - Arabic currency label: `ج.م`
 
 Do not use `EGP` in the Arabic UI.
+
+Props (contract, spec 005 `contracts/ui-screens.md`): `value: string` (raw typed text, parsed by
+`parseAmount` on save), `onChangeText`, `direction: 'RECEIVED' | 'PAID'` (tone `received` / `paid`
+tokens only), `error?: string` (inline, under the helper), `label`, `currency`, `helper`. Amount
+text and currency start-aligned per language direction (RTL), numeric keyboard.
 
 ---
 
@@ -488,6 +506,12 @@ Example:
 
 The row layout must remain consistent everywhere.
 
+Props (contract, spec 005): `personName`, `amountMinor` (via `formatAmount` + currency label),
+`direction` (badge `استلمت` green `received` / `دفعت` red `paid`), `occasionTitle?` (omitted with
+its separator when none), `date` (`formatCalendarDate`, no relative dates in 005), `syncState?`
+(existing sync badge when not synced), `onPress`. Start: name + metadata line `occasion • date`;
+end: amount over the badge.
+
 ---
 
 ## 16. PersonRow
@@ -508,7 +532,7 @@ Layout (RTL shown; mirrors in LTR):
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows
 - start side: person name (body strong, `textPrimary`, one line, ellipsis); below it, when the person has a relationship, the caption line (caption, `textMuted`, one line, ellipsis)
 - end side, stacked and end-aligned: amount on top, badge below (gap `space1`)
-- amount: number only in the row — no currency label (the export shows none); strong weight, tabular digits; color by status: positive `received`, negative `paid`, zero `textMuted`
+- amount: number only in the row — no currency label (the export shows none); strong weight, tabular digits; color by status (§5): positive `paid`, negative `received`, zero `textMuted`
 - badge: shared `Badge`, 4px radius, semantic surface tone of the status
 - the whole row is one pressable target opening Person Details
 
@@ -525,9 +549,11 @@ Do not add by default:
 
 Balance badge semantics:
 
-- `عنده` / positive family when appropriate
-- `عليك` / negative family when appropriate
+- `عليك` — positive balance (the user owes the person), `paid` (red) family
+- `عنده` — negative balance (the person owes the user), `received` (green) family
 - `خالص` neutral when zero
+
+(Approved 2026-12-03, spec 005 Q1/R3; replaces the earlier `عنده` positive / `عليك` negative pairing.)
 
 Financial wording must stay consistent with approved domain semantics.
 
@@ -552,7 +578,7 @@ Canonical Person Details balance summary:
 Visual reference: `files/design/exports/person_details_canonical/`.
 
 - top-right label: `صافي الحساب` (start edge; caption/secondary text)
-- large centered amount (amount large, colored by status: positive `received`, negative `paid`, zero `textMuted`)
+- large centered amount (amount large, colored by status (§5): positive `paid`, negative `received`, zero `textMuted`)
 - smaller currency, muted, on the same baseline right after the number in reading order
 - centered semantic badge below amount (shared `Badge`, slightly larger padding than in rows)
 - padding `space5`, radius `lg`
@@ -561,13 +587,14 @@ The export shows a soft blurred green decorative blob in the card corner. It is 
 
 Do not repeat the amount inside the badge.
 
-Status labels:
+Status labels (approved 2026-12-03, spec 005 Q1/R3):
 
-- `ليك فلوس`
-- `عليك فلوس`
-- `خالص`
+- positive balance (the user owes the person): `عليك فلوس`, `paid` (red) family
+- negative balance (the person owes the user): `ليك فلوس`, `received` (green) family
+- zero: `خالص`, neutral
 
 Do not use:
+
 - `متعادل`
 
 Do not show the old lower breakdown blocks such as:
@@ -714,7 +741,7 @@ Primary known use:
 - Occasion type picker (approved 2026-10-22): title `نوع المناسبة` with `Tag`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no actions row
 - date picker (`DatePickerSheet`, §10): same sheet, calendar content
 
-Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق الفلاتر` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
+Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
 
 Rules:
 
@@ -818,8 +845,8 @@ Structure (top to bottom):
   - start: small circular `primary` icon badge (Lucide `Users`, `primaryText`) next to the title block — screen identity icon, not an avatar
   - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
   - end: compact primary `Button` with leading `UserPlus` icon: `أضف شخص` (this IS the add-person action)
-- SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عنده` / `عليك` / `خالص`; actions `تطبيق الفلاتر` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
-- FilterChips row (§20): `الكل (n)` `عنده (n)` `عليك (n)` `خالص (n)`; counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
+- SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عليك` / `عنده` / `خالص` (status order positive, negative, settled; dots `paid` / `received` / `neutral` per §5 — approved 2026-12-03, spec 005 R1/R3); actions `تطبيق` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
+- FilterChips row (§20): `الكل (n)` `عليك (n)` `عنده (n)` `خالص (n)` (status order, approved 2026-12-03, spec 005 R1); counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
 - section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical
 - grouped PersonRows: one `surface` container, radius `lg`, subtle elevation, subtle dividers
 - footnote under the list, centered caption, muted: `يتم احتساب الرصيد تلقائياً من واقع المعاملات المسجلة`
@@ -833,6 +860,7 @@ Rows show the relationship caption line (§16, DA4). With a balance filter or se
 Keep it simple.
 
 Do not add:
+
 - profile avatars
 - transaction counts
 - extra analytics
@@ -851,7 +879,7 @@ Structure (top to bottom):
   - title: person name (screen title); caption subtitle below: `relationship • phone` with whichever are saved (phone always LTR digits), omitted when neither
   - end: circular icon actions `edit` (Lucide `Pencil`) → Edit Person, then `call` (Lucide `Phone`) only when a phone is saved → opens the device dialer with the number (localized error Toast if no dialer can open)
 - canonical balance summary (§17)
-- CTA to record transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — owned by the Transactions feature; NOT shown until that feature exists
+- CTA to record transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — built in 005 (active persons only), opens Record with the person pre-selected
 - transaction history:
   - section header row: start `سجل المعاملات المشتركة` (caption bold, `textPrimary`) followed by an informational badge with the count (`3 معاملات`); end `مرتبة حسب الأحدث` (caption, muted) — order is newest first
   - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
@@ -861,7 +889,7 @@ Structure (top to bottom):
 
 No BottomNavigation.
 
-Built from the export since the scope revision 2026-10-21: call action (DA5), relationship in the subtitle (DA2), notes card (DA3). Still not shown: the record-transaction CTA (Transactions feature).
+Built from the export since the scope revision 2026-10-21: call action (DA5), relationship in the subtitle (DA2), notes card (DA3). 005 adds the record-transaction CTA, real balance summary and transaction history.
 
 ---
 
@@ -874,6 +902,23 @@ Structure:
 - filter action
 - grouped canonical TransactionRows
 - canonical BottomNavigation
+
+Visual reference: `files/design/exports/transactions_list_canonical/` (light, Arabic). Detail
+(filled 2026-12-06, spec 005):
+
+- AppHeader root: circular `primary` icon badge (Lucide `ReceiptText`), title `المعاملات`, caption
+  subtitle `سجل الاستلام والدفع`; end: compact primary `Button` with `Plus`: `سجّل معاملة` → Record
+- SearchInput (`ابحث بالاسم أو المناسبة أو الملاحظة...`, matches person name, occasion title, note)
+  with the filter action `تصفية` (`SlidersHorizontal`) at the end → §30
+- FilterChips (direction): `الكل (n)` `استلمت (n)` `دفعت (n)`, dots `received` / `paid`; synchronized
+  with the sheet; shown only when transactions exist
+- section header row: start `جميع المعاملات` (caption bold), end `مرتبة حسب التاريخ` (caption muted);
+  order `transaction_date` desc, then newest created first
+- grouped TransactionRows (one surface, radius `lg`, subtle dividers); tap → Transaction Details
+- empty: shared `EmptyState` `لا توجد معاملات بعد` with the record action; no results: `EmptyState`
+  `لا توجد نتائج مطابقة` with one action `مسح البحث والفلاتر` (clears search and filters)
+
+Not built (spec 005 P7): "this month" chip, relative dates, footer quote.
 
 Do not add:
 
@@ -894,6 +939,12 @@ Use:
 
 No BottomNavigation.
 
+Detail (spec 005): title `تصفية المعاملات` + close; `SegmentedControl` direction `الكل / استلمت /
+دفعت` (section `نوع المعاملة`); `FormSelector` person (`الشخص`, default `كل الأشخاص`, active persons
+only); `FormSelector` occasion (`المناسبة`, default `كل المناسبات`, active occasions only); actions
+`تطبيق` (primary, `Check`) + `مسح الكل` (neutral). Draft state in the sheet, applied on
+Apply; direction stays in sync with the chips both ways.
+
 Do not create a separate form system for filters.
 
 ---
@@ -902,10 +953,24 @@ Do not create a separate form system for filters.
 
 Use approved detail layout.
 
+Visual reference: `files/design/exports/transaction_details/` (light, Arabic). Structure:
+
+- AppHeader detail: back action, title `تفاصيل المعاملة` (no share action — P7)
+- amount card: `surface`, radius `lg`, subtle decorative circle in the direction tone (as §14);
+  caption `المبلغ المسجل`, large amount (`formatAmount`) + smaller currency `ج.م`, direction badge
+  (`استلمت` green / `دفعت` red)
+- grouped info card (icon well + caption label + value per row, subtle dividers):
+  - person (`User`): name; end link `الملف` + directional chevron → Person Details
+  - occasion (`PartyPopper`): title, or `بدون مناسبة`
+  - date (`Calendar`): `formatCalendarDate` (label `التاريخ`, not "registration date"; no relative date)
+- note card only when a note exists (`NotebookPen` icon well, caption `ملاحظة`, text with line breaks)
+- existing sync badge when the transaction is not synced yet
+- pinned bottom actions:
+
 Actions:
 
 - primary: `تعديل المعاملة`
-- destructive-outline: `حذف المعاملة`
+- destructive-outline: `حذف المعاملة` → shared delete `Dialog` (§23)
 
 No BottomNavigation.
 
@@ -1022,22 +1087,27 @@ Use grouped sections with shared rows.
 Recommended sections:
 
 ### الحساب
+
 - الحساب والملف الشخصي
 
 ### التفضيلات
+
 - المظهر
 - اللغة
 
 ### البيانات
+
 - النسخ الاحتياطي
 - استعادة البيانات
 - تصدير البيانات
 
 ### الخصوصية
+
 - سياسة الخصوصية
 - حذف الحساب
 
 ### عن التطبيق
+
 - عن دفتر النقوط
 - الإصدار
 - الدعم
@@ -1198,27 +1268,34 @@ Then route to:
 Canonical reusable states:
 
 ### Empty
+
 - one shared EmptyState component
 
 ### Search no results
+
 - shared pattern
 - concise message
 - optional clear/reset action
 
 ### Loading
+
 Prefer:
+
 - skeletons
 - inline activity
 
 Avoid full-screen spinner for ordinary small operations.
 
 ### Save error
+
 - preserve entered data
 - clear localized error
 - retry when appropriate
 
 ### Session check
+
 One shared view for the app-open session check, used by every route group:
+
 - in flight: centered activity indicator (the auth-loading state)
 - could not complete: one short localized message (body text, centered) and one shared `Button`
   to retry
@@ -1226,11 +1303,13 @@ One shared view for the app-open session check, used by every route group:
 Existing tokens and components only — no new visual pattern, no illustration, no automatic retry.
 
 ### Delete confirmation
+
 - shared Dialog
 - cancel
 - destructive confirm
 
 ### Success
+
 - shared Toast / feedback pattern
 
 ### Sync state (004 Offline-First)
@@ -1344,6 +1423,7 @@ Arabic copy should be:
 Examples:
 
 Prefer:
+
 - `ليك فلوس`
 - `عليك فلوس`
 - `خالص`

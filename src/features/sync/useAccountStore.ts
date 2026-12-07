@@ -3,6 +3,8 @@ import { useCallback } from 'react';
 
 import {
   type AccountStore,
+  blockedStoreState,
+  type BlockedStoreState,
   completePendingRemovals,
   countQueuedOps,
   openAccountStore,
@@ -23,9 +25,48 @@ export type AccountStoreState =
 
 export interface LoadedAccountStore {
   store: AccountStore | null;
-  state: Exclude<AccountStoreState, 'initializing'>;
-  /** `upgrade_failed` only: nothing queued, so rebuilding from the server loses nothing (FR-032). */
+  /** 007: `update_required` / `unreadable` — the store stays unopened (FR-025g, FR-025k). */
+  state: Exclude<AccountStoreState, 'initializing'> | BlockedStoreState;
+  /**
+   * `upgrade_failed` only: detection proved a supported version and nothing is queued, so
+   * rebuilding from the server loses nothing (FR-032, FR-025k).
+   */
   canRebuild: boolean;
+}
+
+export type GuardAction = 'retry' | 'rebuild' | 'signOut' | 'remove';
+
+const GUARD_BODY = {
+  initializing: 'init.preparing',
+  init_failed: 'init.failed',
+  init_needs_connection: 'init.needsConnection',
+  upgrade_failed: 'init.upgradeFailed',
+  unreadable: 'init.upgradeFailed',
+  update_required: 'updateRequired.body',
+} as const;
+
+/**
+ * What a non-ready guard state shows (`sync` copy keys) and which actions it offers. Update
+ * required offers Sign out only; unreadable offers Retry and the double-confirmed removal, never
+ * rebuild (spec §Copy flow rules).
+ */
+export function guardView(
+  state: Exclude<AccountStoreState, 'ready'> | BlockedStoreState,
+  canRebuild: boolean,
+): { title: string | null; body: string; actions: GuardAction[] } {
+  const actions: Record<typeof state, GuardAction[]> = {
+    initializing: [],
+    init_failed: ['retry'],
+    init_needs_connection: ['retry'],
+    upgrade_failed: canRebuild ? ['retry', 'rebuild'] : ['retry'],
+    unreadable: ['retry', 'remove'],
+    update_required: ['signOut'],
+  };
+  return {
+    title: state === 'update_required' ? 'updateRequired.title' : null,
+    body: GUARD_BODY[state],
+    actions: actions[state],
+  };
 }
 
 export const accountStoreKey = (userId: string | null) => ['sync', 'store', userId] as const;
@@ -60,6 +101,8 @@ export async function loadAccountStore(
   try {
     ({ store, initialized } = await openAccountStore(userId));
   } catch (e) {
+    const blocked = blockedStoreState(e);
+    if (blocked) return { store: null, state: blocked, canRebuild: false };
     if (e instanceof LocalStoreError && e.category === 'upgrade_failed') {
       return { store: null, state: 'upgrade_failed', canRebuild: (await countQueuedOps(userId)) === 0 };
     }
@@ -97,7 +140,7 @@ export function useAccountStore(userId: string | null, profile: unknown) {
     await refetch();
   }, [refetch, userId]);
 
-  let state: AccountStoreState = 'initializing';
+  let state: AccountStoreState | BlockedStoreState = 'initializing';
   if (!query.isFetching) state = query.data?.state ?? (query.isError ? 'init_failed' : state);
 
   return {

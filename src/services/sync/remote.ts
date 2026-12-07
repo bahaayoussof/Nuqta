@@ -27,10 +27,18 @@ type Response = {
   status: number;
 };
 
-const TABLES: Record<Entity, { table: 'persons' | 'occasions'; columns: string }> = {
+/** 006: columns of `public.transactions` the client reads (0010). */
+export const TRANSACTION_COLUMNS =
+  'id, person_id, occasion_id, direction, amount_minor, transaction_date, note, archived_at, created_at, updated_at';
+
+const TABLES: Record<Entity, { table: 'persons' | 'occasions' | 'transactions'; columns: string }> = {
   person: { table: 'persons', columns: `${PERSON_COLUMNS}, version, last_op_id` },
   occasion: { table: 'occasions', columns: `${OCCASION_COLUMNS}, version, last_op_id` },
+  transaction: { table: 'transactions', columns: `${TRANSACTION_COLUMNS}, version, last_op_id` },
 };
+
+/** Rows requested per pull page; the server may return fewer (PostgREST `max_rows`). */
+export const PULL_PAGE = 1000;
 
 const AUTH_REQUIRED = { outcome: 'auth_required' } as const;
 const blocked = (category: SyncErrorCategory): Failure => ({ outcome: 'blocked', category });
@@ -51,6 +59,7 @@ function classify({ error, status }: Response): Failure {
   if (status >= 500 || /^PGRST00[0-3]$/.test(code)) {
     return { outcome: 'retry', category: 'server_error' };
   }
+  if (code === '23503') return blocked('dependency_missing'); // 006: referenced row not found
   if (code === '23514' || code.startsWith('22')) return blocked('validation');
   if (code === '42501') return blocked('forbidden');
   return { outcome: 'retry', category: 'unknown_error' };
@@ -105,7 +114,9 @@ export async function sendOp(
     // Same id already exists: our earlier send landed (visible), or the id is not ours.
     const row = await readById(op.entity, op.entity_id);
     if (isFailure(row)) return row;
-    return row ? { outcome: 'confirmed', row } : blocked('server_error');
+    if (row) return { outcome: 'confirmed', row };
+    // U9: a transaction id taken by another account can never succeed → its own reason.
+    return blocked(op.entity === 'transaction' ? 'id_collision' : 'server_error');
   }
 
   if (baseVersion === null) return blocked('not_found'); // never created on the server
@@ -141,15 +152,39 @@ export async function sendOp(
 
 export type PullResult = { outcome: 'ok'; rows: Record<Entity, ServerRow[]> } | Failure;
 
-/** Every own row of both tables, archived included (RLS scopes to the caller). */
+/**
+ * Every own row of the three tables, archived included (RLS scopes to the caller); 006 research
+ * R8: keyset pages per table (`order('id')`, `gt` last id). A table ends only on an empty page —
+ * a short page may just be the server's `max_rows` cap. Any failure, or a repeated id (the server
+ * ignored the cursor), fails the whole pull; nothing is returned for a partial read.
+ */
+// ponytail: full (paged) pull of every own row on each pass; switch to an `updated_at` cursor
+// (incremental pull) when the row count makes passes slow
 export async function pullAll(): Promise<PullResult> {
   const rows = {} as Record<Entity, ServerRow[]>;
-  for (const entity of ['person', 'occasion'] as const) {
+  for (const entity of Object.keys(TABLES) as Entity[]) {
     const { table, columns } = TABLES[entity];
-    const res = await withAuthRetry(() => supabase.from(table).select(columns));
-    if (!res) return AUTH_REQUIRED;
-    if (res.error) return classify(res);
-    rows[entity] = res.data as ServerRow[];
+    const all: ServerRow[] = [];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    for (;;) {
+      const after = cursor;
+      const res = await withAuthRetry(() => {
+        const query = supabase.from(table).select(columns);
+        return (after === null ? query : query.gt('id', after)).order('id').limit(PULL_PAGE);
+      });
+      if (!res) return AUTH_REQUIRED;
+      if (res.error) return classify(res);
+      const page = res.data as ServerRow[];
+      if (page.length === 0) break;
+      for (const row of page) {
+        if (seen.has(row.id)) return { outcome: 'retry', category: 'server_error' };
+        seen.add(row.id);
+      }
+      all.push(...page);
+      cursor = page[page.length - 1].id;
+    }
+    rows[entity] = all;
   }
   return { outcome: 'ok', rows };
 }

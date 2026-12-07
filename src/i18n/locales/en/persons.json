@@ -9,7 +9,7 @@
     "balanceStatus": "Balance status",
     "all": "All",
     "chip": "{{label}} ({{n}})",
-    "apply": "Apply filters",
+    "apply": "Apply",
     "clear": "Clear all"
   },
   "searchClear": "Clear search",
@@ -61,16 +61,20 @@
     "storageFull": "Your device is out of storage, so nothing was saved. Free up space and try again."
   },
   "details": {
+    "record": "Record a transaction with {{name}}",
     "back": "Back",
     "edit": "Edit person",
     "call": "Call",
     "callFailed": "Couldn't open the phone app.",
     "notesTitle": "Contact notes",
     "delete": "Delete person",
-    "backToList": "Back to people"
+    "backToList": "Back to people",
+    "balanceFailed": "Couldn't load the balance."
   },
   "history": {
     "title": "Shared transactions",
+    "count": "Transactions: {{n}}",
+    "sort": "Newest first",
     "empty": {
       "title": "No transactions yet",
       "body": "Transactions you record with this person will appear here."

@@ -6,12 +6,14 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
-import { SyncStateBadge } from '@/design-system/Badge';
+import { Badge, SyncStateBadge } from '@/design-system/Badge';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
+import { FormGroup } from '@/design-system/FormGroup';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
+import { TransactionRow } from '@/design-system/TransactionRow';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import {
   occasionsMutationKeys,
@@ -19,14 +21,15 @@ import {
   useOccasion,
 } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
+import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
 
 /**
  * Occasion Details (spec US3/US5, DESIGN.md §33 Occasion Details; Person Details pattern without a
- * balance): detail header (back, title, `type • date`, edit), the linked-transactions section —
- * always the empty state until the Transactions feature (real data only, no mock rows) — the
- * notes card when notes exist, and the delete (archive) action at the bottom. Not built: Balance
- * Summary, totals, record-transaction action. No BottomNavigation.
+ * balance): detail header (back, title, `type • date`, edit), the linked transactions (005: count
+ * badge, TransactionRows newest first, or the empty state), the notes card when notes exist, and
+ * the delete (archive) action at the bottom. Not built: Balance Summary, totals,
+ * record-transaction action. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,10 +37,12 @@ export default function OccasionDetailsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { occasion, transactionCount, loading, error, retry } = useOccasion(id);
+  const { occasion, transactions, transactionCount, loading, error, retry } = useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(occasionsMutationKeys.save);
+  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
+  const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
 
   const subtitle = occasion
     ? [
@@ -76,16 +81,36 @@ export default function OccasionDetailsScreen() {
     body = (
       <>
         <Toast visible={saved} message={t('toast.saved')} />
+        <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
+        <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
 
-        <Text
-          accessibilityRole="header"
-          style={[styles.sectionTitle, { color: colors.textPrimary }]}
-        >
-          {t('history.title')}
-        </Text>
-        {transactionCount === 0 ? (
+        <View style={styles.historyTitle}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.sectionTitle, { color: colors.textPrimary }]}
+          >
+            {t('history.title')}
+          </Text>
+          <Badge label={t('history.count', { n: transactionCount })} tone="info" />
+        </View>
+        {transactions.length === 0 ? (
           <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : null}
+        ) : (
+          <FormGroup>
+            {transactions.map((tx) => (
+              <TransactionRow
+                key={tx.id}
+                personName={tx.personName}
+                amountMinor={tx.amountMinor}
+                direction={tx.direction}
+                occasionTitle={tx.occasionTitle}
+                date={tx.date}
+                syncState={tx.syncState}
+                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              />
+            ))}
+          </FormGroup>
+        )}
 
         {occasion.notes ? (
           <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
@@ -145,6 +170,11 @@ export default function OccasionDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
+  historyTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+  },
   screen: {
     flex: 1,
   },

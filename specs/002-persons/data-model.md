@@ -97,6 +97,11 @@ person shows `0` / `settled`. The Transactions feature replaces only that source
 | `negative` | paid / red | `عليك` | `عليك فلوس` |
 | `settled` | neutral / gray | `خالص` | `خالص` |
 
+> **Superseded 2026-12-03 by `specs/005-transactions/spec.md` (Q1, R1, R3, FR-030)** — the table
+> above is the historical 002 mapping. Current authority: `positive` (user owes the person) →
+> paid / red, `عليك` / `عليك فلوس`, "You owe"; `negative` (person owes the user) → received /
+> green, `عنده` / `ليك فلوس`, "Owes you" / "You're owed"; `settled` unchanged. Formula unchanged.
+
 **List filter** (`src/features/persons/search.ts`): `BalanceFilter = 'all' | BalanceStatus`.
 `filterPersons(items, query, filter)` keeps items whose name or relationship matches the query
 (R11) **and** whose derived `status` equals the filter (`all` keeps every status).

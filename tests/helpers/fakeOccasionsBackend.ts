@@ -12,6 +12,7 @@ import type { OccasionRow } from '@/services/occasions/occasionsRepository';
 import { OCCASION_TYPES } from '@/types/occasions';
 
 import { duplicateKey, type Failure, failureResult, type Result, rlsViolation } from './fakeFailures';
+import { fakeTransactions } from './fakeTransactionsBackend';
 
 /** `version` / `last_op_id`: migration 0008 (004) — the server bumps `version` on every update. */
 type StoredRow = OccasionRow & { user_id: string; version: number; last_op_id: string | null };
@@ -22,6 +23,7 @@ const rows = new Map<string, StoredRow>();
 let currentUser = 'user-a';
 let nextFailure: Failure | null = null;
 let dropNext = false;
+let maxRows = Infinity;
 let idCounter = 0;
 /** Column set of each update request, in order (004: updates send only changed fields). */
 const updates: { id?: string; columns: string[] }[] = [];
@@ -60,6 +62,7 @@ function compare(a: StoredRow, b: StoredRow, { column, ascending, nullsFirst }: 
 class Query implements PromiseLike<Result> {
   private filters: ((row: StoredRow) => boolean)[] = [(row) => row.user_id === currentUser];
   private orders: Order[] = [];
+  private max = Infinity;
   private expectOne = false;
 
   constructor(
@@ -86,6 +89,17 @@ class Query implements PromiseLike<Result> {
   order(column: keyof OccasionRow, options: { ascending?: boolean; nullsFirst?: boolean } = {}) {
     const ascending = options.ascending ?? true;
     this.orders.push({ column, ascending, nullsFirst: options.nullsFirst ?? !ascending });
+    return this;
+  }
+
+  /** 006 T006: keyset paging (`gt('id', x)`, `limit(n)`; `order('id')` above). */
+  gt(column: keyof StoredRow, value: string) {
+    this.filters.push((row) => String(row[column]) > value);
+    return this;
+  }
+
+  limit(n: number) {
+    this.max = n;
     return this;
   }
 
@@ -168,6 +182,7 @@ class Query implements PromiseLike<Result> {
         return 0;
       });
     }
+    if (this.op === 'select') affected = affected.slice(0, Math.min(this.max, maxRows));
 
     if (this.expectOne) {
       return affected.length === 1
@@ -185,14 +200,18 @@ class Query implements PromiseLike<Result> {
   }
 }
 
-const from = jest.fn((_table: 'occasions') => ({
+/** 006 T006: `transactions` is answered by its own fake (suites routing every other table here). */
+const from = jest.fn((table: 'occasions' | 'transactions') =>
+  table === 'transactions' ? fakeTransactions.supabase.from(table) : occasionsTable());
+
+const occasionsTable = () => ({
   select: (_columns?: string) => new Query('select'),
   insert: (payload: Payload) => new Query('insert', payload),
   update: (payload: Payload) => {
     updates.push({ columns: Object.keys(payload) });
     return new Query('update', payload);
   },
-}));
+});
 
 export const fakeOccasions = {
   supabase: { from },
@@ -214,6 +233,10 @@ export const fakeOccasions = {
   bumpBehind(id: string, fields: Payload = {}) {
     const row = rows.get(id)!;
     rows.set(id, { ...row, ...fields, version: row.version + 1, last_op_id: 'other-device' });
+  },
+  /** PostgREST `max_rows`: every select page is silently cut to `n` rows (006 F9/R8). */
+  setMaxRows(n: number) {
+    maxRows = n;
   },
   /** Seeds a row as if it already existed for `userId`; later seeds are newer. */
   seed(row: Partial<StoredRow> & { title: string }) {
@@ -240,6 +263,7 @@ export const fakeOccasions = {
     currentUser = 'user-a';
     nextFailure = null;
     dropNext = false;
+    maxRows = Infinity;
     idCounter = 0;
     from.mockClear();
   },

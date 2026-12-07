@@ -154,6 +154,35 @@ test('(7) undo mixed with other fields + later archive: only relationship, then 
   expect(await store.ops(X)).toEqual([]);
 });
 
+// --- 006 T032b: transactions — Keep mine re-applies absolute values (no doubled amount) ---------
+
+test('006: transaction conflict → Keep mine sends the absolute amount once, server keeps its note', async () => {
+  const { fakeTransactions } = jest.requireActual('../../helpers/fakeTransactionsBackend');
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  await store.writeChange('transaction', 'create', T, {
+    person_id: X,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 1000,
+    transaction_date: '2026-12-01',
+    note: null,
+  });
+  await syncEngine.syncUntilIdle();
+  fakeTransactions.bumpBehind(T, { note: 'remote' });
+  await store.writeChange('transaction', 'update', T, { amount_minor: 1500 });
+  await syncEngine.syncUntilIdle();
+  expect((await store.ops(T))[0]?.last_error).toBe('conflict');
+  const from = fakeTransactions.updates.length;
+
+  await runSyncIssueAction(qc, store, 'keepMine', T);
+  await syncEngine.syncUntilIdle();
+  expect(fakeTransactions.rows.get(T)).toMatchObject({ amount_minor: 1500, note: 'remote', version: 3 });
+  expect(fakeTransactions.updates.slice(from).map((u: { columns: string[] }) => u.columns)).toEqual([
+    ['amount_minor', 'last_op_id'],
+  ]);
+  expect(await store.get('transaction', T)).toMatchObject({ amount_minor: 1500, note: 'remote', sync_state: 'synced' });
+});
+
 test('(8) all queued fields net-unchanged → resolved with no request, local = server', async () => {
   const from = await conflict({ notes: 'N' }, { phone: PHONE_B }, { phone: PHONE_A });
   await keepMine();

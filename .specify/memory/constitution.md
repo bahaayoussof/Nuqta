@@ -97,6 +97,12 @@ Completing a task, finishing a phase, passing tests, finishing a feature, or rec
 merge, rebase, or otherwise manipulate branches or history — authorization is scoped to the exact
 operation requested, never implied by task/workflow completion.
 
+Exception (feature branch): when the user starts a new Spec Kit feature by invoking `/speckit-specify`, the agent
+MAY create and switch to that feature's branch `feature/<NNN>-<slug>` (via the git extension's
+before_specify hook, naming per `.specify/extensions/git/git-config.yml`). This covers only creating that
+single feature branch; every other branch operation and Git write operation still requires an explicit
+per-instance user request.
+
 ## Architecture Layering
 
 Layering MUST follow: UI (screens/components) → feature hooks/use cases → repository layer →
@@ -149,8 +155,9 @@ feature. `.specify/feature.json` is the feature-context source for the current w
 NOT be modified except as an explicit Spec Kit feature-context operation.
 
 Creating, switching, renaming, or deleting a branch is a Git write operation and is governed by
-Principle X (Agent Safety and Change Discipline) — it requires explicit per-instance user request
-regardless of what this section documents as the convention.
+Principle X (Agent Safety and Change Discipline) — it requires explicit per-instance user request,
+except for the feature-branch exception defined in Principle X (creating `feature/<NNN>-<slug>` when
+the user invokes `/speckit-specify`). Branch naming follows `.specify/extensions/git/git-config.yml`.
 
 ## Governance
 
@@ -167,4 +174,7 @@ Amendment history:
   VIII and Architecture Layering reworded for the per-account local store and sync layer; source
   spec 004-offline-first (governance-drafts.md §1–§4, ADR-022).
 
-**Version**: 1.2.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-10-28
+- 1.3.0 (2026-12-03) — X and Git Branching Convention: allow the agent to create the feature branch when
+  the user invokes /speckit-specify; all other Git write operations unchanged.
+
+**Version**: 1.3.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-03

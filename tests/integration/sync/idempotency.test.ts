@@ -10,6 +10,7 @@ import { sendOp } from '@/services/sync/remote';
 import { createSyncEngine } from '@/services/sync/syncEngine';
 
 import { fakePersons } from '../../helpers/fakePersonsBackend';
+import { fakeTransactions } from '../../helpers/fakeTransactionsBackend';
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
 jest.mock('@/services/auth/supabaseClient', () => {
@@ -91,6 +92,56 @@ test('archive: applied then response lost → archived once, confirmed', async (
   expect(row.version).toBe(2);
   expect(await store.get('person', P)).toMatchObject({ sync_state: 'synced' });
   expect(await db.getAllAsync('SELECT * FROM outbox')).toEqual([]);
+});
+
+// --- 006 T032b: transactions (FR-019a–f, SC-006) -------------------------------------------------
+
+describe('transactions (006)', () => {
+  const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const tx = {
+    person_id: P,
+    occasion_id: null,
+    direction: 'PAID',
+    amount_minor: 2500,
+    transaction_date: '2026-12-01',
+    note: null,
+  };
+  const drop = async () => {
+    fakeTransactions.applyThenDrop();
+    await engine.syncUntilIdle();
+    await engine.syncUntilIdle();
+  };
+
+  beforeEach(async () => {
+    await store.writeChange('person', 'create', P, person);
+    await engine.syncUntilIdle();
+  });
+
+  test('create: response lost → one row, confirmed', async () => {
+    await store.writeChange('transaction', 'create', T, tx);
+    await drop();
+    expect(fakeTransactions.rows.size).toBe(1);
+    expect(await store.get('transaction', T)).toMatchObject({ sync_state: 'synced', server_version: 1 });
+  });
+
+  test('edit: response lost → one version bump, amount set once (absolute, never added)', async () => {
+    await store.writeChange('transaction', 'create', T, tx);
+    await engine.syncUntilIdle();
+    await store.writeChange('transaction', 'update', T, { amount_minor: 4000 });
+    await drop();
+    expect(fakeTransactions.rows.get(T)).toMatchObject({ amount_minor: 4000, version: 2 });
+    expect(await store.get('transaction', T)).toMatchObject({ sync_state: 'synced', server_version: 2 });
+  });
+
+  test('delete: response lost → archived once, confirmed', async () => {
+    await store.writeChange('transaction', 'create', T, tx);
+    await engine.syncUntilIdle();
+    await store.writeChange('transaction', 'archive', T, {});
+    await drop();
+    expect(fakeTransactions.rows.get(T)).toMatchObject({ version: 2 });
+    expect(fakeTransactions.rows.get(T)?.archived_at).not.toBeNull();
+    expect(await db.getAllAsync('SELECT * FROM outbox')).toEqual([]);
+  });
 });
 
 test('op in flight when the app died → reset at reopen, resent once, one row', async () => {

@@ -90,7 +90,8 @@ export function createSyncEngine() {
       tried.add(op.seq);
 
       const base = (await s.get(op.entity, op.entity_id))?.server_version ?? null;
-      await s.markInFlight(op);
+      // 006 (F10): removed or changed since `nextOps` (e.g. a discard) → nothing is sent.
+      if (!(await s.markInFlight(op))) continue;
       if (!(await gateOpen(s))) {
         await release(s);
         return changed;
@@ -107,7 +108,12 @@ export function createSyncEngine() {
         await s.confirm(op, result.row);
         changed = true;
       } else if (result.outcome === 'blocked') {
-        await s.markBlocked(op, result.category);
+        // 006 (FR-021d): 23503 while a dependency is still unconfirmed → wait again, net 0 attempts.
+        if (result.category === 'dependency_missing' && (await s.waitingOn(op))) {
+          await s.markWaiting(op);
+        } else {
+          await s.markBlocked(op, result.category);
+        }
         changed = true;
       } else if (result.outcome === 'auth_required') {
         // ADR-026: pause sync only; the op stays queued and local use continues.
@@ -133,8 +139,7 @@ export function createSyncEngine() {
 
     // FR-005: pull once nothing is waiting to be sent (no sendable head op, none in flight).
     // Blocked records — and ops queued behind them — do not hold the pull back: `applyPull`
-    // never touches a record that still has ops.
-    // ponytail: full pull; cursor paging above ~2 000 rows
+    // never touches a record that still has ops. Waiting transaction ops are not sendable.
     const sendable = (await s.nextOps(FAR_FUTURE)).length + (await s.status()).inFlight;
     if (sendable === 0 && (await gateOpen(s))) {
       const pulled = await pullAll();
@@ -143,6 +148,7 @@ export function createSyncEngine() {
       if (pulled.outcome === 'ok') {
         await s.applyPull('person', pulled.rows.person);
         await s.applyPull('occasion', pulled.rows.occasion);
+        await s.applyPull('transaction', pulled.rows.transaction);
         changed = true;
       } else if (pulled.outcome === 'auth_required') {
         await s.pauseSync('auth_required');

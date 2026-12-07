@@ -560,6 +560,13 @@ state and the user gets the D1 decision.
   later changes of the same record waiting, and let changes of other records continue.
 - **FR-016**: A blocked change MUST offer: edit-and-retry (when the record is still editable) and
   discard-after-confirmation; a change-conflict MUST offer the D1 choices.
+  > **Amended 2026-12-03 by `specs/006-transactions-sync/spec.md` FR-022–022f** (moved from 005 by
+  > the 2026-12-03 split): discarding the
+  > never-confirmed creation of a person or occasion that transactions depend on is either a
+  > **cascade discard** (all dependents never confirmed: distinct destructive confirmation, one
+  > atomic step removing the record and exactly those transactions with their queued changes) or
+  > **refused** (any dependent confirmed by the server). Discard without dependents, and discard of
+  > a confirmed record's queued edits, are unchanged.
 - **FR-016a**: "Keep mine" MUST revalidate the current server version and apply only the fields
   changed locally since the last server-confirmed copy on top of it; untouched fields keep the
   server's values; a field changed on both sides takes the local value. The write MUST be guarded
@@ -692,6 +699,17 @@ state and the user gets the D1 decision.
 - **FR-032**: If local data of an account with no unsynchronized changes (pending, in progress or
   blocked) is unusable, the app MAY rebuild it from the server (online) after telling the user; if
   any unsynchronized change exists it MUST NOT rebuild without the user's explicit confirmation.
+  > **Amended 2026-12-03 by `specs/007-store-safety/spec.md` FR-025f–025l** (moved from 005 by the
+  > 2026-12-03 split; FR-027a, FR-031,
+  > FR-032): the store's schema version is checked before any upgrade or write. A store whose schema
+  > is **newer** than the app supports is not "unusable" in the FR-032 sense: it shows an
+  > update-required state, never offers retry-upgrade, rebuild from server, reset or delete, and is
+  > never written. Explicit user-confirmed removal (FR-027, FR-017e) stays available for it. **All**
+  > removals (sign-out remove, inactive removal, rebuild, interrupted-removal completion) now use one
+  > file-level deletion that never opens the database and verifies the main, `-wal`, `-shm` and
+  > `-journal` files are gone (007 FR-025l), still under the FR-027a durable removal marker. A store
+  > whose version cannot be determined gets Retry and removal only, no rebuild (007 FR-025k).
+  > FR-031/032 apply unchanged to stores of a known, supported schema.
 
 **Single-device constraint**
 
