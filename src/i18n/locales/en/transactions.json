@@ -63,10 +63,10 @@
   },
   "validation": {
     "amountRequired": "Enter the amount.",
-    "amountInvalid": "Enter the amount in numbers only.",
-    "amountTooSmall": "The amount must be more than zero.",
-    "amountDecimals": "Use at most two decimal places.",
-    "amountTooLarge": "The maximum amount is 10,000,000 EGP.",
+    "amountInvalid": "Use numbers only.",
+    "amountTooSmall": "Amount must be more than zero.",
+    "amountDecimals": "Use up to 2 decimal places.",
+    "amountTooLarge": "Max amount is 10 million EGP",
     "personRequired": "Choose a person.",
     "noteTooLong": "The note is too long."
   },
@@ -86,7 +86,7 @@
   },
   "delete": {
     "title": "Delete this transaction?",
-    "body": "This transaction will be archived and removed from lists and balances.",
+    "body": "This transaction will be hidden from lists and balances.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },
@@ -99,6 +99,6 @@
     "notFound": "This transaction doesn't exist or was deleted.",
     "personArchived": "This person was deleted. Choose another person.",
     "occasionArchived": "This occasion was deleted. Choose another one or no occasion.",
-    "storageFull": "Your device storage is full, so nothing was saved. Free up some space and try again."
+    "storageFull": "Device storage is full, so nothing was saved. Free up space and try again."
   }
 }

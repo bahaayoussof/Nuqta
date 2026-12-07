@@ -5,7 +5,7 @@
   "searchClear": "Clear search",
   "total": "Total occasions ({{n}})",
   "sortedNewest": "Newest first",
-  "footnote": "A record of gifts and duties for every social occasion",
+  "footnote": "Track gifts and money for every occasion",
   "row": {
     "transactions": "Transactions: {{n}}"
   },
@@ -29,26 +29,26 @@
   "loadFailed": "Couldn't load occasions.",
   "retry": "Try again",
   "form": {
-    "addTitle": "Add a new occasion",
+    "addTitle": "Add occasion",
     "editTitle": "Edit occasion",
     "context": "Occasions",
     "close": "Close",
-    "identityCaption": "Record an occasion to collect its gift transactions",
+    "identityCaption": "Add an occasion to group its gift transactions",
     "title": "Occasion name *",
     "titlePlaceholder": "e.g. Ahmed & Mona's wedding",
     "type": "Occasion type *",
-    "typePlaceholder": "Choose the occasion type",
+    "typePlaceholder": "Choose occasion type",
     "typeSheetTitle": "Occasion type",
     "date": "Occasion date (optional)",
     "datePlaceholder": "Choose a date",
     "notes": "Notes (optional)",
-    "notesPlaceholder": "Venue or hall, other details...",
+    "notesPlaceholder": "Venue, hall, or other details...",
     "selectHint": "Tap to choose",
-    "linkNote": "You can link any cash transaction to this occasion while recording it.",
+    "linkNote": "You can link any transaction to this occasion when you record it.",
     "save": "Save occasion",
     "titleRequired": "Occasion name is required",
     "titleTooLong": "The occasion name is too long.",
-    "typeRequired": "Choose the occasion type",
+    "typeRequired": "Choose an occasion type",
     "notesTooLong": "The notes are too long."
   },
   "date": {
@@ -78,7 +78,7 @@
   },
   "delete": {
     "title": "Delete this occasion?",
-    "body": "This occasion will leave your list. Its existing records are kept. This can't be undone.",
+    "body": "This occasion will be hidden from your list, but past transactions are kept. This can't be undone.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },
@@ -87,9 +87,9 @@
     "deleted": "Occasion deleted"
   },
   "errors": {
-    "network": "Couldn't connect. Check your internet connection and try again.",
+    "network": "No internet. Check your connection and try again.",
     "generic": "Couldn't save the occasion. Try again.",
     "notFound": "This occasion doesn't exist or was deleted.",
-    "storageFull": "Your device is out of storage, so nothing was saved. Free up space and try again."
+    "storageFull": "Device storage is full, so nothing was saved. Free up space and try again."
   }
 }

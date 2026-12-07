@@ -57,7 +57,7 @@ describe('invalid sign-in (T045)', () => {
     for (const copy of [authEn.signIn.errors.invalidCredentials, authAr.signIn.errors.invalidCredentials]) {
       expect(copy.trim()).toBeTruthy();
     }
-    expect(authEn.signIn.errors.invalidCredentials).toBe('The email or password is incorrect.');
+    expect(authEn.signIn.errors.invalidCredentials).toBe('Wrong email or password.');
   });
 
   it.each([

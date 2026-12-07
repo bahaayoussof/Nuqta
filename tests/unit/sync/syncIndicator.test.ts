@@ -29,9 +29,9 @@ test('RB-1b: tapping sign-in-required opens the keep/remove help with Sign in (s
   const en = jest.requireActual('@/i18n/locales/en/sync.json').status.signInRequiredHelp;
   const ar = jest.requireActual('@/i18n/locales/ar/sync.json').status.signInRequiredHelp;
   expect(en).toMatch(/keep using this data here/);
-  expect(en).toMatch(/remove it when you sign out/);
-  expect(ar).toMatch(/متابعة استخدام هذه البيانات هنا/);
-  expect(ar).toMatch(/إزالتها عند تسجيل الخروج/);
+  expect(en).toMatch(/delete it when you sign out/);
+  expect(ar).toMatch(/تكمل شغل على البيانات دي هنا/);
+  expect(ar).toMatch(/حذفها وإنت بتخرج من الحساب/);
 });
 
 test('nothing queued → synced (hidden)', () => {

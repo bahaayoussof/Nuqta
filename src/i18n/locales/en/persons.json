@@ -16,7 +16,7 @@
   "add": "Add person",
   "sectionTitle": "People",
   "sortedAlphabetically": "Sorted A–Z",
-  "balanceFootnote": "Balances are calculated automatically from recorded transactions",
+  "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {
     "title": "No people yet",
     "body": "Add your first person to start recording transactions with them.",
@@ -29,9 +29,9 @@
   "loadFailed": "Couldn't load people.",
   "retry": "Try again",
   "form": {
-    "addTitle": "Add a new person",
+    "addTitle": "Add person",
     "context": "People",
-    "identityCaption": "Who this person is, so you can find them later",
+    "identityCaption": "Contact details to find and follow up with them",
     "name": "Full name *",
     "namePlaceholder": "e.g. Hossam Elsayed",
     "phone": "Mobile number (optional)",
@@ -42,7 +42,7 @@
     "notes": "Notes (optional)",
     "notesPlaceholder": "Address or other details...",
     "notesTooLong": "The notes are too long.",
-    "balanceNote": "This person's balance appears once the first transaction is recorded.",
+    "balanceNote": "Their balance appears after your first transaction together.",
     "save": "Save person",
     "close": "Close",
     "nameRequired": "Enter the person's name.",
@@ -55,10 +55,10 @@
     "deleted": "Person deleted"
   },
   "errors": {
-    "network": "Couldn't connect. Check your internet connection and try again.",
+    "network": "No internet. Check your connection and try again.",
     "generic": "Couldn't save the person. Try again.",
     "notFound": "This person doesn't exist or was deleted.",
-    "storageFull": "Your device is out of storage, so nothing was saved. Free up space and try again."
+    "storageFull": "Device storage is full, so nothing was saved. Free up space and try again."
   },
   "details": {
     "record": "Record a transaction with {{name}}",
@@ -82,7 +82,7 @@
   },
   "delete": {
     "title": "Delete this person?",
-    "body": "This person will leave your people list. Their existing records are kept. This can't be undone.",
+    "body": "This person will be hidden from your list, but past transactions are kept. This can't be undone.",
     "cancel": "Cancel",
     "confirm": "Delete"
   }

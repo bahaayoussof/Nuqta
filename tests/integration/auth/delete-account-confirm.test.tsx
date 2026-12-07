@@ -52,7 +52,7 @@ describe('delete-account confirmation (T071)', () => {
   });
 
   it('the confirmation says the action is permanent, in Arabic and English', () => {
-    expect(authEn.account.delete.confirmBody).toMatch(/permanently/);
-    expect(authAr.account.delete.confirmBody).toMatch(/نهائيًا/);
+    expect(authEn.account.delete.confirmBody).toMatch(/for good.*can't be undone/);
+    expect(authAr.account.delete.confirmBody).toMatch(/نهائيًا.*مش هتقدر ترجّعه تاني/);
   });
 });
