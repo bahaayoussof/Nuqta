@@ -130,7 +130,7 @@ as T015 user A (one person, `Ahmed Ali`). Arabic RTL light + dark; English LTR (
 | List — chips `الكل (1)` `عنده (0)` `عليك (0)` `خالص (1)` | same | ✅ pill chips, selected `primary`; counts derived. Row wraps instead of scrolling (DESIGN.md §20) — fits one line in ar and en |
 | List — row caption (relationship) | same (`صديق مقرب • …`) | ✅ caption under name, start-aligned, muted; no activity text (DA4) |
 | List — chip with no matches | not exported | ✅ shared no-results + `مسح البحث والتصفية` |
-| Filter sheet | `filter_bottom_sheet_canonical` | ✅ handle, `tune` icon + `تصفية الأشخاص`, circular close, `حالة الرصيد` + SegmentedControl with status dots, `تطبيق الفلاتر` + `مسح الكل`; opens with the current filter; Clear resets the draft only; Apply commits + closes; Android back closes without change. Transactions fields not copied |
+| Filter sheet | `filter_bottom_sheet_canonical` | ✅ handle, `tune` icon + `تصفية الأشخاص`, circular close, `حالة الرصيد` + SegmentedControl with status dots, `تطبيق` + `مسح الكل`; opens with the current filter; Clear resets the draft only; Apply commits + closes; Android back closes without change. Transactions fields not copied |
 | Details — header `Close friend • 01001223456`, edit + call | `person_details_canonical` | ✅ order matches (edit, then call at the far end); call opens the Google dialer with the number pre-filled, no call placed |
 | Details — `ملاحظات التواصل` card | same | ✅ icon + title, two lines kept, start-aligned |
 | Add/Edit — relationship + notes grouped fields | `add_edit_person` (+ relationship, not exported) | ✅ same row style; notes multiline, icon on first line, regular weight; edit pre-fills |

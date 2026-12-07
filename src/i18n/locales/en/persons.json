@@ -9,7 +9,7 @@
     "balanceStatus": "Balance status",
     "all": "All",
     "chip": "{{label}} ({{n}})",
-    "apply": "Apply filters",
+    "apply": "Apply",
     "clear": "Clear all"
   },
   "searchClear": "Clear search",

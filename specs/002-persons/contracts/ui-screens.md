@@ -50,7 +50,7 @@ Persons filter sheet — shared `BottomSheet` (export `filter_bottom_sheet_canon
 content only): icon `SlidersHorizontal` + title `persons:filter.title` (`تصفية الأشخاص`), close
 (`persons:filter.close`); section label `persons:filter.balanceStatus` (`حالة الرصيد`) +
 `SegmentedControl` (`الكل` / `عنده` / `عليك` / `خالص`; status dot `received` / `paid` /
-`neutral` on the last three, none on `الكل`); actions: primary `Button` `Check` `persons:filter.apply` (`تطبيق الفلاتر`) →
+`neutral` on the last three, none on `الكل`); actions: primary `Button` `Check` `persons:filter.apply` (`تطبيق`) →
 commit + close, `neutral` `Button` `persons:filter.clear` (`مسح الكل`) → draft = `all`. Opens with
 the current filter; dismissal discards the draft.
 

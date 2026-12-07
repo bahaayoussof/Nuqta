@@ -125,11 +125,13 @@ Recommended semantic roles:
 ### Financial semantics
 
 Transaction direction (`TransactionRow`, `MoneyInput`, direction chips):
+
 - Received (`استلمت`): green semantic family (`received`)
 - Paid (`دفعت`): red semantic family (`paid`)
 
 Person balance status (`PersonRow`, Balance Summary, balance chips/segments) — balance =
 received − paid (formula unchanged); approved 2026-12-03 (spec 005 Q1/R3):
+
 - Positive (> 0) — the user owes the person (`عليك` / `عليك فلوس`): red semantic family (`paid` tokens)
 - Negative (< 0) — the person owes the user (`عنده` / `ليك فلوس`): green semantic family (`received` tokens)
 - Settled / zero (`خالص`): neutral gray semantic family
@@ -381,6 +383,7 @@ Required semantic variants:
 - neutral / settled
 
 Balance-status → tone mapping: §5 (approved 2026-12-03, spec 005 Q1/R3).
+
 - informational where approved
 
 Locked rule:
@@ -426,13 +429,17 @@ Layout:
 Semantic states:
 
 ### Received
+
 Helper example:
+
 - `سيُسجّل المبلغ كمبلغ مستلَم`
 
 Use green semantic accent.
 
 ### Paid
+
 Helper example:
+
 - `سيُسجّل المبلغ كمبلغ مدفوع`
 
 Use red semantic accent.
@@ -587,6 +594,7 @@ Status labels (approved 2026-12-03, spec 005 Q1/R3):
 - zero: `خالص`, neutral
 
 Do not use:
+
 - `متعادل`
 
 Do not show the old lower breakdown blocks such as:
@@ -733,7 +741,7 @@ Primary known use:
 - Occasion type picker (approved 2026-10-22): title `نوع المناسبة` with `Tag`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no actions row
 - date picker (`DatePickerSheet`, §10): same sheet, calendar content
 
-Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق الفلاتر` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
+Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
 
 Rules:
 
@@ -837,7 +845,7 @@ Structure (top to bottom):
   - start: small circular `primary` icon badge (Lucide `Users`, `primaryText`) next to the title block — screen identity icon, not an avatar
   - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
   - end: compact primary `Button` with leading `UserPlus` icon: `أضف شخص` (this IS the add-person action)
-- SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عليك` / `عنده` / `خالص` (status order positive, negative, settled; dots `paid` / `received` / `neutral` per §5 — approved 2026-12-03, spec 005 R1/R3); actions `تطبيق الفلاتر` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
+- SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عليك` / `عنده` / `خالص` (status order positive, negative, settled; dots `paid` / `received` / `neutral` per §5 — approved 2026-12-03, spec 005 R1/R3); actions `تطبيق` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
 - FilterChips row (§20): `الكل (n)` `عليك (n)` `عنده (n)` `خالص (n)` (status order, approved 2026-12-03, spec 005 R1); counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
 - section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical
 - grouped PersonRows: one `surface` container, radius `lg`, subtle elevation, subtle dividers
@@ -852,6 +860,7 @@ Rows show the relationship caption line (§16, DA4). With a balance filter or se
 Keep it simple.
 
 Do not add:
+
 - profile avatars
 - transaction counts
 - extra analytics
@@ -933,7 +942,7 @@ No BottomNavigation.
 Detail (spec 005): title `تصفية المعاملات` + close; `SegmentedControl` direction `الكل / استلمت /
 دفعت` (section `نوع المعاملة`); `FormSelector` person (`الشخص`, default `كل الأشخاص`, active persons
 only); `FormSelector` occasion (`المناسبة`, default `كل المناسبات`, active occasions only); actions
-`تطبيق الفلاتر` (primary, `Check`) + `مسح الكل` (neutral). Draft state in the sheet, applied on
+`تطبيق` (primary, `Check`) + `مسح الكل` (neutral). Draft state in the sheet, applied on
 Apply; direction stays in sync with the chips both ways.
 
 Do not create a separate form system for filters.
@@ -1078,22 +1087,27 @@ Use grouped sections with shared rows.
 Recommended sections:
 
 ### الحساب
+
 - الحساب والملف الشخصي
 
 ### التفضيلات
+
 - المظهر
 - اللغة
 
 ### البيانات
+
 - النسخ الاحتياطي
 - استعادة البيانات
 - تصدير البيانات
 
 ### الخصوصية
+
 - سياسة الخصوصية
 - حذف الحساب
 
 ### عن التطبيق
+
 - عن دفتر النقوط
 - الإصدار
 - الدعم
@@ -1254,27 +1268,34 @@ Then route to:
 Canonical reusable states:
 
 ### Empty
+
 - one shared EmptyState component
 
 ### Search no results
+
 - shared pattern
 - concise message
 - optional clear/reset action
 
 ### Loading
+
 Prefer:
+
 - skeletons
 - inline activity
 
 Avoid full-screen spinner for ordinary small operations.
 
 ### Save error
+
 - preserve entered data
 - clear localized error
 - retry when appropriate
 
 ### Session check
+
 One shared view for the app-open session check, used by every route group:
+
 - in flight: centered activity indicator (the auth-loading state)
 - could not complete: one short localized message (body text, centered) and one shared `Button`
   to retry
@@ -1282,11 +1303,13 @@ One shared view for the app-open session check, used by every route group:
 Existing tokens and components only — no new visual pattern, no illustration, no automatic retry.
 
 ### Delete confirmation
+
 - shared Dialog
 - cancel
 - destructive confirm
 
 ### Success
+
 - shared Toast / feedback pattern
 
 ### Sync state (004 Offline-First)
@@ -1400,6 +1423,7 @@ Arabic copy should be:
 Examples:
 
 Prefer:
+
 - `ليك فلوس`
 - `عليك فلوس`
 - `خالص`

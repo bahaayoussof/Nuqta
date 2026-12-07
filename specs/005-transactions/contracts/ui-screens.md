@@ -68,7 +68,7 @@ archived (it is not part of the field-scoped edit).
 | `filter.occasion` | المناسبة | Occasion |
 | `filter.anyPerson` | كل الأشخاص | All people |
 | `filter.anyOccasion` | كل المناسبات | All occasions |
-| `filter.apply` | تطبيق الفلاتر | Apply filters |
+| `filter.apply` | تطبيق | Apply |
 | `filter.clear` | مسح الكل | Clear all |
 | `list.section` | جميع المعاملات | All transactions |
 | `list.sort` | مرتبة حسب التاريخ | Sorted by date |

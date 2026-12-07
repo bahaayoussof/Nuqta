@@ -9,7 +9,7 @@
     "balanceStatus": "حالة الرصيد",
     "all": "الكل",
     "chip": "{{label}} ({{n}})",
-    "apply": "تطبيق الفلاتر",
+    "apply": "تطبيق",
     "clear": "مسح الكل"
   },
   "searchClear": "مسح البحث",
