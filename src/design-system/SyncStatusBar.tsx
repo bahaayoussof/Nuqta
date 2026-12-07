@@ -15,13 +15,23 @@ export interface SyncStatusBarProps {
   icon: LucideIcon;
   /** `attention` only: icon in `warning`. */
   warning?: boolean;
+  /** Syncing progress (0–100): renders a thin progress bar along the bottom edge. */
+  progress?: number;
   onPress?: () => void;
 }
 
-export function SyncStatusBar({ text, icon: Icon, warning = false, onPress }: SyncStatusBarProps) {
+export function SyncStatusBar({
+  text,
+  icon: Icon,
+  warning = false,
+  progress,
+  onPress,
+}: SyncStatusBarProps) {
   const colors = useColors();
   const { i18n } = useTranslation();
   const Chevron = i18n.dir() === 'rtl' ? ChevronLeft : ChevronRight;
+  const clampedProgress =
+    progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
 
   return (
     <Pressable
@@ -35,22 +45,39 @@ export function SyncStatusBar({ text, icon: Icon, warning = false, onPress }: Sy
         { backgroundColor: pressed ? colors.background : colors.surfaceSubtle },
       ]}
     >
-      <Icon
-        size={icon.size - spacing.space2}
-        strokeWidth={icon.strokeWidth}
-        color={warning ? colors.warning : colors.textSecondary}
-      />
-      <View style={styles.textSlot}>
-        <Text style={[styles.text, { color: colors.textSecondary }]} numberOfLines={2}>
-          {text}
-        </Text>
-      </View>
-      {onPress ? (
-        <Chevron
+      <View style={styles.row}>
+        <Icon
           size={icon.size - spacing.space2}
           strokeWidth={icon.strokeWidth}
-          color={colors.textMuted}
+          color={warning ? colors.warning : colors.textSecondary}
         />
+        <View style={styles.textSlot}>
+          <Text style={[styles.text, { color: colors.textSecondary }]} numberOfLines={2}>
+            {text}
+          </Text>
+        </View>
+        {onPress ? (
+          <Chevron
+            size={icon.size - spacing.space2}
+            strokeWidth={icon.strokeWidth}
+            color={colors.textMuted}
+          />
+        ) : null}
+      </View>
+      {clampedProgress !== undefined ? (
+        <View
+          testID="sync-progress-bar"
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: 100, now: clampedProgress }}
+          style={[styles.progressTrack, { backgroundColor: colors.borderStrong }]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${clampedProgress}%`, backgroundColor: colors.focus },
+            ]}
+          />
+        </View>
       ) : null}
     </Pressable>
   );
@@ -58,10 +85,13 @@ export function SyncStatusBar({ text, icon: Icon, warning = false, onPress }: Sy
 
 const styles = StyleSheet.create({
   bar: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space2,
-    minHeight: 44,
     paddingVertical: spacing.space2,
     paddingHorizontal: spacing.space4,
   },
@@ -74,6 +104,17 @@ const styles = StyleSheet.create({
     fontFamily,
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
+  },
+  progressTrack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
   },
 });
 

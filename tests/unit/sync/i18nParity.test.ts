@@ -35,23 +35,39 @@ const CONTRACT_KEYS = [
   'errors.needsConnection',
 ];
 
-it('ar and en have identical key sets', () => {
-  expect(Object.keys(arFlat).sort()).toEqual(Object.keys(enFlat).sort());
+const COUNTED_SUFFIX = /(Few|One)$/;
+const baseKey = (k: string) => k.replace(COUNTED_SUFFIX, '');
+const arBases = Array.from(new Set(Object.keys(arFlat).map(baseKey))).sort();
+const enBases = Array.from(new Set(Object.keys(enFlat).map(baseKey))).sort();
+
+it('ar and en have identical base key sets and two-form counted pairs', () => {
+  expect(arBases).toEqual(enBases);
+  for (const base of enBases) {
+    const hasFew = `${base}Few` in arFlat;
+    const hasOne = `${base}One` in enFlat;
+    expect([base, hasFew]).toEqual([base, hasOne]);
+  }
+  expect(Object.keys(arFlat).some((k) => /_(zero|one|two|few|many|other)$/.test(k))).toBe(false);
+  expect(Object.keys(enFlat).some((k) => /_(zero|one|two|few|many|other)$/.test(k))).toBe(false);
 });
 
 it('contains every contract key, and not the auth-owned Welcome notice', () => {
-  expect(Object.keys(enFlat)).toEqual(expect.arrayContaining(CONTRACT_KEYS));
+  expect(enBases).toEqual(expect.arrayContaining(CONTRACT_KEYS));
   expect(Object.keys(enFlat).some((k) => k.includes('lockedDataNotice'))).toBe(false);
 });
 
 it('no value is empty; placeholders match and never use count', () => {
   const vars = (s: unknown) => (String(s).match(/{{\s*\w+\s*}}/g) ?? []).sort();
   for (const [key, value] of Object.entries(enFlat)) {
-    for (const v of [value, arFlat[key]]) {
-      expect([key, typeof v === 'string' && v.trim().length > 0]).toEqual([key, true]);
-      expect([key, /{{\s*count\s*}}/.test(String(v))]).toEqual([key, false]);
+    expect([key, typeof value === 'string' && value.trim().length > 0]).toEqual([key, true]);
+    expect([key, /{{\s*count\s*}}/.test(String(value))]).toEqual([key, false]);
+    if (key in arFlat) {
+      expect([key, vars(arFlat[key])]).toEqual([key, vars(value)]);
     }
-    expect([key, vars(arFlat[key])]).toEqual([key, vars(value)]);
+  }
+  for (const [key, value] of Object.entries(arFlat)) {
+    expect([key, typeof value === 'string' && value.trim().length > 0]).toEqual([key, true]);
+    expect([key, /{{\s*count\s*}}/.test(String(value))]).toEqual([key, false]);
   }
 });
 

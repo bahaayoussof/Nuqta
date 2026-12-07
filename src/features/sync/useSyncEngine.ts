@@ -4,11 +4,19 @@ import { useEffect } from 'react';
 import { occasionsKeys } from '@/features/occasions/useOccasions';
 import { personsKeys } from '@/features/persons/usePersons';
 import { transactionsKeys } from '@/features/transactions/queries';
-import { type AccountStore, getActiveLocalAccount } from '@/services/local/accountStore';
+import { type AccountStore, getActiveLocalAccount, type StoreStatus } from '@/services/local/accountStore';
 import { syncEngine, type SyncEngineOptions } from '@/services/sync/syncEngine';
 
-/** Per account, so one account's counts are never shown for another. */
-export const syncStatusKey = (userId: string) => ['sync', 'status', userId] as const;
+import {
+  INITIAL_SYNC_PROGRESS,
+  nextSyncProgress,
+  type SyncProgressState,
+  syncProgressKey,
+  syncRunningKey,
+  syncStatusKey,
+} from './useSyncStatus';
+
+export { syncStatusKey };
 
 /**
  * Engine options for `store` (T033): the extra gate keeps it to the current local account; the
@@ -17,7 +25,24 @@ export const syncStatusKey = (userId: string) => ['sync', 'status', userId] as c
 export function syncEngineOptions(queryClient: QueryClient, store: AccountStore): SyncEngineOptions {
   return {
     gate: async () => (await getActiveLocalAccount()) === store.userId,
-    onStatus: (status) => queryClient.setQueryData(syncStatusKey(store.userId), status),
+    onRunningChange: (running) => {
+      queryClient.setQueryData(syncRunningKey(store.userId), running);
+      const cached = queryClient.getQueryData<StoreStatus>(syncStatusKey(store.userId));
+      const remaining = cached ? cached.pending + cached.inFlight : 0;
+      queryClient.setQueryData<SyncProgressState>(
+        syncProgressKey(store.userId),
+        (prev = INITIAL_SYNC_PROGRESS) => nextSyncProgress(prev, remaining, running),
+      );
+    },
+    onStatus: (status) => {
+      queryClient.setQueryData(syncStatusKey(store.userId), status);
+      const running = queryClient.getQueryData<boolean>(syncRunningKey(store.userId)) ?? false;
+      queryClient.setQueryData<SyncProgressState>(
+        syncProgressKey(store.userId),
+        (prev = INITIAL_SYNC_PROGRESS) =>
+          nextSyncProgress(prev, status.pending + status.inFlight, running),
+      );
+    },
     onChange: () => {
       void queryClient.invalidateQueries({ queryKey: personsKeys.all });
       void queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
@@ -36,6 +61,10 @@ export function useSyncEngine(store: AccountStore | null) {
   useEffect(() => {
     if (!store) return;
     syncEngine.start(store, syncEngineOptions(queryClient, store));
-    return () => syncEngine.stop();
+    return () => {
+      syncEngine.stop();
+      queryClient.setQueryData(syncRunningKey(store.userId), false);
+      queryClient.setQueryData(syncProgressKey(store.userId), INITIAL_SYNC_PROGRESS);
+    };
   }, [queryClient, store]);
 }

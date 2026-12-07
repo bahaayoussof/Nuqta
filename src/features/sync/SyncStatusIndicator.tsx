@@ -7,13 +7,19 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/design-system/Dialog';
 import { SyncStatusBar } from '@/design-system/SyncStatusBar';
 import { requestReauthentication } from '@/features/auth/useAuth';
+import { formatNumber } from '@/lib/money';
 
 import { checkDeletion, useDeletionNotices } from './useDeletionCheck';
-import { indicatorAction, type SyncIndicatorState, useSyncStatus } from './useSyncStatus';
+import {
+  countedSyncKey,
+  indicatorAction,
+  type SyncIndicatorState,
+  useSyncStatus,
+} from './useSyncStatus';
 
 const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: LucideIcon }> = {
-  offline_pending: { key: 'status.offlinePending', icon: CloudOff },
-  waiting: { key: 'status.waiting', icon: Clock },
+  offline_pending: { key: 'status.pending', icon: CloudOff },
+  waiting: { key: 'status.pending', icon: Clock },
   syncing: { key: 'status.syncing', icon: RefreshCw },
   attention: { key: 'status.attention', icon: AlertTriangle },
   sign_in_required: { key: 'status.signInRequired', icon: LogIn },
@@ -28,14 +34,27 @@ const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: L
  * keep/remove (T047). The deletion states never offer an ordinary sign-in.
  */
 export function SyncStatusIndicator() {
-  const { t } = useTranslation('sync');
+  const { t, i18n } = useTranslation('sync');
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { state, n } = useSyncStatus();
+  const { state, n, percent } = useSyncStatus();
   const [dialog, setDialog] = useState<'foreground' | 'signIn' | 'needsConnection' | 'stillPending' | null>(null);
 
   if (state === 'synced') return null;
+  if ((state === 'offline_pending' || state === 'waiting') && n <= 0) return null;
   const { key, icon } = VIEW[state];
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const formattedCount = formatNumber(n, lang);
+  const formattedPercent = formatNumber(percent ?? 0, lang);
+  const text =
+    state === 'syncing'
+      ? t(key, { percent: formattedPercent })
+      : t(
+          state === 'offline_pending' || state === 'waiting' || state === 'attention'
+            ? countedSyncKey(key, n, lang)
+            : key,
+          { n: formattedCount },
+        );
 
   const action = indicatorAction(state);
   const onPress =
@@ -58,28 +77,29 @@ export function SyncStatusIndicator() {
   return (
     <>
       <SyncStatusBar
-        text={t(key, { n })}
+        text={text}
         icon={icon}
         warning={state === 'attention'}
+        progress={state === 'syncing' ? (percent ?? 0) : undefined}
         onPress={onPress}
       />
       <Dialog
         visible={dialog === 'foreground'}
-        title={t(key, { n })}
+        title={text}
         description={t('status.foregroundOnlyInfo')}
         cancelLabel={t('status.close')}
         onCancel={close}
       />
       <Dialog
         visible={dialog === 'needsConnection'}
-        title={t(key, { n })}
+        title={text}
         description={t('errors.needsConnection')}
         cancelLabel={t('status.close')}
         onCancel={close}
       />
       <Dialog
         visible={dialog === 'stillPending'}
-        title={t(key, { n })}
+        title={text}
         description={t('deletion.stillPending')}
         cancelLabel={t('status.close')}
         onCancel={close}

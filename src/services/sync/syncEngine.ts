@@ -15,6 +15,8 @@ export type SyncEngineOptions = {
   /** Extra app-level gate (e.g. the store is still the current local account). */
   gate?: () => boolean | Promise<boolean>;
   onStatus?: (status: StoreStatus) => void;
+  /** Display-only notification when a sync run starts (`true`) or finishes (`false`). */
+  onRunningChange?: (running: boolean) => void;
   /** Local data changed from the server side (confirm, block, pull) → refetch lists. */
   onChange?: () => void;
 };
@@ -66,6 +68,16 @@ export function createSyncEngine() {
 
   /** The store may already be closed (removal / sign-out): `resetInFlight` runs again at open. */
   const release = (s: AccountStore) => s.resetInFlight().catch(() => undefined);
+
+  async function emitStatus(s: AccountStore) {
+    if (!options.onStatus || store !== s) return;
+    try {
+      const status = await s.status();
+      if (store === s) options.onStatus?.(status);
+    } catch {
+      // Store may already be closed during sign-out or removal.
+    }
+  }
 
   async function log(s: AccountStore, op: OutboxOp | null, outcome: string) {
     const entry = {
@@ -135,6 +147,7 @@ export function createSyncEngine() {
           break;
         }
       }
+      await emitStatus(s);
     }
 
     // FR-005: pull once nothing is waiting to be sent (no sendable head op, none in flight).
@@ -175,8 +188,10 @@ export function createSyncEngine() {
     }
     const s = store;
     if (!s) return Promise.resolve();
+    options.onRunningChange?.(true);
     running = (async () => {
       try {
+        await emitStatus(s);
         let changed = false;
         do {
           rerun = false;
@@ -184,7 +199,6 @@ export function createSyncEngine() {
         } while (rerun && store === s);
         if (store !== s) return;
         if (changed) options.onChange?.();
-        options.onStatus?.(await s.status());
         await schedule(s);
       } catch (e) {
         // A failed run (e.g. "database is locked") must not leave the queue without a timer:
@@ -193,6 +207,10 @@ export function createSyncEngine() {
         throw e;
       } finally {
         running = null;
+        if (store === s) {
+          options.onRunningChange?.(false);
+          await emitStatus(s);
+        }
         // A store started while this run was busy with the previous one gets its own run.
         if (store !== null && store !== s) trigger();
       }
@@ -228,6 +246,8 @@ export function createSyncEngine() {
     },
 
     trigger,
+
+    isRunning: () => running !== null,
 
     /** Sign-out "Sync now": every eligible op once, ignoring backoff; caller re-counts after. */
     async syncUntilIdle() {

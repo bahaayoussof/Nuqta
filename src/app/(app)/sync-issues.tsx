@@ -25,8 +25,9 @@ import {
   syncIssueView,
   useSyncIssues,
 } from '@/features/sync/useSyncIssues';
+import { countedSyncKey } from '@/features/sync/useSyncStatus';
 import { formatCalendarDate } from '@/lib/dates';
-import { formatAmount } from '@/lib/money';
+import { formatAmount, formatNumber } from '@/lib/money';
 import type { DiscardPlan, Entity, ServerRow } from '@/services/local/accountStore';
 
 const FIELDS: Record<Entity, string[]> = {
@@ -265,7 +266,10 @@ export default function SyncIssuesScreen() {
       <Dialog
         visible={plan?.kind === 'cascade'}
         title={t(discard?.entity === 'occasion' ? 'cascade.titleOccasion' : 'cascade.titlePerson')}
-        description={t('cascade.body', { n: plan?.kind === 'cascade' ? plan.n : 0 })}
+        description={t(
+          countedSyncKey('cascade.body', plan?.kind === 'cascade' ? plan.n : 0, language),
+          { n: formatNumber(plan?.kind === 'cascade' ? plan.n : 0, language) },
+        )}
         cancelLabel={t('cascade.cancel')}
         confirmLabel={t('cascade.confirm')}
         onCancel={() => setDiscard(null)}
@@ -275,7 +279,11 @@ export default function SyncIssuesScreen() {
         visible={plan?.kind === 'refused' || plan?.kind === 'changed'}
         title={t('issues.title')}
         description={
-          plan?.kind === 'refused' ? t('cascade.refused', { n: plan.n }) : t('cascade.changed')
+          plan?.kind === 'refused'
+            ? t(countedSyncKey('cascade.refused', plan.n, language), {
+                n: formatNumber(plan.n, language),
+              })
+            : t('cascade.changed')
         }
         cancelLabel={t('status.close')}
         onCancel={() => setDiscard(null)}

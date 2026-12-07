@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Dialog } from '@/design-system/Dialog';
+import { countedSyncKey } from '@/features/sync/useSyncStatus';
+import { formatNumber } from '@/lib/money';
 
 import {
   BLOCKED_SIGN_OUT_CHOICES,
@@ -106,7 +108,8 @@ export function BlockedSignOutDialogs({
 
 /** T046: the D2 dialogs (contracts/ui-states.md §User sign-out). */
 export function SignOutDialogs({ flow }: { flow: ReturnType<typeof useSignOutFlow> }) {
-  const { t } = useTranslation('sync');
+  const { t, i18n } = useTranslation('sync');
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   const { step, note, busy } = flow;
   const noteText = note ? t(note) : null;
 
@@ -142,8 +145,14 @@ export function SignOutDialogs({ flow }: { flow: ReturnType<typeof useSignOutFlo
         description={
           step.kind === 'pending'
             ? [
-                t('signOut.pendingBody', { n: step.n }),
-                step.blocked > 0 ? t('signOut.blockedNote', { b: step.blocked }) : null,
+                t(countedSyncKey('signOut.pendingBody', step.n, lang), {
+                  n: formatNumber(step.n, lang),
+                }),
+                step.blocked > 0
+                  ? t(countedSyncKey('signOut.blockedNote', step.blocked, lang), {
+                      b: formatNumber(step.blocked, lang),
+                    })
+                  : null,
               ]
                 .filter(Boolean)
                 .join('\n\n')
@@ -178,7 +187,11 @@ export function SignOutDialogs({ flow }: { flow: ReturnType<typeof useSignOutFlo
         visible={step.kind === 'confirmDelete'}
         title={t('signOut.title')}
         description={
-          step.kind === 'confirmDelete' ? t('signOut.confirmDelete', { n: step.n }) : undefined
+          step.kind === 'confirmDelete'
+            ? t(countedSyncKey('signOut.confirmDelete', step.n, lang), {
+                n: formatNumber(step.n, lang),
+              })
+            : undefined
         }
         cancelLabel={t('signOut.cancel')}
         onCancel={() => void flow.start()}

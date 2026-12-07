@@ -7,11 +7,26 @@ export const MAX_AMOUNT_MINOR = 1_000_000_000;
 // Built once per language: a new Intl.NumberFormat per row cost seconds for 2 000 rows on Hermes
 // (device D5, same as the SC-002 collator fix).
 const separatorCache = new Map<'ar' | 'en', { group: string; decimal: string }>();
+const numberFormatCache = new Map<'ar' | 'en', Intl.NumberFormat>();
+
+function numberFormat(language: 'ar' | 'en'): Intl.NumberFormat {
+  let cached = numberFormatCache.get(language);
+  if (!cached) {
+    cached = new Intl.NumberFormat(language, { numberingSystem: 'latn', useGrouping: true });
+    numberFormatCache.set(language, cached);
+  }
+  return cached;
+}
+
+/** Formats an integer or finite number using the app's cached Latin-digit locale formatter. */
+export function formatNumber(value: number, language: 'ar' | 'en'): string {
+  return numberFormat(language).format(value);
+}
 
 function separators(language: 'ar' | 'en') {
   let cached = separatorCache.get(language);
   if (!cached) {
-    const format = new Intl.NumberFormat(language, { numberingSystem: 'latn', useGrouping: true });
+    const format = numberFormat(language);
     const part = (n: number, type: 'group' | 'decimal') =>
       format.formatToParts(n).find((p) => p.type === type)?.value;
     cached = { group: part(1000, 'group') ?? ',', decimal: part(1.5, 'decimal') ?? '.' };
