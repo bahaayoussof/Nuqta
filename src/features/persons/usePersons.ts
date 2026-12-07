@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   balancesQueryOptions,
-  transactionsKeys,
+  invalidateTransactionNames,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
@@ -96,11 +96,11 @@ export function personsErrorKey(error: unknown): PersonsErrorKey {
 
 /**
  * Saved locally: refresh every persons query and let the engine send the change (004). 005:
- * transaction lists show person names, so they refresh too.
+ * transaction lists and details show person names, so they refresh too.
  */
 function afterLocalWrite(queryClient: QueryClient) {
   syncEngine.trigger();
-  void queryClient.invalidateQueries({ queryKey: transactionsKeys.list });
+  void invalidateTransactionNames(queryClient);
   return queryClient.invalidateQueries({ queryKey: personsKeys.all });
 }
 
@@ -174,13 +174,19 @@ export function usePerson(id: string) {
   const list = useQuery(transactionsListQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const refetchBalances = balances.refetch;
+  const retryBalance = useCallback(() => void refetchBalances(), [refetchBalances]);
   const transactions = useMemo(
     () => (list.data ?? []).filter((t) => t.personId === id),
     [list.data, id],
   );
   return {
     person: query.data ?? null,
-    ...(balances.data?.get(id) ?? NO_BALANCE),
+    // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
+    // person → a real settled 0 (no transactions).
+    balance: balances.data ? (balances.data.get(id) ?? NO_BALANCE) : null,
+    balanceError: balances.isError ? personsErrorKey(balances.error) : null,
+    retryBalance,
     transactions,
     loading: (query.isPending || balances.isPending) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,

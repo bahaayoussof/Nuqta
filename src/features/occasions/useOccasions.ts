@@ -10,8 +10,8 @@ import { useCallback, useMemo } from 'react';
 
 import { guardedMutate } from '@/features/persons/usePersons';
 import {
+  invalidateTransactionNames,
   occasionCountsQueryOptions,
-  transactionsKeys,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
@@ -64,7 +64,7 @@ export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
 /** Saved locally: refresh every occasions query and let the engine send the change (004). */
 function afterLocalWrite(queryClient: QueryClient) {
   syncEngine.trigger();
-  void queryClient.invalidateQueries({ queryKey: transactionsKeys.list }); // 005: titles in rows
+  void invalidateTransactionNames(queryClient); // 005: titles in rows and details
   return queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
 }
 

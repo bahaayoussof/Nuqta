@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import * as repository from '@/services/transactions/transactionsRepository';
 
@@ -10,10 +10,20 @@ import * as repository from '@/services/transactions/transactionsRepository';
 export const transactionsKeys = {
   all: ['transactions'] as const,
   list: ['transactions', 'list'] as const,
+  details: ['transactions', 'detail'] as const,
   detail: (id: string) => ['transactions', 'detail', id] as const,
   balances: ['transactions', 'balances'] as const,
   occasionCounts: ['transactions', 'occasionCounts'] as const,
 };
+
+/** Person/occasion saved: the list and every mounted detail carry personName / occasionTitle. */
+export function invalidateTransactionNames(queryClient: QueryClient) {
+  return Promise.all(
+    [transactionsKeys.list, transactionsKeys.details].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
+}
 
 export const transactionsListQueryOptions = queryOptions({
   queryKey: transactionsKeys.list,

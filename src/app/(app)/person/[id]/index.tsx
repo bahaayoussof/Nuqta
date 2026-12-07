@@ -40,7 +40,8 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
-  const { person, balanceMinor, status, transactions, loading, error, retry } = usePerson(id);
+  const { person, balance, balanceError, retryBalance, transactions, loading, error, retry } =
+    usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(personsMutationKeys.save);
@@ -88,7 +89,26 @@ export default function PersonDetailsScreen() {
         <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
         <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
         <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
-        <BalanceSummary balanceMinor={balanceMinor} status={status} currencyLabel={currencyLabel} />
+        {balance ? (
+          <BalanceSummary
+            balanceMinor={balance.balanceMinor}
+            status={balance.status}
+            currencyLabel={currencyLabel}
+          />
+        ) : (
+          // Balance query failed: say so, never show a zero (PR #2 review).
+          <View style={styles.error}>
+            <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+              {t(balanceError === 'errors.network' ? balanceError : 'details.balanceFailed')}
+            </Text>
+            <Button
+              label={t('retry')}
+              variant="secondary"
+              fullWidth={false}
+              onPress={retryBalance}
+            />
+          </View>
+        )}
 
         {person.archivedAt ? null : (
           <Button

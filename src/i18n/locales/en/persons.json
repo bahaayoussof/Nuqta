@@ -68,7 +68,8 @@
     "callFailed": "Couldn't open the phone app.",
     "notesTitle": "Contact notes",
     "delete": "Delete person",
-    "backToList": "Back to people"
+    "backToList": "Back to people",
+    "balanceFailed": "Couldn't load the balance."
   },
   "history": {
     "title": "Shared transactions",
