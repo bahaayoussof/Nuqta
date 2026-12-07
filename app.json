@@ -3,12 +3,23 @@
     "name": "nuqta",
     "slug": "nuqta",
     "version": "0.1.0",
+    "icon": "./assets/images/icon.png",
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "scheme": "nuqta",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "platforms": ["android"],
     "android": {
       "package": "com.nuqta.app",
+      "icon": "./assets/images/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#1C2739"
+      },
       "allowBackup": false
     },
     "plugins": [
