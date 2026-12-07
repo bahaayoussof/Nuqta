@@ -1,7 +1,7 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, TextInput as RNTextInput, StyleSheet, View } from 'react-native';
+import { Pressable, TextInput as RNTextInput, StyleSheet, Text, View } from 'react-native';
 
 import {
   elevation,
@@ -64,22 +64,29 @@ export function SearchInput({
         strokeWidth={icon.strokeWidth}
         color={colors.textMuted}
       />
-      <RNTextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel={placeholder}
-        returnKeyType="search"
-        autoCorrect={false}
-        // Start-edge aligned: Android otherwise aligns by the query's first strong character.
-        style={[
-          styles.input,
-          { color: colors.textPrimary, textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' },
-        ]}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-      />
+      <View style={styles.inputWrapper}>
+        <RNTextInput
+          value={value}
+          onChangeText={onChangeText}
+          accessibilityLabel={placeholder}
+          returnKeyType="search"
+          autoCorrect={false}
+          // Start-edge aligned: Android otherwise aligns by the query's first strong character.
+          style={[
+            styles.input,
+            { color: colors.textPrimary, textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' },
+          ]}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+        />
+        {!value && placeholder ? (
+          <View pointerEvents="none" style={styles.placeholderOverlay}>
+            <Text numberOfLines={1} style={[styles.placeholder, { color: colors.textMuted }]}>
+              {placeholder}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {value ? (
         <Pressable
           onPress={() => onChangeText('')}
@@ -121,12 +128,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
   },
-  input: {
+  inputWrapper: {
     flex: 1,
+    position: 'relative',
+  },
+  input: {
     fontFamily,
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
     padding: 0,
+  },
+  placeholderOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  placeholder: {
+    fontFamily,
+    fontSize: typography.secondary.fontSize,
+    lineHeight: typography.secondary.lineHeight,
   },
 });
 

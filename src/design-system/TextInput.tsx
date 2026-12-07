@@ -62,41 +62,70 @@ export function TextInput({
   presentation = 'default',
   leadingIcon: LeadingIcon,
   ltrDigits = false,
+  placeholder,
+  value,
+  onChangeText,
   ...rest
 }: TextInputPrimitiveProps) {
   const colors = useColors();
   const { i18n } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
+  const [uncontrolledEmpty, setUncontrolledEmpty] = useState(true);
   const hasError = Boolean(errorText);
+  const isControlled = value !== undefined;
+  const isEmpty = isControlled ? value.length === 0 : uncontrolledEmpty;
 
   const borderColor = hasError ? colors.error : isFocused ? colors.focus : 'transparent';
 
   const input = (
-    <RNTextInput
-      {...rest}
-      accessibilityLabel={accessibilityLabel ?? label}
-      placeholderTextColor={colors.textMuted}
-      style={[
-        styles.input,
-        { color: colors.textPrimary },
-        presentation === 'grouped' && !rest.multiline && styles.groupedInput,
-        presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
-        // Pin the value to the screen's start edge: Android aligns by the value's first strong
-        // character, so a Latin name in an RTL grouped row would jump to the far edge. With
-        // `ltrDigits` the paragraph is LTR so a leading `+` stays before the digits.
-        (presentation === 'grouped' || ltrDigits) && {
-          textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
-        },
-      ]}
-      onFocus={(e) => {
-        setIsFocused(true);
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setIsFocused(false);
-        onBlur?.(e);
-      }}
-    />
+    <View style={styles.inputWrapper}>
+      <RNTextInput
+        {...rest}
+        value={value}
+        onChangeText={(text) => {
+          if (!isControlled) setUncontrolledEmpty(text.length === 0);
+          onChangeText?.(text);
+        }}
+        accessibilityLabel={accessibilityLabel ?? label}
+        style={[
+          styles.input,
+          { color: colors.textPrimary },
+          presentation === 'grouped' && !rest.multiline && styles.groupedInput,
+          presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
+          // Pin the value to the screen's start edge: Android aligns by the value's first strong
+          // character, so a Latin name in an RTL grouped row would jump to the far edge. With
+          // `ltrDigits` the paragraph is LTR so a leading `+` stays before the digits.
+          (presentation === 'grouped' || ltrDigits) && {
+            textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
+          },
+        ]}
+        onFocus={(e) => {
+          setIsFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setIsFocused(false);
+          onBlur?.(e);
+        }}
+      />
+      {isEmpty && placeholder ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.placeholderOverlay,
+            rest.multiline && styles.placeholderOverlayTop,
+            ltrDigits && i18n.dir() === 'rtl' && styles.placeholderOverlayEnd,
+          ]}
+        >
+          <Text
+            numberOfLines={rest.multiline ? undefined : 1}
+            style={[styles.placeholder, { color: colors.textMuted }]}
+          >
+            {placeholder}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 
   if (presentation === 'grouped') {
@@ -161,11 +190,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
   },
+  inputWrapper: {
+    position: 'relative',
+  },
   input: {
     fontFamily,
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
     padding: 0,
+  },
+  placeholderOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  placeholderOverlayTop: {
+    justifyContent: 'flex-start',
+  },
+  placeholderOverlayEnd: {
+    alignItems: 'flex-end',
+  },
+  placeholder: {
+    fontFamily,
+    fontSize: typography.secondary.fontSize,
+    lineHeight: typography.secondary.lineHeight,
   },
   helper: {
     fontFamily,
