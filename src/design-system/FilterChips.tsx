@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { appLanguage } from '@/i18n';
+
 import {
   elevation,
   fontFamily,
@@ -84,7 +86,7 @@ const styles = StyleSheet.create({
     fontFamily,
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.title.fontWeight,
+    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
   },
 });
 

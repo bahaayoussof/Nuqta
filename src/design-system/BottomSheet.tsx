@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { appLanguage } from '@/i18n';
+
 import {
   elevation,
   fontFamily,
@@ -166,7 +168,7 @@ const styles = StyleSheet.create({
     fontFamily,
     fontSize: typography.headline.fontSize,
     lineHeight: typography.headline.lineHeight,
-    fontWeight: typography.title.fontWeight,
+    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
   },
   close: {
     width: icon.size + spacing.space2,

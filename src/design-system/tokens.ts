@@ -145,18 +145,21 @@ export const spacing = {
 // Typography (Component Showcase designMd §typography — exact values)
 // ---------------------------------------------------------------------------
 
+const isArabic = appLanguage === 'ar';
+const weight600 = (isArabic ? '500' : '600') as '500' | '600';
+
 export const typography = {
   display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
   displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
   title: { fontSize: 22, fontWeight: '700', lineHeight: 30 },
-  headline: { fontSize: 17, fontWeight: '600', lineHeight: 24 },
+  headline: { fontSize: 17, fontWeight: weight600, lineHeight: 24 },
   body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
-  bodyStrong: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },
   secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
   caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
   amountLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.5 },
   amountMedium: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
-  amountSmall: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  amountSmall: { fontSize: 15, fontWeight: weight600, lineHeight: 20 },
 } as const;
 
 // Tajawal is the Arabic UI font (DESIGN.md §8, approved 2026-10-21). Registered natively by the

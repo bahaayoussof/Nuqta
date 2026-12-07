@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { appLanguage } from '@/i18n';
+
 import {
   elevation,
   fontFamily,
@@ -279,7 +281,7 @@ const styles = StyleSheet.create({
   formTitle: {
     fontFamily,
     fontSize: typography.headline.fontSize,
-    fontWeight: typography.title.fontWeight,
+    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
     lineHeight: typography.headline.lineHeight,
   },
   caption: {
