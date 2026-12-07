@@ -6,9 +6,14 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { guardedMutate } from '@/features/persons/usePersons';
+import {
+  occasionCountsQueryOptions,
+  transactionsKeys,
+  transactionsListQueryOptions,
+} from '@/features/transactions/queries';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import { syncEngine } from '@/services/sync/syncEngine';
 import type { OccasionInput } from '@/types/occasions';
@@ -24,15 +29,6 @@ export const occasionsMutationKeys = {
   save: ['occasions', 'save'] as const,
   archive: ['occasions', 'archive'] as const,
 };
-
-/**
- * Linked transactions of an occasion (research R8). No transactions table exists before the
- * Transactions feature, so every occasion truly has none. Not mock data.
- */
-// ponytail: always 0 until the Transactions feature; replace with its count query
-export function occasionTransactionCount(_occasionId: string): number {
-  return 0;
-}
 
 // 004: reads and writes hit the local store, so TanStack's online detection never pauses them.
 export const occasionsListQueryOptions = queryOptions({
@@ -68,6 +64,7 @@ export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
 /** Saved locally: refresh every occasions query and let the engine send the change (004). */
 function afterLocalWrite(queryClient: QueryClient) {
   syncEngine.trigger();
+  void queryClient.invalidateQueries({ queryKey: transactionsKeys.list }); // 005: titles in rows
   return queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
 }
 
@@ -102,24 +99,39 @@ export function archiveOccasionMutationOptions(queryClient: QueryClient) {
 /** Active occasions for the Occasions List, in server order (newest date first, undated last). */
 export function useOccasions() {
   const query = useQuery(occasionsListQueryOptions);
+  const counts = useQuery(occasionCountsQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
   return {
     occasions: query.data ?? [],
+    /** 005: active transactions per occasion (`occasionCounts()`); missing id = 0. */
+    transactionCounts: counts.data ?? NO_COUNTS,
     loading: query.isPending && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
   };
 }
 
-/** One occasion (active or archived) for Occasion Details / Edit, with its linked-transaction count. */
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+/**
+ * One occasion (active or archived) for Occasion Details / Edit, with its linked transactions
+ * (newest first) and their count (005).
+ */
 export function useOccasion(id: string) {
   const query = useQuery(occasionDetailQueryOptions(id));
+  const counts = useQuery(occasionCountsQueryOptions);
+  const list = useQuery(transactionsListQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const transactions = useMemo(
+    () => (list.data ?? []).filter((t) => t.occasionId === id),
+    [list.data, id],
+  );
   return {
     occasion: query.data ?? null,
-    transactionCount: occasionTransactionCount(id),
+    transactions,
+    transactionCount: counts.data?.get(id) ?? 0,
     loading: query.isPending && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,

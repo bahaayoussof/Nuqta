@@ -157,6 +157,11 @@ update with stale `version` returns 0 rows with status 200.
 - **Cross-record dependencies**: none exist today (persons and occasions are independent).
   Transactions (future) will reference persons/occasions; that spec adds a `depends_on_entity` rule
   ("wait until the referenced record's create is confirmed"). Recorded, not built.
+  > **Specified 2026-12-03 by `specs/006-transactions-sync/spec.md` FR-021–021d** (moved from 005
+  > by the 2026-12-03 split): a transaction change
+  > waits (pending, no attempt, no back-off, never blocked by waiting) until its person and optional
+  > occasion are confirmed; only that transaction's later changes wait; all other records keep
+  > syncing.
 - **Retries**: `network`/timeout → retry in 5 s, then every 10 s while the app is in the
   foreground (cheap: fails fast offline) — this is also the connectivity probe (R7). `server_error`
   (5xx)/`429` → exponential 5 s · 2ⁿ capped at 5 min, honoring `Retry-After`. Never blocks, no

@@ -6,11 +6,13 @@ import commonAr from './locales/ar/common.json';
 import occasionsAr from './locales/ar/occasions.json';
 import personsAr from './locales/ar/persons.json';
 import syncAr from './locales/ar/sync.json';
+import transactionsAr from './locales/ar/transactions.json';
 import authEn from './locales/en/auth.json';
 import commonEn from './locales/en/common.json';
 import occasionsEn from './locales/en/occasions.json';
 import personsEn from './locales/en/persons.json';
 import syncEn from './locales/en/sync.json';
+import transactionsEn from './locales/en/transactions.json';
 
 // Arabic-first per Constitution Principle VI / specs/product.md — 'ar' is the default language,
 // not a fallback. Not itself a numbered task: minimal plumbing required for the auth namespace
@@ -21,11 +23,25 @@ export const appLanguage: 'ar' | 'en' = 'ar';
 void i18n.use(initReactI18next).init({
   lng: appLanguage,
   fallbackLng: 'en',
-  ns: ['auth', 'common', 'persons', 'occasions', 'sync'],
+  ns: ['auth', 'common', 'persons', 'occasions', 'sync', 'transactions'],
   defaultNS: 'auth',
   resources: {
-    ar: { auth: authAr, common: commonAr, persons: personsAr, occasions: occasionsAr, sync: syncAr },
-    en: { auth: authEn, common: commonEn, persons: personsEn, occasions: occasionsEn, sync: syncEn },
+    ar: {
+      auth: authAr,
+      common: commonAr,
+      persons: personsAr,
+      occasions: occasionsAr,
+      sync: syncAr,
+      transactions: transactionsAr,
+    },
+    en: {
+      auth: authEn,
+      common: commonEn,
+      persons: personsEn,
+      occasions: occasionsEn,
+      sync: syncEn,
+      transactions: transactionsEn,
+    },
   },
   interpolation: { escapeValue: false },
 });

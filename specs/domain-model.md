@@ -56,6 +56,10 @@ made to consistently express the same underlying sign/magnitude as the formula �
 never be allowed to redefine or contradict the financial semantics. Inconsistent wording across
 list vs. detail views is a bug to fix in copy, not a reason to reinterpret the formula.
 
+Approved mapping (2026-12-03, `specs/005-transactions/spec.md` FR-030, current authority): positive
+balance = the user owes the person (`عليك` / `عليك فلوس`, red `paid` family); negative = the person
+owes the user (`عنده` / `ليك فلوس`, green `received` family); zero = `خالص`, neutral.
+
 ## Invariants
 
 - `amount` must be positive (a transaction's magnitude is always > 0; direction encodes sign).

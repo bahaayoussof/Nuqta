@@ -1,4 +1,4 @@
-import { formatAmount } from '@/lib/money';
+import { formatAmount, parseAmount } from '@/lib/money';
 
 /** T008 — research R9: absolute value, grouping, 0–2 fraction digits, Latin digits. */
 
@@ -25,5 +25,95 @@ describe('formatAmount', () => {
   it('uses Latin digits in Arabic', () => {
     expect(formatAmount(150000, 'ar')).toMatch(/^1.500$/);
     expect(formatAmount(150000, 'ar')).not.toMatch(/[٠-٩]/);
+  });
+});
+
+// --- 005 T022 -------------------------------------------------------------------------------------
+
+/** The 004 implementation, kept here as the reference for "number output unchanged". */
+function formatAmount004(amountMinor: number, language: 'ar' | 'en'): string {
+  const absolute = Math.abs(amountMinor);
+  const major = Math.trunc(absolute / 100);
+  const minor = absolute % 100;
+  const format = new Intl.NumberFormat(language, {
+    numberingSystem: 'latn',
+    useGrouping: true,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+  const whole = format.format(major);
+  if (minor === 0) return whole;
+  const decimal = format.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
+  return `${whole}${decimal}${String(minor).padStart(2, '0').replace(/0$/, '')}`;
+}
+
+describe('formatAmount (bigint, 005)', () => {
+  it('formats beyond 2^53 exactly', () => {
+    expect(formatAmount(9007199254740993n, 'en')).toBe('90,071,992,547,409.93');
+    const group = new Intl.NumberFormat('ar', { numberingSystem: 'latn' })
+      .formatToParts(1000)
+      .find((p) => p.type === 'group')!.value;
+    const decimal = new Intl.NumberFormat('ar', { numberingSystem: 'latn' })
+      .formatToParts(1.5)
+      .find((p) => p.type === 'decimal')!.value;
+    expect(formatAmount(9007199254740993n, 'ar')).toBe(
+      ['90', '071', '992', '547', '409'].join(group) + decimal + '93',
+    );
+  });
+
+  it('bigint and number give the same text; negative → absolute', () => {
+    expect(formatAmount(-150050n, 'en')).toBe('1,500.5');
+    expect(formatAmount(0n, 'ar')).toBe('0');
+  });
+
+  it.each([0, 1, 5, 10, 99, 100, 105, 150, 99999, 100000, 123456, 1000000000, -120000, 9007199254740991])(
+    'number %p output unchanged vs 004',
+    (n) => {
+      expect(formatAmount(n, 'en')).toBe(formatAmount004(n, 'en'));
+      expect(formatAmount(n, 'ar')).toBe(formatAmount004(n, 'ar'));
+    },
+  );
+});
+
+describe('parseAmount (005)', () => {
+  it.each([
+    ['0.01', 1],
+    ['1', 100],
+    ['1.5', 150],
+    ['10,000,000.00', 1000000000],
+    ['10000000', 1000000000],
+    ['1,500', 150000],
+    ['1,5', 150],
+    ['1,50', 150],
+    ['٢٥٠', 25000],
+    ['۱۲۳٫۴۵', 12345],
+    ['١٬٢٣٤٫٥', 123450],
+    ['  42  ', 4200],
+    ['007', 700],
+  ])('%p → %p piastres', (text, minor) => {
+    expect(parseAmount(text)).toEqual({ ok: true, minor });
+  });
+
+  it.each([
+    ['', 'required'],
+    ['   ', 'required'],
+    ['0', 'tooSmall'],
+    ['0.00', 'tooSmall'],
+    ['-5', 'tooSmall'],
+    ['0.001', 'decimals'],
+    ['1.234', 'decimals'],
+    ['10,000,000.01', 'tooLarge'],
+    ['99999999999999999999', 'tooLarge'],
+    ['abc', 'invalid'],
+    ['5x', 'invalid'],
+    ['1.2.3', 'invalid'],
+    ['1e5', 'invalid'],
+    ['.', 'invalid'],
+  ])('%p → %p', (text, error) => {
+    expect(parseAmount(text)).toEqual({ ok: false, error });
+  });
+
+  it('never rounds', () => {
+    expect(parseAmount('0.019')).toEqual({ ok: false, error: 'decimals' });
   });
 });

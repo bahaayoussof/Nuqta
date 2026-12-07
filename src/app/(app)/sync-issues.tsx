@@ -30,6 +30,8 @@ import type { Entity, ServerRow } from '@/services/local/accountStore';
 const FIELDS: Record<Entity, string[]> = {
   person: ['name', 'phone', 'relationship', 'notes'],
   occasion: ['title', 'type', 'occasion_date', 'notes'],
+  // 005: transaction changes are held (FR-018h), so none is ever blocked; fields + copy come in 006.
+  transaction: [],
 };
 
 type Values = Record<string, unknown>;

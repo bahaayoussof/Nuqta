@@ -14,15 +14,16 @@ import { fontFamily, spacing, typography, useColors, type ColorRole } from './to
  * Number only — no currency in rows. No avatar or initials. Sits inside a grouped surface; the
  * parent draws the dividers.
  */
-const statusTone: Record<BalanceStatus, BadgeTone> = {
-  positive: 'received',
-  negative: 'paid',
+// 005 FR-030: positive = the user owes the person → red `paid`; negative = owed to the user → green.
+export const statusTone: Record<BalanceStatus, BadgeTone> = {
+  positive: 'paid',
+  negative: 'received',
   settled: 'neutral',
 };
 
-const amountRole: Record<BalanceStatus, ColorRole> = {
-  positive: 'received',
-  negative: 'paid',
+export const amountRole: Record<BalanceStatus, ColorRole> = {
+  positive: 'paid',
+  negative: 'received',
   settled: 'textMuted',
 };
 
@@ -30,7 +31,8 @@ export interface PersonRowProps {
   name: string;
   /** Secondary caption line under the name; omitted when empty. */
   caption?: string | null;
-  balanceMinor: number;
+  /** Derived balance (005: exact `bigint`, never converted to `number`). */
+  balanceMinor: bigint;
   status: BalanceStatus;
   /** 004 record marker under the name/caption (DESIGN.md §43 Sync state). */
   syncState?: SyncState;

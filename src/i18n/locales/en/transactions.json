@@ -1,0 +1,104 @@
+{
+  "title": "Transactions",
+  "subtitle": "Money received and paid",
+  "add": "Record",
+  "search": {
+    "placeholder": "Search by name, occasion or note..."
+  },
+  "filter": {
+    "action": "Filter",
+    "chip": "{{label}} ({{n}})",
+    "all": "All",
+    "title": "Filter transactions",
+    "direction": "Type",
+    "person": "Person",
+    "occasion": "Occasion",
+    "anyPerson": "All people",
+    "anyOccasion": "All occasions",
+    "apply": "Apply filters",
+    "clear": "Clear all"
+  },
+  "list": {
+    "section": "All transactions",
+    "sort": "Sorted by date"
+  },
+  "loadFailed": "Couldn't load transactions.",
+  "retry": "Try again",
+  "direction": {
+    "received": "Received",
+    "paid": "Paid"
+  },
+  "empty": {
+    "title": "No transactions yet",
+    "body": "Record the first amount you received or paid."
+  },
+  "noResults": {
+    "title": "No matching transactions",
+    "clear": "Clear search and filters"
+  },
+  "form": {
+    "titleNew": "Record transaction",
+    "titleEdit": "Edit transaction",
+    "close": "Close",
+    "amount": "Amount",
+    "currency": "EGP",
+    "helperReceived": "This will be recorded as received",
+    "helperPaid": "This will be recorded as paid",
+    "person": "Person",
+    "personPlaceholder": "Choose a person",
+    "personSearch": "Search by name...",
+    "occasion": "Occasion",
+    "noOccasion": "No occasion",
+    "date": "Date",
+    "note": "Note",
+    "notePlaceholder": "Add a note (optional)",
+    "save": "Save transaction",
+    "saveEdit": "Save changes",
+    "archivedSuffix": "(deleted)"
+  },
+  "noPersons": {
+    "title": "No people yet",
+    "body": "To record a transaction, add the person first.",
+    "add": "Add person"
+  },
+  "validation": {
+    "amountRequired": "Enter the amount.",
+    "amountInvalid": "Enter the amount in numbers only.",
+    "amountTooSmall": "The amount must be more than zero.",
+    "amountDecimals": "Use at most two decimal places.",
+    "amountTooLarge": "The maximum amount is 10,000,000 EGP.",
+    "personRequired": "Choose a person.",
+    "noteTooLong": "The note is too long."
+  },
+  "details": {
+    "title": "Transaction details",
+    "back": "Back",
+    "amount": "Amount",
+    "person": "Person",
+    "profile": "Profile",
+    "occasion": "Occasion",
+    "noOccasion": "No occasion",
+    "date": "Date",
+    "note": "Note",
+    "edit": "Edit transaction",
+    "delete": "Delete transaction",
+    "backToList": "Back to transactions"
+  },
+  "delete": {
+    "title": "Delete this transaction?",
+    "body": "This transaction will be archived and removed from lists and balances.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
+  "toast": {
+    "saved": "Transaction saved",
+    "deleted": "Transaction deleted"
+  },
+  "errors": {
+    "generic": "Couldn't save the transaction. Try again.",
+    "notFound": "This transaction doesn't exist or was deleted.",
+    "personArchived": "This person was deleted. Choose another person.",
+    "occasionArchived": "This occasion was deleted. Choose another one or no occasion.",
+    "storageFull": "Your device storage is full, so nothing was saved. Free up some space and try again."
+  }
+}

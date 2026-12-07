@@ -45,6 +45,13 @@ export function filterPersons<T extends FilterableItem>(
   );
 }
 
+/** Filter-sheet segment dot (005 FR-030): who owes whom — positive → `paid`, negative → `received`. */
+export function statusDot(value: BalanceFilter): 'paid' | 'received' | 'neutral' | undefined {
+  if (value === 'positive') return 'paid';
+  if (value === 'negative') return 'received';
+  return value === 'settled' ? 'neutral' : undefined;
+}
+
 /** Chip counts over all given items (not narrowed by search), from derived statuses only. */
 export function countByStatus(items: readonly { status: BalanceStatus }[]) {
   const counts: Record<BalanceFilter, number> = {

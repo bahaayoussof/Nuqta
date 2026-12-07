@@ -16,9 +16,12 @@ export interface FormSelectorProps {
   value: string | null;
   placeholder: string;
   icon: LucideIcon;
-  onPress: () => void;
+  /** 005: omitted → a read-only info row (Transaction Details §31), no chevron. */
+  onPress?: () => void;
   errorText?: string;
   accessibilityHint?: string;
+  /** 005: link text before the chevron, e.g. `الملف` (§31). */
+  trailingLabel?: string;
 }
 
 export function FormSelector({
@@ -29,6 +32,7 @@ export function FormSelector({
   onPress,
   errorText,
   accessibilityHint,
+  trailingLabel,
 }: FormSelectorProps) {
   const colors = useColors();
   const { i18n } = useTranslation();
@@ -38,7 +42,8 @@ export function FormSelector({
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={`${label}, ${value ?? placeholder}`}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
@@ -71,11 +76,16 @@ export function FormSelector({
           <Text style={[styles.helper, { color: colors.error }]}>{errorText}</Text>
         ) : null}
       </View>
-      <Chevron
-        size={icon.size - spacing.space2}
-        strokeWidth={icon.strokeWidth}
-        color={colors.textMuted}
-      />
+      {trailingLabel ? (
+        <Text style={[styles.value, { color: colors.primary }]}>{trailingLabel}</Text>
+      ) : null}
+      {onPress ? (
+        <Chevron
+          size={icon.size - spacing.space2}
+          strokeWidth={icon.strokeWidth}
+          color={colors.textMuted}
+        />
+      ) : null}
     </Pressable>
   );
 }

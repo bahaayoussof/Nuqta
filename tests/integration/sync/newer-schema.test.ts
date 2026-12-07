@@ -3,7 +3,14 @@
 // opened, migrated, written or rebuilt; it is removed only file-level, never opened, leaving the
 // other account's files and index entries byte-identical.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -30,6 +37,7 @@ import {
   setActiveLocalAccount,
 } from '@/services/local/accountStore';
 import { LocalStoreError } from '@/services/local/db';
+import { SCHEMA_VERSION } from '@/services/local/schema';
 
 import { oracleVersion, sha256Files, u32 } from '../../helpers/walFixtures';
 
@@ -78,19 +86,21 @@ async function makeStore(id: string) {
   await closeAccountStore(id);
 }
 
-/** Version 2 committed into the main file (checkpointed on close). */
+/** Version SCHEMA_VERSION + 1 committed into the main file (checkpointed on close). */
 function newerInMain(id: string) {
   const db = new DatabaseSync(base(id));
-  db.exec('PRAGMA user_version = 2;');
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1};`);
   db.close();
 }
 
-/** Version 2 committed only in the -wal: files copied while the writer is still open. */
+/** Version SCHEMA_VERSION + 1 committed only in the -wal: files copied while the writer is still open. */
 function newerInWalOnly(id: string) {
   const scratch = join(work, file(id));
   copyFileSync(base(id), scratch);
   const db = new DatabaseSync(scratch);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; PRAGMA user_version = 2;');
+  db.exec(
+    `PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; PRAGMA user_version = ${SCHEMA_VERSION + 1};`,
+  );
   copyFileSync(scratch, base(id));
   copyFileSync(`${scratch}-wal`, `${base(id)}-wal`);
   copyFileSync(`${scratch}-shm`, `${base(id)}-shm`);
@@ -134,11 +144,11 @@ describe.each(variants)('%s', (_label, prepare, category) => {
     mockOpened.length = 0;
   });
 
-  test('fixture: WAL-only variant keeps the main header at 1, real SQLite recovers 2', () => {
+  test('fixture: WAL-only variant keeps the main header at the current version, real SQLite recovers the newer one', () => {
     if (prepare !== newerInWalOnly) return;
     const main = new Uint8Array(readFileSync(base(A)));
-    expect(u32(main, 60)).toBe(1);
-    expect(oracleVersion(base(A))).toBe(2);
+    expect(u32(main, 60)).toBe(SCHEMA_VERSION);
+    expect(oracleVersion(base(A))).toBe(SCHEMA_VERSION + 1);
   });
 
   test(`openAccountStore → LocalStoreError(${category}), files byte-identical, never opened, 0 requests`, async () => {
@@ -218,7 +228,11 @@ describe('update-required state', () => {
   });
 
   test('guard state update_required; reachable actions = Sign out only', async () => {
-    expect(await loadAccountStore(A, null)).toEqual({ store: null, state: 'update_required', canRebuild: false });
+    expect(await loadAccountStore(A, null)).toEqual({
+      store: null,
+      state: 'update_required',
+      canRebuild: false,
+    });
     expect(guardView('update_required', true)).toEqual({
       title: 'updateRequired.title',
       body: 'updateRequired.body',
@@ -231,17 +245,27 @@ describe('update-required state', () => {
   test('Sign out → Keep: store inactive, files byte-identical', async () => {
     const before = sha256Files(base(A));
     const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
-    client.setQueryData(['auth', 'session'], { session: null, profile: null, userId: A, blockedStore: 'update_required' });
+    client.setQueryData(['auth', 'session'], {
+      session: null,
+      profile: null,
+      userId: A,
+      blockedStore: 'update_required',
+    });
     await signOutAndClearCache(client);
     expect(sha256Files(base(A))).toEqual(before);
     expect(await index()).toMatchObject({ active: null });
-    expect(JSON.parse((await index()).locked ?? '[]')).toEqual([{ userId: A, inactiveSince: expect.any(Number) }]);
+    expect(JSON.parse((await index()).locked ?? '[]')).toEqual([
+      { userId: A, inactiveSince: expect.any(Number) },
+    ]);
     expect(mockOpened).toEqual([]);
   });
 
   test('Sign out → Remove: two unknown-count confirmations, then file-level removal only', async () => {
     expect(BLOCKED_SIGN_OUT_CHOICES).toEqual(['keep', 'remove']);
-    expect(removalConfirmations(false).map((d) => d.body)).toEqual(['unreadable.confirmBody', 'unreadable.finalBody']);
+    expect(removalConfirmations(false).map((d) => d.body)).toEqual([
+      'unreadable.confirmBody',
+      'unreadable.finalBody',
+    ]);
     await removeAccountStore(A, { signOut: true }); // what the last confirmation runs
     expect(ownFiles(A)).toEqual([]);
     expect(mockOpened).toEqual([]);

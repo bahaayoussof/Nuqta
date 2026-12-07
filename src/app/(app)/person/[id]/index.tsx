@@ -1,23 +1,26 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Pencil, Phone } from 'lucide-react-native';
+import { Pencil, Phone, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
-import { SyncStateBadge } from '@/design-system/Badge';
+import { Badge, SyncStateBadge } from '@/design-system/Badge';
 import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
+import { FormGroup } from '@/design-system/FormGroup';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
+import { TransactionRow } from '@/design-system/TransactionRow';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
+import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
@@ -26,9 +29,9 @@ const ltr = (text: string) => `⁦${text}⁩`;
 /**
  * Person Details (spec US3–US5, DESIGN.md §28, Stitch `person_details_canonical`): detail header
  * (back, name, `relationship • phone`, edit, call when a phone exists — DA2/DA5), derived balance
- * summary, transaction history (always empty until the Transactions feature — real data only, no
- * mock rows), notes card when notes exist (DA3), and the delete (archive) action at the bottom
- * (DA7). Not built: record-transaction CTA (Transactions feature). No BottomNavigation.
+ * summary, 005: record CTA (active persons only) and the transaction history (count badge, newest
+ * first, TransactionRows), notes card when notes exist (DA3), and the delete (archive) action at
+ * the bottom (DA7). No BottomNavigation.
  */
 export default function PersonDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,6 +44,8 @@ export default function PersonDetailsScreen() {
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(personsMutationKeys.save);
+  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
+  const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
   const [callFailed, showCallFailed] = useTimedFlag();
   const phone = person?.phone;
   const call = async () => {
@@ -81,17 +86,48 @@ export default function PersonDetailsScreen() {
       <>
         <Toast visible={saved} message={t('toast.saved')} />
         <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
+        <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
+        <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         <BalanceSummary balanceMinor={balanceMinor} status={status} currencyLabel={currencyLabel} />
 
-        <Text
-          accessibilityRole="header"
-          style={[styles.sectionTitle, { color: colors.textPrimary }]}
-        >
-          {t('history.title')}
-        </Text>
+        {person.archivedAt ? null : (
+          <Button
+            label={t('details.record', { name: person.name.trim().split(/\s+/)[0] })}
+            icon={Plus}
+            onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
+          />
+        )}
+
+        <View style={styles.historyHeader}>
+          <View style={styles.historyTitle}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.sectionTitle, { color: colors.textPrimary }]}
+            >
+              {t('history.title')}
+            </Text>
+            <Badge label={t('history.count', { n: transactions.length })} tone="info" />
+          </View>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('history.sort')}</Text>
+        </View>
         {transactions.length === 0 ? (
           <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : null}
+        ) : (
+          <FormGroup>
+            {transactions.map((tx) => (
+              <TransactionRow
+                key={tx.id}
+                personName={tx.personName}
+                amountMinor={tx.amountMinor}
+                direction={tx.direction}
+                occasionTitle={tx.occasionTitle}
+                date={tx.date}
+                syncState={tx.syncState}
+                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              />
+            ))}
+          </FormGroup>
+        )}
 
         {person.notes ? <NotesCard title={t('details.notesTitle')} text={person.notes} /> : null}
 
@@ -173,6 +209,23 @@ const styles = StyleSheet.create({
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
     fontWeight: typography.bodyStrong.fontWeight,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.space2,
+  },
+  historyTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+    flexShrink: 1,
+  },
+  caption: {
+    fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
   delete: {

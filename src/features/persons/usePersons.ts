@@ -9,7 +9,12 @@ import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { deriveBalance, type BalanceInput, type BalanceStatus } from '@/lib/balance';
+import {
+  balancesQueryOptions,
+  transactionsKeys,
+  transactionsListQueryOptions,
+} from '@/features/transactions/queries';
+import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import * as personsRepository from '@/services/persons/personsRepository';
 import { syncEngine } from '@/services/sync/syncEngine';
 import type { Person, PersonInput } from '@/types/persons';
@@ -26,18 +31,13 @@ export const personsMutationKeys = {
   archive: ['persons', 'archive'] as const,
 };
 
-/**
- * The single source of a person's transactions for balance and history (research R7). No
- * transactions table exists before the Transactions feature, so every person truly has none:
- * balance 0 / settled, empty history. Not mock data.
- */
-// ponytail: always [] until the Transactions feature; replace with its repository query
-export function personTransactions(_personId: string): BalanceInput[] {
-  return [];
-}
+/** Derived balances by person (005 `balances()` query; never stored, never serialized). */
+export type PersonBalances = ReadonlyMap<string, { balanceMinor: bigint; status: BalanceStatus }>;
+
+const NO_BALANCE = deriveBalance([]);
 
 export interface PersonListItem extends Person {
-  balanceMinor: number;
+  balanceMinor: bigint;
   status: BalanceStatus;
 }
 
@@ -53,11 +53,15 @@ function compareNames(language: string) {
   return collator.compare;
 }
 
-export function toPersonListItems(persons: Person[], language: string): PersonListItem[] {
+export function toPersonListItems(
+  persons: Person[],
+  language: string,
+  balances: PersonBalances = new Map(),
+): PersonListItem[] {
   const compare = compareNames(language);
   return [...persons]
     .sort((a, b) => compare(a.name, b.name))
-    .map((person) => ({ ...person, ...deriveBalance(personTransactions(person.id)) }));
+    .map((person) => ({ ...person, ...(balances.get(person.id) ?? NO_BALANCE) }));
 }
 
 // 004: reads and writes hit the local store, so TanStack's online detection never pauses them.
@@ -90,9 +94,13 @@ export function personsErrorKey(error: unknown): PersonsErrorKey {
   return 'errors.generic';
 }
 
-/** Saved locally: refresh every persons query and let the engine send the change (004). */
+/**
+ * Saved locally: refresh every persons query and let the engine send the change (004). 005:
+ * transaction lists show person names, so they refresh too.
+ */
 function afterLocalWrite(queryClient: QueryClient) {
   syncEngine.trigger();
+  void queryClient.invalidateQueries({ queryKey: transactionsKeys.list });
   return queryClient.invalidateQueries({ queryKey: personsKeys.all });
 }
 
@@ -136,31 +144,45 @@ export function guardedMutate<T>(
 export function usePersons() {
   const { i18n } = useTranslation();
   const query = useQuery(personsListQueryOptions);
+  const balances = useQuery(balancesQueryOptions);
   const { refetch, data } = query;
-  const retry = useCallback(() => void refetch(), [refetch]);
+  const refetchBalances = balances.refetch;
+  const retry = useCallback(() => {
+    void refetch();
+    void refetchBalances();
+  }, [refetch, refetchBalances]);
   const persons = useMemo(
-    () => (data ? toPersonListItems(data, i18n.language) : []),
-    [data, i18n.language],
+    () => (data ? toPersonListItems(data, i18n.language, balances.data) : []),
+    [data, i18n.language, balances.data],
   );
+  const failed = query.isError ? query.error : balances.isError ? balances.error : null;
   return {
     persons,
-    loading: query.isPending && !query.isError,
-    error: query.isError ? personsErrorKey(query.error) : null,
+    loading: (query.isPending || balances.isPending) && failed === null,
+    error: failed !== null ? personsErrorKey(failed) : null,
     retry,
   };
 }
 
-/** One person (active or archived) for Person Details / Edit, with its derived balance and history. */
+/**
+ * One person (active or archived) for Person Details / Edit, with its derived balance (005
+ * `balances()`) and its active transactions newest first (history).
+ */
 export function usePerson(id: string) {
   const query = useQuery(personDetailQueryOptions(id));
+  const balances = useQuery(balancesQueryOptions);
+  const list = useQuery(transactionsListQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const transactions = personTransactions(id);
+  const transactions = useMemo(
+    () => (list.data ?? []).filter((t) => t.personId === id),
+    [list.data, id],
+  );
   return {
     person: query.data ?? null,
-    ...deriveBalance(transactions),
+    ...(balances.data?.get(id) ?? NO_BALANCE),
     transactions,
-    loading: query.isPending && !query.isError,
+    loading: (query.isPending || balances.isPending) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };

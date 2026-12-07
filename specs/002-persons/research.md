@@ -165,6 +165,10 @@ with English equivalents; `متعادل` never used. Only `settled`/`خالص` i
 DESIGN.md writes it and must be confirmed before the Transactions feature makes those states
 reachable. Not a Persons blocker.
 
+> **Superseded 2026-12-03 by `specs/005-transactions/spec.md` (Q1, R1, R3, FR-030)** — D1 is
+> resolved there. Current authority: positive → paid/red with `عليك` / `عليك فلوس`; negative →
+> received/green with `عنده` / `ليك فلوس`; settled unchanged. This R10 decision stays as history.
+
 ## R11 — Search and ordering
 
 **Decision**: client-side over the already-loaded active list.

@@ -54,6 +54,11 @@ content only): icon `SlidersHorizontal` + title `persons:filter.title` (`تصف�
 commit + close, `neutral` `Button` `persons:filter.clear` (`مسح الكل`) → draft = `all`. Opens with
 the current filter; dismissal discards the draft.
 
+> **Superseded 2026-12-03 by `specs/005-transactions/spec.md` FR-030 (Q1, R1, R3)** for items 3
+> and the filter sheet above: chips and segments read `الكل` / `عليك` / `عنده` / `خالص` (status
+> order positive, negative, settled; `common:balance.row.*` values swapped) and the status dots are
+> `paid` / `received` / `neutral`. Layout, keys and behavior otherwise unchanged.
+
 States (not in export → shared patterns, §43): loading = inline indicator in place of the grouped
 surface; load error = message + retry `Button`; empty = `EmptyState` with add action (chips,
 section header and footnote hidden); no results (search and/or filter) = `EmptyState` no-results

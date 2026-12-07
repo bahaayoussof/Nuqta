@@ -1,11 +1,8 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 
 import { filterOccasions } from '@/features/occasions/search';
-import {
-  occasionsErrorKey,
-  occasionsListQueryOptions,
-  occasionTransactionCount,
-} from '@/features/occasions/useOccasions';
+import { occasionsErrorKey, occasionsListQueryOptions } from '@/features/occasions/useOccasions';
+import { occasionCountsQueryOptions } from '@/features/transactions/queries';
 
 import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -88,7 +85,11 @@ describe('browse occasions (US2)', () => {
   it('every record has a linked-transaction count of 0 (real data, no transactions yet)', async () => {
     await local.seedOccasion({ title: 'أ' });
     await local.seedOccasion({ title: 'ب' });
-    for (const occasion of await load()) expect(occasionTransactionCount(occasion.id)).toBe(0);
+    // 005 T049: counts from the `occasionCounts()` query.
+    const counts = await new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }).fetchQuery(
+      occasionCountsQueryOptions,
+    );
+    for (const occasion of await load()) expect(counts.get(occasion.id) ?? 0).toBe(0);
   });
 
   it('a failed load exposes errors.generic and retry refetches successfully', async () => {

@@ -1,11 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 
-import {
-  personDetailQueryOptions,
-  personTransactions,
-  personsErrorKey,
-} from '@/features/persons/usePersons';
-import { deriveBalance } from '@/lib/balance';
+import { personDetailQueryOptions, personsErrorKey } from '@/features/persons/usePersons';
+import { balancesQueryOptions, transactionsListQueryOptions } from '@/features/transactions/queries';
 
 import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -81,8 +77,10 @@ describe('person details (US3)', () => {
 
   it('balance comes from real transactions only: 0 / settled, empty history', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
-    const transactions = personTransactions(row.id);
-    expect(transactions).toEqual([]);
-    expect(deriveBalance(transactions)).toEqual({ balanceMinor: 0, status: 'settled' });
+    // 005 T049: real `balances()` / transactions queries; none recorded → settled, empty history.
+    const qc = newClient();
+    expect((await qc.fetchQuery(balancesQueryOptions)).get(row.id)).toBeUndefined();
+    const history = (await qc.fetchQuery(transactionsListQueryOptions)).filter((t) => t.personId === row.id);
+    expect(history).toEqual([]);
   });
 });

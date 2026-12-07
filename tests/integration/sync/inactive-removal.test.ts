@@ -136,3 +136,28 @@ test('RB-1b: an account deleted elsewhere (auth_required), kept, is removable on
   expect((await b.status()).unsynchronized).toBe(0);
   expect(mockSignOut).not.toHaveBeenCalled();
 });
+
+// --- 005 T081: transactions go with their store -------------------------------------------------
+
+test('005: inactive removal deletes A transactions and held changes with the store; B untouched', async () => {
+  await setActiveLocalAccount(A);
+  const { store: a } = await openAccountStore(A);
+  await a.writeChange('transaction', 'create', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', {
+    person_id: R,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 100,
+    transaction_date: '2026-12-01',
+    note: null,
+  });
+  expect((await a.status()).unsynchronized).toBe(1); // counted before removal
+  await closeAccountStore(A);
+  await setActiveLocalAccount(mockB);
+  const b = (await openAccountStore(mockB)).store;
+  expect(await b.list('transaction')).toEqual([]);
+
+  await removeInactiveStore(A);
+  expect(has(A)).toBe(false);
+  expect(await getActiveLocalAccount()).toBe(mockB);
+  expect((await b.status()).unsynchronized).toBe(0);
+});

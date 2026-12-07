@@ -21,6 +21,7 @@ import {
   removeAccountStore,
   setActiveLocalAccount,
 } from '@/services/local/accountStore';
+import { SCHEMA_VERSION } from '@/services/local/schema';
 
 import { sha256Files } from '../../helpers/walFixtures';
 
@@ -143,7 +144,7 @@ test.each([
   ['unreadable', () => writeFileSync(`${base}-journal`, '')],
   ['newer', () => {
     const db = new DatabaseSync(base);
-    db.exec('PRAGMA user_version = 2;');
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1};`);
     db.close();
   }],
 ])('%s store: rebuildAccountStore refuses, files untouched, never opened', async (_l, prepare) => {

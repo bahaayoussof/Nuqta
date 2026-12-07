@@ -15,6 +15,7 @@ import { loadAccountStore } from '@/features/sync/useAccountStore';
 import { getSession } from '@/services/auth/authRepository';
 import { supabase } from '@/services/auth/supabaseClient';
 import { closeAccountStore, openAccountStore, setActiveLocalAccount } from '@/services/local/accountStore';
+import { SCHEMA_VERSION } from '@/services/local/schema';
 
 import { sha256Files } from '../../helpers/walFixtures';
 
@@ -67,7 +68,7 @@ async function initializedAccount() {
 }
 const makeNewer = () => {
   const db = new DatabaseSync(base);
-  db.exec('PRAGMA user_version = 2;');
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1};`);
   db.close();
 };
 const makeUnreadable = () => writeFileSync(`${base}-journal`, '');

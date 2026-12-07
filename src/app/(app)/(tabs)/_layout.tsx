@@ -7,15 +7,16 @@ import { Toast } from '@/design-system/Toast';
 import { spacing } from '@/design-system/tokens';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
-/** Route name → canonical tab. Only built features have a route: Home, Persons and Occasions. */
+/** Route name → canonical tab. Only built features have a route. */
 const tabNames: Record<string, BottomTabName> = {
   index: 'home',
   persons: 'persons',
   occasions: 'occasions',
+  transactions: 'transactions',
 };
 
 /** Canonical tabs with no screen yet (DA6): shown in the coming-soon state, never navigating. */
-const comingSoonTabs: BottomTabName[] = ['transactions', 'settings'];
+const comingSoonTabs: BottomTabName[] = ['settings'];
 
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const { t } = useTranslation('common');
@@ -62,6 +63,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="persons" />
       <Tabs.Screen name="occasions" />
+      <Tabs.Screen name="transactions" />
     </Tabs>
   );
 }

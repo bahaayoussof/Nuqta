@@ -14,13 +14,13 @@
   "balance": {
     "summaryTitle": "صافي الحساب",
     "row": {
-      "positive": "عنده",
-      "negative": "عليك",
+      "positive": "عليك",
+      "negative": "عنده",
       "settled": "خالص"
     },
     "summary": {
-      "positive": "ليك فلوس",
-      "negative": "عليك فلوس",
+      "positive": "عليك فلوس",
+      "negative": "ليك فلوس",
       "settled": "خالص"
     }
   }

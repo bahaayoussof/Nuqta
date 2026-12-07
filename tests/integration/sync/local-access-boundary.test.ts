@@ -166,3 +166,41 @@ test('first-time setup sends no request without the owner’s own session', asyn
   expect(from).not.toHaveBeenCalled();
   db.close();
 });
+
+// --- 005 T032a (SC-005 locally): transactions under local access ---------------------------------
+
+test.each([
+  ['offline', () => new AuthRetryableFetchError('Network request failed', 0)],
+  ['session rejected', () => new AuthApiError('Invalid Refresh Token', 400, 'refresh_token_not_found')],
+])('005 %s: a transaction is recorded locally; no request, held queued', async (_case, error) => {
+  authGetSession.mockResolvedValue({ data: { session: null }, error: error() });
+  const { store } = await openAppLocally();
+  await store.writeChange('transaction', 'create', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', {
+    person_id: 'p1',
+    occasion_id: null,
+    direction: 'PAID',
+    amount_minor: 1000,
+    transaction_date: '2026-12-01',
+    note: null,
+  });
+  expect(await store.list('transaction')).toHaveLength(1);
+  await syncEngine.syncUntilIdle();
+  expect(from).not.toHaveBeenCalled();
+  expect((await store.status()).unsynchronized).toBe(1); // held, counted (sending: holdRule.test)
+});
+
+test("005: another account's session never sends this account's transactions", async () => {
+  authGetSession.mockResolvedValue({ data: { session: null }, error: new AuthRetryableFetchError('x', 0) });
+  const { store } = await openAppLocally();
+  await store.writeChange('transaction', 'create', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', {
+    person_id: 'p1',
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 1,
+    transaction_date: '2026-12-01',
+    note: null,
+  });
+  authGetSession.mockResolvedValue({ data: { session: { user: { id: B } } }, error: null });
+  await syncEngine.syncUntilIdle();
+  expect(from).not.toHaveBeenCalled();
+});

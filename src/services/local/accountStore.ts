@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { Directory, Paths } from 'expo-file-system';
 
+import { type BalanceInput, type BalanceStatus, deriveBalance, type Direction } from '@/lib/balance';
 import { supabase } from '@/services/auth/supabaseClient';
 
 import { MAX_RETRY_DELAY_MS } from '@/services/sync/backoff';
@@ -17,7 +18,9 @@ import { type Db, LocalStoreError, openDb, type OpenDb } from './db';
 import { deleteDbFiles, readSchemaVersion } from './dbFiles';
 import { runMigrations, SCHEMA_VERSION } from './schema';
 
-export type Entity = 'person' | 'occasion';
+export type Entity = 'person' | 'occasion' | 'transaction';
+/** Entities the 004 sync engine sends and pulls (transactions are held until 006, FR-018h). */
+export type SyncedEntity = Exclude<Entity, 'transaction'>;
 export type OpKind = 'create' | 'update' | 'archive';
 export type SyncState = 'synced' | 'pending' | 'blocked';
 export type SyncPausedReason = 'auth_required' | 'deletion_pending' | 'account_deleted';
@@ -88,6 +91,10 @@ export type StoreStatus = {
 const ENTITIES = {
   person: { table: 'persons', fields: ['name', 'phone', 'relationship', 'notes'] },
   occasion: { table: 'occasions', fields: ['title', 'type', 'occasion_date', 'notes'] },
+  transaction: {
+    table: 'transactions',
+    fields: ['person_id', 'occasion_id', 'direction', 'amount_minor', 'transaction_date', 'note'],
+  },
 } as const satisfies Record<Entity, { table: string; fields: readonly string[] }>;
 
 const SNAPSHOT_EXTRA = ['archived_at', 'created_at', 'updated_at'] as const;
@@ -272,6 +279,35 @@ export async function createAccountStore(db: Db, userId: string) {
 
     get: (entity: Entity, id: string) => getRecord(db, entity, id),
 
+    /**
+     * 005 (research R9): each person's balance over its active transactions (archived persons
+     * included — no join). Rows are read, never summed in SQL; `deriveBalance` accumulates in
+     * `BigInt`, so the result is exact and never JSON-serializable.
+     */
+    balances: async (): Promise<Map<string, { balanceMinor: bigint; status: BalanceStatus }>> => {
+      const rows = await db.getAllAsync<{
+        person_id: string;
+        direction: Direction;
+        amount_minor: number;
+      }>('SELECT person_id, direction, amount_minor FROM transactions WHERE archived_at IS NULL');
+      const byPerson = new Map<string, BalanceInput[]>();
+      for (const row of rows) {
+        const items = byPerson.get(row.person_id) ?? [];
+        items.push({ direction: row.direction, amountMinor: row.amount_minor });
+        byPerson.set(row.person_id, items);
+      }
+      return new Map([...byPerson].map(([id, items]) => [id, deriveBalance(items)]));
+    },
+
+    /** 005: active transactions per occasion (a count, not money). */
+    occasionCounts: async (): Promise<Map<string, number>> => {
+      const rows = await db.getAllAsync<{ occasion_id: string; n: number }>(
+        `SELECT occasion_id, count(*) AS n FROM transactions
+         WHERE archived_at IS NULL AND occasion_id IS NOT NULL GROUP BY occasion_id`,
+      );
+      return new Map(rows.map((r) => [r.occasion_id, r.n]));
+    },
+
     writeChange: (entity: Entity, kind: OpKind, id: string, values: Record<string, Value>) =>
       inTx(db, async (tx) => {
         const { table, fields } = ENTITIES[entity];
@@ -320,11 +356,15 @@ export async function createAccountStore(db: Db, userId: string) {
     /**
      * Head op per record that is pending and due, in `seq` order. A retry time further ahead than
      * the longest backoff can only come from a clock that moved back → due now (never parked).
+     * 005 hold rule (FR-018h): transaction ops are never selected.
      */
+    // ponytail: transaction ops held until 006 replaces `entity <> 'transaction'` with the
+    // dependency (waiting) predicate (006 research R4, T030)
     nextOps: (now = Date.now()) =>
       db.getAllAsync<OutboxOp>(
         `SELECT o.* FROM outbox o
          WHERE o.seq = (SELECT min(seq) FROM outbox WHERE entity_id = o.entity_id)
+           AND o.entity <> 'transaction'
            AND o.state = 'pending' AND (o.next_attempt_at <= ? OR o.next_attempt_at > ?)
          ORDER BY o.seq`,
         [now, now + MAX_RETRY_DELAY_MS],
@@ -341,6 +381,7 @@ export async function createAccountStore(db: Db, userId: string) {
           `SELECT min(CASE WHEN o.next_attempt_at > ? THEN ? ELSE o.next_attempt_at END) AS t
            FROM outbox o
            WHERE o.state = 'pending'
+             AND o.entity <> 'transaction'
              AND o.seq = (SELECT min(seq) FROM outbox WHERE entity_id = o.entity_id)`,
           [now + MAX_RETRY_DELAY_MS, now],
         )
@@ -388,7 +429,7 @@ export async function createAccountStore(db: Db, userId: string) {
     applyPull: (entity: Entity, rows: ServerRow[]) =>
       inTx(db, (tx) => applyPullTx(tx, entity, rows)),
 
-    initialize: (rows: Record<Entity, ServerRow[]>, profile: unknown) =>
+    initialize: (rows: Record<SyncedEntity, ServerRow[]>, profile: unknown) =>
       inTx(db, async (tx) => {
         await applyPullTx(tx, 'person', rows.person);
         await applyPullTx(tx, 'occasion', rows.occasion);

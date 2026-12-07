@@ -98,7 +98,7 @@ describe('add a person (US1)', () => {
 
     const persons = await queryClient.fetchQuery(personsListQueryOptions);
     expect(toPersonListItems(persons, 'ar')[0]).toMatchObject({
-      balanceMinor: 0,
+      balanceMinor: 0n, // 005 T023: bigint balance
       status: 'settled',
     });
   });

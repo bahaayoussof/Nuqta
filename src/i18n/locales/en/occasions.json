@@ -7,9 +7,7 @@
   "sortedNewest": "Newest first",
   "footnote": "A record of gifts and duties for every social occasion",
   "row": {
-    "transactions_zero": "No transactions",
-    "transactions_one": "1 transaction",
-    "transactions_other": "{{count}} transactions"
+    "transactions": "Transactions: {{n}}"
   },
   "types": {
     "wedding": "Wedding",
@@ -72,6 +70,7 @@
   },
   "history": {
     "title": "Linked transactions",
+    "count": "Transactions: {{n}}",
     "empty": {
       "title": "No transactions yet",
       "body": "Transactions you record for this occasion will appear here."

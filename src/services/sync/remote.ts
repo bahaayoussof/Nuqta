@@ -3,7 +3,13 @@
 // request → outcome and §Error classification. Every send is idempotent: client id on create,
 // `last_op_id` + `version` guard on update/archive.
 import { supabase } from '@/services/auth/supabaseClient';
-import type { Entity, OutboxOp, ServerRow, SyncErrorCategory } from '@/services/local/accountStore';
+import type {
+  Entity,
+  OutboxOp,
+  ServerRow,
+  SyncedEntity,
+  SyncErrorCategory,
+} from '@/services/local/accountStore';
 import { OCCASION_COLUMNS } from '@/services/occasions/occasionsRepository';
 import { PERSON_COLUMNS } from '@/services/persons/personsRepository';
 
@@ -27,10 +33,20 @@ type Response = {
   status: number;
 };
 
-const TABLES: Record<Entity, { table: 'persons' | 'occasions'; columns: string }> = {
+const TABLES: Record<SyncedEntity, { table: 'persons' | 'occasions'; columns: string }> = {
   person: { table: 'persons', columns: `${PERSON_COLUMNS}, version, last_op_id` },
   occasion: { table: 'occasions', columns: `${OCCASION_COLUMNS}, version, last_op_id` },
 };
+
+/**
+ * 005 hold rule (FR-018h): no request for `transactions` can be built before 006. Unreachable —
+ * `nextOps` never selects a transaction op (holdRule.test.ts asserts it is never hit).
+ */
+// ponytail: removed by 006 T030 together with the hold predicate
+function tableOf(entity: Entity) {
+  if (entity === 'transaction') throw new Error('transaction changes are held until 006');
+  return TABLES[entity];
+}
 
 const AUTH_REQUIRED = { outcome: 'auth_required' } as const;
 const blocked = (category: SyncErrorCategory): Failure => ({ outcome: 'blocked', category });
@@ -68,7 +84,7 @@ async function withAuthRetry(request: () => PromiseLike<Response>): Promise<Resp
 
 /** The own server row (`null` = none visible), or why it could not be read. */
 export async function readById(entity: Entity, id: string): Promise<ServerRow | null | Failure> {
-  const { table, columns } = TABLES[entity];
+  const { table, columns } = tableOf(entity);
   const res = await withAuthRetry(() => supabase.from(table).select(columns).eq('id', id).single());
   if (!res) return AUTH_REQUIRED;
   if (!res.error) return res.data as ServerRow;
@@ -88,7 +104,7 @@ export async function sendOp(
   baseVersion: number | null,
   ownerId: string,
 ): Promise<SendOutcome> {
-  const { table, columns } = TABLES[op.entity];
+  const { table, columns } = tableOf(op.entity);
   const payload = JSON.parse(op.payload) as Record<string, unknown>;
 
   if (op.kind === 'create') {
@@ -139,11 +155,11 @@ export async function sendOp(
   return { outcome: 'retry', category: 'unknown_error' };
 }
 
-export type PullResult = { outcome: 'ok'; rows: Record<Entity, ServerRow[]> } | Failure;
+export type PullResult = { outcome: 'ok'; rows: Record<SyncedEntity, ServerRow[]> } | Failure;
 
 /** Every own row of both tables, archived included (RLS scopes to the caller). */
 export async function pullAll(): Promise<PullResult> {
-  const rows = {} as Record<Entity, ServerRow[]>;
+  const rows = {} as Record<SyncedEntity, ServerRow[]>;
   for (const entity of ['person', 'occasion'] as const) {
     const { table, columns } = TABLES[entity];
     const res = await withAuthRetry(() => supabase.from(table).select(columns));

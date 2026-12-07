@@ -99,6 +99,7 @@ raw hex/px from the exports.
 - [X] T013 Unit test `tests/unit/persons/personsRepositoryErrors.test.ts` (after T011, T012): network → `network`; `PGRST116`/0 rows → `not_found`; 500 and check-constraint rejection → `server_error`.
 - [X] T014 Create `src/features/persons/usePersons.ts` base: `personsKeys = { all: ['persons'], list: ['persons','list'], detail: (id) => ['persons','detail',id] }`, mutation keys `['persons','save']` and `['persons','archive']`, and `personTransactions(personId)` returning `[]` with `// ponytail: always [] until the Transactions feature; replace with its repository query` (research R7). No mock rows.
 - [X] T015 [P] Fill `src/i18n/locales/{ar,en}/common.json`: `nav.home` (`الرئيسية`), `nav.persons` (`الأشخاص`); `currency.EGP` (`ج.م` / `EGP`); `balance.summaryTitle` (`صافي الحساب`); `balance.row.positive|negative|settled` = `عنده` / `عليك` / `خالص`; `balance.summary.positive|negative|settled` = `ليك فلوس` / `عليك فلوس` / `خالص`; English equivalents. Never `متعادل`. Labels exactly per DESIGN.md §16–17 (deferred decision D1, plan.md).
+  > Superseded 2026-12-03 by `specs/005-transactions/spec.md` FR-030: `balance.row.positive|negative` = `عليك` / `عنده`, `balance.summary.positive|negative` = `عليك فلوس` / `ليك فلوس` (en: You owe / Owes you, You owe / You're owed). Applied by a 005 task; T015 stays done as history.
 
 ### Shared design-system components (approved extensions + new)
 

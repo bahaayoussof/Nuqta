@@ -2,20 +2,31 @@ import { useRouter, type Href } from 'expo-router';
 import { Check, SlidersHorizontal, UserPlus, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { FilterChips } from '@/design-system/FilterChips';
-import { FormGroup } from '@/design-system/FormGroup';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { SegmentedControl, type SegmentOption } from '@/design-system/SegmentedControl';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
-import { countByStatus, filterPersons, type BalanceFilter } from '@/features/persons/search';
+import {
+  fontFamily,
+  hairlineWidth,
+  radius,
+  spacing,
+  typography,
+  useColors,
+} from '@/design-system/tokens';
+import {
+  countByStatus,
+  filterPersons,
+  statusDot,
+  type BalanceFilter,
+} from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
 import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
@@ -51,14 +62,7 @@ export default function PersonsScreen() {
   const segments: SegmentOption<BalanceFilter>[] = FILTERS.map((value) => ({
     value,
     label: filterLabel(value),
-    dot:
-      value === 'positive'
-        ? 'received'
-        : value === 'negative'
-          ? 'paid'
-          : value === 'settled'
-            ? 'neutral'
-            : undefined,
+    dot: statusDot(value),
   }));
   const clearAll = () => {
     setQuery('');
@@ -102,36 +106,19 @@ export default function PersonsScreen() {
     );
   } else {
     body = (
-      <>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            {t('sectionTitle')}
-          </Text>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>
-            {t('sortedAlphabetically')}
-          </Text>
-        </View>
-
-        <FormGroup>
-          {visible.map((person) => (
-            <PersonRow
-              key={person.id}
-              name={person.name}
-              caption={person.relationship}
-              balanceMinor={person.balanceMinor}
-              status={person.status}
-              syncState={person.syncState}
-              onPress={() => router.push(`/person/${person.id}` as Href)}
-            />
-          ))}
-        </FormGroup>
-
-        <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-          {t('balanceFootnote')}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+          {t('sectionTitle')}
         </Text>
-      </>
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {t('sortedAlphabetically')}
+        </Text>
+      </View>
     );
   }
+  // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
+  const rows = !loading && !error && visible.length > 0 ? visible : [];
+  const lastIndex = rows.length - 1;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -151,22 +138,60 @@ export default function PersonsScreen() {
         }
       />
       <SyncStatusIndicator />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Toast visible={saved} message={t('toast.saved')} />
-        <Toast visible={deleted} message={t('toast.deleted')} />
-        <SearchInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('searchPlaceholder')}
-          clearAccessibilityLabel={t('searchClear')}
-          onFilterPress={() => setDraft(filter)}
-          filterAccessibilityLabel={t('filter.open')}
-        />
-        {!loading && !error && persons.length > 0 ? (
-          <FilterChips options={chips} selected={filter} onSelect={setFilter} />
-        ) : null}
-        {body}
-      </ScrollView>
+      <FlatList
+        data={rows}
+        keyExtractor={(person) => person.id}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={12}
+        windowSize={7}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Toast visible={saved} message={t('toast.saved')} />
+            <Toast visible={deleted} message={t('toast.deleted')} />
+            <SearchInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('searchPlaceholder')}
+              clearAccessibilityLabel={t('searchClear')}
+              onFilterPress={() => setDraft(filter)}
+              filterAccessibilityLabel={t('filter.open')}
+            />
+            {!loading && !error && persons.length > 0 ? (
+              <FilterChips options={chips} selected={filter} onSelect={setFilter} />
+            ) : null}
+            {body}
+          </View>
+        }
+        ItemSeparatorComponent={() => (
+          <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />
+        )}
+        renderItem={({ item: person, index }) => (
+          <View
+            style={[
+              { backgroundColor: colors.surface },
+              index === 0 && styles.groupFirst,
+              index === lastIndex && styles.groupLast,
+            ]}
+          >
+            <PersonRow
+              name={person.name}
+              caption={person.relationship}
+              balanceMinor={person.balanceMinor}
+              status={person.status}
+              syncState={person.syncState}
+              onPress={() => router.push(`/person/${person.id}` as Href)}
+            />
+          </View>
+        )}
+        ListFooterComponent={
+          rows.length > 0 ? (
+            <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
+              {t('balanceFootnote')}
+            </Text>
+          ) : null
+        }
+      />
 
       <BottomSheet
         visible={draft !== null}
@@ -214,8 +239,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    gap: spacing.space4,
     padding: spacing.space4,
+  },
+  header: {
+    gap: spacing.space4,
+    paddingBottom: spacing.space4,
+  },
+  groupFirst: {
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  groupLast: {
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -235,6 +271,7 @@ const styles = StyleSheet.create({
   },
   footnote: {
     textAlign: 'center',
+    paddingTop: spacing.space4,
   },
   sheetSection: {
     gap: spacing.space2,

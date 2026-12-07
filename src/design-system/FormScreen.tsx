@@ -14,9 +14,10 @@ import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors
  * (B2 = A) with identical rendering.
  */
 export interface FormScreenProps {
-  identityIcon: LucideIcon;
-  identityCaption: string;
-  note: string;
+  /** Identity header and info note: omitted together for forms without them (005 §26). */
+  identityIcon?: LucideIcon;
+  identityCaption?: string;
+  note?: string;
   saveLabel: string;
   onSave: () => void;
   pending: boolean;
@@ -46,31 +47,37 @@ export function FormScreen({
       keyboardVerticalOffset={-insets.bottom}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View
-          style={styles.identity}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <View style={[styles.identityIcon, { backgroundColor: colors.surfaceSubtle }]}>
-            <IdentityIcon
-              size={icon.size + spacing.space2}
-              strokeWidth={icon.strokeWidth}
-              color={colors.textSecondary}
-            />
+        {IdentityIcon ? (
+          <View
+            style={styles.identity}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.identityIcon, { backgroundColor: colors.surfaceSubtle }]}>
+              <IdentityIcon
+                size={icon.size + spacing.space2}
+                strokeWidth={icon.strokeWidth}
+                color={colors.textSecondary}
+              />
+            </View>
+            <Text style={[styles.caption, { color: colors.textMuted }]}>{identityCaption}</Text>
           </View>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>{identityCaption}</Text>
-        </View>
+        ) : null}
 
         {children}
 
-        <View style={styles.note}>
-          <Info
-            size={icon.size - spacing.space2}
-            strokeWidth={icon.strokeWidth}
-            color={colors.textMuted}
-          />
-          <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>{note}</Text>
-        </View>
+        {note ? (
+          <View style={styles.note}>
+            <Info
+              size={icon.size - spacing.space2}
+              strokeWidth={icon.strokeWidth}
+              color={colors.textMuted}
+            />
+            <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View

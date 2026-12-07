@@ -355,3 +355,85 @@ describe('device state (AsyncStorage)', () => {
     expect((await listInactiveStores()).map((e) => e.userId)).toEqual([OTHER]);
   });
 });
+
+// --- 005 T027a: transactions in the store -------------------------------------------------------
+
+describe('transactions (005)', () => {
+  const tx = (over: Record<string, string | number | null> = {}) => ({
+    person_id: 'p1',
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 100000,
+    transaction_date: '2026-12-01',
+    note: null,
+    ...over,
+  });
+
+  async function captured() {
+    const raw = openNodeSqliteDb();
+    const sql: string[] = [];
+    const spy = {
+      ...raw,
+      getAllAsync: <T,>(q: string, p?: (string | number | null)[]) => {
+        sql.push(q);
+        return raw.getAllAsync<T>(q, p);
+      },
+      runAsync: (q: string, p?: (string | number | null)[]) => {
+        sql.push(q);
+        return raw.runAsync(q, p);
+      },
+    };
+    const s = await createAccountStore(spy, USER);
+    return { raw, s, sql };
+  }
+
+  test('writeChange / rebase work on transaction: create, field-scoped update, archive', async () => {
+    const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const created = await store.writeChange('transaction', 'create', T, tx());
+    expect(created).toMatchObject({ id: T, amount_minor: 100000, sync_state: 'pending' });
+    const updated = await store.writeChange('transaction', 'update', T, tx({ amount_minor: 40000 }));
+    expect(updated).toMatchObject({ amount_minor: 40000, person_id: 'p1' });
+    const ops = await store.ops(T);
+    expect(ops.map((o) => [o.entity, o.kind, JSON.parse(o.payload)])).toEqual([
+      ['transaction', 'create', tx()],
+      ['transaction', 'update', { amount_minor: 40000 }],
+    ]);
+    const archived = await store.writeChange('transaction', 'archive', T, {});
+    expect(archived?.archived_at).not.toBeNull();
+    expect(await store.list('transaction')).toEqual([]);
+    expect(await store.get('transaction', T)).not.toBeNull(); // never physically removed
+  });
+
+  test('balances(): no sum(), bigint per person over active rows, archived person included', async () => {
+    const { raw, s, sql } = await captured();
+    await s.writeChange('transaction', 'create', 't1', tx({ amount_minor: 100000 }));
+    await s.writeChange('transaction', 'create', 't2', tx({ direction: 'PAID', amount_minor: 40000 }));
+    await s.writeChange('transaction', 'create', 't3', tx({ person_id: 'p2', direction: 'PAID', amount_minor: 5 }));
+    await s.writeChange('transaction', 'create', 't4', tx({ amount_minor: 999 }));
+    await s.writeChange('transaction', 'archive', 't4', {}); // archived transaction excluded
+    // An archived person keeps its balance: no join with persons.
+    await s.applyPull('person', [serverRow({ id: 'p2', archived_at: '2026-11-01T00:00:00Z' })]);
+
+    sql.length = 0;
+    const map = await s.balances();
+    expect(sql.join('\n')).not.toMatch(/sum\(/i);
+    expect(map.get('p1')).toEqual({ balanceMinor: 60000n, status: 'positive' });
+    expect(map.get('p2')).toEqual({ balanceMinor: -5n, status: 'negative' });
+    expect(map.has('p3')).toBe(false);
+    expect(() => JSON.stringify(map.get('p1'))).toThrow(/BigInt/);
+    raw.close();
+  });
+
+  test('occasionCounts(): active transactions per occasion', async () => {
+    await store.writeChange('transaction', 'create', 't1', tx({ occasion_id: 'o1' }));
+    await store.writeChange('transaction', 'create', 't2', tx({ occasion_id: 'o1' }));
+    await store.writeChange('transaction', 'create', 't3', tx({ occasion_id: 'o2' }));
+    await store.writeChange('transaction', 'create', 't4', tx({ occasion_id: 'o2' }));
+    await store.writeChange('transaction', 'create', 't5', tx());
+    await store.writeChange('transaction', 'archive', 't4', {});
+    const counts = await store.occasionCounts();
+    expect(counts.get('o1')).toBe(2);
+    expect(counts.get('o2')).toBe(1);
+    expect(counts.size).toBe(2);
+  });
+});

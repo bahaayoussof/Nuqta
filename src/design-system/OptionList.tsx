@@ -12,6 +12,8 @@ export interface OptionListItem<T extends string> {
   value: T;
   label: string;
   icon?: LucideIcon;
+  /** Optional muted second line (005 person picker: relationship or phone). */
+  caption?: string | null;
 }
 
 export interface OptionListProps<T extends string> {
@@ -24,14 +26,14 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup">
-      {options.map(({ value, label, icon: Icon }) => {
+      {options.map(({ value, label, icon: Icon, caption }) => {
         const isSelected = value === selected;
         return (
           <Pressable
             key={value}
             onPress={() => onSelect(value)}
             accessibilityRole="radio"
-            accessibilityLabel={label}
+            accessibilityLabel={caption ? `${label}, ${caption}` : label}
             accessibilityState={{ selected: isSelected, checked: isSelected }}
             // Pressed tint = canvas, as the list rows (PersonRow lesson).
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
@@ -43,15 +45,22 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
                 color={colors.textSecondary}
               />
             ) : null}
-            <Text
-              style={[
-                styles.label,
-                isSelected && styles.selectedLabel,
-                { color: colors.textPrimary },
-              ]}
-            >
-              {label}
-            </Text>
+            <View style={styles.text}>
+              <Text
+                style={[
+                  styles.label,
+                  isSelected && styles.selectedLabel,
+                  { color: colors.textPrimary },
+                ]}
+              >
+                {label}
+              </Text>
+              {caption ? (
+                <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+                  {caption}
+                </Text>
+              ) : null}
+            </View>
             {isSelected ? (
               <Check
                 size={icon.size - spacing.space1}
@@ -75,11 +84,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space3,
     paddingHorizontal: spacing.space1,
   },
-  label: {
+  // `flex-start`: Text children keep the language start edge in RTL (bug-035).
+  text: {
     flex: 1,
+    alignItems: 'flex-start',
+  },
+  label: {
     fontFamily,
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
+  },
+  caption: {
+    fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   selectedLabel: {
     fontWeight: typography.bodyStrong.fontWeight,

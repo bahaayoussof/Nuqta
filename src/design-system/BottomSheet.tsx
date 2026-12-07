@@ -1,7 +1,16 @@
 import { X, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -46,7 +55,12 @@ export function BottomSheet({
   // A Modal is its own native root, so it does not inherit the app's layout direction.
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.root, { direction: i18n.dir() }]}>
+      {/* 005 D5: a Modal window is not resized for the keyboard on Android, so a focused search
+          field hid the picker results under it — lift the sheet above the keyboard. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.root, { direction: i18n.dir() }]}
+      >
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
           onPress={onClose}
@@ -97,9 +111,17 @@ export function BottomSheet({
               />
             </Pressable>
           </View>
-          {children}
+          {/* 005 D5: a 430-person picker grew past the screen and pushed the header (close,
+              search) off it — the sheet is capped and its content scrolls under the header. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -110,11 +132,19 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    maxHeight: '90%',
     gap: spacing.space5,
     paddingTop: spacing.space3,
     paddingHorizontal: spacing.space5,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+  },
+  body: {
+    flexShrink: 1,
+  },
+  // Same spacing between the caller's children as the sheet had before the scroll wrapper.
+  bodyContent: {
+    gap: spacing.space5,
   },
   handle: {
     alignSelf: 'center',

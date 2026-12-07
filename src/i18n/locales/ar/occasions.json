@@ -7,12 +7,7 @@
   "sortedNewest": "مرتبة حسب الأحدث",
   "footnote": "توثيق النقطة والواجب لكل مناسبة اجتماعية",
   "row": {
-    "transactions_zero": "لا معاملات",
-    "transactions_one": "معاملة واحدة",
-    "transactions_two": "معاملتان",
-    "transactions_few": "{{count}} معاملات",
-    "transactions_many": "{{count}} معاملة",
-    "transactions_other": "{{count}} معاملة"
+    "transactions": "المعاملات: {{n}}"
   },
   "types": {
     "wedding": "زفاف / فرح",
@@ -75,6 +70,7 @@
   },
   "history": {
     "title": "المعاملات المرتبطة",
+    "count": "المعاملات: {{n}}",
     "empty": {
       "title": "لا توجد معاملات بعد",
       "body": "ستظهر هنا المعاملات المسجلة في هذه المناسبة."

@@ -14,11 +14,7 @@ import { Toast } from '@/design-system/Toast';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
-import {
-  occasionsMutationKeys,
-  occasionTransactionCount,
-  useOccasions,
-} from '@/features/occasions/useOccasions';
+import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatCalendarDate } from '@/lib/dates';
@@ -33,7 +29,7 @@ export default function OccasionsScreen() {
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
-  const { occasions, loading, error, retry } = useOccasions();
+  const { occasions, transactionCounts, loading, error, retry } = useOccasions();
   const [query, setQuery] = useState('');
   const visible = filterOccasions(occasions, query);
 
@@ -43,11 +39,8 @@ export default function OccasionsScreen() {
 
   const addOccasion = () => router.push('/occasion/new' as Href);
 
-  // The zero label is chosen explicitly so it never depends on Intl.PluralRules in Hermes (R8).
-  const countLabel = (id: string) => {
-    const count = occasionTransactionCount(id);
-    return count === 0 ? t('row.transactions_zero') : t('row.transactions', { count });
-  };
+  // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
+  const countLabel = (id: string) => t('row.transactions', { n: transactionCounts.get(id) ?? 0 });
 
   let body;
   if (loading) {
