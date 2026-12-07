@@ -232,7 +232,7 @@ test('after the upgrade the engine sends the preserved ops exactly once, in orig
   engine.stop();
 
   expect(mockRequests.filter((r) => r.startsWith('insert'))).toEqual(ids.map((id) => `insert ${id}`));
-  expect(mockRequests).not.toContain('transactions');
+  // 006 lifted the 005 hold: the pull reads `transactions` too; nothing else is inserted (above).
   expect(await db.getAllAsync('SELECT * FROM outbox')).toEqual([]);
   db.close();
 });

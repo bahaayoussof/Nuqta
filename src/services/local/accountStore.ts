@@ -19,8 +19,6 @@ import { deleteDbFiles, readSchemaVersion } from './dbFiles';
 import { runMigrations, SCHEMA_VERSION } from './schema';
 
 export type Entity = 'person' | 'occasion' | 'transaction';
-/** Entities the 004 sync engine sends and pulls (transactions are held until 006, FR-018h). */
-export type SyncedEntity = Exclude<Entity, 'transaction'>;
 export type OpKind = 'create' | 'update' | 'archive';
 export type SyncState = 'synced' | 'pending' | 'blocked';
 export type SyncPausedReason = 'auth_required' | 'deletion_pending' | 'account_deleted';
@@ -35,7 +33,11 @@ export type SyncErrorCategory =
   | 'archived_remotely'
   | 'not_found'
   | 'auth_required'
-  | 'unknown_error';
+  | 'unknown_error'
+  /** 006: `23503` — a referenced person/occasion does not exist on the server for this account. */
+  | 'dependency_missing'
+  /** 006 (U9): a transaction create's id is taken by a row this account cannot see. */
+  | 'id_collision';
 
 type Value = string | number | null;
 
@@ -99,6 +101,24 @@ const ENTITIES = {
 
 const SNAPSHOT_EXTRA = ['archived_at', 'created_at', 'updated_at'] as const;
 
+/** Pull / lookup order: referenced entities before the transactions that reference them. */
+const ENTITY_ORDER = ['person', 'occasion', 'transaction'] as const satisfies readonly Entity[];
+
+/**
+ * 006 waiting predicate (research R4, sync-protocol §Effective references) over outbox row `o`: a
+ * transaction op whose effective reference — its payload key, else the record's
+ * `server_snapshot`, else the current local value — names a local person/occasion that the server
+ * has never confirmed. A reference with no local row is not waiting (the server decides, 23503).
+ */
+const effRef = (key: 'person_id' | 'occasion_id') =>
+  `CASE WHEN json_type(o.payload, '$.${key}') IS NOT NULL THEN json_extract(o.payload, '$.${key}')
+        WHEN t.server_snapshot IS NOT NULL THEN json_extract(t.server_snapshot, '$.${key}')
+        ELSE t.${key} END`;
+const WAITING = `(o.entity = 'transaction' AND EXISTS (
+  SELECT 1 FROM transactions t WHERE t.id = o.entity_id AND (
+    EXISTS (SELECT 1 FROM persons p WHERE p.id = ${effRef('person_id')} AND p.server_version IS NULL)
+    OR EXISTS (SELECT 1 FROM occasions c WHERE c.id = ${effRef('occasion_id')} AND c.server_version IS NULL))))`;
+
 /** SQL rank of a pause reason (`meta.sync_paused_reason`); NULL = not paused. */
 const pauseRank = (expr: string) =>
   `CASE ${expr} WHEN 'account_deleted' THEN 3 WHEN 'deletion_pending' THEN 2 WHEN 'auth_required' THEN 1 ELSE 0 END`;
@@ -147,7 +167,7 @@ async function getRecord(db: Db, entity: Entity, id: string): Promise<LocalRecor
 }
 
 async function locate(db: Db, id: string): Promise<{ entity: Entity; rec: LocalRecord } | null> {
-  for (const entity of ['person', 'occasion'] as const) {
+  for (const entity of ENTITY_ORDER) {
     const rec = await getRecord(db, entity, id);
     if (rec) return { entity, rec };
   }
@@ -255,6 +275,63 @@ async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
   }
 }
 
+/** 006 cascade discard plan of a never-confirmed person/occasion X (data-model §5, FR-022b). */
+export type DiscardPlan =
+  | { kind: 'n/a' }
+  | { kind: 'simple' }
+  | { kind: 'cascade'; ids: string[]; n: number }
+  | { kind: 'refused'; n: number }
+  | { kind: 'changed' };
+
+/** Eligibility changed between the dialog and the confirmation: nothing was changed (FR-022b). */
+export class DiscardChangedError extends Error {
+  constructor(readonly reason: 'in_flight' | 'plan') {
+    super(`discard changed: ${reason}`);
+    this.name = 'DiscardChangedError';
+  }
+}
+
+/**
+ * FR-022a: transactions whose current value references X, or whose queued ops carry X in a
+ * reference field, active or archived; sorted by id.
+ */
+const dependentsOf = (db: Db, id: string) =>
+  db.getAllAsync<{ id: string; server_version: number | null }>(
+    `SELECT t.id, t.server_version FROM transactions t
+     WHERE t.person_id = ? OR t.occasion_id = ? OR EXISTS (
+       SELECT 1 FROM outbox o WHERE o.entity_id = t.id
+         AND (json_extract(o.payload, '$.person_id') = ? OR json_extract(o.payload, '$.occasion_id') = ?))
+     ORDER BY t.id`,
+    [id, id, id, id],
+  );
+
+async function anyInFlight(db: Db, ids: string[]): Promise<boolean> {
+  const rows = await db.getAllAsync<{ n: number }>(
+    `SELECT count(*) AS n FROM outbox WHERE state = 'in_flight'
+     AND entity_id IN (${ids.map(() => '?').join(', ')})`,
+    ids,
+  );
+  return rows[0].n > 0;
+}
+
+async function discardPlanTx(db: Db, id: string): Promise<DiscardPlan> {
+  const found = await locate(db, id);
+  if (!found || found.entity === 'transaction' || found.rec.server_version !== null) {
+    return { kind: 'n/a' };
+  }
+  if ((await opsOf(db, id))[0]?.state !== 'blocked') return { kind: 'n/a' };
+  const deps = await dependentsOf(db, id);
+  if (deps.length === 0) return { kind: 'simple' };
+  const confirmed = deps.filter((d) => d.server_version !== null).length;
+  if (confirmed > 0) return { kind: 'refused', n: confirmed };
+  if (await anyInFlight(db, deps.map((d) => d.id))) return { kind: 'changed' };
+  return { kind: 'cascade', ids: deps.map((d) => d.id), n: deps.length };
+}
+
+const samePlan = (a: DiscardPlan, b: DiscardPlan) =>
+  a.kind === b.kind &&
+  (a.kind !== 'cascade' || (b.kind === 'cascade' && a.ids.join() === [...b.ids].sort().join()));
+
 export type AccountStore = Awaited<ReturnType<typeof createAccountStore>>;
 
 /** Binds the store API to an open database of `userId` (migrations, owner check, in-flight reset). */
@@ -356,19 +433,26 @@ export async function createAccountStore(db: Db, userId: string) {
     /**
      * Head op per record that is pending and due, in `seq` order. A retry time further ahead than
      * the longest backoff can only come from a clock that moved back → due now (never parked).
-     * 005 hold rule (FR-018h): transaction ops are never selected.
+     * 006: a head op waiting on an unconfirmed person/occasion (`WAITING`) is not returned.
      */
-    // ponytail: transaction ops held until 006 replaces `entity <> 'transaction'` with the
-    // dependency (waiting) predicate (006 research R4, T030)
     nextOps: (now = Date.now()) =>
       db.getAllAsync<OutboxOp>(
         `SELECT o.* FROM outbox o
          WHERE o.seq = (SELECT min(seq) FROM outbox WHERE entity_id = o.entity_id)
-           AND o.entity <> 'transaction'
            AND o.state = 'pending' AND (o.next_attempt_at <= ? OR o.next_attempt_at > ?)
+           AND NOT ${WAITING}
          ORDER BY o.seq`,
         [now, now + MAX_RETRY_DELAY_MS],
       ),
+
+    /** 006: the waiting predicate for one op (sync-protocol §Effective references). */
+    waitingOn: async (op: OutboxOp) =>
+      (
+        await db.getAllAsync<{ w: number }>(
+          `SELECT ${WAITING} AS w FROM outbox o WHERE o.seq = ?`,
+          [op.seq],
+        )
+      )[0]?.w === 1,
 
     /**
      * Earliest retry time of a sendable op — a record's head op, the same ones `nextOps` returns
@@ -381,8 +465,8 @@ export async function createAccountStore(db: Db, userId: string) {
           `SELECT min(CASE WHEN o.next_attempt_at > ? THEN ? ELSE o.next_attempt_at END) AS t
            FROM outbox o
            WHERE o.state = 'pending'
-             AND o.entity <> 'transaction'
-             AND o.seq = (SELECT min(seq) FROM outbox WHERE entity_id = o.entity_id)`,
+             AND o.seq = (SELECT min(seq) FROM outbox WHERE entity_id = o.entity_id)
+             AND NOT ${WAITING}`,
           [now + MAX_RETRY_DELAY_MS, now],
         )
       )[0].t,
@@ -395,12 +479,27 @@ export async function createAccountStore(db: Db, userId: string) {
       );
     },
 
-    markInFlight: async (op: OutboxOp) => {
-      await db.runAsync(
-        "UPDATE outbox SET state = 'in_flight', attempts = attempts + 1 WHERE seq = ?",
-        [op.seq],
-      );
-    },
+    /** 006 (U6): only a still-pending op goes in flight; `false` → send nothing for it. */
+    markInFlight: async (op: OutboxOp) =>
+      (
+        await db.runAsync(
+          "UPDATE outbox SET state = 'in_flight', attempts = attempts + 1 WHERE seq = ? AND state = 'pending'",
+          [op.seq],
+        )
+      ).changes === 1,
+
+    /**
+     * 006 (FR-021b): `23503` while still waiting → back to pending, the send's attempt returned
+     * (net 0). Conditional on `in_flight`, so it pairs with exactly one `markInFlight`.
+     */
+    markWaiting: async (op: OutboxOp) =>
+      (
+        await db.runAsync(
+          `UPDATE outbox SET state = 'pending', attempts = attempts - 1, last_error = NULL
+           WHERE seq = ? AND state = 'in_flight'`,
+          [op.seq],
+        )
+      ).changes === 1,
 
     markRetry: async (op: OutboxOp, category: SyncErrorCategory, delayMs: number) => {
       await db.runAsync(
@@ -429,10 +528,9 @@ export async function createAccountStore(db: Db, userId: string) {
     applyPull: (entity: Entity, rows: ServerRow[]) =>
       inTx(db, (tx) => applyPullTx(tx, entity, rows)),
 
-    initialize: (rows: Record<SyncedEntity, ServerRow[]>, profile: unknown) =>
+    initialize: (rows: Partial<Record<Entity, ServerRow[]>>, profile: unknown) =>
       inTx(db, async (tx) => {
-        await applyPullTx(tx, 'person', rows.person);
-        await applyPullTx(tx, 'occasion', rows.occasion);
+        for (const entity of ENTITY_ORDER) await applyPullTx(tx, entity, rows[entity] ?? []);
         await tx.runAsync('UPDATE meta SET initialized_at = ?, profile_json = ? WHERE id = 1', [
           Date.now(),
           JSON.stringify(profile),
@@ -516,13 +614,44 @@ export async function createAccountStore(db: Db, userId: string) {
         await rebase(tx, found.entity, entityId);
       }),
 
-    /** Non-conflict blocked reasons; caller has the user's confirmation. */
-    discard: (entityId: string) =>
+    /** 006: what discarding `entityId` would do now (dialog choice, FR-022b). */
+    discardPlan: (entityId: string) => discardPlanTx(db, entityId),
+
+    /**
+     * Non-conflict blocked reasons; caller has the user's confirmation. With `expected` (006, a
+     * never-confirmed person/occasion): under the write lock, refuse if any op of X or a dependent
+     * is in flight or the plan changed (`DiscardChangedError`, nothing written); else remove X and
+     * its dependents (records + ops) atomically, one `discarded` log row each (ids only, U7).
+     */
+    discard: (entityId: string, expected?: DiscardPlan) =>
       inTx(db, async (tx) => {
         const found = await locate(tx, entityId);
-        if (!found) return;
-        await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [entityId]);
-        await rebase(tx, found.entity, entityId);
+        if (!expected) {
+          if (!found) return;
+          await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [entityId]);
+          await rebase(tx, found.entity, entityId);
+          return;
+        }
+        if (!found) throw new DiscardChangedError('plan');
+        const deps = (await dependentsOf(tx, entityId)).map((d) => d.id);
+        if (await anyInFlight(tx, [entityId, ...deps])) throw new DiscardChangedError('in_flight');
+        const plan = await discardPlanTx(tx, entityId);
+        if ((plan.kind !== 'simple' && plan.kind !== 'cascade') || !samePlan(plan, expected)) {
+          throw new DiscardChangedError('plan');
+        }
+        const removed: { entity: Entity; id: string }[] = [
+          { entity: found.entity, id: entityId },
+          ...(plan.kind === 'cascade' ? plan.ids.map((id) => ({ entity: 'transaction' as const, id })) : []),
+        ];
+        for (const { entity, id } of removed) {
+          const [head] = await opsOf(tx, id);
+          await tx.runAsync(
+            "INSERT INTO sync_log (at, op_id, entity, kind, outcome) VALUES (?, ?, ?, ?, 'discarded')",
+            [Date.now(), head?.op_id ?? null, entity, head?.kind ?? null],
+          );
+          await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [id]);
+          await tx.runAsync(`DELETE FROM ${ENTITIES[entity].table} WHERE id = ?`, [id]);
+        }
       }),
 
     status: async (): Promise<StoreStatus> => {

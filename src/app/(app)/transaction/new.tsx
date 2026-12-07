@@ -13,7 +13,7 @@ import { useSaveTransaction } from '@/features/transactions/useTransactions';
 
 /**
  * Record Transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). With no active person
- * the form is replaced by the "add the person first" state. Saved locally (held until 006), then
+ * the form is replaced by the "add the person first" state. Saved locally (synced by the engine), then
  * back to the caller, which shows `toast.saved`. No BottomNavigation.
  */
 export default function NewTransactionScreen() {

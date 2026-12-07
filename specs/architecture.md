@@ -78,6 +78,9 @@ UI
 - Zod owns input/domain validation where appropriate, and its schemas are the shared contract
   between forms, feature hooks, and (conceptually) the data layer.
 - Local store (ADR-027): Local schema version is detected from files before open; removal is file-level.
+- Synced entities (ADR-028): persons, occasions, transactions (specs 005, 006). Cross-record rule: transaction
+  changes wait for their referenced person/occasion to be confirmed (no other cross-record
+  ordering).
 
 ## Proposed source structure
 

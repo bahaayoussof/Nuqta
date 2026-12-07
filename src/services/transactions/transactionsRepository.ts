@@ -10,7 +10,7 @@ import type { Direction, Transaction, TransactionInput } from '@/types/transacti
 
 /**
  * Transactions data access (005 plan step 4). Local store only: transaction changes are queued and
- * held until 006 syncs them (FR-018h). "Delete" is a one-way archive (spec P1); there is no restore
+ * the sync engine sends them (006). "Delete" is a one-way archive (spec P1); there is no restore
  * and no physical delete.
  */
 

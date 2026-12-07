@@ -394,13 +394,16 @@ describe('deletion reconciliation', () => {
 
 // --- 005 T081 (FR-026 local, US5 #5) -------------------------------------------------------------
 
+// 006: transactions now sync, so A's transaction is sent under A's identity only (was: held).
 test("005: account switch never shows or sends another account's transactions; switching back restores them", async () => {
-  const { fakeOccasions } = jest.requireActual('../../helpers/fakeOccasionsBackend');
+  const { fakeTransactions } = jest.requireActual('../../helpers/fakeTransactionsBackend');
   const qc = newClient();
   const storeA = await signIn(A, qc);
   const T = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const PA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  await storeA.writeChange('person', 'create', PA, person('A person'));
   await storeA.writeChange('transaction', 'create', T, {
-    person_id: 'p-a',
+    person_id: PA,
     occasion_id: null,
     direction: 'RECEIVED',
     amount_minor: 700,
@@ -420,12 +423,7 @@ test("005: account switch never shows or sends another account's transactions; s
 
   await signOutAndClearCache(qc);
   const back = await signIn(A, qc);
-  expect(await back.get('transaction', T)).toMatchObject({ amount_minor: 700, sync_state: 'pending' });
-  expect((await back.ops(T)).map((o) => [o.state, o.attempts])).toEqual([['pending', 0]]);
-
-  const tables = [
-    ...fakePersons.supabase.from.mock.calls,
-    ...fakeOccasions.supabase.from.mock.calls,
-  ].map(([t]: [string]) => t);
-  expect(tables).not.toContain('transactions');
+  expect(await back.get('transaction', T)).toMatchObject({ amount_minor: 700, sync_state: 'synced' });
+  expect(await back.ops(T)).toEqual([]);
+  expect([...fakeTransactions.rows.values()].map((r: { id: string; user_id: string }) => [r.id, r.user_id])).toEqual([[T, A]]);
 });

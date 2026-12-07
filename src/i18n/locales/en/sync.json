@@ -19,7 +19,22 @@
     "conflict": "This record was changed on another device.",
     "conflictArchive": "This record was changed on another device before your delete.",
     "archivedRemotely": "This record was deleted on another device.",
+    "dependencyMissing": "The person or occasion linked to this transaction wasn't found. Edit it or discard it.",
+    "idCollision": "This transaction couldn't be saved on the server because its ID is already in use. Discard it, then record it again.",
     "generic": "This change could not be synced."
+  },
+  "cascade": {
+    "titlePerson": "Delete this person and their transactions?",
+    "titleOccasion": "Delete this occasion and its transactions?",
+    "body": "Unsynced transactions to be permanently deleted from this device: {{n}}. All changes associated with them will be deleted too. These transactions will never be sent to the server and cannot be recovered.",
+    "confirm": "Delete all for good",
+    "cancel": "Cancel",
+    "refused": "This record can't be deleted: transactions saved on the server are linked to it by unsynced edits: {{n}}. Edit those transactions and choose another person or occasion first.",
+    "changed": "This record's status changed. Review the options again.",
+    "failed": "Couldn't delete. Nothing was changed."
+  },
+  "entity": {
+    "transaction": "Transaction"
   },
   "conflict": {
     "keepMineHint": "Only the fields you changed are applied on top of the saved version."
@@ -117,6 +132,12 @@
     "notes": "Notes",
     "title": "Occasion name",
     "type": "Occasion type",
-    "occasion_date": "Occasion date"
+    "occasion_date": "Occasion date",
+    "amount_minor": "Amount",
+    "person_id": "Person",
+    "occasion_id": "Occasion",
+    "direction": "Type",
+    "transaction_date": "Date",
+    "note": "Note"
   }
 }

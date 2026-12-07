@@ -65,7 +65,8 @@ Users can record money:
   ADR-022). That spec approves only a per-account local store, a durable outbox, and
   synchronization with Supabase under RLS, for one active device per account. Multi-device
   synchronization, background synchronization, and synchronizing additional entities remain out
-  of scope unless separately approved and specified.
+  of scope unless separately approved and specified. Transactions available offline with the same
+  guarantees as Persons/Occasions (specs 005, 006, ADR-028).
 - family/shared accounts
 - attachments
 - push notifications

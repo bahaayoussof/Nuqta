@@ -18,7 +18,20 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
+// 006 T058b: the sync cases reach the fake backends; the 005 local cases never call them.
+jest.mock('@/services/auth/supabaseClient', () => {
+  const { fakePersons: persons } = jest.requireActual('../../helpers/fakePersonsBackend');
+  const { fakeOccasions: occasions } = jest.requireActual('../../helpers/fakeOccasionsBackend');
+  return {
+    supabase: {
+      from: (table: string) => (table === 'occasions' ? occasions : persons).supabase.from(table),
+      auth: {
+        getSession: async () => ({ data: { session: { user: { id: 'user-a' } } }, error: null }),
+        refreshSession: async () => ({ data: {}, error: { message: 'rejected' } }),
+      },
+    },
+  };
+});
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -97,4 +110,58 @@ test('deleting an unconfirmed transaction: create + exactly one archive op (004 
   const ops = (await local.outbox()).filter((o) => o.entity_id === id);
   expect(ops.map((o) => o.kind)).toEqual(['create', 'archive']);
   await expectGoneEverywhere(id);
+});
+
+// --- 006 T058b (SC-010(a-server)): the delete reaches the server as an archived row, once --------
+
+describe('sync (006)', () => {
+  const { fakePersons } = jest.requireActual('../../helpers/fakePersonsBackend');
+  const { fakeOccasions } = jest.requireActual('../../helpers/fakeOccasionsBackend');
+  const { fakeTransactions } = jest.requireActual('../../helpers/fakeTransactionsBackend');
+  const { createSyncEngine } = jest.requireActual('@/services/sync/syncEngine');
+  const { AppState } = jest.requireActual('react-native');
+
+  beforeAll(() => {
+    Object.defineProperty(AppState, 'currentState', { get: () => 'active', configurable: true });
+  });
+
+  beforeEach(() => {
+    fakePersons.reset();
+    fakeOccasions.reset();
+    fakePersons.seed({ id: personId, name: 'محمد' });
+    fakeOccasions.seed({ id: occasionId, title: 'فرح' });
+  });
+
+  async function sync() {
+    const engine = createSyncEngine();
+    engine.start(local.store);
+    await engine.syncUntilIdle();
+    await engine.syncUntilIdle();
+    engine.stop();
+  }
+  const archiveUpdates = (id: string) =>
+    fakeTransactions.updates.filter(
+      (u: { id?: string; columns: string[] }) => u.id === id && u.columns.includes('archived_at'),
+    );
+
+  test('confirmed transaction deleted → archived on the server exactly once', async () => {
+    const id = await seedConfirmed();
+    fakeTransactions.seed({ id, person_id: personId, occasion_id: occasionId, amount_minor: 70000 });
+    await archiveTransaction(id);
+    await sync();
+    expect(fakeTransactions.rows.get(id)?.archived_at).toEqual(expect.any(String));
+    expect(archiveUpdates(id)).toHaveLength(1);
+    expect(await local.outbox()).toEqual([]);
+    expect(await local.store.get('transaction', id)).toMatchObject({ sync_state: 'synced' });
+  });
+
+  test('unconfirmed transaction created and deleted → created, then archived exactly once', async () => {
+    const { id } = await createTransaction(input());
+    await archiveTransaction(id);
+    await sync();
+    expect(fakeTransactions.rows.get(id)).toMatchObject({ amount_minor: 70000, version: 2 });
+    expect(fakeTransactions.rows.get(id)?.archived_at).toEqual(expect.any(String));
+    expect(archiveUpdates(id)).toHaveLength(1);
+    expect(await local.outbox()).toEqual([]);
+  });
 });

@@ -85,6 +85,7 @@ feature during implementation, following these principles.
   current account's store or session. Nothing else removes or locks local data.
 - Store safety (ADR-027): newer-schema stores are never modified; removal deletes all four SQLite
   files.
+- Transactions sync (ADR-028): RLS + composite FKs enforce reference ownership on the server.
 - Lost device-state keys (IR-1; approach decided at planning level 2026-10-29, implementation and
   compatibility verification pending): a read-only `expo-file-system` scan finds files named
   `nuqta-<uuid>.db`; a file name never proves ownership, so discovered files are never opened,

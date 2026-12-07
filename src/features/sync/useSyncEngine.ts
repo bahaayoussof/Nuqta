@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { occasionsKeys } from '@/features/occasions/useOccasions';
 import { personsKeys } from '@/features/persons/usePersons';
+import { transactionsKeys } from '@/features/transactions/queries';
 import { type AccountStore, getActiveLocalAccount } from '@/services/local/accountStore';
 import { syncEngine, type SyncEngineOptions } from '@/services/sync/syncEngine';
 
@@ -20,6 +21,7 @@ export function syncEngineOptions(queryClient: QueryClient, store: AccountStore)
     onChange: () => {
       void queryClient.invalidateQueries({ queryKey: personsKeys.all });
       void queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['sync', 'issues', store.userId] });
     },
   };
