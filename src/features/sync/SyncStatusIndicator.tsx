@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { AlertTriangle, Clock, CloudOff, LogIn, RefreshCw, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AccessibilityInfo } from 'react-native';
 
 import { Dialog } from '@/design-system/Dialog';
 import { SyncStatusBar } from '@/design-system/SyncStatusBar';
@@ -13,6 +14,8 @@ import { checkDeletion, useDeletionNotices } from './useDeletionCheck';
 import {
   countedSyncKey,
   indicatorAction,
+  INITIAL_ANNOUNCEMENT_TRACKER,
+  nextSyncAnnouncement,
   type SyncIndicatorState,
   useSyncStatus,
 } from './useSyncStatus';
@@ -37,24 +40,48 @@ export function SyncStatusIndicator() {
   const { t, i18n } = useTranslation('sync');
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { state, n, percent } = useSyncStatus();
+  const indicator = useSyncStatus();
+  const { state, n, percent } = indicator;
   const [dialog, setDialog] = useState<'foreground' | 'signIn' | 'needsConnection' | 'stillPending' | null>(null);
+  const trackerRef = useRef(INITIAL_ANNOUNCEMENT_TRACKER);
 
-  if (state === 'synced') return null;
-  if ((state === 'offline_pending' || state === 'waiting') && n <= 0) return null;
-  const { key, icon } = VIEW[state];
   const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const hiddenPending = (state === 'offline_pending' || state === 'waiting') && n <= 0;
+  const effectiveState: SyncIndicatorState = hiddenPending ? 'synced' : state;
   const formattedCount = formatNumber(n, lang);
   const formattedPercent = formatNumber(percent ?? 0, lang);
+  const view = effectiveState === 'synced' ? null : VIEW[effectiveState];
   const text =
-    state === 'syncing'
-      ? t(key, { percent: formattedPercent })
-      : t(
-          state === 'offline_pending' || state === 'waiting' || state === 'attention'
-            ? countedSyncKey(key, n, lang)
-            : key,
-          { n: formattedCount },
-        );
+    view === null
+      ? null
+      : effectiveState === 'syncing'
+        ? t(view.key, { percent: formattedPercent })
+        : t(
+            effectiveState === 'offline_pending' ||
+              effectiveState === 'waiting' ||
+              effectiveState === 'attention'
+              ? countedSyncKey(view.key, n, lang)
+              : view.key,
+            { n: formattedCount },
+          );
+
+  useEffect(() => {
+    const { next, announcement } = nextSyncAnnouncement(
+      trackerRef.current,
+      hiddenPending ? { state: 'synced', n: 0 } : indicator,
+      lang,
+      text,
+    );
+    trackerRef.current = next;
+    if (announcement) {
+      AccessibilityInfo.announceForAccessibility(announcement);
+    }
+  }, [hiddenPending, indicator, lang, text]);
+
+  if (view === null || text === null) return null;
+  const { icon } = view;
+  const accessibilityLabel =
+    effectiveState === 'syncing' ? (lang === 'ar' ? 'جارٍ المزامنة' : 'Syncing') : text;
 
   const action = indicatorAction(state);
   const onPress =
@@ -78,9 +105,10 @@ export function SyncStatusIndicator() {
     <>
       <SyncStatusBar
         text={text}
+        accessibilityLabel={accessibilityLabel}
         icon={icon}
-        warning={state === 'attention'}
-        progress={state === 'syncing' ? (percent ?? 0) : undefined}
+        warning={effectiveState === 'attention'}
+        progress={effectiveState === 'syncing' ? (percent ?? 0) : undefined}
         onPress={onPress}
       />
       <Dialog

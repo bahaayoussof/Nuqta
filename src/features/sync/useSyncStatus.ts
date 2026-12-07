@@ -69,6 +69,78 @@ export function computeSyncPercent(total: number, remaining: number): number {
  * - Arabic: `3 <= count <= 10` uses `<base>Few`, everything else uses `<base>`.
  * - English: `count === 1` uses `<base>One`, everything else uses `<base>`.
  */
+export const SYNC_MILESTONES = [25, 50, 75] as const;
+
+export type SyncAnnouncementTracker = {
+  state: SyncIndicatorState;
+  lastMilestone: number;
+};
+
+export const INITIAL_ANNOUNCEMENT_TRACKER: SyncAnnouncementTracker = {
+  state: 'synced',
+  lastMilestone: 0,
+};
+
+/**
+ * Computes the next screen-reader announcement (if any) without announcing every percent step:
+ * - State change into `syncing`: announces syncing started.
+ * - While `syncing`: announces only when crossing 25, 50, or 75%.
+ * - State change from `syncing` to `synced`: announces 100% completion.
+ * - Other state changes: announces `text` once per transition.
+ */
+export function nextSyncAnnouncement(
+  prev: SyncAnnouncementTracker,
+  indicator: SyncIndicator,
+  lang: 'ar' | 'en',
+  text: string | null,
+): { next: SyncAnnouncementTracker; announcement: string | null } {
+  const { state, percent = 0 } = indicator;
+
+  if (state === 'syncing') {
+    const milestone = [...SYNC_MILESTONES].reverse().find((m) => percent >= m) ?? 0;
+    if (prev.state !== 'syncing') {
+      return {
+        next: { state: 'syncing', lastMilestone: milestone },
+        announcement:
+          milestone > 0
+            ? lang === 'ar'
+              ? `جارٍ المزامنة ${milestone}%`
+              : `Syncing ${milestone}%`
+            : lang === 'ar'
+              ? 'جارٍ المزامنة'
+              : 'Syncing',
+      };
+    }
+    if (milestone > prev.lastMilestone) {
+      return {
+        next: { state: 'syncing', lastMilestone: milestone },
+        announcement: lang === 'ar' ? `جارٍ المزامنة ${milestone}%` : `Syncing ${milestone}%`,
+      };
+    }
+    return { next: prev, announcement: null };
+  }
+
+  if (prev.state === 'syncing' && state === 'synced') {
+    return {
+      next: { state: 'synced', lastMilestone: 0 },
+      announcement: lang === 'ar' ? 'تمت المزامنة 100%' : 'Sync complete 100%',
+    };
+  }
+
+  if (prev.state !== state && state !== 'synced' && text) {
+    return {
+      next: { state, lastMilestone: 0 },
+      announcement: text,
+    };
+  }
+
+  if (prev.state !== state) {
+    return { next: { state, lastMilestone: 0 }, announcement: null };
+  }
+
+  return { next: prev, announcement: null };
+}
+
 export function countedSyncKey(base: string, count: number, lang: 'ar' | 'en'): string {
   if (lang === 'ar') return count >= 3 && count <= 10 ? `${base}Few` : base;
   return count === 1 ? `${base}One` : base;

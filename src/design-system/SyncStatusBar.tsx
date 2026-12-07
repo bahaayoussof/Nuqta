@@ -12,6 +12,8 @@ import { fontFamily, icon, spacing, typography, useColors } from './tokens';
  */
 export interface SyncStatusBarProps {
   text: string;
+  /** Static screen-reader label when `text` contains live-updating values (e.g. sync %). */
+  accessibilityLabel?: string;
   icon: LucideIcon;
   /** `attention` only: icon in `warning`. */
   warning?: boolean;
@@ -22,6 +24,7 @@ export interface SyncStatusBarProps {
 
 export function SyncStatusBar({
   text,
+  accessibilityLabel,
   icon: Icon,
   warning = false,
   progress,
@@ -38,8 +41,7 @@ export function SyncStatusBar({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={text}
-      accessibilityLiveRegion="polite"
+      accessibilityLabel={accessibilityLabel ?? text}
       style={({ pressed }) => [
         styles.bar,
         { backgroundColor: pressed ? colors.background : colors.surfaceSubtle },
@@ -67,8 +69,7 @@ export function SyncStatusBar({
       {clampedProgress !== undefined ? (
         <View
           testID="sync-progress-bar"
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: 100, now: clampedProgress }}
+          importantForAccessibility="no"
           style={[styles.progressTrack, { backgroundColor: colors.borderStrong }]}
         >
           <View

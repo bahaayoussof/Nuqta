@@ -1,13 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { AccessibilityInfo, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
+import * as useSyncStatusModule from '@/features/sync/useSyncStatus';
 import {
   computeSyncPercent,
   countedSyncKey,
   indicatorAction,
+  INITIAL_ANNOUNCEMENT_TRACKER,
   INITIAL_SYNC_PROGRESS,
+  nextSyncAnnouncement,
   nextSyncProgress,
   syncIndicator,
   syncProgressKey,
@@ -308,5 +312,122 @@ describe('three-state sync indicator and progress calculation', () => {
     expect(enSync.status.syncing).toBe('Syncing {{percent}}%');
     expect(formatNumber(42, 'ar')).toBe('42');
     expect(formatNumber(1234, 'en')).toBe('1,234');
+  });
+
+  test('screen reader: announces only on state changes and 25/50/75/100 milestones, never on every step', () => {
+    let tracker = INITIAL_ANNOUNCEMENT_TRACKER;
+    const announcements: string[] = [];
+    const step = (ind: ReturnType<typeof syncIndicator>, text: string | null) => {
+      const res = nextSyncAnnouncement(tracker, ind, 'ar', text);
+      tracker = res.next;
+      if (res.announcement) announcements.push(res.announcement);
+    };
+
+    // Initial synced -> nothing.
+    step({ state: 'synced', n: 0 }, null);
+    // State change to pending -> announces once, re-render does not repeat.
+    step({ state: 'offline_pending', n: 100 }, 'لسه في 100 تغيير محتاج مزامنة');
+    step({ state: 'offline_pending', n: 100 }, 'لسه في 100 تغيير محتاج مزامنة');
+    // State change pending -> syncing (at 3%) -> announces syncing started.
+    step({ state: 'syncing', n: 97, percent: 3 }, 'جارٍ المزامنة 3%');
+    // Intermediate steps 4%..24% -> NO announcements.
+    for (let p = 4; p <= 24; p++) {
+      step({ state: 'syncing', n: 100 - p, percent: p }, `جارٍ المزامنة ${p}%`);
+    }
+    // 25% milestone -> announces once; duplicate 25% and 26%..49% -> silent.
+    step({ state: 'syncing', n: 75, percent: 25 }, 'جارٍ المزامنة 25%');
+    step({ state: 'syncing', n: 75, percent: 25 }, 'جارٍ المزامنة 25%');
+    for (let p = 26; p <= 49; p++) {
+      step({ state: 'syncing', n: 100 - p, percent: p }, `جارٍ المزامنة ${p}%`);
+    }
+    // 50% milestone, then 51%..74% silent, then 75% milestone, then 76%..99% silent.
+    step({ state: 'syncing', n: 50, percent: 50 }, 'جارٍ المزامنة 50%');
+    for (let p = 51; p <= 74; p++) {
+      step({ state: 'syncing', n: 100 - p, percent: p }, `جارٍ المزامنة ${p}%`);
+    }
+    step({ state: 'syncing', n: 25, percent: 75 }, 'جارٍ المزامنة 75%');
+    for (let p = 76; p <= 99; p++) {
+      step({ state: 'syncing', n: 100 - p, percent: p }, `جارٍ المزامنة ${p}%`);
+    }
+    // State change syncing -> synced -> announces 100% completion.
+    step({ state: 'synced', n: 0 }, null);
+
+    expect(announcements).toEqual([
+      'لسه في 100 تغيير محتاج مزامنة',
+      'جارٍ المزامنة',
+      'جارٍ المزامنة 25%',
+      'جارٍ المزامنة 50%',
+      'جارٍ المزامنة 75%',
+      'تمت المزامنة 100%',
+    ]);
+  });
+
+  test('SyncStatusIndicator uses static accessibilityLabel (no percent), no liveRegion, and announces milestones only', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+
+    let currentIndicator: ReturnType<typeof syncIndicator> = { state: 'syncing', n: 97, percent: 3 };
+    const hookSpy = jest
+      .spyOn(useSyncStatusModule, 'useSyncStatus')
+      .mockImplementation(() => currentIndicator);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const render = () =>
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(SyncStatusIndicator),
+      );
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(render());
+    });
+
+    // Visual text shows 3%, progress bar is present, but accessibilityLabel is static (no %) and no liveRegion.
+    const barNode = tree.root.find((n) => typeof n.props?.accessibilityLabel === 'string');
+    expect(barNode.props.accessibilityLabel).toBe('جارٍ المزامنة');
+    expect(barNode.props.accessibilityLabel).not.toMatch(/\d|%/);
+    expect(barNode.props.accessibilityLiveRegion).toBeUndefined();
+    expect(tree.root.findAllByType(Text).some((t) => String(t.props.children).includes('3%'))).toBe(
+      true,
+    );
+    expect(tree.root.findByProps({ testID: 'sync-progress-bar' })).toBeTruthy();
+
+    // Update to 4% and 5%: no new announcement.
+    const countAfterStart = announceSpy.mock.calls.length;
+    await act(async () => {
+      currentIndicator = { state: 'syncing', n: 96, percent: 4 };
+      tree.update(render());
+    });
+    await act(async () => {
+      currentIndicator = { state: 'syncing', n: 95, percent: 5 };
+      tree.update(render());
+    });
+    expect(announceSpy).toHaveBeenCalledTimes(countAfterStart);
+
+    // Reach 25%: announces once.
+    await act(async () => {
+      currentIndicator = { state: 'syncing', n: 75, percent: 25 };
+      tree.update(render());
+    });
+    expect(announceSpy).toHaveBeenCalledTimes(countAfterStart + 1);
+    expect(announceSpy.mock.calls.at(-1)?.[0]).toMatch(/25%/);
+
+    // Finish run -> synced: announces 100% completion.
+    await act(async () => {
+      currentIndicator = { state: 'synced', n: 0 };
+      tree.update(render());
+    });
+    expect(announceSpy).toHaveBeenCalledTimes(countAfterStart + 2);
+    expect(announceSpy.mock.calls.at(-1)?.[0]).toMatch(/100%/);
+    expect(tree.toJSON()).toBeNull();
+
+    await act(async () => {
+      tree.unmount();
+    });
+    hookSpy.mockRestore();
+    announceSpy.mockRestore();
   });
 });
