@@ -517,3 +517,9 @@
 | 12:19 | Edited src/services/local/accountStore.ts | added 1 condition(s) | ~269 |
 | 12:20 | Created tests/unit/local/applyPullSkip.test.ts | — | ~1203 |
 | 12:27 | Edited src/services/local/accountStore.ts | added 1 condition(s) | ~46 |
+| 13:13 | Created tests/integration/auth/sign-up-callback-screens.test.tsx | — | ~2306 |
+| 13:35 | Edited tests/integration/auth/sign-up-callback-screens.test.tsx | CSS: qc | ~53 |
+| 13:35 | Edited tests/integration/auth/sign-up-callback-screens.test.tsx | expanded (+7 lines) | ~107 |
+| 13:37 | Edited specs/001-authentication/tasks.md | 2→3 lines | ~235 |
+| 13:37 | Edited specs/001-authentication/tasks.md | 2→4 lines | ~513 |
+| 13:37 | Edited specs/001-authentication/tasks.md | 1→2 lines | ~162 |
