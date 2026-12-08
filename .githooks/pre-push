@@ -1,0 +1,8 @@
+#!/bin/sh
+# Full Jest suite; blocks the push on failure.
+
+echo "pre-push: jest"
+if ! npx jest; then
+  echo "pre-push: tests FAILED, push blocked"
+  exit 1
+fi

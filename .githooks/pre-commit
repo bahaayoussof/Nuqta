@@ -1,0 +1,24 @@
+#!/bin/sh
+# Fast checks only: typecheck + lint. The full Jest suite runs in pre-push.
+
+fail=0
+
+echo "pre-commit: tsc --noEmit"
+if ! out=$(npx tsc --noEmit 2>&1); then
+  echo "$out"
+  echo "pre-commit: typecheck FAILED"
+  fail=1
+fi
+
+echo "pre-commit: eslint ."
+if ! out=$(npx eslint . 2>&1); then
+  echo "$out"
+  echo "pre-commit: lint FAILED"
+  fail=1
+fi
+
+if [ "$fail" -ne 0 ]; then
+  echo "pre-commit: commit blocked"
+  exit 1
+fi
+echo "pre-commit: OK"

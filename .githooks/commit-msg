@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+// Strips AI attribution lines from the commit message, in place.
+// Every other line is kept exactly as written; trailing blank lines left behind are removed.
+const fs = require('fs');
+
+const file = process.argv[2];
+const text = fs.readFileSync(file, 'utf8');
+const eol = text.includes('\r\n') ? '\r\n' : '\n';
+
+const AI = '(claude|anthropic|copilot|chatgpt|openai|gemini|codex|cursor)';
+const patterns = [
+  new RegExp(`^\\s*co-authored-by:.*\\b${AI}\\b`, 'i'),
+  new RegExp(`generated (with|by) \\[?${AI}`, 'i'),
+  /🤖\s*generated (with|by)/i,
+];
+
+const lines = text.split(/\r?\n/);
+const kept = lines.filter((line) => !patterns.some((re) => re.test(line)));
+if (kept.length === lines.length) process.exit(0); // nothing to strip: leave the file untouched
+
+while (kept.length && kept[kept.length - 1].trim() === '') kept.pop();
+fs.writeFileSync(file, kept.join(eol) + eol);
