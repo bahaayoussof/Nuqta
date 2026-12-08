@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -5,7 +6,8 @@ import { fontFamily, spacing, typography, useColors } from '@/design-system/toke
 import { runHermesBigIntCheck } from '@/dev/hermesBigIntCheck';
 
 /**
- * Dev-only D8 probe (005 T061): `nuqta://dev/hermes-bigint`. Renders nothing in release builds.
+ * Dev-only D8 probe (005 T061): `nuqta://dev/hermes-bigint`. Release builds redirect to Home
+ * (was a blank screen with no way back but system Back).
  * Logs `HERMES_BIGINT_CHECK <PASS|FAIL> engine=<engine>` for `adb logcat`. Developer text, not
  * user-facing copy (never shipped: `__DEV__` only).
  */
@@ -21,7 +23,7 @@ export default function HermesBigIntScreen() {
     );
   }, [result]);
 
-  if (!__DEV__) return null;
+  if (!__DEV__) return <Redirect href="/(app)/(tabs)" />;
   const line = [styles.line, { color: colors.textPrimary }];
   return (
     <ScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
