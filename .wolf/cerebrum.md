@@ -141,6 +141,8 @@
 - [2026-12-08] Issue #1 (Sept ChatGPT→Claude handoff channel) closed; the `.local/` watcher scripts + lock were deleted (they ran issue comments as Claude prompts). Only its log/state/instruction notes remain in `.local/`.
 - [2026-12-08] Device blocked-state injection without a kept script: pending tx create pointing at a never-confirmed person/occasion = "waiting" (derived, no flag); blocked = outbox state 'blocked' + last_error + record sync_state 'blocked'; an update op with payload `{not json` makes `listSyncIssues` throw (forces the list error state). Push single checkpointed file, then `run-as rm` the device -wal/-shm (literal paths).
 - [2026-12-08] The node:sqlite test adapter serializes all calls, so it can never show expo-sqlite's "second exclusive tx fails at once" contention; model it by wrapping `withExclusiveTransactionAsync` with an `open` flag that throws a locked error (see txLockRetry.test.ts).
+- [2026-12-08] Virtualized grouped lists: wrap each FlatList row in `GroupedRow first/last` (design-system) — it carries the elevation1 shadow and clips it per cell so the list reads as ONE FormGroup surface. No ItemSeparatorComponent (GroupedRow draws the divider). `FormGroup` stays for forms/sheets (needs all children mounted). Details screens: header = states + titles, footer = notes + delete with `ListFooterComponentStyle={{flexGrow:1}}` and `marginTop:'auto'` to keep delete pinned.
+- [2026-12-08] Don't run `git push` (pre-push Jest) right after `assembleRelease`: the busy Gradle daemon makes 3 s render-test waits flake (7 failures). `gradlew --stop` first.
 
 ## Do-Not-Repeat
 - Do-Not-Repeat: [2026-11-02] `adb shell input text` drops text after `@`: send `@` via `keyevent 77`, then the rest; verify the field via uiautomator.

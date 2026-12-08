@@ -526,3 +526,44 @@
 | 13:50 | Edited src/app/dev/hermes-bigint.tsx | added 1 import(s) | ~24 |
 | 13:50 | Edited src/app/dev/hermes-bigint.tsx | modified probe() | ~44 |
 | 13:50 | Edited src/app/dev/hermes-bigint.tsx | inline fix | ~17 |
+| 14:25 | Edited src/app/(app)/occasion/[id]/index.tsx | added 2 condition(s) | ~168 |
+| 14:25 | Edited src/app/(app)/occasion/[id]/index.tsx | 2→2 lines | ~25 |
+| 14:25 | Edited src/app/(app)/occasion/[id]/index.tsx | 2→2 lines | ~13 |
+| 14:35 | Created src/design-system/GroupedRow.tsx | — | ~721 |
+| 14:35 | Edited src/app/(app)/(tabs)/transactions.tsx | reduced (-9 lines) | ~42 |
+| 14:35 | Edited src/app/(app)/(tabs)/transactions.tsx | 4→4 lines | ~36 |
+| 14:35 | Edited src/app/(app)/(tabs)/transactions.tsx | removed 9 lines | ~6 |
+| 14:35 | Edited src/app/(app)/(tabs)/transactions.tsx | added 1 import(s) | ~50 |
+| 14:35 | Edited src/app/(app)/(tabs)/transactions.tsx | reduced (-7 lines) | ~24 |
+| 14:40 | Edited src/app/(app)/(tabs)/persons.tsx | reduced (-9 lines) | ~41 |
+| 14:40 | Edited src/app/(app)/(tabs)/persons.tsx | 3→3 lines | ~32 |
+| 14:40 | Edited src/app/(app)/(tabs)/persons.tsx | — | ~0 |
+| 14:40 | Edited src/app/(app)/(tabs)/persons.tsx | reduced (-7 lines) | ~24 |
+| 14:40 | Edited src/app/(app)/(tabs)/persons.tsx | added 1 import(s) | ~33 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | CSS: list, transactions | ~74 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | reduced (-12 lines) | ~69 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | 5→5 lines | ~16 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | CSS: item | ~276 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | expanded (+14 lines) | ~109 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | inline fix | ~24 |
+| 14:40 | Edited src/app/(app)/occasion/[id]/index.tsx | "@/design-system/FormGroup" → "@/design-system/GroupedRo" | ~16 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | CSS: list, transactions | ~72 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | removed 18 lines | ~31 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | 5→5 lines | ~16 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | CSS: item | ~276 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | expanded (+14 lines) | ~109 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | inline fix | ~24 |
+| 14:41 | Edited src/app/(app)/person/[id]/index.tsx | "@/design-system/FormGroup" → "@/design-system/GroupedRo" | ~16 |
+| 14:44 | Edited src/app/(app)/occasion/[id]/index.tsx | added 2 condition(s) | ~147 |
+| 14:44 | Edited src/app/(app)/occasion/[id]/index.tsx | CSS: tqLayout | ~47 |
+| 14:44 | Edited src/app/(app)/occasion/[id]/index.tsx | 2→3 lines | ~17 |
+| 14:44 | Edited src/app/(app)/occasion/[id]/index.tsx | inline fix | ~15 |
+| 14:53 | Edited src/app/(app)/occasion/[id]/index.tsx | — | ~0 |
+| 14:53 | Edited src/app/(app)/occasion/[id]/index.tsx | removed 2 lines | ~8 |
+| 14:53 | Edited src/app/(app)/occasion/[id]/index.tsx | 3→2 lines | ~11 |
+| 14:53 | Edited src/app/(app)/occasion/[id]/index.tsx | inline fix | ~10 |
+
+## Session: 2026-12-08 15:12
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
