@@ -490,3 +490,30 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
+
+## Session: 2026-12-08 10:56
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-12-08 11:13
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 11:16 | Edited tests/unit/local/txLockRetry.test.ts | added 1 condition(s) | ~669 |
+| 11:17 | Edited src/services/local/accountStore.ts | added nullish coalescing | ~222 |
+| 12:08 | Edited src/features/sync/useSyncIssues.ts | added 2 condition(s) | ~252 |
+| 12:09 | Edited src/features/sync/useSyncIssues.ts | added 1 import(s) | ~34 |
+| 12:09 | Edited src/features/sync/useSyncIssues.ts | added optional chaining | ~95 |
+| 12:09 | Edited src/app/(app)/sync-issues.tsx | expanded (+10 lines) | ~48 |
+| 12:09 | Edited src/app/(app)/sync-issues.tsx | added error handling | ~122 |
+| 12:09 | Edited src/app/(app)/sync-issues.tsx | "sync:errors.needsConnecti" → "useSaved" | ~23 |
+| 12:09 | Edited src/app/(app)/sync-issues.tsx | inline fix | ~23 |
+| 12:09 | Edited src/app/(app)/sync-issues.tsx | added 1 condition(s) | ~103 |
+| 12:09 | Edited src/i18n/locales/en/sync.json | 5→7 lines | ~88 |
+| 12:09 | Edited src/i18n/locales/ar/sync.json | 5→7 lines | ~91 |
+| 12:10 | Created tests/integration/sync/sync-issues-errors.test.tsx | — | ~1967 |
+| 12:16 | Edited src/services/sync/syncEngine.ts | modified if() | ~294 |
+| 12:19 | Edited src/services/local/accountStore.ts | added 1 condition(s) | ~269 |
+| 12:20 | Created tests/unit/local/applyPullSkip.test.ts | — | ~1203 |
+| 12:27 | Edited src/services/local/accountStore.ts | added 1 condition(s) | ~46 |

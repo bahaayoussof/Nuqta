@@ -134,6 +134,10 @@
   - `run-as` (store access) works only on the debug build.
 - [2026-12-07] DEV Supabase email confirmation is ON; STATUS had said OFF. A sign-up needs the confirmation mail opened on the phone.
 - [2026-12-07] **B005 = 784 passed** (49 skipped): the 006 phase-gate baseline.
+- [2026-12-08] `inTx` serializes a store's exclusive txs via a per-Db promise queue (followup-006 fix, fece587). Never call `inTx(db, …)` with the SAME `db` from inside an inTx callback: it would wait on itself forever (callbacks use `tx`, a different object, so today none do). The engine's every pass with an empty outbox does a FULL pull (~2,007 rows in one tx, several seconds on device); Needs Attention errors not in `syncIssueErrorKey` show nothing (silent).
+- [2026-12-08] `applyPullTx` (7500607) skips rows whose local `server_version` equals the pulled `version` and returns early for `rows = []` — the 004 upgrade fixture calls `initialize` on a v1 store without a `transactions` table, so reading a table for an empty row list breaks upgrade-004.test.ts. Release-build timing: temporary ungated `console.log` shows in logcat under `ReactNativeJS` (gated `__DEV__` logs don't). React Query retries a failed screen query 3× (~7 s) before `isError`: wait ≥12 s on device before judging an error state.
+- [2026-12-08] Device blocked-state injection without a kept script: pending tx create pointing at a never-confirmed person/occasion = "waiting" (derived, no flag); blocked = outbox state 'blocked' + last_error + record sync_state 'blocked'; an update op with payload `{not json` makes `listSyncIssues` throw (forces the list error state). Push single checkpointed file, then `run-as rm` the device -wal/-shm (literal paths).
+- [2026-12-08] The node:sqlite test adapter serializes all calls, so it can never show expo-sqlite's "second exclusive tx fails at once" contention; model it by wrapping `withExclusiveTransactionAsync` with an `open` flag that throws a locked error (see txLockRetry.test.ts).
 
 ## Do-Not-Repeat
 - Do-Not-Repeat: [2026-11-02] `adb shell input text` drops text after `@`: send `@` via `keyevent 77`, then the rest; verify the field via uiautomator.
