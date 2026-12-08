@@ -269,12 +269,25 @@ async function rebase(db: Db, entity: Entity, id: string): Promise<LocalRecord |
 async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
   const { table, fields } = ENTITIES[entity];
   const columns = ['id', ...fields, ...SNAPSHOT_EXTRA];
+  if (rows.length === 0) return; // nothing to apply: the table is not even read
+  // Two reads per table instead of one per row, and no write for a row the device already holds:
+  // the server bumps `version` on every update, so the same version means the same row. A full
+  // pull of ~2,000 unchanged rows then holds the write lock for two reads, not ~4,000 statements.
+  const held = new Map(
+    (
+      await db.getAllAsync<{ id: string; server_version: number | null }>(
+        `SELECT id, server_version FROM ${table}`,
+      )
+    ).map((r) => [r.id, r.server_version]),
+  );
+  const queued = new Set(
+    (await db.getAllAsync<{ entity_id: string }>('SELECT DISTINCT entity_id FROM outbox')).map(
+      (r) => r.entity_id,
+    ),
+  );
   for (const row of rows) {
-    const [{ n }] = await db.getAllAsync<{ n: number }>(
-      'SELECT count(*) AS n FROM outbox WHERE entity_id = ?',
-      [row.id],
-    );
-    if (n > 0) continue; // unsynchronized local changes win until confirmed
+    if (queued.has(row.id)) continue; // unsynchronized local changes win until confirmed
+    if (held.get(row.id) === row.version) continue; // unchanged since the last pull
     const values = columns.map((c) => row[c] ?? null);
     await db.runAsync(
       `INSERT INTO ${table} (${columns.join(', ')}, server_version, server_snapshot, sync_state)
