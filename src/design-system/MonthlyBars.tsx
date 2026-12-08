@@ -12,12 +12,13 @@ import {
 } from './tokens';
 
 /**
- * Home chart (008, contracts §4): received/paid bars per month, plain Views (no SVG). Labels come
- * in already formatted; no i18n or money logic here. The month row follows the layout direction,
- * so in Arabic the oldest month sits at the right (start) edge. Bars scale to the largest value.
+ * Home chart (008, contracts §4): one stacked column per month (received bottom, paid on top),
+ * plain Views (no SVG). Labels come in already formatted; no i18n or money logic here. The month
+ * row follows the layout direction, so in Arabic the oldest month sits at the right (start) edge.
+ * Column height = received + paid, scaled to the tallest month.
  *
  * Sizes are the export's (`files/design/exports/home_screen/code.html`, chart section): plot row
- * `h-40` with `gap-3 px-1 pb-2 border-b`, bar box `h-28`, bars `w-3` / `gap-1.5` / `rounded-t-md`,
+ * `h-40` with `gap-3 px-1 pb-2` (baseline removed, owner 2026-12-08), tallest column `h-28`, column `w-3` / `rounded-t-md`,
  * value `text-[10px] mb-1`, month `text-xs font-bold mt-2`, card `rounded-3xl p-4 space-y-3`.
  * Bars and legend dots use the export hex; text colors are the nearest semantic tokens.
  */
@@ -31,7 +32,6 @@ export interface MonthlyBarsMonth {
 
 export interface MonthlyBarsProps {
   title: string;
-  subtitle: string;
   receivedLabel: string;
   paidLabel: string;
   months: MonthlyBarsMonth[];
@@ -39,32 +39,37 @@ export interface MonthlyBarsProps {
 
 /** Export `h-40`: the plot row. */
 const PLOT_HEIGHT = 160;
-/** Export `h-28`: the bar box inside each month column. */
-const BAR_AREA = 112;
-/** Smallest visible bar, so a tiny non-zero month is not mistaken for an empty one. */
+/** Export `h-28`: the tallest column's height. */
+export const BAR_AREA = 112;
+/** Plot `pb-2`, plus the hairline of the old bottom border so the columns' foot stays put. */
+const PLOT_PADDING_BOTTOM = spacing.space2 + hairlineWidth;
+/** Month label line height, and the label row under the columns (its mt-2 + the line). */
+const MONTH_LINE = 16;
+const MONTH_ROW = spacing.space2 + MONTH_LINE;
+/** Smallest visible column, so a tiny non-zero month is not mistaken for an empty one. */
 const MIN_BAR = 2;
 
-function barHeight(value: bigint, max: bigint): number {
-  if (value <= 0n || max <= 0n) return 0;
-  return Math.max(MIN_BAR, (Number((value * 1000n) / max) / 1000) * BAR_AREA);
+/** Stacked column height: received + paid, scaled against the tallest month's total. */
+export function columnHeight(total: bigint, max: bigint): number {
+  if (total <= 0n || max <= 0n) return 0;
+  return Math.max(MIN_BAR, (Number((total * 1000n) / max) / 1000) * BAR_AREA);
 }
 
 /** Export bar and legend colors (owner, 2026-12-08: exact export hex, not the received/paid tokens). */
 const RECEIVED_BAR = '#10b981';
 const PAID_BAR = '#ef4444';
 
-const larger = (a: bigint, b: bigint) => (b > a ? b : a);
+const total = (m: MonthlyBarsMonth) => m.receivedMinor + m.paidMinor;
 
 export function MonthlyBars({
   title,
-  subtitle,
   receivedLabel,
   paidLabel,
   months,
 }: MonthlyBarsProps) {
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
-  const max = months.reduce((top, m) => larger(top, larger(m.receivedMinor, m.paidMinor)), 0n);
+  const max = months.reduce((top, m) => (total(m) > top ? total(m) : top), 0n);
 
   return (
     <View
@@ -81,20 +86,16 @@ export function MonthlyBars({
       ]}
     >
       <View style={styles.header}>
-        <View style={styles.titleBlock}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
-          {/* Export slate-500 = the `neutral` role's light value (#64748B). */}
-          <Text style={[styles.subtitle, { color: colors.neutral }]}>{subtitle}</Text>
-        </View>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         <View style={styles.legend}>
           <LegendItem label={receivedLabel} color={RECEIVED_BAR} />
           <LegendItem label={paidLabel} color={PAID_BAR} />
         </View>
       </View>
-      <View style={[styles.plot, { borderBottomColor: colors.divider }]}>
+      <View style={styles.plot}>
         {months.map((month) => {
           // Export: the peak month's label is slate-900, the others slate-700.
-          const peak = max > 0n && larger(month.receivedMinor, month.paidMinor) === max;
+          const peak = max > 0n && total(month) === max;
           return (
             <View
               key={month.label}
@@ -109,9 +110,10 @@ export function MonthlyBars({
               >
                 {month.valueLabel}
               </Text>
-              <View style={styles.bars}>
-                <Bar height={barHeight(month.receivedMinor, max)} color={RECEIVED_BAR} />
-                <Bar height={barHeight(month.paidMinor, max)} color={PAID_BAR} />
+              {/* One column, paid stacked on received, no gap; a zero series takes no space. */}
+              <View style={[styles.bar, { height: columnHeight(total(month), max) }]}>
+                <View style={{ flex: Number(month.paidMinor), backgroundColor: PAID_BAR }} />
+                <View style={{ flex: Number(month.receivedMinor), backgroundColor: RECEIVED_BAR }} />
               </View>
               <Text
                 style={[styles.month, { color: peak ? colors.textPrimary : colors.textSecondary }]}
@@ -122,13 +124,11 @@ export function MonthlyBars({
             </View>
           );
         })}
+        {/* Baseline: the columns stand on it, the month labels read below it as the scale. */}
+        <View style={[styles.baseline, { backgroundColor: colors.divider }]} />
       </View>
     </View>
   );
-}
-
-function Bar({ height, color }: { height: number; color: string }) {
-  return <View style={[styles.bar, { height, backgroundColor: height ? color : 'transparent' }]} />;
 }
 
 function LegendItem({ label, color }: { label: string; color: string }) {
@@ -147,32 +147,21 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.xl,
     padding: spacing.space4,
-    gap: spacing.space3,
+    gap: spacing.space1,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.space3,
   },
-  // Start-edge Text column (cerebrum bug-035: parent alignItems, not textAlign).
-  titleBlock: {
-    flexShrink: 1,
-    alignItems: 'flex-start',
-  },
   // text-sm font-bold
   title: {
+    flexShrink: 1,
     fontFamily,
     fontSize: 14,
     fontWeight: '700',
     lineHeight: 20,
-  },
-  // text-[11px] mt-0.5
-  subtitle: {
-    marginTop: 2,
-    fontFamily,
-    fontSize: 11,
-    lineHeight: 16,
   },
   // gap-3 between items
   legend: {
@@ -199,7 +188,16 @@ const styles = StyleSheet.create({
     fontWeight: typography.bodyStrong.fontWeight,
     lineHeight: 16,
   },
-  // wrapper pt-2, then h-40 flex items-end gap-3 px-1 border-b pb-2 (no gridlines, no axis)
+  // Export plot border (1px slate-100 = `divider`), inset by px-1, moved up from under the month
+  // labels to the columns' foot: its top edge is the columns' bottom edge, inside the month mt-2.
+  baseline: {
+    position: 'absolute',
+    left: spacing.space1,
+    right: spacing.space1,
+    bottom: PLOT_PADDING_BOTTOM + MONTH_ROW - 1,
+    height: 1,
+  },
+  // wrapper pt-2, then h-40 flex items-end gap-3 px-1 pb-2 (no gridlines or axis).
   plot: {
     marginTop: spacing.space2,
     height: PLOT_HEIGHT,
@@ -207,8 +205,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: spacing.space3,
     paddingHorizontal: spacing.space1,
-    paddingBottom: spacing.space2,
-    borderBottomWidth: hairlineWidth,
+    paddingBottom: PLOT_PADDING_BOTTOM,
   },
   // flex-1 flex-col items-center justify-end h-full
   column: {
@@ -217,37 +214,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
-  // text-[10px] font-normal text-slate-400 mb-1
+  // text-[10px] font-normal text-slate-400. Pinned to the top of the plot, out of the flow, so all
+  // four sit on one baseline whatever the bar height and the columns keep their bottom edge.
   value: {
-    marginBottom: spacing.space1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     textAlign: 'center',
     fontFamily,
     fontSize: 10,
     fontWeight: '400',
     lineHeight: 14,
   },
-  // w-full h-28 flex items-end justify-center gap-1.5
-  bars: {
-    width: '100%',
-    height: BAR_AREA,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  // w-3 rounded-t-md
+  // w-3 rounded-t-md on the column as a whole (overflow clips the top segment's corners)
   bar: {
-    width: spacing.space3,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
+    width: spacing.space5,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    overflow: 'hidden',
   },
   // text-xs font-bold mt-2
   month: {
     marginTop: spacing.space2,
     fontFamily,
     fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 16,
+    fontWeight: '500',
+    lineHeight: MONTH_LINE,
   },
 });
 

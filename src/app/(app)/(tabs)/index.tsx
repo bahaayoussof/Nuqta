@@ -83,7 +83,6 @@ export default function HomeScreen() {
         </View>
         <MonthlyBars
           title={t('chart.title')}
-          subtitle={t('chart.subtitle')}
           receivedLabel={received}
           paidLabel={paid}
           months={months.map(({ year, month, receivedMinor, paidMinor }) => {

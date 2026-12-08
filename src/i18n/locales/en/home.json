@@ -21,7 +21,6 @@
   },
   "chart": {
     "title": "Last 4 months",
-    "subtitle": "Monthly received vs. paid",
     "pair": "{{received}} / {{paid}}"
   },
   "recent": {
