@@ -52,8 +52,18 @@ export default function SyncIssuesScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { issues, serverRows, loading, run, running, errorKey, errorEntityId, store } =
-    useSyncIssues();
+  const {
+    issues,
+    serverRows,
+    loading,
+    listFailed,
+    refetch,
+    run,
+    running,
+    errorKey,
+    errorEntityId,
+    store,
+  } = useSyncIssues();
   const [discard, setDiscard] = useState<DiscardState | null>(null);
   const language = i18n.language === 'ar' ? 'ar' : 'en';
   const [savedConfirm, setSavedConfirm] = useState<{ issue: SyncIssue; row: ServerRow } | null>(
@@ -68,9 +78,16 @@ export default function SyncIssuesScreen() {
 
   /** Never-confirmed person/occasion: the dialog depends on its dependents now (006 FR-022b). */
   const openDiscard = async (issue: SyncIssue) => {
-    const plan: DiscardPlan =
-      store && issue.entity !== 'transaction' ? await store.discardPlan(issue.entityId) : { kind: 'n/a' };
-    setDiscard({ entityId: issue.entityId, entity: issue.entity, plan });
+    try {
+      const plan: DiscardPlan =
+        store && issue.entity !== 'transaction'
+          ? await store.discardPlan(issue.entityId)
+          : { kind: 'n/a' };
+      setPeek(null);
+      setDiscard({ entityId: issue.entityId, entity: issue.entity, plan });
+    } catch (e) {
+      setPeek({ id: issue.entityId, error: syncIssueErrorKey(e, 'discard') });
+    }
   };
 
   const confirmDiscard = () => {
@@ -101,7 +118,7 @@ export default function SyncIssuesScreen() {
       setSavedConfirm({ issue, row: await reRead(store, issue.entityId) });
       setPeek(null);
     } catch (e) {
-      setPeek({ id: issue.entityId, error: syncIssueErrorKey(e) ?? 'sync:errors.needsConnection' });
+      setPeek({ id: issue.entityId, error: syncIssueErrorKey(e, 'useSaved') });
     }
   };
 
@@ -188,7 +205,7 @@ export default function SyncIssuesScreen() {
             label={label}
             variant={action === 'discard' ? 'destructive-outline' : 'secondary'}
             size="compact"
-            disabled={running || peek?.id === issue.entityId}
+            disabled={running || (peek?.id === issue.entityId && !peek.error)}
             onPress={onPress}
           />
         </View>
@@ -230,6 +247,14 @@ export default function SyncIssuesScreen() {
 
   let body;
   if (loading) body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+  else if (listFailed)
+    body = (
+      <EmptyState
+        title={t('issues.loadFailed')}
+        actionLabel={t('issues.retry')}
+        onAction={() => void refetch()}
+      />
+    );
   else if (issues.length === 0) body = <EmptyState title={t('issues.empty')} />;
   else body = issues.map(card);
 

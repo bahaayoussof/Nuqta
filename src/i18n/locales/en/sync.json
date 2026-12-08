@@ -117,11 +117,13 @@
   },
   "errors": {
     "needsConnection": "You need internet for this.",
-    "recordMissing": "This item is no longer on your account. Try again or delete your change."
+    "recordMissing": "This item is no longer on your account. Try again or delete your change.",
+    "actionFailed": "Couldn't do that. Nothing was changed. Try again."
   },
   "issues": {
     "title": "Needs review",
     "empty": "Nothing needs review.",
+    "loadFailed": "Couldn't load what needs review.",
     "yourChange": "Your change",
     "savedVersion": "Saved copy",
     "retry": "Try again",

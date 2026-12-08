@@ -16,6 +16,7 @@ import {
   type ServerRow,
   type SyncErrorCategory,
 } from '@/services/local/accountStore';
+import { LocalStoreError } from '@/services/local/db';
 import { isFailure, readById } from '@/services/sync/remote';
 import { syncEngine } from '@/services/sync/syncEngine';
 
@@ -168,12 +169,19 @@ export class CascadeFailedError extends Error {
   }
 }
 
-export function syncIssueErrorKey(error: unknown) {
+/**
+ * Inline message for a failed action (null = no error). Every failure shows something: the store
+ * writes in one transaction, so an unexpected error still means nothing was changed.
+ */
+export function syncIssueErrorKey(error: unknown, action?: SyncIssueAction) {
+  if (!error) return null;
   if (error instanceof RecordMissingError) return 'sync:errors.recordMissing' as const;
   if (error instanceof NeedsConnectionError) return 'sync:errors.needsConnection' as const;
   if (error instanceof DiscardChangedError) return 'sync:cascade.changed' as const;
   if (error instanceof CascadeFailedError) return 'sync:cascade.failed' as const;
-  return null;
+  if (error instanceof LocalStoreError && error.category === 'storage_full')
+    return 'transactions:errors.storageFull' as const;
+  return action === 'discard' ? ('sync:cascade.failed' as const) : ('sync:errors.actionFailed' as const);
 }
 
 /**
@@ -249,9 +257,12 @@ export function useSyncIssues() {
     issues: query.data ?? [],
     serverRows: serverRows.data ?? {},
     loading: query.isPending && store !== null,
+    /** The list itself could not be read: an error state, never "nothing to review". */
+    listFailed: query.isError,
+    refetch: query.refetch,
     run: mutation.mutate,
     running: mutation.isPending,
-    errorKey: syncIssueErrorKey(mutation.error),
+    errorKey: syncIssueErrorKey(mutation.error, mutation.variables?.action),
     /** Record the last failed action was for (inline error under that card). */
     errorEntityId: mutation.isError ? mutation.variables.entityId : null,
     failed: mutation.isError,
