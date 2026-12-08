@@ -473,3 +473,20 @@
 | 2026-12-03 | 004 release close-out: fetch + ff-only merge into master @ a5637c8 (not pushed); typecheck baseline-only, lint clean, jest 87/565 pass | .wolf/STATUS.md | done | ~40k |
 | 11:39 | 005 device pass: T068-005/T069a/T071/T073 PASS, 5 device bugs fixed, B005=784 | tasks.md, STATUS.md, useTransactions, money, dates, tabs, BottomSheet | done | ~250k |
 | 11:43 | T074-005 ticked: 005 DONE internal milestone, STATUS next quest=006 + release reminder, 2 open follow-ups in buglog | tasks.md, STATUS.md, buglog.json | done | ~15k |
+
+## Session: 2026-12-07 17:33
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 17:34 | Edited src/dev/DesignSystemPreview.tsx | 2→2 lines | ~26 |
+| 17:34 | Edited src/dev/DesignSystemPreview.tsx | 3→2 lines | ~11 |
+| 17:34 | Created .githooks/pre-commit | — | ~121 |
+| 17:34 | Created .githooks/pre-push | — | ~43 |
+| 17:34 | Created .githooks/commit-msg | — | ~240 |
+| 17:35 | Created scripts/finish.js | — | ~316 |
+| 17:35 | Edited package.json | 2→4 lines | ~50 |
+
+## Session: 2026-12-07 17:40
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
