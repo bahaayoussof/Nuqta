@@ -1,4 +1,34 @@
-import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } from '@/lib/dates';
+import {
+  formatCalendarDate,
+  formatMonthName,
+  monthGrid,
+  parseIsoDate,
+  todayIso,
+  weekStartFor,
+} from '@/lib/dates';
+
+/** 008 T018 — chart month labels, UTC formatter (no time-zone shift). */
+describe('formatMonthName', () => {
+  it('Arabic and English month names', () => {
+    expect(formatMonthName(2026, 1, 'ar')).toBe('يناير');
+    expect(formatMonthName(2026, 12, 'ar')).toBe('ديسمبر');
+    expect(formatMonthName(2026, 1, 'en')).toBe('January');
+    expect(formatMonthName(2026, 9, 'en')).toBe('September');
+  });
+
+  it('does not depend on the device time zone', () => {
+    const original = process.env.TZ;
+    try {
+      for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Africa/Cairo']) {
+        process.env.TZ = zone; // +14 / −11 / +2: a local-time Date would shift month edges
+        expect(formatMonthName(2026, 1, 'en')).toBe('January');
+        expect(formatMonthName(2026, 12, 'ar')).toBe('ديسمبر');
+      }
+    } finally {
+      process.env.TZ = original;
+    }
+  });
+});
 
 /** T008 — research R4/R5: calendar days as `YYYY-MM-DD`, formatted without a time-zone shift. */
 

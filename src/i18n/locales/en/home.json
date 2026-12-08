@@ -1,0 +1,32 @@
+{
+  "header": {
+    "title": "Nuqta Ledger",
+    "subtitle": "Home",
+    "account": "Account"
+  },
+  "greeting": {
+    "named": "Welcome, {{name}}",
+    "plain": "Welcome"
+  },
+  "tagline": "A live ledger for your occasion gifts",
+  "card": {
+    "title": "Net in occasions",
+    "owedToUser": "You're owed in occasions",
+    "userOwes": "You owe in occasions",
+    "settled": "Nothing owed in occasions"
+  },
+  "actions": {
+    "record": "Record transaction",
+    "addPerson": "Add person"
+  },
+  "chart": {
+    "title": "Last 4 months",
+    "subtitle": "Monthly received vs. paid",
+    "pair": "{{received}} / {{paid}}"
+  },
+  "recent": {
+    "title": "Recent transactions",
+    "seeAll": "See all",
+    "empty": "No transactions yet"
+  }
+}
