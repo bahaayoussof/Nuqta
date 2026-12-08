@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
@@ -10,7 +10,7 @@ import { Badge, SyncStateBadge } from '@/design-system/Badge';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
-import { FormGroup } from '@/design-system/FormGroup';
+import { GroupedRow } from '@/design-system/GroupedRow';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
@@ -59,7 +59,11 @@ export default function OccasionDetailsScreen() {
     reset();
   };
 
+  // Virtualized like the Transactions list: 672 rows mounted at once kept the screen blank for ~1 s.
+  const rows = !loading && !error && occasion ? transactions : [];  const lastIndex = rows.length - 1;
+
   let body;
+  let footer = null;
   if (loading) {
     body = <ActivityIndicator color={colors.primary} style={styles.state} />;
   } else if (error || !occasion) {
@@ -95,23 +99,11 @@ export default function OccasionDetailsScreen() {
         </View>
         {transactions.length === 0 ? (
           <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : (
-          <FormGroup>
-            {transactions.map((tx) => (
-              <TransactionRow
-                key={tx.id}
-                personName={tx.personName}
-                amountMinor={tx.amountMinor}
-                direction={tx.direction}
-                occasionTitle={tx.occasionTitle}
-                date={tx.date}
-                syncState={tx.syncState}
-                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-              />
-            ))}
-          </FormGroup>
-        )}
-
+        ) : null}
+      </>
+    );
+    footer = (
+      <View style={styles.footer}>
         {occasion.notes ? (
           <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
         ) : null}
@@ -125,7 +117,7 @@ export default function OccasionDetailsScreen() {
             />
           </View>
         )}
-      </>
+      </View>
     );
   }
 
@@ -148,11 +140,31 @@ export default function OccasionDetailsScreen() {
           ) : undefined
         }
       />
-      <ScrollView
+      <FlatList
+        data={rows}
+        keyExtractor={(tx) => tx.id}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
-      >
-        {body}
-      </ScrollView>
+        initialNumToRender={12}
+        windowSize={7}
+        ListHeaderComponent={
+          <View style={[styles.header, rows.length > 0 && styles.headerBeforeRows]}>{body}</View>
+        }
+        renderItem={({ item: tx, index }) => (
+          <GroupedRow first={index === 0} last={index === lastIndex}>
+            <TransactionRow
+              personName={tx.personName}
+              amountMinor={tx.amountMinor}
+              direction={tx.direction}
+              occasionTitle={tx.occasionTitle}
+              date={tx.date}
+              syncState={tx.syncState}
+              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+            />
+          </GroupedRow>
+        )}
+        ListFooterComponent={footer}
+        ListFooterComponentStyle={styles.grow}
+      />
 
       <Dialog
         visible={confirming}
@@ -180,8 +192,22 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    gap: spacing.space4,
     padding: spacing.space4,
+  },
+  header: {
+    gap: spacing.space4,
+  },
+  headerBeforeRows: {
+    paddingBottom: spacing.space4,
+  },
+  // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
+  footer: {
+    flexGrow: 1,
+    gap: spacing.space4,
+    paddingTop: spacing.space4,
+  },
+  grow: {
+    flexGrow: 1,
   },
   sectionTitle: {
     fontFamily,
