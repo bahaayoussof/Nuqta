@@ -9,18 +9,12 @@ import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { FilterChips } from '@/design-system/FilterChips';
+import { GroupedRow } from '@/design-system/GroupedRow';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { SegmentedControl, type SegmentOption } from '@/design-system/SegmentedControl';
 import { Toast } from '@/design-system/Toast';
-import {
-  fontFamily,
-  hairlineWidth,
-  radius,
-  spacing,
-  typography,
-  useColors,
-} from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import {
   countByStatus,
   filterPersons,
@@ -163,17 +157,8 @@ export default function PersonsScreen() {
             {body}
           </View>
         }
-        ItemSeparatorComponent={() => (
-          <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />
-        )}
         renderItem={({ item: person, index }) => (
-          <View
-            style={[
-              { backgroundColor: colors.surface },
-              index === 0 && styles.groupFirst,
-              index === lastIndex && styles.groupLast,
-            ]}
-          >
+          <GroupedRow first={index === 0} last={index === lastIndex}>
             <PersonRow
               name={person.name}
               caption={person.relationship}
@@ -182,7 +167,7 @@ export default function PersonsScreen() {
               syncState={person.syncState}
               onPress={() => router.push(`/person/${person.id}` as Href)}
             />
-          </View>
+          </GroupedRow>
         )}
         ListFooterComponent={
           rows.length > 0 ? (
@@ -244,14 +229,6 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  groupFirst: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  groupLast: {
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
   },
   sectionHeader: {
     flexDirection: 'row',

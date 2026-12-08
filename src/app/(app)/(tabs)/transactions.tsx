@@ -18,19 +18,13 @@ import { EmptyState } from '@/design-system/EmptyState';
 import { FilterChips } from '@/design-system/FilterChips';
 import { FormGroup } from '@/design-system/FormGroup';
 import { FormSelector } from '@/design-system/FormSelector';
+import { GroupedRow } from '@/design-system/GroupedRow';
 import { OptionList } from '@/design-system/OptionList';
 import { SearchInput } from '@/design-system/SearchInput';
 import { SegmentedControl, type SegmentOption } from '@/design-system/SegmentedControl';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import {
-  fontFamily,
-  hairlineWidth,
-  radius,
-  spacing,
-  typography,
-  useColors,
-} from '@/design-system/tokens';
+import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { usePersons } from '@/features/persons/usePersons';
@@ -254,17 +248,8 @@ export default function TransactionsScreen() {
             {body}
           </View>
         }
-        ItemSeparatorComponent={() => (
-          <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />
-        )}
         renderItem={({ item: tx, index }) => (
-          <View
-            style={[
-              { backgroundColor: colors.surface },
-              index === 0 && styles.groupFirst,
-              index === lastIndex && styles.groupLast,
-            ]}
-          >
+          <GroupedRow first={index === 0} last={index === lastIndex}>
             <TransactionRow
               personName={tx.personName}
               amountMinor={tx.amountMinor}
@@ -274,7 +259,7 @@ export default function TransactionsScreen() {
               syncState={tx.syncState}
               onPress={() => router.push(`/transaction/${tx.id}` as Href)}
             />
-          </View>
+          </GroupedRow>
         )}
       />
 
@@ -301,14 +286,6 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  groupFirst: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  groupLast: {
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
   },
   sectionHeader: {
     flexDirection: 'row',
