@@ -138,8 +138,20 @@ const LOCK_RETRY_MS = [50, 100, 200, 400, 800, 1600, 2000]; // ≈ 5 s in total
  * expo-sqlite runs an exclusive transaction on its own connection, which has no busy timeout: a
  * write on the main connection (sync engine) makes it fail at once with "database is locked". The
  * transaction rolled back completely, so it is retried a few times before the error surfaces.
+ *
+ * Two exclusive transactions of one store never race: they run one after another. Otherwise a long
+ * one (the engine's full pull, ~2,000 rows) outlasts the retries of a user action started meanwhile,
+ * which then failed as "database is locked" (followup-006-discard-confirm-noop).
  */
-async function inTx<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
+const txQueues = new WeakMap<Db, Promise<unknown>>();
+
+function inTx<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
+  const next = (txQueues.get(db) ?? Promise.resolve()).then(() => inTxNow(db, fn));
+  txQueues.set(db, next.catch(() => undefined));
+  return next;
+}
+
+async function inTxNow<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     let out!: T;
     try {
