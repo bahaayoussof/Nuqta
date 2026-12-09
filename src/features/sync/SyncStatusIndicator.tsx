@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { AlertTriangle, Clock, CloudOff, LogIn, RefreshCw, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
 
 import { Dialog } from '@/design-system/Dialog';
+import type { IconName } from '@/design-system/Icon';
 import { SyncStatusBar } from '@/design-system/SyncStatusBar';
 import { requestReauthentication } from '@/features/auth/useAuth';
 import { formatNumber } from '@/lib/money';
@@ -20,14 +20,14 @@ import {
   useSyncStatus,
 } from './useSyncStatus';
 
-const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: LucideIcon }> = {
-  offline_pending: { key: 'status.pending', icon: CloudOff },
-  waiting: { key: 'status.pending', icon: Clock },
-  syncing: { key: 'status.syncing', icon: RefreshCw },
-  attention: { key: 'status.attention', icon: AlertTriangle },
-  sign_in_required: { key: 'status.signInRequired', icon: LogIn },
-  deletion_pending: { key: 'deletion.pending', icon: Clock },
-  account_deleted: { key: 'deletion.localOnly', icon: CloudOff },
+const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: IconName }> = {
+  offline_pending: { key: 'status.pending', icon: 'cloudOff' },
+  waiting: { key: 'status.pending', icon: 'clock' },
+  syncing: { key: 'status.syncing', icon: 'refresh' },
+  attention: { key: 'status.attention', icon: 'alert' },
+  sign_in_required: { key: 'status.signInRequired', icon: 'login' },
+  deletion_pending: { key: 'deletion.pending', icon: 'clock' },
+  account_deleted: { key: 'deletion.localOnly', icon: 'cloudOff' },
 };
 
 /**

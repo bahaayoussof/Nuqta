@@ -1,5 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -116,7 +115,7 @@ export default function OccasionsScreen() {
         trailing={
           <Button
             label={t('add')}
-            icon={Plus}
+            icon="add"
             size="compact"
             fullWidth={false}
             onPress={addOccasion}

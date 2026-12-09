@@ -1,5 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import { Check, SlidersHorizontal, UserPlus, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -120,11 +119,11 @@ export default function PersonsScreen() {
         variant="root"
         title={t('title')}
         subtitle={t('subtitle')}
-        leadingIcon={Users}
+        leadingIcon="users"
         trailing={
           <Button
             label={t('add')}
-            icon={UserPlus}
+            icon="userAdd"
             size="compact"
             fullWidth={false}
             onPress={addPerson}
@@ -181,7 +180,7 @@ export default function PersonsScreen() {
       <BottomSheet
         visible={draft !== null}
         title={t('filter.title')}
-        icon={SlidersHorizontal}
+        icon="filter"
         closeAccessibilityLabel={t('filter.close')}
         onClose={() => setDraft(null)}
       >
@@ -200,7 +199,7 @@ export default function PersonsScreen() {
           <View style={styles.sheetApply}>
             <Button
               label={t('filter.apply')}
-              icon={Check}
+              icon="check"
               onPress={() => {
                 setFilter(draft ?? filter);
                 setDraft(null);

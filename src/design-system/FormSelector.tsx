@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
@@ -15,7 +15,7 @@ export interface FormSelectorProps {
   label: string;
   value: string | null;
   placeholder: string;
-  icon: LucideIcon;
+  icon: IconName;
   /** 005: omitted → a read-only info row (Transaction Details §31), no chevron. */
   onPress?: () => void;
   errorText?: string;
@@ -28,7 +28,7 @@ export function FormSelector({
   label,
   value,
   placeholder,
-  icon: Icon,
+  icon: iconName,
   onPress,
   errorText,
   accessibilityHint,
@@ -37,7 +37,7 @@ export function FormSelector({
   const colors = useColors();
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
-  const Chevron = i18n.dir() === 'rtl' ? ChevronLeft : ChevronRight;
+  const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
 
   return (
     <Pressable
@@ -56,8 +56,8 @@ export function FormSelector({
     >
       <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
         <Icon
+          name={iconName}
           size={icon.size - spacing.space1}
-          strokeWidth={icon.strokeWidth}
           color={colors.textSecondary}
         />
       </View>
@@ -80,9 +80,9 @@ export function FormSelector({
         <Text style={[styles.value, { color: colors.primary }]}>{trailingLabel}</Text>
       ) : null}
       {onPress ? (
-        <Chevron
+        <Icon
+          name={chevron}
           size={icon.size - spacing.space2}
-          strokeWidth={icon.strokeWidth}
           color={colors.textMuted}
         />
       ) : null}

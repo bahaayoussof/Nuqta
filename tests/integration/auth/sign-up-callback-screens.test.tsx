@@ -15,7 +15,6 @@ import { Toast } from '@/design-system/Toast';
 import i18n from '@/i18n';
 import * as authRepository from '@/services/auth/authRepository';
 
-jest.mock('lucide-react-native', () => new Proxy({}, { get: (_t, name) => name }));
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

@@ -1,11 +1,3 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { appLanguage } from '@/i18n';
 
+import { Icon, type IconName } from './Icon';
 import {
   elevation,
   fontFamily,
@@ -48,7 +41,7 @@ export interface AppHeaderProps {
   /** Caption under the title (root/detail). */
   subtitle?: string;
   /** Root variant: screen identity icon in a circular `primary` badge (not an avatar). */
-  leadingIcon?: LucideIcon;
+  leadingIcon?: IconName;
   /** Root/detail: actions at the end (a compact `Button`, `HeaderIconAction`s). */
   trailing?: ReactNode;
   /** Form variant: muted context caption at the end. */
@@ -59,11 +52,11 @@ export interface AppHeaderProps {
 
 /** Circular icon action of the detail header (export: back, edit). Visual 36px, hit area ≥ 44px. */
 export function HeaderIconAction({
-  icon: Icon,
+  icon: iconName,
   onPress,
   accessibilityLabel,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
 }) {
@@ -88,11 +81,7 @@ export function HeaderIconAction({
         },
       ]}
     >
-      <Icon
-        size={icon.size - spacing.space1}
-        strokeWidth={icon.strokeWidth}
-        color={colors.textPrimary}
-      />
+      <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textPrimary} />
     </Pressable>
   );
 }
@@ -105,7 +94,7 @@ export function AppHeader({
   closeAccessibilityLabel,
   variant = 'default',
   subtitle,
-  leadingIcon: LeadingIcon,
+  leadingIcon,
   trailing,
   trailingCaption,
   marker,
@@ -117,7 +106,7 @@ export function AppHeader({
 
   if (variant !== 'default') {
     // Directional back arrow mirrors with the app language (points right in Arabic); X does not.
-    const BackArrow = rtl ? ArrowRight : ArrowLeft;
+    const backArrow = rtl ? 'arrowRight' : 'arrowLeft';
     return (
       <View
         style={[
@@ -131,18 +120,18 @@ export function AppHeader({
       >
         <View style={[styles.row, styles.variantRow]}>
           <View style={styles.start}>
-            {variant === 'root' && LeadingIcon ? (
+            {variant === 'root' && leadingIcon ? (
               <View style={[styles.circle, { backgroundColor: colors.primary }]}>
-                <LeadingIcon
+                <Icon
+                  name={leadingIcon}
                   size={icon.size - spacing.space1}
-                  strokeWidth={icon.strokeWidth}
                   color={colors.primaryText}
                 />
               </View>
             ) : null}
             {variant === 'detail' && onBack ? (
               <HeaderIconAction
-                icon={BackArrow}
+                icon={backArrow}
                 onPress={onBack}
                 accessibilityLabel={backAccessibilityLabel ?? ''}
               />
@@ -154,7 +143,7 @@ export function AppHeader({
                 accessibilityLabel={closeAccessibilityLabel}
                 hitSlop={spacing.space3}
               >
-                <X size={icon.size} strokeWidth={icon.strokeWidth} color={colors.textPrimary} />
+                <Icon name="close" size={icon.size} color={colors.textPrimary} />
               </Pressable>
             ) : null}
             <View style={styles.titleBlock}>
@@ -187,7 +176,7 @@ export function AppHeader({
 
   // Chevrons are directional and must mirror with the app language's direction (not the
   // device's); X (close) is non-directional and must not.
-  const BackIcon = rtl ? ChevronRight : ChevronLeft;
+  const backIcon = rtl ? 'chevronRight' : 'chevronLeft';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.surface }]}>
@@ -200,11 +189,7 @@ export function AppHeader({
               accessibilityLabel={backAccessibilityLabel}
               hitSlop={spacing.space3}
             >
-              <BackIcon
-                size={icon.size}
-                strokeWidth={icon.strokeWidth}
-                color={colors.textPrimary}
-              />
+              <Icon name={backIcon} size={icon.size} color={colors.textPrimary} />
             </Pressable>
           ) : null}
         </View>
@@ -225,7 +210,7 @@ export function AppHeader({
               accessibilityLabel={closeAccessibilityLabel}
               hitSlop={spacing.space3}
             >
-              <X size={icon.size} strokeWidth={icon.strokeWidth} color={colors.textPrimary} />
+              <Icon name="close" size={icon.size} color={colors.textPrimary} />
             </Pressable>
           ) : null}
         </View>

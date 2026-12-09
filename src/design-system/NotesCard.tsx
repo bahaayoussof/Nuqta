@@ -1,12 +1,12 @@
-import { NotebookText } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { FormGroup } from './FormGroup';
+import { Icon } from './Icon';
 import { fontFamily, icon, spacing, typography, useColors } from './tokens';
 
 /**
  * Shared notes card (DESIGN.md §28, Stitch `person_details_canonical`): one surface with a muted
- * `NotebookText` icon + header title, and the notes text below (line breaks kept). Used on Person
+ * `notebook` icon + header title, and the notes text below (line breaks kept). Used on Person
  * Details and Occasion Details; extracted from Person Details (B2 = A) with identical rendering.
  */
 export function NotesCard({ title, text }: { title: string; text: string }) {
@@ -15,11 +15,7 @@ export function NotesCard({ title, text }: { title: string; text: string }) {
     <FormGroup>
       <View style={styles.notes}>
         <View style={styles.titleRow}>
-          <NotebookText
-            size={icon.size - spacing.space2}
-            strokeWidth={icon.strokeWidth}
-            color={colors.textMuted}
-          />
+          <Icon name="notebook" size={icon.size - spacing.space2} color={colors.textMuted} />
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
             {title}
           </Text>

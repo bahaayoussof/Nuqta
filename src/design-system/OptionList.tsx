@@ -1,6 +1,6 @@
-import { Check, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { fontFamily, icon, spacing, typography, useColors } from './tokens';
 
 /**
@@ -11,7 +11,7 @@ import { fontFamily, icon, spacing, typography, useColors } from './tokens';
 export interface OptionListItem<T extends string> {
   value: T;
   label: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   /** Optional muted second line (005 person picker: relationship or phone). */
   caption?: string | null;
 }
@@ -26,7 +26,7 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup">
-      {options.map(({ value, label, icon: Icon, caption }) => {
+      {options.map(({ value, label, icon: iconName, caption }) => {
         const isSelected = value === selected;
         return (
           <Pressable
@@ -38,10 +38,10 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
             // Pressed tint = canvas, as the list rows (PersonRow lesson).
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
           >
-            {Icon ? (
+            {iconName ? (
               <Icon
+                name={iconName}
                 size={icon.size - spacing.space1}
-                strokeWidth={icon.strokeWidth}
                 color={colors.textSecondary}
               />
             ) : null}
@@ -62,9 +62,9 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
               ) : null}
             </View>
             {isSelected ? (
-              <Check
+              <Icon
+                name="check"
                 size={icon.size - spacing.space1}
-                strokeWidth={icon.strokeWidth}
                 color={colors.textPrimary}
               />
             ) : null}

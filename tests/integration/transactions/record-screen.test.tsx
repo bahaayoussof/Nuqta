@@ -23,7 +23,6 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('lucide-react-native', () => new Proxy({}, { get: (_t, name) => name }));
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -78,7 +77,11 @@ test('switching direction changes only the tone and helper text', () => {
 });
 
 test('invalid amount / no person → inline localized error keys, nothing saved, values kept (SC-009)', async () => {
-  const { form, onValid, errors } = await submit({ amount: '12abc', personId: '', note: 'keep me' });
+  const { form, onValid, errors } = await submit({
+    amount: '12abc',
+    personId: '',
+    note: 'keep me',
+  });
   expect(onValid).not.toHaveBeenCalled();
   expect(errors.amount?.message).toBe('validation.amountInvalid');
   expect(errors.personId?.message).toBe('validation.personRequired');
@@ -87,13 +90,19 @@ test('invalid amount / no person → inline localized error keys, nothing saved,
 
 test('valid values reach onSubmit as minor units', async () => {
   const { onValid } = await submit({ amount: '١٢٥٫٥', personId: 'p1' });
-  expect(onValid.mock.calls[0][0]).toMatchObject({ amountMinor: 12550, personId: 'p1', occasionId: null });
+  expect(onValid.mock.calls[0][0]).toMatchObject({
+    amountMinor: 12550,
+    personId: 'p1',
+    occasionId: null,
+  });
 });
 
 test('double tap on save → one transaction (US1 #10)', async () => {
   const local = await openLocalHarness();
   const personId = (await local.seedPerson({ name: 'Ali' })).id;
-  const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } } });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   const observer = new MutationObserver(qc, saveTransactionMutationOptions(qc));
   const input: TransactionInput = {
     direction: 'PAID',

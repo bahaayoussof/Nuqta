@@ -247,7 +247,7 @@ export const elevation = {
 // is approved in DESIGN.md or the Component Showcase.
 
 // ---------------------------------------------------------------------------
-// Icon sizing (DESIGN.md §9 — Lucide, "keep stroke weight visually consistent")
+// Icon sizing (DESIGN.md §9 — Solar Icons (Broken), "keep stroke weight visually consistent")
 // ---------------------------------------------------------------------------
 // The only concrete numbers given anywhere in either source are in the Component Showcase's
 // BottomNavigation spec ("24px unified geometric 1.75px outline stroke"). Reused here as the

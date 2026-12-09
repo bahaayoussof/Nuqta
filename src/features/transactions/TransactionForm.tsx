@@ -1,4 +1,3 @@
-import { CalendarDays, PartyPopper, SquarePen, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -159,7 +158,7 @@ export function TransactionForm({
           render={({ field, fieldState }) => (
             <>
               <FormSelector
-                icon={User}
+                icon="user"
                 label={t('form.person')}
                 placeholder={t('form.personPlaceholder')}
                 value={selectorLabel(field.value, personOptions, archivedPerson, t('form.archivedSuffix'))}
@@ -169,7 +168,7 @@ export function TransactionForm({
               <BottomSheet
                 visible={sheet === 'person'}
                 title={t('form.person')}
-                icon={User}
+                icon="user"
                 closeAccessibilityLabel={t('form.close')}
                 onClose={closeSheet}
               >
@@ -199,7 +198,7 @@ export function TransactionForm({
           render={({ field }) => (
             <>
               <FormSelector
-                icon={PartyPopper}
+                icon="confetti"
                 label={t('form.occasion')}
                 placeholder={t('form.noOccasion')}
                 value={selectorLabel(
@@ -213,7 +212,7 @@ export function TransactionForm({
               <BottomSheet
                 visible={sheet === 'occasion'}
                 title={t('form.occasion')}
-                icon={PartyPopper}
+                icon="confetti"
                 closeAccessibilityLabel={t('form.close')}
                 onClose={closeSheet}
               >
@@ -235,7 +234,7 @@ export function TransactionForm({
           render={({ field }) => (
             <>
               <FormSelector
-                icon={CalendarDays}
+                icon="calendar"
                 label={t('form.date')}
                 placeholder={t('form.date')}
                 value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
@@ -274,7 +273,7 @@ export function TransactionForm({
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={SquarePen}
+              leadingIcon="note"
               multiline
               label={t('form.note')}
               placeholder={t('form.notePlaceholder')}

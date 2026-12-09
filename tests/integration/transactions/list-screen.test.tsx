@@ -9,7 +9,6 @@ import {
   type FilterState,
 } from '@/features/transactions/search';
 
-jest.mock('lucide-react-native', () => new Proxy({}, { get: (_t, name) => name }));
 
 const items = [
   { id: '1', direction: 'RECEIVED' as const, personId: 'a', occasionId: 'w', personName: 'Ali', occasionTitle: 'Wedding', note: null },

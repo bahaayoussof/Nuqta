@@ -1,9 +1,9 @@
-import { Check, Info, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
 import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
@@ -15,7 +15,7 @@ import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors
  */
 export interface FormScreenProps {
   /** Identity header and info note: omitted together for forms without them (005 §26). */
-  identityIcon?: LucideIcon;
+  identityIcon?: IconName;
   identityCaption?: string;
   note?: string;
   saveLabel: string;
@@ -26,7 +26,7 @@ export interface FormScreenProps {
 }
 
 export function FormScreen({
-  identityIcon: IdentityIcon,
+  identityIcon,
   identityCaption,
   note,
   saveLabel,
@@ -47,16 +47,16 @@ export function FormScreen({
       keyboardVerticalOffset={-insets.bottom}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {IdentityIcon ? (
+        {identityIcon ? (
           <View
             style={styles.identity}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
             <View style={[styles.identityIcon, { backgroundColor: colors.surfaceSubtle }]}>
-              <IdentityIcon
+              <Icon
+                name={identityIcon}
                 size={icon.size + spacing.space2}
-                strokeWidth={icon.strokeWidth}
                 color={colors.textSecondary}
               />
             </View>
@@ -68,9 +68,9 @@ export function FormScreen({
 
         {note ? (
           <View style={styles.note}>
-            <Info
+            <Icon
+              name="info"
               size={icon.size - spacing.space2}
-              strokeWidth={icon.strokeWidth}
               color={colors.textMuted}
             />
             <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>
@@ -95,7 +95,7 @@ export function FormScreen({
             {errorText}
           </Text>
         ) : null}
-        <Button label={saveLabel} icon={Check} loading={pending} onPress={onSave} />
+        <Button label={saveLabel} icon="check" loading={pending} onPress={onSave} />
       </View>
     </KeyboardAvoidingView>
   );

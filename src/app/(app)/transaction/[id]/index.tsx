@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Calendar, PartyPopper, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -88,7 +87,7 @@ export default function TransactionDetailsScreen() {
 
         <FormGroup>
           <FormSelector
-            icon={User}
+            icon="user"
             label={t('details.person')}
             value={tx.personName}
             placeholder={t('details.person')}
@@ -96,13 +95,13 @@ export default function TransactionDetailsScreen() {
             onPress={() => router.push(`/person/${tx.personId}` as Href)}
           />
           <FormSelector
-            icon={PartyPopper}
+            icon="confetti"
             label={t('details.occasion')}
             value={tx.occasionTitle}
             placeholder={t('details.noOccasion')}
           />
           <FormSelector
-            icon={Calendar}
+            icon="calendar"
             label={t('details.date')}
             value={formatCalendarDate(tx.date, i18n.language)}
             placeholder={t('details.date')}

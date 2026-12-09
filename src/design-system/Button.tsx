@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react-native';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +18,7 @@ import {
   useColors,
   type ColorRole,
 } from './tokens';
+import { Icon, type IconName } from './Icon';
 
 /**
  * Shared Button primitive (DESIGN.md §11). One implementation, reused everywhere — no
@@ -44,8 +44,8 @@ export interface ButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
-  /** Optional leading icon (Lucide, non-directional), e.g. `UserPlus`, `Check`. */
-  icon?: LucideIcon;
+  /** Optional leading icon (non-directional), e.g. `'userAdd'`, `'check'`. */
+  icon?: IconName;
   size?: ButtonSize;
 }
 
@@ -93,7 +93,7 @@ export function Button({
   loading = false,
   fullWidth = true,
   accessibilityLabel,
-  icon: Icon,
+  icon: iconName,
   size = 'default',
 }: ButtonProps) {
   const colors = useColors();
@@ -124,11 +124,11 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator color={textColor} />
-      ) : Icon ? (
+      ) : iconName ? (
         <View style={styles.content}>
           <Icon
+            name={iconName}
             size={compact ? iconToken.size - spacing.space2 : iconToken.size - spacing.space1}
-            strokeWidth={iconToken.strokeWidth}
             color={textColor}
           />
           <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
