@@ -15,11 +15,11 @@
 ### Session 2026-12-08
 
 - Q: Where does the Account entry go, since the placeholder Home holds the only path to the Account screen and the Settings tab is not built? (FR-014) → A: A small account action in the Home header that opens the existing Account screen (sign-out, delete account). One icon, no menu. It is the only addition to the design.
-- Q: Should Home keep the design's two buttons `سجّل معاملة` and `أضف شخص` when Home itself must write nothing? (FR-018) → A: Keep both exactly as the design shows them, as navigation-only shortcuts into the existing Add Transaction and Add Person screens. Home itself still writes nothing.
-- Q: Should the summary card follow the design's green "+6,300 ليك في المناسبات" or the app's person-balance wording from DESIGN.md §16? (FR-004, User Story 1) → A: Follow the design (owner decision). The card is a cash-flow figure, total received − total paid, and is NOT a person balance. Positive: the design's green with its label `ليك في المناسبات`; zero: neutral; negative: mirrored in the paid color family with matching wording. §16 wording and colors (`عليك` / `ليك فلوس` / `خالص`) stay exactly as they are for person balances and everywhere else. The two metrics are defined separately (Key Entities) and Home never mixes them. This is the one place the design overrides §16's wording. *(Colors and direction of this answer superseded by the next entry, same day; the cash-flow / person-balance separation stands.)*
+- Q: Should Home keep the design's two buttons `سجّل معاملة` and `ضيف شخص` when Home itself must write nothing? (FR-018) → A: Keep both exactly as the design shows them, as navigation-only shortcuts into the existing Add Transaction and Add Person screens. Home itself still writes nothing.
+- Q: Should the summary card follow the design's green "+6,300 ليك في المناسبات" or the app's person-balance wording from DESIGN.md §16? (FR-004, User Story 1) → A: Follow the design (owner decision). The card is a cash-flow figure, total received − total paid, and is NOT a person balance. Positive: the design's green with its label `ليك في المناسبات`; zero: neutral; negative: mirrored in the paid color family with matching wording. §16 wording and colors (`عليك` / `ليك فلوس` / `خالص`) stay exactly as they are for person balances and everywhere else. The two metrics are defined separately (Key Entities) and Home never mixes them. This is the one place the design overrides §16's wording. _(Colors and direction of this answer superseded by the next entry, same day; the cash-flow / person-balance separation stands.)_
 - Q: Which way do the card's colors and labels point — the export's green `ليك في المناسبات` for received > paid, or the direction of who owes whom? (FR-004, User Story 1; owner correction 2026-12-08, replaces the "follow the design's colours" reading above) → A: Direction of who owes whom. People owe the user overall (paid > received): received family, green, `ليك في المناسبات`. The user owes overall (received > paid): paid family, red, `عليك في المناسبات`. Settled (received = paid): no number at all, only the copy `ملكش فلوس في المناسبات`. The export's green "+6,300" labelled `ليك في المناسبات` contradicts this and is recorded as the design's own inconsistency; it is not copied. The cash-flow net stays a separate metric from the person balance.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - See where I stand at a glance (Priority: P1)
 
@@ -35,9 +35,9 @@ The user opens the app (Home tab) and immediately sees, for all their recorded t
 2. **Given** received 2,000 and paid 5,000, **When** Home opens, **Then** the cash-flow net shows 3,000 in the received (green) color family with the label `ليك في المناسبات` (people owe the user overall), with no sign.
 3. **Given** received equals paid (including no transactions), **When** Home opens, **Then** the card shows no net number at all, only the copy `ملكش فلوس في المناسبات` in the neutral color.
 4. **Given** any of the above, **When** Home opens, **Then** no person-balance label (`عليك` / `ليك فلوس` / `خالص` / `عنده`) or balance-status badge appears on the card.
-4. **Given** a transaction was deleted (archived), **When** Home opens, **Then** it is excluded from every figure.
-5. **Given** the user records, edits or deletes a transaction elsewhere, **When** they return to Home, **Then** all figures reflect the change without a manual refresh.
-6. **Given** the device is offline, **When** Home opens, **Then** figures show from the on-device data exactly as online.
+5. **Given** a transaction was deleted (archived), **When** Home opens, **Then** it is excluded from every figure.
+6. **Given** the user records, edits or deletes a transaction elsewhere, **When** they return to Home, **Then** all figures reflect the change without a manual refresh.
+7. **Given** the device is offline, **When** Home opens, **Then** figures show from the on-device data exactly as online.
 
 ---
 
@@ -86,7 +86,7 @@ The user sees a simple chart comparing how much they received and paid in each o
 - **Sync review needed**: the existing sync status indicator shows at the top, as on the other tabs; it only opens the existing review screen.
 - **Language / direction switch**: all text, numbers, month names and currency follow the app language; layout mirrors.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -107,7 +107,7 @@ The user sees a simple chart comparing how much they received and paid in each o
 - **FR-015**: Home MUST show the shared loading, load-error-with-retry and empty states (DESIGN.md §43) rather than new visuals.
 - **FR-016**: All user-facing text MUST be localized (Arabic first, English ready), with locale-aware numbers, currency and month names, and correct RTL/LTR layout.
 - **FR-017**: The design's header search and notifications (bell) buttons MUST NOT be shown: no global search exists, and notifications are out of MVP scope (Constitution IX).
-- **FR-018**: Home MUST show the design's primary button `سجّل معاملة` and secondary button `أضف شخص` exactly as the design shows them (DESIGN.md §25). They are navigation-only: `سجّل معاملة` opens the existing Add Transaction screen and `أضف شخص` the existing Add Person screen. Any save happens on those screens under their own rules; Home itself writes nothing (FR-009).
+- **FR-018**: Home MUST show the design's primary button `سجّل معاملة` and secondary button `ضيف شخص` exactly as the design shows them (DESIGN.md §25). They are navigation-only: `سجّل معاملة` opens the existing Add Transaction screen and `ضيف شخص` the existing Add Person screen. Any save happens on those screens under their own rules; Home itself writes nothing (FR-009).
 
 ### Key Entities
 
@@ -119,7 +119,7 @@ The user sees a simple chart comparing how much they received and paid in each o
 - **Monthly comparison** (derived, not stored): for each of the four months, received sum and paid sum.
 - **Profile** (existing): display name used in the greeting.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

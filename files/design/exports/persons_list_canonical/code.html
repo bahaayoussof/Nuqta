@@ -1,49 +1,63 @@
-<!DOCTYPE html><html lang="ar" dir="rtl" class="h-full bg-slate-50" style=""><head>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="h-full bg-slate-50" style="">
+
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>قائمة الأشخاص (Persons List)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&amp;family=Noto+Sans+Arabic:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&amp;family=Noto+Sans+Arabic:wght@400;500;600;700;800&amp;display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <style>
     body {
       font-family: 'Cairo', 'Noto Sans Arabic', sans-serif;
       -webkit-font-smoothing: antialiased;
     }
+
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
     }
+
     .elevation-1 {
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
+
     .elevation-2 {
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
     }
+
     .badge-radius {
       border-radius: 4px !important;
     }
+
     /* Hide scrollbar */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
+
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
   </style>
 </head>
+
 <body class="bg-[#f8fafc] text-slate-900 min-h-screen flex flex-col justify-between select-none antialiased pb-20">
 
   <!-- Main Container / Mobile Viewport -->
   <div class="w-full max-w-md mx-auto min-h-screen flex flex-col justify-between">
-    
+
     <!-- Top Content Area -->
     <div class="flex-1">
-      
+
       <!-- Canonical AppHeader (Root Variant) -->
-      <header class="sticky top-0 z-30 bg-[#f8fafc]/90 backdrop-blur-md px-4 pt-4 pb-3 flex items-center justify-between border-b border-transparent">
+      <header
+        class="sticky top-0 z-30 bg-[#f8fafc]/90 backdrop-blur-md px-4 pt-4 pb-3 flex items-center justify-between border-b border-transparent">
         <div class="flex items-center gap-2">
           <div class="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center">
             <span class="material-symbols-outlined text-xl">group</span>
@@ -53,9 +67,10 @@
             <p class="text-[11px] font-medium text-slate-400 mt-1">سجل الحسابات والعلاقات المالية</p>
           </div>
         </div>
-        <button class="h-9 px-3 bg-slate-900 active:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm">
+        <button
+          class="h-9 px-3 bg-slate-900 active:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm">
           <span class="material-symbols-outlined text-base">person_add</span>
-          <span class="">أضف شخص</span>
+          <span class="">ضيف شخص</span>
         </button>
       </header>
 
@@ -64,8 +79,10 @@
 
         <!-- Unified SearchInput (Zero Permanent Border) -->
         <div class="relative flex items-center">
-          <span class="material-symbols-outlined absolute right-3.5 text-slate-400 text-xl pointer-events-none">search</span>
-          <input type="text" placeholder="ابحث بالاسم أو الصلة..." class="w-full bg-white text-sm font-medium text-slate-800 placeholder-slate-400 pr-10 pl-10 py-3 rounded-xl elevation-1 border-0 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-all">
+          <span
+            class="material-symbols-outlined absolute right-3.5 text-slate-400 text-xl pointer-events-none">search</span>
+          <input type="text" placeholder="ابحث بالاسم أو الصلة..."
+            class="w-full bg-white text-sm font-medium text-slate-800 placeholder-slate-400 pr-10 pl-10 py-3 rounded-xl elevation-1 border-0 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-all">
           <button class="absolute left-3 text-slate-400 hover:text-slate-600 flex items-center">
             <span class="material-symbols-outlined text-lg">tune</span>
           </button>
@@ -76,13 +93,16 @@
           <button class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white shrink-0">
             الكل (18)
           </button>
-          <button class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
+          <button
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
             عنده (9)
           </button>
-          <button class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
+          <button
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
             عليك (4)
           </button>
-          <button class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
+          <button
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border-0 elevation-1 shrink-0">
             خالص (5)
           </button>
         </div>
@@ -104,7 +124,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-extrabold text-emerald-600 font-mono">500</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
             </div>
           </div>
 
@@ -116,7 +137,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-extrabold text-red-600 font-mono">1200</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-red-50 text-red-700">عليك</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-red-50 text-red-700">عليك</span>
             </div>
           </div>
 
@@ -128,7 +150,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-extrabold text-emerald-600 font-mono">2000</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
             </div>
           </div>
 
@@ -140,7 +163,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-bold text-slate-400 font-mono">0.00</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-slate-100 text-slate-600">خالص</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-slate-100 text-slate-600">خالص</span>
             </div>
           </div>
 
@@ -152,7 +176,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-extrabold text-red-600 font-mono">350</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-red-50 text-red-700">عليك</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-red-50 text-red-700">عليك</span>
             </div>
           </div>
 
@@ -164,7 +189,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-extrabold text-emerald-600 font-mono">1850</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-emerald-50 text-emerald-700">عنده</span>
             </div>
           </div>
 
@@ -176,7 +202,8 @@
             </div>
             <div class="flex flex-col items-end gap-1">
               <span class="text-sm font-bold text-slate-400 font-mono">0.00</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-slate-100 text-slate-600">خالص</span>
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 badge-radius text-[10px] font-bold bg-slate-100 text-slate-600">خالص</span>
             </div>
           </div>
 
@@ -192,9 +219,10 @@
     </div>
 
     <!-- Approved BottomNavigation (Exact 5 Tabs RTL) -->
-    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 py-2 z-40">
+    <nav
+      class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 py-2 z-40">
       <div class="flex items-center justify-between">
-        
+
         <!-- Tab 1: الرئيسية -->
         <a href="#" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 transition-colors">
           <span class="material-symbols-outlined text-2xl">home</span>
@@ -233,4 +261,6 @@
 
 
 
-</body></html>
+</body>
+
+</html>

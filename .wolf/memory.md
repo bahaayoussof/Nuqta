@@ -567,3 +567,171 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
+
+## Session: 2026-12-08 15:29
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:35 | Created .specify/feature.json | — | ~16 |
+| 15:36 | Created specs/008-home-dashboard/spec.md | — | ~3239 |
+| 15:36 | Edited specs/008-home-dashboard/spec.md | "s only path to it, since " → "s only path to the Accoun" | ~103 |
+| 15:36 | Edited specs/008-home-dashboard/spec.md | inline fix | ~19 |
+| 15:36 | Created specs/008-home-dashboard/checklists/requirements.md | — | ~341 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | expanded (+8 lines) | ~559 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | 3→4 lines | ~204 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | modified wording() | ~234 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | inline fix | ~91 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | "s primary CTA " → "s primary button " | ~100 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | 1→4 lines | ~256 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | inline fix | ~23 |
+| 15:41 | Edited specs/008-home-dashboard/spec.md | inline fix | ~37 |
+| 15:42 | Edited specs/008-home-dashboard/spec.md | 1→2 lines | ~84 |
+| 15:42 | Edited specs/008-home-dashboard/spec.md | formula() → differs() | ~145 |
+| 15:42 | Edited specs/008-home-dashboard/spec.md | inline fix | ~123 |
+| 15:42 | Edited specs/008-home-dashboard/spec.md | inline fix | ~24 |
+| 15:42 | Edited specs/008-home-dashboard/checklists/requirements.md | inline fix | ~28 |
+| 15:42 | Edited specs/008-home-dashboard/checklists/requirements.md | inline fix | ~60 |
+| 2026-12-08 | 008 Home Dashboard: specify (branch feature/008-home-dashboard) + clarify (account icon, nav-only CTAs, cash-flow net separate from person balance) | specs/008-home-dashboard/spec.md, checklists/requirements.md, .specify/feature.json | spec ready for plan, 16/16 | ~60k |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | inline fix | ~134 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | modified overall() | ~274 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | 3→3 lines | ~155 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | "متعادل في المناسبات" → "ملكش فلوس في المناسبات" | ~12 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | "ليك في المناسبات" → "عليك في المناسبات" | ~70 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | inline fix | ~31 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | "ليك في المناسبات" → "s (2026-12-08). The Engli" | ~66 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | "+" → "ليك في المناسبات" | ~188 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | inline fix | ~43 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | inline fix | ~41 |
+| 15:47 | Edited specs/008-home-dashboard/spec.md | inline fix | ~34 |
+| 15:48 | Edited specs/008-home-dashboard/checklists/requirements.md | modified correction() | ~116 |
+| 15:49 | Created specs/008-home-dashboard/research.md | — | ~2199 |
+| 15:49 | Created specs/008-home-dashboard/data-model.md | — | ~736 |
+| 15:50 | Created specs/008-home-dashboard/contracts/home-ui.md | — | ~1550 |
+| 15:50 | Created specs/008-home-dashboard/quickstart.md | — | ~624 |
+| 15:50 | Created specs/008-home-dashboard/plan.md | — | ~1882 |
+| 2026-12-08 | 008 spec card-direction correction + /speckit-plan (research, data-model, contracts/home-ui, quickstart; gates PASS) | specs/008-home-dashboard/* | plan ready, owner confirms R5/R7 | ~50k |
+
+## Session: 2026-12-08 15:53
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:53 | Edited specs/008-home-dashboard/plan.md | 2→2 lines | ~175 |
+| 15:55 | Created specs/008-home-dashboard/tasks.md | — | ~4838 |
+| 15:55 | Edited specs/008-home-dashboard/tasks.md | "formatAmount" → "320000n" | ~44 |
+| 15:55 | Edited specs/008-home-dashboard/tasks.md | inline fix | ~15 |
+
+## Session: 2026-12-08 15:56
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:57 | Created src/i18n/locales/ar/home.json | — | ~208 |
+| 15:57 | Created src/i18n/locales/en/home.json | — | ~213 |
+| 15:57 | Created src/features/home/useDashboard.ts | — | ~106 |
+| 15:57 | Edited src/i18n/index.ts | added 1 import(s) | ~32 |
+| 15:57 | Edited src/i18n/index.ts | added 1 import(s) | ~32 |
+| 15:57 | Edited src/i18n/index.ts | inline fix | ~10 |
+| 15:57 | Edited src/i18n/index.ts | 2→3 lines | ~18 |
+| 15:57 | Edited src/i18n/index.ts | 2→3 lines | ~18 |
+| 15:57 | Created src/app/(app)/(tabs)/index.tsx | — | ~980 |
+| 15:57 | Created tests/unit/home/cashFlow.test.ts | — | ~690 |
+| 15:58 | Created src/features/home/cashFlow.ts | — | ~316 |
+| 15:58 | Created src/design-system/CashFlowSummary.tsx | — | ~1923 |
+| 15:58 | Created src/features/home/useDashboard.ts | — | ~156 |
+| 15:58 | Edited src/design-system/CashFlowSummary.tsx | CSS: bug-035, alignItems | ~50 |
+| 15:58 | Edited src/design-system/CashFlowSummary.tsx | CSS: alignItems | ~26 |
+| 15:58 | Edited src/app/(app)/(tabs)/index.tsx | CSS: transactions, transactions, common | ~305 |
+| 15:58 | Edited src/app/(app)/(tabs)/index.tsx | inline fix | ~18 |
+| 15:58 | Edited src/app/(app)/(tabs)/index.tsx | inline fix | ~22 |
+| 15:58 | Edited src/app/(app)/(tabs)/index.tsx | added 1 import(s) | ~33 |
+| 15:58 | Edited src/app/(app)/(tabs)/index.tsx | expanded (+9 lines) | ~73 |
+| 16:10 | 008 speckit-implement to MVP checkpoint: T001-T012 (home i18n, cashFlow + test, useDashboard, CashFlowSummary, Home screen); release on phone, quickstart 4/9/10 pass, 1 on real data, 2/3 not run | src/app/(app)/(tabs)/index.tsx, src/features/home/*, src/design-system/CashFlowSummary.tsx, src/i18n/* | MVP done, awaiting owner | ~60k |
+| 16:10 | Edited src/i18n/locales/ar/home.json | inline fix | ~8 |
+| 16:10 | Edited specs/008-home-dashboard/contracts/home-ui.md | inline fix | ~14 |
+| 16:10 | Edited specs/008-home-dashboard/plan.md | 1→3 lines | ~207 |
+| 16:10 | Edited src/design-system/CashFlowSummary.tsx | CSS: Export | ~104 |
+| 16:10 | Edited src/design-system/CashFlowSummary.tsx | CSS: backgroundColor | ~36 |
+| 16:10 | Edited src/design-system/CashFlowSummary.tsx | expanded (+8 lines) | ~121 |
+| 16:10 | Edited src/design-system/CashFlowSummary.tsx | 2→3 lines | ~11 |
+| 16:10 | Edited src/features/home/useDashboard.ts | modified created() | ~59 |
+| 16:11 | Edited src/app/(app)/(tabs)/index.tsx | CSS: color | ~364 |
+| 16:11 | Edited src/app/(app)/(tabs)/index.tsx | inline fix | ~20 |
+| 16:11 | Edited src/app/(app)/(tabs)/index.tsx | added 3 import(s) | ~70 |
+| 16:11 | Edited src/app/(app)/(tabs)/index.tsx | expanded (+12 lines) | ~104 |
+| 16:11 | Edited tests/unit/home/cashFlow.test.ts | inline fix | ~22 |
+| 16:12 | Edited tests/unit/home/cashFlow.test.ts | modified for() | ~767 |
+| 16:12 | Edited tests/unit/lib/money.test.ts | modified values() | ~372 |
+| 16:12 | Edited tests/unit/lib/dates.test.ts | expanded (+24 lines) | ~252 |
+| 16:13 | Edited tests/unit/lib/dates.test.ts | modified for() | ~137 |
+| 16:15 | Edited src/features/home/cashFlow.ts | added 2 condition(s) | ~436 |
+| 16:15 | Edited src/lib/money.ts | added 2 condition(s) | ~365 |
+| 16:15 | Edited src/lib/dates.ts | added 1 condition(s) | ~162 |
+| 16:15 | Edited tests/unit/lib/money.test.ts | 2→6 lines | ~58 |
+| 16:16 | Created src/design-system/MonthlyBars.tsx | — | ~1749 |
+| 16:16 | Edited src/features/home/useDashboard.ts | 1→4 lines | ~98 |
+| 16:16 | Edited src/features/home/useDashboard.ts | added 1 import(s) | ~30 |
+| 16:16 | Edited src/design-system/MonthlyBars.tsx | reduced (-9 lines) | ~82 |
+| 16:16 | Edited src/design-system/MonthlyBars.tsx | removed 8 lines | ~8 |
+| 16:16 | Edited src/design-system/MonthlyBars.tsx | 3→1 lines | ~28 |
+| 16:16 | Edited src/design-system/MonthlyBars.tsx | CSS: textAlign | ~15 |
+| 16:16 | Edited src/app/(app)/(tabs)/index.tsx | expanded (+19 lines) | ~248 |
+| 16:16 | Edited src/app/(app)/(tabs)/index.tsx | 3→3 lines | ~28 |
+| 16:16 | Edited src/app/(app)/(tabs)/index.tsx | CSS: transactions, transactions, common | ~134 |
+| 16:16 | Edited src/app/(app)/(tabs)/index.tsx | added 1 import(s) | ~33 |
+| 16:16 | Edited src/app/(app)/(tabs)/index.tsx | added 2 import(s) | ~54 |
+| 16:20 | Edited src/lib/money.ts | inline fix | ~11 |
+| 16:26 | Edited src/design-system/MonthlyBars.tsx | expanded (+7 lines) | ~92 |
+| 16:34 | Created src/design-system/MonthlyBars.tsx | — | ~2023 |
+| 16:41 | Edited src/design-system/MonthlyBars.tsx | CSS: marginTop | ~46 |
+| 16:46 | Edited src/i18n/locales/ar/home.json | inline fix | ~7 |
+| 16:47 | Edited specs/008-home-dashboard/contracts/home-ui.md | inline fix | ~14 |
+| 16:47 | Edited specs/008-home-dashboard/plan.md | 2→2 lines | ~271 |
+| 16:47 | Edited src/design-system/CashFlowSummary.tsx | 19→18 lines | ~265 |
+| 16:47 | Edited src/design-system/CashFlowSummary.tsx | expanded (+17 lines) | ~207 |
+| 16:47 | Edited src/design-system/CashFlowSummary.tsx | CSS: Export, marginBottom | ~46 |
+| 17:00 | 008 Phases 4-6 + owner visual fixes: recent section, MonthlyBars chart, compact/month helpers + tests, card divider/tiles, title kept صافي الحساب; dev build on phone via own Metro 8083; T027 partial | index.tsx, MonthlyBars, CashFlowSummary, cashFlow.ts, money.ts, dates.ts, tests | T013-T026 done, T027 open, 2 anomalies reported | ~150k |
+
+## Session: 2026-12-08 17:07
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | barHeight() → columnHeight() | ~152 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | CSS: m | ~20 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | inline fix | ~23 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | larger() → total() | ~39 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | 4→5 lines | ~115 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | — | ~0 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | CSS: overflow | ~61 |
+| 17:08 | Edited src/design-system/MonthlyBars.tsx | modified chart() | ~159 |
+| 17:08 | Created tests/unit/home/monthlyBars.test.ts | — | ~291 |
+| 17:19 | Edited src/i18n/locales/ar/home.json | — | ~0 |
+| 17:19 | Edited src/i18n/locales/en/home.json | — | ~0 |
+| 17:19 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
+| 17:19 | Edited src/design-system/MonthlyBars.tsx | 3→2 lines | ~10 |
+| 17:19 | Edited src/design-system/MonthlyBars.tsx | 3→2 lines | ~8 |
+| 17:19 | Edited src/design-system/MonthlyBars.tsx | 5→1 lines | ~24 |
+| 17:19 | Edited src/design-system/MonthlyBars.tsx | inline fix | ~10 |
+| 17:20 | Edited src/design-system/MonthlyBars.tsx | 12→8 lines | ~46 |
+| 17:20 | Edited src/design-system/MonthlyBars.tsx | — | ~0 |
+| 17:20 | Edited src/design-system/MonthlyBars.tsx | 11→11 lines | ~123 |
+| 17:20 | Edited src/design-system/MonthlyBars.tsx | inline fix | ~25 |
+| 17:20 | Edited src/design-system/MonthlyBars.tsx | CSS: plot, marginTop | ~44 |
+| 17:22 | Edited src/design-system/MonthlyBars.tsx | — | ~0 |
+| 17:22 | Edited src/design-system/MonthlyBars.tsx | 3→7 lines | ~77 |
+| 17:25 | Home chart: stacked columns, value labels in one top row, subtitle + key removed, baseline removed; dev build on 6f0d74d8 via Metro 8084 | MonthlyBars.tsx, index.tsx, ar/en home.json, monthlyBars.test.ts | tests/tsc/eslint green, screenshot sent | ~60k |
+| 17:32 | Edited src/design-system/MonthlyBars.tsx | CSS: Baseline, backgroundColor | ~67 |
+| 17:33 | Edited src/design-system/MonthlyBars.tsx | expanded (+8 lines) | ~130 |
+| 17:33 | Edited src/design-system/MonthlyBars.tsx | inline fix | ~12 |
+| 17:33 | Edited src/design-system/MonthlyBars.tsx | 7→7 lines | ~38 |
+| 17:33 | Edited src/design-system/MonthlyBars.tsx | 1→6 lines | ~98 |
+| 17:40 | Home chart baseline restored at columns foot (absolute 1dp divider, px-1 inset, above month labels) | MonthlyBars.tsx | tests/tsc/eslint green, phone checked | ~15k |
+| 10:18 | Edited specs/008-home-dashboard/contracts/home-ui.md | 2→2 lines | ~266 |
+| 10:18 | Edited specs/008-home-dashboard/tasks.md | "{ title, subtitle, receiv" → "{ title, receivedLabel, p" | ~195 |
+| 10:18 | Edited specs/008-home-dashboard/tasks.md | inline fix | ~16 |
+| 10:18 | Edited specs/008-home-dashboard/tasks.md | inline fix | ~7 |
+| 10:50 | 008 T027 dev-build pass on 6f0d74d8: 11/13 pass, #12 timing inconclusive (screencap res), #13 English cannot run (appLanguage fixed ar). Seed row abc13108 added/edited/archived on Tester 005, server totals back to baseline. Docs T022/T024/T027 + contract chart updated. T027 left unchecked | tasks.md, home-ui.md | gates green | ~120k |
+| 11:02 | Edited specs/008-home-dashboard/tasks.md | inline fix | ~61 |
+| 11:02 | Edited src/app/(app)/(tabs)/index.tsx | added 1 condition(s) | ~86 |
+| 11:02 | Edited src/app/(app)/(tabs)/index.tsx | added 1 import(s) | ~27 |
+| 11:10 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
+| 11:10 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
+| 11:15 | 008 T027 #12 release timing, 5 cold starts: proc->figures 1.218/1.205/1.105/1.047/1.154 s (median 1.154 > 1 s), Home mount->figures 128-154 ms. Temp log removed, index.tsx clean. #13 English deferred note in tasks.md. T027 left unchecked. Phone back on debug + Metro 8084 | tasks.md | gates green | ~40k |

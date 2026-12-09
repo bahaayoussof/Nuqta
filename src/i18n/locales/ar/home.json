@@ -17,7 +17,7 @@
   },
   "actions": {
     "record": "سجّل معاملة",
-    "addPerson": "أضف شخص"
+    "addPerson": "ضيف شخص"
   },
   "chart": {
     "title": "معاملات آخر 4 شهور",

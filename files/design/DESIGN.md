@@ -802,7 +802,7 @@ Approved Home direction:
 - summary card
 - received / paid / current difference
 - primary CTA: `سجّل معاملة`
-- secondary CTA: `أضف شخص`
+- secondary CTA: `ضيف شخص`
 - simple 4-month received/paid chart
 - recent transactions using canonical `TransactionRow`
 - canonical BottomNavigation
@@ -844,7 +844,7 @@ Structure (top to bottom):
 - AppHeader, root variant:
   - start: small circular `primary` icon badge (Lucide `Users`, `primaryText`) next to the title block — screen identity icon, not an avatar
   - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
-  - end: compact primary `Button` with leading `UserPlus` icon: `أضف شخص` (this IS the add-person action)
+  - end: compact primary `Button` with leading `UserPlus` icon: `ضيف شخص` (this IS the add-person action)
 - SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عليك` / `عنده` / `خالص` (status order positive, negative, settled; dots `paid` / `received` / `neutral` per §5 — approved 2026-12-03, spec 005 R1/R3); actions `تطبيق` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
 - FilterChips row (§20): `الكل (n)` `عليك (n)` `عنده (n)` `خالص (n)` (status order, approved 2026-12-03, spec 005 R1); counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
 - section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical

@@ -1,6 +1,5 @@
 ---
-
-description: "Task list for 008 Home Dashboard"
+description: 'Task list for 008 Home Dashboard'
 ---
 
 # Tasks: Home Dashboard
@@ -30,9 +29,9 @@ No new dependency. No change to the transactions repository, query keys, store, 
 
 **Purpose**: the `home` i18n namespace every story's copy lives in.
 
-- [X] T001 [P] Create `src/i18n/locales/ar/home.json` with the Arabic values from contracts/home-ui.md §6: `header.title` دفتر النقوط, `header.subtitle` الرئيسية, `header.account` الحساب, `greeting.named` أهلاً بيك، {{name}}, `greeting.plain` أهلاً بيك, `tagline` دفتر حي لمتابعة نقطة ومعاملات المناسبات, `card.title` صافي الحساب, `card.owedToUser` ليك في المناسبات, `card.userOwes` عليك في المناسبات, `card.settled` ملكش فلوس في المناسبات, `actions.record` سجّل معاملة, `actions.addPerson` أضف شخص, `chart.title` معاملات آخر 4 شهور, `chart.subtitle` مقارنة شهرية بين الاستلام والدفع, `chart.pair` {{received}} / {{paid}}, `recent.title` آخر المعاملات, `recent.seeAll` شوف الكل, `recent.empty` لسه مفيش معاملات. No `count` variable, no `balance` keys.
-- [X] T002 [P] Create `src/i18n/locales/en/home.json` with the same keys and the English values from contracts/home-ui.md §6, except `card.title` = **"Net in occasions"** (owner decision, plan Decision 1). Labels: "You're owed in occasions" / "You owe in occasions" / "Nothing owed in occasions".
-- [X] T003 Register the `home` namespace in `src/i18n/index.ts`: import `./locales/ar/home.json` and `./locales/en/home.json`, add `'home'` to `ns`, and add `home` to both the `ar` and `en` resources (same pattern as `transactions`). Depends on T001, T002.
+- [x] T001 [P] Create `src/i18n/locales/ar/home.json` with the Arabic values from contracts/home-ui.md §6: `header.title` دفتر النقوط, `header.subtitle` الرئيسية, `header.account` الحساب, `greeting.named` أهلاً بيك، {{name}}, `greeting.plain` أهلاً بيك, `tagline` دفتر حي لمتابعة نقطة ومعاملات المناسبات, `card.title` صافي الحساب, `card.owedToUser` ليك في المناسبات, `card.userOwes` عليك في المناسبات, `card.settled` ملكش فلوس في المناسبات, `actions.record` سجّل معاملة, `actions.addPerson` ضيف شخص, `chart.title` معاملات آخر 4 شهور, `chart.subtitle` مقارنة شهرية بين الاستلام والدفع, `chart.pair` {{received}} / {{paid}}, `recent.title` آخر المعاملات, `recent.seeAll` شوف الكل, `recent.empty` لسه مفيش معاملات. No `count` variable, no `balance` keys.
+- [x] T002 [P] Create `src/i18n/locales/en/home.json` with the same keys and the English values from contracts/home-ui.md §6, except `card.title` = **"Net in occasions"** (owner decision, plan Decision 1). Labels: "You're owed in occasions" / "You owe in occasions" / "Nothing owed in occasions".
+- [x] T003 Register the `home` namespace in `src/i18n/index.ts`: import `./locales/ar/home.json` and `./locales/en/home.json`, add `'home'` to `ns`, and add `home` to both the `ar` and `en` resources (same pattern as `transactions`). Depends on T001, T002.
 
 ---
 
@@ -42,9 +41,9 @@ No new dependency. No change to the transactions repository, query keys, store, 
 
 **⚠️ CRITICAL**: no user story work starts until this phase is done.
 
-- [X] T004 Create `src/features/home/useDashboard.ts` exporting `useDashboard()` built on the existing `useTransactions()` (same `['transactions','list']` cache as the Transactions tab; no new query key, no mutation hook, no `syncEngine` call). Return `{ loading, error, retry, transactions }` for now, passing `loading` / `error` (`TransactionsErrorKey | null`) / `retry` straight through. Later stories add `summary`, `recent`, `months`.
-- [X] T005 Replace the placeholder in `src/app/(app)/(tabs)/index.tsx` with the Home shell (layout only, no calculations): `AppHeader variant="root"` with title `home:header.title`, subtitle `home:header.subtitle`, `leadingIcon` Lucide `BookOpen`, `trailing` one `HeaderIconAction` with Lucide `UserRound`, `accessibilityLabel` `home:header.account`, `router.push('/(app)/account')` (FR-014; no search, no bell, FR-017); `SyncStatusIndicator` at the top as on the other tabs (FR-013); a `ScrollView` body; greeting `home:greeting.named` with `useAuth().profile?.displayName` trimmed, or `home:greeting.plain` when empty/missing (FR-008); tagline `home:tagline`. Depends on T003, T004.
-- [X] T006 In `src/app/(app)/(tabs)/index.tsx`, wire `useDashboard()` states using the Transactions tab's shared pattern (FR-015): `loading` → `ActivityIndicator` in place of the data blocks (no zero figures shown); `error` → `transactions:loadFailed` text + `Button` `transactions:retry` calling `retry` (no partial figures). Reuse the existing keys; no new copy. Depends on T005.
+- [x] T004 Create `src/features/home/useDashboard.ts` exporting `useDashboard()` built on the existing `useTransactions()` (same `['transactions','list']` cache as the Transactions tab; no new query key, no mutation hook, no `syncEngine` call). Return `{ loading, error, retry, transactions }` for now, passing `loading` / `error` (`TransactionsErrorKey | null`) / `retry` straight through. Later stories add `summary`, `recent`, `months`.
+- [x] T005 Replace the placeholder in `src/app/(app)/(tabs)/index.tsx` with the Home shell (layout only, no calculations): `AppHeader variant="root"` with title `home:header.title`, subtitle `home:header.subtitle`, `leadingIcon` Lucide `BookOpen`, `trailing` one `HeaderIconAction` with Lucide `UserRound`, `accessibilityLabel` `home:header.account`, `router.push('/(app)/account')` (FR-014; no search, no bell, FR-017); `SyncStatusIndicator` at the top as on the other tabs (FR-013); a `ScrollView` body; greeting `home:greeting.named` with `useAuth().profile?.displayName` trimmed, or `home:greeting.plain` when empty/missing (FR-008); tagline `home:tagline`. Depends on T003, T004.
+- [x] T006 In `src/app/(app)/(tabs)/index.tsx`, wire `useDashboard()` states using the Transactions tab's shared pattern (FR-015): `loading` → `ActivityIndicator` in place of the data blocks (no zero figures shown); `error` → `transactions:loadFailed` text + `Button` `transactions:retry` calling `retry` (no partial figures). Reuse the existing keys; no new copy. Depends on T005.
 
 **Checkpoint**: Home shows header, account action, sync indicator, greeting, and loading/error states; Account is reachable from the header.
 
@@ -58,15 +57,15 @@ No new dependency. No change to the transactions repository, query keys, store, 
 
 ### Tests for User Story 1 ⚠️ write first, confirm they FAIL
 
-- [X] T007 [P] [US1] Create `tests/unit/home/cashFlow.test.ts` with `summarizeCashFlow` cases: received 14,500 / paid 8,200 EGP (as minor units ×100) → `receivedMinor`, `paidMinor`, `netMinor` 6,300 and `direction 'userOwes'`; received 2,000 / paid 5,000 → `netMinor` −3,000 and `'owedToUser'`; equal totals → `netMinor 0n`, `'settled'`; empty input → all `0n`, `'settled'`; exact `bigint` sums whose total exceeds `Number.MAX_SAFE_INTEGER` (2^53) minor units; all results are `bigint`.
+- [x] T007 [P] [US1] Create `tests/unit/home/cashFlow.test.ts` with `summarizeCashFlow` cases: received 14,500 / paid 8,200 EGP (as minor units ×100) → `receivedMinor`, `paidMinor`, `netMinor` 6,300 and `direction 'userOwes'`; received 2,000 / paid 5,000 → `netMinor` −3,000 and `'owedToUser'`; equal totals → `netMinor 0n`, `'settled'`; empty input → all `0n`, `'settled'`; exact `bigint` sums whose total exceeds `Number.MAX_SAFE_INTEGER` (2^53) minor units; all results are `bigint`.
 
 ### Implementation for User Story 1
 
-- [X] T008 [US1] Create `src/features/home/cashFlow.ts` with `type CashFlowDirection = 'userOwes' | 'owedToUser' | 'settled'` and pure `summarizeCashFlow(items: Iterable<{ direction: Direction; amountMinor: number }>)` → `{ receivedMinor, paidMinor, netMinor, direction }` (all `bigint`; `netMinor = receivedMinor − paidMinor`; `> 0n` → `'userOwes'`, `< 0n` → `'owedToUser'`, `0n` → `'settled'`). No React, no i18n, no import of `deriveBalance` / `BalanceStatus`. Makes T007 pass.
-- [X] T009 [P] [US1] Create `src/design-system/CashFlowSummary.tsx` with props `{ title, receivedLabel, paidLabel, receivedMinor, paidMinor, netMinor, direction, directionLabel, currencyLabel }` (contracts §4): net headline with the wallet icon tile; amount `formatAmount(netMinor)` (absolute, no sign) in the `paid` color role for `'userOwes'` and `received` for `'owedToUser'`, with `currencyLabel` and `directionLabel`; `'settled'` → no amount, only `directionLabel` in `neutral`; below it two tiles, received (`ArrowDown`, received surface) and paid (`ArrowUp`, paid surface) with `formatAmount`. Surface, `lg` radius, `elevation1` from tokens. One accessibility label for the headline. No `Badge`, no person-balance text, no i18n inside the component. Depends on T008 (imports `CashFlowDirection`).
-- [X] T010 [US1] Extend `src/features/home/useDashboard.ts`: add `summary` = `useMemo(() => summarizeCashFlow(transactions), [transactions])`. Depends on T008.
-- [X] T011 [US1] In `src/app/(app)/(tabs)/index.tsx`, render `CashFlowSummary` under the greeting with `title` `home:card.title`, `receivedLabel` `transactions:direction.received`, `paidLabel` `transactions:direction.paid`, `currencyLabel` `common:currency.EGP`, `directionLabel` from `home:card.userOwes` / `home:card.owedToUser` / `home:card.settled` by `summary.direction`. Never `common:balance.*`. Depends on T009, T010.
-- [X] T012 [US1] In `src/app/(app)/(tabs)/index.tsx`, add the two navigation-only buttons under the card: primary `Button` `home:actions.record` with `Plus` → `/transaction/new`, secondary `Button` `home:actions.addPerson` with `UserPlus` → `/person/new` (FR-018). No write, no sync call. Depends on T011.
+- [x] T008 [US1] Create `src/features/home/cashFlow.ts` with `type CashFlowDirection = 'userOwes' | 'owedToUser' | 'settled'` and pure `summarizeCashFlow(items: Iterable<{ direction: Direction; amountMinor: number }>)` → `{ receivedMinor, paidMinor, netMinor, direction }` (all `bigint`; `netMinor = receivedMinor − paidMinor`; `> 0n` → `'userOwes'`, `< 0n` → `'owedToUser'`, `0n` → `'settled'`). No React, no i18n, no import of `deriveBalance` / `BalanceStatus`. Makes T007 pass.
+- [x] T009 [P] [US1] Create `src/design-system/CashFlowSummary.tsx` with props `{ title, receivedLabel, paidLabel, receivedMinor, paidMinor, netMinor, direction, directionLabel, currencyLabel }` (contracts §4): net headline with the wallet icon tile; amount `formatAmount(netMinor)` (absolute, no sign) in the `paid` color role for `'userOwes'` and `received` for `'owedToUser'`, with `currencyLabel` and `directionLabel`; `'settled'` → no amount, only `directionLabel` in `neutral`; below it two tiles, received (`ArrowDown`, received surface) and paid (`ArrowUp`, paid surface) with `formatAmount`. Surface, `lg` radius, `elevation1` from tokens. One accessibility label for the headline. No `Badge`, no person-balance text, no i18n inside the component. Depends on T008 (imports `CashFlowDirection`).
+- [x] T010 [US1] Extend `src/features/home/useDashboard.ts`: add `summary` = `useMemo(() => summarizeCashFlow(transactions), [transactions])`. Depends on T008.
+- [x] T011 [US1] In `src/app/(app)/(tabs)/index.tsx`, render `CashFlowSummary` under the greeting with `title` `home:card.title`, `receivedLabel` `transactions:direction.received`, `paidLabel` `transactions:direction.paid`, `currencyLabel` `common:currency.EGP`, `directionLabel` from `home:card.userOwes` / `home:card.owedToUser` / `home:card.settled` by `summary.direction`. Never `common:balance.*`. Depends on T009, T010.
+- [x] T012 [US1] In `src/app/(app)/(tabs)/index.tsx`, add the two navigation-only buttons under the card: primary `Button` `home:actions.record` with `Plus` → `/transaction/new`, secondary `Button` `home:actions.addPerson` with `UserPlus` → `/person/new` (FR-018). No write, no sync call. Depends on T011.
 
 **Checkpoint**: US1 works alone (quickstart scenarios 1–4, 9, 10).
 
@@ -82,9 +81,9 @@ No test tasks: `slice(0, 3)` over an already-sorted list has no domain rule to t
 
 ### Implementation for User Story 2
 
-- [X] T013 [US2] Extend `src/features/home/useDashboard.ts`: add `recent` = `transactions.slice(0, 3)` (list is already newest date, then newest created; no re-sort).
-- [X] T014 [US2] In `src/app/(app)/(tabs)/index.tsx`, add the recent section below the buttons: header row with title `home:recent.title` and a ghost/neutral `Button` `home:recent.seeAll` → `/transactions`; then `recent` mapped to `GroupedRow` + `TransactionRow` exactly as the Transactions tab renders them, each tap → `/transaction/${id}`; no placeholder rows. Depends on T013.
-- [X] T015 [US2] In `src/app/(app)/(tabs)/index.tsx`, when `recent` is empty show the shared `EmptyState` with `home:recent.empty` and no action button. Depends on T014.
+- [x] T013 [US2] Extend `src/features/home/useDashboard.ts`: add `recent` = `transactions.slice(0, 3)` (list is already newest date, then newest created; no re-sort).
+- [x] T014 [US2] In `src/app/(app)/(tabs)/index.tsx`, add the recent section below the buttons: header row with title `home:recent.title` and a ghost/neutral `Button` `home:recent.seeAll` → `/transactions`; then `recent` mapped to `GroupedRow` + `TransactionRow` exactly as the Transactions tab renders them, each tap → `/transaction/${id}`; no placeholder rows. Depends on T013.
+- [x] T015 [US2] In `src/app/(app)/(tabs)/index.tsx`, when `recent` is empty show the shared `EmptyState` with `home:recent.empty` and no action button. Depends on T014.
 
 **Checkpoint**: US1 and US2 work independently.
 
@@ -98,18 +97,18 @@ No test tasks: `slice(0, 3)` over an already-sorted list has no domain rule to t
 
 ### Tests for User Story 3 ⚠️ write first, confirm they FAIL
 
-- [X] T016 [P] [US3] Add `monthlyTotals` cases to `tests/unit/home/cashFlow.test.ts`: today `2026-12-15` → Sep, Oct, Nov, Dec of 2026, oldest first; per-month received and paid sums by `date` year-month; a month with no transactions → `0n` / `0n`; dates before the window and after the current month are not counted; year boundary (today `2027-01-10` → Oct 2026 … Jan 2027); all sums `bigint`. Same file as T007, so run after T007.
-- [X] T017 [P] [US3] Add `formatCompactAmount` cases to `tests/unit/lib/money.test.ts`: `750` → `750`; `3,200` → `3.2k`; `14,000` → `14k` (trailing `.0` dropped); half-up rounding at one decimal (e.g. `3,250` → `3.3k`, `3,249` → `3.2k`); `999,900` → `999.9k`; `1,500,000` → `1.5M`; `0` → `0`; Latin digits and identical `k`/`M` output for `'ar'` and `'en'`. Values above are EGP; pass them as minor units (×100, e.g. 3,200 EGP = `320000n`), the same `amountMinor` convention as `formatAmount` (`MINOR_PER_MAJOR = 100n`).
-- [X] T018 [P] [US3] Add `formatMonthName` cases to `tests/unit/lib/dates.test.ts`: `(2026, 1, 'ar')` → `يناير`, `(2026, 12, 'ar')` → `ديسمبر`, `(2026, 1, 'en')` → `January`, `(2026, 9, 'en')` → `September`; the same output regardless of device time zone (UTC formatter).
+- [x] T016 [P] [US3] Add `monthlyTotals` cases to `tests/unit/home/cashFlow.test.ts`: today `2026-12-15` → Sep, Oct, Nov, Dec of 2026, oldest first; per-month received and paid sums by `date` year-month; a month with no transactions → `0n` / `0n`; dates before the window and after the current month are not counted; year boundary (today `2027-01-10` → Oct 2026 … Jan 2027); all sums `bigint`. Same file as T007, so run after T007.
+- [x] T017 [P] [US3] Add `formatCompactAmount` cases to `tests/unit/lib/money.test.ts`: `750` → `750`; `3,200` → `3.2k`; `14,000` → `14k` (trailing `.0` dropped); half-up rounding at one decimal (e.g. `3,250` → `3.3k`, `3,249` → `3.2k`); `999,900` → `999.9k`; `1,500,000` → `1.5M`; `0` → `0`; Latin digits and identical `k`/`M` output for `'ar'` and `'en'`. Values above are EGP; pass them as minor units (×100, e.g. 3,200 EGP = `320000n`), the same `amountMinor` convention as `formatAmount` (`MINOR_PER_MAJOR = 100n`).
+- [x] T018 [P] [US3] Add `formatMonthName` cases to `tests/unit/lib/dates.test.ts`: `(2026, 1, 'ar')` → `يناير`, `(2026, 12, 'ar')` → `ديسمبر`, `(2026, 1, 'en')` → `January`, `(2026, 9, 'en')` → `September`; the same output regardless of device time zone (UTC formatter).
 
 ### Implementation for User Story 3
 
-- [X] T019 [US3] Add pure `monthlyTotals(items: Iterable<{ direction; amountMinor; date }>, today: string, months = 4)` to `src/features/home/cashFlow.ts`: returns `{ year, month, receivedMinor, paidMinor }[]` oldest first, ending with `today`'s month; buckets by the `YYYY-MM` prefix of `date` as text (no `Date` conversion); empty months are zeros; dates outside the window, including future months, are ignored. Makes T016 pass.
-- [X] T020 [P] [US3] Add `formatCompactAmount(amountMinor: bigint, language: 'ar' | 'en'): string` to `src/lib/money.ts` with integer `bigint` math (no float, no `Intl` compact notation): below 1,000 EGP → `formatAmount`; 1,000 to below 1,000,000 → thousands, one decimal half-up, trailing `.0` dropped, suffix `k`; 1,000,000 and above → millions, same rounding, suffix `M`. Latin digits and the locale's decimal separator as `formatAmount`; same suffixes in both languages (plan Decision 2). Makes T017 pass.
-- [X] T021 [P] [US3] Add `formatMonthName(year: number, month: number, language: string): string` to `src/lib/dates.ts`: one cached `Intl.DateTimeFormat` per language, `{ month: 'long', timeZone: 'UTC' }`, `en-GB` for English as `formatCalendarDate` does. Makes T018 pass.
-- [X] T022 [P] [US3] Create `src/design-system/MonthlyBars.tsx` with props `{ title, subtitle, receivedLabel, paidLabel, months: { label, valueLabel, accessibilityLabel, receivedMinor, paidMinor }[] }` (contracts §4): card with title/subtitle; legend dots in `received` and `paid` colors with text labels; one `flexDirection: 'row'` of month columns (RTL mirrors by itself), each a pair of plain `View` bars scaled to the largest of all values, zero → no bar; `valueLabel` above, `label` below, `accessibilityLabel` per column. No SVG, no i18n or money logic inside.
-- [X] T023 [US3] Extend `src/features/home/useDashboard.ts`: add `months` = `useMemo(() => monthlyTotals(transactions, todayIso()), [transactions])`. Depends on T019.
-- [X] T024 [US3] In `src/app/(app)/(tabs)/index.tsx`, render `MonthlyBars` between the buttons and the recent section (export order) with `title` `home:chart.title`, `subtitle` `home:chart.subtitle`, legend labels `transactions:direction.received` / `.paid`, and per month: `label` = `formatMonthName(year, month, language)`, `valueLabel` = `home:chart.pair` with `formatCompactAmount` of received and paid, `accessibilityLabel` with the month name and the exact `formatAmount` values. Depends on T020, T021, T022, T023.
+- [x] T019 [US3] Add pure `monthlyTotals(items: Iterable<{ direction; amountMinor; date }>, today: string, months = 4)` to `src/features/home/cashFlow.ts`: returns `{ year, month, receivedMinor, paidMinor }[]` oldest first, ending with `today`'s month; buckets by the `YYYY-MM` prefix of `date` as text (no `Date` conversion); empty months are zeros; dates outside the window, including future months, are ignored. Makes T016 pass.
+- [x] T020 [P] [US3] Add `formatCompactAmount(amountMinor: bigint, language: 'ar' | 'en'): string` to `src/lib/money.ts` with integer `bigint` math (no float, no `Intl` compact notation): below 1,000 EGP → `formatAmount`; 1,000 to below 1,000,000 → thousands, one decimal half-up, trailing `.0` dropped, suffix `k`; 1,000,000 and above → millions, same rounding, suffix `M`. Latin digits and the locale's decimal separator as `formatAmount`; same suffixes in both languages (plan Decision 2). Makes T017 pass.
+- [x] T021 [P] [US3] Add `formatMonthName(year: number, month: number, language: string): string` to `src/lib/dates.ts`: one cached `Intl.DateTimeFormat` per language, `{ month: 'long', timeZone: 'UTC' }`, `en-GB` for English as `formatCalendarDate` does. Makes T018 pass.
+- [x] T022 [P] [US3] Create `src/design-system/MonthlyBars.tsx` with props `{ title, receivedLabel, paidLabel, months: { label, valueLabel, accessibilityLabel, receivedMinor, paidMinor }[] }` (contracts §4): card with a title (no subtitle) and legend dots in the received and paid colors with text labels, centred against the title; one `flexDirection: 'row'` of month columns (RTL mirrors by itself), each one stacked plain `View` column, received at the bottom and paid on top with no gap, height = received + paid scaled to the tallest month's total, a zero series takes no space, zero month → no column; the `valueLabel`s in one aligned row at the top of the plot, each centred over its column; a 1dp baseline directly under the columns, `label` below it; `accessibilityLabel` per column. No SVG, no i18n or money logic inside.
+- [x] T023 [US3] Extend `src/features/home/useDashboard.ts`: add `months` = `useMemo(() => monthlyTotals(transactions, todayIso()), [transactions])`. Depends on T019.
+- [x] T024 [US3] In `src/app/(app)/(tabs)/index.tsx`, render `MonthlyBars` between the buttons and the recent section (export order) with `title` `home:chart.title` (no subtitle), legend labels `transactions:direction.received` / `.paid`, and per month: `label` = `formatMonthName(year, month, language)`, `valueLabel` = `home:chart.pair` with `formatCompactAmount` of received and paid, `accessibilityLabel` with the month name and the exact `formatAmount` values. Depends on T020, T021, T022, T023.
 
 **Checkpoint**: all three stories work independently.
 
@@ -117,9 +116,9 @@ No test tasks: `slice(0, 3)` over an already-sorted list has no domain rule to t
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [X] T025 Run `npm test -- tests/unit/home tests/unit/lib/money.test.ts tests/unit/lib/dates.test.ts`, `npx tsc --noEmit` and `npx eslint .`; all green. Run `prettier --check` on the changed files only (cerebrum: not repo-wide).
-- [X] T026 Review the changed files against the scope fence above: no new dependency, no file outside the list, no change to the repository, query keys, store, sync or `(tabs)/_layout.tsx`; no hardcoded user-facing text; no `common:balance.*` key, `BalanceSummary`, `Badge` or `deriveBalance` import on Home (FR-004, SC-007).
-- [ ] T027 Run the manual scenarios 1–13 of `specs/008-home-dashboard/quickstart.md` on the phone (release build): Arabic RTL and English LTR, light and dark, offline, outbox unchanged after using Home (SC-004), large account within 1 s (SC-002).
+- [x] T025 Run `npm test -- tests/unit/home tests/unit/lib/money.test.ts tests/unit/lib/dates.test.ts`, `npx tsc --noEmit` and `npx eslint .`; all green. Run `prettier --check` on the changed files only (cerebrum: not repo-wide).
+- [x] T026 Review the changed files against the scope fence above: no new dependency, no file outside the list, no change to the repository, query keys, store, sync or `(tabs)/_layout.tsx`; no hardcoded user-facing text; no `common:balance.*` key, `BalanceSummary`, `Badge` or `deriveBalance` import on Home (FR-004, SC-007).
+- [ ] T027 Run the manual scenarios 1–13 of `specs/008-home-dashboard/quickstart.md` on the phone (dev build): Arabic RTL and English LTR, light and dark, offline, outbox unchanged after using Home (SC-004), large account within 1 s (SC-002). English LTR half of scenario 13 deferred to the Settings feature, which brings the language switcher (app language is fixed to Arabic until then); scenario 13 accepted as Arabic-only for now.
 
 ---
 
@@ -198,9 +197,9 @@ Task: "T022 MonthlyBars in src/design-system/MonthlyBars.tsx"
 ### Incremental Delivery
 
 1. Setup + Foundational → shell with header, account action, states.
-2. + US1 → summary card and buttons (MVP).
-3. + US2 → recent transactions.
-4. + US3 → 4-month chart.
+2. - US1 → summary card and buttons (MVP).
+3. - US2 → recent transactions.
+4. - US3 → 4-month chart.
 5. Polish → automated checks, scope review, quickstart on the phone.
 
 ---

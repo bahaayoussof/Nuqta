@@ -46,8 +46,8 @@ Layout per export: net headline (amount in `received`/`paid` color + currency + 
 
 ### `MonthlyBars` (new — chart)
 
-Props: `{ title: string; subtitle: string; receivedLabel: string; paidLabel: string; months: { label: string; valueLabel: string; accessibilityLabel: string; receivedMinor: bigint; paidMinor: bigint }[] }`.
-Card with title/subtitle, legend dots (`received`, `paid`; text labels so color is never the only signal), 4 columns of paired `View` bars scaled to the largest of the 8 values, `valueLabel` above, month `label` below. Row direction follows the layout (RTL mirrors). Labels are passed in already formatted; the component has no i18n or money logic.
+Props: `{ title: string; receivedLabel: string; paidLabel: string; months: { label: string; valueLabel: string; accessibilityLabel: string; receivedMinor: bigint; paidMinor: bigint }[] }`.
+Card with a title (no subtitle) and, on the same line and vertically centred against it, legend dots (`received`, `paid`; text labels so color is never the only signal). One stacked `View` column per month: received at the bottom, paid on top, no gap, one rounded top; the column height is received + paid, scaled to the tallest month's total, and a month with one series at zero shows a single color. The `valueLabel`s sit in one aligned row at the top of the plot, each centred over its column, independent of the column heights. A 1dp baseline (the `divider` token, inset like the plot) runs directly under the columns, which stand on it, with the month `label`s below it. Row direction follows the layout (RTL mirrors). Labels are passed in already formatted; the component has no i18n or money logic.
 
 ### Reused unchanged
 
@@ -59,39 +59,39 @@ Order (export): header → sync indicator → greeting → `CashFlowSummary` →
 
 Navigation only:
 
-| Action | Route |
-|---|---|
-| header account icon | `/(app)/account` |
-| `سجّل معاملة` | `/transaction/new` |
-| `أضف شخص` | `/person/new` |
-| "see all" | Transactions tab (`/transactions`) |
-| recent row | `/transaction/${id}` |
+| Action              | Route                              |
+| ------------------- | ---------------------------------- |
+| header account icon | `/(app)/account`                   |
+| `سجّل معاملة`       | `/transaction/new`                 |
+| `ضيف شخص`           | `/person/new`                      |
+| "see all"           | Transactions tab (`/transactions`) |
+| recent row          | `/transaction/${id}`               |
 
 States: `loading` → spinner in place of the card/chart/recent block; `error` → `transactions:loadFailed`-style message + retry (shared pattern); no transactions → card shows settled, chart zeros, recent section shows `EmptyState` (title + body, no action — the record button is already on screen).
 
 ## 6. i18n (new namespace `home`, registered in `src/i18n/index.ts`)
 
-| Key | ar | en (draft, **owner confirms**) |
-|---|---|---|
-| `header.title` | دفتر النقوط | Nuqta Ledger |
-| `header.subtitle` | الرئيسية | Home |
-| `header.account` | الحساب | Account |
-| `greeting.named` | أهلاً بيك، {{name}} | Welcome, {{name}} |
-| `greeting.plain` | أهلاً بيك | Welcome |
-| `tagline` | دفتر حي لمتابعة نقطة ومعاملات المناسبات | A live ledger for your occasion gifts |
-| `card.title` | صافي الحساب | Net in occasions |
-| `card.owedToUser` | ليك في المناسبات | You're owed in occasions |
-| `card.userOwes` | عليك في المناسبات | You owe in occasions |
-| `card.settled` | ملكش فلوس في المناسبات | Nothing owed in occasions |
-| `actions.record` | سجّل معاملة | Record transaction |
-| `actions.addPerson` | أضف شخص | Add person |
-| `chart.title` | معاملات آخر 4 شهور | Last 4 months |
-| `chart.subtitle` | مقارنة شهرية بين الاستلام والدفع | Monthly received vs. paid |
-| `chart.pair` | {{received}} / {{paid}} | {{received}} / {{paid}} |
-| `recent.title` | آخر المعاملات | Recent transactions |
-| `recent.seeAll` | شوف الكل | See all |
-| `recent.empty` | لسه مفيش معاملات | No transactions yet |
-| `loadFailed` / `retry` | (reuse wording of `transactions:loadFailed` / `retry`) | — |
+| Key                    | ar                                                     | en (draft, **owner confirms**)        |
+| ---------------------- | ------------------------------------------------------ | ------------------------------------- |
+| `header.title`         | دفتر النقوط                                            | Nuqta Ledger                          |
+| `header.subtitle`      | الرئيسية                                               | Home                                  |
+| `header.account`       | الحساب                                                 | Account                               |
+| `greeting.named`       | أهلاً بيك، {{name}}                                    | Welcome, {{name}}                     |
+| `greeting.plain`       | أهلاً بيك                                              | Welcome                               |
+| `tagline`              | دفتر حي لمتابعة نقطة ومعاملات المناسبات                | A live ledger for your occasion gifts |
+| `card.title`           | صافي الحساب                                            | Net in occasions                      |
+| `card.owedToUser`      | ليك في المناسبات                                       | You're owed in occasions              |
+| `card.userOwes`        | عليك في المناسبات                                      | You owe in occasions                  |
+| `card.settled`         | ملكش فلوس في المناسبات                                 | Nothing owed in occasions             |
+| `actions.record`       | سجّل معاملة                                            | Record transaction                    |
+| `actions.addPerson`    | ضيف شخص                                                | Add person                            |
+| `chart.title`          | معاملات آخر 4 شهور                                     | Last 4 months                         |
+| `chart.subtitle`       | مقارنة شهرية بين الاستلام والدفع                       | Monthly received vs. paid             |
+| `chart.pair`           | {{received}} / {{paid}}                                | {{received}} / {{paid}}               |
+| `recent.title`         | آخر المعاملات                                          | Recent transactions                   |
+| `recent.seeAll`        | شوف الكل                                               | See all                               |
+| `recent.empty`         | لسه مفيش معاملات                                       | No transactions yet                   |
+| `loadFailed` / `retry` | (reuse wording of `transactions:loadFailed` / `retry`) | —                                     |
 
 Received / paid labels reuse `transactions:direction.received` / `direction.paid`; currency reuses the existing currency label key. Never the `common:balance.*` keys. No `count` interpolation variable (cerebrum).
 
