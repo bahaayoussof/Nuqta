@@ -797,7 +797,7 @@ Rules:
 
 Approved Home direction:
 
-- app header with title `دفتر النقوط`
+- app header with title `نُقْطَة`
 - greeting such as `أهلاً بيك، أحمد`
 - summary card
 - received / paid / current difference
@@ -879,7 +879,7 @@ Structure (top to bottom):
   - title: person name (screen title); caption subtitle below: `relationship • phone` with whichever are saved (phone always LTR digits), omitted when neither
   - end: circular icon actions `edit` (Lucide `Pencil`) → Edit Person, then `call` (Lucide `Phone`) only when a phone is saved → opens the device dialer with the number (localized error Toast if no dialer can open)
 - canonical balance summary (§17)
-- CTA to record transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — built in 005 (active persons only), opens Record with the person pre-selected
+- CTA to Add transaction: full-width primary `Button` with leading `Plus`, label `سجّل معاملة مع {first name}` — built in 005 (active persons only), opens Record with the person pre-selected
 - transaction history:
   - section header row: start `سجل المعاملات المشتركة` (caption bold, `textPrimary`) followed by an informational badge with the count (`3 معاملات`); end `مرتبة حسب الأحدث` (caption, muted) — order is newest first
   - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
@@ -1108,7 +1108,7 @@ Recommended sections:
 
 ### عن التطبيق
 
-- عن دفتر النقوط
+- عن نُقْطَة
 - الإصدار
 - الدعم
 

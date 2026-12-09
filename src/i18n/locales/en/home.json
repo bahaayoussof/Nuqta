@@ -1,6 +1,6 @@
 {
   "header": {
-    "title": "Nuqta Ledger",
+    "title": "Nuqta",
     "subtitle": "Home",
     "account": "Account"
   },
@@ -16,7 +16,7 @@
     "settled": "Nothing owed in occasions"
   },
   "actions": {
-    "record": "Record transaction",
+    "record": "Add transaction",
     "addPerson": "Add person"
   },
   "chart": {

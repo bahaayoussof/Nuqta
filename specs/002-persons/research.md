@@ -22,6 +22,7 @@ invalid rows out even if a client bypasses the app (Constitution IV).
 ## R2 — Ownership and RLS
 
 **Decision**:
+
 - `user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade`.
 - RLS enabled. Policies, all scoped to `user_id = (select auth.uid())`:
   - **select own** — active and archived rows (archived names must still resolve, FR-021).
@@ -65,6 +66,7 @@ wrap on Person Details (spec edge case).
 ## R5 — Phone rules (Q2)
 
 **Decision**:
+
 - Optional. Empty after trim → stored as `null`.
 - Normalization before validation: Arabic-Indic (`٠–٩`) and Extended Arabic-Indic (`۰–۹`) digits
   → ASCII; spaces, `-`, `(`, `)` removed.
@@ -102,6 +104,7 @@ which a prop covers; a second component would duplicate the family (Principle V)
 ## R7 — Derived balance before Transactions exists (Q1)
 
 **Decision**:
+
 - One pure function, `deriveBalance(transactions)`, in `src/lib/balance.ts`:
   `balanceMinor = Σ RECEIVED amountMinor − Σ PAID amountMinor` over integer minor units, plus a
   status `positive | negative | settled`.
@@ -141,6 +144,7 @@ feature. The empty-history layout is not in the export.
 ## R9 — Money display
 
 **Decision**: `src/lib/money.ts` `formatAmount(amountMinor, language)`:
+
 - Absolute value (sign is carried by the badge label + color, DESIGN.md §16–17: "do not repeat the
   amount inside the badge").
 - `Intl.NumberFormat` with the active language, grouping on, 0–2 fraction digits
@@ -172,6 +176,7 @@ reachable. Not a Persons blocker.
 ## R11 — Search and ordering
 
 **Decision**: client-side over the already-loaded active list.
+
 - Normalize both query and name: trim, lowercase, strip Arabic diacritics (tashkeel, tatweel),
   unify `أ إ آ → ا`, `ة → ه`, `ى → ي`, Arabic-Indic digits → ASCII. Match = normalized name
   contains normalized query — or, since 2026-10-21, normalized relationship contains it (export
@@ -192,6 +197,7 @@ without extra extensions.
 ## R12 — Navigation shell
 
 **Decision**:
+
 - New `src/app/(app)/(tabs)/` group — the location `001-authentication/plan.md` already reserved
   for root tabs. Its layout renders the shared `BottomNavigation` as the tab bar.
 - Tabs registered by this feature: Home (the existing signed-in placeholder, moved unchanged from
@@ -207,13 +213,14 @@ without extra extensions.
   so the bottom bar is hidden on them (DESIGN.md §19).
 
 **Rationale**: spec assumption leaves unbuilt-tab behavior to planning; hiding unbuilt tabs avoids
-tabs that lead nowhere (same rule as the deferred "record transaction" CTA). Moving the placeholder
+tabs that lead nowhere (same rule as the deferred "Add transaction" CTA). Moving the placeholder
 is the hand-off its own comment anticipates ("Replaced once a real signed-in home/tabs group is
 built"); its content and Auth behavior do not change.
 
 ## R13 — Feedback, loading, errors
 
 **Decision**:
+
 - Success: existing `Toast` (`تم حفظ الشخص` after save; a delete-success message after archive).
 - Loading: inline activity indicator in the list area (DESIGN.md §43 "inline activity"); no
   skeleton component is introduced.
@@ -236,6 +243,7 @@ needed (search text is local component state).
 ## R15 — Testing approach
 
 **Decision** (ADR-020, `specs/testing-strategy.md`):
+
 - **Unit** (`npm test`): name/phone Zod schema, phone normalization, `deriveBalance`,
   `formatAmount`, search normalization + ordering, repository error mapping.
 - **Mocked integration** (`npm test`): create / list / update / archive through query/mutation
@@ -250,6 +258,7 @@ needed (search text is local component state).
 ## R16 — Aligning with the Stitch exports (2026-10-20)
 
 **Decision**:
+
 - `persons_list_canonical`, `person_details_canonical`, `add_edit_person` are the primary visual
   reference for these screens; DESIGN.md §10/§16/§17/§19/§20/§27/§28/§32 now record their layout
   (`contracts/ui-screens.md` has the screen-by-screen contract and an export → token table).
@@ -281,6 +290,7 @@ token source order. Build Persons-specific header/form components — duplicates
 **Decision**: two nullable `text` columns on `persons`, added by a new additive migration
 `0005_persons_relationship_notes.sql` (`alter table … add column if not exists`, named check
 constraints). `0003`/`0004` are already applied to DEV and are not edited.
+
 - `relationship`: free text (user choice over a fixed list), trimmed, 1–50 chars, `null` = none.
 - `notes`: free text, trimmed, 1–500 chars, inner line breaks kept, `null` = none.
 - DB checks mirror the Zod rules (`= btrim(...)`, `char_length` range), same pattern as `name`.
@@ -299,6 +309,7 @@ forbidden (already applied).
 ## R18 — Filter chips, SegmentedControl and BottomSheet (2026-10-21)
 
 **Decision**:
+
 - New shared components, all from DESIGN.md's canonical list: `FilterChips` (§20), `SegmentedControl`
   (§13), `BottomSheet` (§22). `SearchInput` gains an optional filter action
   (`onFilterPress` + label), default unchanged.

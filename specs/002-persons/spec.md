@@ -64,7 +64,7 @@ reference for Persons. DA1–DA6 of 2026-10-20 are superseded as follows; DA7 st
   (Transactions, Occasions, Settings) are shown dimmed (`textDisabled`), announced as disabled
   with a "coming soon" hint, never navigate, and on tap show a short Toast `هذه الميزة قريباً`.
   No placeholder screens.
-- Kept: "record transaction" CTA stays out until the Transactions feature (not part of DA1–DA6;
+- Kept: "Add transaction" CTA stays out until the Transactions feature (not part of DA1–DA6;
   it would lead nowhere).
 - Planning details (set in planning, not product decisions): chip counts are over all active
   persons (not narrowed by search); search and balance filter combine; the no-results action
@@ -504,7 +504,7 @@ List and the app state shows it was archived, not removed.
   title, close, `SegmentedControl` section, Apply + Clear buttons).
 - The export's decorative blurred blob in the balance card is not adopted (decoration only; needs a
   blur dependency; status by color alone).
-- The "record transaction" CTA on Person Details (DESIGN.md §28) opens the Add Transaction screen,
+- The "Add transaction" CTA on Person Details (DESIGN.md §28) opens the Add Transaction screen,
   which belongs to the Transactions feature. This feature does not show a CTA that leads nowhere;
   the Transactions feature adds it to Person Details.
 - Out of scope: duplicate detection/merge (ADR-017), importing from phone contacts, avatars/photos,

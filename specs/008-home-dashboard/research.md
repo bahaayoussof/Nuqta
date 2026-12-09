@@ -47,12 +47,12 @@ All Technical Context unknowns resolved. Every item is Decision / Rationale / Al
 
 The Arabic copy is fixed (design + owner, 2026-12-08). English must not say "balance" (the person-balance title is "Net balance").
 
-| Key | Arabic (fixed) | English (draft) |
-|---|---|---|
-| card title | `صافي الحساب` | **"Occasions overall"** |
-| people owe the user | `ليك في المناسبات` | "You're owed in occasions" |
-| the user owes | `عليك في المناسبات` | "You owe in occasions" |
-| settled | `ملكش فلوس في المناسبات` | "Nothing owed in occasions" |
+| Key                 | Arabic (fixed)           | English (draft)             |
+| ------------------- | ------------------------ | --------------------------- |
+| card title          | `صافي الحساب`            | **"Occasions overall"**     |
+| people owe the user | `ليك في المناسبات`       | "You're owed in occasions"  |
+| the user owes       | `عليك في المناسبات`      | "You owe in occasions"      |
+| settled             | `ملكش فلوس في المناسبات` | "Nothing owed in occasions" |
 
 Other copy (greeting, tagline, chart title/subtitle, "see all", account action label, load error, empty) comes from the export's Arabic; the English is drafted in `contracts/home-ui.md` §i18n, for the owner to review with the rest.
 
@@ -60,7 +60,7 @@ Other copy (greeting, tagline, chart title/subtitle, "see all", account action l
 
 ## R8. Header
 
-- **Decision**: `AppHeader variant="root"`, title `دفتر النقوط`, subtitle `الرئيسية`, `leadingIcon` Lucide `BookOpen` (closest Lucide match to the export's `book_2`), `trailing` = one `HeaderIconAction` with Lucide `UserRound`, accessible label `الحساب` / "Account", opening `/(app)/account` (FR-014). No search, no bell (FR-017).
+- **Decision**: `AppHeader variant="root"`, title `نُقْطَة`, subtitle `الرئيسية`, `leadingIcon` Lucide `BookOpen` (closest Lucide match to the export's `book_2`), `trailing` = one `HeaderIconAction` with Lucide `UserRound`, accessible label `الحساب` / "Account", opening `/(app)/account` (FR-014). No search, no bell (FR-017).
 - **Rationale**: reuses the existing header and its existing icon action; the route is the one the placeholder already uses.
 - **Alternatives**: `CircleUserRound` / `Settings` icon (rejected: Settings is the coming-soon tab; it would read as that tab).
 

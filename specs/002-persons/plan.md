@@ -4,7 +4,7 @@
 **Date**: 2026-10-20 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/002-persons/spec.md` (approved 2026-10-20, Q1–Q3
-clarified; "record transaction" CTA confirmed deferred to the Transactions feature).
+clarified; "Add transaction" CTA confirmed deferred to the Transactions feature).
 
 ## Summary
 
@@ -62,22 +62,23 @@ No `NEEDS CLARIFICATION` remains; all planning unknowns are resolved in [researc
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-| Principle | Status | Evidence |
-|---|---|---|
-| I Spec-Driven | ✅ | Spec approved + clarified; plan only; no code before tasks approval |
-| II Simplicity/YAGNI | ✅ | No new deps; no `TransactionRow`/transactions table ahead of their feature (R7, R8); no phone library (R5); no separate `PhoneInput` (R6); client-side search (R11); one-way archive via an RLS predicate, not a trigger (R2) |
-| III Domain Correctness | ✅ | Balance only from `deriveBalance` over integer minor units; nothing stored; unit-tested (R7, R15) |
-| IV Security by Default | ✅ | RLS on `persons`, owner via `auth.uid()` default + checks, no delete policy, archived rows immutable, DB check constraints; service role untouched (contracts/rls-policies.md) |
-| V Shared Design System | ✅ | Reuses Dialog/Toast; extends shared AppHeader/Button/TextInput with optional props instead of Persons-only variants; new components are the DESIGN.md canonical ones (BottomNavigation, SearchInput, EmptyState, Badge, PersonRow, BalanceSummary) plus FormGroup (§10 grouped form surface, shared with Occasions); export values mapped to tokens (R16) |
-| VI Arabic/RTL | ✅ | `ar` + `en` resources, `i18n.dir()` layout, mirrored chevrons, LTR phone, locale-aware amount formatting (R9) |
-| VII Test Critical Behavior | ✅ | Balance, validation, search, error mapping, mutations, live RLS (R15) |
-| VIII Responsibility Boundaries | ✅ | Screens → `features/persons` hooks → `services/persons` repository → Supabase; TanStack Query owns data; no Zustand needed |
-| IX Scope Discipline | ✅ | Only spec items; no restore, no extra contact fields, no record-transaction CTA |
-| X Agent Safety | ✅ | No Git writes; Authentication spec/tasks (incl. deferred T040/T041/T042/T079) untouched |
+| Principle                      | Status | Evidence                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I Spec-Driven                  | ✅     | Spec approved + clarified; plan only; no code before tasks approval                                                                                                                                                                                                                                                                                       |
+| II Simplicity/YAGNI            | ✅     | No new deps; no `TransactionRow`/transactions table ahead of their feature (R7, R8); no phone library (R5); no separate `PhoneInput` (R6); client-side search (R11); one-way archive via an RLS predicate, not a trigger (R2)                                                                                                                             |
+| III Domain Correctness         | ✅     | Balance only from `deriveBalance` over integer minor units; nothing stored; unit-tested (R7, R15)                                                                                                                                                                                                                                                         |
+| IV Security by Default         | ✅     | RLS on `persons`, owner via `auth.uid()` default + checks, no delete policy, archived rows immutable, DB check constraints; service role untouched (contracts/rls-policies.md)                                                                                                                                                                            |
+| V Shared Design System         | ✅     | Reuses Dialog/Toast; extends shared AppHeader/Button/TextInput with optional props instead of Persons-only variants; new components are the DESIGN.md canonical ones (BottomNavigation, SearchInput, EmptyState, Badge, PersonRow, BalanceSummary) plus FormGroup (§10 grouped form surface, shared with Occasions); export values mapped to tokens (R16) |
+| VI Arabic/RTL                  | ✅     | `ar` + `en` resources, `i18n.dir()` layout, mirrored chevrons, LTR phone, locale-aware amount formatting (R9)                                                                                                                                                                                                                                             |
+| VII Test Critical Behavior     | ✅     | Balance, validation, search, error mapping, mutations, live RLS (R15)                                                                                                                                                                                                                                                                                     |
+| VIII Responsibility Boundaries | ✅     | Screens → `features/persons` hooks → `services/persons` repository → Supabase; TanStack Query owns data; no Zustand needed                                                                                                                                                                                                                                |
+| IX Scope Discipline            | ✅     | Only spec items; no restore, no extra contact fields, no record-transaction CTA                                                                                                                                                                                                                                                                           |
+| X Agent Safety                 | ✅     | No Git writes; Authentication spec/tasks (incl. deferred T040/T041/T042/T079) untouched                                                                                                                                                                                                                                                                   |
 
 **Touches to Authentication-owned code** (behavior unchanged, flagged for review):
+
 1. `src/app/(app)/index.tsx` moves to `src/app/(app)/(tabs)/index.tsx` with the same content —
    the hand-off its own comment and `001-authentication/plan.md` (`(tabs)/` reserved) anticipate.
 2. `jest.integration.config.js` `testMatch` gains the persons RLS suite.
@@ -202,7 +203,7 @@ Persons; resolve the wording below **before the Transactions feature** (roadmap 
 
 - **D1 (formerly O1) — Positive/negative balance wording.** DESIGN.md pairs `عنده` (PersonRow) and `ليك فلوس`
   (summary) with the positive/green family and `عليك` / `عليك فلوس` with negative/red. Under the
-  authoritative formula, *positive* means the user **received more** from the person than they
+  authoritative formula, _positive_ means the user **received more** from the person than they
   paid. `specs/domain-model.md` already warns this wording can read the opposite way. Persons can
   only show the zero state (`خالص`), so nothing visible depends on it now; the plan implements
   DESIGN.md's pairing as written. It must be confirmed (or the copy corrected) before the

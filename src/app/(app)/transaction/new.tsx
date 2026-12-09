@@ -12,7 +12,7 @@ import { recordScreenState, TransactionForm } from '@/features/transactions/Tran
 import { useSaveTransaction } from '@/features/transactions/useTransactions';
 
 /**
- * Record Transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). With no active person
+ * Add transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). With no active person
  * the form is replaced by the "add the person first" state. Saved locally (synced by the engine), then
  * back to the caller, which shows `toast.saved`. No BottomNavigation.
  */

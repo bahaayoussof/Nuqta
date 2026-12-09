@@ -73,7 +73,7 @@ States: `loading` → spinner in place of the card/chart/recent block; `error` �
 
 | Key                    | ar                                                     | en (draft, **owner confirms**)        |
 | ---------------------- | ------------------------------------------------------ | ------------------------------------- |
-| `header.title`         | دفتر النقوط                                            | Nuqta Ledger                          |
+| `header.title`         | نُقْطَة                                                | Nuqta                                 |
 | `header.subtitle`      | الرئيسية                                               | Home                                  |
 | `header.account`       | الحساب                                                 | Account                               |
 | `greeting.named`       | أهلاً بيك، {{name}}                                    | Welcome, {{name}}                     |
@@ -83,7 +83,7 @@ States: `loading` → spinner in place of the card/chart/recent block; `error` �
 | `card.owedToUser`      | ليك في المناسبات                                       | You're owed in occasions              |
 | `card.userOwes`        | عليك في المناسبات                                      | You owe in occasions                  |
 | `card.settled`         | ملكش فلوس في المناسبات                                 | Nothing owed in occasions             |
-| `actions.record`       | سجّل معاملة                                            | Record transaction                    |
+| `actions.record`       | سجّل معاملة                                            | Add transaction                       |
 | `actions.addPerson`    | ضيف شخص                                                | Add person                            |
 | `chart.title`          | معاملات آخر 4 شهور                                     | Last 4 months                         |
 | `chart.subtitle`       | مقارنة شهرية بين الاستلام والدفع                       | Monthly received vs. paid             |

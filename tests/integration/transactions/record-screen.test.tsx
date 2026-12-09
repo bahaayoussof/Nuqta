@@ -1,4 +1,4 @@
-// 005 T041 (US1): Record Transaction — the form's real React Hook Form pipeline, the save mutation
+// 005 T041 (US1): Add transaction — the form's real React Hook Form pipeline, the save mutation
 // behind the screen and the screen's view-model helpers (repo precedent: no rendered screens).
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { createFormControl, type FieldErrors } from 'react-hook-form';
