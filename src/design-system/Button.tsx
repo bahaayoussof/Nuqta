@@ -31,7 +31,7 @@ import {
 export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'destructive-outline';
 
 /**
- * `compact` is the small header action of DESIGN.md §27 (`أضف شخص`); its hit area stays ≥ 44px
+ * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
  * via `hitSlop`. `default` is every existing button, unchanged.
  */
 export type ButtonSize = 'default' | 'compact';
@@ -137,7 +137,14 @@ export function Button({
         </View>
       ) : (
         // No icon: the original single-Text rendering every existing button uses.
-        <Text style={[styles.label, fullWidth && styles.fill, compact && styles.compactLabel, { color: textColor }]}>
+        <Text
+          style={[
+            styles.label,
+            fullWidth && styles.fill,
+            compact && styles.compactLabel,
+            { color: textColor },
+          ]}
+        >
           {label}
         </Text>
       )}

@@ -10,14 +10,14 @@ build the exported elements; DA7 unchanged.
 
 ## Routes (Expo Router)
 
-| Route file | Screen | BottomNavigation |
-|---|---|---|
-| `src/app/(app)/(tabs)/_layout.tsx` | Tabs layout; tab bar = shared `BottomNavigation` | — |
-| `src/app/(app)/(tabs)/index.tsx` | Existing signed-in placeholder (moved from `(app)/index.tsx`, content unchanged) as Home tab | yes |
-| `src/app/(app)/(tabs)/persons.tsx` | Persons List (§27) | yes |
-| `src/app/(app)/person/new.tsx` | Add Person (§32) | no |
-| `src/app/(app)/person/[id]/index.tsx` | Person Details (§28) | no |
-| `src/app/(app)/person/[id]/edit.tsx` | Edit Person (§32) | no |
+| Route file                            | Screen                                                                                       | BottomNavigation |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------- |
+| `src/app/(app)/(tabs)/_layout.tsx`    | Tabs layout; tab bar = shared `BottomNavigation`                                             | —                |
+| `src/app/(app)/(tabs)/index.tsx`      | Existing signed-in placeholder (moved from `(app)/index.tsx`, content unchanged) as Home tab | yes              |
+| `src/app/(app)/(tabs)/persons.tsx`    | Persons List (§27)                                                                           | yes              |
+| `src/app/(app)/person/new.tsx`        | Add Person (§32)                                                                             | no               |
+| `src/app/(app)/person/[id]/index.tsx` | Person Details (§28)                                                                         | no               |
+| `src/app/(app)/person/[id]/edit.tsx`  | Edit Person (§32)                                                                            | no               |
 
 Add and Edit render the same `PersonForm` (`src/features/persons/PersonForm.tsx`).
 Tabs shown: all five (DA6 revised). Routes exist for Home + Persons only; Transactions, Occasions,
@@ -33,7 +33,7 @@ Top to bottom, gutter `space4`, block gap `space4`:
 
 1. `AppHeader` root variant — start: circular `primary` icon badge (`Users`) + title `الأشخاص`
    (title) + caption subtitle `سجل الحسابات والعلاقات المالية`; end: compact primary `Button`
-   with `UserPlus` icon, `أضف شخص` → `/person/new`.
+   with `UserPlus` icon, `ضيف شخص` → `/person/new`.
 2. `SearchInput` — name or relationship search, placeholder `ابحث بالاسم أو الصلة...`; filter
    action (`SlidersHorizontal`, label `persons:filter.open`) at the end → Persons filter sheet.
 3. `FilterChips` — `الكل (n)` / `عنده (n)` / `عليك (n)` / `خالص (n)` (`persons:filter.all` +
@@ -72,7 +72,7 @@ content + one action `persons:noResults.action` that clears search and filter.
    action (`persons:details.call`) only when a phone is saved → `callPerson`; failure → error
    `Toast` `persons:details.callFailed` for 3 s.
 2. `BalanceSummary` (§17).
-3. *(Record-transaction CTA — added by the Transactions feature; not rendered.)*
+3. _(Record-transaction CTA — added by the Transactions feature; not rendered.)_
 4. History section: header row start `سجل المعاملات المشتركة` (caption bold, `textPrimary`).
    With no transactions (always, in this feature): shared `EmptyState` ("no transactions yet")
    below the header. The count badge (`3 معاملات`), the `مرتبة حسب الأحدث` caption and the
@@ -113,45 +113,45 @@ undone), Cancel, destructive confirm with loading. Not in exports — shared pat
 
 ## Shared components
 
-| Component | Status | Notes |
-|---|---|---|
-| `Dialog`, `Toast` | existing, reused | — |
-| `Button` | existing, **extended** (approved) | has no icon or size prop today; add optional leading `icon` (`UserPlus`, `Check`, later `Plus`) and `size: 'compact'` for the header add action (export `h-9`); defaults unchanged for auth screens |
-| `AppHeader` | existing, **extended** (approved) | add optional props for the three exported variants: `subtitle`, `leadingIcon` (root badge), `trailing` action slot (header button / icon actions), `trailingCaption` (form context caption); circular back/icon actions per export. Existing auth usage (title + back/close) unchanged |
-| `TextInput` | existing, **extended** (approved) | optional LTR-digit prop (approved), plus `grouped` presentation and optional `leadingIcon` for the §10 grouped form surface; default presentation unchanged for auth screens |
-| `FormGroup` | **new** | the grouped form surface container (§10): one `surface`, radius `lg`, subtle elevation, dividers between children |
-| `BottomNavigation` | **new** (§19), **extended 2026-10-21** | Lucide `Home`, `Users`, `ReceiptText`, `PartyPopper`, `Settings`; active = bold label + stronger icon + `textPrimary`, inactive `textMuted`; top hairline divider; all five tabs in canonical order; optional per-tab `comingSoon` → `textDisabled`, disabled state + hint (DA6 revised) |
-| `SearchInput` | **new** (§20), **extended 2026-10-21** | `surface`, radius `md`, subtle elevation, search icon at start, clear action when non-empty; optional `onFilterPress` + `filterAccessibilityLabel` → `SlidersHorizontal` action at the end (DA1) |
-| `FilterChips` | **new 2026-10-21** (§20) | wrapping row of pill chips (export scrolls; RTL-safe wrap instead); `options: { value, label }[]`, `selected`, `onSelect`; selected `primary`/`primaryText`, else `surface` + subtle elevation + `textSecondary`; `accessibilityState.selected` |
-| `SegmentedControl` | **new 2026-10-21** (§13) | `surfaceSubtle` track radius `md`; equal segments; selected `surface` + elevation + bold `textPrimary`; optional status dot per option; `accessibilityRole="radio"`-style selected state |
-| `BottomSheet` | **new 2026-10-21** (§22) | `Modal` slide; scrim `overlay` (press = close); `surfaceElevated`, top radius `xl`; decorative handle; header icon + title + circular close; children; `direction: i18n.dir()`; bottom safe-area |
-| `EmptyState` | **new** (§21) | title, optional body, optional action; content-only variation |
-| `Badge` | **new** (§12) | radius 4px; tones received / paid / neutral / informational |
-| `PersonRow` | **new** (§16), **extended 2026-10-21** | start: name (one line) + optional `caption` line (caption, `textMuted`, one line); end stacked: amount (number only, tabular digits, status color, zero `textMuted`) over `Badge` |
-| `TextInput` grouped multiline | **extended 2026-10-21** | when `multiline`: icon aligned to the first line, min 2 lines, top-aligned text, regular weight (notes field) |
-| `BalanceSummary` | **new** (§17) | start-edge `صافي الحساب` label; centered large amount + smaller muted currency on one baseline; centered `Badge`; padding `space5`, radius `lg`, subtle elevation; no decorative blob |
+| Component                     | Status                                 | Notes                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dialog`, `Toast`             | existing, reused                       | —                                                                                                                                                                                                                                                                                        |
+| `Button`                      | existing, **extended** (approved)      | has no icon or size prop today; add optional leading `icon` (`UserPlus`, `Check`, later `Plus`) and `size: 'compact'` for the header add action (export `h-9`); defaults unchanged for auth screens                                                                                      |
+| `AppHeader`                   | existing, **extended** (approved)      | add optional props for the three exported variants: `subtitle`, `leadingIcon` (root badge), `trailing` action slot (header button / icon actions), `trailingCaption` (form context caption); circular back/icon actions per export. Existing auth usage (title + back/close) unchanged   |
+| `TextInput`                   | existing, **extended** (approved)      | optional LTR-digit prop (approved), plus `grouped` presentation and optional `leadingIcon` for the §10 grouped form surface; default presentation unchanged for auth screens                                                                                                             |
+| `FormGroup`                   | **new**                                | the grouped form surface container (§10): one `surface`, radius `lg`, subtle elevation, dividers between children                                                                                                                                                                        |
+| `BottomNavigation`            | **new** (§19), **extended 2026-10-21** | Lucide `Home`, `Users`, `ReceiptText`, `PartyPopper`, `Settings`; active = bold label + stronger icon + `textPrimary`, inactive `textMuted`; top hairline divider; all five tabs in canonical order; optional per-tab `comingSoon` → `textDisabled`, disabled state + hint (DA6 revised) |
+| `SearchInput`                 | **new** (§20), **extended 2026-10-21** | `surface`, radius `md`, subtle elevation, search icon at start, clear action when non-empty; optional `onFilterPress` + `filterAccessibilityLabel` → `SlidersHorizontal` action at the end (DA1)                                                                                         |
+| `FilterChips`                 | **new 2026-10-21** (§20)               | wrapping row of pill chips (export scrolls; RTL-safe wrap instead); `options: { value, label }[]`, `selected`, `onSelect`; selected `primary`/`primaryText`, else `surface` + subtle elevation + `textSecondary`; `accessibilityState.selected`                                          |
+| `SegmentedControl`            | **new 2026-10-21** (§13)               | `surfaceSubtle` track radius `md`; equal segments; selected `surface` + elevation + bold `textPrimary`; optional status dot per option; `accessibilityRole="radio"`-style selected state                                                                                                 |
+| `BottomSheet`                 | **new 2026-10-21** (§22)               | `Modal` slide; scrim `overlay` (press = close); `surfaceElevated`, top radius `xl`; decorative handle; header icon + title + circular close; children; `direction: i18n.dir()`; bottom safe-area                                                                                         |
+| `EmptyState`                  | **new** (§21)                          | title, optional body, optional action; content-only variation                                                                                                                                                                                                                            |
+| `Badge`                       | **new** (§12)                          | radius 4px; tones received / paid / neutral / informational                                                                                                                                                                                                                              |
+| `PersonRow`                   | **new** (§16), **extended 2026-10-21** | start: name (one line) + optional `caption` line (caption, `textMuted`, one line); end stacked: amount (number only, tabular digits, status color, zero `textMuted`) over `Badge`                                                                                                        |
+| `TextInput` grouped multiline | **extended 2026-10-21**                | when `multiline`: icon aligned to the first line, min 2 lines, top-aligned text, regular weight (notes field)                                                                                                                                                                            |
+| `BalanceSummary`              | **new** (§17)                          | start-edge `صافي الحساب` label; centered large amount + smaller muted currency on one baseline; centered `Badge`; padding `space5`, radius `lg`, subtle elevation; no decorative blob                                                                                                    |
 
 Not built here: `TransactionRow` (Transactions feature), `MoneyInput`, `FormSelector`. `NotesInput`
 is the grouped `TextInput` with `multiline` (DESIGN.md §10: a variant, not a separate component).
 
 ## Token mapping notes (export → tokens)
 
-| Export | Token used | Note |
-|---|---|---|
-| `bg-[#f8fafc]` page | `background` | equal |
-| `bg-white` surfaces | `surface` | equal |
-| `rounded-2xl` grouped/cards | `radius.lg` (16) | equal |
-| `rounded-xl` search, buttons | `radius.md` (12) | equal |
-| `badge-radius` | `radius.badge` (4) | locked |
-| `p-4` / `p-5` / `space-y-4` | `space4` / `space5` / `space4` | equal |
-| `elevation-1` (0 2 8, 4%) | `elevation.elevation1` | token is stronger; token wins (§2) — flagged |
-| `text-emerald-600/700`, `bg-emerald-50` | `received`, `receivedSurface` | |
-| `text-red-600/700`, `bg-red-50` | `paid`, `paidSurface` | |
-| `text-slate-400` zero amount | `textMuted` | |
-| `bg-slate-900` primary | `primary` | |
-| `font-mono` amounts | `fontVariant: ['tabular-nums']` | no mono family in tokens |
-| Cairo font | `fontFamily` (`Tajawal`, DESIGN.md §8, changed 2026-10-21 from `Noto Sans`) | token wins; font change is a global design-system decision, not Persons |
-| Material Symbols | Lucide equivalents | one icon family (§9) |
+| Export                                  | Token used                                                                  | Note                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `bg-[#f8fafc]` page                     | `background`                                                                | equal                                                                   |
+| `bg-white` surfaces                     | `surface`                                                                   | equal                                                                   |
+| `rounded-2xl` grouped/cards             | `radius.lg` (16)                                                            | equal                                                                   |
+| `rounded-xl` search, buttons            | `radius.md` (12)                                                            | equal                                                                   |
+| `badge-radius`                          | `radius.badge` (4)                                                          | locked                                                                  |
+| `p-4` / `p-5` / `space-y-4`             | `space4` / `space5` / `space4`                                              | equal                                                                   |
+| `elevation-1` (0 2 8, 4%)               | `elevation.elevation1`                                                      | token is stronger; token wins (§2) — flagged                            |
+| `text-emerald-600/700`, `bg-emerald-50` | `received`, `receivedSurface`                                               |                                                                         |
+| `text-red-600/700`, `bg-red-50`         | `paid`, `paidSurface`                                                       |                                                                         |
+| `text-slate-400` zero amount            | `textMuted`                                                                 |                                                                         |
+| `bg-slate-900` primary                  | `primary`                                                                   |                                                                         |
+| `font-mono` amounts                     | `fontVariant: ['tabular-nums']`                                             | no mono family in tokens                                                |
+| Cairo font                              | `fontFamily` (`Tajawal`, DESIGN.md §8, changed 2026-10-21 from `Noto Sans`) | token wins; font change is a global design-system decision, not Persons |
+| Material Symbols                        | Lucide equivalents                                                          | one icon family (§9)                                                    |
 
 ## Direction and accessibility
 

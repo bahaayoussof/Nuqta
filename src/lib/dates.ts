@@ -54,6 +54,21 @@ export function formatCalendarDate(iso: string, language: string): string {
   return format.format(Date.UTC(parts.year, parts.month - 1, parts.day));
 }
 
+const monthFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** `(2026, 1)` → `يناير` (ar) / `January` (en); UTC, so no time zone moves the month. */
+export function formatMonthName(year: number, month: number, language: string): string {
+  let format = monthFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      month: 'long',
+      timeZone: 'UTC',
+    });
+    monthFormats.set(language, format);
+  }
+  return format.format(Date.UTC(year, month - 1, 1));
+}
+
 /** Today on the device's calendar (local time, the user's "today"), as `YYYY-MM-DD`. */
 export function todayIso(now: Date = new Date()): string {
   return toIsoDate({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });

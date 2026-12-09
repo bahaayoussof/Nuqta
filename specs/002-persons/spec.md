@@ -90,7 +90,7 @@ reference for Persons. DA1–DA6 of 2026-10-20 are superseded as follows; DA7 st
   `FormGroup`; Authentication screens stay visually and behaviorally unchanged.
 - Approved: edit-screen title `تعديل بيانات الشخص`.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Add a person (Priority: P1)
 
@@ -144,7 +144,7 @@ type part of a name in search, and see only matching persons; clear search and s
 **Acceptance Scenarios**:
 
 1. **Given** a signed-in user with saved persons, **When** they open the Persons tab, **Then** they
-   see a header with the title, subtitle, and the `أضف شخص` add action; a search field with a
+   see a header with the title, subtitle, and the `ضيف شخص` add action; a search field with a
    filter control; the balance filter chips with counts; a `سجل الأشخاص` section header marked
    `مرتبة أبجدياً`; their active persons in alphabetical order as `PersonRow`s (name,
    relationship caption when saved, derived balance amount, balance badge) on one grouped
@@ -309,7 +309,7 @@ List and the app state shows it was archived, not removed.
   permanently deleted when the account is deleted (ADR-016); that mechanism is owned by the
   Authentication feature and is not changed here.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -336,7 +336,7 @@ List and the app state shows it was archived, not removed.
 
 - **FR-007**: The Persons List MUST be a root/tab screen reachable from the "الأشخاص" item of the
   canonical BottomNavigation, composed per DESIGN.md §27: root AppHeader (title `الأشخاص`,
-  subtitle, `أضف شخص` add action), SearchInput with the filter control, balance filter chips with
+  subtitle, `ضيف شخص` add action), SearchInput with the filter control, balance filter chips with
   counts, section header (`سجل الأشخاص` / `مرتبة أبجدياً`), `PersonRow`s on one grouped surface
   showing name, relationship caption (when saved), derived balance amount (number only), and
   balance badge (§16), and the balance footnote.
@@ -451,7 +451,7 @@ List and the app state shows it was archived, not removed.
 - **User / Profile** (existing, from Authentication): owner of persons; holds the preferred
   currency used for any amount display.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
@@ -485,7 +485,7 @@ List and the app state shows it was archived, not removed.
   name or relationship.
 - Search matches by "name contains" text; Arabic letter-variant normalization (e.g. أ/ا/إ, ة/ه) is
   a planning detail, not a new product capability.
-- The Home secondary CTA "أضف شخص" (DESIGN.md §25) belongs to the Dashboard feature; this feature
+- The Home secondary CTA "ضيف شخص" (DESIGN.md §25) belongs to the Dashboard feature; this feature
   provides the Add Person form it will open.
 - Other BottomNavigation tabs (Transactions, Occasions, Settings) belong to their own features;
   until built they are shown in the disabled "coming soon" state (DA6 revised, FR-030). The
