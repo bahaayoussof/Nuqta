@@ -73,8 +73,8 @@ aliased (for example `HomeIcon as HomeBoldIcon`), because both styles export the
 | `note` | SquarePen | 35 | broken/pen-new-square | — |
 | `tag` | Tag | 36 | broken/tag | — |
 | `user` | User | 37 | broken/user | — |
-| `userAdd` | UserPlus | 38 | broken/user-plus | — |
-| `account` | UserRound | 39 | broken/user-circle | — |
+| `userAdd` | UserPlus | 38 | broken/user-plus-rounded | — |
+| `account` | UserRound | 39 | broken/user-rounded | — |
 | `users` | Users | 40 | broken/users-group-rounded | bold/users-group-rounded |
 | `wallet` | Wallet | 41 | broken/wallet | — |
 | `close` | X | 42 | broken/close | — |

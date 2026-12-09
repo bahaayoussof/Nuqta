@@ -37,9 +37,9 @@ import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
 import { Tuning4Icon } from '@solar-icons/react-native/broken/tuning-4';
 import { UserIcon } from '@solar-icons/react-native/broken/user';
-import { UserCircleIcon } from '@solar-icons/react-native/broken/user-circle';
 import { UserHeartIcon } from '@solar-icons/react-native/broken/user-heart';
-import { UserPlusIcon } from '@solar-icons/react-native/broken/user-plus';
+import { UserPlusRoundedIcon } from '@solar-icons/react-native/broken/user-plus-rounded';
+import { UserRoundedIcon } from '@solar-icons/react-native/broken/user-rounded';
 import { UsersGroupRoundedIcon } from '@solar-icons/react-native/broken/users-group-rounded';
 import { WalletIcon } from '@solar-icons/react-native/broken/wallet';
 import { BillListIcon as BillListBoldIcon } from '@solar-icons/react-native/bold/bill-list';
@@ -93,8 +93,8 @@ export const iconRegistry = {
   note: { broken: PenNewSquareIcon },
   tag: { broken: TagIcon },
   user: { broken: UserIcon },
-  userAdd: { broken: UserPlusIcon },
-  account: { broken: UserCircleIcon },
+  userAdd: { broken: UserPlusRoundedIcon },
+  account: { broken: UserRoundedIcon },
   users: { broken: UsersGroupRoundedIcon, bold: UsersGroupRoundedBoldIcon },
   wallet: { broken: WalletIcon },
   close: { broken: CloseIcon },

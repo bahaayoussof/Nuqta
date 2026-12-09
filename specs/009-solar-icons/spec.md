@@ -82,8 +82,8 @@ form identity icon, and 15 is the one hard-coded size in the cash-flow card.
 | 35 | SquarePen | Notes field in the three forms (form field, 20) | pen-new-square | Broken | Direct | — |
 | 36 | Tag | Occasion type selector (form field, 20) | tag | Broken | Direct | — |
 | 37 | User | Person field and filter; transaction details person row (form field 20, row 20) | user | Broken | Direct | — |
-| 38 | UserPlus | Add person on Home and Persons (button / header action, 20) | user-plus | Broken | Direct | — |
-| 39 | UserRound | Home header account button (header action, 20) | user-circle | Broken | Owner: the account button keeps the person in a circle | — |
+| 38 | UserPlus | Add person on Home and Persons (button / header action, 20) | user-plus-rounded | Broken | Direct | Owner change 2026-12-09: rounded, to sit with user-rounded and users-group-rounded |
+| 39 | UserRound | Home header account button (header action, 20) | user-rounded | Broken | Direct | Owner change 2026-12-09: back to the approved user-rounded; user-circle added a frame the family does not have |
 | 40 | Users | Persons tab; Persons header icon (tab 24, header 20) | users-group-rounded | Broken; **Bold active** on the tab | Owner | — |
 | 41 | Wallet | Cash-flow card header (status, 24) | wallet | Broken | Direct | — |
 | 42 | X | Close in sheets and full-screen headers; clear in the search field (header action 20–24, form field 20) | close | Broken | Direct | — |
@@ -228,7 +228,7 @@ ones should be in the design-system icon entry point.
 - **Package resolution**: the project's Expo SDK 57 / React Native 0.86 bundler resolves the package's per-icon entry points. The plan confirms this and the test setup.
 - **Calendar (#9, #10)**: both current calendar icons mean "date", so they share Solar's `calendar` (which already shows day dots).
 - **One style**: Broken is the default for every icon, and Bold appears only on the active bottom tab. A drawing with no Broken variant is replaced by the closest drawing that has one, still in Broken. No Linear, Outline or Bold icon is mixed in anywhere else, and there are no exceptions. Every name in the mapping has a Broken variant today, so no row needs this fallback yet.
-- **Settings tab icon (#33)**: the Solar settings gear, matching the "Settings" label. The Home account button (#39) keeps user-circle. The nav-bar trial, which may rename the tab, is out of scope.
+- **Settings tab icon (#33)**: the Solar settings gear, matching the "Settings" label. The Home account button (#39) uses user-rounded, with no frame (owner change 2026-12-09). The nav-bar trial, which may rename the tab, is out of scope.
 - **Phone pass**: on the owner's Android phone with a build of this branch, as in earlier features. Jest runs are not proof of on-device appearance.
 - **No animation**: no icon is animated today, and none will be.
 
