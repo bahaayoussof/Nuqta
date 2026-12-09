@@ -1,4 +1,3 @@
-import { Cake, CalendarDays, SquarePen, Tag } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +52,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
 
   return (
     <FormScreen
-      identityIcon={Cake}
+      identityIcon="cake"
       identityCaption={t('form.identityCaption')}
       note={t('form.linkNote')}
       saveLabel={t('form.save')}
@@ -68,7 +67,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={Cake}
+              leadingIcon="cake"
               label={t('form.title')}
               placeholder={t('form.titlePlaceholder')}
               value={field.value}
@@ -84,7 +83,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
           render={({ field, fieldState }) => (
             <>
               <FormSelector
-                icon={Tag}
+                icon="tag"
                 label={t('form.type')}
                 placeholder={t('form.typePlaceholder')}
                 value={field.value ? t(`types.${field.value}`) : null}
@@ -95,7 +94,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
               <BottomSheet
                 visible={sheet === 'type'}
                 title={t('form.typeSheetTitle')}
-                icon={Tag}
+                icon="tag"
                 closeAccessibilityLabel={t('form.close')}
                 onClose={closeSheet}
               >
@@ -117,7 +116,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
           render={({ field }) => (
             <>
               <FormSelector
-                icon={CalendarDays}
+                icon="calendar"
                 label={t('form.date')}
                 placeholder={t('form.datePlaceholder')}
                 value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
@@ -156,7 +155,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={SquarePen}
+              leadingIcon="note"
               multiline
               label={t('form.notes')}
               placeholder={t('form.notesPlaceholder')}

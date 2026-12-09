@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SyncState } from '@/services/local/accountStore';
 
 import { Badge, SyncStateBadge } from './Badge';
+import { Icon, type IconName } from './Icon';
 import { fontFamily, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
@@ -17,7 +17,7 @@ export interface OccasionRowProps {
   title: string;
   caption: string;
   countLabel: string;
-  icon: LucideIcon;
+  icon: IconName;
   syncState?: SyncState;
   onPress: () => void;
 }
@@ -26,13 +26,13 @@ export function OccasionRow({
   title,
   caption,
   countLabel,
-  icon: Icon,
+  icon: iconName,
   syncState,
   onPress,
 }: OccasionRowProps) {
   const colors = useColors();
   const { t, i18n } = useTranslation();
-  const Chevron = i18n.dir() === 'rtl' ? ChevronLeft : ChevronRight;
+  const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
 
   return (
@@ -45,8 +45,8 @@ export function OccasionRow({
     >
       <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
         <Icon
+          name={iconName}
           size={icon.size - spacing.space1}
-          strokeWidth={icon.strokeWidth}
           color={colors.textSecondary}
         />
       </View>
@@ -61,9 +61,9 @@ export function OccasionRow({
       </View>
       <View style={styles.end}>
         <Badge label={countLabel} tone="info" />
-        <Chevron
+        <Icon
+          name={chevron}
           size={icon.size - spacing.space2}
-          strokeWidth={icon.strokeWidth}
           color={colors.textMuted}
         />
       </View>

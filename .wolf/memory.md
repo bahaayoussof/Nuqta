@@ -735,3 +735,80 @@
 | 11:10 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
 | 11:10 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
 | 11:15 | 008 T027 #12 release timing, 5 cold starts: proc->figures 1.218/1.205/1.105/1.047/1.154 s (median 1.154 > 1 s), Home mount->figures 128-154 ms. Temp log removed, index.tsx clean. #13 English deferred note in tasks.md. T027 left unchecked. Phone back on debug + Metro 8084 | tasks.md | gates green | ~40k |
+
+## Session: 2026-12-09 12:01
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 12:05 | Created .specify/feature.json | — | ~16 |
+| 12:07 | Created specs/009-iconsax-icons/spec.md | — | ~6542 |
+| 12:07 | Created specs/009-iconsax-icons/checklists/requirements.md | — | ~443 |
+| 12:43 | 009 spec: Iconsax spec written then route dropped by owner; Solar re-spec blocked, solar-icons/ folder missing | specs/009-iconsax-icons, .wolf/STATUS.md, .wolf/cerebrum.md | waiting on owner | ~60k |
+| 12:54 | Created .specify/feature.json | — | ~15 |
+| 12:55 | Created specs/009-solar-icons/spec.md | — | ~5800 |
+| 12:55 | Created specs/009-solar-icons/checklists/requirements.md | — | ~447 |
+| 12:55 | 009 re-spec: Iconsax removed (spec dir, branch, notes); Solar Broken spec on feature/change-icons, names verified from npm tarball | specs/009-solar-icons, .specify/feature.json, .wolf/STATUS.md, .wolf/cerebrum.md | waiting on owner approval | ~40k |
+| 13:01 | Edited specs/009-solar-icons/spec.md | "feature/change-icons" → "feature/009-change-icons" | ~24 |
+| 13:01 | Edited specs/009-solar-icons/spec.md | inline fix | ~108 |
+| 13:02 | Edited specs/009-solar-icons/spec.md | inline fix | ~44 |
+| 13:02 | Edited specs/009-solar-icons/spec.md | inline fix | ~51 |
+| 13:02 | Edited specs/009-solar-icons/checklists/requirements.md | 1→2 lines | ~74 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | inline fix | ~72 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | inline fix | ~23 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | 2→2 lines | ~42 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | inline fix | ~103 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | inline fix | ~21 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | inline fix | ~10 |
+| 13:04 | Edited specs/009-solar-icons/spec.md | 1→2 lines | ~154 |
+| 13:04 | Edited specs/009-solar-icons/checklists/requirements.md | 1→2 lines | ~149 |
+| 13:11 | Created specs/009-solar-icons/research.md | — | ~3260 |
+| 13:11 | Created specs/009-solar-icons/data-model.md | — | ~1267 |
+| 13:11 | Created specs/009-solar-icons/contracts/icon-component.md | — | ~635 |
+| 13:12 | Created specs/009-solar-icons/quickstart.md | — | ~1198 |
+| 13:12 | Created specs/009-solar-icons/plan.md | — | ~2905 |
+| 13:13 | 009 plan: plan/research/data-model/contract/quickstart written; STATUS refreshed (branch + settings gear) | specs/009-solar-icons/*, .wolf/STATUS.md, .wolf/cerebrum.md | waiting on owner approval | ~50k |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~75 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~39 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~58 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | 2→2 lines | ~39 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | 2→1 lines | ~22 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | 2→2 lines | ~14 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~38 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | — | ~0 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~18 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~43 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~96 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~8 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | 2→2 lines | ~175 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~21 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~42 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~52 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~27 |
+| 13:16 | Edited specs/009-solar-icons/spec.md | inline fix | ~61 |
+| 13:17 | Created specs/009-solar-icons/research.md | — | ~3379 |
+| 13:17 | Created specs/009-solar-icons/data-model.md | — | ~1281 |
+| 13:17 | Created specs/009-solar-icons/contracts/icon-component.md | — | ~639 |
+| 13:18 | Created specs/009-solar-icons/quickstart.md | — | ~1236 |
+| 13:18 | Created specs/009-solar-icons/plan.md | — | ~3049 |
+| 13:19 | Edited specs/009-solar-icons/checklists/requirements.md | 1→2 lines | ~186 |
+| 13:19 | 009 amend: Baby -> user-heart, lucide removed (one icon package); spec+plan artifacts rewritten; counts 42 icons / 41 names | specs/009-solar-icons/*, .wolf/STATUS.md | waiting on owner approval | ~35k |
+| 13:22 | Created specs/009-solar-icons/tasks.md | — | ~6031 |
+| 13:22 | Edited specs/009-solar-icons/tasks.md | 2→4 lines | ~125 |
+| 13:22 | 009 tasks: tasks.md T001-T024 in plan order; STATUS updated | specs/009-solar-icons/tasks.md, .wolf/STATUS.md | waiting on owner approval | ~25k |
+| 13:29 | Edited specs/009-solar-icons/tasks.md | inline fix | ~87 |
+| 13:35 | Edited specs/009-solar-icons/tasks.md | inline fix | ~333 |
+| 13:36 | Edited package.json | 4→8 lines | ~78 |
+| 13:36 | Created tests/mocks/solarBroken.js | — | ~82 |
+| 13:36 | Created tests/mocks/solarBold.js | — | ~81 |
+| 14:00 | Created src/design-system/Icon.tsx | — | ~1832 |
+| 14:01 | Created tests/unit/design-system/icon.test.tsx | — | ~692 |
+| 14:03 | Edited src/design-system/Icon.tsx | CSS: close | ~22 |
+| 14:05 | Edited specs/009-solar-icons/tasks.md | 1→4 lines | ~286 |
+| 14:23 | Created tests/integration/navigation/bottom-navigation.test.tsx | — | ~569 |
+| 14:23 | Edited tests/integration/navigation/bottom-navigation.test.tsx | 1→4 lines | ~53 |
+| 14:35 | Created README.md | — | ~50 |
+| 14:37 | Edited specs/009-solar-icons/tasks.md | 2→6 lines | ~523 |
+| 14:47 | 009 implement T001–T022 done (Icon.tsx, all callers, lucide removed, bundle −26.2 %); T023 phone pass stopped (unexpected screens incl. delete-account dialog on shared phone) | src/design-system/*, tests/*, package.json, .eslintrc.json, README.md, specs/009-solar-icons/tasks.md | partial — awaiting owner | ~250k |
+| 15:23 | 009 T023 redo (AR/EN × light/dark, release builds, Metro stopped) + T024 final gate green; 3 icon flags; 17 unrelated working-tree edits noted | specs/009-solar-icons/tasks.md, .wolf/* | done — awaiting owner | ~120k |
+| 16:09 | 009: add -> Solar add-circle (owner), handShake kept; rebuilt + AR-light/AR-dark/EN-light add captures | Icon.tsx, spec.md, data-model.md, tasks.md | done, no commit | ~15k |
+| 16:35 | 009: userAdd -> user-plus-rounded, account -> user-rounded; rebuilt + AR light/dark captures | Icon.tsx, spec.md, data-model.md, tasks.md | done, no commit | ~12k |

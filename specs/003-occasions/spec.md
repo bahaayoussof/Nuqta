@@ -44,7 +44,7 @@ Transactions; Transactions (#4) will depend on this feature for its optional occ
 - Additional: the type starts unselected and must be chosen explicitly by the user; no silent
   preselection (overrides the earlier "type preselected" default and the export's sample value).
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Add an occasion (Priority: P1)
 
@@ -65,7 +65,7 @@ Transactions feature's optional occasion selector needs occasions to exist.
 2. **Given** the Add Occasion form, **When** the user saves with an empty or whitespace-only
    title, **Then** the save is blocked and a concise localized error is shown in the title field;
    nothing is created.
-2a. **Given** the Add Occasion form just opened, **Then** no type is selected (the type field shows
+   2a. **Given** the Add Occasion form just opened, **Then** no type is selected (the type field shows
    its placeholder); **When** the user saves without choosing a type, **Then** the save is blocked
    and a concise localized error is shown in the type field; nothing is created.
 3. **Given** the Add Occasion form, **When** the user also picks a date and enters notes and
@@ -99,7 +99,7 @@ first, type part of a title in search, see only matches; clear search and see al
    section header with the total (`إجمالي المناسبات (n)`) and the sort note `مرتبة حسب الأحدث`;
    their occasions as rows on one grouped surface (type icon, title, `type • date` caption,
    linked-transaction count badge, chevron); the footnote `توثيق النقطة والواجب لكل مناسبة
-   اجتماعية`; and the canonical BottomNavigation with "المناسبات" selected.
+اجتماعية`; and the canonical BottomNavigation with "المناسبات" selected.
 2. **Given** occasions with and without dates, **Then** dated occasions are listed newest date
    first, followed by undated occasions (newest created first).
 3. **Given** an occasion with no linked transactions (always the case until the Transactions
@@ -145,7 +145,7 @@ type, date (if any), notes (if any), and the linked-transactions area; back retu
    lists the linked transactions with the canonical `TransactionRow` (DESIGN.md §15); that list is
    built by the Transactions feature.
 5. **Given** Occasion Details, **Then** a full-width `destructive-outline` delete Button sits at
-   the bottom of the screen (Person Details pattern) and no "record transaction" action is shown
+   the bottom of the screen (Person Details pattern) and no "Add transaction" action is shown
    until the Transactions feature exists.
 
 ---
@@ -230,7 +230,7 @@ kept as archived, not removed.
 - **Account deletion**: the user's occasions are part of the owned data permanently deleted with
   the account (ADR-016); the mechanism belongs to Authentication and is not changed here.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -295,7 +295,7 @@ kept as archived, not removed.
   unselected placeholder until chosen — the export's `زفاف / فرح` is a sample value), date
   selector (`تاريخ المناسبة (اختياري)`), notes (`ملاحظات (اختياري)`, multiline, placeholder
   `المكان أو قاعة الاحتفال، تفاصيل أخرى...`), the info note `يمكنك ربط أي معاملة نقدية بهذه
-  المناسبة مباشرة أثناء التسجيل.`, and the `حفظ المناسبة` save button pinned to the bottom.
+المناسبة مباشرة أثناء التسجيل.`, and the `حفظ المناسبة` save button pinned to the bottom.
 - **FR-016**: The type selector and date selector MUST be the shared input-family selector
   presentation (DESIGN.md §10 FormSelector / date selector) — no outlined selector cards, no
   Occasions-specific selector style. The date selector MUST let the user clear a chosen date.
@@ -314,7 +314,7 @@ kept as archived, not removed.
 - **FR-020a**: The linked-transactions area MUST come only from real transactions linked to the
   occasion. With none (the only possible state until Transactions exists) it MUST show the shared
   EmptyState ("no transactions"). Mock, sample, or placeholder transactions, occasion money
-  totals, and a "record transaction" action are prohibited in this feature.
+  totals, and a "Add transaction" action are prohibited in this feature.
 
 **Delete (archive)**
 
@@ -352,7 +352,7 @@ kept as archived, not removed.
   row is derived from it, never stored.
 - **User / Profile** (existing): owner of occasions.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

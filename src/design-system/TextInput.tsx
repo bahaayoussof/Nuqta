@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,6 +8,7 @@ import {
   type TextInputProps as RNTextInputProps,
 } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
@@ -47,8 +47,8 @@ export interface TextInputPrimitiveProps extends Pick<
   helperText?: string;
   accessibilityLabel?: string;
   presentation?: TextInputPresentation;
-  /** Non-directional Lucide icon at the start of the value line (grouped presentation). */
-  leadingIcon?: LucideIcon;
+  /** Non-directional icon at the start of the value line (grouped presentation). */
+  leadingIcon?: IconName;
   ltrDigits?: boolean;
 }
 
@@ -60,7 +60,7 @@ export function TextInput({
   onFocus,
   onBlur,
   presentation = 'default',
-  leadingIcon: LeadingIcon,
+  leadingIcon,
   ltrDigits = false,
   placeholder,
   value,
@@ -133,10 +133,10 @@ export function TextInput({
       <View style={[styles.groupedRow, { borderColor, borderWidth: hairlineWidth }]}>
         <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{label}</Text>
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
-          {LeadingIcon ? (
-            <LeadingIcon
+          {leadingIcon ? (
+            <Icon
+              name={leadingIcon}
               size={icon.size - spacing.space1}
-              strokeWidth={icon.strokeWidth}
               color={colors.textMuted}
             />
           ) : null}

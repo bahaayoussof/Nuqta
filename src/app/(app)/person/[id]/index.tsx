@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Pencil, Phone, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -118,7 +117,7 @@ export default function PersonDetailsScreen() {
         {person.archivedAt ? null : (
           <Button
             label={t('details.record', { name: person.name.trim().split(/\s+/)[0] })}
-            icon={Plus}
+            icon="add"
             onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
           />
         )}
@@ -171,14 +170,14 @@ export default function PersonDetailsScreen() {
             <>
               {person.archivedAt ? null : (
                 <HeaderIconAction
-                  icon={Pencil}
+                  icon="pen"
                   accessibilityLabel={t('details.edit')}
                   onPress={() => router.push(`/person/${id}/edit` as Href)}
                 />
               )}
               {phone ? (
                 <HeaderIconAction
-                  icon={Phone}
+                  icon="phone"
                   accessibilityLabel={t('details.call')}
                   onPress={call}
                 />

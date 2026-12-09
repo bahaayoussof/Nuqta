@@ -1,4 +1,3 @@
-import { HeartHandshake, Phone, SquarePen, User } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -31,7 +30,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
 
   return (
     <FormScreen
-      identityIcon={User}
+      identityIcon="user"
       identityCaption={t('form.identityCaption')}
       note={t('form.balanceNote')}
       saveLabel={t('form.save')}
@@ -46,7 +45,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={User}
+              leadingIcon="user"
               label={t('form.name')}
               placeholder={t('form.namePlaceholder')}
               autoCapitalize="words"
@@ -65,7 +64,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={Phone}
+              leadingIcon="phone"
               ltrDigits
               label={t('form.phone')}
               placeholder={t('form.phonePlaceholder')}
@@ -85,7 +84,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={HeartHandshake}
+              leadingIcon="handShake"
               label={t('form.relationship')}
               placeholder={t('form.relationshipPlaceholder')}
               value={field.value}
@@ -101,7 +100,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={SquarePen}
+              leadingIcon="note"
               multiline
               label={t('form.notes')}
               placeholder={t('form.notesPlaceholder')}

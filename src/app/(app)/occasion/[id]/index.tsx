@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -133,7 +132,7 @@ export default function OccasionDetailsScreen() {
         trailing={
           occasion && !occasion.archivedAt ? (
             <HeaderIconAction
-              icon={Pencil}
+              icon="pen"
               accessibilityLabel={t('details.edit')}
               onPress={() => router.push(`/occasion/${id}/edit` as Href)}
             />

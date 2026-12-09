@@ -1,8 +1,8 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, TextInput as RNTextInput, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from './Icon';
 import {
   elevation,
   fontFamily,
@@ -59,11 +59,7 @@ export function SearchInput({
         },
       ]}
     >
-      <Search
-        size={icon.size - spacing.space1}
-        strokeWidth={icon.strokeWidth}
-        color={colors.textMuted}
-      />
+      <Icon name="search" size={icon.size - spacing.space1} color={colors.textMuted} />
       <View style={styles.inputWrapper}>
         <RNTextInput
           value={value}
@@ -94,11 +90,7 @@ export function SearchInput({
           accessibilityLabel={clearAccessibilityLabel}
           hitSlop={spacing.space3}
         >
-          <X
-            size={icon.size - spacing.space1}
-            strokeWidth={icon.strokeWidth}
-            color={colors.textMuted}
-          />
+          <Icon name="close" size={icon.size - spacing.space1} color={colors.textMuted} />
         </Pressable>
       ) : null}
       {onFilterPress ? (
@@ -108,11 +100,7 @@ export function SearchInput({
           accessibilityLabel={filterAccessibilityLabel}
           hitSlop={spacing.space3}
         >
-          <SlidersHorizontal
-            size={icon.size - spacing.space1}
-            strokeWidth={icon.strokeWidth}
-            color={colors.textMuted}
-          />
+          <Icon name="filter" size={icon.size - spacing.space1} color={colors.textMuted} />
         </Pressable>
       ) : null}
     </View>

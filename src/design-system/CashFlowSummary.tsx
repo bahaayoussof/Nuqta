@@ -1,10 +1,10 @@
-import { ArrowDown, ArrowUp, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CashFlowDirection } from '@/features/home/cashFlow';
 import { formatAmount } from '@/lib/money';
 
+import { Icon, type IconName } from './Icon';
 import {
   elevation,
   fontFamily,
@@ -98,13 +98,13 @@ export function CashFlowSummary({
           </Text>
         </View>
         <View style={[styles.iconTile, { backgroundColor: colors.surfaceSubtle }]}>
-          <Wallet size={icon.size} strokeWidth={icon.strokeWidth} color={colors.textPrimary} />
+          <Icon name="wallet" size={icon.size} color={colors.textPrimary} />
         </View>
       </View>
       <View style={[styles.divider, { backgroundColor: colors.divider }]} />
       <View style={styles.tiles}>
         <Tile
-          icon={ArrowDown}
+          icon="arrowDown"
           label={receivedLabel}
           amount={formatAmount(receivedMinor, language)}
           currencyLabel={currencyLabel}
@@ -112,7 +112,7 @@ export function CashFlowSummary({
           surface="receivedSurface"
         />
         <Tile
-          icon={ArrowUp}
+          icon="arrowUp"
           label={paidLabel}
           amount={formatAmount(paidMinor, language)}
           currencyLabel={currencyLabel}
@@ -125,14 +125,14 @@ export function CashFlowSummary({
 }
 
 function Tile({
-  icon: Icon,
+  icon: iconName,
   label,
   amount,
   currencyLabel,
   tone,
   surface,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   amount: string;
   currencyLabel: string;
@@ -151,7 +151,7 @@ function Tile({
       <View style={styles.tileLabelLine}>
         <Text style={[styles.tileLabel, { color: colors.neutral }]}>{label}</Text>
         <View style={[styles.arrowCircle, { backgroundColor: colors[surface] }]}>
-          <Icon size={15} strokeWidth={icon.strokeWidth} color={colors[tone]} />
+          <Icon name={iconName} size={15} color={colors[tone]} />
         </View>
       </View>
       <View style={styles.amountLine}>

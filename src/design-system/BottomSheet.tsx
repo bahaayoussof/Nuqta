@@ -1,4 +1,3 @@
-import { X, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +13,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { appLanguage } from '@/i18n';
+
+import { Icon, type IconName } from './Icon';
 
 import {
   elevation,
@@ -35,7 +36,7 @@ import {
 export interface BottomSheetProps {
   visible: boolean;
   title: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   closeAccessibilityLabel: string;
   onClose: () => void;
   children: ReactNode;
@@ -44,7 +45,7 @@ export interface BottomSheetProps {
 export function BottomSheet({
   visible,
   title,
-  icon: Icon,
+  icon: iconName,
   closeAccessibilityLabel,
   onClose,
   children,
@@ -85,10 +86,10 @@ export function BottomSheet({
           />
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              {Icon ? (
+              {iconName ? (
                 <Icon
+                  name={iconName}
                   size={icon.size - spacing.space1}
-                  strokeWidth={icon.strokeWidth}
                   color={colors.textPrimary}
                 />
               ) : null}
@@ -106,9 +107,9 @@ export function BottomSheet({
               hitSlop={spacing.space2}
               style={[styles.close, { backgroundColor: colors.surfaceSubtle }]}
             >
-              <X
+              <Icon
+                name="close"
                 size={icon.size - spacing.space2}
-                strokeWidth={icon.strokeWidth}
                 color={colors.textSecondary}
               />
             </Pressable>

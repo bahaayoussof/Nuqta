@@ -1,5 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import { BookOpen, Plus, UserPlus, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -68,14 +67,14 @@ export default function HomeScreen() {
           <View style={styles.action}>
             <Button
               label={t('actions.record')}
-              icon={Plus}
+              icon="add"
               onPress={() => router.push('/transaction/new' as Href)}
             />
           </View>
           <View style={styles.action}>
             <Button
               label={t('actions.addPerson')}
-              icon={UserPlus}
+              icon="userAdd"
               variant="secondary"
               onPress={() => router.push('/person/new' as Href)}
             />
@@ -140,10 +139,10 @@ export default function HomeScreen() {
         variant="root"
         title={t('header.title')}
         subtitle={t('header.subtitle')}
-        leadingIcon={BookOpen}
+        leadingIcon="book"
         trailing={
           <HeaderIconAction
-            icon={UserRound}
+            icon="account"
             accessibilityLabel={t('header.account')}
             // The generated route types list `account/index.tsx` only as `/account/index`.
             onPress={() => router.push('/(app)/account' as Href)}

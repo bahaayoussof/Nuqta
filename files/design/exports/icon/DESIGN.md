@@ -1,5 +1,5 @@
 ---
-name: Nuqta Ledger System
+name: Nuqta System
 colors:
   surface: '#fbf8fa'
   surface-dim: '#dcd9db'
@@ -186,6 +186,7 @@ spacing:
 This design system delivers a tactile, warm, yet rigorously disciplined mobile ledger experience for recording peer-to-peer occasion money ("دفتر النقطة والمعاملات"). Blending Apple-grade restraint, proportion, and quiet clarity with native Android Material ergonomics, the interface functions as a digital heirloom notebook: trustworthy, focused, and free of enterprise banking noise.
 
 ### Core Character
+
 - **Restraint Over Decoration:** No decorative cards inside cards, no saturated neon accents, and zero skeuomorphic gimmickry. Every pixel must justify its presence in facilitating rapid data entry and instant balance scanning.
 - **Arabic-First Naturalness:** Designed ground-up for right-to-left reading rhythms with natural Egyptian social vocabulary (`استلمت`, `دفعت`, `ليك عنده`, `الحساب متعادل`) that honors cultural warmth without descending into bureaucratic banking terminology.
 - **One Purpose = One Component:** Strict adherence to non-redundancy. Inputs, selectors, metrics, and rows share invariant structures across screens, handling state through unified tokens and variants rather than custom per-screen creations.
@@ -195,6 +196,7 @@ This design system delivers a tactile, warm, yet rigorously disciplined mobile l
 The system uses a neutral, ink-and-paper baseline allowing financial states to stand out decisively without visual clutter.
 
 ### Semantic Color Rules
+
 - **Color is Never the Sole Indicator:** Directional balance is always paired with explicit human Arabic wording (`استلمت` / `دفعت` / `الحساب متعادل` / `ليك عنده` / `عليك له`).
 - **Semantic Restraint:** Avoid flood-filling backgrounds, icons, amounts, and borders in green or red simultaneously. A maximum of two semantic signals (e.g., small accent dot or label + numeric amount tint) is permitted per card or row.
 - **Deep Neutral Dark Mode:** Dark mode uses high-contrast, slate-infused charcoals (`#0B0F17` canvas, `#131B26` surface) to eliminate OLED glare while maintaining razor-sharp legibility.
@@ -204,6 +206,7 @@ The system uses a neutral, ink-and-paper baseline allowing financial states to s
 The typography system relies on standard modern Arabic sans-serif metrics (system-mapped to Noto Sans Arabic on Android and SF Arabic on iOS/React Native fallback). It provides balanced x-heights, distinct ascenders/descenders, and clear letterform separation in RTL layouts.
 
 ### Hierarchy & Amount Rules
+
 - **Numerical Primacy:** The numeric amount is always the dominant structural anchor in transactional components.
 - **Currency Labeling:** The Egyptian pound symbol (`ج.م`) must always appear in `caption` or `secondary` scale immediately adjacent to the amount, muted to `text-secondary`, preventing currency tickers from fighting with numbers for visual weight.
 - **Explicit Reading Direction:** Numerical strings adopt standard Western Arabic numerals (`1, 2, 3...`) within RTL sentences to prevent bidirectional text scrambling while preserving total scanning velocity.
@@ -213,6 +216,7 @@ The typography system relies on standard modern Arabic sans-serif metrics (syste
 A strict base-4 rhythm governs mobile vertical stacks and horizontal padding. Whitespace is the primary structural divider, replacing heavy nested cards.
 
 ### Layout Model
+
 - **Screen Margins:** Standard screens maintain horizontal gutters of `space-4` (16px). Form bottom actions preserve `space-4` side margins and `space-4` clearance above the Android system navigation gesture bar.
 - **Vertical Hierarchy:**
   - Component inner padding: `space-3` (12px) to `space-4` (16px).
@@ -227,6 +231,7 @@ A strict base-4 rhythm governs mobile vertical stacks and horizontal padding. Wh
 Visual hierarchy uses surface contrast and crisp 1px borders rather than diffuse drop shadows.
 
 ### Tonal Hierarchy
+
 - **Level 0 (Base Canvas):** Token `background` (`#F8FAFC` light / `#0B0F17` dark). Flat foundation.
 - **Level 1 (Grouped Surfaces):** Token `surface` (`#FFFFFF` light / `#131B26` dark) with `border-default` 1px solid stroke. Used for list cards and segmented group containers. Shadows are disabled.
 - **Level 2 (Sticky Elements & Floating Actions):** Token `surface-elevated` with shadow `0px 4px 16px rgba(15, 23, 42, 0.08)` (light) or `0px 4px 16px rgba(0, 0, 0, 0.45)` (dark). Used for bottom navigation bars and sticky headers during scroll.
@@ -235,6 +240,7 @@ Visual hierarchy uses surface contrast and crisp 1px borders rather than diffuse
 ## Shapes
 
 The design system maintains a unified radius scale across all interactive primitives:
+
 - `radius-sm` (8px): Badges, inline metadata chips, tags.
 - `radius-md` (12px): Form input surfaces, segmented control pills, action buttons.
 - `radius-lg` (16px): Primary content grouping containers, modal bottom sheet heads.
@@ -244,7 +250,9 @@ The design system maintains a unified radius scale across all interactive primit
 ## Components
 
 ### 1. Button
+
 Single component serving all trigger actions.
+
 - **Variants:**
   - `primary`: Background `primary`, text `on-primary`. Dominates the viewport for primary actions (e.g., `حفظ المعاملة`).
   - `secondary`: Background `surface-subtle`, text `text-primary`, border `border-default`.
@@ -254,7 +262,9 @@ Single component serving all trigger actions.
 - **Dimensions:** Height 52px (standard action) with `radius-md`. Full-width in bottom action sheets.
 
 ### 2. MoneyInput
+
 The core transaction primitive. Invariant geometry across all flows.
+
 - **Anatomy:** Top label (`caption`), editable amount display (`amount-large`), small inline currency marker (`ج.م`), trailing clear icon, bottom inline error slot.
 - **Variants:**
   - `received`: Amount text colored `received`, subtle interior accent badge (`received-subtle`).
@@ -264,25 +274,33 @@ The core transaction primitive. Invariant geometry across all flows.
 - **Dimensions:** Minimum tap target 80px vertical height, padded with `space-4`, bordered by `border-default`, rounded with `radius-lg`. Caret matches semantic variant color.
 
 ### 3. SegmentedControl
+
 Strict two-way binary directional toggle for transactions.
+
 - **Segments:** `استلمت` (Received) and `دفعت` (Paid).
 - **Behavior:** Full-width container with `surface-subtle` background and `radius-md`. The active selection thumb utilizes `radius-sm` with a crisp 1px stroke.
 - **Active State:** Active `استلمت` activates `received-subtle` fill with `received` typography; active `دفعت` activates `paid-subtle` fill with `paid` typography.
 
 ### 4. FormSelector
+
 Unified selection field for picking People, Occasions, and Dates.
+
 - **Anatomy:** Leading contextual outline icon (`calendar`, `person`, `gift`), vertical stack with field title (`secondary`) and chosen value (`headline`), and a trailing mirrored chevron indicating disclosure affordance.
 - **Height & Bounds:** 60px fixed height, `radius-md`, bordered with `border-default`. Opens unified BottomSheet on tap.
 
 ### 5. TransactionRow
+
 Lightweight transactional item in timelines.
-- **Anatomy:** 
+
+- **Anatomy:**
   - Start: Person name (`headline`), with Occasion and Date metadata (`secondary`) stacked beneath.
   - End: Semantic amount (`amount-medium`) in `received` or `paid` color, explicit direction sub-label (`استلمت` or `دفعت` in `caption`).
 - **Separation:** Borderless with clean `space-3` vertical margins; list dividers use 1px `border-subtle` offset by `space-4` horizontal padding. No initials avatars.
 
 ### 6. PersonRow
+
 Roster component for ongoing social financial relationships.
+
 - **Anatomy:** Full person name (`headline`), last interaction timestamp (`secondary`), accompanied on the end by human-readable relationship balance:
   - `ليك عنده 500 ج.م` (`received` color)
   - `عليك له 1,200 ج.م` (`paid` color)
@@ -290,17 +308,23 @@ Roster component for ongoing social financial relationships.
 - **Constraint:** Raw unformatted signed numbers (e.g. `+500` or `-1200`) are prohibited.
 
 ### 7. AppHeader
+
 Unified navigational top-bar.
+
 - **Variants:**
   - `root`: Large bold screen title (`title`) with trailing action icons (`search`, `settings`).
   - `detail`: Mirrored back button (`chevron-right` in RTL, `chevron-left` in LTR), centered title (`headline`), optional trailing context icon.
   - `form`: Leading cancel button (`ghost`), centered action title (`headline`), trailing submit action.
 
 ### 8. BottomNavigation
+
 Persistent application anchor with 5 core tabs: الرئيسية (Home), الأشخاص (People), المعاملات (Transactions), المناسبات (Occasions), الإعدادات (Settings).
+
 - **Specs:** Height 64px + safe area inset. Icons use a 24px unified geometric 1.75px outline stroke. Active state tints icon and caption to `primary` (light) or `text-primary` (dark); inactive state defaults to `text-tertiary`.
 
 ### 9. SummaryMetric
+
 Compact balance overview card on Home screen.
+
 - **Anatomy:** Micro-label (`caption`), formatted total balance (`amount-large`), inline relationship verdict (`secondary`).
 - **Container:** `surface` background, `border-default` stroke, `radius-lg`, padded with `space-5`. Accompanied by primary quick action button (`سجّل معاملة`).

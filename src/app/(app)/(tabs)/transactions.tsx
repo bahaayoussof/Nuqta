@@ -1,12 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import {
-  Check,
-  PartyPopper,
-  Plus,
-  ReceiptText,
-  SlidersHorizontal,
-  User,
-} from 'lucide-react-native';
 import { useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -174,14 +166,14 @@ export default function TransactionsScreen() {
         </View>
         <FormGroup>
           <FormSelector
-            icon={User}
+            icon="user"
             label={t('filter.person')}
             placeholder={t('filter.anyPerson')}
             value={selectorLabel(draft.personId ?? '', personOptions, null, '')}
             onPress={() => setPicker('person')}
           />
           <FormSelector
-            icon={PartyPopper}
+            icon="confetti"
             label={t('filter.occasion')}
             placeholder={t('filter.anyOccasion')}
             value={selectorLabel(draft.occasionId ?? '', occasionOptions, null, '')}
@@ -192,7 +184,7 @@ export default function TransactionsScreen() {
           <View style={styles.sheetApply}>
             <Button
               label={t('filter.apply')}
-              icon={Check}
+              icon="check"
               onPress={() => dispatch({ type: 'apply' })}
             />
           </View>
@@ -213,9 +205,9 @@ export default function TransactionsScreen() {
         variant="root"
         title={t('title')}
         subtitle={t('subtitle')}
-        leadingIcon={ReceiptText}
+        leadingIcon="bill"
         trailing={
-          <Button label={t('add')} icon={Plus} size="compact" fullWidth={false} onPress={record} />
+          <Button label={t('add')} icon="add" size="compact" fullWidth={false} onPress={record} />
         }
       />
       <SyncStatusIndicator />
@@ -266,7 +258,7 @@ export default function TransactionsScreen() {
       <BottomSheet
         visible={state.draft !== null}
         title={t('filter.title')}
-        icon={SlidersHorizontal}
+        icon="filter"
         closeAccessibilityLabel={t('form.close')}
         onClose={closeSheet}
       >

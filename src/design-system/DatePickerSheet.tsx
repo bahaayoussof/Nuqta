@@ -1,11 +1,3 @@
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  type LucideIcon,
-} from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,6 +6,7 @@ import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } f
 
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
 import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
 
 /**
@@ -57,11 +50,11 @@ function shiftMonth({ year, month }: VisibleMonth, delta: number): VisibleMonth 
 const intlOptions = { numberingSystem: 'latn', timeZone: 'UTC' } as const;
 
 function NavButton({
-  icon: Icon,
+  icon: iconName,
   label,
   onPress,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
 }) {
@@ -74,11 +67,7 @@ function NavButton({
       hitSlop={spacing.space2}
       style={[styles.nav, { backgroundColor: colors.surfaceSubtle }]}
     >
-      <Icon
-        size={icon.size - spacing.space2}
-        strokeWidth={icon.strokeWidth}
-        color={colors.textSecondary}
-      />
+      <Icon name={iconName} size={icon.size - spacing.space2} color={colors.textSecondary} />
     </Pressable>
   );
 }
@@ -122,26 +111,26 @@ export function DatePickerSheet({
   );
 
   // "Previous" points to the start edge: right in RTL.
-  const [Prev, Next, PrevYear, NextYear] = rtl
-    ? [ChevronRight, ChevronLeft, ChevronsRight, ChevronsLeft]
-    : [ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight];
+  const [prev, next, prevYear, nextYear]: IconName[] = rtl
+    ? ['chevronRight', 'chevronLeft', 'chevronsRight', 'chevronsLeft']
+    : ['chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight'];
 
   return (
     <BottomSheet
       visible={visible}
       title={title}
-      icon={CalendarDays}
+      icon="calendar"
       closeAccessibilityLabel={closeAccessibilityLabel}
       onClose={onClose}
     >
       <View style={styles.header}>
         <NavButton
-          icon={PrevYear}
+          icon={prevYear}
           label={navigationLabels.prevYear}
           onPress={() => setView(shiftMonth(view, -12))}
         />
         <NavButton
-          icon={Prev}
+          icon={prev}
           label={navigationLabels.prevMonth}
           onPress={() => setView(shiftMonth(view, -1))}
         />
@@ -149,12 +138,12 @@ export function DatePickerSheet({
           {monthLabel}
         </Text>
         <NavButton
-          icon={Next}
+          icon={next}
           label={navigationLabels.nextMonth}
           onPress={() => setView(shiftMonth(view, 1))}
         />
         <NavButton
-          icon={NextYear}
+          icon={nextYear}
           label={navigationLabels.nextYear}
           onPress={() => setView(shiftMonth(view, 12))}
         />

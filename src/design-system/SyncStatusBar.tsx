@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { fontFamily, icon, spacing, typography, useColors } from './tokens';
 
 /**
@@ -14,7 +14,7 @@ export interface SyncStatusBarProps {
   text: string;
   /** Static screen-reader label when `text` contains live-updating values (e.g. sync %). */
   accessibilityLabel?: string;
-  icon: LucideIcon;
+  icon: IconName;
   /** `attention` only: icon in `warning`. */
   warning?: boolean;
   /** Syncing progress (0–100): renders a thin progress bar along the bottom edge. */
@@ -25,14 +25,14 @@ export interface SyncStatusBarProps {
 export function SyncStatusBar({
   text,
   accessibilityLabel,
-  icon: Icon,
+  icon: iconName,
   warning = false,
   progress,
   onPress,
 }: SyncStatusBarProps) {
   const colors = useColors();
   const { i18n } = useTranslation();
-  const Chevron = i18n.dir() === 'rtl' ? ChevronLeft : ChevronRight;
+  const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const clampedProgress =
     progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
 
@@ -49,8 +49,8 @@ export function SyncStatusBar({
     >
       <View style={styles.row}>
         <Icon
+          name={iconName}
           size={icon.size - spacing.space2}
-          strokeWidth={icon.strokeWidth}
           color={warning ? colors.warning : colors.textSecondary}
         />
         <View style={styles.textSlot}>
@@ -59,11 +59,7 @@ export function SyncStatusBar({
           </Text>
         </View>
         {onPress ? (
-          <Chevron
-            size={icon.size - spacing.space2}
-            strokeWidth={icon.strokeWidth}
-            color={colors.textMuted}
-          />
+          <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
         ) : null}
       </View>
       {clampedProgress !== undefined ? (

@@ -8,18 +8,15 @@ import { OCCASION_TYPES } from '@/types/occasions';
 
 /** T012 — one type list drives the DB check, the icons and the labels (research R3). */
 
-// lucide-react-native ships ESM that the jest-expo preset does not transform; each icon becomes its name.
-jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => name }));
-
 describe('OCCASION_TYPES', () => {
   it('uses the approved icons (R3)', () => {
     expect(occasionTypeIcon).toEqual({
-      wedding: 'Cake',
-      engagement: 'Gem',
-      marriage_contract: 'BookOpen',
-      newborn: 'Baby',
-      birthday: 'Gift',
-      other: 'CalendarHeart',
+      wedding: 'cake',
+      engagement: 'diamond',
+      marriage_contract: 'book',
+      newborn: 'userHeart',
+      birthday: 'gift',
+      other: 'calendarMark',
     });
   });
 

@@ -23,7 +23,6 @@ import { formatNumber } from '@/lib/money';
 import type { AccountStore, StoreStatus } from '@/services/local/accountStore';
 
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('lucide-react-native', () => new Proxy({}, { get: (_t, name) => name }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const status = (s: Partial<StoreStatus>): StoreStatus => {

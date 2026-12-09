@@ -14,7 +14,7 @@ transactions in the existing per-account store and outbox **without syncing them
 rule. 005 is an **internal milestone**: it is never released alone and **must release together
 with [006 Transactions Sync](../006-transactions-sync/spec.md)**. [007 Local Store Safety](../007-store-safety/spec.md)
 is delivered first; 005 relies on its schema detection and removal path. Moved parts are marked
-*(moved to 006/007)* where they used to be; IDs are kept.
+_(moved to 006/007)_ where they used to be; IDs are kept.
 
 ## Context
 
@@ -34,9 +34,9 @@ and queues them only.
 A decision deferred by an earlier feature is resolved here:
 
 - **002 Persons plan D1 — balance wording**: resolved by Q1 (FR-030).
-- **004 research R6 / data-model §6 — cross-record ordering**: *(moved to 006 — FR-021–FR-021d)*.
+- **004 research R6 / data-model §6 — cross-record ordering**: _(moved to 006 — FR-021–FR-021d)_.
 
-The lost-response mechanism for transactions (FR-019a–FR-019f) is *(moved to 006)*.
+The lost-response mechanism for transactions (FR-019a–FR-019f) is _(moved to 006)_.
 
 ### Terms
 
@@ -49,7 +49,7 @@ The lost-response mechanism for transactions (FR-019a–FR-019f) is *(moved to 0
 - **Balance**: `total received − total paid` over a person's active transactions
   (domain-model, authoritative). Positive = the user received more than they paid = **the user
   owes the person**; negative = **the person owes the user** (Q1).
-- **Confirmed**, **Dependency**, **Waiting**: *(moved to 006 §Terms)*.
+- **Confirmed**, **Dependency**, **Waiting**: _(moved to 006 §Terms)_.
 - **Held (change)**: a queued transaction change that 005 never sends (FR-018h); it stays pending until 006.
 
 ## Clarifications
@@ -73,35 +73,35 @@ The lost-response mechanism for transactions (FR-019a–FR-019f) is *(moved to 0
   (FR-022); queue-table migration rollback, data preservation and pending-operation preservation
   tested on a realistic Feature 004 database (FR-025a–g, SC-007); transaction lost-response
   behavior (FR-019a–f).
-  *(P5, P6, dependency ordering, discard block and lost-response parts → 006; IDs above as at the
-  time of the decision: FR-025a–g there = today's FR-025a–e and FR-025m)*
+  _(P5, P6, dependency ordering, discard block and lost-response parts → 006; IDs above as at the
+  time of the decision: FR-025a–g there = today's FR-025a–e and FR-025m)_
 
 ### Session 2026-12-03 (review round 3 — user decisions)
 
 - R1: keep status order `الكل / عليك / عنده / خالص` for chips and filter sheet; DESIGN.md §27
   updated. → FR-030.
-- R2: *(moved to 006 — cascade discard)*.
+- R2: _(moved to 006 — cascade discard)_.
 - R3: "You owe" is never green. Positive balance (`received − paid > 0`, the user owes the person)
   → red (`paid` family); negative (the person owes the user) → green (`received` family); zero →
   neutral. Formula unchanged. DESIGN.md §5, §12, §16, §17, §27 updated. → FR-030, §Copy changes.
-- FR-025f approved: *(moved to 007 — newer-schema detection)*.
+- FR-025f approved: _(moved to 007 — newer-schema detection)_.
 
 ### Session 2026-12-03 (review round 4 — user decisions)
 
 - Colors confirmed: positive = existing red `paid`, negative = existing green `received`, zero
   neutral; amber `warning` never used for balances; direction colors unchanged. → FR-030.
-- R4, R5: *(moved to 007)*.
+- R4, R5: _(moved to 007)_.
 - Contradictions resolved: version check before migrations, in-flight reset or any write
   (FR-025f); no "rebuild from server" for newer schema (FR-025g); 002 supersession notes added;
   004 discard/recovery rules reconciled (§Reconciliation).
-  *(shared bullet — the FR-025f/FR-025g and 004 discard/recovery parts moved to 007/006)*
+  _(shared bullet — the FR-025f/FR-025g and 004 discard/recovery parts moved to 007/006)_
 
 ### Session 2026-12-03 (clarify)
 
-- Unreadable store, one removal path, update-required copy: *(moved to 007)*.
-- Cascade discard copy: *(moved to 006)*.
+- Unreadable store, one removal path, update-required copy: _(moved to 007)_.
+- Cascade discard copy: _(moved to 006)_.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Record a transaction (Priority: P1)
 
@@ -118,7 +118,7 @@ exactly one held change (reaching the server: 006).
 
 **Acceptance Scenarios**:
 
-1. **Given** the user has active persons, **When** they open "Record transaction", **Then** the
+1. **Given** the user has active persons, **When** they open "Add transaction", **Then** the
    form shows the direction control (`استلمت` / `دفعت`, received selected by default — P8), the
    amount field with the currency label and a direction-specific helper, person, occasion and date
    selectors, an optional note and a primary save action; a close action at the top and no bottom
@@ -141,7 +141,7 @@ exactly one held change (reaching the server: 006).
    be told apart (ADR-017).
 7. **Given** the occasion picker, **Then** it lists only active occasions and offers "no
    occasion"; the user is never forced to pick one (ADR-011).
-8. **Given** the user has no active persons, **When** they open "Record transaction", **Then**
+8. **Given** the user has no active persons, **When** they open "Add transaction", **Then**
    they are told a person is needed and offered the existing "Add person" flow; no transaction can
    be saved without a person.
 9. **Given** Person Details of an active person, **When** the user taps the record-transaction
@@ -158,7 +158,7 @@ Each person's balance and shared history, and each occasion's linked transaction
 come only from recorded transactions — never from a stored or typed balance. These are shown on
 the existing Persons and Occasions screens (Q2).
 
-**Why this priority**: the balance is why users record transactions; it is the visible proof that
+**Why this priority**: the balance is why users Add transactions; it is the visible proof that
 the ledger is correct.
 
 **Independent Test**: record received 1,000 and paid 400 with one person; the Persons list and
@@ -253,14 +253,14 @@ queued (reaching the server: 006).
    transaction (P1) and returns to the previous list; cancelling changes nothing.
 5. **Given** a deleted transaction, **Then** it never appears in any list, search, balance or count,
    and it cannot be reopened or edited (no restore in MVP).
-6. *(moved to 006 US5 #13 — sync-state badge and Needs Attention; local badge: FR-023l)*.
+6. _(moved to 006 US5 #13 — sync-state badge and Needs Attention; local badge: FR-023l)_.
 
 ---
 
 ### User Story 5 - Transactions in the store and its upgrade (Priority: P1)
 
-*(005 part of the former US5; scenarios 1–4, 6, 8–10 moved to 006, 11–12 to 007; #5 split — its
-local part stays here, numbering kept)*
+_(005 part of the former US5; scenarios 1–4, 6, 8–10 moved to 006, 11–12 to 007; #5 split — its
+local part stays here, numbering kept)_
 
 **Independent Test**: record, edit and delete transactions offline and online; they are saved
 locally with their queued changes, which stay held (never sent) and counted as unsynchronized; a
@@ -272,13 +272,13 @@ preserved.
 5. **Given** the user signs out, switches account or their account is deleted, **Then** transactions
    are counted, kept, removed and isolated exactly as persons and occasions are (004 US5, ADR-026);
    no transaction is ever shown under, or sent with, another account.
-7. **Given** a device whose local store was created by the current release (Feature 004), **When**
+6. **Given** a device whose local store was created by the current release (Feature 004), **When**
    the updated app opens it, **Then** every person, occasion, queued change, record sync state,
    sync pause reason, deletion record and cached profile is preserved unchanged, queued changes keep
    their order and are sent exactly as before (transaction changes stay held, FR-018h), and
    transactions become available; if the upgrade fails at any point, the store is left exactly as it was and the existing recovery screen appears.
-13. **Given** transaction changes are queued, **Then** none is sent, none counts an attempt and
-    none becomes "needs attention"; persons and occasions keep syncing exactly as in 004 (FR-018h).
+7. **Given** transaction changes are queued, **Then** none is sent, none counts an attempt and
+   none becomes "needs attention"; persons and occasions keep syncing exactly as in 004 (FR-018h).
 
 ### Edge Cases
 
@@ -299,9 +299,9 @@ preserved.
   (existing money format).
 - App killed during the store upgrade → next open finds the store either fully upgraded or fully
   as before, never in between.
-- Sync-related edge cases *(moved to 006)*; unreadable-store edge case *(moved to 007)*.
+- Sync-related edge cases _(moved to 006)_; unreadable-store edge case _(moved to 007)_.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -317,8 +317,8 @@ preserved.
 - **FR-003**: The note MUST be optional, trimmed, and at most 500 characters (same rule as Persons
   and Occasions notes); an empty note is stored as no note.
 - **FR-004**: The same validation rules MUST run on the device before saving. Server enforcement:
-  *(moved to 006 FR-004s)*.
-- **FR-005**: *(moved to 006 — server ownership check)*. The app-side rule stays: person and
+  _(moved to 006 FR-004s)_.
+- **FR-005**: _(moved to 006 — server ownership check)_. The app-side rule stays: person and
   occasion must be active and own when newly selected (FR-001, data-model §3).
 - **FR-006**: Recording MUST never require an occasion (ADR-011) and MUST never create a person or
   occasion implicitly.
@@ -364,7 +364,7 @@ preserved.
 
 - **FR-018**: Transactions MUST be stored in the existing per-account on-device store and their
   changes queued in the existing outbox; no second local database, queue or synchronization
-  mechanism may be introduced. Synchronization: *(moved to 006 FR-018s)*.
+  mechanism may be introduced. Synchronization: _(moved to 006 FR-018s)_.
 - **FR-018h — Hold rule (until 006)**: a queued transaction change MUST NOT be sent, MUST NOT count
   as an attempt, MUST NOT enter retry back-off and MUST NOT become "needs attention"; it stays
   pending. Persons and occasions keep syncing exactly as in 004, the full pull keeps reading only
@@ -373,15 +373,15 @@ preserved.
 - **FR-019**: Every transaction create, edit and delete MUST be saved on the device in one atomic
   step together with its queued change; a crash at any point leaves either both or neither.
 
-- **FR-019a–FR-024**: *(moved to 006 — duplicate-safe sync, conflicts, dependency rule, cascade
-  discard, sync indicator, Needs Attention, first-time setup and refresh)*.
+- **FR-019a–FR-024**: _(moved to 006 — duplicate-safe sync, conflicts, dependency rule, cascade
+  discard, sync indicator, Needs Attention, first-time setup and refresh)_.
 - **FR-023l — Local counts and badge**: transaction changes, including held ones, MUST count in the
   existing unsynchronized-change counts (sign-out, account switch, deletion) and show the existing
   per-record "not synced yet" badge, exactly as persons and occasions do. The existing 004 sync
   indicator also shows held changes as pending, indefinitely while 005 runs alone; this is
   acceptable only because 005 is never shipped alone (released together with 006, which sends them).
 
-*Upgrade of an existing on-device store (P4)*
+_Upgrade of an existing on-device store (P4)_
 
 - **FR-025**: Opening an on-device store created by Feature 004 or 007 (schema version 1) MUST upgrade it in one atomic step
   that adds transaction storage and makes the queue accept transaction changes.
@@ -405,7 +405,7 @@ preserved.
   twice because of an upgrade.
 - **FR-025e — Crash safety**: a process kill or power loss during the upgrade MUST leave the store
   either fully upgraded or fully as before.
-- **FR-025f–FR-025l**: *(moved to 007 — newer-schema detection, update-required and unreadable states, file-level removal, unguarded older builds)*. The upgrade runs only after 007's detection proves the version supported.
+- **FR-025f–FR-025l**: _(moved to 007 — newer-schema detection, update-required and unreadable states, file-level removal, unguarded older builds)_. The upgrade runs only after 007's detection proves the version supported.
 - **FR-025m — Tests**: the upgrade MUST be tested against a realistic Feature 004 store produced by
   the Feature 004 schema and code (WAL-mode file; persons and occasions active/archived, synced,
   pending and blocked; queued creates, field-scoped edits and archives in every state — pending,
@@ -416,7 +416,7 @@ preserved.
   user or test-account device store is used as a fixture.
 - **FR-026**: Account isolation, sign-out (keep / remove), account switching, account deletion and
   removal of inactive data MUST cover transactions with no change in behavior (004 US5, ADR-025,
-  ADR-026). Server account deletion: *(moved to 006 FR-026s)*.
+  ADR-026). Server account deletion: _(moved to 006 FR-026s)_.
 
 **Presentation**
 
@@ -452,13 +452,13 @@ preserved.
 
 ### Copy and color changes (Q1, R1, R3)
 
-| Status (formula sign) | Meaning | Key | Current ar → new ar | Current en → new en | Current color → new color |
-|---|---|---|---|---|---|
-| positive (> 0) | user owes person | `common:balance.row.positive` | `عنده` → `عليك` | Owes you → You owe | received (green) → **paid (red)** |
-| negative (< 0) | person owes user | `common:balance.row.negative` | `عليك` → `عنده` | You owe → Owes you | paid (red) → **received (green)** |
-| positive (> 0) | user owes person | `common:balance.summary.positive` | `ليك فلوس` → `عليك فلوس` | You're owed → You owe | received → **paid** |
-| negative (< 0) | person owes user | `common:balance.summary.negative` | `عليك فلوس` → `ليك فلوس` | You owe → You're owed | paid → **received** |
-| settled (= 0) | nothing owed | `…row/summary.settled` | `خالص` unchanged | Settled unchanged | neutral / `textMuted` unchanged |
+| Status (formula sign) | Meaning          | Key                               | Current ar → new ar      | Current en → new en   | Current color → new color         |
+| --------------------- | ---------------- | --------------------------------- | ------------------------ | --------------------- | --------------------------------- |
+| positive (> 0)        | user owes person | `common:balance.row.positive`     | `عنده` → `عليك`          | Owes you → You owe    | received (green) → **paid (red)** |
+| negative (< 0)        | person owes user | `common:balance.row.negative`     | `عليك` → `عنده`          | You owe → Owes you    | paid (red) → **received (green)** |
+| positive (> 0)        | user owes person | `common:balance.summary.positive` | `ليك فلوس` → `عليك فلوس` | You're owed → You owe | received → **paid**               |
+| negative (< 0)        | person owes user | `common:balance.summary.negative` | `عليك فلوس` → `ليك فلوس` | You owe → You're owed | paid → **received**               |
+| settled (= 0)         | nothing owed     | `…row/summary.settled`            | `خالص` unchanged         | Settled unchanged     | neutral / `textMuted` unchanged   |
 
 Chip / segment order stays by status (`all, positive, negative, settled`), so it now reads
 `الكل / عليك / عنده / خالص` (R1); no reordering in code is needed.
@@ -486,9 +486,9 @@ note points to FR-030): `specs/002-persons/data-model.md` (status table), `resea
 `specs/domain-model.md`: no conflict (formula and sign meaning unchanged); the approved mapping is
 recorded in §Arabic UI wording.
 
-**Approved copy — update-required / unreadable-store removal**: *(moved to 007 §Copy)*.
+**Approved copy — update-required / unreadable-store removal**: _(moved to 007 §Copy)_.
 
-**Approved copy — cascade discard**: *(moved to 006 §Copy)*.
+**Approved copy — cascade discard**: _(moved to 006 §Copy)_.
 
 ### Key Entities
 
@@ -507,28 +507,28 @@ recorded in §Arabic UI wording.
 
 ## Decisions (approved 2026-12-03)
 
-| # | Decision | Approved |
-|---|---|---|
-| Q1 | Balance wording | Positive = user owes person; negative = person owes user (FR-030, §Copy changes) |
-| R1 | Chip/segment order | Status order `الكل / عليك / عنده / خالص`; DESIGN.md §27 updated |
-| R3 | Balance colors | Positive (user owes) red `paid`; negative (person owes) green `received`; zero neutral; DESIGN.md §5/§12/§16/§17/§27 updated (FR-030) |
-| Q2 | Persons/Occasions integration | All reserved integration points made real in 005 (FR-031) |
-| P1 | "Delete transaction" | One-way archive; excluded from balances/counts; no restore; no physical delete |
-| P3 | Amount | EGP input, ≤ 2 decimals, stored as integer piastres, > 0, ≤ 10,000,000 EGP (FR-002) |
-| P4 | Local store upgrade | Atomic queue-table rebuild preserving queued changes, ids, order, numbering, indexes and constraints (FR-025–025e, FR-025m) |
-| P7 | Export extras | Not built: share action, "this month" chip, relative dates, footer quote, "registration date" wording. Built: `الملف` person link |
-| P8 | Default direction | `استلمت` (received) |
-| P9 | Counts | Count-neutral copy with numeric count; no plural-rule dependence (FR-028) |
-| — | R2, P2, P5, P6 | *(moved to 006)* |
-| — | FR-025f, R4, R5 | *(moved to 007)* |
+| #   | Decision                      | Approved                                                                                                                              |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Balance wording               | Positive = user owes person; negative = person owes user (FR-030, §Copy changes)                                                      |
+| R1  | Chip/segment order            | Status order `الكل / عليك / عنده / خالص`; DESIGN.md §27 updated                                                                       |
+| R3  | Balance colors                | Positive (user owes) red `paid`; negative (person owes) green `received`; zero neutral; DESIGN.md §5/§12/§16/§17/§27 updated (FR-030) |
+| Q2  | Persons/Occasions integration | All reserved integration points made real in 005 (FR-031)                                                                             |
+| P1  | "Delete transaction"          | One-way archive; excluded from balances/counts; no restore; no physical delete                                                        |
+| P3  | Amount                        | EGP input, ≤ 2 decimals, stored as integer piastres, > 0, ≤ 10,000,000 EGP (FR-002)                                                   |
+| P4  | Local store upgrade           | Atomic queue-table rebuild preserving queued changes, ids, order, numbering, indexes and constraints (FR-025–025e, FR-025m)           |
+| P7  | Export extras                 | Not built: share action, "this month" chip, relative dates, footer quote, "registration date" wording. Built: `الملف` person link     |
+| P8  | Default direction             | `استلمت` (received)                                                                                                                   |
+| P9  | Counts                        | Count-neutral copy with numeric count; no plural-rule dependence (FR-028)                                                             |
+| —   | R2, P2, P5, P6                | _(moved to 006)_                                                                                                                      |
+| —   | FR-025f, R4, R5               | _(moved to 007)_                                                                                                                      |
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
 - **SC-001**: A user records a transaction for an existing person (open form → amount → person →
   save) in under 20 seconds, online or offline.
-- **SC-002**: *(moved to 006)*.
+- **SC-002**: _(moved to 006)_.
 - **SC-003**: For every person, the shown balance equals received − paid over active transactions
   in 100% of automated test cases, including 0, negative, the maximum amount, 10,000 transactions
   at the maximum amount and deleted/archived cases, with no rounding difference.
@@ -537,7 +537,7 @@ recorded in §Arabic UI wording.
   SC-002 target with real balances.
 - **SC-005**: In two-account local isolation tests, 0 of the other account's transactions are
   visible or editable on the device. (Server isolation: 006 SC-005s.)
-- **SC-006**: *(moved to 006)*.
+- **SC-006**: _(moved to 006)_.
 - **SC-007**: Upgrading the realistic Feature 004 fixture store preserves 100% of its records,
   metadata and queued changes with identical values and order; a forced mid-upgrade failure and a
   simulated kill each leave the store unchanged; afterwards the preserved person and occasion
@@ -549,8 +549,8 @@ recorded in §Arabic UI wording.
   without retyping.
 - **SC-010**: (a) **normal deletion** — deleting a transaction (confirmed or not) archives it,
   removes it from every list/balance/count, queues exactly one delete change; no record is
-  physically removed. Reaching the server: 006 SC-010(a-server); (b) cascade discard: *(moved to 006)*.
-- **SC-011**, **SC-012**: *(moved to 007)*.
+  physically removed. Reaching the server: 006 SC-010(a-server); (b) cascade discard: _(moved to 006)_.
+- **SC-011**, **SC-012**: _(moved to 007)_.
 - **SC-014**: With transaction changes queued, 0 requests concern transactions and 0 attempts are
   counted for them, while persons and occasions sync as in 004 (FR-018h).
 
@@ -559,14 +559,14 @@ recorded in §Arabic UI wording.
 Spec 005 is the current authority for the rules below; the earlier documents keep their text as
 history and carry an explicit note pointing here.
 
-| Earlier rule | Status | Note added in |
-|---|---|---|
-| 002 FR-023/FR-024, data-model status table, research R10, plan D1, tasks T015, ui-screens chips/sheet, quickstart #2 — balance label/color pairing and chip order | Superseded by FR-030 (Q1, R1, R3) | each listed 002 file |
-| DESIGN.md §5, §12, §16, §17, §27 — balance colors, labels, chip order | Updated in place (visual source of truth) | DESIGN.md |
-| `specs/domain-model.md` §Arabic UI wording — "wording is presentation" | Unchanged; approved mapping recorded | domain-model.md |
-| 004 FR-016, 004 research R6 / data-model §6 | *(moved to 006 §Reconciliation)* | 004 spec.md, research.md, data-model.md |
-| 004 data-model §5 — "never drop/recreate `outbox`" | Amended by FR-025–025e (one controlled atomic rebuild); version check before any step: 007 FR-025f | 004 data-model.md §5 |
-| 004 FR-027a, FR-031, FR-032 | *(moved to 007 §Reconciliation)* | 004 spec.md |
+| Earlier rule                                                                                                                                                      | Status                                                                                             | Note added in                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 002 FR-023/FR-024, data-model status table, research R10, plan D1, tasks T015, ui-screens chips/sheet, quickstart #2 — balance label/color pairing and chip order | Superseded by FR-030 (Q1, R1, R3)                                                                  | each listed 002 file                    |
+| DESIGN.md §5, §12, §16, §17, §27 — balance colors, labels, chip order                                                                                             | Updated in place (visual source of truth)                                                          | DESIGN.md                               |
+| `specs/domain-model.md` §Arabic UI wording — "wording is presentation"                                                                                            | Unchanged; approved mapping recorded                                                               | domain-model.md                         |
+| 004 FR-016, 004 research R6 / data-model §6                                                                                                                       | _(moved to 006 §Reconciliation)_                                                                   | 004 spec.md, research.md, data-model.md |
+| 004 data-model §5 — "never drop/recreate `outbox`"                                                                                                                | Amended by FR-025–025e (one controlled atomic rebuild); version check before any step: 007 FR-025f | 004 data-model.md §5                    |
+| 004 FR-027a, FR-031, FR-032                                                                                                                                       | _(moved to 007 §Reconciliation)_                                                                   | 004 spec.md                             |
 
 ## Remaining questions (genuine ambiguities for review)
 
@@ -584,7 +584,7 @@ None. Split decided 2026-12-03 (007 → 005 → 006).
   per account before incremental refresh is needed; transactions grow faster than persons, so the
   plan must measure it (SC-004) rather than assume it.
 - Single active device per account (004 D1); foreground-only sync (004 Q5).
-- App downgrade and unguarded older builds: *(moved to 007 FR-025j)*.
+- App downgrade and unguarded older builds: _(moved to 007 FR-025j)_.
 - Requires 007 (schema detection, `SCHEMA_VERSION`, file-level removal) to be complete first.
 - 005 is never released alone: released together with 006 (internal milestone otherwise).
 - The Home/Dashboard (recent transactions, totals), Settings, export/share, attachments, reminders
