@@ -26,9 +26,11 @@
  * invented numbers).
  */
 
-import { useColorScheme } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, useColorScheme } from 'react-native';
 
-import { appLanguage } from '@/i18n';
+// `createStyles` reads the live language, so i18next must be started wherever tokens are used.
+import '@/i18n';
 
 import { colorsDark, colorsLight, type ColorRole } from './palette';
 
@@ -55,29 +57,68 @@ export const spacing = {
 // Typography (Component Showcase designMd §typography — exact values)
 // ---------------------------------------------------------------------------
 
-const isArabic = appLanguage === 'ar';
-const weight600 = (isArabic ? '500' : '600') as '500' | '600';
+// The "600" weight is 500 in Arabic (Tajawal Medium) and 600 in English (unchanged since 009).
+function makeTypography(weight600: '500' | '600') {
+  return {
+    display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
+    displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
+    title: { fontSize: 20, fontWeight: '700', lineHeight: 30 },
+    headline: { fontSize: 17, fontWeight: weight600, lineHeight: 24 },
+    body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
+    bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },
+    secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
+    caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
+    amountLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.5 },
+    amountMedium: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
+    amountSmall: { fontSize: 15, fontWeight: weight600, lineHeight: 20 },
+  } as const;
+}
 
-export const typography = {
-  display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
-  displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
-  title: { fontSize: 20, fontWeight: '700', lineHeight: 30 },
-  headline: { fontSize: 17, fontWeight: weight600, lineHeight: 24 },
-  body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
-  bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },
-  secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
-  caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
-  amountLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.5 },
-  amountMedium: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
-  amountSmall: { fontSize: 15, fontWeight: weight600, lineHeight: 20 },
-} as const;
+export type Typography = ReturnType<typeof makeTypography>;
 
+// ---------------------------------------------------------------------------
+// Per-language styles (011 research R5)
+// ---------------------------------------------------------------------------
+// Font and the "600" weights follow the live app language. Every style sheet that uses them is
+// built through `createStyles`, which keeps one sheet per language per call site.
+//
 // Tajawal is the Arabic UI font (DESIGN.md §8, approved 2026-10-21). Registered natively by the
 // `expo-font` config plugin (app.json) as one family; the `fontWeight` tokens above pick the face:
 // 400 Regular, 500 Medium, 600 and 700 Bold (Tajawal has no SemiBold; 600 takes the nearer heavier
 // face, as in CSS). Applied only to the Arabic UI — Tajawal also carries Latin glyphs, and English
 // keeps the system font.
-export const fontFamily = appLanguage === 'ar' ? 'Tajawal' : undefined;
+
+export type LanguageTokens = {
+  isArabic: boolean;
+  fontFamily: string | undefined;
+  typography: Typography;
+};
+
+export const languageTokens: Record<'ar' | 'en', LanguageTokens> = {
+  ar: { isArabic: true, fontFamily: 'Tajawal', typography: makeTypography('500') },
+  en: { isArabic: false, fontFamily: undefined, typography: makeTypography('600') },
+};
+
+function useAppLanguage(): 'ar' | 'en' {
+  const { i18n } = useTranslation();
+  return i18n.language === 'en' ? 'en' : 'ar';
+}
+
+/** Font tokens for the current app language, for the few inline styles outside a sheet. */
+export function useLanguageTokens(): LanguageTokens {
+  return languageTokens[useAppLanguage()];
+}
+
+/** Returns a hook giving the style sheet for the current app language (built once per language). */
+export function createStyles<T extends StyleSheet.NamedStyles<T>>(
+  factory: (t: LanguageTokens) => T,
+): () => T {
+  const sheets: Partial<Record<'ar' | 'en', T>> = {};
+  return function useStyles() {
+    const language = useAppLanguage();
+    return (sheets[language] ??= StyleSheet.create(factory(languageTokens[language])));
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Radius
@@ -214,8 +255,6 @@ export const tokens = {
   colorsLight,
   colorsDark,
   spacing,
-  typography,
-  fontFamily,
   radius,
   elevation,
   icon,

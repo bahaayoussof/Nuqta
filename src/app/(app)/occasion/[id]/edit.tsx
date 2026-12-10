@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { OccasionForm } from '@/features/occasions/OccasionForm';
 import { useOccasion, useSaveOccasion } from '@/features/occasions/useOccasions';
 
@@ -14,6 +14,7 @@ import { useOccasion, useSaveOccasion } from '@/features/occasions/useOccasions'
  * the way back to the list — never an editable form. No BottomNavigation.
  */
 export default function EditOccasionScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation('occasions');
   const colors = useColors();
@@ -71,7 +72,7 @@ export default function EditOccasionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -84,9 +85,9 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

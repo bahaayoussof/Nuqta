@@ -1,23 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { fontFamily, icon, spacing, typography, useColors } from './tokens';
+import { createStyles, icon, spacing, useColors, useLanguageTokens } from './tokens';
 
 /**
  * The label font draws its text body (baseline to the tops of the letters) above the centre of its
  * line box, so an icon centred on the line looked low next to a one-line label. Lift measured on
  * the phone (010 T016): Tajawal needs 0.16 em; the system font (English) is already centred, 0.
  */
-const ICON_OPTICAL_LIFT_EM = fontFamily === 'Tajawal' ? 0.16 : 0;
+const iconOpticalLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
 
 /**
  * One row of the Settings list (DESIGN.md §35, specs/010-settings-screen/contracts/settings-ui.md
@@ -60,8 +53,10 @@ export function SettingsRow({
   accessibilityLabel,
   designSizeText = false,
 }: SettingsRowProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
+  const { fontFamily, typography } = useLanguageTokens();
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const clampedProgress = progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
   const { fontScale: phoneFontScale } = useWindowDimensions();
@@ -76,7 +71,9 @@ export function SettingsRow({
     ? undefined
     : {
         transform: [
-          { translateY: -typography.bodyStrong.fontSize * fontScale * ICON_OPTICAL_LIFT_EM },
+          {
+            translateY: -typography.bodyStrong.fontSize * fontScale * iconOpticalLiftEm(fontFamily),
+          },
         ],
       };
   const labelText = (
@@ -151,7 +148,7 @@ export function SettingsRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     minHeight: 44,
     flexDirection: 'row',
@@ -172,16 +169,16 @@ const styles = StyleSheet.create({
     rowGap: spacing.space2,
   },
   label: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
     fontWeight: '500',
     flexShrink: 1,
   },
   value: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
     writingDirection: 'ltr',
   },
   // Never shrinks; `marginStart: 'auto'` keeps it at the row's end on either line.
@@ -200,4 +197,4 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
   },
-});
+}));

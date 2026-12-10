@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Dialog } from '@/design-system/Dialog';
@@ -10,28 +10,33 @@ import type { IconName } from '@/design-system/Icon';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import type { AppearanceChoice } from '@/features/settings/appearance';
+import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
+import { useSetLanguage } from '@/features/settings/useLanguage';
 import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
+const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only
  * (the account row is the way into the profile), the sync row (only when it has something to say), then every export row in the export's
- * order. Unbuilt rows (language, backup, restore, export, privacy policy, support) only show the
- * coming-soon toast (FR-005); delete account runs the Account screen's flow (FR-012). Hook calls
- * only; no logic here.
+ * order. Language switches the whole app live (011 contracts/language-ui.md §1). Unbuilt rows
+ * (backup, restore, export, privacy policy, support) only show the coming-soon toast (FR-005);
+ * delete account runs the Account screen's flow (FR-012). Hook calls only; no logic here.
  */
 export default function SettingsScreen() {
-  const { t } = useTranslation();
+  const styles = useStyles();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
   const appearance = useAppearance();
   const setAppearance = useSetAppearance();
+  const setLanguage = useSetLanguage();
   const [comingSoonVisible, showComingSoon] = useTimedFlag();
   const deletion = useDeleteAccount();
   // The generated route types list `account/index.tsx` only as `/account/index`.
@@ -78,7 +83,25 @@ export default function SettingsScreen() {
               />
             }
           />,
-          comingSoonRow('language', 'language'),
+          <SettingsRow
+            key="language"
+            icon="language"
+            designSizeText
+            label={t('settings:rows.language')}
+            trailing={
+              <SegmentedControl<AppLanguage>
+                size="compact"
+                options={LANGUAGES.map((value) => ({
+                  value,
+                  label: t(`settings:language.${value}`),
+                }))}
+                // The applied language, never a pending or stored value.
+                selected={i18n.language === 'en' ? 'en' : 'ar'}
+                onSelect={(choice) => setLanguage.mutate(choice)}
+                accessibilityLabel={t('settings:rows.language')}
+              />
+            }
+          />,
         ])}
         {section(t('settings:sections.data'), [
           <SettingsRow
@@ -144,15 +167,15 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { padding: spacing.space4, gap: spacing.space6 },
   // `flex-start`: RTL start alignment follows the app language (bug-035).
   sectionTitleSlot: { alignItems: 'flex-start' },
   sectionTitle: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
     fontWeight: '600',
     marginBottom: spacing.space2,
     paddingHorizontal: spacing.space2,
@@ -165,4 +188,4 @@ const styles = StyleSheet.create({
     end: spacing.space4,
     gap: spacing.space2,
   },
-});
+}));

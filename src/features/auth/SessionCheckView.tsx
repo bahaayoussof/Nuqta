@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { spacing, useColors, useLanguageTokens } from '@/design-system/tokens';
 import type { AccountStoreState } from '@/features/sync/useAccountStore';
 
 interface SessionCheckViewProps {
@@ -32,7 +32,11 @@ export function SessionCheckView({ failed, onRetry, init, onRebuild }: SessionCh
   const { t } = useTranslation('auth');
   const { t: tSync } = useTranslation('sync');
   const colors = useColors();
-  const textStyle = [typography.body, { fontFamily, color: colors.textPrimary, textAlign: 'center' as const }];
+  const { fontFamily, typography } = useLanguageTokens();
+  const textStyle = [
+    typography.body,
+    { fontFamily, color: colors.textPrimary, textAlign: 'center' as const },
+  ];
 
   let content;
   if (init === 'initializing') {

@@ -1,8 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { FormGroup } from './FormGroup';
 import { Icon } from './Icon';
-import { fontFamily, icon, spacing, typography, useColors } from './tokens';
+import { createStyles, icon, spacing, useColors } from './tokens';
 
 /**
  * Shared notes card (DESIGN.md §28, Stitch `person_details_canonical`): one surface with a muted
@@ -10,6 +10,7 @@ import { fontFamily, icon, spacing, typography, useColors } from './tokens';
  * Details and Occasion Details; extracted from Person Details (B2 = A) with identical rendering.
  */
 export function NotesCard({ title, text }: { title: string; text: string }) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <FormGroup>
@@ -26,7 +27,7 @@ export function NotesCard({ title, text }: { title: string; text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   // `flex-start`: a stretched Text aligns by its first strong character (Latin notes in RTL).
   notes: {
     alignItems: 'flex-start',
@@ -39,16 +40,16 @@ const styles = StyleSheet.create({
     gap: spacing.space2,
   },
   title: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   text: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default NotesCard;

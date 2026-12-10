@@ -1,12 +1,12 @@
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput, type TextInputPrimitiveProps } from '@/design-system/TextInput';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { PASSWORD_MIN_LENGTH, signUpFormOptions, type SignUpValues } from '@/features/auth/schemas';
 import { useSignUp } from '@/features/auth/useAuth';
 
@@ -42,6 +42,7 @@ const fields: { name: keyof SignUpValues; props: Partial<TextInputPrimitiveProps
  * authenticated access until the email link is confirmed (FR-026).
  */
 export default function SignUpScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -130,7 +131,7 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -139,15 +140,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   title: {
-    fontFamily,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    lineHeight: typography.title.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.title.fontSize,
+    fontWeight: t.typography.title.fontWeight,
+    lineHeight: t.typography.title.lineHeight,
   },
   body: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

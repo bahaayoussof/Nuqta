@@ -1,22 +1,14 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type GestureResponderEvent,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 
 import {
+  type ColorRole,
   componentSize,
-  fontFamily,
+  createStyles,
   hairlineWidth,
   icon as iconToken,
   radius,
   spacing,
-  typography,
   useColors,
-  type ColorRole,
 } from './tokens';
 import { Icon, type IconName } from './Icon';
 
@@ -96,6 +88,7 @@ export function Button({
   icon: iconName,
   size = 'default',
 }: ButtonProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { backgroundColor, borderColor, borderWidth, textColor } = variantStyle(variant, colors);
   const isDisabled = disabled || loading;
@@ -152,7 +145,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   base: {
     height: componentSize.buttonHeight,
     borderRadius: radius.md,
@@ -172,10 +165,10 @@ const styles = StyleSheet.create({
     gap: spacing.space2,
   },
   label: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
     // A label that wraps (e.g. a long English label in a half-width Dialog button) stays centered.
     textAlign: 'center',
   },
@@ -186,10 +179,10 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   compactLabel: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default Button;

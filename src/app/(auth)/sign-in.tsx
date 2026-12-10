@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput, type TextInputPrimitiveProps } from '@/design-system/TextInput';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { signInFormOptions, type SignInValues } from '@/features/auth/schemas';
 import { useSignIn } from '@/features/auth/useAuth';
 
@@ -37,6 +37,7 @@ const fields: { name: keyof SignInValues; props: Partial<TextInputPrimitiveProps
  * whether the email is registered; success moves the user into `(app)` through the guards.
  */
 export default function SignInScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -93,7 +94,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -102,15 +103,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   title: {
-    fontFamily,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    lineHeight: typography.title.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.title.fontSize,
+    fontWeight: t.typography.title.fontWeight,
+    lineHeight: t.typography.title.lineHeight,
   },
   body: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

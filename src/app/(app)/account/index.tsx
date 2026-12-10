@@ -1,13 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { OtherAccountData } from '@/features/sync/OtherAccountData';
@@ -23,6 +23,7 @@ import { useSignOutFlow } from '@/features/sync/useSignOutFlow';
  * a failure keeps everything and says so with a Toast.
  */
 export default function AccountScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -88,7 +89,7 @@ export default function AccountScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -98,20 +99,20 @@ const styles = StyleSheet.create({
     padding: spacing.space6,
   },
   label: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
   },
   value: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
     marginBottom: spacing.space3,
   },
   actions: {
     gap: spacing.space3,
     paddingHorizontal: spacing.space6,
   },
-});
+}));

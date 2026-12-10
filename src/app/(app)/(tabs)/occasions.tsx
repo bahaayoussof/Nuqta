@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
@@ -11,7 +11,7 @@ import { FormGroup } from '@/design-system/FormGroup';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
 import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
@@ -25,6 +25,7 @@ import { formatCalendarDate } from '@/lib/dates';
  * shared states (§43).
  */
 export default function OccasionsScreen() {
+  const styles = useStyles();
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
@@ -126,7 +127,7 @@ export default function OccasionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -142,9 +143,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space1,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   footnote: {
     textAlign: 'center',
@@ -158,9 +159,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space8,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

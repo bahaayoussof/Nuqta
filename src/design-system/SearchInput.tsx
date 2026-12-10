@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, TextInput as RNTextInput, StyleSheet, Text, View } from 'react-native';
+import { Pressable, TextInput as RNTextInput, Text, View } from 'react-native';
 
 import { Icon } from './Icon';
 import {
+  createStyles,
   elevation,
-  fontFamily,
   hairlineWidth,
   icon,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
 } from './tokens';
@@ -38,6 +37,7 @@ export function SearchInput({
   onFilterPress,
   filterAccessibilityLabel,
 }: SearchInputProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
   const shadow = elevation.elevation1[useElevationScheme()];
@@ -107,7 +107,7 @@ export function SearchInput({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -121,9 +121,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   input: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     padding: 0,
   },
   placeholderOverlay: {
@@ -136,10 +136,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   placeholder: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default SearchInput;

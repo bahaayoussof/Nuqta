@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
@@ -14,7 +14,7 @@ import { GroupedRow } from '@/design-system/GroupedRow';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -33,6 +33,7 @@ const ltr = (text: string) => `⁦${text}⁩`;
  * the bottom (DA7). No BottomNavigation.
  */
 export default function PersonDetailsScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation('persons');
   const colors = useColors();
@@ -227,7 +228,7 @@ export default function PersonDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -251,10 +252,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   sectionTitle: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   historyHeader: {
     flexDirection: 'row',
@@ -269,9 +270,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
   delete: {
@@ -285,9 +286,9 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

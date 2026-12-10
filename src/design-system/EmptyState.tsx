@@ -1,7 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button } from './Button';
-import { fontFamily, spacing, typography, useColors } from './tokens';
+import { createStyles, spacing, useColors } from './tokens';
 
 /**
  * Shared EmptyState (DESIGN.md §21): one structure, only the content changes (no persons, no
@@ -15,6 +15,7 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({ title, body, actionLabel, onAction }: EmptyStateProps) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <View style={styles.container}>
@@ -27,7 +28,7 @@ export function EmptyState({ title, body, actionLabel, onAction }: EmptyStatePro
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   container: {
     alignItems: 'center',
     gap: spacing.space3,
@@ -35,18 +36,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space4,
   },
   title: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: typography.headline.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.typography.headline.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
     textAlign: 'center',
   },
   body: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
     textAlign: 'center',
   },
-});
+}));
 
 export default EmptyState;

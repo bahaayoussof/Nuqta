@@ -1,21 +1,19 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { appLanguage } from '@/i18n';
 
 import { Icon, type IconName } from './Icon';
 import {
+  createStyles,
   elevation,
-  fontFamily,
   hairlineWidth,
   icon,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from './tokens';
 
 /**
@@ -58,6 +56,7 @@ export function HeaderIconAction({
   onPress: () => void;
   accessibilityLabel: string;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   return (
@@ -96,9 +95,11 @@ export function AppHeader({
   trailingCaption,
   marker,
 }: AppHeaderProps) {
+  const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
+  const { fontFamily } = useLanguageTokens();
   const rtl = i18n.dir() === 'rtl';
 
   if (variant !== 'default') {
@@ -218,7 +219,7 @@ export function AppHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   container: {
     width: '100%',
   },
@@ -236,10 +237,10 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     textAlign: 'center',
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: typography.headline.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.typography.headline.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
   },
   variantRow: {
     height: undefined,
@@ -270,27 +271,27 @@ const styles = StyleSheet.create({
   titleBlock: {
     flexShrink: 1,
   },
-   rootTitleShift: {
+  rootTitleShift: {
     transform: [{ translateY: '11%' }],
   },
   screenTitle: {
-    fontFamily,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    lineHeight: typography.title.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.title.fontSize,
+    fontWeight: t.typography.title.fontWeight,
+    lineHeight: t.typography.title.lineHeight,
   },
   // Form and detail titles (exports: 16–18px) sit below the root screen title (20px).
   formTitle: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    fontWeight: typography.caption.fontWeight,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    fontWeight: t.typography.caption.fontWeight,
+    lineHeight: t.typography.caption.lineHeight,
   },
   trailing: {
     flexDirection: 'row',
@@ -304,6 +305,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));
 
 export default AppHeader;

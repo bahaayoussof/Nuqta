@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/design-system/AppHeader';
@@ -12,7 +12,7 @@ import { FormGroup } from '@/design-system/FormGroup';
 import { FormSelector } from '@/design-system/FormSelector';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, radius, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
   transactionsMutationKeys,
@@ -29,15 +29,19 @@ import { formatAmount } from '@/lib/money';
  * archived → `errors.notFound` with the way back. No BottomNavigation.
  */
 export default function TransactionDetailsScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation('transactions');
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { transaction: tx, loading } = useTransaction(id);
-  const { archive, archiving, errorKey: archiveError, reset } = useArchiveTransaction(id, () =>
-    router.back(),
-  );
+  const {
+    archive,
+    archiving,
+    errorKey: archiveError,
+    reset,
+  } = useArchiveTransaction(id, () => router.back());
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(transactionsMutationKeys.save);
   const closeDialog = () => {
@@ -154,7 +158,7 @@ export default function TransactionDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -175,27 +179,27 @@ const styles = StyleSheet.create({
     gap: spacing.space2,
   },
   amount: {
-    fontFamily,
-    fontSize: typography.amountLarge.fontSize,
-    fontWeight: typography.amountLarge.fontWeight,
-    lineHeight: typography.amountLarge.lineHeight,
-    letterSpacing: typography.amountLarge.letterSpacing,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    lineHeight: t.typography.amountLarge.lineHeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
     fontVariant: ['tabular-nums'],
   },
   currency: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    lineHeight: typography.bodyStrong.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   badges: {
     flexDirection: 'row',
     gap: spacing.space2,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   // Pinned to the bottom when the content is short (§31).
   actions: {
@@ -210,9 +214,9 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

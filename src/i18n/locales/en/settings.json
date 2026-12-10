@@ -22,6 +22,10 @@
     "light": "Light",
     "dark": "Dark"
   },
+  "language": {
+    "ar": "العربية",
+    "en": "English"
+  },
   "about": {
     "title": "About Nuqta",
     "back": "Back",

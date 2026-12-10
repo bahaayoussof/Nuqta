@@ -37,6 +37,8 @@ let setColorScheme: jest.SpyInstance;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // 011: Settings loads the language choice; Jest's "phone" is en-US, so pin Arabic.
+  await AsyncStorage.setItem('nuqta.language', 'ar');
   qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
   });
@@ -81,8 +83,11 @@ const pressableWith = (tree: ReactTestRenderer, text: string) =>
     (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityRole && hasText(n, text),
   );
 
-const radio = (tree: ReactTestRenderer, label: string) =>
-  tree.root.find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
+/** A segment of one control (011: Appearance and Language both have an Automatic segment). */
+const radio = (tree: ReactTestRenderer, label: string, group = 'المظهر') =>
+  tree.root
+    .find((n) => n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === group)
+    .find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
 describe('Settings screen', () => {
   test('(a) every row in order, labels only over 2+ rows; synced on open → no sync row', async () => {
@@ -97,6 +102,8 @@ describe('Settings screen', () => {
       k('appearance.light'),
       k('appearance.dark'),
       k('rows.language'),
+      k('language.ar'),
+      k('language.en'),
       k('sections.data'),
       k('rows.backup'),
       k('rows.restore'),
@@ -113,7 +120,8 @@ describe('Settings screen', () => {
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
-  test.each(['اللغة', 'استعادة البيانات', 'تصدير البيانات', 'سياسة الخصوصية', 'الدعم والمساعدة'])(
+  // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
+  test.each(['استعادة البيانات', 'تصدير البيانات', 'سياسة الخصوصية', 'الدعم والمساعدة'])(
     '(b) %s: coming-soon toast, navigates nowhere',
     async (label) => {
       const tree = await render(<SettingsScreen />);

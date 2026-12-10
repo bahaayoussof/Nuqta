@@ -1,14 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import {
-  elevation,
-  fontFamily,
-  radius,
-  spacing,
-  typography,
-  useColors,
-  useElevationScheme,
-} from './tokens';
+import { createStyles, elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
 
 /**
  * Shared Toast / feedback primitive (DESIGN.md §24/§43). Short, localized, non-blocking
@@ -28,6 +20,7 @@ export interface ToastProps {
 }
 
 export function Toast({ visible, message, variant = 'success' }: ToastProps) {
+  const styles = useStyles();
   const colors = useColors();
   const elevationScheme = useElevationScheme();
   if (!visible) return null;
@@ -57,7 +50,7 @@ export function Toast({ visible, message, variant = 'success' }: ToastProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   container: {
     borderRadius: radius.md,
     // space1 (4px), not an invented width — the token scale has no dedicated "accent bar"
@@ -67,10 +60,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space3,
   },
   message: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));
 
 export default Toast;

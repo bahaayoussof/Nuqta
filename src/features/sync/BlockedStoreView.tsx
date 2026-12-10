@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { spacing, useColors, useLanguageTokens } from '@/design-system/tokens';
 import type { BlockedStoreState } from '@/services/local/accountStore';
 
 import { BlockedSignOutDialogs, ConfirmSequence } from './SignOutDialogs';
@@ -26,15 +26,25 @@ export function BlockedStoreView({
 }) {
   const { t } = useTranslation('sync');
   const colors = useColors();
+  const { fontFamily, typography } = useLanguageTokens();
   const flow = useSignOutFlow();
   const [signingOut, setSigningOut] = useState(false);
   const [confirmStep, setConfirmStep] = useState<number | null>(null);
   const view = guardView(state, false);
-  const textStyle = [typography.body, { fontFamily, color: colors.textPrimary, textAlign: 'center' as const }];
+  const textStyle = [
+    typography.body,
+    { fontFamily, color: colors.textPrimary, textAlign: 'center' as const },
+  ];
 
   const buttons = {
     retry: <Button key="retry" label={t('init.retry')} onPress={onRetry} />,
-    signOut: <Button key="signOut" label={t('updateRequired.signOut')} onPress={() => setSigningOut(true)} />,
+    signOut: (
+      <Button
+        key="signOut"
+        label={t('updateRequired.signOut')}
+        onPress={() => setSigningOut(true)}
+      />
+    ),
     remove: (
       <Button
         key="remove"
@@ -58,7 +68,10 @@ export function BlockedStoreView({
       }}
     >
       {view.title ? (
-        <Text style={[typography.title, { fontFamily, color: colors.textPrimary, textAlign: 'center' }]} accessibilityRole="header">
+        <Text
+          style={[typography.title, { fontFamily, color: colors.textPrimary, textAlign: 'center' }]}
+          accessibilityRole="header"
+        >
           {t(view.title)}
         </Text>
       ) : null}
@@ -66,7 +79,12 @@ export function BlockedStoreView({
         {t(view.body)}
       </Text>
       {view.actions.map((a) => buttons[a])}
-      <BlockedSignOutDialogs flow={flow} userId={userId} open={signingOut} onClose={() => setSigningOut(false)} />
+      <BlockedSignOutDialogs
+        flow={flow}
+        userId={userId}
+        open={signingOut}
+        onClose={() => setSigningOut(false)}
+      />
       <ConfirmSequence
         dialogs={UNKNOWN_COUNT_CONFIRMATIONS}
         step={confirmStep}

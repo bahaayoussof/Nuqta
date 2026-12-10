@@ -1,21 +1,20 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { CashFlowDirection } from '@/features/home/cashFlow';
 import { formatAmount } from '@/lib/money';
 
 import { Icon, type IconName } from './Icon';
 import {
+  type ColorRole,
+  createStyles,
   elevation,
-  fontFamily,
   hairlineWidth,
   icon,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
-  type ColorRole,
 } from './tokens';
 
 /**
@@ -52,6 +51,7 @@ export function CashFlowSummary({
   directionLabel,
   currencyLabel,
 }: CashFlowSummaryProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   const { i18n } = useTranslation();
@@ -139,6 +139,7 @@ function Tile({
   tone: ColorRole;
   surface: ColorRole;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     // Export: neutral tile (`bg-slate-50/80`); the series color lives only in the arrow circle.
@@ -162,7 +163,7 @@ function Tile({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   card: {
     borderRadius: radius.lg,
     padding: spacing.space5,
@@ -180,9 +181,9 @@ const styles = StyleSheet.create({
     gap: spacing.space1,
   },
   title: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   amountLine: {
     flexDirection: 'row',
@@ -190,30 +191,30 @@ const styles = StyleSheet.create({
     gap: spacing.space1,
   },
   amount: {
-    fontFamily,
-    fontSize: typography.amountLarge.fontSize,
-    fontWeight: typography.amountLarge.fontWeight,
-    lineHeight: typography.amountLarge.lineHeight,
-    letterSpacing: typography.amountLarge.letterSpacing,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    lineHeight: t.typography.amountLarge.lineHeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
     fontVariant: ['tabular-nums'],
   },
   currency: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   directionLabel: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   settledLabel: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: typography.headline.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.typography.headline.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
   },
   iconTile: {
     width: icon.size + spacing.space6,
@@ -249,9 +250,9 @@ const styles = StyleSheet.create({
   },
   // Export tile label: text-xs font-semibold text-slate-500.
   tileLabel: {
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 12,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: 16,
   },
   // Export: w-6 h-6 rounded-full, glyph text-[15px].
@@ -264,7 +265,7 @@ const styles = StyleSheet.create({
   },
   // Export tile amount: text-lg font-extrabold text-slate-900.
   tileAmount: {
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 18,
     fontWeight: '700',
     lineHeight: 24,
@@ -272,11 +273,11 @@ const styles = StyleSheet.create({
   },
   // Export: text-xs font-bold text-slate-500.
   tileCurrency: {
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 16,
   },
-});
+}));
 
 export default CashFlowSummary;

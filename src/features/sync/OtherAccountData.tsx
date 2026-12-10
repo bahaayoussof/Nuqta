@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import {
   inactiveStoreReadable,
   listInactiveStores,
@@ -22,6 +22,7 @@ const KEY = ['inactiveStores'];
  * this version cannot read gets the two unknown-count confirmations instead of the single one.
  */
 export function OtherAccountData() {
+  const styles = useStyles();
   const { t, i18n } = useTranslation('sync');
   const colors = useColors();
   const queryClient = useQueryClient();
@@ -62,7 +63,9 @@ export function OtherAccountData() {
           <Text style={[styles.item, { color: colors.textPrimary }]}>
             {t('otherData.item', {
               date: inactiveSince
-                ? new Date(inactiveSince).toLocaleDateString(i18n.language)
+                ? new Date(inactiveSince).toLocaleDateString(i18n.language, {
+                    numberingSystem: 'latn', // FR-013: Western digits whatever the ICU default
+                  })
                 : t('issues.emptyValue'),
             })}
           </Text>
@@ -87,7 +90,7 @@ export function OtherAccountData() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   section: {
     gap: spacing.space2,
     paddingHorizontal: spacing.space6,
@@ -97,13 +100,13 @@ const styles = StyleSheet.create({
     gap: spacing.space2,
   },
   title: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
   item: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

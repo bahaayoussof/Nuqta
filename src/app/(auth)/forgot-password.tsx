@@ -1,11 +1,11 @@
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput } from '@/design-system/TextInput';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { forgotPasswordFormOptions, type ForgotPasswordValues } from '@/features/auth/schemas';
 import { usePasswordReset } from '@/features/auth/usePasswordReset';
 
@@ -15,6 +15,7 @@ import { usePasswordReset } from '@/features/auth/usePasswordReset';
  * an account; the form stays so another email can be sent.
  */
 export default function ForgotPasswordScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -72,7 +73,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -81,15 +82,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   title: {
-    fontFamily,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    lineHeight: typography.title.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.title.fontSize,
+    fontWeight: t.typography.title.fontWeight,
+    lineHeight: t.typography.title.lineHeight,
   },
   body: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

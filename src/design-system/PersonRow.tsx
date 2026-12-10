@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
 import type { SyncState } from '@/services/local/accountStore';
 
 import { Badge, SyncStateBadge, type BadgeTone } from './Badge';
-import { fontFamily, spacing, typography, useColors, type ColorRole } from './tokens';
+import { type ColorRole, createStyles, spacing, useColors } from './tokens';
 
 /**
  * Canonical PersonRow (DESIGN.md §16, Stitch `persons_list_canonical`): name (+ optional caption
@@ -49,6 +49,7 @@ export function PersonRow({
   onPress,
   accessibilityLabel,
 }: PersonRowProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation('common');
   const amount = formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
@@ -85,7 +86,7 @@ export function PersonRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -100,27 +101,27 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   name: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   balance: {
     alignItems: 'flex-end',
     gap: spacing.space1,
   },
   amount: {
-    fontFamily,
-    fontSize: typography.amountSmall.fontSize,
-    fontWeight: typography.amountMedium.fontWeight,
-    lineHeight: typography.amountSmall.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountSmall.fontSize,
+    fontWeight: t.typography.amountMedium.fontWeight,
+    lineHeight: t.typography.amountSmall.lineHeight,
     fontVariant: ['tabular-nums'],
   },
-});
+}));
 
 export default PersonRow;

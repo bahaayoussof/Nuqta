@@ -12,17 +12,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { appLanguage } from '@/i18n';
-
 import { Icon, type IconName } from './Icon';
 
 import {
+  createStyles,
   elevation,
-  fontFamily,
   icon,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
 } from './tokens';
@@ -50,6 +47,7 @@ export function BottomSheet({
   onClose,
   children,
 }: BottomSheetProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation2[useElevationScheme()];
   const insets = useSafeAreaInsets();
@@ -107,11 +105,7 @@ export function BottomSheet({
               hitSlop={spacing.space2}
               style={[styles.close, { backgroundColor: colors.surfaceSubtle }]}
             >
-              <Icon
-                name="close"
-                size={icon.size - spacing.space2}
-                color={colors.textSecondary}
-              />
+              <Icon name="close" size={icon.size - spacing.space2} color={colors.textSecondary} />
             </Pressable>
           </View>
           {/* 005 D5: a 430-person picker grew past the screen and pushed the header (close,
@@ -129,7 +123,7 @@ export function BottomSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   root: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -166,10 +160,10 @@ const styles = StyleSheet.create({
     gap: spacing.space2,
   },
   title: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    lineHeight: typography.headline.lineHeight,
-    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    lineHeight: t.typography.headline.lineHeight,
+    fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
   },
   close: {
     width: icon.size + spacing.space2,
@@ -178,6 +172,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));
 
 export default BottomSheet;

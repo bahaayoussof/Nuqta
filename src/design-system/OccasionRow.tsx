@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { SyncState } from '@/services/local/accountStore';
 
 import { Badge, SyncStateBadge } from './Badge';
 import { Icon, type IconName } from './Icon';
-import { fontFamily, icon, radius, spacing, typography, useColors } from './tokens';
+import { createStyles, icon, radius, spacing, useColors } from './tokens';
 
 /**
  * Canonical OccasionRow (DESIGN.md §16 OccasionRow, research R7, Stitch `occasions_list`): type
@@ -30,6 +30,7 @@ export function OccasionRow({
   syncState,
   onPress,
 }: OccasionRowProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
@@ -44,11 +45,7 @@ export function OccasionRow({
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
     >
       <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
-        <Icon
-          name={iconName}
-          size={icon.size - spacing.space1}
-          color={colors.textSecondary}
-        />
+        <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
       </View>
       <View style={styles.identity}>
         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -61,17 +58,13 @@ export function OccasionRow({
       </View>
       <View style={styles.end}>
         <Badge label={countLabel} tone="info" />
-        <Icon
-          name={chevron}
-          size={icon.size - spacing.space2}
-          color={colors.textMuted}
-        />
+        <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -92,20 +85,20 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   title: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   end: {
     alignItems: 'flex-end',
     gap: spacing.space1,
   },
-});
+}));
 
 export default OccasionRow;

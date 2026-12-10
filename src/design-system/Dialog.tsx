@@ -1,16 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 
 import { Button } from './Button';
-import {
-  elevation,
-  fontFamily,
-  radius,
-  spacing,
-  typography,
-  useColors,
-  useElevationScheme,
-} from './tokens';
+import { createStyles, elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
 
 /**
  * Shared Dialog primitive (DESIGN.md §23). Known use: destructive confirmation (e.g. account
@@ -55,6 +47,7 @@ export function Dialog({
   errorText,
   extraActions,
 }: DialogProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation2[useElevationScheme()];
   const { i18n } = useTranslation();
@@ -119,7 +112,7 @@ export function Dialog({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   overlay: {
     flex: 1,
     alignItems: 'center',
@@ -134,15 +127,15 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   title: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: typography.headline.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.typography.headline.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
   },
   description: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
   actions: {
     flexDirection: 'row',
@@ -156,11 +149,11 @@ const styles = StyleSheet.create({
     gap: spacing.space1,
   },
   hint: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
     textAlign: 'center',
   },
-});
+}));
 
 export default Dialog;

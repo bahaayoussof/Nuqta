@@ -1,12 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import {
+  createStyles,
   elevation,
-  fontFamily,
   hairlineWidth,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
 } from './tokens';
@@ -61,12 +60,8 @@ const PAID_BAR = '#ef4444';
 
 const total = (m: MonthlyBarsMonth) => m.receivedMinor + m.paidMinor;
 
-export function MonthlyBars({
-  title,
-  receivedLabel,
-  paidLabel,
-  months,
-}: MonthlyBarsProps) {
+export function MonthlyBars({ title, receivedLabel, paidLabel, months }: MonthlyBarsProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   const max = months.reduce((top, m) => (total(m) > top ? total(m) : top), 0n);
@@ -113,7 +108,9 @@ export function MonthlyBars({
               {/* One column, paid stacked on received, no gap; a zero series takes no space. */}
               <View style={[styles.bar, { height: columnHeight(total(month), max) }]}>
                 <View style={{ flex: Number(month.paidMinor), backgroundColor: PAID_BAR }} />
-                <View style={{ flex: Number(month.receivedMinor), backgroundColor: RECEIVED_BAR }} />
+                <View
+                  style={{ flex: Number(month.receivedMinor), backgroundColor: RECEIVED_BAR }}
+                />
               </View>
               <Text
                 style={[styles.month, { color: peak ? colors.textPrimary : colors.textSecondary }]}
@@ -132,6 +129,7 @@ export function MonthlyBars({
 }
 
 function LegendItem({ label, color }: { label: string; color: string }) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <View style={styles.legendItem}>
@@ -142,7 +140,7 @@ function LegendItem({ label, color }: { label: string; color: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   // rounded-3xl p-4 space-y-3
   card: {
     borderRadius: radius.xl,
@@ -158,7 +156,7 @@ const styles = StyleSheet.create({
   // text-sm font-bold
   title: {
     flexShrink: 1,
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 14,
     fontWeight: '700',
     lineHeight: 20,
@@ -183,9 +181,9 @@ const styles = StyleSheet.create({
   },
   // text-[11px] font-semibold
   legendText: {
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 11,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: 16,
   },
   // Export plot border (1px slate-100 = `divider`), inset by px-1, moved up from under the month
@@ -222,7 +220,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     textAlign: 'center',
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 10,
     fontWeight: '400',
     lineHeight: 14,
@@ -237,11 +235,11 @@ const styles = StyleSheet.create({
   // text-xs font-bold mt-2
   month: {
     marginTop: spacing.space2,
-    fontFamily,
+    fontFamily: t.fontFamily,
     fontSize: 12,
     fontWeight: '500',
     lineHeight: MONTH_LINE,
   },
-});
+}));
 
 export default MonthlyBars;

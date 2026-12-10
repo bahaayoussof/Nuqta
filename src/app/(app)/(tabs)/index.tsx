@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
@@ -15,7 +15,7 @@ import type { IconName } from '@/design-system/Icon';
 import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDashboard } from '@/features/home/useDashboard';
 import { formatMonthName } from '@/lib/dates';
@@ -32,6 +32,7 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
  * greeting, then the dashboard blocks. Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
+  const styles = useStyles();
   const { t, i18n } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
@@ -177,7 +178,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -198,21 +199,21 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.space2,
   },
   sectionTitle: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   greetingTitle: {
-    fontFamily,
-    fontSize: typography.headline.fontSize,
-    fontWeight: typography.headline.fontWeight,
-    lineHeight: typography.headline.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.headline.fontSize,
+    fontWeight: t.typography.headline.fontWeight,
+    lineHeight: t.typography.headline.lineHeight,
   },
   tagline: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   loading: {
     paddingVertical: spacing.space8,
@@ -223,9 +224,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space8,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

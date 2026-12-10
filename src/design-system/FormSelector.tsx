@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
 /**
  * Shared FormSelector (DESIGN.md §10, research R6, Stitch `add_edit_occasion_unified_inputs`
@@ -34,6 +34,7 @@ export function FormSelector({
   accessibilityHint,
   trailingLabel,
 }: FormSelectorProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
@@ -55,11 +56,7 @@ export function FormSelector({
       ]}
     >
       <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
-        <Icon
-          name={iconName}
-          size={icon.size - spacing.space1}
-          color={colors.textSecondary}
-        />
+        <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
       </View>
       <View style={styles.text}>
         <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
@@ -80,17 +77,13 @@ export function FormSelector({
         <Text style={[styles.value, { color: colors.primary }]}>{trailingLabel}</Text>
       ) : null}
       {onPress ? (
-        <Icon
-          name={chevron}
-          size={icon.size - spacing.space2}
-          color={colors.textMuted}
-        />
+        <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
       ) : null}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -113,27 +106,27 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   label: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.caption.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.caption.fontWeight,
   },
   value: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    lineHeight: typography.bodyStrong.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   placeholder: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
   helper: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
-});
+}));
 
 export default FormSelector;
