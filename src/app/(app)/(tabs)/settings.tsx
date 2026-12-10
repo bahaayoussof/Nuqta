@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
+import { AppHeader } from '@/design-system/AppHeader';
 import { Dialog } from '@/design-system/Dialog';
 import { FormGroup } from '@/design-system/FormGroup';
 import type { IconName } from '@/design-system/Icon';
@@ -21,8 +21,8 @@ import { useTimedFlag } from '@/lib/useTimedFlag';
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
 
 /**
- * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the account
- * action, the sync row (only when it has something to say), then every export row in the export's
+ * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the settings
+ * gear (identity only; the account row is the way into the profile), the sync row (only when it has something to say), then every export row in the export's
  * order. Unbuilt rows (language, backup, restore, export, privacy policy, support) only show the
  * coming-soon toast (FR-005); delete account runs the Account screen's flow (FR-012). Hook calls
  * only; no logic here.
@@ -53,17 +53,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="root"
-        title={t('common:nav.settings')}
-        trailing={
-          <HeaderIconAction
-            icon="account"
-            accessibilityLabel={t('home:header.account')}
-            onPress={openAccount}
-          />
-        }
-      />
+      <AppHeader variant="root" title={t('common:nav.settings')} leadingIcon="settings" />
       <ScrollView contentContainerStyle={styles.content}>
         <SyncStatusIndicator />
         {section(

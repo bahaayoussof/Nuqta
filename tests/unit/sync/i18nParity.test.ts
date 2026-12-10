@@ -80,7 +80,7 @@ describe('transactions namespace', () => {
   /* eslint-enable @typescript-eslint/no-require-imports */
 
   const TX_KEYS = [
-    'title', 'subtitle', 'add', 'search.placeholder',
+    'title', 'add', 'search.placeholder',
     'filter.action', 'filter.chip', 'filter.all', 'filter.title', 'filter.direction',
     'filter.person', 'filter.occasion', 'filter.anyPerson', 'filter.anyOccasion',
     'filter.apply', 'filter.clear', 'list.section', 'list.sort',

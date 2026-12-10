@@ -77,12 +77,13 @@ The exact line from 009 FR-014, **"Icons: Solar Icons by 480 Design, CC BY 4.0, 
 
 - Owner decision: the automatic appearance option reads "System" in English (not "Automatic"); Arabic stays "تلقائي" (FR-007). The appearance row stays on one line at every phone font size, with the row label and the three option labels at design size; no label is shortened or shrunk to fit (FR-007, Edge Cases).
 - Owner decision: row icons, all Solar Broken — Appearance `palette-2`, Backup `archive-up-minimalistic`, Export data `archive-down-minimalistic`. They get the same optical centring as the other row icons.
+- Owner decision (headers): the Settings header drops the account button (the الحساب والملف الشخصي row is the way into the profile) and shows the settings gear as its screen icon (FR-002). No tab header shows a subtitle (Home, Persons, Transactions; copy deleted); the detail screens keep their data line (person relationship • phone, occasion type • date). On a root header, when title and action no longer fit (large font) the action moves to its own line at the end instead of cutting the title.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Open Settings from the tab bar (Priority: P1)
 
-The user taps the Settings tab and gets a real Settings screen instead of a "coming soon" toast. The screen has the root header (title "الإعدادات" with the account button, as on Home), the sync status row directly under it, and grouped sections of rows.
+The user taps the Settings tab and gets a real Settings screen instead of a "coming soon" toast. The screen has the root header (title "الإعدادات" with the settings gear; no account button, Clarifications 2026-12-10), the sync status row directly under it, and grouped sections of rows.
 
 **Why this priority**: Without the screen nothing else in this feature is reachable; it also removes the last "coming soon" tab.
 
@@ -92,7 +93,7 @@ The user taps the Settings tab and gets a real Settings screen instead of a "com
 
 1. **Given** any tab is open, **When** the user taps Settings, **Then** the Settings screen opens, the Settings tab is selected (Bold gear, "selected" announced), and no "coming soon" toast appears.
 2. **Given** Settings is open, **When** the user taps another tab, **Then** that tab opens as it does today.
-3. **Given** Settings is open, **When** the user taps the Account row or the header account button, **Then** the existing Account / Profile screen opens, and Back returns to Settings.
+3. **Given** Settings is open, **When** the user taps the Account row, **Then** the existing Account / Profile screen opens, and Back returns to Settings.
 4. **Given** a sync state that has something to say (pending, syncing, just finished, or a problem state), **When** Settings is open, **Then** the sync status row shows directly under the header; with everything already synced there is no row (details in User Story 1b).
 5. **Given** Settings is open, **When** the user taps the language, backup (toggle), restore, export, privacy policy or support row, **Then** the coming-soon toast "لسه هيتعمل" / "Coming soon" appears, nothing navigates and nothing changes state (the backup toggle stays off).
 6. **Given** Settings is open, **When** the user taps the red delete-account row, **Then** the same delete confirmation as on the Account screen opens, and confirming runs the same deletion flow.
@@ -177,7 +178,7 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 **Screen and navigation**
 
 - **FR-001**: The Settings tab MUST open the Settings screen. It MUST no longer be dimmed, announced as "coming soon", or show the "coming soon" toast. It MUST show the Bold settings gear when selected and the Broken one otherwise, like the other tabs. The tab's label, position and the five-tab order MUST NOT change, and the tab MUST NOT be renamed.
-- **FR-002**: The Settings screen MUST use the root header used by the other tabs, with the title "الإعدادات" / "Settings" and the same account button as Home, opening the Account / Profile screen.
+- **FR-002**: The Settings screen MUST use the root header used by the other tabs, with the title "الإعدادات" / "Settings" and the settings gear as its screen icon. It has no account button: the Account row opens the Account / Profile screen (owner 2026-12-10).
 - **FR-003**: Rows MUST be shown as grouped sections, one shared grouped surface per section with subtle dividers between rows, a small section title above each group (except the sync row's group, which has none, FR-004a), no card per row, and no helper copy beyond row labels (DESIGN.md §35). Existing shared row/group components MUST be reused; no new duplicate pattern.
 
 **Sync status (moved into Settings, owner decision 2026-12-09)**
@@ -238,6 +239,6 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 - The display-name editing that DESIGN.md §36 "defers to Settings" is **not** in 010: the export has no such row. It stays deferred.
 - Currency, notifications and any other preference not in the export are not added.
 - Arabic copy for row labels comes from the export; English row labels are agent-written for owner review. The synced-row text and the "Icon credits" heading are owner-approved (Clarifications 2026-12-09).
-- The Settings header's account button duplicates the Account row on purpose, because the export shows both and the root header is shared with Home.
+- Superseded 2026-12-10 (owner): the Settings header has no account button; the Account row is the only way into the profile from Settings.
 - The feature branch is based on `origin/master` at 12652b6 (009 merged via PR #4); 010 relies on 009's icon component and the Solar settings gear.
 - The nav-bar trial and any tab rename stay out of scope.

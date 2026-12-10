@@ -25,7 +25,7 @@ import {
  * per DESIGN.md §37–41.
  *
  * `variant` adds the three exported Persons layouts (DESIGN.md §27/§28/§32, Stitch exports):
- * `root` (icon badge + title/subtitle, trailing action), `detail` (circular back + title/subtitle,
+ * `root` (icon badge + title, trailing action), `detail` (circular back + title/subtitle,
  * trailing icon actions), `form` (close + title, trailing caption, bottom divider). Without
  * `variant` the header renders exactly as before (centered title, plain back/close).
  */
@@ -118,8 +118,10 @@ export function AppHeader({
           },
         ]}
       >
-        <View style={[styles.row, styles.variantRow]}>
-          <View style={styles.start}>
+        {/* Root: when title + action no longer fit (large font) the action wraps to its own line at
+            the end instead of cutting the title. */}
+        <View style={[styles.row, styles.variantRow, variant === 'root' && styles.rootRow]}>
+          <View style={[styles.start, variant === 'root' ? styles.startRoot : styles.startFill]}>
             {variant === 'root' && leadingIcon ? (
               <View style={[styles.circle, { backgroundColor: colors.primary }]}>
                 <Icon
@@ -165,7 +167,11 @@ export function AppHeader({
               {marker}
             </View>
           </View>
-          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+          {trailing ? (
+            <View style={[styles.trailing, variant === 'root' && styles.trailingRoot]}>
+              {trailing}
+            </View>
+          ) : null}
           {trailingCaption ? (
             <Text style={[styles.caption, { color: colors.textMuted }]}>{trailingCaption}</Text>
           ) : null}
@@ -247,11 +253,26 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space3,
     gap: spacing.space3,
   },
+  // Title right after the icon; the action keeps the end through `trailingRoot`.
+  rootRow: {
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
   start: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
+  },
+  startFill: {
+    flex: 1,
+  },
+  // Icon and title join the row directly so Yoga wraps the action, not the title (a nested
+  // shrinkable group was cut instead of wrapping).
+  startRoot: {
+    display: 'contents',
+  },
+  trailingRoot: {
+    marginStart: 'auto',
   },
   titleBlock: {
     flexShrink: 1,

@@ -157,16 +157,14 @@ describe('Settings screen', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  test('(c) Account row and header account button open Account', async () => {
+  test('(c) Account row opens Account; the header shows the settings gear, no account button', async () => {
     const tree = await render(<SettingsScreen />);
+    expect(tree.root.findAll((n) => n.props?.name === 'settings').length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAll((n) => n.props?.accessibilityLabel === i18n.t('home:header.account')),
+    ).toHaveLength(0);
     await act(async () => pressableWith(tree, 'الحساب والملف الشخصي').props.onPress());
-    const headerButton = tree.root.find(
-      (n) =>
-        typeof n.props?.onPress === 'function' &&
-        n.props.accessibilityLabel === i18n.t('home:header.account'),
-    );
-    await act(async () => headerButton.props.onPress());
-    expect(mockPush.mock.calls).toEqual([['/(app)/account'], ['/(app)/account']]);
+    expect(mockPush.mock.calls).toEqual([['/(app)/account']]);
   });
 
   test('(d) About row opens About', async () => {

@@ -137,7 +137,6 @@ export default function HomeScreen() {
       <AppHeader
         variant="root"
         title={t('header.title')}
-        subtitle={t('header.subtitle')}
         leadingIcon="book"
         trailing={
           <HeaderIconAction
