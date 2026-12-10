@@ -24,11 +24,6 @@ export type SyncEngineOptions = {
 const FAR_FUTURE = Number.MAX_SAFE_INTEGER;
 /** research R7: the connectivity probe interval while foreground. */
 const PROBE_MS = 10_000;
-/**
- * During a run the status shown on screen is re-read at most this often (each read is three
- * queries); the start and the end of a run always emit, so the final count is never stale.
- */
-const STATUS_EMIT_MS = 250;
 
 const outcomeLabel = (r: SendOutcome) =>
   r.outcome === 'retry' || r.outcome === 'blocked' ? r.category : r.outcome;
@@ -74,6 +69,11 @@ export function createSyncEngine() {
   /** The store may already be closed (removal / sign-out): `resetInFlight` runs again at open. */
   const release = (s: AccountStore) => s.resetInFlight().catch(() => undefined);
 
+  /**
+   * During a run the status shown on screen is re-read at most this often (each read is three
+   * queries); the start and the end of a run always emit, so the final count is never stale.
+   */
+  const STATUS_EMIT_MS = 250;
   let lastEmitAt = 0;
 
   /** `force` = the start or end of a run; otherwise skipped when the last emit was recent. */
