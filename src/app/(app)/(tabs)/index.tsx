@@ -24,7 +24,7 @@ import { formatAmount, formatCompactAmount } from '@/lib/money';
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
   { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
   { key: 'person', icon: 'userPlus', href: '/person/new' as Href },
-  { key: 'occasion', icon: 'cakePlus', href: '/occasion/new' as Href },
+  { key: 'occasion', icon: 'gift', href: '/occasion/new' as Href },
 ];
 
 /**
@@ -75,23 +75,6 @@ export default function HomeScreen() {
           direction={summary.direction}
           directionLabel={t(`card.${summary.direction}`)}
         />
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <Button
-              label={t('actions.record')}
-              icon="add"
-              onPress={() => router.push('/transaction/new' as Href)}
-            />
-          </View>
-          <View style={styles.action}>
-            <Button
-              label={t('actions.addPerson')}
-              icon="userAdd"
-              variant="secondary"
-              onPress={() => router.push('/person/new' as Href)}
-            />
-          </View>
-        </View>
         <MonthlyBars
           title={t('chart.title')}
           receivedLabel={received}
@@ -164,7 +147,6 @@ export default function HomeScreen() {
           <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>
             {name ? t('greeting.named', { name }) : t('greeting.plain')}
           </Text>
-          {/* <Text style={[styles.tagline, { color: colors.textSecondary }]}>{t('tagline')}</Text> */}
         </View>
         {body}
       </ScrollView>
@@ -208,13 +190,6 @@ const styles = StyleSheet.create({
   greeting: {
     alignItems: 'flex-start',
     gap: spacing.space1,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.space3,
-  },
-  action: {
-    flex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',

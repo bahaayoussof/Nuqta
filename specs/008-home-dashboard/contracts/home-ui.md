@@ -95,6 +95,8 @@ States: `loading` → spinner in place of the card/chart/recent block; `error` �
 | `recent.empty`         | لسه مفيش معاملات                                       | No transactions yet                   |
 | `loadFailed` / `retry` | (reuse wording of `transactions:loadFailed` / `retry`) | —                                     |
 
+*Superseded by 010 (owner 2026-12-10): the two buttons under the card and the `actions.*` strings are removed; adding goes through the Home FAB and its sheet (`010-settings-screen/contracts/settings-ui.md` §5b). The chart sits directly under the card. The sheet's rows carry the FAB icons: سجّل معاملة bill-plus, ضيف شخص `user-plus`, ضيف مناسبة `gift` (same as the Occasions FAB).*
+
 Received / paid labels reuse `transactions:direction.received` / `direction.paid`; currency reuses the existing currency label key. Never the `common:balance.*` keys. No `count` interpolation variable (cerebrum).
 
 Greeting copy note: DESIGN.md §25 says `أهلاً بيك`, the export says `أهلاً بك`; the plan uses §25's `أهلاً بيك` (Egyptian, consistent with the app's copy). **Owner confirms.**

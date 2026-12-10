@@ -161,7 +161,7 @@ export default function PersonsScreen() {
           ) : null
         }
       />
-      <Fab icon="userPlus" accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+      <Fab icon="userAdd" accessibilityLabel={t('common:add.person')} onPress={addPerson} />
 
       <BottomSheet
         visible={draft !== null}

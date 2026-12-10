@@ -121,7 +121,7 @@ export default function OccasionsScreen() {
         />
         {body}
       </ScrollView>
-      <Fab icon="cakePlus" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+      <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
     </View>
   );
 }

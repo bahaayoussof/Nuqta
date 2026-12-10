@@ -167,10 +167,10 @@ bar. Role `button`, label as below. Lists under it get `paddingBottom: FAB_CLEAR
 
 | Screen | Icon (`Icon` name) | Label key (`common:`) | Tap |
 |---|---|---|---|
-| Home | `plus` (Solar Broken `add`) | `add.any` إضافة / Add | `BottomSheet` (title `add.any`, icon `plus`) with three `SettingsRow`s: `add.transaction`, `add.person`, `add.occasion` → close the sheet, `router.push` `/transaction/new`, `/person/new`, `/occasion/new` |
-| Persons | `userPlus` (`user-plus`) | `add.person` ضيف شخص / Add person | `/person/new` |
+| Home | `plus` (Solar Broken `add`) | `add.any` إضافة / Add | `BottomSheet` (title `add.any`, icon `plus`) with three `SettingsRow`s: `add.transaction` (`billPlus`), `add.person` (`userPlus`), `add.occasion` (`gift`, same as the Occasions FAB) → close the sheet, `router.push` `/transaction/new`, `/person/new`, `/occasion/new` |
+| Persons | `userAdd` (`user-plus-rounded`, the 009 icon) | `add.person` ضيف شخص / Add person | `/person/new` |
 | Transactions | `billPlus` (modified: `bill-list` outline + plus) | `add.transaction` سجّل معاملة / Record transaction | `/transaction/new` |
-| Occasions | `cakePlus` (modified: `cake` body + plus) | `add.occasion` ضيف مناسبة / Add occasion | `/occasion/new` |
+| Occasions | `gift` (Solar Broken, plain, no plus) | `add.occasion` ضيف مناسبة / Add occasion | `/occasion/new` |
 | Settings | — | — | no FAB |
 
 ---

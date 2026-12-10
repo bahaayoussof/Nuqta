@@ -65,16 +65,10 @@ import { icon } from './tokens';
 
 type Drawing = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
-// Modified Solar drawings (the About credit says "some icons modified"): the set has no bill-plus
-// or cake-plus, so these take the Broken `bill-list` outline and the Broken `cake` body and add
-// the set's plus (owner, 2026-12-10, FAB icons).
+// Modified Solar drawing (the About credit says "some icons modified"): the set has no bill-plus,
+// so this takes the Broken `bill-list` outline and adds the set's plus (owner, 2026-12-10, FAB icons).
 const BILL_OUTLINE =
   'M21 7V6.37006C21 5.17705 21 4.58055 20.842 4.09946C20.5425 3.18719 19.8468 2.47096 18.9606 2.16261C18.4933 2 17.9139 2 16.755 2H7.24502C6.08614 2 5.50671 2 5.03939 2.16261C4.15322 2.47096 3.45748 3.18719 3.15795 4.09946C3 4.58055 3 5.17705 3 6.37006V15M21 11V20.3742C21 21.2324 20.015 21.6878 19.3919 21.1176C19.0258 20.7826 18.4742 20.7826 18.1081 21.1176L17.625 21.5597C16.9834 22.1468 16.0166 22.1468 15.375 21.5597C14.7334 20.9726 13.7666 20.9726 13.125 21.5597C12.4834 22.1468 11.5166 22.1468 10.875 21.5597C10.2334 20.9726 9.26659 20.9726 8.625 21.5597C7.98341 22.1468 7.01659 22.1468 6.375 21.5597L5.8919 21.1176C5.52583 20.7826 4.97417 20.7826 4.6081 21.1176C3.985 21.6878 3 21.2324 3 20.3742V19';
-const CAKE_BODY = [
-  'M22 21.5H9.7M6.3 21.5H2',
-  'M4 21.5V14C4 12.1144 4 11.1716 4.5858 10.5858C5.1716 10 6.1144 10 8 10H16C17.8856 10 18.8284 10 19.4142 10.5858C20 11.1716 20 12.1144 20 14V21.5',
-  'M4 15.5C5.2 17.1 7.2 17.1 8 15.7C8.9 14.1 11.1 14.1 12 15.7C12.9 17.1 15.1 17.1 16 15.7C16.8 14.1 18.8 14.1 20 15.5',
-].join('');
 
 const composed = (paths: string[]): Drawing =>
   function ComposedIcon({ size = icon.size, color, strokeWidth = icon.strokeWidth }) {
@@ -95,7 +89,6 @@ const composed = (paths: string[]): Drawing =>
   };
 
 const BillPlusIcon = composed([BILL_OUTLINE, 'M9 11H15M12 8V14']);
-const CakePlusIcon = composed([CAKE_BODY, 'M9 5H15M12 2V8']);
 
 /** Tab icons: the only names that have a Bold drawing (FR-004, FR-009). */
 export type BoldIconName = 'home' | 'users' | 'bill' | 'confetti' | 'settings';
@@ -157,7 +150,6 @@ export const iconRegistry = {
   plus: { broken: AddIcon },
   userPlus: { broken: UserPlusIcon },
   billPlus: { broken: BillPlusIcon },
-  cakePlus: { broken: CakePlusIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

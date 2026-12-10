@@ -136,7 +136,12 @@ export function AppHeader({
                 <Icon name="close" size={icon.size} color={colors.textPrimary} />
               </Pressable>
             ) : null}
-            <View style={styles.titleBlock}>
+            <View
+              style={[
+                styles.titleBlock,
+                variant === 'root' && fontFamily === 'Tajawal' && styles.rootTitleShift,
+              ]}
+            >
               <Text
                 style={[
                   variant === 'root' ? styles.screenTitle : styles.formTitle,
@@ -235,7 +240,6 @@ const styles = StyleSheet.create({
     fontSize: typography.headline.fontSize,
     fontWeight: typography.headline.fontWeight,
     lineHeight: typography.headline.lineHeight,
-    alignItems: 'center'
   },
   variantRow: {
     height: undefined,
@@ -265,6 +269,9 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flexShrink: 1,
+  },
+   rootTitleShift: {
+    transform: [{ translateY: '11%' }],
   },
   screenTitle: {
     fontFamily,

@@ -14,10 +14,6 @@
     "userOwes": "You owe in occasions",
     "settled": "Nothing owed in occasions"
   },
-  "actions": {
-    "record": "Add transaction",
-    "addPerson": "Add person"
-  },
   "chart": {
     "title": "Last 4 months",
     "pair": "{{received}} / {{paid}}"

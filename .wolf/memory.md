@@ -1033,3 +1033,48 @@
 | 11:27 | Edited src/design-system/SegmentedControl.tsx | CSS: 1 | ~32 |
 | 11:27 | Edited src/design-system/SegmentedControl.tsx | CSS: owner | ~50 |
 | 11:33 | Edited specs/010-settings-screen/spec.md | inline fix | ~28 |
+| 13:25 | Edited src/design-system/AppHeader.tsx | CSS: transform, translateY | ~176 |
+| 13:41 | Edited src/design-system/AppHeader.tsx | 3→4 lines | ~37 |
+| 13:41 | Edited src/design-system/SettingsRow.tsx | 3→5 lines | ~50 |
+| 13:41 | Edited src/design-system/SettingsRow.tsx | inline fix | ~25 |
+| 13:42 | Edited src/app/(app)/about.tsx | inline fix | ~26 |
+| 13:53 | Edited src/design-system/AppHeader.tsx | 1→6 lines | ~56 |
+| 13:53 | Edited src/design-system/AppHeader.tsx | CSS: Tajawal | ~58 |
+| 13:53 | Edited src/design-system/tokens.ts | inline fix | ~30 |
+| 14:09 | Edited src/design-system/Icon.tsx | added 1 import(s) | ~40 |
+| 14:09 | Edited src/design-system/Icon.tsx | added 1 import(s) | ~47 |
+| 14:09 | Edited src/design-system/Icon.tsx | CSS: paths | ~593 |
+| 14:09 | Edited src/design-system/Icon.tsx | modified icons() | ~74 |
+| 14:09 | Created src/design-system/Fab.tsx | — | ~449 |
+| 14:09 | Edited src/i18n/locales/ar/common.json | expanded (+6 lines) | ~40 |
+| 14:09 | Edited src/i18n/locales/en/common.json | expanded (+6 lines) | ~43 |
+| 14:09 | Edited src/app/(app)/(tabs)/persons.tsx | reduced (-12 lines) | ~20 |
+| 14:09 | Edited src/app/(app)/(tabs)/persons.tsx | CSS: common | ~44 |
+| 14:09 | Edited src/app/(app)/(tabs)/persons.tsx | added 1 import(s) | ~33 |
+| 14:09 | Edited src/app/(app)/(tabs)/persons.tsx | CSS: paddingBottom | ~23 |
+| 14:09 | Edited src/app/(app)/(tabs)/persons.tsx | modified List() | ~49 |
+| 14:10 | Edited src/app/(app)/(tabs)/transactions.tsx | reduced (-6 lines) | ~16 |
+| 14:10 | Edited src/app/(app)/(tabs)/transactions.tsx | CSS: common | ~40 |
+| 14:10 | Edited src/app/(app)/(tabs)/transactions.tsx | added 1 import(s) | ~33 |
+| 14:10 | Edited src/app/(app)/(tabs)/transactions.tsx | CSS: paddingBottom | ~23 |
+| 14:10 | Edited src/app/(app)/(tabs)/transactions.tsx | 2→2 lines | ~20 |
+| 14:10 | Edited src/app/(app)/(tabs)/occasions.tsx | removed 13 lines | ~16 |
+| 14:10 | Edited src/app/(app)/(tabs)/occasions.tsx | CSS: common | ~42 |
+| 14:10 | Edited src/app/(app)/(tabs)/occasions.tsx | added 1 import(s) | ~33 |
+| 14:10 | Edited src/app/(app)/(tabs)/occasions.tsx | CSS: paddingBottom | ~27 |
+| 14:10 | Edited src/app/(app)/(tabs)/occasions.tsx | 2→2 lines | ~24 |
+| 14:10 | Edited src/app/(app)/(tabs)/index.tsx | expanded (+23 lines) | ~239 |
+| 14:10 | Edited src/app/(app)/(tabs)/index.tsx | 2→3 lines | ~27 |
+| 14:10 | Edited src/app/(app)/(tabs)/index.tsx | added 6 import(s) | ~276 |
+| 14:10 | Edited src/app/(app)/(tabs)/index.tsx | expanded (+6 lines) | ~96 |
+| 14:10 | Edited src/app/(app)/(tabs)/index.tsx | CSS: paddingBottom | ~30 |
+| 14:11 | Edited src/design-system/Icon.tsx | modified ComposedIcon() | ~138 |
+| 14:13 | Created tests/integration/fab/fab.test.tsx | — | ~1192 |
+| 14:20 | Edited specs/010-settings-screen/spec.md | modified decision() | ~180 |
+| 14:20 | Edited specs/010-settings-screen/spec.md | 2→7 lines | ~313 |
+| 14:20 | Edited specs/010-settings-screen/contracts/settings-ui.md | modified headers() | ~398 |
+| 14:20 | Edited specs/002-persons/contracts/ui-screens.md | modified 010() | ~55 |
+| 14:20 | Edited specs/003-occasions/contracts/ui-screens.md | inline fix | ~51 |
+| 14:20 | Edited specs/005-transactions/contracts/ui-screens.md | inline fix | ~46 |
+| 14:49 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
+| 14:49 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
