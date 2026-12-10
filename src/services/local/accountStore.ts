@@ -386,6 +386,25 @@ export async function createAccountStore(db: Db, userId: string) {
     get: (entity: Entity, id: string) => getRecord(db, entity, id),
 
     /**
+     * 005 Transactions list: active transactions, newest date first then newest created first
+     * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
+     * resolve (FR-012): the joins do not filter on `archived_at`. One query instead of three full
+     * table reads (all columns, `server_snapshot` included), a JS sort and a lookup per archived
+     * reference.
+     */
+    listTransactionsWithNames: () =>
+      db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
+        `SELECT t.id, t.person_id, t.occasion_id, t.direction, t.amount_minor, t.transaction_date,
+                t.note, t.archived_at, t.created_at, t.updated_at, t.server_version, t.sync_state,
+                NULL AS server_snapshot, p.name AS person_name, o.title AS occasion_title
+         FROM transactions t
+         LEFT JOIN persons p ON p.id = t.person_id
+         LEFT JOIN occasions o ON o.id = t.occasion_id
+         WHERE t.archived_at IS NULL
+         ORDER BY t.transaction_date DESC, t.created_at DESC`,
+      ),
+
+    /**
      * 005 (research R9): each person's balance over its active transactions (archived persons
      * included — no join). Rows are read, never summed in SQL; `deriveBalance` accumulates in
      * `BigInt`, so the result is exact and never JSON-serializable.

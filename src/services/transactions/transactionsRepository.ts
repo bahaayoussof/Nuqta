@@ -93,33 +93,22 @@ async function assertActive(store: AccountStore, entity: 'person' | 'occasion', 
   }
 }
 
-/** Newest transaction date first, then newest created first (FR-015). */
-function byDateDesc(a: Transaction, b: Transaction): number {
-  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-  return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
-}
-
-/** Active transactions with person names and occasion titles, newest first. */
+/**
+ * Active transactions with person names and occasion titles (archived ones included), newest
+ * transaction date first, then newest created first (FR-015). One local query: the store joins
+ * the names and sorts.
+ */
 export function listActiveTransactions(): Promise<TransactionListItem[]> {
-  return local(async (store) => {
-    const rows = (await store.list('transaction')).map(mapTransactionRow).sort(byDateDesc);
-    const names = new Map((await store.list('person')).map((p) => [p.id, p.name as string]));
-    const titles = new Map((await store.list('occasion')).map((o) => [o.id, o.title as string]));
-    // Archived references are rare: resolved one by one.
-    for (const t of rows) {
-      if (!names.has(t.personId)) {
-        names.set(t.personId, ((await store.get('person', t.personId))?.name as string) ?? '');
-      }
-      if (t.occasionId && !titles.has(t.occasionId)) {
-        titles.set(t.occasionId, ((await store.get('occasion', t.occasionId))?.title as string) ?? '');
-      }
-    }
-    return rows.map((t) => ({
-      ...t,
-      personName: names.get(t.personId) ?? '',
-      occasionTitle: t.occasionId ? (titles.get(t.occasionId) ?? null) : null,
-    }));
-  });
+  return local(async (store) =>
+    (await store.listTransactionsWithNames()).map((row) => {
+      const t = mapTransactionRow(row);
+      return {
+        ...t,
+        personName: row.person_name ?? '',
+        occasionTitle: t.occasionId ? (row.occasion_title ?? '') : null,
+      };
+    }),
+  );
 }
 
 /** One active transaction; missing or deleted (archived) → `not_found`. */

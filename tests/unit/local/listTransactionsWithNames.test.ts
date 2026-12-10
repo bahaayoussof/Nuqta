@@ -1,0 +1,84 @@
+// Transactions list query (FR-012, FR-015): one local query joins the person name and occasion
+// title, keeps archived references resolvable, drops archived transactions and sorts newest
+// transaction date first, then newest created first.
+import { type AccountStore, createAccountStore } from '@/services/local/accountStore';
+
+import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
+
+jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+
+const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+const P2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002';
+const O1 = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
+const tx = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`;
+
+let db: NodeSqliteDb;
+let store: AccountStore;
+
+const person = (name: string) => ({ name, phone: null, relationship: null, notes: null });
+const occasion = (title: string) => ({ title, type: 'WEDDING', occasion_date: null, notes: null });
+const transaction = (person_id: string, occasion_id: string | null, transaction_date: string) => ({
+  person_id,
+  occasion_id,
+  direction: 'RECEIVED',
+  amount_minor: 100,
+  transaction_date,
+  note: null,
+});
+
+beforeEach(async () => {
+  db = openNodeSqliteDb();
+  store = await createAccountStore(db, 'user-a');
+  await store.writeChange('person', 'create', P1, person('Ali'));
+  await store.writeChange('person', 'create', P2, person('Mona'));
+  await store.writeChange('occasion', 'create', O1, occasion('Wedding'));
+});
+
+afterEach(() => db.close());
+
+test('names joined, archived references still resolve, archived transactions left out', async () => {
+  await store.writeChange('transaction', 'create', tx(1), transaction(P1, O1, '2026-05-01'));
+  await store.writeChange('transaction', 'create', tx(2), transaction(P2, null, '2026-06-01'));
+  await store.writeChange('transaction', 'create', tx(3), transaction(P1, null, '2026-04-01'));
+  await store.writeChange('transaction', 'archive', tx(3), {});
+  await store.writeChange('person', 'archive', P2, {});
+  await store.writeChange('occasion', 'archive', O1, {});
+
+  const rows = await store.listTransactionsWithNames();
+  expect(rows.map((r) => [r.id, r.person_name, r.occasion_title])).toEqual([
+    [tx(2), 'Mona', null],
+    [tx(1), 'Ali', 'Wedding'],
+  ]);
+  expect(rows[0]).toMatchObject({
+    person_id: P2,
+    occasion_id: null,
+    direction: 'RECEIVED',
+    amount_minor: 100,
+    transaction_date: '2026-06-01',
+    archived_at: null,
+    sync_state: 'pending',
+  });
+});
+
+test('same date: newest created first', async () => {
+  await store.writeChange('transaction', 'create', tx(1), transaction(P1, null, '2026-05-01'));
+  await new Promise((r) => setTimeout(r, 5)); // distinct created_at (ms resolution)
+  await store.writeChange('transaction', 'create', tx(2), transaction(P1, null, '2026-05-01'));
+  await store.writeChange('transaction', 'create', tx(3), transaction(P1, null, '2026-04-30'));
+
+  expect((await store.listTransactionsWithNames()).map((r) => r.id)).toEqual([tx(2), tx(1), tx(3)]);
+});
+
+test('a reference with no local row resolves to null (the repository shows an empty name)', async () => {
+  await store.writeChange(
+    'transaction',
+    'create',
+    tx(1),
+    transaction('aaaaaaaa-aaaa-4aaa-8aaa-00000000ffff', null, '2026-05-01'),
+  );
+  const [row] = await store.listTransactionsWithNames();
+  expect(row.person_name).toBeNull();
+});
