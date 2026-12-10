@@ -51,7 +51,7 @@
     "date": "التاريخ",
     "note": "ملاحظة",
     "notePlaceholder": "اكتب ملاحظة (اختياري)",
-    "save": "حفظ المعاملة",
+    "save": "حفظ",
     "saveEdit": "حفظ التعديلات",
     "archivedSuffix": "(محذوف)"
   },
@@ -65,7 +65,7 @@
     "amountInvalid": "اكتب المبلغ بالأرقام بس.",
     "amountTooSmall": "المبلغ لازم يكون أكبر من صفر.",
     "amountDecimals": "ما ينفعش أكتر من رقمين بعد الفاصلة.",
-    "amountTooLarge": "أكبر مبلغ مسموح هو ١٠ مليون جنيه.",
+    "amountTooLarge": "أكبر مبلغ مسموح هو 10 مليون جنيه.",
     "personRequired": "اختار الشخص.",
     "noteTooLong": "الملاحظة طويلة أوي."
   },

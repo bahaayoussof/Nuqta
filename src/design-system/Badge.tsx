@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { SyncState } from '@/services/local/accountStore';
 
-import { fontFamily, radius, spacing, typography, useColors, type ColorRole } from './tokens';
+import { type ColorRole, createStyles, radius, spacing, useColors } from './tokens';
 
 /**
  * Shared Badge (DESIGN.md §12). Radius is locked at 4px — never a pill. The label always carries
@@ -29,6 +29,7 @@ export function Badge({
   tone: BadgeTone;
   size?: 'row' | 'summary';
 }) {
+  const styles = useStyles();
   const colors = useColors();
   const roles = toneRoles[tone];
   return (
@@ -56,6 +57,7 @@ export function Badge({
  * `marker.blocked`, DESIGN.md §43); nothing for a synced record.
  */
 export function SyncStateBadge({ state }: { state?: SyncState }) {
+  const styles = useStyles();
   const { t } = useTranslation('sync');
   if (!state || state === 'synced') return null;
   return (
@@ -65,7 +67,7 @@ export function SyncStateBadge({ state }: { state?: SyncState }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   badge: {
     alignSelf: 'flex-start',
     borderRadius: radius.badge,
@@ -81,17 +83,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space1,
   },
   label: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   summaryLabel: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
-});
+}));
 
 export default Badge;

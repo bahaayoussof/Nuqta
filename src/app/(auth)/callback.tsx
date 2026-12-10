@@ -1,11 +1,11 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth, useEmailLink } from '@/features/auth/useAuth';
 import { SessionCheckView } from '@/features/auth/SessionCheckView';
 
@@ -25,6 +25,7 @@ const exchangedCodes = new Set<string>();
  * - Anything else (a finished or failed Google attempt) returns to Welcome, which shows its result.
  */
 export default function CallbackScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -90,7 +91,7 @@ export default function CallbackScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -99,9 +100,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.space6,
   },
   body: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

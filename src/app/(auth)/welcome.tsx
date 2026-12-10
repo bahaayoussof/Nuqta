@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useAccountDeletedNotice } from '@/features/auth/useDeleteAccount';
 import { showLockedDataNotice } from '@/services/local/accountStore';
@@ -20,6 +20,7 @@ import { showLockedDataNotice } from '@/services/local/accountStore';
  * the button itself is the way to try again.
  */
 export default function WelcomeScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -73,7 +74,7 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   container: {
     flex: 1,
     paddingHorizontal: spacing.space6,
@@ -84,25 +85,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily,
-    fontSize: typography.display.fontSize,
-    fontWeight: typography.display.fontWeight,
-    lineHeight: typography.display.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.display.fontSize,
+    fontWeight: t.typography.display.fontWeight,
+    lineHeight: t.typography.display.lineHeight,
   },
   actions: {
     gap: spacing.space3,
   },
   notice: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
   error: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    fontWeight: typography.body.fontWeight,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

@@ -10,9 +10,9 @@
   },
   "add": {
     "any": "إضافة",
-    "person": "ضيف شخص",
-    "transaction": "سجّل معاملة",
-    "occasion": "ضيف مناسبة"
+    "person": "شخص",
+    "transaction": "معاملة",
+    "occasion": "مناسبة"
   },
   "currency": {
     "EGP": "ج.م"

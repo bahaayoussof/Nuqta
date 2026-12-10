@@ -10,9 +10,9 @@
   },
   "add": {
     "any": "Add",
-    "person": "Add person",
-    "transaction": "Record transaction",
-    "occasion": "Add occasion"
+    "person": "Person",
+    "transaction": "Transaction",
+    "occasion": "Occasion"
   },
   "currency": {
     "EGP": "EGP"

@@ -1,16 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { appLanguage } from '@/i18n';
+import { Pressable, Text, View } from 'react-native';
 
 import {
+  type ColorRole,
+  createStyles,
   elevation,
-  fontFamily,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
-  type ColorRole,
 } from './tokens';
 
 /**
@@ -45,6 +42,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   size = 'default',
 }: SegmentedControlProps<T>) {
+  const styles = useStyles();
   const compact = size === 'compact';
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
@@ -92,7 +90,7 @@ export function SegmentedControl<T extends string>({
 // Export `px-2.5 py-1 text-xs` (10 / 4 / 12-16 px); 24 px segment + 10 + 10 hitSlop = 44 touch target.
 const COMPACT_HIT_SLOP = { top: spacing.space2 + 2, bottom: spacing.space2 + 2 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   track: {
     flexDirection: 'row',
     gap: spacing.space1,
@@ -120,15 +118,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   label: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
-    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+    fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
   },
   labelCompact: {
-    fontSize: typography.caption.fontSize + 1,
-    lineHeight: typography.caption.lineHeight,
+    fontSize: t.typography.caption.fontSize + 1,
+    lineHeight: t.typography.caption.lineHeight,
   },
-});
+}));
 
 export default SegmentedControl;

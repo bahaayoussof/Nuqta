@@ -45,7 +45,7 @@
     "notesPlaceholder": "Venue, hall, or other details...",
     "selectHint": "Tap to choose",
     "linkNote": "You can link any transaction to this occasion when you record it.",
-    "save": "Save occasion",
+    "save": "Save",
     "titleRequired": "Occasion name is required",
     "titleTooLong": "The occasion name is too long.",
     "typeRequired": "Choose an occasion type",

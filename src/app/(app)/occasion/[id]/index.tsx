@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
@@ -13,7 +13,7 @@ import { GroupedRow } from '@/design-system/GroupedRow';
 import { NotesCard } from '@/design-system/NotesCard';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import {
   occasionsMutationKeys,
   useArchiveOccasion,
@@ -31,6 +31,7 @@ import { formatCalendarDate } from '@/lib/dates';
  * record-transaction action. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
@@ -59,7 +60,8 @@ export default function OccasionDetailsScreen() {
   };
 
   // Virtualized like the Transactions list: 672 rows mounted at once kept the screen blank for ~1 s.
-  const rows = !loading && !error && occasion ? transactions : [];  const lastIndex = rows.length - 1;
+  const rows = !loading && !error && occasion ? transactions : [];
+  const lastIndex = rows.length - 1;
 
   let body;
   let footer = null;
@@ -180,7 +182,7 @@ export default function OccasionDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   historyTitle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -209,10 +211,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   sectionTitle: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   // Pinned to the bottom when the content is short; after the notes when it is long.
   delete: {
@@ -226,9 +228,9 @@ const styles = StyleSheet.create({
     gap: spacing.space3,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

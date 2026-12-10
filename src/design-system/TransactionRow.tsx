@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 import type { SyncState } from '@/services/local/accountStore';
 
 import { Badge, SyncStateBadge } from './Badge';
-import { fontFamily, spacing, typography, useColors } from './tokens';
+import { createStyles, spacing, useColors } from './tokens';
 
 /**
  * Canonical TransactionRow (DESIGN.md §15, Stitch `transactions_list_canonical`): person name and
@@ -35,6 +35,7 @@ export function TransactionRow({
   syncState,
   onPress,
 }: TransactionRowProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
@@ -68,7 +69,7 @@ export function TransactionRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -82,27 +83,27 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   name: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   meta: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   amountBlock: {
     alignItems: 'flex-end',
     gap: spacing.space1,
   },
   amount: {
-    fontFamily,
-    fontSize: typography.amountSmall.fontSize,
-    fontWeight: typography.amountMedium.fontWeight,
-    lineHeight: typography.amountSmall.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountSmall.fontSize,
+    fontWeight: t.typography.amountMedium.fontWeight,
+    lineHeight: t.typography.amountSmall.lineHeight,
     fontVariant: ['tabular-nums'],
   },
-});
+}));
 
 export default TransactionRow;

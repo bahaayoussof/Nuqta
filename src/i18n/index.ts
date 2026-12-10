@@ -20,13 +20,21 @@ import transactionsEn from './locales/en/transactions.json';
 
 // Arabic-first per Constitution Principle VI / specs/product.md — 'ar' is the default language,
 // not a fallback. Not itself a numbered task: minimal plumbing required for the auth namespace
-// (T017) and every i18next-keyed screen task to actually render.
-/** The app language, fixed at startup (no in-app language switcher yet). */
-export const appLanguage: 'ar' | 'en' = 'ar';
+// (T017) and every i18next-keyed screen task to actually render. The live language is
+// `i18n.language` (011).
 
 void i18n.use(initReactI18next).init({
-  lng: appLanguage,
-  fallbackLng: 'en',
+  // Synchronous initial value; the root gate applies the stored choice before the first screen
+  // draws (011 research R4). A re-run of this module (dev Fast Refresh after a locale edit) keeps
+  // the applied language: the gate's cached query would not apply the stored one again.
+  lng: i18n.isInitialized ? i18n.language : 'ar',
+  // 011 FR-021: no silent fallback to the other language. A missing key is caught by
+  // tests/unit/i18n/completeness.test.ts and logged in dev.
+  fallbackLng: false,
+  saveMissing: __DEV__,
+  missingKeyHandler: (lngs, ns, key) => {
+    console.error(`[i18n] missing ${lngs.join(',')}:${ns}:${key}`);
+  },
   ns: ['auth', 'common', 'persons', 'occasions', 'sync', 'transactions', 'home', 'settings'],
   defaultNS: 'auth',
   resources: {

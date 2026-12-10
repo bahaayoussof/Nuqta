@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } from '@/lib/dates';
 
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
-import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
 /**
  * Shared date picker (DESIGN.md §10 date selector, research R5, B1 = A — no dependency): a month
@@ -58,6 +58,7 @@ function NavButton({
   label: string;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <Pressable
@@ -84,6 +85,7 @@ export function DatePickerSheet({
   navigationLabels,
   todayLabel,
 }: DatePickerSheetProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
   const language = i18n.language;
@@ -211,7 +213,7 @@ export function DatePickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -227,10 +229,10 @@ const styles = StyleSheet.create({
   monthLabel: {
     flex: 1,
     textAlign: 'center',
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    lineHeight: typography.bodyStrong.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   week: {
     flexDirection: 'row',
@@ -239,10 +241,10 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     paddingVertical: spacing.space1,
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.caption.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.caption.fontWeight,
   },
   cell: {
     flex: 1,
@@ -258,14 +260,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayLabel: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     fontVariant: ['tabular-nums'],
   },
   dayLabelStrong: {
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
-});
+}));
 
 export default DatePickerSheet;

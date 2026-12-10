@@ -1,19 +1,18 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
 
 import { Badge, type BadgeTone } from './Badge';
 import {
+  type ColorRole,
+  createStyles,
   elevation,
-  fontFamily,
   radius,
   spacing,
-  typography,
   useColors,
   useElevationScheme,
-  type ColorRole,
 } from './tokens';
 
 /**
@@ -44,6 +43,7 @@ export interface BalanceSummaryProps {
 }
 
 export function BalanceSummary({ balanceMinor, status, currencyLabel }: BalanceSummaryProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   const { t, i18n } = useTranslation('common');
@@ -78,16 +78,16 @@ export function BalanceSummary({ balanceMinor, status, currencyLabel }: BalanceS
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   card: {
     borderRadius: radius.lg,
     padding: spacing.space5,
     gap: spacing.space3,
   },
   title: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   amountLine: {
     flexDirection: 'row',
@@ -96,19 +96,19 @@ const styles = StyleSheet.create({
     gap: spacing.space1,
   },
   amount: {
-    fontFamily,
-    fontSize: typography.amountLarge.fontSize,
-    fontWeight: typography.amountLarge.fontWeight,
-    lineHeight: typography.amountLarge.lineHeight,
-    letterSpacing: typography.amountLarge.letterSpacing,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    lineHeight: t.typography.amountLarge.lineHeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
     fontVariant: ['tabular-nums'],
   },
   currency: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default BalanceSummary;

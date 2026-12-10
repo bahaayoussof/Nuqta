@@ -1,8 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { runHermesBigIntCheck } from '@/dev/hermesBigIntCheck';
 
 /**
@@ -12,6 +12,7 @@ import { runHermesBigIntCheck } from '@/dev/hermesBigIntCheck';
  * user-facing copy (never shipped: `__DEV__` only).
  */
 export default function HermesBigIntScreen() {
+  const styles = useStyles();
   const colors = useColors();
   const [result] = useState(() => (__DEV__ ? runHermesBigIntCheck() : null));
 
@@ -43,15 +44,15 @@ export default function HermesBigIntScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   content: {
     flexGrow: 1,
     gap: spacing.space2,
     padding: spacing.space6,
   },
   line: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
-});
+}));

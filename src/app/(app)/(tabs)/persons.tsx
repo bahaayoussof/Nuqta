@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
@@ -14,7 +14,7 @@ import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { SegmentedControl, type SegmentOption } from '@/design-system/SegmentedControl';
 import { Toast } from '@/design-system/Toast';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import {
   countByStatus,
   filterPersons,
@@ -35,6 +35,7 @@ const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
  * the shared states (§43).
  */
 export default function PersonsScreen() {
+  const styles = useStyles();
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
@@ -204,7 +205,7 @@ export default function PersonsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -222,15 +223,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   footnote: {
     textAlign: 'center',
@@ -255,9 +256,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space8,
   },
   errorText: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
   },
-});
+}));

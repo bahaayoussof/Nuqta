@@ -22,6 +22,10 @@
     "light": "فاتح",
     "dark": "داكن"
   },
+  "language": {
+    "ar": "العربية",
+    "en": "English"
+  },
   "about": {
     "title": "عن نُقْطَة",
     "back": "رجوع",

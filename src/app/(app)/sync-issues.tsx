@@ -1,21 +1,14 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
-import {
-  fontFamily,
-  hairlineWidth,
-  radius,
-  spacing,
-  typography,
-  useColors,
-} from '@/design-system/tokens';
+import { createStyles, hairlineWidth, radius, spacing, useColors } from '@/design-system/tokens';
 import {
   issueTitle,
   reRead,
@@ -33,7 +26,14 @@ import type { DiscardPlan, Entity, ServerRow } from '@/services/local/accountSto
 const FIELDS: Record<Entity, string[]> = {
   person: ['name', 'phone', 'relationship', 'notes'],
   occasion: ['title', 'type', 'occasion_date', 'notes'],
-  transaction: ['amount_minor', 'person_id', 'occasion_id', 'direction', 'transaction_date', 'note'],
+  transaction: [
+    'amount_minor',
+    'person_id',
+    'occasion_id',
+    'direction',
+    'transaction_date',
+    'note',
+  ],
 };
 
 /** 006: the discard dialog in view — plan evaluated when Discard is tapped (FR-022b). */
@@ -48,6 +48,7 @@ type Values = Record<string, unknown>;
  * that card, nothing changes. Local data stays as it is in every failure (ADR-026).
  */
 export default function SyncIssuesScreen() {
+  const styles = useStyles();
   const { t, i18n } = useTranslation('sync');
   const colors = useColors();
   const router = useRouter();
@@ -329,7 +330,7 @@ export default function SyncIssuesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -347,15 +348,15 @@ const styles = StyleSheet.create({
     borderWidth: hairlineWidth,
   },
   name: {
-    fontFamily,
-    fontSize: typography.bodyStrong.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.bodyStrong.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   fields: {
     borderTopWidth: hairlineWidth,
@@ -373,25 +374,25 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     flex: 1,
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   columnHead: {
     flex: 1,
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   fieldValue: {
     flex: 1,
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
   strong: {
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   actions: {
     flexDirection: 'row',
@@ -402,4 +403,4 @@ const styles = StyleSheet.create({
   action: {
     flexGrow: 1,
   },
-});
+}));

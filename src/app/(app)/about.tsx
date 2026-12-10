@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
-import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
 
@@ -14,6 +14,7 @@ const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
  * Pushed on the `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
+  const styles = useStyles();
   const { t } = useTranslation();
   const router = useRouter();
   const colors = useColors();
@@ -52,13 +53,13 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   body: { padding: spacing.space6, gap: spacing.space3, alignItems: 'flex-start' },
-  appName: { fontFamily, ...typography.title },
-  paragraph: { fontFamily, ...typography.body },
-  heading: { fontFamily, ...typography.bodyStrong, marginTop: spacing.space3 },
+  appName: { fontFamily: t.fontFamily, ...t.typography.title },
+  paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
+  heading: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, marginTop: spacing.space3 },
   ltr: { direction: 'ltr', alignSelf: 'stretch' },
-  credit: { fontFamily, ...typography.body },
-  version: { fontFamily, ...typography.caption, marginTop: spacing.space3 },
-});
+  credit: { fontFamily: t.fontFamily, ...t.typography.body },
+  version: { fontFamily: t.fontFamily, ...t.typography.caption, marginTop: spacing.space3 },
+}));

@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { fontFamily, icon, spacing, typography, useColors } from './tokens';
+import { createStyles, icon, spacing, useColors } from './tokens';
 
 /**
  * Shared OptionList (DESIGN.md §22, research R6): single-choice rows for a `BottomSheet` — optional
@@ -23,6 +23,7 @@ export interface OptionListProps<T extends string> {
 }
 
 export function OptionList<T extends string>({ options, selected, onSelect }: OptionListProps<T>) {
+  const styles = useStyles();
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup">
@@ -62,11 +63,7 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
               ) : null}
             </View>
             {isSelected ? (
-              <Icon
-                name="check"
-                size={icon.size - spacing.space1}
-                color={colors.textPrimary}
-              />
+              <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
             ) : null}
           </Pressable>
         );
@@ -75,7 +72,7 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -90,18 +87,18 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   label: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   selectedLabel: {
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
-});
+}));
 
 export default OptionList;

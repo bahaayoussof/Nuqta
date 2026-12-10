@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
-import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
 /**
  * Shared Add/Edit layout (DESIGN.md §10 `FormScreen`, Stitch `add_edit_person` /
@@ -35,6 +35,7 @@ export function FormScreen({
   errorText,
   children,
 }: FormScreenProps) {
+  const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
@@ -68,11 +69,7 @@ export function FormScreen({
 
         {note ? (
           <View style={styles.note}>
-            <Icon
-              name="info"
-              size={icon.size - spacing.space2}
-              color={colors.textMuted}
-            />
+            <Icon name="info" size={icon.size - spacing.space2} color={colors.textMuted} />
             <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>
               {note}
             </Text>
@@ -101,7 +98,7 @@ export function FormScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
@@ -122,9 +119,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   caption: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   note: {
     flexDirection: 'row',
@@ -134,9 +131,9 @@ const styles = StyleSheet.create({
   },
   noteText: {
     flexShrink: 1,
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   footer: {
     gap: spacing.space2,
@@ -145,10 +142,10 @@ const styles = StyleSheet.create({
     borderTopWidth: hairlineWidth,
   },
   error: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default FormScreen;

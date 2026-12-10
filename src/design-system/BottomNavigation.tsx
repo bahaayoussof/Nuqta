@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type BoldIconName } from './Icon';
-import { fontFamily, hairlineWidth, spacing, typography, useColors } from './tokens';
+import { createStyles, hairlineWidth, spacing, useColors, useLanguageTokens } from './tokens';
 
 /**
  * Canonical BottomNavigation (DESIGN.md §19, Stitch `persons_list_canonical`). The order and
@@ -32,9 +32,11 @@ export interface BottomNavigationTab {
 }
 
 export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
+  const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation('common');
+  const { typography } = useLanguageTokens();
 
   return (
     <View
@@ -87,7 +89,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   bar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -102,10 +104,10 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   label: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
-});
+}));
 
 export default BottomNavigation;

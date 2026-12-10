@@ -1078,3 +1078,200 @@
 | 14:20 | Edited specs/005-transactions/contracts/ui-screens.md | inline fix | ~46 |
 | 14:49 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
 | 14:49 | Edited src/app/(app)/(tabs)/index.tsx | — | ~0 |
+
+## Session: 2026-12-10 15:15
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-12-10 15:16
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:17 | Created .specify/feature.json | — | ~18 |
+| 15:18 | Created specs/011-runtime-language-switch/spec.md | — | ~5667 |
+| 15:18 | Created specs/011-runtime-language-switch/checklists/requirements.md | — | ~429 |
+
+## Session: 2026-12-10 15:19
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 15:21 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~74 |
+| 15:21 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~48 |
+| 15:22 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~27 |
+| 15:22 | Edited specs/011-runtime-language-switch/spec.md | 1→2 lines | ~63 |
+| 15:22 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~49 |
+| 15:23 | Edited specs/011-runtime-language-switch/checklists/requirements.md | inline fix | ~22 |
+| 15:23 | Edited specs/011-runtime-language-switch/checklists/requirements.md | modified 2() | ~57 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | expanded (+7 lines) | ~159 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | 1→3 lines | ~226 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~85 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~102 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~64 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~44 |
+| 15:26 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~33 |
+| 15:27 | Edited specs/011-runtime-language-switch/spec.md | — | ~0 |
+| 15:27 | Edited specs/011-runtime-language-switch/spec.md | 2→3 lines | ~63 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | 2→3 lines | ~104 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~114 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | 1→2 lines | ~106 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | inline fix | ~36 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | — | ~0 |
+| 15:29 | Edited specs/011-runtime-language-switch/spec.md | 2→3 lines | ~67 |
+| 15:33 | Created specs/011-runtime-language-switch/research.md | — | ~2344 |
+| 15:33 | Created specs/011-runtime-language-switch/data-model.md | — | ~530 |
+| 15:33 | Created specs/011-runtime-language-switch/contracts/language-ui.md | — | ~830 |
+| 15:34 | Created specs/011-runtime-language-switch/quickstart.md | — | ~701 |
+| 15:34 | Created specs/011-runtime-language-switch/plan.md | — | ~1903 |
+| 15:36 | Edited specs/011-runtime-language-switch/research.md | 2→4 lines | ~79 |
+| 15:36 | Edited specs/011-runtime-language-switch/plan.md | 2→2 lines | ~51 |
+| 15:36 | Edited specs/011-runtime-language-switch/plan.md | 3→3 lines | ~62 |
+| 15:36 | Edited specs/011-runtime-language-switch/plan.md | 1→2 lines | ~40 |
+| 15:36 | Edited specs/011-runtime-language-switch/plan.md | modified check() | ~62 |
+| 15:39 | Created specs/011-runtime-language-switch/tasks.md | — | ~6543 |
+| 15:39 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~26 |
+| 15:39 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~59 |
+| 15:46 | Edited src/app/_layout.tsx | CSS: T001, when | ~105 |
+| 15:46 | Edited src/app/_layout.tsx | inline fix | ~14 |
+| 15:47 | Created tests/unit/settings/language.test.ts | — | ~1277 |
+| 15:47 | Created src/features/settings/language.ts | — | ~639 |
+| 15:47 | Created src/features/settings/useLanguage.ts | — | ~382 |
+| 15:49 | Created tests/unit/design-system/createStyles.test.tsx | — | ~803 |
+| 15:50 | Edited src/app/_layout.tsx | — | ~0 |
+| 15:50 | Edited src/app/_layout.tsx | inline fix | ~11 |
+
+## Session: 2026-12-10 15:58
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 16:05 | Edited src/i18n/index.ts | expanded (+8 lines) | ~178 |
+| 16:05 | Edited src/app/_layout.tsx | modified PreferencesGate() | ~148 |
+| 16:05 | Edited src/app/_layout.tsx | 6→6 lines | ~74 |
+| 16:05 | Edited src/app/_layout.tsx | added 1 import(s) | ~44 |
+| 16:06 | Created tests/unit/settings/preferencesGate.test.tsx | — | ~514 |
+| 16:07 | Created src/features/settings/PreferencesGate.tsx | — | ~194 |
+| 16:07 | Edited src/app/_layout.tsx | — | ~0 |
+| 16:07 | Edited src/app/_layout.tsx | 2→1 lines | ~20 |
+| 16:09 | Edited tests/unit/settings/preferencesGate.test.tsx | 11→6 lines | ~69 |
+| 16:09 | Edited tests/unit/settings/preferencesGate.test.tsx | 7→6 lines | ~72 |
+| 16:10 | Edited src/design-system/tokens.ts | modified makeTypography() | ~333 |
+| 16:10 | Edited src/design-system/tokens.ts | modified createStyles() | ~374 |
+| 16:10 | Edited src/design-system/tokens.ts | added 1 import(s) | ~31 |
+| 16:11 | Edited src/i18n/locales/ar/settings.json | 2→7 lines | ~32 |
+| 16:11 | Edited src/i18n/locales/en/settings.json | 2→7 lines | ~32 |
+| 16:11 | Edited src/app/(app)/(tabs)/settings.tsx | added nullish coalescing | ~189 |
+| 16:11 | Edited src/app/(app)/(tabs)/settings.tsx | 2→4 lines | ~42 |
+| 16:11 | Edited src/app/(app)/(tabs)/settings.tsx | added 2 import(s) | ~294 |
+| 16:13 | Edited tests/integration/settings/settings-screen.test.tsx | CSS: 011 | ~104 |
+| 16:13 | Edited tests/integration/settings/settings-screen.test.tsx | 2→5 lines | ~37 |
+| 16:13 | Edited tests/integration/settings/settings-screen.test.tsx | CSS: 011 | ~38 |
+| 16:15 | Created tests/integration/settings/language-switch.test.tsx | — | ~1952 |
+| 16:15 | Edited tests/integration/settings/settings-screen.test.tsx | CSS: 011 | ~56 |
+| 16:15 | Edited tests/integration/settings/language-switch.test.tsx | 11→15 lines | ~240 |
+| 16:17 | Edited tests/integration/settings/language-switch.test.tsx | CSS: deep | ~38 |
+| 16:19 | Edited src/design-system/tokens.ts | modified useAppLanguage() | ~217 |
+| 16:19 | Edited src/design-system/AppHeader.tsx | CSS: fontFamily | ~42 |
+| 16:19 | Edited src/design-system/AppHeader.tsx | 2→1 lines | ~26 |
+| 16:19 | Edited src/design-system/AppHeader.tsx | modified if() | ~43 |
+| 16:19 | Edited src/design-system/AppHeader.tsx | inline fix | ~22 |
+| 16:19 | Edited src/design-system/BottomNavigation.tsx | 2→3 lines | ~26 |
+| 16:19 | Edited src/design-system/BottomNavigation.tsx | inline fix | ~27 |
+| 16:19 | Edited src/design-system/SettingsRow.tsx | CSS: fontFamily | ~141 |
+| 16:19 | Edited src/design-system/SettingsRow.tsx | 2→3 lines | ~32 |
+| 16:19 | Edited src/design-system/SettingsRow.tsx | inline fix | ~13 |
+| 16:19 | Edited src/features/auth/SessionCheckView.tsx | inline fix | ~23 |
+| 16:19 | Edited src/features/auth/SessionCheckView.tsx | 2→3 lines | ~30 |
+| 16:19 | Edited src/features/sync/BlockedStoreView.tsx | inline fix | ~23 |
+| 16:19 | Edited src/features/sync/BlockedStoreView.tsx | 2→3 lines | ~35 |
+| 16:20 | Edited src/i18n/index.ts | 4→3 lines | ~33 |
+| 16:20 | Edited src/design-system/tokens.ts | 6→4 lines | ~37 |
+| 16:20 | Edited src/design-system/tokens.ts | 3→1 lines | ~6 |
+| 16:20 | Edited src/design-system/tokens.ts | 14→11 lines | ~230 |
+| 16:20 | Edited src/design-system/tokens.ts | 4→2 lines | ~6 |
+| 16:21 | Edited src/app/_layout.tsx | — | ~0 |
+| 16:23 | Edited src/design-system/tokens.ts | 3→6 lines | ~56 |
+| 16:39 | 011 T013-T021: createStyles codemod 48 files (value-identical verified), useLanguageTokens, appLanguage removed, tests fixed; T022 blocked (release build on phone) | src/design-system/*, src/app/**, tests/integration/settings/* | gates green 1018/59/0 | ~120k |
+
+## Session: 2026-12-10 16:41
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-12-10 16:41
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-12-10 16:42
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+
+## Session: 2026-12-10 16:42
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 17:02 | Edited specs/011-runtime-language-switch/tasks.md | modified local() | ~692 |
+| 17:03 | 011 T022 PASS (33 pairs pixdiff), T023 run: state kept, SC-001 fail ~1.0-1.6s debug | tasks.md Evidence, D:/Android/nuqta-011-evidence | reported | ~60k |
+| 17:18 | Edited specs/011-runtime-language-switch/tasks.md | 1→6 lines | ~317 |
+| 17:18 | 011 release APK (arm64, no R8) installed; SC-001 PASS: 10 switches land by 172-336 ms (on-device timing) | tasks.md Evidence | reported | ~40k |
+| 17:22 | Created tests/unit/settings/languageSave.test.tsx | — | ~966 |
+| 17:30 | Edited tests/unit/settings/languageSave.test.tsx | CSS: get | ~135 |
+| 17:36 | Edited src/features/settings/language.ts | added 2 condition(s) | ~212 |
+| 17:36 | Edited src/features/settings/useLanguage.ts | modified useSetLanguage() | ~111 |
+| 17:36 | Edited tests/unit/settings/language.test.ts | 10→10 lines | ~125 |
+| 17:36 | Edited tests/unit/settings/languageSave.test.tsx | 3→3 lines | ~22 |
+| 17:36 | Edited tests/unit/settings/languageSave.test.tsx | 2→3 lines | ~24 |
+| 17:36 | Edited tests/unit/settings/languageSave.test.tsx | CSS: renderer | ~18 |
+| 17:38 | Edited tests/unit/settings/languageSave.test.tsx | 2→3 lines | ~58 |
+| 17:38 | Edited tests/unit/settings/languageSave.test.tsx | 2→3 lines | ~37 |
+| 17:45 | Edited src/features/settings/useLanguage.ts | — | ~0 |
+| 17:45 | Edited src/features/settings/language.ts | added error handling | ~67 |
+| 17:47 | Edited src/features/settings/language.ts | 3→5 lines | ~80 |
+| 17:48 | Edited src/features/sync/OtherAccountData.tsx | CSS: numberingSystem, FR-013 | ~55 |
+| 17:48 | Edited src/i18n/locales/ar/transactions.json | "أكبر مبلغ مسموح هو ١٠ ملي" → "أكبر مبلغ مسموح هو 10 ملي" | ~10 |
+| 17:48 | Edited src/features/sync/OtherAccountData.tsx | inline fix | ~15 |
+| 17:50 | Created src/features/settings/language.ts | — | ~696 |
+| 17:50 | Created src/features/settings/useLanguage.ts | — | ~261 |
+| 17:50 | Created src/features/settings/PreferencesGate.tsx | — | ~148 |
+| 17:50 | Edited src/app/(app)/(tabs)/settings.tsx | 7→8 lines | ~106 |
+| 17:50 | Edited src/app/(app)/(tabs)/settings.tsx | "system" → "ar" | ~14 |
+| 17:50 | Edited src/app/(app)/(tabs)/settings.tsx | inline fix | ~19 |
+| 17:50 | Edited src/app/(app)/(tabs)/settings.tsx | inline fix | ~19 |
+| 17:50 | Edited src/app/(app)/(tabs)/settings.tsx | 7→6 lines | ~58 |
+| 17:50 | Edited src/i18n/locales/ar/settings.json | 3→2 lines | ~7 |
+| 17:50 | Edited src/i18n/locales/en/settings.json | 3→2 lines | ~5 |
+| 17:50 | Created tests/unit/settings/language.test.ts | — | ~1124 |
+| 17:52 | Edited tests/integration/settings/settings-screen.test.tsx | — | ~0 |
+| 17:52 | Edited tests/integration/settings/language-switch.test.tsx | expanded (+8 lines) | ~296 |
+| 17:52 | Edited tests/integration/settings/language-switch.test.tsx | 7→8 lines | ~127 |
+| 17:54 | Edited tests/unit/settings/languageSave.test.tsx | CSS: onRender, m | ~36 |
+| 17:54 | Edited tests/unit/settings/languageSave.test.tsx | inline fix | ~14 |
+| 18:06 | Edited tests/unit/settings/language.test.ts | expanded (+15 lines) | ~153 |
+| 18:08 | Created tests/unit/i18n/completeness.test.ts | — | ~2496 |
+| 18:08 | Edited tests/unit/i18n/completeness.test.ts | added 1 condition(s) | ~204 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | modified resolution() | ~204 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~6 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~5 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~6 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | "settings:language.${Langu" → "settings:language.${AppLa" | ~10 |
+| 18:46 | Edited specs/011-runtime-language-switch/tasks.md | inline fix | ~224 |
+| 18:47 | Edited specs/011-runtime-language-switch/tasks.md | modified test() | ~964 |
+| 18:47 | Edited specs/011-runtime-language-switch/plan.md | inline fix | ~36 |
+| 18:47 | Edited specs/011-runtime-language-switch/plan.md | inline fix | ~14 |
+| 18:47 | Edited specs/011-runtime-language-switch/plan.md | inline fix | ~6 |
+| 18:47 | Edited specs/011-runtime-language-switch/plan.md | 2→2 lines | ~34 |
+| 18:47 | Edited specs/011-runtime-language-switch/research.md | modified part() | ~87 |
+| 18:47 | Edited specs/011-runtime-language-switch/research.md | modified part() | ~51 |
+| 18:47 | Edited specs/011-runtime-language-switch/checklists/requirements.md | inline fix | ~43 |
+| 18:47 | Edited specs/011-runtime-language-switch/checklists/requirements.md | modified 3() | ~95 |
+| 18:54 | Edited src/i18n/index.ts | 1→2 lines | ~10 |
+| 18:55 | Edited src/i18n/index.ts | 3→4 lines | ~96 |
+| 18:55 | Edited src/i18n/index.ts | 2→1 lines | ~6 |
+| 18:56 | Edited src/i18n/locales/en/settings.json | inline fix | ~11 |
+| 18:56 | Edited src/i18n/locales/en/settings.json | inline fix | ~9 |

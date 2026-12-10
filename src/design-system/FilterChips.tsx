@@ -1,16 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { appLanguage } from '@/i18n';
-
-import {
-  elevation,
-  fontFamily,
-  radius,
-  spacing,
-  typography,
-  useColors,
-  useElevationScheme,
-} from './tokens';
+import { createStyles, elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
 
 /**
  * Shared FilterChips (DESIGN.md §20, Stitch `persons_list_canonical`): pill-shaped quick filters,
@@ -35,6 +25,7 @@ export function FilterChips<T extends string>({
   selected,
   onSelect,
 }: FilterChipsProps<T>) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
 
@@ -71,7 +62,7 @@ export function FilterChips<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -83,11 +74,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space1,
   },
   label: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
   },
-});
+}));
 
 export default FilterChips;

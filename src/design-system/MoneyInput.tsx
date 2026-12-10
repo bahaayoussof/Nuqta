@@ -1,15 +1,7 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput as RNTextInput, View } from 'react-native';
+import { Text, TextInput as RNTextInput, View } from 'react-native';
 
-import {
-  elevation,
-  fontFamily,
-  radius,
-  spacing,
-  typography,
-  useColors,
-  useElevationScheme,
-} from './tokens';
+import { createStyles, elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
 
 /**
  * Canonical MoneyInput (DESIGN.md §14, Stitch `add_transaction`): small top label, large centered
@@ -37,6 +29,7 @@ export function MoneyInput({
   currency,
   helper,
 }: MoneyInputProps) {
+  const styles = useStyles();
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   const [focused, setFocused] = useState(false);
@@ -91,7 +84,7 @@ export function MoneyInput({
 
 const CIRCLE = spacing.space10 * 3;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -110,9 +103,9 @@ const styles = StyleSheet.create({
     borderRadius: CIRCLE / 2,
   },
   label: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   amountLine: {
     alignSelf: 'stretch',
@@ -125,25 +118,25 @@ const styles = StyleSheet.create({
     minWidth: spacing.space10,
     padding: 0,
     textAlign: 'center',
-    fontFamily,
-    fontSize: typography.amountLarge.fontSize,
-    fontWeight: typography.amountLarge.fontWeight,
-    lineHeight: typography.amountLarge.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    lineHeight: t.typography.amountLarge.lineHeight,
     fontVariant: ['tabular-nums'],
   },
   currency: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    fontWeight: typography.bodyStrong.fontWeight,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   helper: {
     alignSelf: 'stretch',
     textAlign: 'center',
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
-});
+}));
 
 export default MoneyInput;

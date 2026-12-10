@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   TextInput as RNTextInput,
-  StyleSheet,
   Text,
   View,
   type TextInputProps as RNTextInputProps,
 } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { fontFamily, hairlineWidth, icon, radius, spacing, typography, useColors } from './tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
 /**
  * Shared TextInput primitive — base of the one shared input family (DESIGN.md §10).
@@ -67,6 +66,7 @@ export function TextInput({
   onChangeText,
   ...rest
 }: TextInputPrimitiveProps) {
+  const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
@@ -134,11 +134,7 @@ export function TextInput({
         <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{label}</Text>
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
           {leadingIcon ? (
-            <Icon
-              name={leadingIcon}
-              size={icon.size - spacing.space1}
-              color={colors.textMuted}
-            />
+            <Icon name={leadingIcon} size={icon.size - spacing.space1} color={colors.textMuted} />
           ) : null}
           <View style={[styles.valueField, ltrDigits && styles.ltr]}>{input}</View>
         </View>
@@ -176,14 +172,14 @@ export function TextInput({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   container: {
     gap: spacing.space1,
   },
   label: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   field: {
     borderRadius: radius.md,
@@ -194,9 +190,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   input: {
-    fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
     padding: 0,
   },
   placeholderOverlay: {
@@ -215,14 +211,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   placeholder: {
-    fontFamily,
-    fontSize: typography.secondary.fontSize,
-    lineHeight: typography.secondary.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   helper: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   groupedRow: {
     gap: spacing.space1,
@@ -230,10 +226,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   groupedLabel: {
-    fontFamily,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   valueLine: {
     flexDirection: 'row',
@@ -244,19 +240,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   groupedInput: {
-    fontWeight: typography.bodyStrong.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   // Notes (`NotesInput`, DESIGN.md §10): icon on the first line, two lines minimum, text from the top.
   valueLineTop: {
     alignItems: 'flex-start',
   },
   groupedMultiline: {
-    minHeight: typography.body.lineHeight * 2,
+    minHeight: t.typography.body.lineHeight * 2,
     textAlignVertical: 'top',
   },
   ltr: {
     direction: 'ltr',
   },
-});
+}));
 
 export default TextInput;
