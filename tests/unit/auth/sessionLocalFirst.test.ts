@@ -289,4 +289,31 @@ describe('the profile a store load writes', () => {
     expect(await store.profile()).toMatchObject({ displayName: 'Newer' });
     await closeAccountStore(A);
   });
+
+  test('the check and the write compare the times the server sends, in one statement', async () => {
+    const { store } = await openAccountStore(A);
+    const saved = (displayName: string, at: string | undefined) => ({
+      ...cachedProfile,
+      displayName,
+      updatedAt: at,
+    });
+
+    // Server format: microseconds and an offset. 12:00+02:00 is 10:00Z, later than 09:30Z.
+    await store.setProfile(saved('Saved', '2026-06-01T12:00:00.123456+02:00'));
+    await store.setProfileUnlessNewer(saved('Older', '2026-06-01T09:30:00Z'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Saved' });
+
+    await store.setProfileUnlessNewer(saved('Same', '2026-06-01T12:00:00.123456+02:00'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Same' });
+
+    await store.setProfileUnlessNewer(saved('Later', '2026-06-01T10:00:01Z'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Later' });
+
+    // No readable time on either side: written, as before.
+    await store.setProfileUnlessNewer(saved('NoTime', undefined));
+    expect(await store.profile()).toMatchObject({ displayName: 'NoTime' });
+    await store.setProfileUnlessNewer(saved('Unreadable', 'u'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Unreadable' });
+    await closeAccountStore(A);
+  });
 });

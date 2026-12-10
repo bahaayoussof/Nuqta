@@ -662,6 +662,21 @@ export async function createAccountStore(db: Db, userId: string) {
       await db.runAsync('UPDATE meta SET profile_json = ? WHERE id = 1', [JSON.stringify(profile)]);
     },
 
+    /**
+     * Writes `profile` unless the saved one has a later `updatedAt`. The check and the write are one
+     * statement, so a newer profile saved meanwhile (the online session check) is never overwritten
+     * by an older one. A missing or unreadable time on either side writes, as `setProfile` would.
+     */
+    setProfileUnlessNewer: async (profile: unknown) => {
+      const at = (profile as { updatedAt?: unknown } | null)?.updatedAt;
+      await db.runAsync(
+        `UPDATE meta SET profile_json = ? WHERE id = 1 AND NOT coalesce(
+           json_type(profile_json, '$.updatedAt') = 'text'
+           AND julianday(json_extract(profile_json, '$.updatedAt')) > julianday(?), 0)`,
+        [JSON.stringify(profile), typeof at === 'string' ? at : null],
+      );
+    },
+
     /** Conflict, with a freshly re-read server row (data-model §3, Clarification Q4). */
     resolveKeepMine: (entityId: string, row: ServerRow) =>
       inTx(db, async (tx) => {
