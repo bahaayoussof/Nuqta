@@ -2,13 +2,15 @@
  * 007 T003: `expo-file-system` (class API) backed by real files, for tests whose expo-sqlite mock
  * also writes real files. `Directory(Paths.document, 'SQLite')` maps to `sqliteDir()` (a getter,
  * so a `jest.mock` factory can run before the test's directory constant exists). Only the members
- * the app uses: `exists`, `bytes()`, `delete()`, `list()`, `name`.
+ * the app uses: `exists`, `size`, `bytes()`, `open()` (read-only handle: `readBytes`, `close`),
+ * `delete()`, `list()`, `name`.
  *
  *   jest.mock('expo-file-system', () =>
  *     jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir));
  *
  * Fault injection through `jest.requireMock('expo-file-system').__faults`: a path matching
- * `exists` / `bytes` / `delete` throws on that call; one matching `survive` ignores `delete()`.
+ * `exists` / `bytes` / `delete` throws on that call (`bytes` also covers `open()`, the other way to
+ * read a file's bytes); one matching `survive` ignores `delete()`.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -16,6 +18,9 @@ import * as path from 'node:path';
 export type FsFaults = { exists?: RegExp; bytes?: RegExp; delete?: RegExp; survive?: RegExp };
 
 const DOCUMENT = '<document>';
+
+/** The two `FileMode` values the app may pass (expo-file-system's enum values). */
+const FileMode = { ReadOnly: 'r', ReadWrite: 'rw' } as const;
 
 export function nodeFsExpoFileSystem(sqliteDir: () => string) {
   const faults: FsFaults = {};
@@ -45,9 +50,35 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
       fault('exists', this.path);
       return isKind(this.path, false);
     }
+    /** Like expo-file-system: 0 when the file does not exist or cannot be read. */
+    get size() {
+      try {
+        return fs.statSync(this.path).size;
+      } catch {
+        return 0;
+      }
+    }
     async bytes() {
       fault('bytes', this.path);
       return new Uint8Array(fs.readFileSync(this.path));
+    }
+    open(mode?: string) {
+      fault('bytes', this.path);
+      if (mode !== FileMode.ReadOnly)
+        throw new Error(`only read-only handles are supported: ${mode}`);
+      const fd = fs.openSync(this.path, 'r');
+      let offset = 0;
+      return {
+        readBytes(length: number) {
+          const buffer = Buffer.alloc(length);
+          const read = fs.readSync(fd, buffer, 0, length, offset);
+          offset += read;
+          return new Uint8Array(buffer.subarray(0, read));
+        },
+        close() {
+          fs.closeSync(fd);
+        },
+      };
     }
     delete() {
       fault('delete', this.path);
@@ -76,5 +107,5 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
     }
   }
 
-  return { File, Directory, Paths: { document: { path: DOCUMENT } }, __faults: faults };
+  return { File, Directory, FileMode, Paths: { document: { path: DOCUMENT } }, __faults: faults };
 }
