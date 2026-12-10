@@ -132,6 +132,27 @@ function pick(source: Record<string, unknown>, keys: readonly string[]): Record<
   return out;
 }
 
+type ProfileTime = { seconds: number; fraction: string };
+
+/**
+ * A profile's `updatedAt` at full precision, or null when missing or unreadable. The server sends
+ * microseconds, which `Date.parse` (and SQLite's date functions) cut to milliseconds, so the
+ * fraction is kept apart as fixed-width digits and compared after the whole seconds.
+ */
+function profileTime(profile: unknown): ProfileTime | null {
+  const at = (profile as { updatedAt?: unknown } | null)?.updatedAt;
+  if (typeof at !== 'string') return null;
+  const frac = /\.(\d+)/.exec(at);
+  const seconds = Date.parse(frac ? at.replace(frac[0], '') : at);
+  if (Number.isNaN(seconds)) return null;
+  return { seconds, fraction: (frac?.[1] ?? '').padEnd(9, '0').slice(0, 9) };
+}
+
+const laterThan = (a: ProfileTime | null, b: ProfileTime | null) =>
+  a !== null &&
+  b !== null &&
+  (a.seconds > b.seconds || (a.seconds === b.seconds && a.fraction > b.fraction));
+
 const LOCK_RETRY_MS = [50, 100, 200, 400, 800, 1600, 2000]; // ≈ 5 s in total
 
 /**
@@ -663,18 +684,25 @@ export async function createAccountStore(db: Db, userId: string) {
     },
 
     /**
-     * Writes `profile` unless the saved one has a later `updatedAt`. The check and the write are one
-     * statement, so a newer profile saved meanwhile (the online session check) is never overwritten
-     * by an older one. A missing or unreadable time on either side writes, as `setProfile` would.
+     * Writes `profile` unless the saved one has a later `updatedAt`. The write only lands on the
+     * exact profile that was compared (compare-and-set): if a newer one was saved meanwhile (the
+     * online session check), the comparison runs again, so an older profile never overwrites it.
+     * A missing or unreadable time on either side writes, as `setProfile` would.
      */
     setProfileUnlessNewer: async (profile: unknown) => {
-      const at = (profile as { updatedAt?: unknown } | null)?.updatedAt;
-      await db.runAsync(
-        `UPDATE meta SET profile_json = ? WHERE id = 1 AND NOT coalesce(
-           json_type(profile_json, '$.updatedAt') = 'text'
-           AND julianday(json_extract(profile_json, '$.updatedAt')) > julianday(?), 0)`,
-        [JSON.stringify(profile), typeof at === 'string' ? at : null],
-      );
+      const incoming = profileTime(profile);
+      const json = JSON.stringify(profile);
+      for (;;) {
+        const [{ profile_json: saved }] = await db.getAllAsync<{ profile_json: string | null }>(
+          'SELECT profile_json FROM meta WHERE id = 1',
+        );
+        if (laterThan(saved === null ? null : profileTime(JSON.parse(saved)), incoming)) return;
+        const { changes } = await db.runAsync(
+          'UPDATE meta SET profile_json = ? WHERE id = 1 AND profile_json IS ?',
+          [json, saved],
+        );
+        if (changes === 1) return;
+      }
     },
 
     /** Conflict, with a freshly re-read server row (data-model §3, Clarification Q4). */

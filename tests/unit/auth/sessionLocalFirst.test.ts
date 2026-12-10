@@ -290,7 +290,32 @@ describe('the profile a store load writes', () => {
     await closeAccountStore(A);
   });
 
-  test('the check and the write compare the times the server sends, in one statement', async () => {
+  test('a newer profile saved while the write is under way is kept', async () => {
+    const { store } = await openAccountStore(A);
+    await store.setProfile(cachedProfile);
+    const newer = { ...cachedProfile, displayName: 'New', updatedAt: '2026-06-01T00:00:00Z' };
+    // The online check saves between the comparison and the write of the older profile.
+    await Promise.all([store.setProfileUnlessNewer(cachedProfile), store.setProfile(newer)]);
+    expect(await store.profile()).toMatchObject({ displayName: 'New' });
+    await closeAccountStore(A);
+  });
+
+  test('the comparison keeps the microseconds the server sends', async () => {
+    const { store } = await openAccountStore(A);
+    const saved = (displayName: string, updatedAt: string) => ({
+      ...cachedProfile,
+      displayName,
+      updatedAt,
+    });
+    await store.setProfile(saved('Saved', '2026-06-01T10:00:00.123999+00:00'));
+    await store.setProfileUnlessNewer(saved('Older', '2026-06-01T10:00:00.123456+00:00'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Saved' });
+    await store.setProfileUnlessNewer(saved('Later', '2026-06-01T10:00:00.124+00:00'));
+    expect(await store.profile()).toMatchObject({ displayName: 'Later' });
+    await closeAccountStore(A);
+  });
+
+  test('the check and the write compare the times the server sends', async () => {
     const { store } = await openAccountStore(A);
     const saved = (displayName: string, at: string | undefined) => ({
       ...cachedProfile,
