@@ -60,6 +60,11 @@ export function useSyncEngine(store: AccountStore | null) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!store) return;
+    // Local reads never go stale on their own (LOCAL_READ): whatever was cached before this store
+    // became current (a rebuilt or re-opened store) is re-read on its next use.
+    for (const queryKey of [personsKeys.all, occasionsKeys.all, transactionsKeys.all]) {
+      void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+    }
     syncEngine.start(store, syncEngineOptions(queryClient, store));
     return () => {
       syncEngine.stop();

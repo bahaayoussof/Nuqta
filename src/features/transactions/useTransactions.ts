@@ -12,7 +12,7 @@ import { syncEngine } from '@/services/sync/syncEngine';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
-import { transactionsKeys, transactionsListQueryOptions } from './queries';
+import { LOCAL_READ, transactionsKeys, transactionsListQueryOptions } from './queries';
 
 export { transactionsKeys, transactionsListQueryOptions };
 
@@ -25,8 +25,7 @@ export const transactionDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: transactionsKeys.detail(id),
     queryFn: () => repository.getTransaction(id),
-    retry: false,
-    networkMode: 'always',
+    ...LOCAL_READ,
   });
 
 export type TransactionsErrorKey =

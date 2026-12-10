@@ -11,6 +11,7 @@ import { useCallback, useMemo } from 'react';
 import { guardedMutate } from '@/features/persons/usePersons';
 import {
   invalidateTransactionNames,
+  LOCAL_READ,
   occasionCountsQueryOptions,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
@@ -36,16 +37,14 @@ export const occasionsListQueryOptions = queryOptions({
   // Repository order (newest date first, undated last) is kept as is.
   queryFn: () => occasionsRepository.listActiveOccasions(),
   // Failures surface at once; retrying is the user's explicit action.
-  retry: false,
-  networkMode: 'always',
+  ...LOCAL_READ,
 });
 
 export const occasionDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: occasionsKeys.detail(id),
     queryFn: () => occasionsRepository.getOccasion(id),
-    retry: false,
-    networkMode: 'always',
+    ...LOCAL_READ,
   });
 
 export type OccasionsErrorKey =
