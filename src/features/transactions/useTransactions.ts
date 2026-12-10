@@ -47,14 +47,16 @@ export function transactionsErrorKey(error: unknown): TransactionsErrorKey {
 
 /**
  * Saved locally: the engine sends the change (006 lifted the 005 hold); every list, balance and
- * count that can show the change is refreshed, plus the sync status count. Never the whole
- * `['sync']` prefix: it holds the account-store query, whose refetch reloads the store and
- * remounts the tabs (device D1: save landed on Home).
+ * count that can show the change is refreshed, plus the sync status count. Balances and occasion
+ * counts live under `transactions` (see `transactionsKeys`), and no persons or occasions query
+ * reads transactions, so those are not refetched. Never the whole `['sync']` prefix: it holds the
+ * account-store query, whose refetch reloads the store and remounts the tabs (device D1: save
+ * landed on Home).
  */
 export function afterTransactionWrite(queryClient: QueryClient) {
   syncEngine.trigger();
   return Promise.all(
-    [transactionsKeys.all, ['persons'], ['occasions'], ['sync', 'status']].map((queryKey) =>
+    [transactionsKeys.all, ['sync', 'status']].map((queryKey) =>
       queryClient.invalidateQueries({ queryKey }),
     ),
   );

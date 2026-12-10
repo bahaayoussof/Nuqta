@@ -159,7 +159,7 @@ test('storage full → errors.storageFull, nothing written', async () => {
   expect(await local.outbox()).toHaveLength(0);
 });
 
-test('mutations invalidate transactions, persons, occasions queries', async () => {
+test('mutations invalidate transactions queries (balances and counts included), not persons or occasions', async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
   const spy = jest.spyOn(qc, 'invalidateQueries');
   await qc.fetchQuery(transactionsListQueryOptions);
@@ -167,14 +167,16 @@ test('mutations invalidate transactions, persons, occasions queries', async () =
     input: input(),
   });
   const keys = () => spy.mock.calls.map(([f]) => JSON.stringify(f?.queryKey));
-  expect(keys()).toEqual(
-    expect.arrayContaining([JSON.stringify(transactionsKeys.all), '["persons"]', '["occasions"]']),
-  );
+  expect(keys()).toEqual(expect.arrayContaining([JSON.stringify(transactionsKeys.all)]));
+  // No persons or occasions query reads transactions: refetching them did no useful work.
+  expect(keys()).not.toContain('["persons"]');
+  expect(keys()).not.toContain('["occasions"]');
   spy.mockClear();
   await new MutationObserver(qc, archiveTransactionMutationOptions(qc)).mutate(t.id);
-  expect(keys()).toEqual(
-    expect.arrayContaining([JSON.stringify(transactionsKeys.all), '["persons"]', '["occasions"]']),
-  );
+  expect(keys()).toEqual(expect.arrayContaining([JSON.stringify(transactionsKeys.all)]));
+  // No persons or occasions query reads transactions: refetching them did no useful work.
+  expect(keys()).not.toContain('["persons"]');
+  expect(keys()).not.toContain('["occasions"]');
   expect(await qc.fetchQuery(transactionsListQueryOptions)).toEqual([]);
 });
 
