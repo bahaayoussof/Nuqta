@@ -92,12 +92,12 @@ export function SettingsRow({
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)}
       style={({ pressed }) => [
         styles.row,
-        pressed ? { backgroundColor: colors.surfaceSubtle } : null,
+        // Read-only rows have no `disabled` (TalkBack would say "disabled") and no pressed style.
+        pressed && onPress ? { backgroundColor: colors.surfaceSubtle } : null,
       ]}
     >
       <View style={lift}>

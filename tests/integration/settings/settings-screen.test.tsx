@@ -175,13 +175,16 @@ describe('Settings screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/(app)/about');
   });
 
-  test('(e) Version row shows the app version, read-only', async () => {
+  test('(e) Version row shows the app version, read-only, not announced as disabled', async () => {
     const tree = await render(<SettingsScreen />);
-    const row = tree.root.find(
-      (n) => n.props?.accessibilityLabel === `الإصدار, ${APP_VERSION}` && 'disabled' in n.props,
+    const [row] = tree.root.findAll(
+      (n) =>
+        n.props?.accessibilityLabel === `الإصدار, ${APP_VERSION}` && 'accessibilityRole' in n.props,
     );
     expect(row.props.accessibilityRole).toBe('text');
-    expect(row.props.disabled).toBe(true);
+    expect(row.props.onPress).toBeUndefined();
+    expect(row.props.disabled).toBeUndefined();
+    expect(row.props.accessibilityState?.disabled).not.toBe(true);
     expect(hasText(row, APP_VERSION)).toBe(true);
   });
 
