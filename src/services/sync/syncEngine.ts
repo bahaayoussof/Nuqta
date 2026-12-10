@@ -159,10 +159,13 @@ export function createSyncEngine() {
       if (!(await stillOwner(s))) return changed; // rows may be another identity's: never applied
       await log(s, null, pulled.outcome === 'ok' ? 'confirmed' : outcomeLabel(pulled));
       if (pulled.outcome === 'ok') {
-        await s.applyPull('person', pulled.rows.person);
-        await s.applyPull('occasion', pulled.rows.occasion);
-        await s.applyPull('transaction', pulled.rows.transaction);
-        changed = true;
+        const written =
+          (await s.applyPull('person', pulled.rows.person)) +
+          (await s.applyPull('occasion', pulled.rows.occasion)) +
+          (await s.applyPull('transaction', pulled.rows.transaction));
+        // A pull that wrote nothing (the usual case: every row already held) leaves the lists as
+        // they are, so it does not make every list query refetch.
+        if (written > 0) changed = true;
       } else if (pulled.outcome === 'auth_required') {
         await s.pauseSync('auth_required');
       }
