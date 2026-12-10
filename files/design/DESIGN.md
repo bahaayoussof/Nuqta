@@ -1320,6 +1320,12 @@ Copy and states: `specs/004-offline-first/contracts/ui-states.md` (`sync` namesp
 
 `SyncStatusBar` (shared DS component, one instance, under the tabs header):
 
+> **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** the sync state moves to
+> the Settings screen only, as a row under the header styled like the other Settings rows, and it
+> is shown when synced too. The strip below no longer appears on Home, Persons, Transactions or
+> Occasions. Icons, copy and tap targets are unchanged. See `specs/010-settings-screen/spec.md`
+> FR-004–FR-004e.
+
 - full-width strip between the header and the screen content; `surfaceSubtle` background, padding
   `space2` vertical / `space4` horizontal, no radius, no shadow
 - hidden when synced (no "all synced" message)

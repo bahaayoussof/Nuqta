@@ -1,7 +1,6 @@
 {
   "header": {
     "title": "نُقْطَة",
-    "subtitle": "الرئيسية",
     "account": "الحساب"
   },
   "greeting": {
@@ -14,10 +13,6 @@
     "owedToUser": "ليك في المناسبات",
     "userOwes": "عليك في المناسبات",
     "settled": "ملكش فلوس في المناسبات"
-  },
-  "actions": {
-    "record": "سجّل معاملة",
-    "addPerson": "ضيف شخص"
   },
   "chart": {
     "title": "معاملات آخر 4 شهور",

@@ -1,23 +1,34 @@
 import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
+import { FormGroup } from '@/design-system/FormGroup';
 import { GroupedRow } from '@/design-system/GroupedRow';
+import type { IconName } from '@/design-system/Icon';
 import { MonthlyBars } from '@/design-system/MonthlyBars';
+import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDashboard } from '@/features/home/useDashboard';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatMonthName } from '@/lib/dates';
 import { formatAmount, formatCompactAmount } from '@/lib/money';
 
+const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
+  { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
+  { key: 'person', icon: 'userPlus', href: '/person/new' as Href },
+  { key: 'occasion', icon: 'gift', href: '/occasion/new' as Href },
+];
+
 /**
- * Home dashboard (008, DESIGN.md §25): root header with the account action, sync indicator,
+ * Home dashboard (008, DESIGN.md §25): root header with the account action,
  * greeting, then the dashboard blocks. Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
@@ -31,6 +42,7 @@ export default function HomeScreen() {
   const received = t('transactions:direction.received');
   const paid = t('transactions:direction.paid');
   const currency = t('common:currency.EGP');
+  const [adding, setAdding] = useState(false);
 
   let body;
   if (loading) {
@@ -63,23 +75,6 @@ export default function HomeScreen() {
           direction={summary.direction}
           directionLabel={t(`card.${summary.direction}`)}
         />
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <Button
-              label={t('actions.record')}
-              icon="add"
-              onPress={() => router.push('/transaction/new' as Href)}
-            />
-          </View>
-          <View style={styles.action}>
-            <Button
-              label={t('actions.addPerson')}
-              icon="userAdd"
-              variant="secondary"
-              onPress={() => router.push('/person/new' as Href)}
-            />
-          </View>
-        </View>
         <MonthlyBars
           title={t('chart.title')}
           receivedLabel={received}
@@ -138,8 +133,6 @@ export default function HomeScreen() {
       <AppHeader
         variant="root"
         title={t('header.title')}
-        subtitle={t('header.subtitle')}
-        leadingIcon="book"
         trailing={
           <HeaderIconAction
             icon="account"
@@ -149,16 +142,37 @@ export default function HomeScreen() {
           />
         }
       />
-      <SyncStatusIndicator />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.greeting}>
           <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>
             {name ? t('greeting.named', { name }) : t('greeting.plain')}
           </Text>
-          {/* <Text style={[styles.tagline, { color: colors.textSecondary }]}>{t('tagline')}</Text> */}
         </View>
         {body}
       </ScrollView>
+      <Fab icon="plus" accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
+      <BottomSheet
+        visible={adding}
+        title={t('common:add.any')}
+        icon="plus"
+        closeAccessibilityLabel={t('transactions:form.close')}
+        onClose={() => setAdding(false)}
+      >
+        <FormGroup>
+          {ADDS.map(({ key, icon, href }) => (
+            <SettingsRow
+              key={key}
+              icon={icon}
+              label={t(`common:add.${key}`)}
+              onPress={() => {
+                setAdding(false);
+                router.push(href);
+              }}
+            />
+          ))}
+        </FormGroup>
+      </BottomSheet>
     </View>
   );
 }
@@ -169,19 +183,13 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.space4,
+    paddingBottom: FAB_CLEARANCE,
     gap: spacing.space4,
   },
   // Start-edge Text column (cerebrum bug-035: parent alignItems, not textAlign).
   greeting: {
     alignItems: 'flex-start',
     gap: spacing.space1,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.space3,
-  },
-  action: {
-    flex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',

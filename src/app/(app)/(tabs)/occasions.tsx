@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FormGroup } from '@/design-system/FormGroup';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
@@ -15,12 +16,11 @@ import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
 import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatCalendarDate } from '@/lib/dates';
 
 /**
- * Occasions List (spec US2, DESIGN.md §33, Stitch `occasions_list`): root header with the add
- * action, title search (no filter action), total + sort caption, occasions (newest date first,
+ * Occasions List (spec US2, DESIGN.md §33, Stitch `occasions_list`): title-only root header,
+ * the add-occasion FAB (owner, 2026-12-10), title search (no filter action), total + sort caption, occasions (newest date first,
  * undated last) on one grouped surface, footnote. Loading / error / empty / no-results follow the
  * shared states (§43).
  */
@@ -109,20 +109,7 @@ export default function OccasionsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="root"
-        title={t('title')}
-        trailing={
-          <Button
-            label={t('add')}
-            icon="add"
-            size="compact"
-            fullWidth={false}
-            onPress={addOccasion}
-          />
-        }
-      />
-      <SyncStatusIndicator />
+      <AppHeader variant="root" title={t('title')} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Toast visible={saved} message={t('toast.saved')} />
         <Toast visible={deleted} message={t('toast.deleted')} />
@@ -134,6 +121,7 @@ export default function OccasionsScreen() {
         />
         {body}
       </ScrollView>
+      <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
     </View>
   );
 }
@@ -145,6 +133,7 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.space4,
     padding: spacing.space4,
+    paddingBottom: FAB_CLEARANCE,
   },
   sectionHeader: {
     flexDirection: 'row',

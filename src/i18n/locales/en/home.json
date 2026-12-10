@@ -1,7 +1,6 @@
 {
   "header": {
     "title": "Nuqta",
-    "subtitle": "Home",
     "account": "Account"
   },
   "greeting": {
@@ -14,10 +13,6 @@
     "owedToUser": "You're owed in occasions",
     "userOwes": "You owe in occasions",
     "settled": "Nothing owed in occasions"
-  },
-  "actions": {
-    "record": "Add transaction",
-    "addPerson": "Add person"
   },
   "chart": {
     "title": "Last 4 months",

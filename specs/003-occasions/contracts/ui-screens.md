@@ -28,7 +28,7 @@ copy as props (no feature imports in `src/design-system/`).
 
 | Region         | Content                                                                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header         | `AppHeader` root: title `سجل المناسبات`; trailing compact primary `Button` `أضف مناسبة` with `Plus` icon (export) — no subtitle, no leading badge (the export has none) |
+| Header         | `AppHeader` root: title `سجل المناسبات`; trailing compact primary `Button` `أضف مناسبة` with `Plus` icon (export) — no subtitle, no leading badge (the export has none). *Superseded by 010 (owner 2026-12-10): title only; the add is the screen's FAB (`010-settings-screen/contracts/settings-ui.md` §5b).* |
 | Search         | `SearchInput`, placeholder `بحث في المناسبات...`, clear action, **no** filter action                                                                                    |
 | Section header | start: `إجمالي المناسبات (n)` (all active); end: `مرتبة حسب الأحدث` — only when rows exist                                                                              |
 | Rows           | `FormGroup` of `OccasionRow`: type icon well · title · `type • date` · count badge · chevron → Details                                                                  |

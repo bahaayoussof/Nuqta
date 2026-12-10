@@ -22,6 +22,8 @@ const CANONICAL: { name: BottomTabName; icon: BoldIconName }[] = [
   { name: 'settings', icon: 'settings' },
 ];
 
+const LABEL_MAX_FONT_SCALE = 1.3;
+
 export interface BottomNavigationTab {
   name: BottomTabName;
   selected: boolean;
@@ -67,6 +69,10 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
           >
             <Icon name={iconName} variant={tab.selected ? 'bold' : 'broken'} color={color} />
             <Text
+              // Five labels must share one row: past 1.3× they pushed the Settings tab off-screen
+              // at the largest font size (010 T016). Screen content still scales fully.
+              maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
+              numberOfLines={1}
               style={[
                 styles.label,
                 { color, fontWeight: tab.selected ? typography.bodyStrong.fontWeight : '400' },

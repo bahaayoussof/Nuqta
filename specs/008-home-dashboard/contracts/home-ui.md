@@ -57,6 +57,8 @@ Card with a title (no subtitle) and, on the same line and vertically centred aga
 
 Order (export): header → sync indicator → greeting → `CashFlowSummary` → two buttons → `MonthlyBars` → recent section header (title + "see all" ghost/neutral button) → 0–3 `GroupedRow`+`TransactionRow`.
 
+> **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** the sync indicator is removed from Home; the order becomes header → greeting → … (010 FR-004).
+
 Navigation only:
 
 | Action              | Route                              |
@@ -92,6 +94,8 @@ States: `loading` → spinner in place of the card/chart/recent block; `error` �
 | `recent.seeAll`        | شوف الكل                                               | See all                               |
 | `recent.empty`         | لسه مفيش معاملات                                       | No transactions yet                   |
 | `loadFailed` / `retry` | (reuse wording of `transactions:loadFailed` / `retry`) | —                                     |
+
+*Superseded by 010 (owner 2026-12-10): the two buttons under the card and the `actions.*` strings are removed; adding goes through the Home FAB and its sheet (`010-settings-screen/contracts/settings-ui.md` §5b). The chart sits directly under the card. The sheet's rows carry the FAB icons: سجّل معاملة bill-plus, ضيف شخص `user-plus`, ضيف مناسبة `gift` (same as the Occasions FAB).*
 
 Received / paid labels reuse `transactions:direction.received` / `direction.paid`; currency reuses the existing currency label key. Never the `common:balance.*` keys. No `count` interpolation variable (cerebrum).
 

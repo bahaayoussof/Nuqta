@@ -7,6 +7,7 @@ import { AppHeader } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { FormGroup } from '@/design-system/FormGroup';
 import { FormSelector } from '@/design-system/FormSelector';
@@ -20,7 +21,6 @@ import { fontFamily, spacing, typography, useColors } from '@/design-system/toke
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { usePersons } from '@/features/persons/usePersons';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import {
   countByDirection,
   filterReducer,
@@ -39,8 +39,8 @@ import { transactionsMutationKeys, useTransactions } from '@/features/transactio
 const DIRECTIONS: DirectionFilter[] = ['all', 'RECEIVED', 'PAID'];
 
 /**
- * Transactions List (spec US3, DESIGN.md §29/§30, Stitch `transactions_list_canonical`): root header
- * with the record action, search (person, occasion, note) with the filter action, direction chips
+ * Transactions List (spec US3, DESIGN.md §29/§30, Stitch `transactions_list_canonical`): title-only
+ * root header, the record FAB (owner, 2026-12-10), search (person, occasion, note) with the filter action, direction chips
  * with counts, section header, TransactionRows newest first. The filter sheet edits a draft
  * (direction, person, occasion) applied on Apply; chips and sheet share one filter (FR-016).
  */
@@ -201,16 +201,7 @@ export default function TransactionsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="root"
-        title={t('title')}
-        subtitle={t('subtitle')}
-        leadingIcon="bill"
-        trailing={
-          <Button label={t('add')} icon="add" size="compact" fullWidth={false} onPress={record} />
-        }
-      />
-      <SyncStatusIndicator />
+      <AppHeader variant="root" title={t('title')} />
       <FlatList
         data={rows}
         keyExtractor={(tx) => tx.id}
@@ -254,6 +245,7 @@ export default function TransactionsScreen() {
           </GroupedRow>
         )}
       />
+      <Fab icon="billPlus" accessibilityLabel={t('common:add.transaction')} onPress={record} />
 
       <BottomSheet
         visible={state.draft !== null}
@@ -274,6 +266,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.space4,
+    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,

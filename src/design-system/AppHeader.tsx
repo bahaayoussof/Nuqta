@@ -25,7 +25,7 @@ import {
  * per DESIGN.md §37–41.
  *
  * `variant` adds the three exported Persons layouts (DESIGN.md §27/§28/§32, Stitch exports):
- * `root` (icon badge + title/subtitle, trailing action), `detail` (circular back + title/subtitle,
+ * `root` (title, trailing action), `detail` (circular back + title/subtitle,
  * trailing icon actions), `form` (close + title, trailing caption, bottom divider). Without
  * `variant` the header renders exactly as before (centered title, plain back/close).
  */
@@ -40,8 +40,6 @@ export interface AppHeaderProps {
   variant?: AppHeaderVariant;
   /** Caption under the title (root/detail). */
   subtitle?: string;
-  /** Root variant: screen identity icon in a circular `primary` badge (not an avatar). */
-  leadingIcon?: IconName;
   /** Root/detail: actions at the end (a compact `Button`, `HeaderIconAction`s). */
   trailing?: ReactNode;
   /** Form variant: muted context caption at the end. */
@@ -94,7 +92,6 @@ export function AppHeader({
   closeAccessibilityLabel,
   variant = 'default',
   subtitle,
-  leadingIcon,
   trailing,
   trailingCaption,
   marker,
@@ -118,17 +115,10 @@ export function AppHeader({
           },
         ]}
       >
-        <View style={[styles.row, styles.variantRow]}>
-          <View style={styles.start}>
-            {variant === 'root' && leadingIcon ? (
-              <View style={[styles.circle, { backgroundColor: colors.primary }]}>
-                <Icon
-                  name={leadingIcon}
-                  size={icon.size - spacing.space1}
-                  color={colors.primaryText}
-                />
-              </View>
-            ) : null}
+        {/* Root: when title + action no longer fit (large font) the action wraps to its own line at
+            the end instead of cutting the title. */}
+        <View style={[styles.row, styles.variantRow, variant === 'root' && styles.rootRow]}>
+          <View style={[styles.start, variant === 'root' ? styles.startRoot : styles.startFill]}>
             {variant === 'detail' && onBack ? (
               <HeaderIconAction
                 icon={backArrow}
@@ -146,7 +136,12 @@ export function AppHeader({
                 <Icon name="close" size={icon.size} color={colors.textPrimary} />
               </Pressable>
             ) : null}
-            <View style={styles.titleBlock}>
+            <View
+              style={[
+                styles.titleBlock,
+                variant === 'root' && fontFamily === 'Tajawal' && styles.rootTitleShift,
+              ]}
+            >
               <Text
                 style={[
                   variant === 'root' ? styles.screenTitle : styles.formTitle,
@@ -165,7 +160,11 @@ export function AppHeader({
               {marker}
             </View>
           </View>
-          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+          {trailing ? (
+            <View style={[styles.trailing, variant === 'root' && styles.trailingRoot]}>
+              {trailing}
+            </View>
+          ) : null}
           {trailingCaption ? (
             <Text style={[styles.caption, { color: colors.textMuted }]}>{trailingCaption}</Text>
           ) : null}
@@ -247,14 +246,32 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.space3,
     gap: spacing.space3,
   },
+  // Title right after the icon; the action keeps the end through `trailingRoot`.
+  rootRow: {
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
   start: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
   },
+  startFill: {
+    flex: 1,
+  },
+  // The title joins the row directly so Yoga wraps the action, not the title (a nested
+  // shrinkable group was cut instead of wrapping).
+  startRoot: {
+    display: 'contents',
+  },
+  trailingRoot: {
+    marginStart: 'auto',
+  },
   titleBlock: {
     flexShrink: 1,
+  },
+   rootTitleShift: {
+    transform: [{ translateY: '11%' }],
   },
   screenTitle: {
     fontFamily,
