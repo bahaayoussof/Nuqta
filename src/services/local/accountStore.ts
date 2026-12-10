@@ -363,6 +363,48 @@ const samePlan = (a: DiscardPlan, b: DiscardPlan) =>
 
 export type AccountStore = Awaited<ReturnType<typeof createAccountStore>>;
 
+/**
+ * Store methods that can change `status()` (outbox states, the pause). Each one tells the
+ * listeners of its account once it settles, so the sync indicator follows writes instead of
+ * polling. Keyed by account, not by instance: a second instance of the same account (opened at
+ * start-up) counts too.
+ */
+const STATUS_WRITES = [
+  'writeChange',
+  'markInFlight',
+  'markWaiting',
+  'markRetry',
+  'markBlocked',
+  'confirm',
+  'resolveKeepMine',
+  'resolveUseSaved',
+  'retry',
+  'discard',
+  'resetInFlight',
+  'pauseSync',
+  'resumeSync',
+  'beginAccountDeletion',
+  'resolveDeletionFailed',
+  'markAccountDeleted',
+] as const;
+
+const statusListeners = new Map<string, Set<() => void>>();
+
+/** Calls `listener` after any write that may change `userId`'s sync status. Returns the unsubscribe. */
+export function onStoreStatusChange(userId: string, listener: () => void): () => void {
+  const set = statusListeners.get(userId) ?? new Set();
+  set.add(listener);
+  statusListeners.set(userId, set);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0 && statusListeners.get(userId) === set) statusListeners.delete(userId);
+  };
+}
+
+function notifyStatusChange(userId: string) {
+  for (const listener of [...(statusListeners.get(userId) ?? [])]) listener();
+}
+
 /** Binds the store API to an open database of `userId` (migrations, owner check, in-flight reset). */
 export async function createAccountStore(db: Db, userId: string) {
   await runMigrations(db);
@@ -791,6 +833,12 @@ export async function createAccountStore(db: Db, userId: string) {
       );
     },
   };
+
+  for (const name of STATUS_WRITES) {
+    const write = store[name] as (...args: never[]) => Promise<unknown>;
+    (store as Record<string, unknown>)[name] = (...args: never[]) =>
+      write(...args).finally(() => notifyStatusChange(userId));
+  }
 
   await store.resetInFlight();
   return store;
