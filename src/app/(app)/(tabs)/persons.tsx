@@ -117,7 +117,6 @@ export default function PersonsScreen() {
       <AppHeader
         variant="root"
         title={t('title')}
-        leadingIcon="users"
         trailing={
           <Button
             label={t('add')}

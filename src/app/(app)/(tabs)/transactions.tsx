@@ -203,7 +203,6 @@ export default function TransactionsScreen() {
       <AppHeader
         variant="root"
         title={t('title')}
-        leadingIcon="bill"
         trailing={
           <Button label={t('add')} icon="add" size="compact" fullWidth={false} onPress={record} />
         }

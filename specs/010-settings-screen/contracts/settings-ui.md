@@ -12,7 +12,7 @@ What the user sees and what each element does. Tokens and components are named a
 Root tab screen, `background` colour, canonical BottomNavigation with Settings selected (Bold gear).
 
 ```text
-┌ AppHeader variant="root"  title = common:nav.settings     leadingIcon settings (gear) ┐
+┌ AppHeader variant="root"  title = common:nav.settings  (no screen icon, no action) ┐
 │                                                                                     │
 │ ┌ FormGroup (no title) ───────────────────────────────────────────────────────────┐ │
 │ │ SyncStatusIndicator → SettingsRow  (icon · state text · chevron if action)      │ │
@@ -63,7 +63,7 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
 | Version | `info` | `rows.version` | value `Constants.expoConfig?.version`, LTR, Western digits | none | `text`; label = "`rows.version`, 0.1.0" |
 | Support | `support` | `rows.support` | chevron | coming-soon toast | `button`; label |
 
-Header: settings gear as the root screen icon, no account button (owner 2026-12-10); the Account
+Header: title only, no screen icon and no account button (owner 2026-12-10); the Account
 row pushes `/(app)/account`. Back from Account returns to Settings.
 
 ### `SettingsRow` (new, `src/design-system/SettingsRow.tsx`) — replaces `SyncStatusBar`

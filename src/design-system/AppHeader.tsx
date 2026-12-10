@@ -25,7 +25,7 @@ import {
  * per DESIGN.md §37–41.
  *
  * `variant` adds the three exported Persons layouts (DESIGN.md §27/§28/§32, Stitch exports):
- * `root` (icon badge + title, trailing action), `detail` (circular back + title/subtitle,
+ * `root` (title, trailing action), `detail` (circular back + title/subtitle,
  * trailing icon actions), `form` (close + title, trailing caption, bottom divider). Without
  * `variant` the header renders exactly as before (centered title, plain back/close).
  */
@@ -40,8 +40,6 @@ export interface AppHeaderProps {
   variant?: AppHeaderVariant;
   /** Caption under the title (root/detail). */
   subtitle?: string;
-  /** Root variant: screen identity icon in a circular `primary` badge (not an avatar). */
-  leadingIcon?: IconName;
   /** Root/detail: actions at the end (a compact `Button`, `HeaderIconAction`s). */
   trailing?: ReactNode;
   /** Form variant: muted context caption at the end. */
@@ -94,7 +92,6 @@ export function AppHeader({
   closeAccessibilityLabel,
   variant = 'default',
   subtitle,
-  leadingIcon,
   trailing,
   trailingCaption,
   marker,
@@ -122,15 +119,6 @@ export function AppHeader({
             the end instead of cutting the title. */}
         <View style={[styles.row, styles.variantRow, variant === 'root' && styles.rootRow]}>
           <View style={[styles.start, variant === 'root' ? styles.startRoot : styles.startFill]}>
-            {variant === 'root' && leadingIcon ? (
-              <View style={[styles.circle, { backgroundColor: colors.primary }]}>
-                <Icon
-                  name={leadingIcon}
-                  size={icon.size - spacing.space1}
-                  color={colors.primaryText}
-                />
-              </View>
-            ) : null}
             {variant === 'detail' && onBack ? (
               <HeaderIconAction
                 icon={backArrow}
@@ -247,6 +235,7 @@ const styles = StyleSheet.create({
     fontSize: typography.headline.fontSize,
     fontWeight: typography.headline.fontWeight,
     lineHeight: typography.headline.lineHeight,
+    alignItems: 'center'
   },
   variantRow: {
     height: undefined,
@@ -266,7 +255,7 @@ const styles = StyleSheet.create({
   startFill: {
     flex: 1,
   },
-  // Icon and title join the row directly so Yoga wraps the action, not the title (a nested
+  // The title joins the row directly so Yoga wraps the action, not the title (a nested
   // shrinkable group was cut instead of wrapping).
   startRoot: {
     display: 'contents',

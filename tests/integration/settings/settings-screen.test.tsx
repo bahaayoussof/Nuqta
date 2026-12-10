@@ -157,9 +157,9 @@ describe('Settings screen', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  test('(c) Account row opens Account; the header shows the settings gear, no account button', async () => {
+  test('(c) Account row opens Account; the header has no screen icon and no account button', async () => {
     const tree = await render(<SettingsScreen />);
-    expect(tree.root.findAll((n) => n.props?.name === 'settings').length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
     expect(
       tree.root.findAll((n) => n.props?.accessibilityLabel === i18n.t('home:header.account')),
     ).toHaveLength(0);
