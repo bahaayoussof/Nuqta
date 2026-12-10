@@ -266,10 +266,11 @@ async function rebase(db: Db, entity: Entity, id: string): Promise<LocalRecord |
   return getRecord(db, entity, id);
 }
 
-async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
+/** Applies pulled rows; returns how many local rows it wrote (0 = the table is unchanged). */
+async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]): Promise<number> {
   const { table, fields } = ENTITIES[entity];
   const columns = ['id', ...fields, ...SNAPSHOT_EXTRA];
-  if (rows.length === 0) return; // nothing to apply: the table is not even read
+  if (rows.length === 0) return 0; // nothing to apply: the table is not even read
   // Two reads per table instead of one per row, and no write for a row the device already holds:
   // the server bumps `version` on every update, so the same version means the same row. A full
   // pull of ~2,000 unchanged rows then holds the write lock for two reads, not ~4,000 statements.
@@ -285,6 +286,7 @@ async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
       (r) => r.entity_id,
     ),
   );
+  let written = 0;
   for (const row of rows) {
     if (queued.has(row.id)) continue; // unsynchronized local changes win until confirmed
     if (held.get(row.id) === row.version) continue; // unchanged since the last pull
@@ -297,7 +299,9 @@ async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
          sync_state = 'synced'`,
       [...values, row.version, JSON.stringify(pick(row, [...fields, ...SNAPSHOT_EXTRA]))],
     );
+    written += 1;
   }
+  return written;
 }
 
 /** 006 cascade discard plan of a never-confirmed person/occasion X (data-model §5, FR-022b). */
