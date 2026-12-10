@@ -153,7 +153,25 @@ Nothing else (FR-015): no other text, links, ratings or contact.
 - `index.tsx`, `persons.tsx`, `transactions.tsx`, `occasions.tsx` (tabs): the
   `<SyncStatusIndicator />` element and its import. Per-record pending / needs-review badges
   unchanged (FR-004).
-- Tabs layout: Settings is a real tab; no coming-soon toast or dimmed state (FR-001).
+- Tabs layout: Settings is a real tab; no coming-soon toast or dimmed state (FR-001). The bar is
+  five evenly spaced tabs; no centre plus.
+- Tab headers (owner 2026-12-10, FR-002a): `AppHeader variant="root"` with the title only on all
+  five tabs, title centred vertically. The Persons/Transactions/Occasions header add `Button`s are
+  removed. Home keeps its account `HeaderIconAction`.
+
+## 5b. FAB — `src/design-system/Fab.tsx` (owner 2026-12-10, FR-019)
+
+56dp circle, `primary` fill / `primaryPressed` when pressed, `primaryText` icon (24), `elevation1`;
+absolute `bottom: space4`, `end: space4` (left in Arabic) inside the screen, so 16dp above the tab
+bar. Role `button`, label as below. Lists under it get `paddingBottom: FAB_CLEARANCE` (56 + 2×16).
+
+| Screen | Icon (`Icon` name) | Label key (`common:`) | Tap |
+|---|---|---|---|
+| Home | `plus` (Solar Broken `add`) | `add.any` إضافة / Add | `BottomSheet` (title `add.any`, icon `plus`) with three `SettingsRow`s: `add.transaction`, `add.person`, `add.occasion` → close the sheet, `router.push` `/transaction/new`, `/person/new`, `/occasion/new` |
+| Persons | `userPlus` (`user-plus`) | `add.person` ضيف شخص / Add person | `/person/new` |
+| Transactions | `billPlus` (modified: `bill-list` outline + plus) | `add.transaction` سجّل معاملة / Record transaction | `/transaction/new` |
+| Occasions | `cakePlus` (modified: `cake` body + plus) | `add.occasion` ضيف مناسبة / Add occasion | `/occasion/new` |
+| Settings | — | — | no FAB |
 
 ---
 

@@ -7,6 +7,7 @@ import { AppHeader } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { PersonRow } from '@/design-system/PersonRow';
@@ -26,8 +27,8 @@ import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
 
 /**
- * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): root header with
- * the add action, name/relationship search with the filter action, balance chips with counts,
+ * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): title-only root
+ * header, the add-person FAB (owner, 2026-12-10), name/relationship search with the filter action, balance chips with counts,
  * section header, persons (relationship caption) on one grouped surface, balance footnote. The
  * filter action opens the Persons filter sheet (`filter_bottom_sheet_canonical` layout, balance
  * status only); chips and sheet share one filter. Loading / error / empty / no-results follow
@@ -114,19 +115,7 @@ export default function PersonsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="root"
-        title={t('title')}
-        trailing={
-          <Button
-            label={t('add')}
-            icon="userAdd"
-            size="compact"
-            fullWidth={false}
-            onPress={addPerson}
-          />
-        }
-      />
+      <AppHeader variant="root" title={t('title')} />
       <FlatList
         data={rows}
         keyExtractor={(person) => person.id}
@@ -172,6 +161,7 @@ export default function PersonsScreen() {
           ) : null
         }
       />
+      <Fab icon="userPlus" accessibilityLabel={t('common:add.person')} onPress={addPerson} />
 
       <BottomSheet
         visible={draft !== null}
@@ -220,6 +210,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.space4,
+    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,

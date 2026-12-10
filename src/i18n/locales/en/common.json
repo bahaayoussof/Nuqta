@@ -8,6 +8,12 @@
     "comingSoon": "Coming soon",
     "comingSoonToast": "This feature is coming soon"
   },
+  "add": {
+    "any": "Add",
+    "person": "Add person",
+    "transaction": "Record transaction",
+    "occasion": "Add occasion"
+  },
   "currency": {
     "EGP": "EGP"
   },

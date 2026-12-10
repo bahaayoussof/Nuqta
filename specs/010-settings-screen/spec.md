@@ -80,6 +80,8 @@ The exact line from 009 FR-014, **"Icons: Solar Icons by 480 Design, CC BY 4.0, 
 - Owner decision (headers): the Settings header drops the account button (the الحساب والملف الشخصي row is the way into the profile) and shows the settings gear as its screen icon (FR-002). No tab header shows a subtitle (Home, Persons, Transactions; copy deleted); the detail screens keep their data line (person relationship • phone, occasion type • date). On a root header, when title and action no longer fit (large font) the action moves to its own line at the end instead of cutting the title.
 - Owner decision (later the same day, replaces the gear above): no header shows a decorative screen icon (Home, Persons, Transactions, Occasions, Settings); the title names the screen and the same glyph is in the bottom tab. The Home account button and the add buttons stay. Titles keep their start position next to the action (FR-002).
 - Owner decision: a section label shows only over two or more rows; the one-row الحساب label is removed (FR-003). The Version row leaves Settings; the same x.y.z version (no build number) is the last line of About, under the icon credit (FR-010).
+- Owner decision (headers and adds; replaces "the add buttons stay" above): no tab header has an add button; every tab header is the title only, centred vertically, and Home keeps its account button (FR-002a). Each add moves to a floating button (FAB) on its screen (FR-019). The tab bar stays five evenly spaced tabs with no centre plus.
+- Owner decision (FAB icons): Solar Broken has no bill-plus or cake-plus, so the Transactions and Occasions FAB icons are modified Solar drawings: the Broken `bill-list` outline and the Broken `cake` body, each with the set's plus. Persons uses `user-plus`, Home the plain `add` plus.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -214,6 +216,11 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 - **FR-016**: All new user-facing text MUST exist in Arabic and English (except the verbatim credit line) and none MUST be hard-coded. The app language stays fixed to Arabic in 010.
 - **FR-017**: Every row and control MUST have an accessible name; the appearance options MUST announce their selected state; touch targets MUST be at least 44 × 44; row icons are decorative and come from the design-system icon set (Solar Broken).
 - **FR-018**: Light and dark MUST both meet the existing design tokens; no new colours, fonts or icon packages.
+
+**Tab headers and adds** (owner 2026-12-10)
+
+- **FR-002a**: The root header of all five tabs MUST show the title only, centred vertically with equal space above and below. No header has an add button; Home keeps its account button.
+- **FR-019 (FAB)**: Home, Persons, Transactions and Occasions MUST show a 56dp round floating button in the primary colours (the weight of the header button it replaces: navy with a white icon in light; the inverted primary in dark so it stays visible), 16dp from the content's end edge (left in Arabic) and 16dp above the tab bar. Persons → adds a person (icon `user-plus`, label "ضيف شخص" / "Add person"); Transactions → records a transaction (bill-plus, "سجّل معاملة" / "Record transaction"); Occasions → adds an occasion (cake-plus, "ضيف مناسبة" / "Add occasion"); Home → opens a sheet with three rows in this order: سجّل معاملة, ضيف شخص, ضيف مناسبة, each opening its form (plain plus, "إضافة" / "Add"). Settings has no FAB. Every list under a FAB MUST end with enough bottom space that the FAB never covers the last row.
 
 ### Key Entities
 

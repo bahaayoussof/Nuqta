@@ -8,6 +8,12 @@
     "comingSoon": "قريباً",
     "comingSoonToast": "الميزة دي جاية قريب"
   },
+  "add": {
+    "any": "إضافة",
+    "person": "ضيف شخص",
+    "transaction": "سجّل معاملة",
+    "occasion": "ضيف مناسبة"
+  },
   "currency": {
     "EGP": "ج.م"
   },

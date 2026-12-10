@@ -33,7 +33,8 @@ Top to bottom, gutter `space4`, block gap `space4`:
 
 1. `AppHeader` root variant — start: circular `primary` icon badge (`Users`) + title `الأشخاص`
    (title) + caption subtitle `سجل الحسابات والعلاقات المالية`; end: compact primary `Button`
-   with `UserPlus` icon, `ضيف شخص` → `/person/new`.
+   with `UserPlus` icon, `ضيف شخص` → `/person/new`. *Superseded by 010 (owner 2026-12-10): the
+   header is the title only; the add is the screen's FAB (`010-settings-screen/contracts/settings-ui.md` §5b).*
 2. `SearchInput` — name or relationship search, placeholder `ابحث بالاسم أو الصلة...`; filter
    action (`SlidersHorizontal`, label `persons:filter.open`) at the end → Persons filter sheet.
 3. `FilterChips` — `الكل (n)` / `عنده (n)` / `عليك (n)` / `خالص (n)` (`persons:filter.all` +

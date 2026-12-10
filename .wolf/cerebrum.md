@@ -184,6 +184,10 @@
 - [2026-12-09] 009 visual flag: Solar Broken `add` (plus) reads as "-|-" on the primary button.
 
 ## Do-Not-Repeat
+- Do-Not-Repeat: [2026-12-10] Never write `transform: cond ? [...] : undefined` in a StyleSheet entry: the English reload crashed in processTransform ("forEach of null"). Apply the whole style conditionally instead (bug-178).
+- Do-Not-Repeat: [2026-12-10] Flinging a 2000-row FlatList to its end via `adb input swipe` never finishes (virtualization). To show a list's end, narrow it with the screen's own search (e.g. Transactions "Person 01") to a few dozen rows.
+- [2026-12-10] Solar Broken has no bill-plus / cake-plus: the FAB uses modified drawings in Icon.tsx (`composed`: bill-list outline / cake body + plus, react-native-svg). Dark-mode FAB = inverted primary (light circle); a fixed navy would vanish on #0B0F17. FAB `end` = left in Arabic (root `direction: rtl`).
+- [2026-12-10] uiautomator bounds of a child are clipped to its parent: a Text with padding inside a transformed (not flattened) wrapper reports the wrapper's box; a flattened one reports the padded box.
 - Do-Not-Repeat: [2026-11-02] `adb shell input text` drops text after `@`: send `@` via `keyevent 77`, then the rest; verify the field via uiautomator.
 - Do-Not-Repeat: [2026-11-02] In Git Bash, `MSYS_NO_PATHCONV=1` breaks `node /c/...` script paths — use `cygpath -w`.
 
