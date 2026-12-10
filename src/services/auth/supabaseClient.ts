@@ -1,8 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import * as ExpoCrypto from 'expo-crypto';
 
 import { fetchWithTimeout } from './fetchWithTimeout';
+import { secureSessionStorage } from './secureSessionStorage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -51,12 +51,13 @@ function ensurePkceCrypto(): void {
 
 ensurePkceCrypto();
 
-// AsyncStorage-backed session persistence per research.md §Session persistence and validity
-// checks. `flowType: 'pkce'` is client-wide (research.md §Google sign-in): OAuth and email links
-// return a code, which the repository exchanges itself — hence `detectSessionInUrl: false`.
+// Session persistence per research.md §Session persistence and validity checks, sealed with a
+// SecureStore-held key before it reaches AsyncStorage (secureSessionStorage.ts). `flowType: 'pkce'`
+// is client-wide (research.md §Google sign-in): OAuth and email links return a code, which the
+// repository exchanges itself — hence `detectSessionInUrl: false`.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: AsyncStorage,
+    storage: secureSessionStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
