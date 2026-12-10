@@ -79,6 +79,20 @@ export function noteExplicitSignIn(userId: string): void {
   explicitSignIn = userId;
 }
 
+const updatedAt = (profile: unknown) => {
+  const at = (profile as { updatedAt?: unknown } | null)?.updatedAt;
+  return typeof at === 'string' ? Date.parse(at) : NaN;
+};
+
+/**
+ * The app opens from the device's saved profile and confirms it online in the background; that
+ * confirmation can save a newer profile before this load writes the one it was given. A profile
+ * older than the saved one is not written back over it.
+ */
+async function holdsNewerProfile(store: AccountStore, profile: unknown): Promise<boolean> {
+  return updatedAt(await store.profile()) > updatedAt(profile);
+}
+
 // Each load takes a number; only the newest one may change the current local account or publish
 // its store. An older load still running (the account changed while it opened) ends unpublished.
 let latestLoad = 0;
@@ -121,7 +135,7 @@ export async function loadAccountStore(
   if (!initialized) {
     const outcome = await initializeStore(store, profile).catch(() => 'init_failed' as const);
     if (outcome !== 'ready') return { store: null, state: outcome, canRebuild: false };
-  } else if (profile) {
+  } else if (profile && !(await holdsNewerProfile(store, profile))) {
     await store.setProfile(profile); // FR-037: the last profile the session check returned
   }
   if (superseded()) return SUPERSEDED;

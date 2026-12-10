@@ -269,3 +269,24 @@ describe('a store load overtaken by another account', () => {
     await closeAccountStore(B);
   });
 });
+
+describe('the profile a store load writes', () => {
+  beforeEach(initializedAccount);
+
+  test('an older profile does not replace a newer one the session check already saved', async () => {
+    const confirmed = { ...cachedProfile, displayName: 'New', updatedAt: '2026-06-01T00:00:00Z' };
+    const { store } = await openAccountStore(A);
+    await store.setProfile(confirmed);
+
+    await loadAccountStore(A, cachedProfile); // the device answer the app opened with
+    expect(await store.profile()).toMatchObject({ displayName: 'New' });
+
+    await loadAccountStore(A, {
+      ...confirmed,
+      displayName: 'Newer',
+      updatedAt: '2026-07-01T00:00:00Z',
+    });
+    expect(await store.profile()).toMatchObject({ displayName: 'Newer' });
+    await closeAccountStore(A);
+  });
+});
