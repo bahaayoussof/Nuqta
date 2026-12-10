@@ -1,58 +1,17 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
-import { runHermesBigIntCheck } from '@/dev/hermesBigIntCheck';
+import type { ComponentType } from 'react';
 
 /**
- * Dev-only D8 probe (005 T061): `nuqta://dev/hermes-bigint`. Release builds redirect to Home
- * (was a blank screen with no way back but system Back).
- * Logs `HERMES_BIGINT_CHECK <PASS|FAIL> engine=<engine>` for `adb logcat`. Developer text, not
- * user-facing copy (never shipped: `__DEV__` only).
+ * Dev-only D8 probe (005 T061): `nuqta://dev/hermes-bigint`. Release builds redirect to Home.
+ * The screen and the check are required only under `__DEV__`: Metro replaces `__DEV__` with
+ * `false` in a release bundle and drops the dead branch before it collects dependencies, so
+ * neither module ships. A static import would bundle both even though release never runs them.
  */
-export default function HermesBigIntScreen() {
-  const styles = useStyles();
-  const colors = useColors();
-  const [result] = useState(() => (__DEV__ ? runHermesBigIntCheck() : null));
+const DevScreen: ComponentType | null = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('@/dev/HermesBigIntScreen') as typeof import('@/dev/HermesBigIntScreen')).default
+  : null;
 
-  useEffect(() => {
-    if (!result) return;
-    console.log(
-      `HERMES_BIGINT_CHECK ${result.pass ? 'PASS' : 'FAIL'} engine=${result.engine}`,
-      JSON.stringify(result.cases),
-    );
-  }, [result]);
-
-  if (!__DEV__) return <Redirect href="/(app)/(tabs)" />;
-  const line = [styles.line, { color: colors.textPrimary }];
-  return (
-    <ScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
-      {result === null ? (
-        <Text style={line}>…</Text>
-      ) : (
-        <>
-          <Text style={line}>{`${result.pass ? 'PASS' : 'FAIL'} engine=${result.engine}`}</Text>
-          {result.cases.map((c) => (
-            <Text key={c.name} style={line}>
-              {`${c.pass ? 'PASS' : 'FAIL'} ${c.name}: ${c.actual} (expected ${c.expected})`}
-            </Text>
-          ))}
-        </>
-      )}
-    </ScrollView>
-  );
+export default function HermesBigIntRoute() {
+  return DevScreen ? <DevScreen /> : <Redirect href="/(app)/(tabs)" />;
 }
-
-const useStyles = createStyles((t) => ({
-  content: {
-    flexGrow: 1,
-    gap: spacing.space2,
-    padding: spacing.space6,
-  },
-  line: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-  },
-}));
