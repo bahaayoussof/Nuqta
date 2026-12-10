@@ -1,13 +1,13 @@
 import { useRouter, type Href } from 'expo-router';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
-import { FormGroup } from '@/design-system/FormGroup';
+import { GroupedRow } from '@/design-system/GroupedRow';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { Toast } from '@/design-system/Toast';
@@ -17,6 +17,46 @@ import { filterOccasions } from '@/features/occasions/search';
 import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { formatCalendarDate } from '@/lib/dates';
+import type { Occasion } from '@/types/occasions';
+
+/**
+ * One list row. Memoized with a stable `onOpen`, so a keystroke or a toast does not re-render every
+ * mounted row; a row still updates on its own when the language or color scheme changes (its hooks
+ * subscribe).
+ */
+const OccasionListRow = memo(function OccasionListRow({
+  occasion,
+  count,
+  first,
+  last,
+  onOpen,
+}: {
+  occasion: Occasion;
+  count: number;
+  first: boolean;
+  last: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation('occasions');
+  return (
+    <GroupedRow first={first} last={last}>
+      <OccasionRow
+        title={occasion.title}
+        caption={[
+          t(`types.${occasion.type}`),
+          occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
+        ]
+          .filter(Boolean)
+          .join(' • ')}
+        // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
+        countLabel={t('row.transactions', { n: count })}
+        icon={occasionTypeIcon[occasion.type]}
+        syncState={occasion.syncState}
+        onPress={() => onOpen(occasion.id)}
+      />
+    </GroupedRow>
+  );
+});
 
 /**
  * Occasions List (spec US2, DESIGN.md §33, Stitch `occasions_list`): title-only root header,
@@ -26,7 +66,7 @@ import { formatCalendarDate } from '@/lib/dates';
  */
 export default function OccasionsScreen() {
   const styles = useStyles();
-  const { t, i18n } = useTranslation('occasions');
+  const { t } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
   const { occasions, transactionCounts, loading, error, retry } = useOccasions();
@@ -43,9 +83,6 @@ export default function OccasionsScreen() {
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
   const addOccasion = () => router.push('/occasion/new' as Href);
-
-  // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
-  const countLabel = (id: string) => t('row.transactions', { n: transactionCounts.get(id) ?? 0 });
 
   let body;
   if (loading) {
@@ -78,55 +115,68 @@ export default function OccasionsScreen() {
     );
   } else {
     body = (
-      <>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>
-            {/* `n`, not `count`: `count` would route through i18next plurals (Intl.PluralRules, R8). */}
-            {t('total', { n: occasions.length })}
-          </Text>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('sortedNewest')}</Text>
-        </View>
-
-        <FormGroup>
-          {visible.map((occasion) => (
-            <OccasionRow
-              key={occasion.id}
-              title={occasion.title}
-              caption={[
-                t(`types.${occasion.type}`),
-                occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
-              ]
-                .filter(Boolean)
-                .join(' • ')}
-              countLabel={countLabel(occasion.id)}
-              icon={occasionTypeIcon[occasion.type]}
-              syncState={occasion.syncState}
-              onPress={() => router.push(`/occasion/${occasion.id}` as Href)}
-            />
-          ))}
-        </FormGroup>
-
-        <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-          {t('footnote')}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {/* `n`, not `count`: `count` would route through i18next plurals (Intl.PluralRules, R8). */}
+          {t('total', { n: occasions.length })}
         </Text>
-      </>
+        <Text style={[styles.caption, { color: colors.textMuted }]}>{t('sortedNewest')}</Text>
+      </View>
     );
   }
+  // Virtualized like the Persons list: only the rows on screen (and a few around them) are mounted,
+  // instead of every occasion inside one ScrollView.
+  const rows = !loading && !error && visible.length > 0 ? visible : [];
+  const lastIndex = rows.length - 1;
+  const openOccasion = useCallback(
+    (id: string) => router.push(`/occasion/${id}` as Href),
+    [router],
+  );
+  const renderItem = useCallback(
+    ({ item, index }: { item: Occasion; index: number }) => (
+      <OccasionListRow
+        occasion={item}
+        count={transactionCounts.get(item.id) ?? 0}
+        first={index === 0}
+        last={index === lastIndex}
+        onOpen={openOccasion}
+      />
+    ),
+    [lastIndex, openOccasion, transactionCounts],
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Toast visible={saved} message={t('toast.saved')} />
-        <Toast visible={deleted} message={t('toast.deleted')} />
-        <SearchInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('searchPlaceholder')}
-          clearAccessibilityLabel={t('searchClear')}
-        />
-        {body}
-      </ScrollView>
+      <FlatList
+        data={rows}
+        keyExtractor={(occasion) => occasion.id}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={12}
+        windowSize={7}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Toast visible={saved} message={t('toast.saved')} />
+            <Toast visible={deleted} message={t('toast.deleted')} />
+            <SearchInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('searchPlaceholder')}
+              clearAccessibilityLabel={t('searchClear')}
+            />
+            {body}
+          </View>
+        }
+        renderItem={renderItem}
+        ListFooterComponent={
+          rows.length > 0 ? (
+            <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
+              {t('footnote')}
+            </Text>
+          ) : null
+        }
+      />
       <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
     </View>
   );
@@ -137,9 +187,12 @@ const useStyles = createStyles((t) => ({
     flex: 1,
   },
   content: {
-    gap: spacing.space4,
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
+  },
+  header: {
+    gap: spacing.space4,
+    paddingBottom: spacing.space4,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -154,6 +207,7 @@ const useStyles = createStyles((t) => ({
   },
   footnote: {
     textAlign: 'center',
+    paddingTop: spacing.space4,
   },
   loading: {
     paddingVertical: spacing.space8,
