@@ -82,7 +82,7 @@ test.each([
 test('home: FAB opens the sheet with the three adds; a row opens its form', () => {
   const tree = render(<HomeScreen />);
   const labels = ['transaction', 'person', 'occasion'].map((k) => i18n.t(`common:add.${k}`));
-  expect(labels).toEqual(['سجّل معاملة', 'ضيف شخص', 'ضيف مناسبة']);
+  expect(labels).toEqual(['معاملة', 'شخص', 'مناسبة']);
   const sheet = () => tree.root.findByType(BottomSheet);
   expect(sheet().props.visible).toBe(false);
   act(() => tree.root.findByType(Fab).props.onPress());
