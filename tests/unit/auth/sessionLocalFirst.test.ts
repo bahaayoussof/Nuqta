@@ -15,8 +15,11 @@ import {
 } from '@/features/auth/useAuth';
 import { openLocalFirst } from '@/services/auth/authRepository';
 import { supabase } from '@/services/auth/supabaseClient';
+import { loadAccountStore } from '@/features/sync/useAccountStore';
 import {
   closeAccountStore,
+  currentStoreOrNull,
+  getActiveLocalAccount,
   openAccountStore,
   setActiveLocalAccount,
 } from '@/services/local/accountStore';
@@ -242,5 +245,27 @@ describe('settleSessionCheck', () => {
     settleSessionCheck(client, opened, confirmed as never);
     expect(client.getQueryData(key)).toEqual(confirmed);
     expect(client.getQueryData(['persons', A])).toEqual(['p1']);
+  });
+});
+
+describe('a store load overtaken by another account', () => {
+  test('only the newest load publishes its store and stays the current local account', async () => {
+    for (const id of [B, A]) {
+      await setActiveLocalAccount(id);
+      const { store } = await openAccountStore(id);
+      await store.initialize({ person: [], occasion: [] }, { ...cachedProfile, id });
+      await closeAccountStore(id);
+    }
+
+    // A's load starts (the device answer), then the session check settles on B before it ends.
+    const first = loadAccountStore(A, cachedProfile);
+    const second = loadAccountStore(B, { ...cachedProfile, id: B });
+    const [loadedA, loadedB] = await Promise.all([first, second]);
+
+    expect(loadedA.state).not.toBe('ready');
+    expect(loadedB.state).toBe('ready');
+    expect(currentStoreOrNull()?.userId).toBe(B);
+    expect(await getActiveLocalAccount()).toBe(B);
+    await closeAccountStore(B);
   });
 });

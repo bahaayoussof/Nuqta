@@ -79,23 +79,33 @@ export function noteExplicitSignIn(userId: string): void {
   explicitSignIn = userId;
 }
 
+// Each load takes a number; only the newest one may change the current local account or publish
+// its store. An older load still running (the account changed while it opened) ends unpublished.
+let latestLoad = 0;
+const SUPERSEDED: LoadedAccountStore = { store: null, state: 'init_failed', canRebuild: false };
+
 /**
  * Opens the signed-in account's store and, the first time, fills it from the server (US6). The
  * account becomes the current local account (a different previous one turns inactive, nothing is
  * moved or removed). Repositories see the store only once it is ready. After an explicit sign-in
- * of this same account, an `auth_required` pause is resumed (T037).
+ * of this same account, an `auth_required` pause is resumed (T037). A load overtaken by a newer one
+ * (e.g. the session check settled on another account) publishes nothing.
  */
 export async function loadAccountStore(
   userId: string,
   profile: unknown,
 ): Promise<LoadedAccountStore> {
+  const load = ++latestLoad;
+  const superseded = () => load !== latestLoad;
   const reauthenticated = explicitSignIn === userId;
   explicitSignIn = null;
   // Account switch: no run of the previous store survives the identity change.
   syncEngine.stop();
   setCurrentStore(null);
   await completePendingRemovals(); // T058: a removal cut short finishes before any store opens
+  if (superseded()) return SUPERSEDED;
   await setActiveLocalAccount(userId);
+  if (superseded()) return SUPERSEDED;
   let store: AccountStore;
   let initialized: boolean;
   try {
@@ -114,8 +124,10 @@ export async function loadAccountStore(
   } else if (profile) {
     await store.setProfile(profile); // FR-037: the last profile the session check returned
   }
+  if (superseded()) return SUPERSEDED;
   // Ownership was checked by `openAccountStore` (`owner_mismatch` never gets here).
   if (reauthenticated) await resumeAfterSignIn(store);
+  if (superseded()) return SUPERSEDED;
   setCurrentStore(store);
   return { store, state: 'ready', canRebuild: false };
 }
