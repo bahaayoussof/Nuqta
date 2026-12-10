@@ -769,6 +769,14 @@ export async function createAccountStore(db: Db, userId: string) {
       };
     },
 
+    /** The pause alone, for the sync gate: one row instead of the three reads of `status()`. */
+    pausedReason: async () =>
+      (
+        await db.getAllAsync<{ sync_paused_reason: SyncPausedReason | null }>(
+          'SELECT sync_paused_reason FROM meta WHERE id = 1',
+        )
+      )[0].sync_paused_reason,
+
     /** At open: an op cut off mid-send is resent (idempotent). */
     resetInFlight: async () => {
       await db.runAsync("UPDATE outbox SET state = 'pending' WHERE state = 'in_flight'");

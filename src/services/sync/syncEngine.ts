@@ -48,7 +48,7 @@ export function createSyncEngine() {
   /** data-model §3 Sync gating. `s` must still be the started store. */
   async function gateOpen(s: AccountStore): Promise<boolean> {
     if (store !== s || !foreground()) return false;
-    if ((await s.status()).paused !== null) return false;
+    if ((await s.pausedReason()) !== null) return false;
     const { data } = await supabase.auth.getSession();
     if (data.session?.user.id !== s.userId) return false;
     if (!((await options.gate?.()) ?? true)) return false;
@@ -69,8 +69,19 @@ export function createSyncEngine() {
   /** The store may already be closed (removal / sign-out): `resetInFlight` runs again at open. */
   const release = (s: AccountStore) => s.resetInFlight().catch(() => undefined);
 
-  async function emitStatus(s: AccountStore) {
+  /**
+   * During a run the status shown on screen is re-read at most this often (each read is three
+   * queries); the start and the end of a run always emit, so the final count is never stale.
+   */
+  const STATUS_EMIT_MS = 250;
+  let lastEmitAt = 0;
+
+  /** `force` = the start or end of a run; otherwise skipped when the last emit was recent. */
+  async function emitStatus(s: AccountStore, force = false) {
     if (!options.onStatus || store !== s) return;
+    const now = Date.now();
+    if (!force && now - lastEmitAt < STATUS_EMIT_MS) return;
+    lastEmitAt = now;
     try {
       const status = await s.status();
       if (store === s) options.onStatus?.(status);
@@ -176,7 +187,7 @@ export function createSyncEngine() {
   async function schedule(s: AccountStore, minDelayMs = 0) {
     clearTimer();
     // Paused or backgrounded → no timer: only a sign-in (resume) or `active` starts a run again.
-    if (store !== s || !foreground() || (await s.status()).paused !== null) return;
+    if (store !== s || !foreground() || (await s.pausedReason()) !== null) return;
     // Gate closed without a pause = no usable session yet (offline token refresh): probe, so sync
     // starts within PROBE_MS of connectivity returning (SC-004). Never faster — no spinning.
     const at = (await gateOpen(s)) ? await s.nextAttemptAt() : Date.now() + PROBE_MS;
@@ -194,7 +205,7 @@ export function createSyncEngine() {
     options.onRunningChange?.(true);
     running = (async () => {
       try {
-        await emitStatus(s);
+        await emitStatus(s, true);
         let changed = false;
         do {
           rerun = false;
@@ -212,7 +223,7 @@ export function createSyncEngine() {
         running = null;
         if (store === s) {
           options.onRunningChange?.(false);
-          await emitStatus(s);
+          await emitStatus(s, true);
         }
         // A store started while this run was busy with the previous one gets its own run.
         if (store !== null && store !== s) trigger();
