@@ -71,7 +71,9 @@ describe('syncIssueErrorKey buckets', () => {
     },
   );
 
-  test('every key exists in ar and en', () => {
+  test('every key exists in ar and en', async () => {
+    // Only the active language's copy is loaded at start; load both to check both.
+    await i18n.loadLanguages(['ar', 'en']);
     const keys = [
       'sync:errors.actionFailed',
       'sync:issues.loadFailed',
