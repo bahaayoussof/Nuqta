@@ -197,6 +197,37 @@ export async function getSession(): Promise<SessionResult | BlockedSessionResult
 }
 
 /**
+ * App open without waiting for the network. When the initialized current local account opens, its
+ * local result (no session, cached profile) is `opened` at once, and the online check runs after:
+ * `checked` is the answer `getSession()` would have given (a rejected session pauses sync as
+ * there), and a confirmed profile refreshes the cached one (FR-037). `checked` is `undefined` when
+ * the check could not finish (offline, backend failing): `opened` is already that answer.
+ * `null` when no such account opens (signed out, never initialized, a blocked store): the caller
+ * then runs `getSession()`, which waits for the online answer as before.
+ */
+export async function openLocalFirst(): Promise<{
+  opened: SessionResult;
+  checked: Promise<SessionResult | BlockedSessionResult | null | undefined>;
+} | null> {
+  await completePendingRemovals(); // before the session is read or any store opens (T055 finding)
+  const local = await openLocally(false);
+  if (!local || local.profile === null) return null;
+  const checked = (async () => {
+    try {
+      const online = await checkSessionOnline();
+      if (online && online.profile.id === local.profile.id) {
+        const { store } = await openAccountStore(online.profile.id);
+        await store.setProfile(online.profile);
+      }
+      return online ?? (await openLocally(true));
+    } catch {
+      return undefined;
+    }
+  })();
+  return { opened: local, checked };
+}
+
+/**
  * The 001 check: returns the locally-persisted session if Supabase still considers it valid,
  * together with the caller's profile, or `null` for signed-out/invalid. Method-agnostic — works
  * the same whether the session came from Google or email/password.
