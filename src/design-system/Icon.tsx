@@ -7,6 +7,8 @@ import { AltArrowRightIcon } from '@solar-icons/react-native/broken/alt-arrow-ri
 import { ArrowDownIcon } from '@solar-icons/react-native/broken/arrow-down';
 import { ArrowLeftIcon } from '@solar-icons/react-native/broken/arrow-left';
 import { ArrowRightIcon } from '@solar-icons/react-native/broken/arrow-right';
+import { ArchiveDownMinimalisticIcon } from '@solar-icons/react-native/broken/archive-down-minimalistic';
+import { ArchiveUpMinimalisticIcon } from '@solar-icons/react-native/broken/archive-up-minimalistic';
 import { ArrowUpIcon } from '@solar-icons/react-native/broken/arrow-up';
 import { BillListIcon } from '@solar-icons/react-native/broken/bill-list';
 import { BookIcon } from '@solar-icons/react-native/broken/book';
@@ -16,6 +18,7 @@ import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
 import { ClockCircleIcon } from '@solar-icons/react-native/broken/clock-circle';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
+import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
 import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
@@ -23,18 +26,24 @@ import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
+import { GlobalIcon } from '@solar-icons/react-native/broken/global';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
+import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones-round';
+import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
 import { Login2Icon } from '@solar-icons/react-native/broken/login-2';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
+import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
 import { PenIcon } from '@solar-icons/react-native/broken/pen';
 import { PenNewSquareIcon } from '@solar-icons/react-native/broken/pen-new-square';
 import { PhoneIcon } from '@solar-icons/react-native/broken/phone';
 import { RefreshIcon } from '@solar-icons/react-native/broken/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
+import { ShieldIcon } from '@solar-icons/react-native/broken/shield';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
+import { TrashBinTrashIcon } from '@solar-icons/react-native/broken/trash-bin-trash';
 import { Tuning4Icon } from '@solar-icons/react-native/broken/tuning-4';
 import { UserIcon } from '@solar-icons/react-native/broken/user';
 import { UserHeartIcon } from '@solar-icons/react-native/broken/user-heart';
@@ -74,6 +83,7 @@ export const iconRegistry = {
   chevronsLeft: { broken: DoubleAltArrowLeftIcon },
   chevronsRight: { broken: DoubleAltArrowRightIcon },
   clock: { broken: ClockCircleIcon },
+  cloudCheck: { broken: CloudCheckIcon },
   cloudOff: { broken: CloudOffIcon },
   diamond: { broken: DiamondIcon },
   gift: { broken: GiftIcon },
@@ -83,6 +93,7 @@ export const iconRegistry = {
   login: { broken: Login2Icon },
   notebook: { broken: NotebookIcon },
   confetti: { broken: ConfettiIcon, bold: ConfettiBoldIcon },
+  palette: { broken: Palette2Icon }, // Solar `palette-2` (owner, 010)
   pen: { broken: PenIcon },
   phone: { broken: PhoneIcon },
   bill: { broken: BillListIcon, bold: BillListBoldIcon },
@@ -98,13 +109,20 @@ export const iconRegistry = {
   users: { broken: UsersGroupRoundedIcon, bold: UsersGroupRoundedBoldIcon },
   wallet: { broken: WalletIcon },
   close: { broken: CloseIcon },
+  // 010 Settings rows (export order): language, backup, restore, export, privacy, delete, support.
+  language: { broken: GlobalIcon },
+  backup: { broken: ArchiveUpMinimalisticIcon },
+  restore: { broken: HistoryIcon },
+  download: { broken: ArchiveDownMinimalisticIcon },
+  shield: { broken: ShieldIcon },
+  trash: { broken: TrashBinTrashIcon },
+  support: { broken: HeadphonesRoundIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;
 
 export type IconProps = { color: string; size?: number } & (
-  | { name: BoldIconName; variant?: 'broken' | 'bold' }
-  | { name: IconName; variant?: 'broken' }
+  { name: BoldIconName; variant?: 'broken' | 'bold' } | { name: IconName; variant?: 'broken' }
 );
 
 /** Decorative icon (no accessibility label, FR-017). Stroke is fixed at the token (FR-005). */

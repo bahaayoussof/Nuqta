@@ -13,7 +13,8 @@
     "signInRequiredHelp": "If you can't sign in with this account anymore, you can keep using this data here or delete it when you sign out.",
     "foregroundOnlyInfo": "Changes stay on this device and only upload while the app is open and you're online.",
     "close": "Close",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "synced": "All changes synced"
   },
   "marker": {
     "pending": "Not uploaded yet",

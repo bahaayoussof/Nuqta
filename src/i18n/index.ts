@@ -6,6 +6,7 @@ import commonAr from './locales/ar/common.json';
 import homeAr from './locales/ar/home.json';
 import occasionsAr from './locales/ar/occasions.json';
 import personsAr from './locales/ar/persons.json';
+import settingsAr from './locales/ar/settings.json';
 import syncAr from './locales/ar/sync.json';
 import transactionsAr from './locales/ar/transactions.json';
 import authEn from './locales/en/auth.json';
@@ -13,6 +14,7 @@ import commonEn from './locales/en/common.json';
 import homeEn from './locales/en/home.json';
 import occasionsEn from './locales/en/occasions.json';
 import personsEn from './locales/en/persons.json';
+import settingsEn from './locales/en/settings.json';
 import syncEn from './locales/en/sync.json';
 import transactionsEn from './locales/en/transactions.json';
 
@@ -25,7 +27,7 @@ export const appLanguage: 'ar' | 'en' = 'ar';
 void i18n.use(initReactI18next).init({
   lng: appLanguage,
   fallbackLng: 'en',
-  ns: ['auth', 'common', 'persons', 'occasions', 'sync', 'transactions', 'home'],
+  ns: ['auth', 'common', 'persons', 'occasions', 'sync', 'transactions', 'home', 'settings'],
   defaultNS: 'auth',
   resources: {
     ar: {
@@ -36,6 +38,7 @@ void i18n.use(initReactI18next).init({
       sync: syncAr,
       transactions: transactionsAr,
       home: homeAr,
+      settings: settingsAr,
     },
     en: {
       auth: authEn,
@@ -45,6 +48,7 @@ void i18n.use(initReactI18next).init({
       sync: syncEn,
       transactions: transactionsEn,
       home: homeEn,
+      settings: settingsEn,
     },
   },
   interpolation: { escapeValue: false },

@@ -15,7 +15,6 @@ import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
 import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatCalendarDate } from '@/lib/dates';
 
 /**
@@ -122,7 +121,6 @@ export default function OccasionsScreen() {
           />
         }
       />
-      <SyncStatusIndicator />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Toast visible={saved} message={t('toast.saved')} />
         <Toast visible={deleted} message={t('toast.deleted')} />

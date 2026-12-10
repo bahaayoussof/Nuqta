@@ -29,6 +29,13 @@ export interface SegmentedControlProps<T extends string> {
   selected: T;
   onSelect: (value: T) => void;
   accessibilityLabel?: string;
+  /**
+   * `compact` (010 Settings appearance row, export `settings_simplified`): segments sized to their
+   * text, 32 px tall track, 12 px label kept at design size at every font scale (owner: the row
+   * stays on one line); touch targets still reach 44 through hitSlop. Default
+   * (equal-width, 44 px segments) is unchanged for every other use.
+   */
+  size?: 'default' | 'compact';
 }
 
 export function SegmentedControl<T extends string>({
@@ -36,7 +43,9 @@ export function SegmentedControl<T extends string>({
   selected,
   onSelect,
   accessibilityLabel,
+  size = 'default',
 }: SegmentedControlProps<T>) {
+  const compact = size === 'compact';
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
 
@@ -54,13 +63,20 @@ export function SegmentedControl<T extends string>({
             onPress={() => onSelect(value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: isSelected }}
-            style={[styles.segment, isSelected && { backgroundColor: colors.surface, ...shadow }]}
+            hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
+            style={[
+              styles.segment,
+              compact && styles.segmentCompact,
+              isSelected && { backgroundColor: colors.surface, ...shadow },
+            ]}
           >
             {dot ? <View style={[styles.dot, { backgroundColor: colors[dot] }]} /> : null}
             <Text
               numberOfLines={1}
+              allowFontScaling={!compact}
               style={[
                 styles.label,
+                compact && styles.labelCompact,
                 { color: isSelected ? colors.textPrimary : colors.textSecondary },
               ]}
             >
@@ -72,6 +88,9 @@ export function SegmentedControl<T extends string>({
     </View>
   );
 }
+
+// Export `px-2.5 py-1 text-xs` (10 / 4 / 12-16 px); 24 px segment + 10 + 10 hitSlop = 44 touch target.
+const COMPACT_HIT_SLOP = { top: spacing.space2 + 2, bottom: spacing.space2 + 2 };
 
 const styles = StyleSheet.create({
   track: {
@@ -89,6 +108,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: radius.DEFAULT,
   },
+  segmentCompact: {
+    flex: 0,
+    minHeight: 0,
+    paddingHorizontal: spacing.space2 + 2,
+    paddingVertical: spacing.space1,
+  },
   dot: {
     width: spacing.space2 - 2,
     height: spacing.space2 - 2,
@@ -99,6 +124,10 @@ const styles = StyleSheet.create({
     fontSize: typography.secondary.fontSize,
     lineHeight: typography.secondary.lineHeight,
     fontWeight: appLanguage === 'ar' ? typography.headline.fontWeight : typography.title.fontWeight,
+  },
+  labelCompact: {
+    fontSize: typography.caption.fontSize + 1,
+    lineHeight: typography.caption.lineHeight,
   },
 });
 

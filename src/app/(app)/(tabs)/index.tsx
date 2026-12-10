@@ -12,12 +12,11 @@ import { TransactionRow } from '@/design-system/TransactionRow';
 import { fontFamily, spacing, typography, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDashboard } from '@/features/home/useDashboard';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { formatMonthName } from '@/lib/dates';
 import { formatAmount, formatCompactAmount } from '@/lib/money';
 
 /**
- * Home dashboard (008, DESIGN.md §25): root header with the account action, sync indicator,
+ * Home dashboard (008, DESIGN.md §25): root header with the account action,
  * greeting, then the dashboard blocks. Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
@@ -149,7 +148,6 @@ export default function HomeScreen() {
           />
         }
       />
-      <SyncStatusIndicator />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.greeting}>
           <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>

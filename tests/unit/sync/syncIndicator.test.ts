@@ -3,7 +3,9 @@ import React from 'react';
 import { AccessibilityInfo, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
+import { colorsLight } from '@/design-system/tokens';
+import { SYNCED_FLASH_MS, SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
+import * as useDeletionCheckModule from '@/features/sync/useDeletionCheck';
 import * as useSyncStatusModule from '@/features/sync/useSyncStatus';
 import {
   computeSyncPercent,
@@ -23,11 +25,20 @@ import { formatNumber } from '@/lib/money';
 import type { AccountStore, StoreStatus } from '@/services/local/accountStore';
 
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 const status = (s: Partial<StoreStatus>): StoreStatus => {
   const base = { pending: 0, inFlight: 0, blocked: 0, paused: null, lastError: null, ...s };
   return { ...base, unsynchronized: base.pending + base.inFlight + base.blocked };
+};
+
+/** 010: synced is no longer hidden — it renders the synced row, with nothing to press. */
+const expectSyncedRow = (tree: TestRenderer.ReactTestRenderer) => {
+  expect(
+    tree.root.findAllByType(Text).some((n) => n.props.children === 'كل تعديلاتك متزامنة'),
+  ).toBe(true);
+  expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'button')).toHaveLength(0);
 };
 
 test('tap actions; deletion states never offer sign-in', () => {
@@ -43,7 +54,10 @@ test('tap actions; deletion states never offer sign-in', () => {
 test('RB-1b: tapping sign-in-required opens the keep/remove help with Sign in (source + copy)', () => {
   // No component renderer (ADR-020): the tap action is checked above; the dialog it opens here.
   const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
-  const src = readFileSync(`${__dirname}/../../../src/features/sync/SyncStatusIndicator.tsx`, 'utf8');
+  const src = readFileSync(
+    `${__dirname}/../../../src/features/sync/SyncStatusIndicator.tsx`,
+    'utf8',
+  );
   const signInDialog = src.slice(src.indexOf("visible={dialog === 'signIn'}"));
   expect(signInDialog).toMatch(/description=\{t\('status\.signInRequiredHelp'\)\}/);
   expect(signInDialog).toMatch(/confirmLabel=\{t\('status\.signIn'\)\}/);
@@ -148,7 +162,9 @@ describe('three-state sync indicator and progress calculation', () => {
     // All confirmed (pull still running) -> capped at 99% until run finishes.
     progress = nextSyncProgress(progress, 0, true);
     expect(computeSyncPercent(progress.total, 0)).toBe(99);
-    expect(syncIndicator(status({ pending: 0 }), { isRunning: true, total: progress.total })).toEqual({
+    expect(
+      syncIndicator(status({ pending: 0 }), { isRunning: true, total: progress.total }),
+    ).toEqual({
       state: 'syncing',
       n: 0,
       percent: 99,
@@ -213,7 +229,9 @@ describe('three-state sync indicator and progress calculation', () => {
   });
 
   test('two-form counted copy for 0, 1, 2, 3, 5, 10, 11, 15, 99, 100, 101, 103, 111, and 2005', async () => {
-    const i18nextMod = jest.requireActual<typeof import('i18next') & { default?: typeof import('i18next') }>('i18next');
+    const i18nextMod = jest.requireActual<
+      typeof import('i18next') & { default?: typeof import('i18next') }
+    >('i18next');
     const i18next = i18nextMod.default ?? i18nextMod;
     const arSync = jest.requireActual('@/i18n/locales/ar/sync.json');
     const enSync = jest.requireActual('@/i18n/locales/en/sync.json');
@@ -257,6 +275,7 @@ describe('three-state sync indicator and progress calculation', () => {
         ),
       );
     });
+    // 010 (owner 2026-12-09): already synced on open → no row.
     expect(tree.toJSON()).toBeNull();
     await act(async () => {
       tree.unmount();
@@ -366,7 +385,11 @@ describe('three-state sync indicator and progress calculation', () => {
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => {});
 
-    let currentIndicator: ReturnType<typeof syncIndicator> = { state: 'syncing', n: 97, percent: 3 };
+    let currentIndicator: ReturnType<typeof syncIndicator> = {
+      state: 'syncing',
+      n: 97,
+      percent: 3,
+    };
     const hookSpy = jest
       .spyOn(useSyncStatusModule, 'useSyncStatus')
       .mockImplementation(() => currentIndicator);
@@ -421,12 +444,290 @@ describe('three-state sync indicator and progress calculation', () => {
     });
     expect(announceSpy).toHaveBeenCalledTimes(countAfterStart + 2);
     expect(announceSpy.mock.calls.at(-1)?.[0]).toMatch(/100%/);
-    expect(tree.toJSON()).toBeNull();
+    expectSyncedRow(tree);
 
     await act(async () => {
       tree.unmount();
     });
     hookSpy.mockRestore();
     announceSpy.mockRestore();
+  });
+});
+
+// 010 T009 (research R11, SC-009): the sync row on Settings — every state renders, icons, warning
+// colour, chevron only with an action, and each tap does what the old strip did.
+describe('010 sync row: rendered states and taps', () => {
+  type Node = TestRenderer.ReactTestInstance;
+  let qc: QueryClient;
+  let hookSpy: jest.SpyInstance;
+
+  const ICON: Record<useSyncStatusModule.SyncIndicatorState, string> = {
+    synced: 'broken/CloudCheckIcon',
+    offline_pending: 'broken/CloudOffIcon',
+    waiting: 'broken/ClockCircleIcon',
+    syncing: 'broken/RefreshIcon',
+    attention: 'broken/DangerTriangleIcon',
+    sign_in_required: 'broken/Login2Icon',
+    deletion_pending: 'broken/ClockCircleIcon',
+    account_deleted: 'broken/CloudOffIcon',
+  };
+  const STATES = Object.keys(ICON) as useSyncStatusModule.SyncIndicatorState[];
+  const isChevron = (n: Node) =>
+    String(n.type) === 'broken/AltArrowLeftIcon' || String(n.type) === 'broken/AltArrowRightIcon';
+  const rowPressable = (tree: TestRenderer.ReactTestRenderer) =>
+    tree.root.findAll(
+      (n) => n.props?.accessibilityRole === 'button' && typeof n.props.onPress === 'function',
+    );
+  const dialogWith = (tree: TestRenderer.ReactTestRenderer, description: string) =>
+    tree.root.find((n) => n.props?.description === description && 'visible' in n.props);
+
+  beforeEach(() => {
+    qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    mockPush.mockClear();
+  });
+
+  afterEach(() => {
+    hookSpy?.mockRestore();
+    qc.clear();
+  });
+
+  const renderWith = async (
+    indicator: useSyncStatusModule.SyncIndicator,
+    wrap: (el: React.ReactElement) => React.ReactElement = (el) => el,
+  ) => {
+    hookSpy = jest.spyOn(useSyncStatusModule, 'useSyncStatus').mockReturnValue(indicator);
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        React.createElement(
+          QueryClientProvider,
+          { client: qc },
+          wrap(React.createElement(SyncStatusIndicator)),
+        ),
+      );
+    });
+    return tree;
+  };
+
+  /** Re-render the same tree with a new hook value (the sync state changing while Settings is open). */
+  const switchTo = async (
+    tree: TestRenderer.ReactTestRenderer,
+    indicator: useSyncStatusModule.SyncIndicator,
+    wrap: (el: React.ReactElement) => React.ReactElement = (el) => el,
+  ) => {
+    hookSpy.mockReturnValue(indicator);
+    await act(async () => {
+      tree.update(
+        React.createElement(
+          QueryClientProvider,
+          { client: qc },
+          wrap(React.createElement(SyncStatusIndicator)),
+        ),
+      );
+    });
+  };
+  const advance = (ms: number) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+  const syncedTexts = (tree: TestRenderer.ReactTestRenderer) =>
+    tree.root
+      .findAllByType(Text)
+      .filter(
+        (n) =>
+          n.props.children === 'كل تعديلاتك متزامنة' || n.props.children === 'All changes synced',
+      );
+
+  describe('synced confirmation (owner 2026-12-09: short, then gone)', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    test('(a0) opening Settings already synced → no row', async () => {
+      const tree = await renderWith({ state: 'synced', n: 0 });
+      expect(syncedTexts(tree)).toHaveLength(0);
+      expect(tree.root.findAll((n) => String(n.type) === 'broken/CloudCheckIcon')).toHaveLength(0);
+      await act(async () => tree.unmount());
+    });
+
+    test('(a) sync finishes → synced row (AR, cloud-check, no chevron, role text) for SYNCED_FLASH_MS, then gone', async () => {
+      expect(SYNCED_FLASH_MS).toBe(2000);
+      const tree = await renderWith({ state: 'syncing', n: 3, percent: 60 });
+      await switchTo(tree, { state: 'synced', n: 0 });
+      expectSyncedRow(tree);
+      expect(tree.root.findAll((n) => String(n.type) === 'broken/CloudCheckIcon')).toHaveLength(1);
+      expect(tree.root.findAll(isChevron)).toHaveLength(0);
+      expect(
+        tree.root.findAll((n) => n.props?.accessibilityRole === 'text').length,
+      ).toBeGreaterThan(0);
+
+      await advance(SYNCED_FLASH_MS - 1);
+      expect(syncedTexts(tree)).toHaveLength(1);
+      await advance(1);
+      expect(syncedTexts(tree)).toHaveLength(0);
+      expect(tree.root.findAll((n) => String(n.type) === 'broken/CloudCheckIcon')).toHaveLength(0);
+      await act(async () => tree.unmount());
+    });
+
+    test('(a-en) English synced text during the confirmation', async () => {
+      const i18nextMod = jest.requireActual<
+        typeof import('i18next') & { default?: typeof import('i18next') }
+      >('i18next');
+      const i18next = i18nextMod.default ?? i18nextMod;
+      const { I18nextProvider } =
+        jest.requireActual<typeof import('react-i18next')>('react-i18next');
+      const en = i18next.createInstance();
+      await en.init({
+        lng: 'en',
+        ns: ['sync'],
+        defaultNS: 'sync',
+        resources: { en: { sync: jest.requireActual('@/i18n/locales/en/sync.json') } },
+        interpolation: { escapeValue: false },
+      });
+      const wrap = (el: React.ReactElement) =>
+        React.createElement(I18nextProvider, { i18n: en }, el);
+      const tree = await renderWith({ state: 'syncing', n: 3, percent: 60 }, wrap);
+      await switchTo(tree, { state: 'synced', n: 0 }, wrap);
+      expect(
+        tree.root.findAllByType(Text).some((n) => n.props.children === 'All changes synced'),
+      ).toBe(true);
+      await advance(SYNCED_FLASH_MS);
+      expect(syncedTexts(tree)).toHaveLength(0);
+      await act(async () => tree.unmount());
+    });
+
+    test.each(['offline_pending', 'waiting'] as const)(
+      '(b) %s: n = 0 on open → no row; count drains to 0 → short synced row, then gone',
+      async (state) => {
+        const idle = await renderWith({ state, n: 0 });
+        expect(syncedTexts(idle)).toHaveLength(0);
+        await act(async () => idle.unmount());
+
+        const tree = await renderWith({ state, n: 2 });
+        await switchTo(tree, { state, n: 0 });
+        expectSyncedRow(tree);
+        await advance(SYNCED_FLASH_MS);
+        expect(syncedTexts(tree)).toHaveLength(0);
+        await act(async () => tree.unmount());
+      },
+    );
+
+    test('(b2) a new sync during the confirmation replaces it; finishing again restarts it', async () => {
+      const tree = await renderWith({ state: 'syncing', n: 3, percent: 60 });
+      await switchTo(tree, { state: 'synced', n: 0 });
+      await advance(1500);
+      await switchTo(tree, { state: 'syncing', n: 1, percent: 50 });
+      expect(syncedTexts(tree)).toHaveLength(0);
+      expect(tree.root.findByProps({ testID: 'sync-progress-bar' })).toBeTruthy();
+      await switchTo(tree, { state: 'synced', n: 0 });
+      await advance(1500);
+      expect(syncedTexts(tree)).toHaveLength(1);
+      await advance(500);
+      expect(syncedTexts(tree)).toHaveLength(0);
+      await act(async () => tree.unmount());
+    });
+
+    test.each([
+      'offline_pending',
+      'syncing',
+      'attention',
+      'sign_in_required',
+      'deletion_pending',
+      'account_deleted',
+    ] as const)('(b3) %s stays shown while it lasts', async (state) => {
+      const tree = await renderWith({ state, n: 2, percent: state === 'syncing' ? 40 : undefined });
+      await advance(SYNCED_FLASH_MS * 5);
+      expect(tree.root.findAll((n) => n.type === ICON[state])).toHaveLength(1);
+      await act(async () => tree.unmount());
+    });
+  });
+
+  test.each(STATES.filter((s) => s !== 'synced'))(
+    '(c)(d)(e) %s: icon, warning colour, chevron only with an action',
+    async (state) => {
+      const tree = await renderWith({ state, n: 2, percent: state === 'syncing' ? 40 : undefined });
+      const [stateIcon] = tree.root.findAll((n) => n.type === ICON[state]);
+      expect(stateIcon).toBeDefined();
+      expect(stateIcon.props.color).toBe(
+        state === 'attention' ? colorsLight.warning : colorsLight.textSecondary,
+      );
+      const hasAction = useSyncStatusModule.indicatorAction(state) !== null;
+      expect(tree.root.findAll(isChevron)).toHaveLength(hasAction ? 1 : 0);
+      expect(rowPressable(tree).length > 0).toBe(hasAction);
+      await act(async () => tree.unmount());
+    },
+  );
+
+  test('(f) attention → Needs Attention screen', async () => {
+    const tree = await renderWith({ state: 'attention', n: 2 });
+    await act(async () => rowPressable(tree)[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/sync-issues');
+    await act(async () => tree.unmount());
+  });
+
+  test('(f) offline_pending → foreground-only notice', async () => {
+    const tree = await renderWith({ state: 'offline_pending', n: 2 });
+    const info = jest.requireActual('@/i18n/locales/ar/sync.json').status.foregroundOnlyInfo;
+    expect(dialogWith(tree, info).props.visible).toBe(false);
+    await act(async () => rowPressable(tree)[0].props.onPress());
+    expect(dialogWith(tree, info).props.visible).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
+  test('(f) sign_in_required → sign-in help dialog', async () => {
+    const tree = await renderWith({ state: 'sign_in_required', n: 2 });
+    const help = jest.requireActual('@/i18n/locales/ar/sync.json').status.signInRequiredHelp;
+    expect(dialogWith(tree, help).props.visible).toBe(false);
+    await act(async () => rowPressable(tree)[0].props.onPress());
+    expect(dialogWith(tree, help).props.visible).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
+  test('(f) deletion_pending → deletion status check', async () => {
+    const check = jest.spyOn(useDeletionCheckModule, 'checkDeletion').mockResolvedValue(null);
+    const tree = await renderWith({ state: 'deletion_pending', n: 2 });
+    await act(async () => rowPressable(tree)[0].props.onPress());
+    expect(check).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+    check.mockRestore();
+  });
+
+  test('(f) account_deleted → keep/remove notice', async () => {
+    const set = jest.spyOn(useDeletionCheckModule.useDeletionNotices.getState(), 'set');
+    const tree = await renderWith({ state: 'account_deleted', n: 2 });
+    await act(async () => rowPressable(tree)[0].props.onPress());
+    expect(set).toHaveBeenCalledWith({ confirmed: true });
+    await act(async () => tree.unmount());
+    set.mockRestore();
+    useDeletionCheckModule.useDeletionNotices.setState({ confirmed: false });
+  });
+
+  test.each(['syncing', 'synced'] as const)('(f) %s → nothing to press', async (state) => {
+    const tree = await renderWith({ state, n: 0, percent: state === 'syncing' ? 40 : undefined });
+    expect(rowPressable(tree)).toHaveLength(0);
+    await act(async () => tree.unmount());
+  });
+
+  test('(g) attention two-form copy for 1, 2, 3, 10, 11 (AR + EN)', () => {
+    const ar = jest.requireActual('@/i18n/locales/ar/sync.json').status;
+    const en = jest.requireActual('@/i18n/locales/en/sync.json').status;
+    const pick = (table: Record<string, string>, lang: 'ar' | 'en', c: number) =>
+      table[countedSyncKey('status.attention', c, lang).slice('status.'.length)].replace(
+        '{{n}}',
+        String(c),
+      );
+    expect([1, 2, 3, 10, 11].map((c) => pick(ar, 'ar', c))).toEqual([
+      'في 1 تعديل محتاج مراجعتك',
+      'في 2 تعديل محتاج مراجعتك',
+      'في 3 تعديلات محتاجة مراجعتك',
+      'في 10 تعديلات محتاجة مراجعتك',
+      'في 11 تعديل محتاج مراجعتك',
+    ]);
+    expect([1, 2, 3, 10, 11].map((c) => pick(en, 'en', c))).toEqual([
+      '1 change needs your review',
+      '2 changes need your review',
+      '3 changes need your review',
+      '10 changes need your review',
+      '11 changes need your review',
+    ]);
   });
 });

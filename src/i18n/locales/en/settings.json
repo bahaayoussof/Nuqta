@@ -1,0 +1,38 @@
+{
+  "sections": {
+    "account": "Account",
+    "preferences": "Preferences",
+    "data": "Data",
+    "privacy": "Privacy",
+    "about": "About the app"
+  },
+  "rows": {
+    "account": "Account and profile",
+    "appearance": "Appearance",
+    "language": "Language",
+    "backup": "Backup",
+    "restore": "Restore data",
+    "export": "Export data",
+    "privacy": "Privacy policy",
+    "deleteAccount": "Delete account",
+    "about": "About Nuqta",
+    "version": "Version",
+    "support": "Support and help"
+  },
+  "appearance": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "about": {
+    "title": "About Nuqta",
+    "back": "Back",
+    "p1": "At every occasion money moves: people give you gift money at your occasions, and you give at theirs. The hard part is that it gets forgotten: who paid how much, and who you paid how much, and two years later you remember nothing.",
+    "p2": "Nuqta records that story. Each occasion, each person, and the amount that came in or went out. Open the app and you find in front of you who you still owe and who still owes you, instead of asking someone or digging through paper.",
+    "p3": "It is saved on your device, works without a connection, and syncs as soon as the network comes back.",
+    "p4": "Nuqta is your gift-money book.",
+    "creditsHeading": "Icon credits",
+    "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
+  },
+  "comingSoon": "Coming soon"
+}

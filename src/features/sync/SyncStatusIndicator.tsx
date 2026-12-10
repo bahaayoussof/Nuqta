@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
 
 import { Dialog } from '@/design-system/Dialog';
+import { FormGroup } from '@/design-system/FormGroup';
 import type { IconName } from '@/design-system/Icon';
-import { SyncStatusBar } from '@/design-system/SyncStatusBar';
+import { SettingsRow } from '@/design-system/SettingsRow';
 import { requestReauthentication } from '@/features/auth/useAuth';
 import { formatNumber } from '@/lib/money';
 
@@ -20,7 +21,8 @@ import {
   useSyncStatus,
 } from './useSyncStatus';
 
-const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: IconName }> = {
+const VIEW: Record<SyncIndicatorState, { key: string; icon: IconName }> = {
+  synced: { key: 'status.synced', icon: 'cloudCheck' },
   offline_pending: { key: 'status.pending', icon: 'cloudOff' },
   waiting: { key: 'status.pending', icon: 'clock' },
   syncing: { key: 'status.syncing', icon: 'refresh' },
@@ -30,8 +32,14 @@ const VIEW: Record<Exclude<SyncIndicatorState, 'synced'>, { key: string; icon: I
   account_deleted: { key: 'deletion.localOnly', icon: 'cloudOff' },
 };
 
+/** How long the synced confirmation stays after the state becomes synced (010 FR-004b). */
+export const SYNCED_FLASH_MS = 2000;
+
 /**
- * T042: the app-wide indicator under a tab screen's header (contracts/ui-states.md). Taps:
+ * T042 / 010: the sync row, shown only on the Settings screen as a `SettingsRow` in its own
+ * `FormGroup` (010 FR-004–FR-004e, contracts/settings-ui.md §3). Shown only when there is
+ * something to say: pending, syncing and the problem states while they last; synced only for
+ * `SYNCED_FLASH_MS` after it is reached from a shown state, then no row. Taps:
  * pending → foreground-only notice; attention → Needs Attention; sign-in required → help + Sign in
  * (same account → resume, T037); deletion pending → status check (T063); account deleted →
  * keep/remove (T047). The deletion states never offer an ordinary sign-in.
@@ -48,12 +56,26 @@ export function SyncStatusIndicator() {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const hiddenPending = (state === 'offline_pending' || state === 'waiting') && n <= 0;
   const effectiveState: SyncIndicatorState = hiddenPending ? 'synced' : state;
+
+  // Synced confirmation: set while rendering the transition (no blank frame), cleared by a timer.
+  const [prevState, setPrevState] = useState(effectiveState);
+  const [flash, setFlash] = useState(false);
+  if (prevState !== effectiveState) {
+    setPrevState(effectiveState);
+    setFlash(effectiveState === 'synced');
+  }
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(false), SYNCED_FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
+  const rowVisible = effectiveState !== 'synced' || flash;
   const formattedCount = formatNumber(n, lang);
   const formattedPercent = formatNumber(percent ?? 0, lang);
-  const view = effectiveState === 'synced' ? null : VIEW[effectiveState];
+  const view = VIEW[effectiveState];
   const text =
-    view === null
-      ? null
+    effectiveState === 'synced'
+      ? t('status.synced')
       : effectiveState === 'syncing'
         ? t(view.key, { percent: formattedPercent })
         : t(
@@ -78,12 +100,12 @@ export function SyncStatusIndicator() {
     }
   }, [hiddenPending, indicator, lang, text]);
 
-  if (view === null || text === null) return null;
   const { icon } = view;
   const accessibilityLabel =
     effectiveState === 'syncing' ? (lang === 'ar' ? 'جارٍ المزامنة' : 'Syncing') : text;
 
-  const action = indicatorAction(state);
+  // effectiveState, not state: pending/waiting with nothing left render as synced (no tap, 010).
+  const action = indicatorAction(effectiveState);
   const onPress =
     action === 'issues'
       ? () => router.push('/sync-issues' as Href)
@@ -103,14 +125,18 @@ export function SyncStatusIndicator() {
 
   return (
     <>
-      <SyncStatusBar
-        text={text}
-        accessibilityLabel={accessibilityLabel}
-        icon={icon}
-        warning={effectiveState === 'attention'}
-        progress={effectiveState === 'syncing' ? (percent ?? 0) : undefined}
-        onPress={onPress}
-      />
+      {rowVisible ? (
+        <FormGroup>
+          <SettingsRow
+            icon={icon}
+            label={text}
+            accessibilityLabel={accessibilityLabel}
+            warning={effectiveState === 'attention'}
+            progress={effectiveState === 'syncing' ? (percent ?? 0) : undefined}
+            onPress={onPress}
+          />
+        </FormGroup>
+      ) : null}
       <Dialog
         visible={dialog === 'foreground'}
         title={text}

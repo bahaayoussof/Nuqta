@@ -1,6 +1,6 @@
-// <Icon> is the single icon entry point (spec 009): the registry holds exactly the 41 approved
-// names, Bold exists only for the five tab icons, and every render gets stroke 1.75 plus the
-// caller's colour and size. Solar is stubbed by tests/mocks/solar{Broken,Bold}.js.
+// <Icon> is the single icon entry point (spec 009): the registry holds exactly the 50 approved
+// names (41 from 009 + 9 from 010), Bold exists only for the five tab icons, and every render
+// gets stroke 1.75 plus the caller's colour and size. Solar is stubbed by tests/mocks/solar{Broken,Bold}.js.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Icon, iconRegistry } from '@/design-system/Icon';
@@ -10,7 +10,8 @@ const NAMES = [
   'calendar', 'calendarMark', 'check', 'chevronLeft', 'chevronRight', 'chevronsLeft',
   'chevronsRight', 'clock', 'cloudOff', 'diamond', 'gift', 'handShake', 'home', 'info', 'login',
   'notebook', 'confetti', 'pen', 'phone', 'bill', 'refresh', 'search', 'settings', 'filter', 'note',
-  'tag', 'user', 'userAdd', 'account', 'users', 'wallet', 'close',
+  'tag', 'user', 'userAdd', 'account', 'users', 'wallet', 'close', 'palette', 'cloudCheck',
+  'language', 'backup', 'restore', 'download', 'shield', 'trash', 'support',
 ];
 
 const render = (el: React.ReactElement) => {
@@ -21,9 +22,9 @@ const render = (el: React.ReactElement) => {
   return r.toJSON() as { type: string; props: Record<string, unknown> };
 };
 
-test('registry holds exactly the 41 approved names, each with a Broken drawing', () => {
+test('registry holds exactly the 50 approved names, each with a Broken drawing', () => {
   expect(Object.keys(iconRegistry).sort()).toEqual([...NAMES].sort());
-  expect(NAMES).toHaveLength(41);
+  expect(NAMES).toHaveLength(50);
   for (const entry of Object.values(iconRegistry)) expect(entry.broken).toBeTruthy();
 });
 

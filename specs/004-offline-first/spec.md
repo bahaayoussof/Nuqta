@@ -630,6 +630,10 @@ state and the user gets the D1 decision.
   sync-pause states: sign in again to sync (`auth_required`), confirming account deletion
   (`deletion_pending`), and account no longer exists — data on this device only
   (`account_deleted`).
+  > **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** the app-wide state
+  > moves to the Settings screen only, as an always-shown row (synced state shown too); it is no
+  > longer shown on Home, Persons, Transactions or Occasions. States, copy and actions are
+  > unchanged. See 010 FR-004–FR-004e.
 - **FR-022**: Each record with a pending or blocked change MUST show a marker in lists and details.
 - **FR-023**: A "needs attention" view MUST list each blocked change with record, reason in plain
   language, and recovery actions.

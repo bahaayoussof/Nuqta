@@ -20,7 +20,6 @@ import { fontFamily, spacing, typography, useColors } from '@/design-system/toke
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { usePersons } from '@/features/persons/usePersons';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import {
   countByDirection,
   filterReducer,
@@ -210,7 +209,6 @@ export default function TransactionsScreen() {
           <Button label={t('add')} icon="add" size="compact" fullWidth={false} onPress={record} />
         }
       />
-      <SyncStatusIndicator />
       <FlatList
         data={rows}
         keyExtractor={(tx) => tx.id}

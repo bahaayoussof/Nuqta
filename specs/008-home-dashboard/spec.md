@@ -103,6 +103,9 @@ The user sees a simple chart comparing how much they received and paid in each o
 - **FR-011**: Home MUST work fully offline, identically to online.
 - **FR-012**: All figures MUST refresh automatically after any transaction, person or occasion change made elsewhere in the app.
 - **FR-013**: Home MUST show the existing sync status indicator at the top, as the other tabs do.
+  > **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** superseded — the sync
+  > status indicator is removed from Home (and Persons, Transactions, Occasions) and lives only in
+  > Settings (010 FR-004). The "Sync review needed" edge case above is superseded the same way.
 - **FR-014**: The Home header MUST show one small account action (a single icon, no menu) that opens the existing Account screen (sign-out, delete account). It replaces the placeholder's Account button, the only path to Account while the Settings tab is not built, and is the only addition to the design. It MUST have an accessible label.
 - **FR-015**: Home MUST show the shared loading, load-error-with-retry and empty states (DESIGN.md §43) rather than new visuals.
 - **FR-016**: All user-facing text MUST be localized (Arabic first, English ready), with locale-aware numbers, currency and month names, and correct RTL/LTR layout.

@@ -1,0 +1,203 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+
+import { Icon, type IconName } from './Icon';
+import { fontFamily, icon, spacing, typography, useColors } from './tokens';
+
+/**
+ * The label font draws its text body (baseline to the tops of the letters) above the centre of its
+ * line box, so an icon centred on the line looked low next to a one-line label. Lift measured on
+ * the phone (010 T016): Tajawal needs 0.16 em; the system font (English) is already centred, 0.
+ */
+const ICON_OPTICAL_LIFT_EM = fontFamily === 'Tajawal' ? 0.16 : 0;
+
+/**
+ * One row of the Settings list (DESIGN.md §35, specs/010-settings-screen/contracts/settings-ui.md
+ * §1). Sits in a `FormGroup`. End of row: chevron (only with `onPress`), a read-only LTR `value`,
+ * or a `trailing` element. `progress` draws the sync bar along the bottom edge.
+ */
+export interface SettingsRowProps {
+  icon: IconName;
+  /** Up to 2 lines, then wraps. */
+  label: string;
+  /** Present → button + direction-aware chevron. */
+  onPress?: () => void;
+  /** Read-only end text (Version), LTR. */
+  value?: string;
+  /**
+   * End element (appearance control, switch). Keeps its own width; when label + element no longer
+   * fit (large font), it moves to its own line at the end instead of shrinking.
+   */
+  trailing?: ReactNode;
+  /** Icon in `warning` (sync attention only). */
+  warning?: boolean;
+  /** Icon, label and chevron in `destructive` (delete account, export styling). */
+  destructive?: boolean;
+  /** 0–100 → 3 px bar on the bottom edge. */
+  progress?: number;
+  accessibilityLabel?: string;
+  /** Label stays at design size at every phone font size (appearance row: stays on one line, owner). */
+  designSizeText?: boolean;
+}
+
+export function SettingsRow({
+  icon: iconName,
+  label,
+  onPress,
+  value,
+  trailing,
+  warning = false,
+  destructive = false,
+  progress,
+  accessibilityLabel,
+  designSizeText = false,
+}: SettingsRowProps) {
+  const colors = useColors();
+  const { i18n } = useTranslation();
+  const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
+  const clampedProgress = progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
+  const { fontScale: phoneFontScale } = useWindowDimensions();
+  const fontScale = designSizeText ? 1 : phoneFontScale;
+  const lineHeight = typography.bodyStrong.lineHeight * fontScale;
+  // One line → icons line up with the label's text; label wrapped or control dropped to a second
+  // line → no lift, icons stay centred on the whole row.
+  const [multiLine, setMultiLine] = useState(false);
+  const onContentLayout = (event: LayoutChangeEvent) =>
+    setMultiLine(event.nativeEvent.layout.height > lineHeight * 1.5);
+  const lift = multiLine
+    ? undefined
+    : {
+        transform: [
+          { translateY: -typography.bodyStrong.fontSize * fontScale * ICON_OPTICAL_LIFT_EM },
+        ],
+      };
+  const labelText = (
+    <Text
+      style={[styles.label, { color: destructive ? colors.destructive : colors.textPrimary }]}
+      numberOfLines={2}
+      allowFontScaling={!designSizeText}
+    >
+      {label}
+    </Text>
+  );
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)}
+      style={({ pressed }) => [
+        styles.row,
+        pressed ? { backgroundColor: colors.surfaceSubtle } : null,
+      ]}
+    >
+      <View style={lift}>
+        <Icon
+          name={iconName}
+          size={icon.size - spacing.space1}
+          color={destructive ? colors.destructive : warning ? colors.warning : colors.textSecondary}
+        />
+      </View>
+      {trailing !== undefined && !onPress && value === undefined ? (
+        // Label at its natural width, trailing element at its own width; when both don't fit
+        // (large font) the trailing element wraps to a second line instead of squeezing.
+        <View style={styles.wrapLine} onLayout={onContentLayout}>
+          {labelText}
+          <View style={styles.trailing}>{trailing}</View>
+        </View>
+      ) : (
+        <>
+          {/* `flex-start`, not stretch: RTL start alignment follows the app language (bug-035). */}
+          <View style={styles.labelSlot} onLayout={onContentLayout}>
+            {labelText}
+          </View>
+          {onPress ? (
+            <View style={lift}>
+              <Icon
+                name={chevron}
+                size={icon.size - spacing.space2}
+                color={destructive ? colors.destructive : colors.textMuted}
+              />
+            </View>
+          ) : value !== undefined ? (
+            <Text style={[styles.value, { color: colors.textMuted }]}>{value}</Text>
+          ) : null}
+        </>
+      )}
+      {clampedProgress !== undefined ? (
+        <View
+          testID="sync-progress-bar"
+          importantForAccessibility="no"
+          style={[styles.progressTrack, { backgroundColor: colors.borderStrong }]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${clampedProgress}%`, backgroundColor: colors.focus },
+            ]}
+          />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    padding: spacing.space4,
+  },
+  labelSlot: {
+    flex: 1,
+    alignItems: 'flex-start',
+  },
+  wrapLine: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing.space3,
+    rowGap: spacing.space2,
+  },
+  label: {
+    fontFamily,
+    fontSize: typography.bodyStrong.fontSize,
+    lineHeight: typography.bodyStrong.lineHeight,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  value: {
+    fontFamily,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
+    writingDirection: 'ltr',
+  },
+  // Never shrinks; `marginStart: 'auto'` keeps it at the row's end on either line.
+  trailing: {
+    flexShrink: 0,
+    marginStart: 'auto',
+  },
+  progressTrack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+  },
+});

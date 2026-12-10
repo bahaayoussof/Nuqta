@@ -57,6 +57,8 @@ Card with a title (no subtitle) and, on the same line and vertically centred aga
 
 Order (export): header → sync indicator → greeting → `CashFlowSummary` → two buttons → `MonthlyBars` → recent section header (title + "see all" ghost/neutral button) → 0–3 `GroupedRow`+`TransactionRow`.
 
+> **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** the sync indicator is removed from Home; the order becomes header → greeting → … (010 FR-004).
+
 Navigation only:
 
 | Action              | Route                              |

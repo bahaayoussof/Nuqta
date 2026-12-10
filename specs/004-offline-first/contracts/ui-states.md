@@ -6,6 +6,11 @@ these states → the user approves the layout at review.
 
 ## App-wide sync indicator (`SyncStatusBar`, shared DS component, one instance under the tabs header)
 
+> **Note (2026-12-09, spec 010-settings-screen, applies when 010 ships):** the indicator is no
+> longer under the tabs header. It lives only in Settings, as a row under the header, and the
+> `synced` state is shown (new copy, 010 FR-004c) instead of hidden. Every other state, copy key
+> and action in this table is unchanged. See 010 FR-004–FR-004e.
+
 | State | Condition | Copy key (`sync` namespace) | Action |
 |---|---|---|---|
 | synced | 0 pending, 0 blocked | — (hidden) | — |

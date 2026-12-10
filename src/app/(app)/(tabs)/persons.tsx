@@ -22,7 +22,6 @@ import {
 } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
-import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
 
@@ -130,7 +129,6 @@ export default function PersonsScreen() {
           />
         }
       />
-      <SyncStatusIndicator />
       <FlatList
         data={rows}
         keyExtractor={(person) => person.id}
