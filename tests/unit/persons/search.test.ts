@@ -3,6 +3,7 @@ import {
   filterPersons,
   matchesSearch,
   normalizeForSearch,
+  personSearchIndex,
 } from '@/features/persons/search';
 import type { BalanceStatus } from '@/lib/balance';
 
@@ -20,6 +21,17 @@ describe('filterPersons / countByStatus', () => {
     item('أحمد', 'صديق', 'settled'),
   ];
   const names = (list: { name: string }[]) => list.map((entry) => entry.name);
+
+  it('a precomputed search index gives the same results as filtering without one', () => {
+    const index = personSearchIndex(items);
+    for (const query of ['', 'صديق', 'احمد', 'عم', '  محمد ', 'none']) {
+      for (const filter of ['all', 'positive', 'negative', 'settled'] as const) {
+        expect(filterPersons(items, query, filter, index)).toEqual(
+          filterPersons(items, query, filter),
+        );
+      }
+    }
+  });
 
   it('all + empty query keeps everything', () => {
     expect(filterPersons(items, '', 'all')).toHaveLength(4);

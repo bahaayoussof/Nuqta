@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
@@ -31,7 +31,12 @@ export default function OccasionsScreen() {
   const router = useRouter();
   const { occasions, transactionCounts, loading, error, retry } = useOccasions();
   const [query, setQuery] = useState('');
-  const visible = filterOccasions(occasions, query);
+  // The search field updates at once; the list follows at lower priority, so typing stays smooth.
+  const deferredQuery = useDeferredValue(query);
+  const visible = useMemo(
+    () => filterOccasions(occasions, deferredQuery),
+    [occasions, deferredQuery],
+  );
 
   // "تم حفظ المناسبة" / "تم حذف المناسبة" after returning from a save or a delete.
   const saved = useMutationToast(occasionsMutationKeys.save);
