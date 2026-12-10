@@ -85,29 +85,28 @@ const radio = (tree: ReactTestRenderer, label: string) =>
   tree.root.find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
 describe('Settings screen', () => {
-  test('(a) every export row, in the export order; synced on open → no sync row', async () => {
+  test('(a) every row in order, labels only over 2+ rows; synced on open → no sync row', async () => {
     const tree = await render(<SettingsScreen />);
+    // Labels via i18n so a copy change does not break the order check.
+    const k = (key: string) => i18n.t(`settings:${key}`);
     const expected = [
-      'الحساب',
-      'الحساب والملف الشخصي',
-      'التفضيلات',
-      'المظهر',
-      'تلقائي',
-      'فاتح',
-      'داكن',
-      'اللغة',
-      'البيانات',
-      'النسخ الاحتياطي',
-      'استعادة البيانات',
-      'تصدير البيانات',
-      'الخصوصية',
-      'سياسة الخصوصية',
-      'حذف الحساب',
-      'عن التطبيق',
-      'عن نُقْطَة',
-      'الإصدار',
-      APP_VERSION,
-      'الدعم والمساعدة',
+      k('rows.account'),
+      k('sections.preferences'),
+      k('rows.appearance'),
+      k('appearance.system'),
+      k('appearance.light'),
+      k('appearance.dark'),
+      k('rows.language'),
+      k('sections.data'),
+      k('rows.backup'),
+      k('rows.restore'),
+      k('rows.export'),
+      k('sections.privacy'),
+      k('rows.privacy'),
+      k('rows.deleteAccount'),
+      k('sections.about'),
+      k('rows.about'),
+      k('rows.support'),
     ];
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
     expect(texts(tree)).not.toContain('كل تعديلاتك متزامنة');
@@ -163,27 +162,19 @@ describe('Settings screen', () => {
     expect(
       tree.root.findAll((n) => n.props?.accessibilityLabel === i18n.t('home:header.account')),
     ).toHaveLength(0);
-    await act(async () => pressableWith(tree, 'الحساب والملف الشخصي').props.onPress());
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
     expect(mockPush.mock.calls).toEqual([['/(app)/account']]);
   });
 
   test('(d) About row opens About', async () => {
     const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, 'عن نُقْطَة').props.onPress());
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.about')).props.onPress());
     expect(mockPush).toHaveBeenCalledWith('/(app)/about');
   });
 
-  test('(e) Version row shows the app version, read-only, not announced as disabled', async () => {
-    const tree = await render(<SettingsScreen />);
-    const [row] = tree.root.findAll(
-      (n) =>
-        n.props?.accessibilityLabel === `الإصدار, ${APP_VERSION}` && 'accessibilityRole' in n.props,
-    );
-    expect(row.props.accessibilityRole).toBe('text');
-    expect(row.props.onPress).toBeUndefined();
-    expect(row.props.disabled).toBeUndefined();
-    expect(row.props.accessibilityState?.disabled).not.toBe(true);
-    expect(hasText(row, APP_VERSION)).toBe(true);
+  test('(e) no Version row in Settings (the version is on About)', async () => {
+    const all = texts(await render(<SettingsScreen />));
+    expect(all.some((x) => x.includes(APP_VERSION))).toBe(false);
   });
 
   test('(f) the stored choice is selected; nothing stored → Automatic', async () => {
@@ -231,6 +222,14 @@ describe('About screen', () => {
     expect(at[3]).toBeLessThan(all.indexOf('حقوق الأيقونات'));
     const en = jest.requireActual('@/i18n/locales/en/settings.json');
     expect(en.about.p4).toBe('Nuqta is your gift-money book.');
+  });
+
+  test('(h3) the app version, x.y.z only, is the last line, under the credit', async () => {
+    const all = texts(await render(<AboutScreen />));
+    expect(all[all.length - 1]).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
+    expect(all[all.length - 1]).toContain(APP_VERSION);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(all.indexOf(CREDIT)).toBe(all.length - 2);
   });
 
   test('(i) Back returns', async () => {

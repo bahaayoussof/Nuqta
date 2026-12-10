@@ -35,11 +35,11 @@
 | الخصوصية | سياسة الخصوصية | **Row only** (owner 2026-12-09, replaces Q2) | No policy text exists; shown, taps show the coming-soon toast (FR-005). |
 | الخصوصية | حذف الحساب | **Yes** (owner 2026-12-09, replaces Q1) | Red row (export styling); runs the same delete confirmation and flow as the Account screen (FR-012). The Account screen keeps its own button. |
 | عن التطبيق | عن نُقْطَة | **Yes** | Opens a new About screen that carries the icon credit (FR-014). The export's "عن دفتر النقطة" wording follows the app name approved in 009: "عن نُقْطَة" (§35). |
-| عن التطبيق | الإصدار | **Yes** | Shows the app's configured version, e.g. "0.1.0", read-only. |
+| عن التطبيق | الإصدار | **Moved to About** (owner 2026-12-10) | The app version, e.g. "0.1.0", is the last line of the About screen, under the icon credit; no Settings row. |
 | عن التطبيق | الدعم والمساعدة | **Row only** (owner 2026-12-09, replaces Q2) | No support channel exists; shown, taps show the coming-soon toast (FR-005). |
 | — (not in the export) | Sync status row | **Yes** (owner decision) | The sync status indicator moves here from the four tabs (FR-004a–FR-004e). |
 
-Every export row is shown, in the export's order and grouping (owner 2026-12-09). Settings shows, top to bottom: the sync status row (when it has something to say), الحساب, التفضيلات (المظهر, اللغة), البيانات (النسخ الاحتياطي, استعادة البيانات, تصدير البيانات), الخصوصية (سياسة الخصوصية, حذف الحساب), عن التطبيق (عن نُقْطَة, الإصدار, الدعم والمساعدة). Rows that are not built show the coming-soon toast "لسه هيتعمل" / "Coming soon".
+Every export row is shown, in the export's order and grouping (owner 2026-12-09). Settings shows, top to bottom: the sync status row (when it has something to say), the الحساب والملف الشخصي row in its own group with no label, التفضيلات (المظهر, اللغة), البيانات (النسخ الاحتياطي, استعادة البيانات, تصدير البيانات), الخصوصية (سياسة الخصوصية, حذف الحساب), عن التطبيق (عن نُقْطَة, الدعم والمساعدة). A section label shows only over two or more rows; the version is the last line of About, not a row (owner 2026-12-10). Rows that are not built show the coming-soon toast "لسه هيتعمل" / "Coming soon".
 
 ### Language switch: follow-up, not 010
 
@@ -79,6 +79,7 @@ The exact line from 009 FR-014, **"Icons: Solar Icons by 480 Design, CC BY 4.0, 
 - Owner decision: row icons, all Solar Broken — Appearance `palette-2`, Backup `archive-up-minimalistic`, Export data `archive-down-minimalistic`. They get the same optical centring as the other row icons.
 - Owner decision (headers): the Settings header drops the account button (the الحساب والملف الشخصي row is the way into the profile) and shows the settings gear as its screen icon (FR-002). No tab header shows a subtitle (Home, Persons, Transactions; copy deleted); the detail screens keep their data line (person relationship • phone, occasion type • date). On a root header, when title and action no longer fit (large font) the action moves to its own line at the end instead of cutting the title.
 - Owner decision (later the same day, replaces the gear above): no header shows a decorative screen icon (Home, Persons, Transactions, Occasions, Settings); the title names the screen and the same glyph is in the bottom tab. The Home account button and the add buttons stay. Titles keep their start position next to the action (FR-002).
+- Owner decision: a section label shows only over two or more rows; the one-row الحساب label is removed (FR-003). The Version row leaves Settings; the same x.y.z version (no build number) is the last line of About, under the icon credit (FR-010).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -151,7 +152,7 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 
 **Acceptance Scenarios**:
 
-1. **Given** Settings is open, **When** the user looks at "الإصدار", **Then** it shows the app's configured version in x.y.z form (today "0.1.0"), not the export's sample "1.0.0", and tapping it does nothing.2. **Given** Settings is open, **When** the user taps "عن نُقْطَة", **Then** the About screen opens with the app name and an "Icon credits" (حقوق الأيقونات) part showing exactly "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
+1. **Given** Settings is open, **When** the user opens About and looks at its last line, **Then** "الإصدار" shows the app's configured version in x.y.z form (today "0.1.0"), not the export's sample "1.0.0", and tapping it does nothing.2. **Given** Settings is open, **When** the user taps "عن نُقْطَة", **Then** the About screen opens with the app name and an "Icon credits" (حقوق الأيقونات) part showing exactly "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
 3. **Given** the About screen is open, **When** the user taps Back, **Then** Settings shows again; the About screen has no tab bar.
 
 ---
@@ -180,7 +181,7 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 
 - **FR-001**: The Settings tab MUST open the Settings screen. It MUST no longer be dimmed, announced as "coming soon", or show the "coming soon" toast. It MUST show the Bold settings gear when selected and the Broken one otherwise, like the other tabs. The tab's label, position and the five-tab order MUST NOT change, and the tab MUST NOT be renamed.
 - **FR-002**: The Settings screen MUST use the root header used by the other tabs, with the title "الإعدادات" / "Settings" and no screen icon (owner 2026-12-10). It has no account button: the Account row opens the Account / Profile screen (owner 2026-12-10).
-- **FR-003**: Rows MUST be shown as grouped sections, one shared grouped surface per section with subtle dividers between rows, a small section title above each group (except the sync row's group, which has none, FR-004a), no card per row, and no helper copy beyond row labels (DESIGN.md §35). Existing shared row/group components MUST be reused; no new duplicate pattern.
+- **FR-003**: Rows MUST be shown as grouped sections, one shared grouped surface per section with subtle dividers between rows, a small section title above each group of two or more rows (the sync row's group and the one-row account group have none, FR-004a, owner 2026-12-10), no card per row, and no helper copy beyond row labels (DESIGN.md §35). Existing shared row/group components MUST be reused; no new duplicate pattern.
 
 **Sync status (moved into Settings, owner decision 2026-12-09)**
 
@@ -198,7 +199,7 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 - **FR-007 (Appearance)**: Section التفضيلات MUST have the row "المظهر" / "Appearance" with a three-option inline control: "تلقائي" / "System" (English label: owner decision 2026-12-10), "فاتح" / "Light", "داكن" / "Dark", with Automatic as the default.
 - **FR-008**: Changing the appearance MUST apply immediately to every screen, sheet, dialog, toast and the status bar, without a restart. Automatic MUST follow the phone's mode live; Light and Dark MUST ignore it.
 - **FR-009**: The appearance choice MUST be stored on this phone only (owner decision 2026-12-09) and MUST NOT be written to or read from the server profile's `theme` field, which stays unused. A reinstall or a new phone starts on Automatic. The choice MUST survive app restarts, apply from the first screen drawn at start (no visible flash of the other mode beyond the platform's own launch screen), work offline, and stay the same across sign-out and account switches.
-- **FR-010 (Version)**: Section عن التطبيق MUST have a read-only row "الإصدار" / "Version" showing the app's configured version only, in x.y.z form, for example "0.1.0" (owner decision 2026-12-09). Digits are Western and the value reads left-to-right in both languages. 010 does not change the version and adds no rule for when to raise it.
+- **FR-010 (Version)** (revised by the owner 2026-12-10): the About screen MUST show, as its last line under the icon credit, "الإصدار" / "Version" with the app's configured version only, in x.y.z form, for example "0.1.0" (owner decision 2026-12-09). Digits are Western and the value reads left-to-right in both languages. 010 does not change the version and adds no rule for when to raise it.
 - **FR-011 (About)**: Section عن التطبيق MUST have the row "عن نُقْطَة" / "About nuqta", opening the About screen.
 - **FR-012 (Delete account)** (revised by the owner 2026-12-09): Settings MUST show a حذف الحساب row in the الخصوصية section with the export's red styling (destructive icon, label and chevron). Tapping it MUST open the same confirmation dialog as the Account screen and, on confirm, run the same deletion flow with the same outcomes and failure message. The Account screen's own delete button stays unchanged.
 - **FR-013 (Privacy policy, Support)** (revised by the owner 2026-12-09): Settings MUST show the سياسة الخصوصية row (الخصوصية section) and the الدعم والمساعدة row (عن التطبيق section). Neither is built: both show the coming-soon toast (FR-005).
@@ -223,7 +224,7 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 ### Measurable Outcomes
 
 - **SC-001**: The Settings tab opens a working screen in 100 % of taps; zero "coming soon" toasts remain anywhere in the tab bar.
-- **SC-002** (revised 2026-12-09): Each of the 6 unbuilt rows shows the coming-soon toast in 100 % of taps and never navigates or changes state; every other row with a chevron does its action; the only rows without a tap action are the read-only ones (Version, and the sync row while syncing or synced), and they show no chevron (each shown row is checked by tapping it on the phone).
+- **SC-002** (revised 2026-12-09): Each of the 6 unbuilt rows shows the coming-soon toast in 100 % of taps and never navigates or changes state; every other row with a chevron does its action; the only rows without a tap action are the read-only ones (the sync row while syncing or synced; Appearance and Backup act through their controls), and they show no chevron (each shown row is checked by tapping it on the phone).
 - **SC-003**: After picking Light or Dark, every screen visited (all five tabs, a details screen, a form, a sheet, a dialog, About) shows the chosen mode within 1 second, and the choice is still applied after a cold restart with no connection.
 - **SC-004**: With Automatic selected, toggling the phone's mode changes the app's mode within 2 seconds on every open screen.
 - **SC-005**: The About screen shows the credit line character for character as in 009 FR-014, in both the Arabic and English builds.

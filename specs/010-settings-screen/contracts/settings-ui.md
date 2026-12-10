@@ -18,7 +18,7 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
 │ │ SyncStatusIndicator → SettingsRow  (icon · state text · chevron if action)      │ │
 │ │ ▔▔▔▔▔▔▔▔ progress bar (syncing only)                                            │ │
 │ └──────────────────────────────────────────────────────────────────────────────────┘ │
-│ settings:sections.account                                                           │
+│ (no label: one row)                                                                 │
 │ ┌ FormGroup ───────────────────────────────────────────────────────────────────────┐ │
 │ │ [account]  settings:rows.account                                        ‹ chevron │ │
 │ └──────────────────────────────────────────────────────────────────────────────────┘ │
@@ -30,7 +30,7 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
 │ ┌ FormGroup ───────────────────────────────────────────────────────────────────────┐ │
 │ │ [book]     settings:rows.about                                          ‹ chevron │ │
 │ │ ──────────────────────────────────────────────────────────────────────────────── │ │
-│ │ [info]     settings:rows.version                                         0.1.0   │ │
+│ │ [support]  settings:rows.support                                        ‹ chevron │ │
 │ └──────────────────────────────────────────────────────────────────────────────────┘ │
 └ BottomNavigation (5 tabs, settings selected) ───────────────────────────────────────┘
 ```
@@ -39,8 +39,10 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
 - Section title: caption size, semibold, `textMuted`, start-aligned, `space2` above its group
   (export `text-xs font-semibold text-slate-400 mb-2 px-2`). Local style, as on other list screens.
 - **All export rows shown** (owner 2026-12-09, FR-005, FR-012, FR-013), in the export's order:
-  الحساب (Account) · التفضيلات (Appearance, Language) · البيانات (Backup toggle, Restore, Export) ·
-  الخصوصية (Privacy policy, Delete account — red) · عن التطبيق (About, Version, Support).
+  (no label) Account · التفضيلات (Appearance, Language) · البيانات (Backup toggle, Restore, Export) ·
+  الخصوصية (Privacy policy, Delete account — red) · عن التطبيق (About, Support).
+- A section label shows only over a group of two or more rows (owner 2026-12-10): the one-row
+  Account group has none. The version is not a Settings row; it is the last line of About (§4).
 - **Coming-soon rows** (Language, Backup, Restore, Export, Privacy policy, Support): normal row look
   (icon + chevron; Backup shows an RN `Switch`, always off), tap → the app's `Toast` with
   `settings:comingSoon` for `TOAST_MS` (3 s, `useTimedFlag`), above the content at the bottom of the
@@ -60,7 +62,6 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
 | Privacy policy | `shield` | `rows.privacy` | chevron | coming-soon toast | `button`; label |
 | Delete account | `trash` (destructive) | `rows.deleteAccount` | chevron (destructive) | same `Dialog` + `useDeleteAccount` flow as the Account screen (`auth:account.delete.*`) | `button`; label |
 | About | `book` | `rows.about` | chevron | `router.push('/(app)/about')` | `button`; label |
-| Version | `info` | `rows.version` | value `Constants.expoConfig?.version`, LTR, Western digits | none | `text`; label = "`rows.version`, 0.1.0" |
 | Support | `support` | `rows.support` | chevron | coming-soon toast | `button`; label |
 
 Header: title only, no screen icon and no account button (owner 2026-12-10); the Account
@@ -139,6 +140,9 @@ Content (padding `space6`, start-aligned):
 3. Credit line — `settings:about.credit`, body style, in a container with `direction: 'ltr'`, so
    the line reads and wraps left-to-right in both languages (FR-014). Text, exactly:
    `Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.`
+4. Version — `settings:about.version` ("الإصدار {{version}}" / "Version {{version}}") with
+   `Constants.expoConfig?.version`, x.y.z only, no build number; caption style, `textMuted`, last line
+   under the credit (moved from the Settings Version row, owner 2026-12-10).
 
 Nothing else (FR-015): no other text, links, ratings or contact.
 
@@ -160,13 +164,11 @@ owner-approved ones are agent-written for owner review.
 
 | Key | ar | en |
 |---|---|---|
-| `sections.account` | الحساب | Account |
 | `sections.preferences` | التفضيلات | Preferences |
 | `sections.about` | عن التطبيق | About the app |
 | `rows.account` | الحساب والملف الشخصي | Account and profile |
 | `rows.appearance` | المظهر | Appearance |
 | `rows.about` | عن نُقْطَة | About Nuqta |
-| `rows.version` | الإصدار | Version |
 | `appearance.system` | تلقائي | System |
 | `appearance.light` | فاتح | Light |
 | `appearance.dark` | داكن | Dark |

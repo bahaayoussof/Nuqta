@@ -1,6 +1,5 @@
 {
   "sections": {
-    "account": "الحساب",
     "preferences": "التفضيلات",
     "data": "البيانات",
     "privacy": "الخصوصية",
@@ -16,7 +15,6 @@
     "privacy": "سياسة الخصوصية",
     "deleteAccount": "حذف الحساب",
     "about": "عن نُقْطَة",
-    "version": "الإصدار",
     "support": "الدعم والمساعدة"
   },
   "appearance": {
@@ -32,7 +30,8 @@
     "p3": "بيتسجل على جهازك، وشغال من غير نت، وبيزامن أول ما النت يرجع.",
     "p4": "نُقْطَة دفتر النقوط بتاعك.",
     "creditsHeading": "حقوق الأيقونات",
-    "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
+    "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
+    "version": "الإصدار {{version}}"
   },
   "comingSoon": "لسه هيتعمل"
 }

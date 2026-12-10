@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +10,8 @@ const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
 
 /**
  * About (010 FR-014/FR-015, contracts/settings-ui.md §4): app name, the owner's four-paragraph
- * description, then the icon credit from 009. Pushed on the `(app)` stack, so no tab bar.
+ * description, the icon credit from 009, then the app version (x.y.z, moved from Settings).
+ * Pushed on the `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const { t } = useTranslation();
@@ -42,6 +44,9 @@ export default function AboutScreen() {
             {t('settings:about.credit')}
           </Text>
         </View>
+        <Text style={[styles.version, { color: colors.textMuted }]}>
+          {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
+        </Text>
       </ScrollView>
     </View>
   );
@@ -55,4 +60,5 @@ const styles = StyleSheet.create({
   heading: { fontFamily, ...typography.bodyStrong, marginTop: spacing.space3 },
   ltr: { direction: 'ltr', alignSelf: 'stretch' },
   credit: { fontFamily, ...typography.body },
+  version: { fontFamily, ...typography.caption, marginTop: spacing.space3 },
 });

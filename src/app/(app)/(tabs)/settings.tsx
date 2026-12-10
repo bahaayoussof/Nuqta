@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,10 +55,10 @@ export default function SettingsScreen() {
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <ScrollView contentContainerStyle={styles.content}>
         <SyncStatusIndicator />
-        {section(
-          t('settings:sections.account'),
-          <SettingsRow icon="account" label={t('settings:rows.account')} onPress={openAccount} />,
-        )}
+        {/* One row: no section label (a label groups two or more rows). */}
+        <FormGroup>
+          <SettingsRow icon="account" label={t('settings:rows.account')} onPress={openAccount} />
+        </FormGroup>
         {section(t('settings:sections.preferences'), [
           <SettingsRow
             key="appearance"
@@ -117,12 +116,6 @@ export default function SettingsScreen() {
             icon="book"
             label={t('settings:rows.about')}
             onPress={() => router.push('/(app)/about' as Href)}
-          />,
-          <SettingsRow
-            key="version"
-            icon="info"
-            label={t('settings:rows.version')}
-            value={Constants.expoConfig?.version ?? ''}
           />,
           comingSoonRow('support', 'support'),
         ])}

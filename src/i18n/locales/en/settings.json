@@ -1,6 +1,5 @@
 {
   "sections": {
-    "account": "Account",
     "preferences": "Preferences",
     "data": "Data",
     "privacy": "Privacy",
@@ -16,7 +15,6 @@
     "privacy": "Privacy policy",
     "deleteAccount": "Delete account",
     "about": "About Nuqta",
-    "version": "Version",
     "support": "Support and help"
   },
   "appearance": {
@@ -32,7 +30,8 @@
     "p3": "It is saved on your device, works without a connection, and syncs as soon as the network comes back.",
     "p4": "Nuqta is your gift-money book.",
     "creditsHeading": "Icon credits",
-    "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
+    "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
+    "version": "Version {{version}}"
   },
   "comingSoon": "Coming soon"
 }
