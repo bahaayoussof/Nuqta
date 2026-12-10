@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } from '@/lib/dates';
+import {
+  formatCalendarDate,
+  formatMonthYear,
+  monthGrid,
+  parseIsoDate,
+  todayIso,
+  weekdayNames,
+  weekStartFor,
+} from '@/lib/dates';
 
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
@@ -45,9 +53,6 @@ function shiftMonth({ year, month }: VisibleMonth, delta: number): VisibleMonth 
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
-
-/** Intl options shared by the month label and weekday names (Latin digits, no TZ shift). */
-const intlOptions = { numberingSystem: 'latn', timeZone: 'UTC' } as const;
 
 function NavButton({
   icon: iconName,
@@ -101,16 +106,9 @@ export function DatePickerSheet({
 
   const weekStart = weekStartFor(language);
   const today = todayIso();
-  const monthLabel = new Intl.DateTimeFormat(language, {
-    ...intlOptions,
-    month: 'long',
-    year: 'numeric',
-  }).format(Date.UTC(view.year, view.month - 1, 1));
-  const weekdayFormat = new Intl.DateTimeFormat(language, { ...intlOptions, weekday: 'short' });
-  // 1 January 2023 was a Sunday (weekday 0).
-  const weekdays = Array.from({ length: 7 }, (_, i) =>
-    weekdayFormat.format(Date.UTC(2023, 0, 1 + ((weekStart + i) % 7))),
-  );
+  // Cached per language: no Intl formatter is built on a render (slow on Hermes).
+  const monthLabel = formatMonthYear(view.year, view.month, language);
+  const weekdays = weekdayNames(language, weekStart);
 
   // "Previous" points to the start edge: right in RTL.
   const [prev, next, prevYear, nextYear]: IconName[] = rtl
