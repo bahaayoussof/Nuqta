@@ -812,3 +812,224 @@
 | 15:23 | 009 T023 redo (AR/EN × light/dark, release builds, Metro stopped) + T024 final gate green; 3 icon flags; 17 unrelated working-tree edits noted | specs/009-solar-icons/tasks.md, .wolf/* | done — awaiting owner | ~120k |
 | 16:09 | 009: add -> Solar add-circle (owner), handShake kept; rebuilt + AR-light/AR-dark/EN-light add captures | Icon.tsx, spec.md, data-model.md, tasks.md | done, no commit | ~15k |
 | 16:35 | 009: userAdd -> user-plus-rounded, account -> user-rounded; rebuilt + AR light/dark captures | Icon.tsx, spec.md, data-model.md, tasks.md | done, no commit | ~12k |
+| 16:58 | Created specs/010-settings-screen/spec.md | — | ~4786 |
+| 16:58 | Created specs/010-settings-screen/checklists/requirements.md | — | ~423 |
+| 16:58 | Created .specify/feature.json | — | ~16 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | inline fix | ~150 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | 2→2 lines | ~62 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | defaults() → tabs() | ~120 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | 4→7 lines | ~103 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | inline fix | ~68 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | expanded (+20 lines) | ~797 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | modified tab() | ~249 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | expanded (+7 lines) | ~531 |
+| 17:07 | Edited specs/010-settings-screen/spec.md | 2→2 lines | ~91 |
+| 17:08 | Edited specs/010-settings-screen/spec.md | inline fix | ~67 |
+| 17:08 | Edited specs/010-settings-screen/spec.md | 1→3 lines | ~137 |
+| 17:08 | Edited specs/010-settings-screen/spec.md | modified spec() | ~286 |
+| 17:08 | Edited specs/010-settings-screen/spec.md | 3→3 lines | ~174 |
+| 17:08 | Edited specs/010-settings-screen/spec.md | inline fix | ~79 |
+| 17:08 | Edited specs/004-offline-first/spec.md | modified Note() | ~117 |
+| 17:08 | Edited specs/004-offline-first/contracts/ui-states.md | modified Note() | ~122 |
+| 17:08 | Edited specs/008-home-dashboard/spec.md | modified Note() | ~105 |
+| 17:08 | Edited specs/008-home-dashboard/contracts/home-ui.md | modified Note() | ~55 |
+| 17:08 | Edited files/design/DESIGN.md | modified Note() | ~130 |
+| 17:08 | Edited specs/010-settings-screen/checklists/requirements.md | inline fix | ~22 |
+| 17:08 | Edited specs/010-settings-screen/checklists/requirements.md | 1→2 lines | ~87 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | "s text (" → "s text, " | ~43 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | "Credits" → "حقوق الأيقونات" | ~27 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~94 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | "Credits" → "حقوق الأيقونات" | ~19 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | inline fix | ~20 |
+| 17:21 | Edited specs/010-settings-screen/spec.md | "s " → "Icon credits" | ~41 |
+| 17:23 | Edited specs/010-settings-screen/spec.md | inline fix | ~75 |
+| 17:23 | Edited specs/010-settings-screen/spec.md | inline fix | ~102 |
+| 17:23 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~79 |
+| 17:25 | Edited specs/010-settings-screen/spec.md | inline fix | ~64 |
+| 17:25 | Edited specs/010-settings-screen/spec.md | inline fix | ~47 |
+| 17:25 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~65 |
+| 17:25 | Edited specs/010-settings-screen/spec.md | inline fix | ~60 |
+| 17:27 | Edited specs/010-settings-screen/spec.md | inline fix | ~55 |
+| 17:27 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~69 |
+| 17:28 | Edited specs/010-settings-screen/spec.md | inline fix | ~58 |
+| 17:28 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~57 |
+| 17:28 | Edited specs/010-settings-screen/spec.md | 2→3 lines | ~70 |
+| 17:29 | Edited specs/010-settings-screen/spec.md | "feature/009-change-icons" → "origin/master" | ~40 |
+| 17:29 | Edited specs/010-settings-screen/checklists/requirements.md | modified clarify() | ~115 |
+| 17:31 | Edited specs/010-settings-screen/spec.md | inline fix | ~59 |
+| 17:31 | Edited specs/010-settings-screen/spec.md | inline fix | ~107 |
+| 17:31 | Edited specs/010-settings-screen/spec.md | "0.1.0" → "0.1.0 (1)" | ~160 |
+| 17:31 | Edited specs/010-settings-screen/spec.md | expanded (+6 lines) | ~444 |
+| 17:31 | Edited specs/010-settings-screen/spec.md | 1→3 lines | ~185 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | inline fix | ~20 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | inline fix | ~63 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~113 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~71 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | modified checks() | ~171 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | 1→3 lines | ~140 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | — | ~0 |
+| 17:32 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~90 |
+| 17:32 | Edited CLAUDE.md | modified 09() | ~246 |
+| 17:32 | Edited specs/010-settings-screen/checklists/requirements.md | inline fix | ~32 |
+| 17:32 | Edited specs/010-settings-screen/checklists/requirements.md | 1→2 lines | ~106 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | inline fix | ~62 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | inline fix | ~29 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | inline fix | ~131 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | inline fix | ~34 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | 2→2 lines | ~103 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | 3→3 lines | ~149 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | 3→1 lines | ~171 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | — | ~0 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~19 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | inline fix | ~56 |
+| 17:41 | Edited specs/010-settings-screen/spec.md | 1→2 lines | ~148 |
+| 17:41 | Edited CLAUDE.md | 11→10 lines | ~199 |
+| 17:41 | Edited specs/010-settings-screen/checklists/requirements.md | 1→2 lines | ~136 |
+| 17:45 | Edited specs/010-settings-screen/spec.md | inline fix | ~109 |
+| 17:45 | Edited specs/010-settings-screen/spec.md | inline fix | ~97 |
+| 17:45 | Edited specs/010-settings-screen/checklists/requirements.md | 1→2 lines | ~78 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | "0.1.0 (1)" → "0.1.0" | ~80 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | removed 1 lines | ~25 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | "s real version number and" → "s configured version, e.g" | ~20 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | inline fix | ~26 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | "s real version and build " → "s configured version in x" | ~35 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | — | ~0 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | — | ~0 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | removed 6 lines | ~67 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | inline fix | ~26 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | inline fix | ~28 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | — | ~0 |
+| 17:50 | Edited specs/010-settings-screen/spec.md | removed 3 lines | ~27 |
+| 17:51 | Edited CLAUDE.md | removed 14 lines | ~8 |
+| 17:51 | Edited specs/010-settings-screen/checklists/requirements.md | inline fix | ~6 |
+| 17:51 | Edited specs/010-settings-screen/checklists/requirements.md | modified only() | ~76 |
+
+## Session: 2026-12-09 18:04
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 18:09 | Created specs/010-settings-screen/research.md | — | ~4673 |
+| 18:10 | Created specs/010-settings-screen/contracts/settings-ui.md | — | ~2448 |
+| 18:10 | Created specs/010-settings-screen/data-model.md | — | ~689 |
+| 18:10 | Created specs/010-settings-screen/quickstart.md | — | ~1236 |
+| 18:11 | Created specs/010-settings-screen/plan.md | — | ~2900 |
+| 18:25 | Created specs/010-settings-screen/tasks.md | — | ~7575 |
+| 18:25 | 010 plan + tasks written (plan/research/data-model/contracts/quickstart, tasks T001-T016) | specs/010-settings-screen/* | waiting owner approval | ~60k |
+
+## Session: 2026-12-09 18:28
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 18:32 | Created src/features/settings/appearance.ts | — | ~459 |
+| 18:32 | Created src/features/settings/useAppearance.ts | — | ~228 |
+| 18:33 | Created tests/unit/settings/appearance.test.ts | — | ~866 |
+| 18:34 | Edited tests/unit/settings/appearance.test.ts | 2→3 lines | ~50 |
+| 18:34 | Edited tests/unit/settings/appearance.test.ts | 4→3 lines | ~16 |
+| 18:34 | Edited src/features/settings/appearance.ts | modified catch() | ~40 |
+| 18:35 | Edited src/features/settings/appearance.ts | modified catch() | ~39 |
+| 18:35 | Edited src/app/_layout.tsx | CSS: children, null | ~194 |
+| 18:35 | Edited src/app/_layout.tsx | 3→5 lines | ~43 |
+| 18:35 | Edited src/app/_layout.tsx | added 1 import(s) | ~22 |
+| 18:35 | Edited src/app/_layout.tsx | inline fix | ~7 |
+| 18:39 | Edited src/design-system/Icon.tsx | added 1 import(s) | ~64 |
+| 18:39 | Edited src/design-system/Icon.tsx | added 1 import(s) | ~42 |
+| 18:39 | Edited src/design-system/Icon.tsx | CSS: cloudCheck | ~23 |
+| 18:39 | Edited src/design-system/Icon.tsx | CSS: palette | ~18 |
+| 18:39 | Edited tests/unit/design-system/icon.test.tsx | 2→2 lines | ~48 |
+| 18:39 | Edited src/i18n/locales/ar/sync.json | 2→3 lines | ~18 |
+| 18:39 | Edited src/i18n/locales/en/sync.json | 2→3 lines | ~19 |
+| 18:40 | Created src/design-system/SettingsRow.tsx | — | ~1087 |
+| 18:40 | Edited src/app/(app)/(tabs)/_layout.tsx | CSS: settings | ~139 |
+| 18:40 | Edited src/app/(app)/(tabs)/_layout.tsx | removed 16 lines | ~14 |
+| 18:40 | Edited src/app/(app)/(tabs)/_layout.tsx | reduced (-16 lines) | ~28 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | added 1 import(s) | ~62 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | CSS: synced | ~43 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | header() → synced() | ~80 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | modified t() | ~138 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | 2→1 lines | ~7 |
+| 18:40 | Edited src/features/sync/SyncStatusIndicator.tsx | 8→10 lines | ~92 |
+| 18:41 | Edited src/app/(app)/(tabs)/index.tsx | 2→2 lines | ~16 |
+| 18:41 | Created src/app/(app)/(tabs)/settings.tsx | — | ~404 |
+| 18:42 | Edited tests/unit/sync/syncIndicator.test.ts | 6→6 lines | ~30 |
+| 18:42 | Edited tests/unit/sync/syncIndicator.test.ts | 2→2 lines | ~26 |
+| 18:42 | Edited tests/unit/sync/syncIndicator.test.ts | added optional chaining | ~132 |
+| 18:45 | Edited tests/unit/sync/syncIndicator.test.ts | 1→2 lines | ~30 |
+| 18:45 | Edited tests/unit/sync/syncIndicator.test.ts | added 2 import(s) | ~79 |
+| 18:45 | Edited tests/unit/sync/syncIndicator.test.ts | added optional chaining | ~2280 |
+| 18:46 | Edited src/features/sync/SyncStatusIndicator.tsx | CSS: state | ~42 |
+| 18:46 | Created tests/unit/settings/placement.test.ts | — | ~308 |
+| 18:46 | Edited tests/unit/settings/placement.test.ts | 3→3 lines | ~50 |
+| 18:48 | Created src/i18n/locales/ar/settings.json | — | ~148 |
+| 18:48 | Created src/i18n/locales/en/settings.json | — | ~152 |
+| 18:49 | Created src/app/(app)/(tabs)/settings.tsx | — | ~1157 |
+| 18:49 | Edited src/app/(app)/(tabs)/settings.tsx | CSS: fragment | ~150 |
+| 18:49 | Created src/app/(app)/about.tsx | — | ~538 |
+| 18:51 | Created tests/integration/settings/settings-screen.test.tsx | — | ~1981 |
+| 18:52 | Edited tests/integration/settings/settings-screen.test.tsx | inline fix | ~18 |
+| 18:53 | Edited tests/unit/sync/syncIndicator.test.ts | 12→15 lines | ~210 |
+| 18:55 | Edited specs/010-settings-screen/tasks.md | modified checks() | ~758 |
+| 19:00 | 010 /speckit-implement T001–T015: appearance gate, SettingsRow, sync row moved to Settings, About, tests (bug-145 synced-row tap fix) | src/features/settings, src/app/(app)/(tabs)/settings.tsx, about.tsx, SyncStatusIndicator.tsx | tsc 0, lint 0, 974/59/0; phone pass pending | ~150k |
+| 19:19 | Edited src/features/sync/SyncStatusIndicator.tsx | CSS: say | ~141 |
+| 19:19 | Edited src/features/sync/SyncStatusIndicator.tsx | CSS: confirmation | ~181 |
+| 19:19 | Edited src/features/sync/SyncStatusIndicator.tsx | 10→12 lines | ~109 |
+| 19:24 | Edited tests/unit/design-system/icon.test.tsx | 2→2 lines | ~59 |
+| 19:25 | Created src/app/(app)/(tabs)/settings.tsx | — | ~2003 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | label() → fit() | ~62 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | 2→1 lines | ~4 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | 2→4 lines | ~77 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | 2→3 lines | ~20 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | inline fix | ~21 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | inline fix | ~16 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | expanded (+9 lines) | ~108 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | CSS: marginStart, marginStart | ~42 |
+| 19:41 | Edited src/app/(app)/(tabs)/settings.tsx | 3→3 lines | ~30 |
+| 19:41 | Edited src/design-system/SettingsRow.tsx | inline fix | ~24 |
+| 19:42 | Edited src/design-system/SettingsRow.tsx | 5→8 lines | ~83 |
+| 19:46 | Edited src/design-system/SettingsRow.tsx | expanded (+7 lines) | ~478 |
+| 19:46 | Edited src/design-system/SettingsRow.tsx | CSS: wrapLine, flexDirection, columnGap | ~65 |
+| 19:46 | Edited src/design-system/SettingsRow.tsx | CSS: flexShrink | ~14 |
+| 19:47 | Edited specs/010-settings-screen/tasks.md | "SettingsRow trailingFill" → "trailingFill" | ~138 |
+| 20:39 | Edited specs/010-settings-screen/contracts/settings-ui.md | inline fix | ~28 |
+| 20:44 | Edited src/i18n/locales/ar/settings.json | 1→5 lines | ~142 |
+| 20:44 | Edited src/i18n/locales/en/settings.json | 1→5 lines | ~190 |
+| 20:44 | Edited src/app/(app)/about.tsx | CSS: color, settings | ~73 |
+| 20:44 | Edited src/app/(app)/about.tsx | modified About() | ~73 |
+| 20:44 | Edited src/app/(app)/about.tsx | CSS: paragraph, marginTop | ~37 |
+| 20:45 | Edited specs/010-settings-screen/spec.md | inline fix | ~93 |
+| 20:45 | Edited specs/010-settings-screen/contracts/settings-ui.md | 2→4 lines | ~64 |
+| 20:45 | Edited specs/010-settings-screen/contracts/settings-ui.md | inline fix | ~18 |
+| 20:45 | Edited tests/integration/settings/settings-screen.test.tsx | expanded (+13 lines) | ~240 |
+| 20:45 | Edited src/app/(app)/about.tsx | inline fix | ~16 |
+| 20:45 | Edited src/app/(app)/about.tsx | 3→3 lines | ~14 |
+| 20:45 | Edited src/app/(app)/about.tsx | inline fix | ~19 |
+| 21:09 | Edited src/design-system/BottomNavigation.tsx | CSS: row | ~100 |
+| 21:09 | Edited src/design-system/BottomNavigation.tsx | 1→3 lines | ~21 |
+| 21:13 | Edited src/app/(app)/(tabs)/settings.tsx | 1→2 lines | ~39 |
+| 21:15 | Edited specs/010-settings-screen/quickstart.md | 2→2 lines | ~63 |
+| 21:15 | Edited specs/010-settings-screen/quickstart.md | inline fix | ~77 |
+| 21:16 | Edited specs/010-settings-screen/tasks.md | modified fixed() | ~414 |
+| 10:05 | Created app.json | — | ~380 |
+| 10:06 | Created app.config.ts | — | ~275 |
+| 10:07 | Edited src/app/_layout.tsx | added 1 import(s) | ~28 |
+| 10:07 | Edited src/app/_layout.tsx | modified AppearanceGate() | ~120 |
+| 10:07 | Edited src/app/_layout.tsx | 1→2 lines | ~47 |
+| 10:13 | Edited package.json | 2→2 lines | ~20 |
+| 10:13 | Edited package.json | 2→2 lines | ~20 |
+| 10:51 | Edited specs/010-settings-screen/research.md | expanded (+10 lines) | ~302 |
+| 10:51 | Edited specs/010-settings-screen/plan.md | 2→3 lines | ~64 |
+| 10:51 | Edited specs/010-settings-screen/plan.md | inline fix | ~42 |
+| 10:51 | Edited specs/010-settings-screen/tasks.md | "ExpoSplashScreen" → "expo-splash-screen ~57.0." | ~161 |
+| 11:08 | Edited src/design-system/SettingsRow.tsx | CSS: includeFontPadding | ~71 |
+| 11:08 | Edited src/design-system/SettingsRow.tsx | removed 5 lines | ~7 |
+| 11:09 | Edited src/design-system/SettingsRow.tsx | expanded (+7 lines) | ~64 |
+| 11:09 | Edited src/design-system/SettingsRow.tsx | CSS: phone | ~92 |
+| 11:09 | Edited src/design-system/SettingsRow.tsx | expanded (+14 lines) | ~216 |
+| 11:09 | Edited src/design-system/SettingsRow.tsx | 9→11 lines | ~159 |
+| 11:09 | Edited src/design-system/SettingsRow.tsx | 8→12 lines | ~114 |
+| 11:10 | Edited src/design-system/SettingsRow.tsx | CSS: 19 | ~110 |
+| 11:16 | Edited src/design-system/SettingsRow.tsx | Tajawal() → phone() | ~76 |
+| 11:27 | Edited src/design-system/Icon.tsx | "@solar-icons/react-native" → "@solar-icons/react-native" | ~22 |
+| 11:27 | Edited src/design-system/Icon.tsx | inline fix | ~20 |
+| 11:27 | Edited src/design-system/SegmentedControl.tsx | CSS: 1 | ~32 |
+| 11:27 | Edited src/design-system/SegmentedControl.tsx | CSS: owner | ~50 |
+| 11:33 | Edited specs/010-settings-screen/spec.md | inline fix | ~28 |
