@@ -9,7 +9,7 @@ import { supabase } from '@/services/auth/supabaseClient';
 import type { AccountStore, OutboxOp, StoreStatus } from '@/services/local/accountStore';
 
 import { nextRetry } from './backoff';
-import { pullAll, sendOp, type SendOutcome } from './remote';
+import { newestUpdate, pullAll, sendOp, type SendOutcome } from './remote';
 
 export type SyncEngineOptions = {
   /** Extra app-level gate (e.g. the store is still the current local account). */
@@ -24,6 +24,12 @@ export type SyncEngineOptions = {
 const FAR_FUTURE = Number.MAX_SAFE_INTEGER;
 /** research R7: the connectivity probe interval while foreground. */
 const PROBE_MS = 10_000;
+/**
+ * An incremental pull asks for rows changed since the newest one it saw, less this margin: a
+ * write's `updated_at` is its transaction's start, so a slow write can commit after a pull has
+ * read past its time. Rows read twice cost nothing (same version → not written).
+ */
+export const PULL_OVERLAP_MS = 5 * 60_000;
 
 const outcomeLabel = (r: SendOutcome) =>
   r.outcome === 'retry' || r.outcome === 'blocked' ? r.category : r.outcome;
@@ -37,6 +43,11 @@ export function createSyncEngine() {
   /** After a network/timeout failure: no timer-driven run before this time (no spinning offline). */
   let offlineUntil = 0;
   let appStateSub: NativeEventSubscription | null = null;
+  /**
+   * Stores fully pulled since the app started. The first pull of each store reads every row, so
+   * whatever an incremental pull could have missed is healed at least once per app start.
+   */
+  const fullyPulled = new WeakSet<AccountStore>();
 
   const foreground = () => AppState.currentState === 'active';
 
@@ -166,7 +177,9 @@ export function createSyncEngine() {
     // never touches a record that still has ops. Waiting transaction ops are not sendable.
     const sendable = (await s.nextOps(FAR_FUTURE)).length + (await s.status()).inFlight;
     if (sendable === 0 && (await gateOpen(s))) {
-      const pulled = await pullAll();
+      const cursor = fullyPulled.has(s) ? await s.pullCursor() : null;
+      const since = cursor === null ? null : new Date(cursor - PULL_OVERLAP_MS).toISOString();
+      const pulled = await pullAll(since);
       if (!(await stillOwner(s))) return changed; // rows may be another identity's: never applied
       await log(s, null, pulled.outcome === 'ok' ? 'confirmed' : outcomeLabel(pulled));
       if (pulled.outcome === 'ok') {
@@ -177,6 +190,11 @@ export function createSyncEngine() {
         // A pull that wrote nothing (the usual case: every row already held) leaves the lists as
         // they are, so it does not make every list query refetch.
         if (written > 0) changed = true;
+        // The cursor only moves forward; a full pull starts it, an incremental one advances it.
+        const newest = newestUpdate(pulled.rows);
+        const held = since === null ? await s.pullCursor() : cursor;
+        if (newest !== null && (held === null || newest > held)) await s.setPullCursor(newest);
+        if (since === null) fullyPulled.add(s);
       } else if (pulled.outcome === 'auth_required') {
         await s.pauseSync('auth_required');
       }

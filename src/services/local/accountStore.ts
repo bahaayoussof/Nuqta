@@ -627,6 +627,22 @@ export async function createAccountStore(db: Db, userId: string) {
         ]);
       }),
 
+    /**
+     * Newest server `updated_at` (ms) an applied pull saw, or null: the next pull reads every row.
+     * Kept in `meta.last_pull_at`, so the store's schema is unchanged.
+     */
+    pullCursor: async () =>
+      (
+        await db.getAllAsync<{ last_pull_at: number | null }>(
+          'SELECT last_pull_at FROM meta WHERE id = 1',
+        )
+      )[0].last_pull_at,
+
+    /** Only after the pulled rows are written: a cursor never runs ahead of the data. */
+    setPullCursor: async (at: number) => {
+      await db.runAsync('UPDATE meta SET last_pull_at = ? WHERE id = 1', [at]);
+    },
+
     isInitialized: async () =>
       (
         await db.getAllAsync<{ initialized_at: number | null }>(
@@ -716,10 +732,15 @@ export async function createAccountStore(db: Db, userId: string) {
     discard: (entityId: string, expected?: DiscardPlan) =>
       inTx(db, async (tx) => {
         const found = await locate(tx, entityId);
+        // A pull skips rows with queued changes, and a discarded record falls back to its last
+        // confirmed value: the next pull reads every row again, so it picks up any newer one.
+        const forgetPullCursor = () =>
+          tx.runAsync('UPDATE meta SET last_pull_at = NULL WHERE id = 1');
         if (!expected) {
           if (!found) return;
           await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [entityId]);
           await rebase(tx, found.entity, entityId);
+          await forgetPullCursor();
           return;
         }
         if (!found) throw new DiscardChangedError('plan');
@@ -742,6 +763,7 @@ export async function createAccountStore(db: Db, userId: string) {
           await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [id]);
           await tx.runAsync(`DELETE FROM ${ENTITIES[entity].table} WHERE id = ?`, [id]);
         }
+        await forgetPullCursor();
       }),
 
     status: async (): Promise<StoreStatus> => {
