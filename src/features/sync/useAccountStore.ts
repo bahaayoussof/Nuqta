@@ -122,7 +122,10 @@ export async function loadAccountStore(
     const outcome = await initializeStore(store, profile).catch(() => 'init_failed' as const);
     if (outcome !== 'ready') return { store: null, state: outcome, canRebuild: false };
   } else if (profile) {
-    await store.setProfile(profile); // FR-037: the last profile the session check returned
+    // FR-037: the last profile the session check returned. The app opens from the device's saved
+    // profile and confirms it online in the background; that confirmation can save a newer profile
+    // at any point of this load, so the write is skipped whenever it has (compare-and-set).
+    await store.setProfileUnlessNewer(profile);
   }
   if (superseded()) return SUPERSEDED;
   // Ownership was checked by `openAccountStore` (`owner_mismatch` never gets here).
