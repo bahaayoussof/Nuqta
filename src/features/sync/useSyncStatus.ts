@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
-import { currentStoreOrNull, type StoreStatus } from '@/services/local/accountStore';
+import {
+  currentStoreOrNull,
+  onStoreStatusChange,
+  type StoreStatus,
+} from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 
 /** Per account, so one account's counts are never shown for another. */
@@ -196,14 +201,33 @@ export function indicatorAction(state: SyncIndicatorState) {
 
 /**
  * Indicator of the current local account. The engine pushes status and running updates during and
- * after every run; polling still catches pauses set while stopped and mid-run local writes.
+ * after every run, and every store write that can change the status (a local edit, a pause set
+ * while stopped) re-reads it shortly after. The slow poll is only a safety net.
  */
-const STATUS_POLL_MS = 3_000;
+const STATUS_POLL_MS = 30_000;
+/** Writes that land together (a run confirms one op after another) share one re-read. */
+const STATUS_SETTLE_MS = 100;
 
 export function useSyncStatus(): SyncIndicator {
   const store = currentStoreOrNull();
   const queryClient = useQueryClient();
   const userId = store?.userId ?? '';
+
+  useEffect(() => {
+    if (!userId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onStoreStatusChange(userId, () => {
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void queryClient.invalidateQueries({ queryKey: syncStatusKey(userId) });
+      }, STATUS_SETTLE_MS);
+    });
+    return () => {
+      off();
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [userId, queryClient]);
 
   const { data } = useQuery({
     queryKey: syncStatusKey(userId),
@@ -240,6 +264,10 @@ export function useSyncStatus(): SyncIndicator {
   });
 
   if (!data) return { state: 'synced', n: 0 };
-  const total = isRunning ? (progress.active ? progress.total : data.pending + data.inFlight) : undefined;
+  const total = isRunning
+    ? progress.active
+      ? progress.total
+      : data.pending + data.inFlight
+    : undefined;
   return syncIndicator(data, { isRunning, total });
 }
