@@ -171,8 +171,11 @@ export async function sendOp(
 
 export type PullResult = { outcome: 'ok'; rows: Record<Entity, ServerRow[]> } | Failure;
 
-/** Every own row of one table, archived included, in keyset pages; or why it could not be read. */
-async function pullTable(entity: Entity): Promise<ServerRow[] | Failure> {
+/**
+ * Every own row of one table, archived included, in keyset pages; or why it could not be read.
+ * With `since`, only rows changed at or after it (`updated_at`, set by the server on every write).
+ */
+async function pullTable(entity: Entity, since: string | null): Promise<ServerRow[] | Failure> {
   const { table, columns } = TABLES[entity];
   const all: ServerRow[] = [];
   const seen = new Set<string>();
@@ -180,8 +183,9 @@ async function pullTable(entity: Entity): Promise<ServerRow[] | Failure> {
   for (;;) {
     const after = cursor;
     const res = await withAuthRetry(() => {
-      const query = supabase.from(table).select(columns);
-      return (after === null ? query : query.gt('id', after)).order('id').limit(PULL_PAGE);
+      const select = supabase.from(table).select(columns);
+      const changed = since === null ? select : select.gte('updated_at', since);
+      return (after === null ? changed : changed.gt('id', after)).order('id').limit(PULL_PAGE);
     });
     if (!res) return AUTH_REQUIRED;
     if (res.error) return classify(res);
@@ -205,12 +209,14 @@ async function pullTable(entity: Entity): Promise<ServerRow[] | Failure> {
  * The tables are read at the same time (each keeps its own cursor), so a pull waits for the
  * slowest table instead of the sum of all three. With several failures, the first table's in
  * entity order is reported, as when they were read one after another.
+ *
+ * `since` (an ISO time) makes it an incremental pull: only rows the server changed at or after it.
+ * Rows are never physically deleted (archive is an update), so a changed row is never missed by
+ * leaving it out; the caller picks `since` with a margin for writes that commit late.
  */
-// ponytail: full (paged) pull of every own row on each pass; switch to an `updated_at` cursor
-// (incremental pull) when the row count makes passes slow
-export async function pullAll(): Promise<PullResult> {
+export async function pullAll(since: string | null = null): Promise<PullResult> {
   const entities = Object.keys(TABLES) as Entity[];
-  const results = await Promise.all(entities.map(pullTable));
+  const results = await Promise.all(entities.map((entity) => pullTable(entity, since)));
   const rows = {} as Record<Entity, ServerRow[]>;
   for (const [i, entity] of entities.entries()) {
     const result = results[i];
@@ -218,4 +224,17 @@ export async function pullAll(): Promise<PullResult> {
     rows[entity] = result;
   }
   return { outcome: 'ok', rows };
+}
+
+/** Newest server `updated_at` among pulled rows, in ms; null when there are none. */
+export function newestUpdate(rows: Record<Entity, ServerRow[]>): number | null {
+  let newest: number | null = null;
+  for (const row of Object.values(rows).flat()) {
+    const value = row.updated_at;
+    if (typeof value !== 'string') continue;
+    // Postgres sends microseconds; keep milliseconds so every engine parses it.
+    const at = Date.parse(value.replace(/(\.\d{3})\d+/, '$1'));
+    if (!Number.isNaN(at) && (newest === null || at > newest)) newest = at;
+  }
+  return newest;
 }
