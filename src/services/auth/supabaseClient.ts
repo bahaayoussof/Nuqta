@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import * as ExpoCrypto from 'expo-crypto';
+import { AppState } from 'react-native';
 
 import { fetchWithTimeout } from './fetchWithTimeout';
 
@@ -63,6 +64,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     flowType: 'pkce',
   },
   global: { fetch: fetchWithTimeout },
+});
+
+// Outside a browser the auth library can't tell whether the app is in front, so its refresh timer
+// (a check every 30 s) would run all the time. As Supabase's React Native guide advises, it runs
+// only while the app is active. A token that expired meanwhile is refreshed by the next
+// `getSession()` (the sync engine calls it before every send) or by the timer once it restarts.
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') void supabase.auth.startAutoRefresh();
+  else void supabase.auth.stopAutoRefresh();
 });
 
 export default supabase;
