@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AESEncryptionKey,
@@ -6,7 +7,6 @@ import {
   aesDecryptAsync,
   aesEncryptAsync,
 } from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
 
 /**
  * Auth session storage, encrypted at rest (security audit 2026-12-10).
@@ -28,9 +28,20 @@ export const SEALED_PREFIX = 'enc:v1:';
 
 let keyPromise: Promise<AESEncryptionKey> | null = null;
 
+function loadSecureStore(): typeof import('expo-secure-store') | null {
+  // Allow older dev builds without the native ExpoSecureStore module to run.
+  if (__DEV__ && process.env.NODE_ENV !== 'test' && !requireOptionalNativeModule('ExpoSecureStore')) {
+    return null;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-secure-store') as typeof import('expo-secure-store');
+}
+
 /** The device's session key, created on first use. One lookup per app run. */
 function sessionKey(): Promise<AESEncryptionKey> {
   keyPromise ??= (async () => {
+    const SecureStore = loadSecureStore();
+    if (!SecureStore) throw new Error('ExpoSecureStore native module unavailable');
     const stored = await SecureStore.getItemAsync(SESSION_KEY_NAME);
     if (stored) return AESEncryptionKey.import(stored, 'base64');
     const key = await AESEncryptionKey.generate(AESKeySize.AES256);
@@ -88,6 +99,7 @@ async function readItem(name: string): Promise<string | null> {
   const stored = await AsyncStorage.getItem(name);
   if (stored === null) return null;
   if (!stored.startsWith(SEALED_PREFIX)) {
+    if (!loadSecureStore()) return stored;
     // Written before this change. If sealing fails now, the next read tries again.
     try {
       await AsyncStorage.setItem(name, await seal(stored));
@@ -96,6 +108,7 @@ async function readItem(name: string): Promise<string | null> {
     }
     return stored;
   }
+  if (!loadSecureStore()) return null;
   // A key that cannot be read right now (Keystore busy, device locked) is an error, not a reason
   // to drop the session: only a value the key cannot open is removed.
   const key = await sessionKey();
@@ -111,7 +124,9 @@ async function readItem(name: string): Promise<string | null> {
 export const secureSessionStorage = {
   getItem: (name: string) => serial(() => readItem(name)),
   setItem: (name: string, value: string) =>
-    serial(async () => AsyncStorage.setItem(name, await seal(value))),
+    serial(async () =>
+      AsyncStorage.setItem(name, loadSecureStore() ? await seal(value) : value),
+    ),
   removeItem: (name: string) => serial(() => AsyncStorage.removeItem(name)),
 };
 
