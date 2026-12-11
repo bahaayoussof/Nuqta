@@ -1,14 +1,17 @@
 name: Android APK
 
-# After every push to master, asks EAS Build for an installable APK (eas.json "preview" profile).
+# Asks EAS Build for an installable APK (eas.json "preview" profile) only when a release is cut:
+# press "Run workflow" on the Actions tab, or push a version tag such as v1.0.1. A GitHub release
+# that creates a new v tag starts it through that tag, so one release means one build. Merges to
+# master don't start a build, because EAS's free plan allows only a limited number each month.
 # The build runs on Expo's servers and is signed with the keystore EAS keeps for the project; the
 # APK link shows in this run's log and on expo.dev. Until the project is linked to EAS (projectId)
 # and the EXPO_TOKEN secret is set, the job only prints what is missing and succeeds.
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -31,7 +34,7 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "::notice title=APK build skipped::Add an EXPO_TOKEN repository secret to build an APK on every push to master."
+            echo "::notice title=APK build skipped::Add an EXPO_TOKEN repository secret to build APKs from this workflow."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
