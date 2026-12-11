@@ -51,7 +51,12 @@ const updates: {
   is: Record<string, null>;
 }[] = [];
 /** Every request, in order (`select` pages included). */
-const requests: { op: 'select' | 'insert' | 'update'; gt?: string; limit?: number }[] = [];
+const requests: {
+  op: 'select' | 'insert' | 'update';
+  gt?: string;
+  gte?: string;
+  limit?: number;
+}[] = [];
 
 const strip = ({ user_id: _owner, ...row }: StoredRow): TransactionServerRow => row;
 
@@ -126,6 +131,13 @@ class Query implements PromiseLike<Result> {
   gt(column: keyof StoredRow, value: string) {
     if (!ignoreCursor) this.filters.push((row) => String(row[column]) > value);
     requests.at(-1)!.gt = value;
+    return this;
+  }
+
+  /** Incremental pull: rows whose timestamp is at or after `value` (compared as times). */
+  gte(column: keyof StoredRow, value: string) {
+    this.filters.push((row) => Date.parse(String(row[column])) >= Date.parse(value));
+    requests.at(-1)!.gte = value;
     return this;
   }
 

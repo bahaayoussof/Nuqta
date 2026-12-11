@@ -77,6 +77,12 @@ class Query implements PromiseLike<Result> {
     return this;
   }
 
+  /** Incremental pull: rows whose timestamp is at or after `value` (compared as times). */
+  gte(column: keyof StoredRow, value: string) {
+    this.filters.push((row) => Date.parse(String(row[column])) >= Date.parse(value));
+    return this;
+  }
+
   limit(n: number) {
     this.max = n;
     return this;

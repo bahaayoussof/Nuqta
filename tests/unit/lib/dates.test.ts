@@ -1,9 +1,11 @@
 import {
   formatCalendarDate,
   formatMonthName,
+  formatMonthYear,
   monthGrid,
   parseIsoDate,
   todayIso,
+  weekdayNames,
   weekStartFor,
 } from '@/lib/dates';
 
@@ -102,5 +104,48 @@ describe('weekStartFor', () => {
   it('Saturday for Arabic, Sunday for English', () => {
     expect(weekStartFor('ar')).toBe(6);
     expect(weekStartFor('en')).toBe(0);
+  });
+});
+
+/** Date picker labels: cached formatters, same output as building a formatter on each render. */
+describe('formatMonthYear / weekdayNames', () => {
+  const options = { numberingSystem: 'latn', timeZone: 'UTC' } as const;
+
+  it('match a freshly built Intl formatter (ar and en)', () => {
+    for (const language of ['ar', 'en']) {
+      const monthYear = new Intl.DateTimeFormat(language, {
+        ...options,
+        month: 'long',
+        year: 'numeric',
+      });
+      for (const [year, month] of [
+        [2026, 1],
+        [2025, 7],
+        [2026, 12],
+      ]) {
+        expect(formatMonthYear(year, month, language)).toBe(
+          monthYear.format(Date.UTC(year, month - 1, 1)),
+        );
+      }
+      const weekday = new Intl.DateTimeFormat(language, { ...options, weekday: 'short' });
+      for (const weekStart of [0, 6] as const) {
+        expect(weekdayNames(language, weekStart)).toEqual(
+          Array.from({ length: 7 }, (_, i) =>
+            weekday.format(Date.UTC(2023, 0, 1 + ((weekStart + i) % 7))),
+          ),
+        );
+      }
+    }
+  });
+
+  it('English week from Sunday, Arabic from Saturday, Latin digits in the year', () => {
+    expect(weekdayNames('en', weekStartFor('en'))[0]).toBe('Sun');
+    expect(weekdayNames('en', 6)[0]).toBe('Sat');
+    expect(formatMonthYear(2026, 1, 'ar')).toContain('2026');
+    expect(formatMonthYear(2026, 1, 'en')).toBe('January 2026');
+  });
+
+  it('returns the cached list (no formatter built on a later call)', () => {
+    expect(weekdayNames('ar', 6)).toBe(weekdayNames('ar', 6));
   });
 });

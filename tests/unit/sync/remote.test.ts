@@ -367,3 +367,63 @@ describe('pullAll paging (006 R8)', () => {
     expect(await pullAll()).toEqual({ outcome: 'retry', category: 'server_error' });
   });
 });
+
+describe('pullAll reads the tables together', () => {
+  test('all three tables are requested before any of them answers', async () => {
+    const order: string[] = [];
+    const supabase = jest.requireMock('@/services/auth/supabaseClient').supabase as {
+      from: (table: string) => unknown;
+    };
+    const from = supabase.from;
+    const spy = jest.spyOn(supabase, 'from').mockImplementation((table: string) => {
+      order.push(`ask ${table}`);
+      return from(table);
+    });
+    // Persons take three pages: read one table after another, they would be asked for 3 times first.
+    fakePersons.seed({ name: 'A' });
+    fakePersons.seed({ name: 'B' });
+    fakePersons.setMaxRows(1);
+    const result = await pullAll();
+    spy.mockRestore();
+    expect(result.outcome).toBe('ok');
+    expect(order.slice(0, 3)).toEqual(['ask persons', 'ask occasions', 'ask transactions']);
+  });
+
+  test('several tables fail → the first table in entity order is reported', async () => {
+    fakeTransactions.failNext('server_error');
+    fakePersons.failNext('network');
+    expect(await pullAll()).toEqual({ outcome: 'retry', category: 'network' });
+  });
+
+  test('401 on every table at once → one shared token refresh, then every table succeeds', async () => {
+    let settle!: (value: { data: object; error: null }) => void;
+    mockRefreshSession.mockImplementation(() => new Promise((resolve) => (settle = resolve)));
+    fakePersons.seed({ name: 'A' });
+    fakeOccasions.seed({ title: 'W' });
+    fakePersons.failNext('unauthorized');
+    fakeOccasions.failNext('unauthorized');
+    fakeTransactions.failNext('unauthorized');
+    const pull = pullAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    settle({ data: {}, error: null });
+    const result = await pull;
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+    expect(result.outcome).toBe('ok');
+    if (result.outcome !== 'ok') return;
+    expect(result.rows.person).toHaveLength(1);
+    expect(result.rows.occasion).toHaveLength(1);
+  });
+
+  test('the shared refresh is rejected → auth_required, and a later 401 refreshes again', async () => {
+    mockRefreshSession.mockResolvedValueOnce({
+      data: {},
+      error: { message: 'invalid refresh token' },
+    });
+    fakePersons.failNext('unauthorized');
+    fakeOccasions.failNext('unauthorized');
+    expect(await pullAll()).toEqual({ outcome: 'auth_required' });
+    fakePersons.failNext('unauthorized');
+    expect((await pullAll()).outcome).toBe('ok');
+    expect(mockRefreshSession).toHaveBeenCalledTimes(2);
+  });
+});

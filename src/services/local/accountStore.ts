@@ -132,6 +132,27 @@ function pick(source: Record<string, unknown>, keys: readonly string[]): Record<
   return out;
 }
 
+type ProfileTime = { seconds: number; fraction: string };
+
+/**
+ * A profile's `updatedAt` at full precision, or null when missing or unreadable. The server sends
+ * microseconds, which `Date.parse` (and SQLite's date functions) cut to milliseconds, so the
+ * fraction is kept apart as fixed-width digits and compared after the whole seconds.
+ */
+function profileTime(profile: unknown): ProfileTime | null {
+  const at = (profile as { updatedAt?: unknown } | null)?.updatedAt;
+  if (typeof at !== 'string') return null;
+  const frac = /\.(\d+)/.exec(at);
+  const seconds = Date.parse(frac ? at.replace(frac[0], '') : at);
+  if (Number.isNaN(seconds)) return null;
+  return { seconds, fraction: (frac?.[1] ?? '').padEnd(9, '0').slice(0, 9) };
+}
+
+const laterThan = (a: ProfileTime | null, b: ProfileTime | null) =>
+  a !== null &&
+  b !== null &&
+  (a.seconds > b.seconds || (a.seconds === b.seconds && a.fraction > b.fraction));
+
 const LOCK_RETRY_MS = [50, 100, 200, 400, 800, 1600, 2000]; // ≈ 5 s in total
 
 /**
@@ -266,10 +287,11 @@ async function rebase(db: Db, entity: Entity, id: string): Promise<LocalRecord |
   return getRecord(db, entity, id);
 }
 
-async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
+/** Applies pulled rows; returns how many local rows it wrote (0 = the table is unchanged). */
+async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]): Promise<number> {
   const { table, fields } = ENTITIES[entity];
   const columns = ['id', ...fields, ...SNAPSHOT_EXTRA];
-  if (rows.length === 0) return; // nothing to apply: the table is not even read
+  if (rows.length === 0) return 0; // nothing to apply: the table is not even read
   // Two reads per table instead of one per row, and no write for a row the device already holds:
   // the server bumps `version` on every update, so the same version means the same row. A full
   // pull of ~2,000 unchanged rows then holds the write lock for two reads, not ~4,000 statements.
@@ -285,6 +307,7 @@ async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
       (r) => r.entity_id,
     ),
   );
+  let written = 0;
   for (const row of rows) {
     if (queued.has(row.id)) continue; // unsynchronized local changes win until confirmed
     if (held.get(row.id) === row.version) continue; // unchanged since the last pull
@@ -297,7 +320,9 @@ async function applyPullTx(db: Db, entity: Entity, rows: ServerRow[]) {
          sync_state = 'synced'`,
       [...values, row.version, JSON.stringify(pick(row, [...fields, ...SNAPSHOT_EXTRA]))],
     );
+    written += 1;
   }
+  return written;
 }
 
 /** 006 cascade discard plan of a never-confirmed person/occasion X (data-model §5, FR-022b). */
@@ -359,6 +384,48 @@ const samePlan = (a: DiscardPlan, b: DiscardPlan) =>
 
 export type AccountStore = Awaited<ReturnType<typeof createAccountStore>>;
 
+/**
+ * Store methods that can change `status()` (outbox states, the pause). Each one tells the
+ * listeners of its account once it settles, so the sync indicator follows writes instead of
+ * polling. Keyed by account, not by instance: a second instance of the same account (opened at
+ * start-up) counts too.
+ */
+const STATUS_WRITES = [
+  'writeChange',
+  'markInFlight',
+  'markWaiting',
+  'markRetry',
+  'markBlocked',
+  'confirm',
+  'resolveKeepMine',
+  'resolveUseSaved',
+  'retry',
+  'discard',
+  'resetInFlight',
+  'pauseSync',
+  'resumeSync',
+  'beginAccountDeletion',
+  'resolveDeletionFailed',
+  'markAccountDeleted',
+] as const;
+
+const statusListeners = new Map<string, Set<() => void>>();
+
+/** Calls `listener` after any write that may change `userId`'s sync status. Returns the unsubscribe. */
+export function onStoreStatusChange(userId: string, listener: () => void): () => void {
+  const set = statusListeners.get(userId) ?? new Set();
+  set.add(listener);
+  statusListeners.set(userId, set);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0 && statusListeners.get(userId) === set) statusListeners.delete(userId);
+  };
+}
+
+function notifyStatusChange(userId: string) {
+  for (const listener of [...(statusListeners.get(userId) ?? [])]) listener();
+}
+
 /** Binds the store API to an open database of `userId` (migrations, owner check, in-flight reset). */
 export async function createAccountStore(db: Db, userId: string) {
   await runMigrations(db);
@@ -380,6 +447,25 @@ export async function createAccountStore(db: Db, userId: string) {
       ),
 
     get: (entity: Entity, id: string) => getRecord(db, entity, id),
+
+    /**
+     * 005 Transactions list: active transactions, newest date first then newest created first
+     * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
+     * resolve (FR-012): the joins do not filter on `archived_at`. One query instead of three full
+     * table reads (all columns, `server_snapshot` included), a JS sort and a lookup per archived
+     * reference.
+     */
+    listTransactionsWithNames: () =>
+      db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
+        `SELECT t.id, t.person_id, t.occasion_id, t.direction, t.amount_minor, t.transaction_date,
+                t.note, t.archived_at, t.created_at, t.updated_at, t.server_version, t.sync_state,
+                NULL AS server_snapshot, p.name AS person_name, o.title AS occasion_title
+         FROM transactions t
+         LEFT JOIN persons p ON p.id = t.person_id
+         LEFT JOIN occasions o ON o.id = t.occasion_id
+         WHERE t.archived_at IS NULL
+         ORDER BY t.transaction_date DESC, t.created_at DESC`,
+      ),
 
     /**
      * 005 (research R9): each person's balance over its active transactions (archived persons
@@ -562,6 +648,22 @@ export async function createAccountStore(db: Db, userId: string) {
         ]);
       }),
 
+    /**
+     * Newest server `updated_at` (ms) an applied pull saw, or null: the next pull reads every row.
+     * Kept in `meta.last_pull_at`, so the store's schema is unchanged.
+     */
+    pullCursor: async () =>
+      (
+        await db.getAllAsync<{ last_pull_at: number | null }>(
+          'SELECT last_pull_at FROM meta WHERE id = 1',
+        )
+      )[0].last_pull_at,
+
+    /** Only after the pulled rows are written: a cursor never runs ahead of the data. */
+    setPullCursor: async (at: number) => {
+      await db.runAsync('UPDATE meta SET last_pull_at = ? WHERE id = 1', [at]);
+    },
+
     isInitialized: async () =>
       (
         await db.getAllAsync<{ initialized_at: number | null }>(
@@ -579,6 +681,28 @@ export async function createAccountStore(db: Db, userId: string) {
     /** FR-037: refreshed after each successful online session check. */
     setProfile: async (profile: unknown) => {
       await db.runAsync('UPDATE meta SET profile_json = ? WHERE id = 1', [JSON.stringify(profile)]);
+    },
+
+    /**
+     * Writes `profile` unless the saved one has a later `updatedAt`. The write only lands on the
+     * exact profile that was compared (compare-and-set): if a newer one was saved meanwhile (the
+     * online session check), the comparison runs again, so an older profile never overwrites it.
+     * A missing or unreadable time on either side writes, as `setProfile` would.
+     */
+    setProfileUnlessNewer: async (profile: unknown) => {
+      const incoming = profileTime(profile);
+      const json = JSON.stringify(profile);
+      for (;;) {
+        const [{ profile_json: saved }] = await db.getAllAsync<{ profile_json: string | null }>(
+          'SELECT profile_json FROM meta WHERE id = 1',
+        );
+        if (laterThan(saved === null ? null : profileTime(JSON.parse(saved)), incoming)) return;
+        const { changes } = await db.runAsync(
+          'UPDATE meta SET profile_json = ? WHERE id = 1 AND profile_json IS ?',
+          [json, saved],
+        );
+        if (changes === 1) return;
+      }
     },
 
     /** Conflict, with a freshly re-read server row (data-model §3, Clarification Q4). */
@@ -651,10 +775,15 @@ export async function createAccountStore(db: Db, userId: string) {
     discard: (entityId: string, expected?: DiscardPlan) =>
       inTx(db, async (tx) => {
         const found = await locate(tx, entityId);
+        // A pull skips rows with queued changes, and a discarded record falls back to its last
+        // confirmed value: the next pull reads every row again, so it picks up any newer one.
+        const forgetPullCursor = () =>
+          tx.runAsync('UPDATE meta SET last_pull_at = NULL WHERE id = 1');
         if (!expected) {
           if (!found) return;
           await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [entityId]);
           await rebase(tx, found.entity, entityId);
+          await forgetPullCursor();
           return;
         }
         if (!found) throw new DiscardChangedError('plan');
@@ -677,6 +806,7 @@ export async function createAccountStore(db: Db, userId: string) {
           await tx.runAsync('DELETE FROM outbox WHERE entity_id = ?', [id]);
           await tx.runAsync(`DELETE FROM ${ENTITIES[entity].table} WHERE id = ?`, [id]);
         }
+        await forgetPullCursor();
       }),
 
     status: async (): Promise<StoreStatus> => {
@@ -703,6 +833,14 @@ export async function createAccountStore(db: Db, userId: string) {
         lastError: last?.last_error ?? null,
       };
     },
+
+    /** The pause alone, for the sync gate: one row instead of the three reads of `status()`. */
+    pausedReason: async () =>
+      (
+        await db.getAllAsync<{ sync_paused_reason: SyncPausedReason | null }>(
+          'SELECT sync_paused_reason FROM meta WHERE id = 1',
+        )
+      )[0].sync_paused_reason,
 
     /** At open: an op cut off mid-send is resent (idempotent). */
     resetInFlight: async () => {
@@ -768,6 +906,12 @@ export async function createAccountStore(db: Db, userId: string) {
       );
     },
   };
+
+  for (const name of STATUS_WRITES) {
+    const write = store[name] as (...args: never[]) => Promise<unknown>;
+    (store as Record<string, unknown>)[name] = (...args: never[]) =>
+      write(...args).finally(() => notifyStatusChange(userId));
+  }
 
   await store.resetInFlight();
   return store;

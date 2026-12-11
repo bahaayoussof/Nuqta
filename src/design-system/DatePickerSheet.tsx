@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { formatCalendarDate, monthGrid, parseIsoDate, todayIso, weekStartFor } from '@/lib/dates';
+import {
+  formatCalendarDate,
+  formatMonthYear,
+  monthGrid,
+  parseIsoDate,
+  todayIso,
+  weekdayNames,
+  weekStartFor,
+  type WeekStart,
+} from '@/lib/dates';
 
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
@@ -46,9 +55,6 @@ function shiftMonth({ year, month }: VisibleMonth, delta: number): VisibleMonth 
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
-/** Intl options shared by the month label and weekday names (Latin digits, no TZ shift). */
-const intlOptions = { numberingSystem: 'latn', timeZone: 'UTC' } as const;
-
 function NavButton({
   icon: iconName,
   label,
@@ -73,6 +79,73 @@ function NavButton({
   );
 }
 
+/**
+ * The day cells of one month: up to 42 cells, each with a spoken full date (an `Intl` format per
+ * day). Memoized, so a re-render of the form behind the sheet does not rebuild it; it changes only
+ * with the month, the selection, today, the language or the color scheme (`useColors`).
+ */
+const MonthGrid = memo(function MonthGrid({
+  year,
+  month,
+  weekStart,
+  selected,
+  today,
+  language,
+  todayLabel,
+  onSelect,
+}: {
+  year: number;
+  month: number;
+  weekStart: WeekStart;
+  selected: string | null;
+  today: string;
+  language: string;
+  todayLabel: string;
+  onSelect: (iso: string) => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return monthGrid(year, month, weekStart).map((week, row) => (
+    <View key={row} style={styles.week}>
+      {week.map((iso, column) => {
+        if (!iso) return <View key={column} style={styles.cell} />;
+        const isSelected = iso === selected;
+        const isToday = iso === today;
+        return (
+          <View key={iso} style={styles.cell}>
+            <Pressable
+              onPress={() => onSelect(iso)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isToday
+                  ? `${formatCalendarDate(iso, language)}, ${todayLabel}`
+                  : formatCalendarDate(iso, language)
+              }
+              accessibilityState={{ selected: isSelected }}
+              style={[
+                styles.day,
+                isSelected && { backgroundColor: colors.primary },
+                isToday &&
+                  !isSelected && { borderWidth: hairlineWidth, borderColor: colors.primary },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.dayLabel,
+                  (isSelected || isToday) && styles.dayLabelStrong,
+                  { color: isSelected ? colors.primaryText : colors.textPrimary },
+                ]}
+              >
+                {parseIsoDate(iso)!.day}
+              </Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
+  ));
+});
+
 export function DatePickerSheet({
   visible,
   title,
@@ -94,23 +167,30 @@ export function DatePickerSheet({
   // Each opening starts on the selected date's month, or today's (state reset on open).
   const [view, setView] = useState(() => initialMonth(selected));
   const [wasVisible, setWasVisible] = useState(visible);
+  // The forms render this sheet closed on every keystroke: nothing inside it is built before
+  // the first opening. Once opened it stays built, so the slide-out still shows the month.
+  const [opened, setOpened] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) setView(initialMonth(selected));
+    if (visible) {
+      setView(initialMonth(selected));
+      setOpened(true);
+    }
   }
+
+  // A new `onSelect` each parent render would defeat `MonthGrid`'s memo: the grid gets a stable
+  // handler that calls the latest one.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  });
+  const select = useCallback((iso: string) => onSelectRef.current(iso), []);
 
   const weekStart = weekStartFor(language);
   const today = todayIso();
-  const monthLabel = new Intl.DateTimeFormat(language, {
-    ...intlOptions,
-    month: 'long',
-    year: 'numeric',
-  }).format(Date.UTC(view.year, view.month - 1, 1));
-  const weekdayFormat = new Intl.DateTimeFormat(language, { ...intlOptions, weekday: 'short' });
-  // 1 January 2023 was a Sunday (weekday 0).
-  const weekdays = Array.from({ length: 7 }, (_, i) =>
-    weekdayFormat.format(Date.UTC(2023, 0, 1 + ((weekStart + i) % 7))),
-  );
+  // Cached per language: no Intl formatter is built on a render (slow on Hermes).
+  const monthLabel = formatMonthYear(view.year, view.month, language);
+  const weekdays = weekdayNames(language, weekStart);
 
   // "Previous" points to the start edge: right in RTL.
   const [prev, next, prevYear, nextYear]: IconName[] = rtl
@@ -125,90 +205,68 @@ export function DatePickerSheet({
       closeAccessibilityLabel={closeAccessibilityLabel}
       onClose={onClose}
     >
-      <View style={styles.header}>
-        <NavButton
-          icon={prevYear}
-          label={navigationLabels.prevYear}
-          onPress={() => setView(shiftMonth(view, -12))}
-        />
-        <NavButton
-          icon={prev}
-          label={navigationLabels.prevMonth}
-          onPress={() => setView(shiftMonth(view, -1))}
-        />
-        <Text accessibilityRole="header" style={[styles.monthLabel, { color: colors.textPrimary }]}>
-          {monthLabel}
-        </Text>
-        <NavButton
-          icon={next}
-          label={navigationLabels.nextMonth}
-          onPress={() => setView(shiftMonth(view, 1))}
-        />
-        <NavButton
-          icon={nextYear}
-          label={navigationLabels.nextYear}
-          onPress={() => setView(shiftMonth(view, 12))}
-        />
-      </View>
-
-      <View>
-        <View
-          style={styles.week}
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-        >
-          {weekdays.map((name) => (
+      {opened ? (
+        <>
+          <View style={styles.header}>
+            <NavButton
+              icon={prevYear}
+              label={navigationLabels.prevYear}
+              onPress={() => setView(shiftMonth(view, -12))}
+            />
+            <NavButton
+              icon={prev}
+              label={navigationLabels.prevMonth}
+              onPress={() => setView(shiftMonth(view, -1))}
+            />
             <Text
-              key={name}
-              numberOfLines={1}
-              style={[styles.weekday, { color: colors.textMuted }]}
+              accessibilityRole="header"
+              style={[styles.monthLabel, { color: colors.textPrimary }]}
             >
-              {name}
+              {monthLabel}
             </Text>
-          ))}
-        </View>
-        {monthGrid(view.year, view.month, weekStart).map((week, row) => (
-          <View key={row} style={styles.week}>
-            {week.map((iso, column) => {
-              if (!iso) return <View key={column} style={styles.cell} />;
-              const isSelected = iso === selected;
-              const isToday = iso === today;
-              return (
-                <View key={iso} style={styles.cell}>
-                  <Pressable
-                    onPress={() => onSelect(iso)}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      isToday
-                        ? `${formatCalendarDate(iso, language)}, ${todayLabel}`
-                        : formatCalendarDate(iso, language)
-                    }
-                    accessibilityState={{ selected: isSelected }}
-                    style={[
-                      styles.day,
-                      isSelected && { backgroundColor: colors.primary },
-                      isToday &&
-                        !isSelected && { borderWidth: hairlineWidth, borderColor: colors.primary },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.dayLabel,
-                        (isSelected || isToday) && styles.dayLabelStrong,
-                        { color: isSelected ? colors.primaryText : colors.textPrimary },
-                      ]}
-                    >
-                      {parseIsoDate(iso)!.day}
-                    </Text>
-                  </Pressable>
-                </View>
-              );
-            })}
+            <NavButton
+              icon={next}
+              label={navigationLabels.nextMonth}
+              onPress={() => setView(shiftMonth(view, 1))}
+            />
+            <NavButton
+              icon={nextYear}
+              label={navigationLabels.nextYear}
+              onPress={() => setView(shiftMonth(view, 12))}
+            />
           </View>
-        ))}
-      </View>
 
-      {selected ? <Button label={clearLabel} variant="neutral" onPress={onClear} /> : null}
+          <View>
+            <View
+              style={styles.week}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
+              {weekdays.map((name) => (
+                <Text
+                  key={name}
+                  numberOfLines={1}
+                  style={[styles.weekday, { color: colors.textMuted }]}
+                >
+                  {name}
+                </Text>
+              ))}
+            </View>
+            <MonthGrid
+              year={view.year}
+              month={view.month}
+              weekStart={weekStart}
+              selected={selected}
+              today={today}
+              language={language}
+              todayLabel={todayLabel}
+              onSelect={select}
+            />
+          </View>
+
+          {selected ? <Button label={clearLabel} variant="neutral" onPress={onClear} /> : null}
+        </>
+      ) : null}
     </BottomSheet>
   );
 }

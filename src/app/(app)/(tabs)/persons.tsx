@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
@@ -18,13 +18,48 @@ import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import {
   countByStatus,
   filterPersons,
+  personSearchIndex,
   statusDot,
   type BalanceFilter,
 } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
-import { personsMutationKeys, usePersons } from '@/features/persons/usePersons';
+import {
+  personsMutationKeys,
+  usePersons,
+  type PersonListItem,
+} from '@/features/persons/usePersons';
 
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
+
+/**
+ * One list row. Memoized with a stable `onOpen`, so a keystroke, chip tap or toast no longer
+ * re-renders every mounted row; a row still updates on its own when the language or color scheme
+ * changes (its hooks subscribe).
+ */
+const PersonListRow = memo(function PersonListRow({
+  person,
+  first,
+  last,
+  onOpen,
+}: {
+  person: PersonListItem;
+  first: boolean;
+  last: boolean;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <GroupedRow first={first} last={last}>
+      <PersonRow
+        name={person.name}
+        caption={person.relationship}
+        balanceMinor={person.balanceMinor}
+        status={person.status}
+        syncState={person.syncState}
+        onPress={() => onOpen(person.id)}
+      />
+    </GroupedRow>
+  );
+});
 
 /**
  * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): title-only root
@@ -44,8 +79,14 @@ export default function PersonsScreen() {
   const [filter, setFilter] = useState<BalanceFilter>('all');
   // Unapplied choice inside the sheet; `null` = sheet closed.
   const [draft, setDraft] = useState<BalanceFilter | null>(null);
-  const visible = filterPersons(persons, query, filter);
-  const counts = countByStatus(persons);
+  const index = useMemo(() => personSearchIndex(persons), [persons]);
+  // The search field updates at once; the list follows at lower priority, so typing stays smooth.
+  const deferredQuery = useDeferredValue(query);
+  const visible = useMemo(
+    () => filterPersons(persons, deferredQuery, filter, index),
+    [persons, deferredQuery, filter, index],
+  );
+  const counts = useMemo(() => countByStatus(persons), [persons]);
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
@@ -113,6 +154,13 @@ export default function PersonsScreen() {
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && visible.length > 0 ? visible : [];
   const lastIndex = rows.length - 1;
+  const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
+  const renderItem = useCallback(
+    ({ item, index: i }: { item: PersonListItem; index: number }) => (
+      <PersonListRow person={item} first={i === 0} last={i === lastIndex} onOpen={openPerson} />
+    ),
+    [lastIndex, openPerson],
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -142,18 +190,7 @@ export default function PersonsScreen() {
             {body}
           </View>
         }
-        renderItem={({ item: person, index }) => (
-          <GroupedRow first={index === 0} last={index === lastIndex}>
-            <PersonRow
-              name={person.name}
-              caption={person.relationship}
-              balanceMinor={person.balanceMinor}
-              status={person.status}
-              syncState={person.syncState}
-              onPress={() => router.push(`/person/${person.id}` as Href)}
-            />
-          </GroupedRow>
-        )}
+        renderItem={renderItem}
         ListFooterComponent={
           rows.length > 0 ? (
             <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
