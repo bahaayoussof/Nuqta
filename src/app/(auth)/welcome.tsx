@@ -25,6 +25,7 @@ import {
   useColors,
   useElevationScheme,
 } from '@/design-system/tokens';
+import { LegalLine } from '@/features/auth/LegalLine';
 import { useAuth } from '@/features/auth/useAuth';
 import { useAccountDeletedNotice } from '@/features/auth/useDeleteAccount';
 import { showLockedDataNotice } from '@/services/local/accountStore';
@@ -155,35 +156,7 @@ export default function WelcomeScreen() {
           </Text>
         ) : null}
 
-        <Text
-          style={[
-            styles.mutedLine,
-            { color: isLight ? colors.textSecondary : colors.textMuted },
-          ]}
-        >
-          {t('welcome.legal.prefix')}
-          <Text
-            accessibilityRole="link"
-            style={[
-              styles.legalLink,
-              { color: isLight ? colors.textPrimary : colors.textSecondary },
-            ]}
-            onPress={() => router.push('/(auth)/terms')}
-          >
-            {t('welcome.legal.terms')}
-          </Text>
-          {t('welcome.legal.and')}
-          <Text
-            accessibilityRole="link"
-            style={[
-              styles.legalLink,
-              { color: isLight ? colors.textPrimary : colors.textSecondary },
-            ]}
-            onPress={() => router.push('/(auth)/privacy')}
-          >
-            {t('welcome.legal.privacy')}
-          </Text>
-        </Text>
+        <LegalLine />
       </View>
     </View>
   );
@@ -263,9 +236,6 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
     textAlign: 'center',
-  },
-  legalLink: {
-    textDecorationLine: 'underline',
   },
   error: {
     fontFamily: t.fontFamily,
