@@ -68,12 +68,17 @@
     "notesTitle": "ملاحظات التواصل",
     "delete": "حذف الشخص",
     "backToList": "رجوع للأشخاص",
-    "balanceFailed": "تعذّر تحميل الرصيد."
+    "balanceFailed": "تعذّر تحميل الرصيد.",
+    "statsTransactions": "المعاملات",
+    "statsLastTransaction": "آخر معاملة",
+    "addTransaction": "إضافة معاملة"
   },
   "history": {
-    "title": "سجل المعاملات المشتركة",
+    "title": "سجل المعاملات",
     "count": "المعاملات: {{n}}",
     "sort": "مترتبة من الأحدث",
+    "sortNewest": "مرتبة من الأحدث للأقدم",
+    "sortOldest": "مرتبة من الأقدم للأحدث",
     "empty": {
       "title": "مفيش معاملات لسه",
       "body": "هتظهر هنا المعاملات اللي سجلتها مع الشخص ده."
