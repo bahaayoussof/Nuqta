@@ -121,7 +121,9 @@ function isRequestFailure(error: AuthError): boolean {
  * `unauthorized` is the backend answering 401 for the access token it was sent. That alone does
  * not prove the session is invalid (the token may only need a refresh), so the caller decides.
  */
-async function fetchProfile(userId: string): Promise<{ profile: Profile | null; unauthorized: boolean }> {
+async function fetchProfile(
+  userId: string,
+): Promise<{ profile: Profile | null; unauthorized: boolean }> {
   const { data, error, status } = await supabase
     .from('profiles')
     .select('id, email, display_name, locale, theme, currency, created_at, updated_at')
@@ -687,6 +689,20 @@ async function sessionUser(): Promise<User> {
   return data.session.user;
 }
 
+/**
+ * The provider's current view of the signed-in user. The stored session's copy can lag behind a
+ * change made elsewhere (an email change confirmed from a link, PR #33 review), so checks that
+ * depend on the address ask the provider. No answer is `network`, a failing backend
+ * `server_error`, a rejected session `invalid_session`.
+ */
+async function freshUser(): Promise<User> {
+  const stored = await sessionUser();
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw new AuthRepositoryError(classifyAuthError(error), error);
+  if (!data.user || data.user.id !== stored.id) throw new AuthRepositoryError('invalid_session');
+  return data.user;
+}
+
 async function sessionUserId(): Promise<string> {
   return (await sessionUser()).id;
 }
@@ -779,7 +795,8 @@ export async function changePassword({
   currentPassword: string;
   newPassword: string;
 }): Promise<void> {
-  const user = await sessionUser();
+  // Fresh from the provider: the address the check signs in with must be the confirmed one now.
+  const user = await freshUser();
   if (!providersOf(user).includes('email')) throw new AuthRepositoryError('not_allowed');
   await verifyCurrentPassword(user, currentPassword);
 

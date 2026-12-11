@@ -11,7 +11,12 @@ import { AuthRepositoryError, changePassword } from '@/services/auth/authReposit
  * never `invalid_session`, so it cannot pause sync by mistake.
  */
 
-const mockAuth = { getSession: jest.fn(), updateUser: jest.fn(), signOut: jest.fn() };
+const mockAuth = {
+  getSession: jest.fn(),
+  getUser: jest.fn(),
+  updateUser: jest.fn(),
+  signOut: jest.fn(),
+};
 const mockChecker = { signInWithPassword: jest.fn(), signOut: jest.fn() };
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: {
@@ -30,8 +35,10 @@ const emailUser = {
   app_metadata: {},
 };
 
-const signedInAs = (user: object) =>
+const signedInAs = (user: object, fresh: object = user) => {
   mockAuth.getSession.mockResolvedValue({ data: { session: { user } }, error: null });
+  mockAuth.getUser.mockResolvedValue({ data: { user: fresh }, error: null });
+};
 const checkPasses = (userId = 'user-1') =>
   mockChecker.signInWithPassword.mockResolvedValue({
     data: { session: { access_token: 'throwaway' }, user: { id: userId } },
@@ -98,6 +105,29 @@ it('the check signing in as another user is refused and still revoked', async ()
   expect(mockAuth.updateUser).not.toHaveBeenCalled();
   expect(mockChecker.signOut).toHaveBeenCalledWith({ scope: 'local' });
 });
+
+it('checks against the current address from the provider, not a stale stored one (email changed elsewhere)', async () => {
+  signedInAs(emailUser, { ...emailUser, email: 'new@example.com' });
+  mockAuth.updateUser.mockResolvedValue({ data: { user: {} }, error: null });
+  await expect(changePassword(input)).resolves.toBeUndefined();
+  expect(mockChecker.signInWithPassword).toHaveBeenCalledWith({
+    email: 'new@example.com',
+    password: 'old-secret',
+  });
+});
+
+it.each([
+  ['no answer', new AuthRetryableFetchError('Failed to fetch', 0), 'network'],
+  ['a rejected session', new AuthApiError('gone', 403, 'session_not_found'), 'invalid_session'],
+])(
+  'the provider lookup fails (%s) → %s, nothing is checked or sent',
+  async (_l, error, expected) => {
+    mockAuth.getUser.mockResolvedValue({ data: { user: null }, error });
+    expect(await categoryOf()).toBe(expected);
+    expect(mockChecker.signInWithPassword).not.toHaveBeenCalled();
+    expect(mockAuth.updateUser).not.toHaveBeenCalled();
+  },
+);
 
 it('a Google-only account may not change a password (FR-021): nothing is checked or sent', async () => {
   signedInAs({ ...emailUser, identities: [{ provider: 'google' }] });
