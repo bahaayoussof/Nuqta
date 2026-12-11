@@ -12,13 +12,15 @@ export interface EmptyStateProps {
   body?: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Stretch to fill remaining vertical space (e.g. `FlatList` `ListEmptyComponent`) and center. */
+  centered?: boolean;
 }
 
-export function EmptyState({ title, body, actionLabel, onAction }: EmptyStateProps) {
+export function EmptyState({ title, body, actionLabel, onAction, centered }: EmptyStateProps) {
   const styles = useStyles();
   const colors = useColors();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, centered && styles.centered]}>
       <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
       {body ? <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text> : null}
       {actionLabel && onAction ? (
@@ -34,6 +36,10 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space3,
     paddingVertical: spacing.space8,
     paddingHorizontal: spacing.space4,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
   },
   title: {
     fontFamily: t.fontFamily,
