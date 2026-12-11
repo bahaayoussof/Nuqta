@@ -24,6 +24,10 @@ import {
   setActiveLocalAccount,
 } from '@/services/local/accountStore';
 
+/** No garbage-collection timer: a default client's 5-minute timer kept Jest from exiting. */
+const newQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+
 const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-local-first-'));
 
 jest.mock('expo-sqlite', () => {
@@ -167,7 +171,7 @@ describe('the session query at app open', () => {
   test('answers from the device, then holds the online answer once it arrives', async () => {
     const answer = pendingSessionCheck();
     from.mockReturnValue(profileQuery({ data: profileRow(A, 'A'), error: null, status: 200 }));
-    const client = new QueryClient();
+    const client = newQueryClient();
 
     expect(await client.fetchQuery(authSessionQueryOptions)).toEqual({
       session: null,
@@ -184,7 +188,7 @@ describe('the session query at app open', () => {
       data: { session: null },
       error: new AuthRetryableFetchError('Network request failed', 0),
     });
-    const client = new QueryClient();
+    const client = newQueryClient();
     await client.fetchQuery(authSessionQueryOptions);
     await settle();
     expect(client.getQueryData(key)).toEqual({ session: null, profile: cachedProfile });
@@ -193,7 +197,7 @@ describe('the session query at app open', () => {
   test('a sign-out before the answer arrives is not undone by it', async () => {
     const answer = pendingSessionCheck();
     from.mockReturnValue(profileQuery({ data: profileRow(A, 'A'), error: null, status: 200 }));
-    const client = new QueryClient();
+    const client = newQueryClient();
     await client.fetchQuery(authSessionQueryOptions);
 
     forgetSignedInUser(client);
@@ -203,7 +207,7 @@ describe('the session query at app open', () => {
   });
 
   test('a refresh is the full check and waits for the server', async () => {
-    const client = new QueryClient();
+    const client = newQueryClient();
     client.setQueryData(key, { session: null, profile: cachedProfile });
     const answer = pendingSessionCheck();
     from.mockReturnValue(profileQuery({ data: profileRow(A, 'A'), error: null, status: 200 }));
@@ -226,7 +230,7 @@ describe('settleSessionCheck', () => {
   const opened = { session: null, profile: cachedProfile };
 
   test('another account than the one opened → nothing of the first stays cached', () => {
-    const client = new QueryClient();
+    const client = newQueryClient();
     client.setQueryData(key, opened);
     client.setQueryData(['persons', A], ['p1']);
     const other = { session: null, profile: { ...cachedProfile, id: B } };
@@ -237,7 +241,7 @@ describe('settleSessionCheck', () => {
   });
 
   test('the same account keeps every cached query', () => {
-    const client = new QueryClient();
+    const client = newQueryClient();
     client.setQueryData(key, opened);
     client.setQueryData(['persons', A], ['p1']);
     const confirmed = { session: stored(A), profile: cachedProfile };

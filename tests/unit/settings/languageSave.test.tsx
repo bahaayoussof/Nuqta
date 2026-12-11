@@ -32,7 +32,10 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await i18n.changeLanguage('en');
   setPhoneLocale('en-EG');
-  qc = new QueryClient();
+  // No garbage-collection timers: a finished mutation's 5-minute timer kept Jest from exiting.
+  qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   await act(async () => {
     renderer = create(
       <QueryClientProvider client={qc}>
