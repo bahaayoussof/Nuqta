@@ -8,7 +8,6 @@ import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
-import { GroupedRow } from '@/design-system/GroupedRow';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { Toast } from '@/design-system/Toast';
@@ -35,26 +34,20 @@ const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
  */
 const PersonListRow = memo(function PersonListRow({
   person,
-  first,
-  last,
   onOpen,
 }: {
   person: PersonListItem;
-  first: boolean;
-  last: boolean;
   onOpen: (id: string) => void;
 }) {
   return (
-    <GroupedRow first={first} last={last}>
-      <PersonRow
-        name={person.name}
-        caption={person.relationship}
-        balanceMinor={person.balanceMinor}
-        status={person.status}
-        syncState={person.syncState}
-        onPress={() => onOpen(person.id)}
-      />
-    </GroupedRow>
+    <PersonRow
+      name={person.name}
+      caption={person.relationship}
+      balanceMinor={person.balanceMinor}
+      status={person.status}
+      syncState={person.syncState}
+      onPress={() => onOpen(person.id)}
+    />
   );
 });
 
@@ -126,13 +119,10 @@ export default function PersonsScreen() {
   }
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && visible.length > 0 ? visible : [];
-  const lastIndex = rows.length - 1;
   const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
   const renderItem = useCallback(
-    ({ item, index: i }: { item: PersonListItem; index: number }) => (
-      <PersonListRow person={item} first={i === 0} last={i === lastIndex} onOpen={openPerson} />
-    ),
-    [lastIndex, openPerson],
+    ({ item }: { item: PersonListItem }) => <PersonListRow person={item} onOpen={openPerson} />,
+    [openPerson],
   );
 
   return (

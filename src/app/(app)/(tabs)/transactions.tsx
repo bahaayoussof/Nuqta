@@ -8,7 +8,6 @@ import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
-import { GroupedRow } from '@/design-system/GroupedRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
@@ -34,27 +33,22 @@ const DIRECTIONS: DirectionFilter[] = ['all', 'RECEIVED', 'PAID'];
  */
 const TransactionListRow = memo(function TransactionListRow({
   tx,
-  first,
-  last,
   onOpen,
 }: {
   tx: TransactionListItem;
-  first: boolean;
-  last: boolean;
   onOpen: (id: string) => void;
 }) {
   return (
-    <GroupedRow first={first} last={last}>
-      <TransactionRow
-        personName={tx.personName}
-        amountMinor={tx.amountMinor}
-        direction={tx.direction}
-        occasionTitle={tx.occasionTitle}
-        date={tx.date}
-        syncState={tx.syncState}
-        onPress={() => onOpen(tx.id)}
-      />
-    </GroupedRow>
+    <TransactionRow
+      personName={tx.personName}
+      amountMinor={tx.amountMinor}
+      direction={tx.direction}
+      occasionTitle={tx.occasionTitle}
+      date={tx.date}
+      syncState={tx.syncState}
+      variant="card"
+      onPress={() => onOpen(tx.id)}
+    />
   );
 });
 
@@ -118,21 +112,15 @@ export default function TransactionsScreen() {
   }
   // Rows only when the list state is shown; virtualized (2 000 rows mounted at once took seconds, D5).
   const rows = !loading && !error && visible.length > 0 ? visible : [];
-  const lastIndex = rows.length - 1;
   const openTransaction = useCallback(
     (id: string) => router.push(`/transaction/${id}` as Href),
     [router],
   );
   const renderItem = useCallback(
-    ({ item, index: i }: { item: TransactionListItem; index: number }) => (
-      <TransactionListRow
-        tx={item}
-        first={i === 0}
-        last={i === lastIndex}
-        onOpen={openTransaction}
-      />
+    ({ item }: { item: TransactionListItem }) => (
+      <TransactionListRow tx={item} onOpen={openTransaction} />
     ),
-    [lastIndex, openTransaction],
+    [openTransaction],
   );
 
   return (

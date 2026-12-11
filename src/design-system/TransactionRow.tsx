@@ -7,7 +7,15 @@ import type { SyncState } from '@/services/local/accountStore';
 
 import { SyncStateBadge } from './Badge';
 import { Icon } from './Icon';
-import { createStyles, icon, spacing, useColors } from './tokens';
+import {
+  createStyles,
+  elevation,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
  * Canonical TransactionRow (DESIGN.md §15, Stitch `transactions_list_canonical`): direction arrow
@@ -25,6 +33,8 @@ export interface TransactionRowProps {
   /** `YYYY-MM-DD`. */
   date: string;
   syncState?: SyncState;
+  /** `'card'` renders a standalone card with a start status rail (Transactions list); `'grouped'` sits inside `GroupedRow`. */
+  variant?: 'grouped' | 'card';
   onPress?: () => void;
 }
 
@@ -35,10 +45,13 @@ export function TransactionRow({
   occasionTitle,
   date,
   syncState,
+  variant = 'grouped',
   onPress,
 }: TransactionRowProps) {
   const styles = useStyles();
   const colors = useColors();
+  const elevationScheme = useElevationScheme();
+  const shadow = elevation.elevation1[elevationScheme];
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const amount = amountMinor === 0 ? '-' : formatAmount(amountMinor, language);
@@ -47,6 +60,7 @@ export function TransactionRow({
   const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
   const label = t(isReceived ? 'direction.received' : 'direction.paid');
   const meta = [occasionTitle, formatCalendarDate(date, i18n.language)].filter(Boolean).join(' • ');
+  const isCard = variant === 'card';
 
   return (
     <Pressable
@@ -56,7 +70,22 @@ export function TransactionRow({
       accessibilityLabel={[personName, meta, amountMinor === 0 ? undefined : amount, label]
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
+      style={({ pressed }) => [
+        styles.row,
+        isCard
+          ? [
+              styles.card,
+              {
+                backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                shadowColor: shadow.shadowColor,
+                shadowOffset: shadow.shadowOffset,
+                shadowOpacity: shadow.shadowOpacity,
+                shadowRadius: shadow.shadowRadius,
+                elevation: shadow.elevation,
+              },
+            ]
+          : pressed && { backgroundColor: colors.background },
+      ]}
     >
       <View style={styles.leading}>
         <View style={styles.well}>
@@ -88,6 +117,13 @@ const useStyles = createStyles((t) => ({
     paddingVertical: spacing.space4,
     paddingHorizontal: spacing.space5,
   },
+  card: {
+    minHeight: 66,
+    borderRadius: radius.md,
+    marginBottom: spacing.space2,
+    paddingVertical: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
   leading: {
     flex: 1,
     flexDirection: 'row',
@@ -101,6 +137,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    transform: [{ rotate: '45deg' }],
   },
   // `flex-start`: a stretched Text would align by its first strong character in RTL.
   identity: {

@@ -5,15 +5,21 @@ import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
 import type { SyncState } from '@/services/local/accountStore';
 
-import { Badge, SyncStateBadge, type BadgeTone } from './Badge';
-import { Icon } from './Icon';
-import { type ColorRole, createStyles, icon, radius, spacing, useColors } from './tokens';
+import { SyncStateBadge, type BadgeTone } from './Badge';
+import {
+  type ColorRole,
+  createStyles,
+  elevation,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
- * Canonical PersonRow (DESIGN.md §16, Stitch `persons_list_canonical`): circular person icon well +
- * name (+ optional caption line, the stored relationship — DA4) at the start; amount over the
- * balance badge at the end. Number only — no currency in rows; settled rows show a dash.
- * Sits inside a grouped surface; the parent draws the dividers.
+ * Person card row: standalone surface card per person with name (+ optional relationship caption)
+ * at the start, vertically centered amount at the end (no status chip; dash when settled), and a
+ * logical-start vertical status rail colored by balance state.
  */
 // 005 FR-030: positive = the user owes the person → red `paid`; negative = owed to the user → green.
 export const statusTone: Record<BalanceStatus, BadgeTone> = {
@@ -52,11 +58,21 @@ export function PersonRow({
 }: PersonRowProps) {
   const styles = useStyles();
   const colors = useColors();
+  const elevationScheme = useElevationScheme();
+  const shadow = elevation.elevation1[elevationScheme];
   const { t, i18n } = useTranslation('common');
   const amount =
     status === 'settled' ? '-' : formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
   const label = t(`balance.row.${status}`);
   const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
+  const railColor =
+    status === 'negative'
+      ? colors.received
+      : status === 'positive'
+        ? colors.paid
+        : elevationScheme === 'dark'
+          ? '#2A3444'
+          : colors.borderStrong;
 
   return (
     <Pressable
@@ -69,32 +85,38 @@ export function PersonRow({
           .filter(Boolean)
           .join(', ')
       }
-      // Pressed tint = canvas (export `slate-50`); `surfaceSubtle` would hide the settled badge.
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+          shadowColor: shadow.shadowColor,
+          shadowOffset: shadow.shadowOffset,
+          shadowOpacity: shadow.shadowOpacity,
+          shadowRadius: shadow.shadowRadius,
+          elevation: shadow.elevation,
+        },
+      ]}
     >
-      <View style={styles.leading}>
-        <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
-          <Icon name="account" size={icon.size - spacing.space1} color={colors.textSecondary} />
-        </View>
-        <View style={styles.identity}>
-          <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-            {name}
+      <View style={styles.identity}>
+        <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+          {name}
+        </Text>
+        {caption ? (
+          <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+            {caption}
           </Text>
-          {caption ? (
-            <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
-              {caption}
-            </Text>
-          ) : null}
-          <SyncStateBadge state={syncState} />
-        </View>
+        ) : null}
+        <SyncStateBadge state={syncState} />
       </View>
       <View style={styles.balance}>
         <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
-        <Badge label={label} tone={statusTone[status]} />
       </View>
+      <View pointerEvents="none" style={[styles.rail, { backgroundColor: railColor }]} />
     </Pressable>
   );
 }
+
+const RAIL_WIDTH = 4;
 
 const useStyles = createStyles((t) => ({
   row: {
@@ -102,28 +124,17 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.space3,
-    paddingVertical: spacing.space4,
-    paddingHorizontal: spacing.space5,
-  },
-  leading: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.space3,
-    minWidth: 0,
-  },
-  well: {
-    width: spacing.space10,
-    height: spacing.space10,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+    minHeight: 66,
+    borderRadius: radius.md,
+    marginBottom: spacing.space2,
+    paddingVertical: spacing.space3,
+    paddingStart: spacing.space6,
+    paddingEnd: spacing.space4,
   },
   // `flex-start`, not stretch: a stretched Text aligns by its first strong character, so a Latin
   // name would jump to the far edge in RTL.
   identity: {
-    flex: 1,
+    flexShrink: 1,
     alignItems: 'flex-start',
   },
   name: {
@@ -139,8 +150,16 @@ const useStyles = createStyles((t) => ({
   },
   balance: {
     alignItems: 'flex-end',
-    gap: spacing.space1,
+    justifyContent: 'center',
     flexShrink: 0,
+  },
+  rail: {
+    position: 'absolute',
+    start: spacing.space2,
+    top: spacing.space3,
+    bottom: spacing.space3,
+    width: RAIL_WIDTH,
+    borderRadius: RAIL_WIDTH / 2,
   },
   amount: {
     fontFamily: t.fontFamily,
