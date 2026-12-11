@@ -11,6 +11,7 @@ import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import { colorsLight } from '@/design-system/tokens';
 import * as useSyncStatusModule from '@/features/sync/useSyncStatus';
+import * as accountStoreModule from '@/services/local/accountStore';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
@@ -118,6 +119,23 @@ describe('Settings screen', () => {
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
     expect(texts(tree)).not.toContain('كل تعديلاتك متزامنة');
     expect(texts(tree)).not.toContain('لسه هيتعمل');
+  });
+
+  // 012 T019 (FR-010): "saved data from another account" moved here from the Account screen.
+  test('(a2) saved data from another account: under the sync status, above the account row', async () => {
+    const title = i18n.t('sync:otherData.title');
+    let tree = await render(<SettingsScreen />);
+    expect(texts(tree)).not.toContain(title);
+    await act(async () => tree.unmount());
+
+    jest
+      .spyOn(accountStoreModule, 'listInactiveStores')
+      .mockResolvedValue([{ userId: 'other-user', inactiveSince: Date.UTC(2026, 11, 1) }]);
+    tree = await render(<SettingsScreen />);
+    await tick();
+    const all = texts(tree);
+    expect(all).toContain(title);
+    expect(all.indexOf(title)).toBeLessThan(all.indexOf(i18n.t('settings:rows.account')));
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).

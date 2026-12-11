@@ -26,6 +26,8 @@ import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-tria
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
+import { EyeIcon } from '@solar-icons/react-native/broken/eye';
+import { EyeClosedIcon } from '@solar-icons/react-native/broken/eye-closed';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
@@ -115,6 +117,8 @@ export const iconRegistry = {
   cloudCheck: { broken: CloudCheckIcon },
   cloudOff: { broken: CloudOffIcon },
   diamond: { broken: DiamondIcon },
+  eye: { broken: EyeIcon },
+  eyeClosed: { broken: EyeClosedIcon },
   gift: { broken: GiftIcon },
   handShake: { broken: HandShakeIcon },
   home: { broken: HomeIcon, bold: HomeBoldIcon },
