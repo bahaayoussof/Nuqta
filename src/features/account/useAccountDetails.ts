@@ -37,6 +37,8 @@ export function useAccountDetails() {
     pendingEmail: details?.pendingEmail ?? null,
     signInMethods: signInMethodsOf(details?.user),
     loaded: details !== undefined,
+    /** The details could not be read (e.g. the session was rejected): nothing is known. */
+    failed: query.isError,
   };
 }
 

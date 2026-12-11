@@ -2,6 +2,7 @@
 // client with the app's global error handler; the repository call is stubbed. The Google-only
 // locked row (no chip, lock reason) is covered in account-screen.test.tsx.
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { User } from '@supabase/supabase-js';
 import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -28,6 +29,28 @@ const SESSION = { session: { user: { id: 'user-1' } }, profile: { id: 'user-1' }
 let qc: QueryClient;
 let tree: ReactTestRenderer;
 const store = { pauseSync: jest.fn(), setProfile: jest.fn() };
+/** The account's sign-in methods as the details query reports them. */
+let providers: string[] = ['email'];
+
+const detailsFor = (methods: string[]) => ({
+  email: 'me@example.com',
+  pendingEmail: null,
+  user: {
+    identities: methods.map((provider) => ({ provider })),
+    app_metadata: {},
+  } as unknown as User,
+});
+
+const renderScreen = async () => {
+  await act(async () => {
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <PasswordChangeScreen />
+      </QueryClientProvider>,
+    );
+  });
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('ar');
@@ -40,13 +63,11 @@ beforeEach(async () => {
   jest.spyOn(syncEngine, 'stop').mockImplementation(() => {});
   usePasswordChangedNotice.getState().set(false);
   jest.clearAllMocks();
-  await act(async () => {
-    tree = create(
-      <QueryClientProvider client={qc}>
-        <PasswordChangeScreen />
-      </QueryClientProvider>,
-    );
-  });
+  providers = ['email'];
+  jest
+    .spyOn(authRepository, 'getAccountDetails')
+    .mockImplementation(async () => detailsFor(providers));
+  await renderScreen();
 });
 
 afterEach(async () => {
@@ -165,4 +186,59 @@ it('session expired mid-edit (U2): sign-in-required copy, unchanged, global guar
   expect(syncEngine.stop).toHaveBeenCalled();
   expect(store.pauseSync).toHaveBeenCalledWith('auth_required');
   expect(qc.getQueryData(authSessionQueryOptions.queryKey)).toMatchObject({ session: null });
+});
+
+describe('the route is gated by the sign-in methods (FR-021, PR #33 review)', () => {
+  const saveButtons = () =>
+    tree.root.findAll(
+      (n) =>
+        n.props.label === ar.account.passwordEdit.save && typeof n.props.onPress === 'function',
+    );
+
+  const rerender = async () => {
+    await act(async () => tree.unmount());
+    // A fresh visit: the details are fetched again for this test's account.
+    qc.removeQueries({ queryKey: ['auth', 'accountDetails'] });
+    mockBack.mockClear();
+    await renderScreen();
+  };
+
+  it('an email account stays and sees the form', () => {
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(saveButtons().length).toBeGreaterThan(0);
+  });
+
+  it('a Google-only account opening it directly goes straight back and never sees the form', async () => {
+    providers = ['google'];
+    const change = jest.spyOn(authRepository, 'changePassword');
+    await rerender();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    expect(saveButtons()).toHaveLength(0);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('a Google + email account may change its password', async () => {
+    providers = ['google', 'email'];
+    await rerender();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(saveButtons().length).toBeGreaterThan(0);
+  });
+
+  it('nothing can be submitted while the sign-in methods are still loading', async () => {
+    jest.spyOn(authRepository, 'getAccountDetails').mockImplementation(() => new Promise(() => {}));
+    await rerender();
+    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    expect(saveButtons()).toHaveLength(0);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('details that cannot be read send the user back', async () => {
+    jest
+      .spyOn(authRepository, 'getAccountDetails')
+      .mockRejectedValue(new authRepository.AuthRepositoryError('invalid_session'));
+    await rerender();
+    expect(saveButtons()).toHaveLength(0);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
 });

@@ -16,7 +16,7 @@ import {
 } from '@/services/local/accountStore';
 import type { Profile } from '@/types/auth';
 
-import { supabase } from './supabaseClient';
+import { createPasswordCheckClient, supabase } from './supabaseClient';
 import { fetchWithTimeout } from './fetchWithTimeout';
 
 /**
@@ -47,7 +47,9 @@ export type AuthErrorCategory =
   | 'email_in_use'
   | 'email_invalid'
   | 'wrong_current_password'
-  | 'same_password';
+  | 'same_password'
+  // The account's sign-in methods do not allow this edit (FR-014, FR-021).
+  | 'not_allowed';
 
 /** Typed failure surfaced to feature hooks instead of a raw provider exception. */
 export class AuthRepositoryError extends Error {
@@ -678,11 +680,28 @@ const PROFILE_COLUMNS = 'id, email, display_name, locale, theme, currency, creat
  * The signed-in user's id for an online-only edit. `getSession()` refreshes an expired access token
  * first, so a rejection after this point is the provider refusing the session itself.
  */
-async function sessionUserId(): Promise<string> {
+async function sessionUser(): Promise<User> {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw new AuthRepositoryError(classifyAuthError(error), error);
   if (!data.session) throw new AuthRepositoryError('invalid_session');
-  return data.session.user.id;
+  return data.session.user;
+}
+
+async function sessionUserId(): Promise<string> {
+  return (await sessionUser()).id;
+}
+
+/**
+ * The account's sign-in providers (`identities[].provider`, falling back to
+ * `app_metadata.providers`), the same source as the Account screen's `signInMethodsOf`.
+ */
+function providersOf(user: Pick<User, 'identities' | 'app_metadata'>): string[] {
+  const fromIdentities = (user.identities ?? []).map((identity) => identity.provider);
+  if (fromIdentities.length) return fromIdentities;
+  const fromMetadata = user.app_metadata?.providers as unknown;
+  return Array.isArray(fromMetadata)
+    ? fromMetadata.filter((value): value is string => typeof value === 'string')
+    : [];
 }
 
 /**
@@ -715,8 +734,42 @@ const WRONG_CURRENT_PASSWORD_CODES = new Set([
 const SESSION_REJECTED_CODES = new Set(['session_not_found', 'session_expired', 'bad_jwt']);
 
 /**
- * 012 password change (contracts/auth-repository.md `changePassword`, research R8). The server
- * checks `current_password`; the session stays (no sign-out, unlike the reset flow). An unknown
+ * Checks the current password in the app itself, whatever the provider's "Require current
+ * password" setting says (Codex P1 on PR #33): a sign-in with it on a throwaway client that never
+ * touches the signed-in session. A wrong password is `wrong_current_password`; no answer is
+ * `network`; anything else is `server_error`. The throwaway session is always revoked afterwards.
+ */
+async function verifyCurrentPassword(user: User, password: string): Promise<void> {
+  if (!user.email) throw new AuthRepositoryError('not_allowed');
+  const checker = createPasswordCheckClient();
+  const { data, error } = await checker.auth.signInWithPassword({ email: user.email, password });
+  try {
+    if (error) {
+      if (isRequestFailure(error))
+        throw new AuthRepositoryError(requestFailureCategory(error), error);
+      throw new AuthRepositoryError(
+        error.code === 'invalid_credentials' ? 'wrong_current_password' : 'server_error',
+        error,
+      );
+    }
+    // The address belongs to this account, so another user here means something is badly off.
+    if (data.user?.id !== user.id) throw new AuthRepositoryError('server_error');
+  } finally {
+    if (data.session) {
+      try {
+        await checker.auth.signOut({ scope: 'local' });
+      } catch {
+        // Best effort: the throwaway session lives only in this client's memory.
+      }
+    }
+  }
+}
+
+/**
+ * 012 password change (contracts/auth-repository.md `changePassword`, research R8). Only accounts
+ * with an email/password identity may change it (FR-021, `not_allowed` otherwise). The app checks
+ * the current password first (`verifyCurrentPassword`), and the provider checks `current_password`
+ * again when its setting is on. The session stays (no sign-out, unlike the reset flow). An unknown
  * 4xx is `server_error` ("not saved"), never `invalid_session`, so it cannot pause sync by mistake.
  */
 export async function changePassword({
@@ -726,6 +779,10 @@ export async function changePassword({
   currentPassword: string;
   newPassword: string;
 }): Promise<void> {
+  const user = await sessionUser();
+  if (!providersOf(user).includes('email')) throw new AuthRepositoryError('not_allowed');
+  await verifyCurrentPassword(user, currentPassword);
+
   const { error } = await supabase.auth.updateUser({
     password: newPassword,
     current_password: currentPassword,
@@ -751,9 +808,15 @@ const EMAIL_INVALID_CODES = new Set(['email_address_invalid', 'validation_failed
  * email change" on, the provider mails a link to the current AND the new address and changes
  * `user.email` only once both are opened; until then the address is `user.new_email`. A new request
  * replaces the pending address. Writes nothing to `profiles` (R6): `getAccountDetails` syncs the
- * confirmed address later. Google accounts never get here (the hook's caller checks FR-014).
+ * confirmed address later. FR-014: only an email-only account may change it; an account with a
+ * Google identity (or none known) gets `not_allowed` before anything is sent, whatever the screen.
  */
 export async function requestEmailChange(newEmail: string): Promise<{ pendingEmail: string }> {
+  const providers = providersOf(await sessionUser());
+  if (!providers.includes('email') || providers.includes('google')) {
+    throw new AuthRepositoryError('not_allowed');
+  }
+
   const { data, error } = await supabase.auth.updateUser(
     { email: newEmail },
     { emailRedirectTo: OAUTH_REDIRECT_URL },

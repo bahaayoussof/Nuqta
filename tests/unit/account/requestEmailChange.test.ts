@@ -7,7 +7,7 @@ import { AuthRepositoryError, requestEmailChange } from '@/services/auth/authRep
  * to its category; success returns the pending address and writes nothing to `profiles` (R6).
  */
 
-const mockAuth = { updateUser: jest.fn() };
+const mockAuth = { getSession: jest.fn(), updateUser: jest.fn() };
 const mockFrom = jest.fn();
 jest.mock('@/services/auth/supabaseClient', () => ({
   supabase: {
@@ -29,7 +29,27 @@ const categoryOf = async () => {
   return 'no-error';
 };
 
-beforeEach(() => jest.clearAllMocks());
+const signedInWith = (...providers: string[]) =>
+  mockAuth.getSession.mockResolvedValue({
+    data: {
+      session: { user: { id: 'user-1', identities: providers.map((p) => ({ provider: p })) } },
+    },
+    error: null,
+  });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  signedInWith('email');
+});
+
+it.each([[['google']], [['google', 'email']], [[]]])(
+  'an account signed in with %j may not change its email (FR-014): nothing is sent',
+  async (providers) => {
+    signedInWith(...providers);
+    expect(await categoryOf()).toBe('not_allowed');
+    expect(mockAuth.updateUser).not.toHaveBeenCalled();
+  },
+);
 
 it('asks for the change with the app redirect, returns the pending address, writes no profile', async () => {
   mockAuth.updateUser.mockResolvedValue({

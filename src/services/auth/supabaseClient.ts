@@ -52,10 +52,14 @@ function ensurePkceCrypto(): void {
 
 ensurePkceCrypto();
 
+// Narrowed once here so the factory below needs no non-null assertions.
+const url: string = supabaseUrl;
+const anonKey: string = supabaseAnonKey;
+
 // AsyncStorage-backed session persistence per research.md §Session persistence and validity
 // checks. `flowType: 'pkce'` is client-wide (research.md §Google sign-in): OAuth and email links
 // return a code, which the repository exchanges itself — hence `detectSessionInUrl: false`.
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient(url, anonKey, {
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,
@@ -74,5 +78,23 @@ AppState.addEventListener('change', (state) => {
   if (state === 'active') void supabase.auth.startAutoRefresh();
   else void supabase.auth.stopAutoRefresh();
 });
+
+/**
+ * 012 password change: a throwaway client that checks the current password by signing in with it,
+ * without touching the signed-in session. It stores nothing (memory only), never refreshes and
+ * has its own storage key, so the app's session, its listeners and sync never see it. Only
+ * `authRepository` calls it, and it revokes the throwaway session straight after the check.
+ */
+export function createPasswordCheckClient() {
+  return createClient(url, anonKey, {
+    auth: {
+      storageKey: 'nuqta-password-check',
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: fetchWithTimeout },
+  });
+}
 
 export default supabase;

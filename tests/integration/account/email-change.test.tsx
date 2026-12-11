@@ -222,6 +222,27 @@ it('a Google account: no email pencil on the row, and a direct visit goes straig
   expect(request).not.toHaveBeenCalled();
 });
 
+it('a Google account opening it directly never sees the form, so nothing can be sent (FR-014)', async () => {
+  provider = 'google';
+  await render();
+  expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+  expect(
+    tree.root.findAll((n) => n.props.label === e.save && typeof n.props.onPress === 'function'),
+  ).toHaveLength(0);
+});
+
+it('nothing can be submitted while the sign-in methods are still loading', async () => {
+  jest.spyOn(authRepository, 'getAccountDetails').mockImplementation(() => new Promise(() => {}));
+  const request = jest.spyOn(authRepository, 'requestEmailChange');
+  await render();
+  expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+  expect(
+    tree.root.findAll((n) => n.props.label === e.save && typeof n.props.onPress === 'function'),
+  ).toHaveLength(0);
+  expect(mockBack).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});
+
 it('an email-only account stays on the screen', async () => {
   await render();
   expect(mockBack).not.toHaveBeenCalled();
