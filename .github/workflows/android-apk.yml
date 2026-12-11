@@ -1,0 +1,71 @@
+name: Android APK
+
+# After every push to master, asks EAS Build for an installable APK (eas.json "preview" profile).
+# The build runs on Expo's servers and is signed with the keystore EAS keeps for the project; the
+# APK link shows in this run's log and on expo.dev. Until the project is linked to EAS (projectId)
+# and the EXPO_TOKEN secret is set, the job only prints what is missing and succeeds.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: EAS build (preview APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the EXPO_TOKEN secret
+        id: token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice title=APK build skipped::Add an EXPO_TOKEN repository secret to build an APK on every push to master."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        if: steps.token.outputs.ready == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Check the EAS project link
+        id: project
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          id=$(npx expo config --type public --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const c=JSON.parse(s);process.stdout.write(c.extra?.eas?.projectId??'')})")
+          if [ -z "$id" ]; then
+            echo "::notice title=APK build skipped::Run 'eas init' once to add the EAS projectId to app.json."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: expo/expo-github-action@v8
+        if: steps.project.outputs.ready == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Start the APK build
+        if: steps.project.outputs.ready == 'true'
+        # --no-wait: the job ends once EAS has the build; the APK link is in the log and on expo.dev.
+        run: eas build --platform android --profile preview --non-interactive --no-wait
