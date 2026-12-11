@@ -1,3 +1,5 @@
+-- Applied to the live project on 2026-12-11 as migration 0013_restrict_api_role_grants.
+--
 -- Defense in depth for the API roles (security audit, 2026-12-10). RLS already limits every row of
 -- these tables to its owner; this removes table rights the app never uses, so a policy mistake
 -- later cannot turn into a leak through them.
