@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Pressable,
   TextInput as RNTextInput,
   Text,
   View,
@@ -23,6 +24,9 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '.
  * field stays aligned to the screen's start edge. A grouped `multiline` field is the notes variant
  * (icon on the first line, two lines minimum, regular weight). All are opt-in; the default
  * rendering is unchanged.
+ *
+ * A `secureTextEntry` field is left-aligned LTR in both languages, with an eye button at its right
+ * edge (012): it shows or masks this field only, and its label says what the next press does.
  */
 export type TextInputPresentation = 'default' | 'grouped';
 
@@ -64,12 +68,14 @@ export function TextInput({
   placeholder,
   value,
   onChangeText,
+  secureTextEntry = false,
   ...rest
 }: TextInputPrimitiveProps) {
   const styles = useStyles();
   const colors = useColors();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation('common');
   const [isFocused, setIsFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const [uncontrolledEmpty, setUncontrolledEmpty] = useState(true);
   const hasError = Boolean(errorText);
   const isControlled = value !== undefined;
@@ -77,10 +83,11 @@ export function TextInput({
 
   const borderColor = hasError ? colors.error : isFocused ? colors.focus : 'transparent';
 
-  const input = (
+  const field = (
     <View style={styles.inputWrapper}>
       <RNTextInput
         {...rest}
+        secureTextEntry={secureTextEntry && !revealed}
         value={value}
         onChangeText={(text) => {
           if (!isControlled) setUncontrolledEmpty(text.length === 0);
@@ -98,6 +105,8 @@ export function TextInput({
           (presentation === 'grouped' || ltrDigits) && {
             textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
           },
+          // A password is a Latin string read as one: left-aligned LTR in both languages.
+          secureTextEntry && styles.secureInput,
         ]}
         onFocus={(e) => {
           setIsFocused(true);
@@ -126,6 +135,28 @@ export function TextInput({
         </View>
       ) : null}
     </View>
+  );
+
+  // Password row is LTR in both languages: text at the left, eye at the right, and the field's right
+  // padding keeps the text clear of the eye.
+  const input = secureTextEntry ? (
+    <View style={[styles.secureRow, styles.ltr]}>
+      <View style={styles.secureField}>{field}</View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(revealed ? 'passwordToggle.hide' : 'passwordToggle.show')}
+        hitSlop={spacing.space3}
+        onPress={() => setRevealed((r) => !r)}
+      >
+        <Icon
+          name={revealed ? 'eyeClosed' : 'eye'}
+          size={icon.size - spacing.space1}
+          color={colors.textMuted}
+        />
+      </Pressable>
+    </View>
+  ) : (
+    field
   );
 
   if (presentation === 'grouped') {
@@ -188,6 +219,18 @@ const useStyles = createStyles((t) => ({
   },
   inputWrapper: {
     position: 'relative',
+  },
+  secureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  secureField: {
+    flex: 1,
+    paddingRight: spacing.space2,
+  },
+  secureInput: {
+    textAlign: 'left',
+    writingDirection: 'ltr',
   },
   input: {
     fontFamily: t.fontFamily,

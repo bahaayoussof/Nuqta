@@ -426,3 +426,18 @@ Throwaway account: `nuqta-013`, created from the app's own sign-up screen with a
     3. The old address refused at sign-in after the change.
 - **Fix found on the phone**: after saving, the keyboard stayed up for ~1.5 s over the toast. `email.tsx` and `password.tsx` now call `Keyboard.dismiss()` before `router.back()` (bug-257).
 - **Gates (final, before commit)**: jest 1162 passed / 59 skipped / 0 failed (135 suites, 5 skipped); `npx tsc --noEmit` clean; scratch tsconfig typecheck of the tests clean; `npx eslint .` clean. An earlier run had one 5 s timeout in the untouched `language-switch.test.tsx` under load; it passed alone (5/5) and in this run.
+
+### Password visibility toggle (owner request, 2026-12-11, before merge)
+
+Every `secureTextEntry` field gets an eye button, from the shared `src/design-system/TextInput.tsx`: sign-in, sign-up, reset-password, and the three change-password fields. Each field holds its own state. The accessible label says what the next press does («اظهر كلمة السر» / «اخفي كلمة السر», "Show password" / "Hide password"). Icons: Solar broken `eye` / `eye-closed`, added to `Icon.tsx`. No "last character" behaviour.
+
+**Layout (owner correction, same day)**: the first build put the eye at the trailing edge (the left in Arabic), where it met the Latin password text. Final: the password row is LTR in both languages. The text is left-aligned with `writingDirection: 'ltr'` (overriding the grouped presentation's RTL right-pin), the eye sits at the right, and the field has right padding (`spacing.space2`) so the text never reaches the eye.
+
+- **Tests**: `tests/unit/design-system/TextInput.test.tsx` (5: the secure state and the label flip in default and grouped presentations; the English labels; in ar and en and in both presentations, an LTR row with the eye last, right padding on the field, and an input with `textAlign: 'left'` and `writingDirection: 'ltr'`; two fields independent; a plain field without a toggle). `password-change.test.tsx` adds "each field has its own eye toggle" (toggling the new field reveals only that field; labels `[show, hide, show]`). `icon.test.tsx`: approved names 53→55.
+- **Phone (NE2215, debug build, dark), final build**:
+  - Change password, ar: the revealed `abc12345` sits at the left and the masked "again" field also starts at the left. Eyes at the right ([921–981] vs input [99–897]). The current field stays masked (uiautomator `password` true/false/true). Screenshot: `evidence/us1/password-toggle-ar-dark.png`, dummy text only.
+  - Sign-in, ar: field [123–873], eye [897–957]; masked text at the left. 013 was signed in through it. No screenshot is committed, because it shows the test address.
+  - Sign-up, ar: eye at the right, text at the left, only the password field revealed (`password-toggle-signup-ar-dark.png`). Captured on the intermediate build: LTR row, before the explicit `textAlign`. The default presentation already rendered Latin text at the left, so it looks the same.
+  - Change password, en: `password-toggle-en-dark.png` is from the first build. English was already text-left, eye-right, and is unchanged.
+  - Reset-password: same component, not opened on the phone (it needs a recovery link, and mail is rate-limited).
+  - The first build's sign-in check (eye at the left, label flip) is superseded.

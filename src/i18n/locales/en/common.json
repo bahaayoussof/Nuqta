@@ -1,4 +1,8 @@
 {
+  "passwordToggle": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
   "nav": {
     "home": "Home",
     "persons": "People",

@@ -11,6 +11,7 @@ import { handleBackendError } from '@/features/auth/routeGuard';
 import { authSessionQueryOptions } from '@/features/auth/useAuth';
 import i18n from '@/i18n';
 import ar from '@/i18n/locales/ar/auth.json';
+import common from '@/i18n/locales/ar/common.json';
 import sync from '@/i18n/locales/ar/sync.json';
 import * as authRepository from '@/services/auth/authRepository';
 import * as accountStore from '@/services/local/accountStore';
@@ -86,6 +87,35 @@ it('three secure fields, labelled current / new / again', () => {
   ]) {
     expect(texts()).toContain(label);
   }
+});
+
+it('each field has its own eye toggle; showing one never reveals the others', async () => {
+  const toggles = () =>
+    tree.root.findAll(
+      (n) =>
+        n.props.accessibilityRole === 'button' &&
+        typeof n.props.onPress === 'function' &&
+        [common.passwordToggle.show, common.passwordToggle.hide].includes(
+          n.props.accessibilityLabel,
+        ),
+    );
+  const secure = () => tree.root.findAllByType(TextInput).map((n) => n.props.secureTextEntry);
+  expect(toggles().map((n) => n.props.accessibilityLabel)).toEqual([
+    common.passwordToggle.show,
+    common.passwordToggle.show,
+    common.passwordToggle.show,
+  ]);
+
+  await act(async () => toggles()[1]!.props.onPress());
+  expect(secure()).toEqual([true, false, true]);
+  expect(toggles().map((n) => n.props.accessibilityLabel)).toEqual([
+    common.passwordToggle.show,
+    common.passwordToggle.hide,
+    common.passwordToggle.show,
+  ]);
+
+  await act(async () => toggles()[1]!.props.onPress());
+  expect(secure()).toEqual([true, true, true]);
 });
 
 it('validation: current required, too short, mismatch — nothing is sent', async () => {

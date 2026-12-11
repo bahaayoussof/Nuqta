@@ -1488,3 +1488,26 @@
 | 10:38 | Edited src/app/(app)/account/email.tsx | expanded (+6 lines) | ~72 |
 | 10:38 | Edited src/app/(app)/account/password.tsx | inline fix | ~14 |
 | 10:38 | Edited src/app/(app)/account/password.tsx | expanded (+9 lines) | ~92 |
+| 11:06 | Edited src/design-system/TextInput.tsx | 2→3 lines | ~14 |
+| 11:06 | Edited src/design-system/TextInput.tsx | modified edge() | ~58 |
+| 11:06 | Edited src/design-system/TextInput.tsx | 3→4 lines | ~24 |
+| 11:06 | Edited src/design-system/TextInput.tsx | 2→3 lines | ~44 |
+| 11:06 | Edited src/design-system/TextInput.tsx | 5→6 lines | ~49 |
+| 11:06 | Edited src/design-system/TextInput.tsx | CSS: edge | ~209 |
+| 11:06 | Edited src/design-system/TextInput.tsx | expanded (+8 lines) | ~52 |
+| 11:07 | Edited tests/integration/account/password-change.test.tsx | expanded (+25 lines) | ~310 |
+| 11:07 | Edited tests/integration/account/password-change.test.tsx | added 1 import(s) | ~28 |
+| 11:07 | Created tests/unit/design-system/TextInput.test.tsx | — | ~1090 |
+| 11:08 | Edited tests/unit/design-system/TextInput.test.tsx | 3→5 lines | ~28 |
+| 11:17 | Edited specs/012-profile-screen/tasks.md | expanded (+12 lines) | ~473 |
+| 11:21 | Edited src/design-system/TextInput.tsx | CSS: languages, direction | ~131 |
+| 11:21 | Edited src/design-system/TextInput.tsx | edge() → languages() | ~53 |
+| 11:21 | Edited tests/unit/design-system/TextInput.test.tsx | modified for() | ~269 |
+| 11:21 | Edited tests/unit/design-system/TextInput.test.tsx | inline fix | ~22 |
+| 11:25 | Edited src/design-system/TextInput.tsx | CSS: one | ~82 |
+| 11:26 | Edited src/design-system/TextInput.tsx | 6→5 lines | ~82 |
+| 11:26 | Edited src/design-system/TextInput.tsx | 8→12 lines | ~62 |
+| 11:26 | Edited src/design-system/TextInput.tsx | languages() → edge() | ~56 |
+| 11:26 | Edited tests/unit/design-system/TextInput.test.tsx | modified for() | ~369 |
+| 11:27 | Edited tests/unit/design-system/TextInput.test.tsx | 10→5 lines | ~88 |
+| 11:30 | Edited specs/012-profile-screen/tasks.md | 9→12 lines | ~688 |

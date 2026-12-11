@@ -201,6 +201,8 @@
 - [2026-12-11] Supabase `edge_logs` lag minutes behind; `auth_logs` (and `auth.users.updated_at`) show a PUT /user sooner.
 
 ## Do-Not-Repeat
+- Do-Not-Repeat: [2026-12-11] Never type into the phone blind after back presses: back from an auth-stack root exits nuqta and the taps land in whatever app is underneath (once typed a test password into a Gmail compose To field, bug-267). Dump the UI and confirm `package="com.nuqta.app"` and the screen before typing; to discard a Gmail draft use More options > Discard, never back (saves it).
+- [2026-12-11] Owner rule: password fields are left-aligned LTR in both languages with the eye at the RIGHT and right padding (a password is a Latin string read as one). Not trailing-edge. Done in shared TextInput (bug-266).
 - Do-Not-Repeat: [2026-12-10] Never write `transform: cond ? [...] : undefined` in a StyleSheet entry: the English reload crashed in processTransform ("forEach of null"). Apply the whole style conditionally instead (bug-178).
 - Do-Not-Repeat: [2026-12-10] Flinging a 2000-row FlatList to its end via `adb input swipe` never finishes (virtualization). To show a list's end, narrow it with the screen's own search (e.g. Transactions "Person 01") to a few dozen rows.
 - [2026-12-10] Solar Broken has no bill-plus / cake-plus: the FAB uses modified drawings in Icon.tsx (`composed`: bill-list outline / cake body + plus, react-native-svg). Dark-mode FAB = inverted primary (light circle); a fixed navy would vanish on #0B0F17. FAB `end` = left in Arabic (root `direction: rtl`).
