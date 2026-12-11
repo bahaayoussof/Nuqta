@@ -19,8 +19,16 @@ import { Icon, type IconName } from './Icon';
  * Variants are DESIGN.md's approved set: `primary | secondary | neutral | destructive-outline`.
  * This intentionally does not reuse the Component Showcase's `ghost`/filled-`destructive` prose
  * variants — see tokens.ts header for the resolution.
+ *
+ * `destructive-text` (012 FR-029a, research R12): plain red text, no border or fill, same height
+ * and touch target — the Account screen's «حذف الحساب نهائياً».
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'destructive-outline';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'neutral'
+  | 'destructive-outline'
+  | 'destructive-text';
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
@@ -74,6 +82,13 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>)
         borderWidth: hairlineWidth,
         textColor: colors.destructive,
       };
+    case 'destructive-text':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        borderWidth: 0,
+        textColor: colors.destructive,
+      };
   }
 }
 
@@ -124,7 +139,14 @@ export function Button({
             size={compact ? iconToken.size - spacing.space2 : iconToken.size - spacing.space1}
             color={textColor}
           />
-          <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
+          {/* Shrink-to-fit next to the icon, so `fill` cannot apply. Android measures a Tajawal line a
+              few px narrower than it draws it and dropped the last word (012: «غيّر كلمة السر» lost
+              «السر»); one line that scales down those few px instead (bug-007). */}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.label, compact && styles.compactLabel, { color: textColor }]}
+          >
             {label}
           </Text>
         </View>

@@ -16,6 +16,15 @@ export const transactionsKeys = {
   occasionCounts: ['transactions', 'occasionCounts'] as const,
 };
 
+/**
+ * Options of every local data read. No retry: a failure surfaces at once and retrying is the
+ * user's action. Never paused by online detection. Never stale on its own: every local write
+ * invalidates what it changed, a sync run that changed data invalidates all of it, and a store
+ * that becomes current marks all of it stale. Opening a details screen again then shows the
+ * cache at once instead of re-reading the record, the balances and every transaction.
+ */
+export const LOCAL_READ = { retry: false, networkMode: 'always', staleTime: Infinity } as const;
+
 /** Person/occasion saved: the list and every mounted detail carry personName / occasionTitle. */
 export function invalidateTransactionNames(queryClient: QueryClient) {
   return Promise.all(
@@ -28,21 +37,18 @@ export function invalidateTransactionNames(queryClient: QueryClient) {
 export const transactionsListQueryOptions = queryOptions({
   queryKey: transactionsKeys.list,
   queryFn: () => repository.listActiveTransactions(),
-  retry: false,
-  networkMode: 'always',
+  ...LOCAL_READ,
 });
 
 /** `Map<personId, { balanceMinor: bigint, status }>` — in memory only, never serialized. */
 export const balancesQueryOptions = queryOptions({
   queryKey: transactionsKeys.balances,
   queryFn: () => repository.personBalances(),
-  retry: false,
-  networkMode: 'always',
+  ...LOCAL_READ,
 });
 
 export const occasionCountsQueryOptions = queryOptions({
   queryKey: transactionsKeys.occasionCounts,
   queryFn: () => repository.occasionTransactionCounts(),
-  retry: false,
-  networkMode: 'always',
+  ...LOCAL_READ,
 });

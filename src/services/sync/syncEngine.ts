@@ -9,7 +9,7 @@ import { supabase } from '@/services/auth/supabaseClient';
 import type { AccountStore, OutboxOp, StoreStatus } from '@/services/local/accountStore';
 
 import { nextRetry } from './backoff';
-import { pullAll, sendOp, type SendOutcome } from './remote';
+import { newestUpdate, pullAll, sendOp, type SendOutcome } from './remote';
 
 export type SyncEngineOptions = {
   /** Extra app-level gate (e.g. the store is still the current local account). */
@@ -24,6 +24,12 @@ export type SyncEngineOptions = {
 const FAR_FUTURE = Number.MAX_SAFE_INTEGER;
 /** research R7: the connectivity probe interval while foreground. */
 const PROBE_MS = 10_000;
+/**
+ * An incremental pull asks for rows changed since the newest one it saw, less this margin: a
+ * write's `updated_at` is its transaction's start, so a slow write can commit after a pull has
+ * read past its time. Rows read twice cost nothing (same version → not written).
+ */
+export const PULL_OVERLAP_MS = 5 * 60_000;
 
 const outcomeLabel = (r: SendOutcome) =>
   r.outcome === 'retry' || r.outcome === 'blocked' ? r.category : r.outcome;
@@ -37,6 +43,11 @@ export function createSyncEngine() {
   /** After a network/timeout failure: no timer-driven run before this time (no spinning offline). */
   let offlineUntil = 0;
   let appStateSub: NativeEventSubscription | null = null;
+  /**
+   * Stores fully pulled since the app started. The first pull of each store reads every row, so
+   * whatever an incremental pull could have missed is healed at least once per app start.
+   */
+  const fullyPulled = new WeakSet<AccountStore>();
 
   const foreground = () => AppState.currentState === 'active';
 
@@ -48,7 +59,7 @@ export function createSyncEngine() {
   /** data-model §3 Sync gating. `s` must still be the started store. */
   async function gateOpen(s: AccountStore): Promise<boolean> {
     if (store !== s || !foreground()) return false;
-    if ((await s.status()).paused !== null) return false;
+    if ((await s.pausedReason()) !== null) return false;
     const { data } = await supabase.auth.getSession();
     if (data.session?.user.id !== s.userId) return false;
     if (!((await options.gate?.()) ?? true)) return false;
@@ -69,8 +80,19 @@ export function createSyncEngine() {
   /** The store may already be closed (removal / sign-out): `resetInFlight` runs again at open. */
   const release = (s: AccountStore) => s.resetInFlight().catch(() => undefined);
 
-  async function emitStatus(s: AccountStore) {
+  /**
+   * During a run the status shown on screen is re-read at most this often (each read is three
+   * queries); the start and the end of a run always emit, so the final count is never stale.
+   */
+  const STATUS_EMIT_MS = 250;
+  let lastEmitAt = 0;
+
+  /** `force` = the start or end of a run; otherwise skipped when the last emit was recent. */
+  async function emitStatus(s: AccountStore, force = false) {
     if (!options.onStatus || store !== s) return;
+    const now = Date.now();
+    if (!force && now - lastEmitAt < STATUS_EMIT_MS) return;
+    lastEmitAt = now;
     try {
       const status = await s.status();
       if (store === s) options.onStatus?.(status);
@@ -155,14 +177,24 @@ export function createSyncEngine() {
     // never touches a record that still has ops. Waiting transaction ops are not sendable.
     const sendable = (await s.nextOps(FAR_FUTURE)).length + (await s.status()).inFlight;
     if (sendable === 0 && (await gateOpen(s))) {
-      const pulled = await pullAll();
+      const cursor = fullyPulled.has(s) ? await s.pullCursor() : null;
+      const since = cursor === null ? null : new Date(cursor - PULL_OVERLAP_MS).toISOString();
+      const pulled = await pullAll(since);
       if (!(await stillOwner(s))) return changed; // rows may be another identity's: never applied
       await log(s, null, pulled.outcome === 'ok' ? 'confirmed' : outcomeLabel(pulled));
       if (pulled.outcome === 'ok') {
-        await s.applyPull('person', pulled.rows.person);
-        await s.applyPull('occasion', pulled.rows.occasion);
-        await s.applyPull('transaction', pulled.rows.transaction);
-        changed = true;
+        const written =
+          (await s.applyPull('person', pulled.rows.person)) +
+          (await s.applyPull('occasion', pulled.rows.occasion)) +
+          (await s.applyPull('transaction', pulled.rows.transaction));
+        // A pull that wrote nothing (the usual case: every row already held) leaves the lists as
+        // they are, so it does not make every list query refetch.
+        if (written > 0) changed = true;
+        // The cursor only moves forward; a full pull starts it, an incremental one advances it.
+        const newest = newestUpdate(pulled.rows);
+        const held = since === null ? await s.pullCursor() : cursor;
+        if (newest !== null && (held === null || newest > held)) await s.setPullCursor(newest);
+        if (since === null) fullyPulled.add(s);
       } else if (pulled.outcome === 'auth_required') {
         await s.pauseSync('auth_required');
       }
@@ -173,7 +205,7 @@ export function createSyncEngine() {
   async function schedule(s: AccountStore, minDelayMs = 0) {
     clearTimer();
     // Paused or backgrounded → no timer: only a sign-in (resume) or `active` starts a run again.
-    if (store !== s || !foreground() || (await s.status()).paused !== null) return;
+    if (store !== s || !foreground() || (await s.pausedReason()) !== null) return;
     // Gate closed without a pause = no usable session yet (offline token refresh): probe, so sync
     // starts within PROBE_MS of connectivity returning (SC-004). Never faster — no spinning.
     const at = (await gateOpen(s)) ? await s.nextAttemptAt() : Date.now() + PROBE_MS;
@@ -191,7 +223,7 @@ export function createSyncEngine() {
     options.onRunningChange?.(true);
     running = (async () => {
       try {
-        await emitStatus(s);
+        await emitStatus(s, true);
         let changed = false;
         do {
           rerun = false;
@@ -209,7 +241,7 @@ export function createSyncEngine() {
         running = null;
         if (store === s) {
           options.onRunningChange?.(false);
-          await emitStatus(s);
+          await emitStatus(s, true);
         }
         // A store started while this run was busy with the previous one gets its own run.
         if (store !== null && store !== s) trigger();

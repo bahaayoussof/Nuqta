@@ -5,7 +5,7 @@
 // a WAL database writes `-shm` (and closing it checkpoints), so only a byte parser can leave a
 // newer or unknown store byte-identical. A version is returned only when every existing file is
 // explained; anything else is 'unreadable'. File format: sqlite.org/fileformat2 §1.3, §4.
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
 import { LocalStoreError } from './db';
 
@@ -26,14 +26,19 @@ const FRAME_HEADER = 24;
 const u32 = (b: Uint8Array, o: number) =>
   ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 
+/** The main file's 100-byte header (sqlite.org/fileformat2 §1.3) and its length in bytes. */
+type MainHeader = { header: Uint8Array; length: number };
+
+const HEADER = 100;
+
 /** Page size of a well-formed main file whose length is a whole number of pages, else null. */
-function mainPageSize(main: Uint8Array): number | null {
-  if (main.length < 100) return null;
-  for (let i = 0; i < MAGIC.length; i++) if (main[i] !== MAGIC.charCodeAt(i)) return null;
-  const raw = (main[16] << 8) | main[17];
+function mainPageSize({ header, length }: MainHeader): number | null {
+  if (length < HEADER || header.length < HEADER) return null;
+  for (let i = 0; i < MAGIC.length; i++) if (header[i] !== MAGIC.charCodeAt(i)) return null;
+  const raw = (header[16] << 8) | header[17];
   const size = raw === 1 ? 65536 : raw;
   if (size < 512 || size > 65536 || (size & (size - 1)) !== 0) return null;
-  return main.length % size === 0 ? size : null;
+  return length % size === 0 ? size : null;
 }
 
 /** WAL checksum over `[from, to)` in the byte order chosen by the header magic. */
@@ -78,19 +83,50 @@ function versionWithWal(main: Uint8Array, pageSize: number, wal: Uint8Array): nu
   return version;
 }
 
-/** Pure classification of the four store files (research R1 C1–C9). Never throws. */
-export function schemaVersionFromBytes({ main, wal, journal, shm }: StoreFileBytes): SchemaVersion {
+/**
+ * Classification of the four store files (research R1 C1–C9) from the main file's header and
+ * length — nothing past byte 100 of the main file is ever looked at. Never throws.
+ */
+function classify(
+  main: MainHeader | null,
+  { wal, journal, shm }: Omit<StoreFileBytes, 'main'>,
+): SchemaVersion {
   try {
     if (!main && !wal && !journal && !shm) return 'absent'; // C1
     if (!main || journal) return 'unreadable'; // C2, C3
     if (main.length === 0) return wal && wal.length > 0 ? 'unreadable' : { version: 0 }; // C5, C4
     const pageSize = mainPageSize(main);
     if (pageSize === null) return 'unreadable'; // C6
-    if (!wal || wal.length === 0) return { version: u32(main, 60) }; // C7
-    const version = versionWithWal(main, pageSize, wal); // C8, C9
+    if (!wal || wal.length === 0) return { version: u32(main.header, 60) }; // C7
+    const version = versionWithWal(main.header, pageSize, wal); // C8, C9
     return version === null ? 'unreadable' : { version };
   } catch {
     return 'unreadable';
+  }
+}
+
+/** Pure classification of the four store files (research R1 C1–C9). Never throws. */
+export function schemaVersionFromBytes({ main, ...rest }: StoreFileBytes): SchemaVersion {
+  return classify(main && { header: main.subarray(0, HEADER), length: main.length }, rest);
+}
+
+/**
+ * The main file's header and length without reading the rest of it: the store's pages (its
+ * records) are never loaded into memory just to learn the schema version. Opened read-only. A
+ * reported length of 0 is read in full instead, because `size` is also 0 for a file that cannot
+ * be read — a read failure must stay 'unreadable', never become an empty file (C4).
+ */
+async function readMainHeader(file: File): Promise<MainHeader> {
+  const length = file.size;
+  if (length === 0) {
+    const bytes = await file.bytes();
+    return { header: bytes.subarray(0, HEADER), length: bytes.length };
+  }
+  const handle = file.open(FileMode.ReadOnly);
+  try {
+    return { header: handle.readBytes(Math.min(HEADER, length)), length };
+  } finally {
+    handle.close();
   }
 }
 
@@ -112,8 +148,7 @@ export async function readSchemaVersion(fileName: string): Promise<SchemaVersion
     const [main, wal, journal, shm] = storeFiles(fileName);
     // ponytail: whole -wal read into memory; bounded by auto-checkpoint (~4 MB default). Read
     // frame by frame if WALs can grow past that.
-    return schemaVersionFromBytes({
-      main: main.exists ? await main.bytes() : null,
+    return classify(main.exists ? await readMainHeader(main) : null, {
       wal: wal.exists ? await wal.bytes() : null,
       journal: journal.exists ? PRESENT : null,
       shm: shm.exists ? PRESENT : null,

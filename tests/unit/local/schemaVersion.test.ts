@@ -157,3 +157,24 @@ test('schemaVersionFromBytes never throws on garbage', () => {
   expect(schemaVersionFromBytes({ main: ab().main, wal: junk, journal: null, shm: null })).toBe('unreadable');
   expect(schemaVersionFromBytes({ main: junk, wal: null, journal: null, shm: null })).toBe('unreadable');
 });
+
+test('reads only the 100-byte header of the main file, never its pages', async () => {
+  // A large store: the valid main file followed by 1,000 more pages (about 4 MB at 4 KiB pages).
+  const main = new Uint8Array(ab().main.length + 1000 * fx.pageSize);
+  main.set(ab().main);
+  const name = 'case-large-main.db';
+  stage(mockDir, name, { main, wal: wal() });
+  const { File } = jest.requireMock('expo-file-system');
+  const bytes = jest.spyOn(File.prototype, 'bytes');
+  const open = jest.spyOn(File.prototype, 'open');
+  try {
+    expect(await readSchemaVersion(name)).toEqual({ version: 4 });
+    const read = (spy: jest.SpyInstance) =>
+      spy.mock.contexts.map((file) => (file as { name: string }).name);
+    expect(read(bytes)).toEqual([`${name}-wal`]); // the -wal only; the main file is not loaded
+    expect(read(open)).toEqual([name]);
+  } finally {
+    bytes.mockRestore();
+    open.mockRestore();
+  }
+});

@@ -130,6 +130,24 @@ test('drains ops per record in order, confirms, then pulls', async () => {
   expect(onChange).toHaveBeenCalled();
 });
 
+test('a pull that writes nothing does not report a data change (no list refetch)', async () => {
+  fakePersons.seed({ id: Q, name: 'From server' });
+  const onChange = jest.fn();
+  engine.start(store, { onChange });
+  await engine.syncUntilIdle();
+  expect(onChange).toHaveBeenCalledTimes(1); // first pull wrote Q
+
+  onChange.mockClear();
+  await engine.syncUntilIdle(); // same rows, same versions → nothing written
+  expect(await store.get('person', Q)).toMatchObject({ name: 'From server' });
+  expect(onChange).not.toHaveBeenCalled();
+
+  fakePersons.seed({ id: P, name: 'New on server' });
+  await engine.syncUntilIdle(); // a new server row → written → refetch
+  expect(await store.get('person', P)).toMatchObject({ name: 'New on server' });
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
 test('never sends while the session belongs to another account', async () => {
   await store.writeChange('person', 'create', P, person);
   mockSessionUser = 'user-b';

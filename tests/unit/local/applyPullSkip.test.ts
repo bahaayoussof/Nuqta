@@ -114,3 +114,9 @@ test('mixed table: each row behaves on its own', async () => {
     sync_state: 'synced',
   });
 });
+
+test('returns the number of rows written, so the sync engine can skip a refetch when it is 0', async () => {
+  expect(await store.applyPull('person', [])).toBe(0);
+  expect(await store.applyPull('person', [row(1, 1), row(2, 1), row(3, 1)])).toBe(0);
+  expect(await store.applyPull('person', [row(1, 2), row(2, 1), row(4, 1)])).toBe(2);
+});

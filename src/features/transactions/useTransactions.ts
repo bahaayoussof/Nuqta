@@ -12,7 +12,7 @@ import { syncEngine } from '@/services/sync/syncEngine';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
-import { transactionsKeys, transactionsListQueryOptions } from './queries';
+import { LOCAL_READ, transactionsKeys, transactionsListQueryOptions } from './queries';
 
 export { transactionsKeys, transactionsListQueryOptions };
 
@@ -25,8 +25,7 @@ export const transactionDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: transactionsKeys.detail(id),
     queryFn: () => repository.getTransaction(id),
-    retry: false,
-    networkMode: 'always',
+    ...LOCAL_READ,
   });
 
 export type TransactionsErrorKey =
@@ -47,14 +46,16 @@ export function transactionsErrorKey(error: unknown): TransactionsErrorKey {
 
 /**
  * Saved locally: the engine sends the change (006 lifted the 005 hold); every list, balance and
- * count that can show the change is refreshed, plus the sync status count. Never the whole
- * `['sync']` prefix: it holds the account-store query, whose refetch reloads the store and
- * remounts the tabs (device D1: save landed on Home).
+ * count that can show the change is refreshed, plus the sync status count. Balances and occasion
+ * counts live under `transactions` (see `transactionsKeys`), and no persons or occasions query
+ * reads transactions, so those are not refetched. Never the whole `['sync']` prefix: it holds the
+ * account-store query, whose refetch reloads the store and remounts the tabs (device D1: save
+ * landed on Home).
  */
 export function afterTransactionWrite(queryClient: QueryClient) {
   syncEngine.trigger();
   return Promise.all(
-    [transactionsKeys.all, ['persons'], ['occasions'], ['sync', 'status']].map((queryKey) =>
+    [transactionsKeys.all, ['sync', 'status']].map((queryKey) =>
       queryClient.invalidateQueries({ queryKey }),
     ),
   );

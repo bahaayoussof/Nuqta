@@ -69,6 +69,43 @@ export function formatMonthName(year: number, month: number, language: string): 
   return format.format(Date.UTC(year, month - 1, 1));
 }
 
+/** Intl options of the date picker's month label and weekday names (Latin digits, no TZ shift). */
+const pickerOptions = { numberingSystem: 'latn', timeZone: 'UTC' } as const;
+const monthYearFormats = new Map<string, Intl.DateTimeFormat>();
+const weekdayNameLists = new Map<string, string[]>();
+
+/**
+ * `(2026, 1)` → the date picker's month label, e.g. `January 2026`, in the app language. One
+ * formatter per language: building `Intl.DateTimeFormat` on every render is slow on Hermes.
+ */
+export function formatMonthYear(year: number, month: number, language: string): string {
+  let format = monthYearFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language, {
+      ...pickerOptions,
+      month: 'long',
+      year: 'numeric',
+    });
+    monthYearFormats.set(language, format);
+  }
+  return format.format(Date.UTC(year, month - 1, 1));
+}
+
+/** Short weekday names for one calendar row, starting at `weekStart`; cached per language. */
+export function weekdayNames(language: string, weekStart: WeekStart): readonly string[] {
+  const key = `${language}|${weekStart}`;
+  let names = weekdayNameLists.get(key);
+  if (!names) {
+    const format = new Intl.DateTimeFormat(language, { ...pickerOptions, weekday: 'short' });
+    // 1 January 2023 was a Sunday (weekday 0).
+    names = Array.from({ length: 7 }, (_, i) =>
+      format.format(Date.UTC(2023, 0, 1 + ((weekStart + i) % 7))),
+    );
+    weekdayNameLists.set(key, names);
+  }
+  return names;
+}
+
 /** Today on the device's calendar (local time, the user's "today"), as `YYYY-MM-DD`. */
 export function todayIso(now: Date = new Date()): string {
   return toIsoDate({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });

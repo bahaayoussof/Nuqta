@@ -33,10 +33,17 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
  * Root tabs of the signed-in area (reserved by 001-authentication/plan.md). Pushed screens
  * (Person/Occasion Details, Add/Edit Person/Occasion, Account) live on the parent `(app)` stack,
  * so the bar is hidden on them (DESIGN.md §19).
+ *
+ * `freezeOnBlur`: a tab that is not shown does not re-render. A sync or a save refreshes the
+ * persons, occasions and transactions queries; without it every tab opened before re-rendered its
+ * whole list in the background. A frozen tab catches up with the latest data when shown again.
  */
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+    <Tabs
+      screenOptions={{ headerShown: false, freezeOnBlur: true }}
+      tabBar={(props) => <TabBar {...props} />}
+    >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="persons" />
       <Tabs.Screen name="occasions" />

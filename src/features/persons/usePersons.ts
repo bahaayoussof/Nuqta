@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import {
   balancesQueryOptions,
   invalidateTransactionNames,
+  LOCAL_READ,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
@@ -69,16 +70,14 @@ export const personDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: personsKeys.detail(id),
     queryFn: () => personsRepository.getPerson(id),
-    retry: false,
-    networkMode: 'always',
+    ...LOCAL_READ,
   });
 
 export const personsListQueryOptions = queryOptions({
   queryKey: personsKeys.list,
   queryFn: () => personsRepository.listActivePersons(),
   // Failures surface at once; retrying is the user's explicit action (same as the session check).
-  retry: false,
-  networkMode: 'always',
+  ...LOCAL_READ,
 });
 
 export type PersonsErrorKey =

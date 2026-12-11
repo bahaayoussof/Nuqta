@@ -5,6 +5,7 @@ import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-qu
 
 import { occasionDetailQueryOptions, saveOccasionMutationOptions } from '@/features/occasions/useOccasions';
 import { personDetailQueryOptions, savePersonMutationOptions } from '@/features/persons/usePersons';
+import { syncEngineOptions } from '@/features/sync/useSyncEngine';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
@@ -63,6 +64,9 @@ describe.each([
     const states: unknown[] = [];
     const unsubscribe = screen.subscribe((r) => states.push(r.data?.syncState));
     const shown = async () => (await qc.fetchQuery(detail(rec.id))).syncState;
+    // Local reads stay cached until invalidated: a run that blocked or confirmed an op tells the
+    // screens through the engine's `onChange`, as the app's engine does at the end of that run.
+    const runChangedData = () => syncEngineOptions(qc, local.store).onChange?.();
 
     expect(await shown()).toBe('synced');
 
@@ -77,9 +81,11 @@ describe.each([
     expect(await shown()).toBe('pending');
 
     await local.store.markBlocked(op, 'conflict');
+    runChangedData();
     expect(await shown()).toBe('blocked');
 
     await local.store.confirm(op, serverRow(rec.id, { ...rec, notes: 'local' }) as never);
+    runChangedData();
     expect(await shown()).toBe('synced');
     unsubscribe();
     expect(states).toContain('pending');

@@ -8,6 +8,21 @@ import i18n from '@/i18n';
 
 /** 011 T008 / FR-018: nothing renders until the stored language is applied. */
 
+/**
+ * TanStack Query hands a finished query to its subscribers on a `setTimeout(0)`, while an awaited
+ * `act` only waits one `setImmediate` before it returns. Which of the two runs first depends on the
+ * event loop's phase, so a single `act` sometimes returned before the gate re-rendered. This lets
+ * timers run inside `act` until the condition holds.
+ */
+async function waitUntil(done: () => boolean, timeoutMs = 2_000) {
+  const start = Date.now();
+  while (!done() && Date.now() - start < timeoutMs) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
 describe('PreferencesGate (011)', () => {
   afterEach(async () => {
     await act(async () => {
@@ -45,6 +60,7 @@ describe('PreferencesGate (011)', () => {
     await act(async () => {
       release();
     });
+    await waitUntil(() => seen.length > 0);
     expect(seen.length).toBeGreaterThan(0);
     expect(seen[0]).toBe('en');
     act(() => root.unmount());

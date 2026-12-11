@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useReducer, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
@@ -35,8 +35,40 @@ import {
   selectorLabel,
 } from '@/features/transactions/TransactionForm';
 import { transactionsMutationKeys, useTransactions } from '@/features/transactions/useTransactions';
+import type { TransactionListItem } from '@/services/transactions/transactionsRepository';
 
 const DIRECTIONS: DirectionFilter[] = ['all', 'RECEIVED', 'PAID'];
+
+/**
+ * One list row. Memoized with a stable `onOpen`, so a keystroke, chip tap, sheet or toast in the
+ * screen no longer re-renders (and re-formats the amount and date of) every mounted row; a row
+ * still updates on its own when the language or color scheme changes (its hooks subscribe).
+ */
+const TransactionListRow = memo(function TransactionListRow({
+  tx,
+  first,
+  last,
+  onOpen,
+}: {
+  tx: TransactionListItem;
+  first: boolean;
+  last: boolean;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <GroupedRow first={first} last={last}>
+      <TransactionRow
+        personName={tx.personName}
+        amountMinor={tx.amountMinor}
+        direction={tx.direction}
+        occasionTitle={tx.occasionTitle}
+        date={tx.date}
+        syncState={tx.syncState}
+        onPress={() => onOpen(tx.id)}
+      />
+    </GroupedRow>
+  );
+});
 
 /**
  * Transactions List (spec US3, DESIGN.md §29/§30, Stitch `transactions_list_canonical`): title-only
@@ -55,8 +87,13 @@ export default function TransactionsScreen() {
   const [state, dispatch] = useReducer(filterReducer, INITIAL_FILTER_STATE);
   const [picker, setPicker] = useState<'person' | 'occasion' | null>(null);
   const index = useMemo(() => searchIndex(transactions), [transactions]);
-  const visible = filterTransactions(transactions, state.query, state.filters, index);
-  const counts = countByDirection(transactions);
+  // The search field updates at once; the list follows at lower priority, so typing stays smooth.
+  const query = useDeferredValue(state.query);
+  const visible = useMemo(
+    () => filterTransactions(transactions, query, state.filters, index),
+    [transactions, query, state.filters, index],
+  );
+  const counts = useMemo(() => countByDirection(transactions), [transactions]);
   const draft = state.draft ?? state.filters;
 
   const directionLabel = (value: DirectionFilter) =>
@@ -73,11 +110,14 @@ export default function TransactionsScreen() {
     dot: value === 'RECEIVED' ? 'received' : value === 'PAID' ? 'paid' : undefined,
   }));
   // `''` = any (filter value `null`).
-  const personOptions = [
-    { value: '', label: t('filter.anyPerson') },
-    ...personPickerOptions(persons),
-  ];
-  const occasionOptions = occasionPickerOptions(occasions, t('filter.anyOccasion'));
+  const personOptions = useMemo(
+    () => [{ value: '', label: t('filter.anyPerson') }, ...personPickerOptions(persons)],
+    [persons, t],
+  );
+  const occasionOptions = useMemo(
+    () => occasionPickerOptions(occasions, t('filter.anyOccasion')),
+    [occasions, t],
+  );
 
   const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
@@ -127,6 +167,21 @@ export default function TransactionsScreen() {
   // Rows only when the list state is shown; virtualized (2 000 rows mounted at once took seconds, D5).
   const rows = !loading && !error && visible.length > 0 ? visible : [];
   const lastIndex = rows.length - 1;
+  const openTransaction = useCallback(
+    (id: string) => router.push(`/transaction/${id}` as Href),
+    [router],
+  );
+  const renderItem = useCallback(
+    ({ item, index: i }: { item: TransactionListItem; index: number }) => (
+      <TransactionListRow
+        tx={item}
+        first={i === 0}
+        last={i === lastIndex}
+        onOpen={openTransaction}
+      />
+    ),
+    [lastIndex, openTransaction],
+  );
 
   let sheetBody;
   if (picker === 'person') {
@@ -232,19 +287,7 @@ export default function TransactionsScreen() {
             {body}
           </View>
         }
-        renderItem={({ item: tx, index }) => (
-          <GroupedRow first={index === 0} last={index === lastIndex}>
-            <TransactionRow
-              personName={tx.personName}
-              amountMinor={tx.amountMinor}
-              direction={tx.direction}
-              occasionTitle={tx.occasionTitle}
-              date={tx.date}
-              syncState={tx.syncState}
-              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-            />
-          </GroupedRow>
-        )}
+        renderItem={renderItem}
       />
       <Fab icon="billPlus" accessibilityLabel={t('common:add.transaction')} onPress={record} />
 

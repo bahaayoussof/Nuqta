@@ -20,13 +20,51 @@ import { syncEngine } from '@/services/sync/syncEngine';
  * any screen in agreement. `staleTime: Infinity` keeps it to one check per app open (FR-008)
  * unless `refresh()` is called; `retry: false` surfaces a failure immediately instead of
  * holding the loading state through backoff — retrying is the user's explicit action.
+ *
+ * The first check of an app open does not wait for the network when the current local account
+ * can open (FR-004): it answers from the device and settles the online answer in the cache when
+ * it arrives (`settleSessionCheck`). A later `refresh()` is the full check, as before.
  */
 export const authSessionQueryOptions = queryOptions({
   queryKey: ['auth', 'session'] as const,
-  queryFn: () => authRepository.getSession(),
+  queryFn: async ({ client, queryKey }) => {
+    const local =
+      client.getQueryData(queryKey) === undefined ? await authRepository.openLocalFirst() : null;
+    if (!local) return authRepository.getSession();
+    const { opened, checked } = local;
+    void checked.then(async (result) => {
+      if (result === undefined) return;
+      // The check can finish before the cache holds the local answer: let that fetch land first
+      // (never start another one; a removed entry just drops the answer).
+      if (client.getQueryState(queryKey)?.fetchStatus === 'fetching') {
+        await client.ensureQueryData(authSessionQueryOptions).catch(() => undefined);
+      }
+      settleSessionCheck(client, opened, result);
+    });
+    return opened;
+  },
   staleTime: Infinity,
   retry: false,
 });
+
+/**
+ * The online answer to an app open that was answered from the device. It applies only while the
+ * cache still holds that local answer: a sign-in, sign-out or refresh since then wins. The same
+ * account keeps every cached query; another account (the stored session is not the current local
+ * account's) is handled like a sign-in of another account: nothing of the first one stays shown.
+ */
+export function settleSessionCheck(
+  queryClient: QueryClient,
+  opened: AuthSessionQueryState['data'],
+  checked: AuthSessionQueryState['data'],
+) {
+  if (queryClient.getQueryData(authSessionQueryOptions.queryKey) !== opened) return;
+  if (accountOf(checked) !== accountOf(opened)) {
+    syncEngine.stop();
+    forgetSignedInUser(queryClient);
+  }
+  queryClient.setQueryData(authSessionQueryOptions.queryKey, checked);
+}
 
 interface AuthSessionQueryState {
   data: authRepository.SessionResult | authRepository.BlockedSessionResult | null | undefined;
