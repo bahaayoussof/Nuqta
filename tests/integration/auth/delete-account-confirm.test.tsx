@@ -48,7 +48,9 @@ describe('delete-account confirmation (T071)', () => {
 
   it('no re-authentication: deletion takes no credential of any kind', () => {
     expect(deleteAccount.length).toBe(1); // the optional §B5 request id + verifier, not a credential
-    expect(screen).not.toMatch(/password|signInWith/i);
+    // 012: the screen now links to the password route, so the credential check is on the use case.
+    expect(hook).not.toMatch(/password|signInWith/i);
+    expect(screen).not.toMatch(/signInWith/i);
   });
 
   it('the confirmation says the action is permanent, in Arabic and English', () => {

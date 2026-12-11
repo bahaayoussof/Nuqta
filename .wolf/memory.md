@@ -1275,3 +1275,216 @@
 | 18:55 | Edited src/i18n/index.ts | 2→1 lines | ~6 |
 | 18:56 | Edited src/i18n/locales/en/settings.json | inline fix | ~11 |
 | 18:56 | Edited src/i18n/locales/en/settings.json | inline fix | ~9 |
+
+## Session: 2026-12-10 20:28
+
+| Time | Action | File(s) | Outcome | ~Tokens |
+|------|--------|---------|---------|--------|
+| 20:43 | Created specs/012-profile-screen/spec.md | — | ~7354 |
+| 20:43 | Edited specs/012-profile-screen/spec.md | inline fix | ~15 |
+| 20:43 | Edited specs/012-profile-screen/spec.md | inline fix | ~36 |
+| 20:43 | Created .specify/feature.json | — | ~16 |
+| 20:43 | Created specs/012-profile-screen/checklists/requirements.md | — | ~507 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | expanded (+9 lines) | ~158 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | removed 10 lines | ~15 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | expanded (+7 lines) | ~163 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | inline fix | ~35 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | 12→13 lines | ~528 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | 5 → 6 | ~28 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | 6 → 7 | ~16 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | 7 → 8 | ~33 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | inline fix | ~93 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | inline fix | ~99 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | inline fix | ~84 |
+| 20:49 | Edited specs/012-profile-screen/spec.md | inline fix | ~24 |
+| 20:50 | Edited specs/012-profile-screen/spec.md | 1→2 lines | ~65 |
+| 20:50 | Edited specs/012-profile-screen/checklists/requirements.md | inline fix | ~12 |
+| 20:50 | Edited specs/012-profile-screen/checklists/requirements.md | modified 10() | ~59 |
+| 18:30 | 012 profile screen: /speckit-specify run, branch feature/012-profile-screen, spec + checklist, Q1 (email change: both addresses) + Q2 (Google pwd row locked) answered | specs/012-profile-screen/spec.md, checklists/requirements.md, .specify/feature.json | spec ready; PNGs + wordmark SVG missing | ~60k |
+| 21:03 | Created specs/012-profile-screen/spec.md | — | ~6638 |
+| 21:03 | Created specs/012-profile-screen/checklists/requirements.md | — | ~575 |
+| 18:50 | 012 scope change: photo upload removed (US5/FR-022-027/SC-006-008 stubbed), placeholder avatar + FR-003a, actions pinned to bottom (FR-007/SC-002), checklist re-run all pass | specs/012-profile-screen/spec.md, checklists/requirements.md | spec ready except PNGs + SVG + FR-007 confirm | ~25k |
+| 21:05 | Edited specs/012-profile-screen/spec.md | inline fix | ~55 |
+| 21:10 | Edited specs/012-profile-screen/spec.md | inline fix | ~57 |
+| 21:10 | Edited specs/012-profile-screen/spec.md | — | ~0 |
+| 21:10 | Edited specs/012-profile-screen/spec.md | 1→2 lines | ~126 |
+| 21:10 | Edited specs/012-profile-screen/spec.md | 2→4 lines | ~100 |
+| 21:10 | Edited specs/012-profile-screen/spec.md | inline fix | ~35 |
+| 21:10 | Edited specs/012-profile-screen/checklists/requirements.md | modified 10() | ~86 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | inline fix | ~125 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | inline fix | ~37 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | inline fix | ~59 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | "design/profile-dark.png" → "design/profile-dark.jpg" | ~109 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | modified references() | ~177 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | 2→1 lines | ~70 |
+| 21:42 | Edited specs/012-profile-screen/spec.md | modified rulings() | ~99 |
+| 21:42 | Edited specs/012-profile-screen/checklists/requirements.md | repository() → applied() | ~57 |
+| 21:45 | Created specs/012-profile-screen/research.md | — | ~3084 |
+| 21:45 | Created specs/012-profile-screen/data-model.md | — | ~793 |
+| 21:45 | Created specs/012-profile-screen/contracts/auth-repository.md | — | ~662 |
+| 21:46 | Created specs/012-profile-screen/contracts/account-ui.md | — | ~980 |
+| 21:46 | Edited specs/012-profile-screen/contracts/account-ui.md | "password" → "passwordLabel" | ~15 |
+| 21:46 | Edited specs/012-profile-screen/contracts/account-ui.md | 5→8 lines | ~206 |
+| 21:46 | Edited specs/012-profile-screen/data-model.md | 2→2 lines | ~46 |
+| 21:46 | Created specs/012-profile-screen/quickstart.md | — | ~717 |
+| 21:46 | Created specs/012-profile-screen/plan.md | — | ~2098 |
+| 21:50 | 012: design files copied to spec dir, 6 rulings applied, /speckit-plan done (research R1-R13, data-model, 2 contracts, quickstart) | specs/012-profile-screen/* | plan ready, owner DEV settings prereq | ~70k |
+| 21:49 | Edited specs/012-profile-screen/research.md | 3→7 lines | ~163 |
+| 21:49 | Edited specs/012-profile-screen/contracts/auth-repository.md | 1→2 lines | ~51 |
+| 21:49 | Edited specs/012-profile-screen/quickstart.md | 2→3 lines | ~56 |
+| 21:49 | Edited specs/012-profile-screen/plan.md | inline fix | ~54 |
+| 21:49 | Edited specs/012-profile-screen/plan.md | 1→2 lines | ~31 |
+| 21:51 | Created specs/012-profile-screen/tasks.md | — | ~6068 |
+| 22:20 | 012: R6 confirmed-email-only rule + owner-only dashboard settings; /speckit-tasks -> 47 tasks | specs/012-profile-screen/tasks.md, research.md, plan.md, quickstart.md, contracts/auth-repository.md | tasks ready | ~30k |
+| 22:42 | Edited specs/012-profile-screen/spec.md | inline fix | ~127 |
+| 22:42 | Edited specs/012-profile-screen/spec.md | entry() → rewrite() | ~62 |
+| 22:42 | Edited specs/012-profile-screen/spec.md | modified Delivery() | ~135 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | "s actual error codes on D" → "s actual error codes on D" | ~91 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~88 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~63 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~33 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | 2→6 lines | ~290 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~44 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~25 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | 1→2 lines | ~131 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~91 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~56 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~14 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | inline fix | ~50 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | US6() → pass() | ~138 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | 2→2 lines | ~48 |
+| 22:42 | Edited specs/012-profile-screen/tasks.md | 3→4 lines | ~88 |
+| 22:43 | Edited specs/012-profile-screen/tasks.md | inline fix | ~21 |
+| 22:43 | Edited specs/012-profile-screen/tasks.md | inline fix | ~11 |
+| 22:43 | Edited specs/012-profile-screen/tasks.md | inline fix | ~74 |
+| 22:43 | Edited specs/012-profile-screen/plan.md | 2→3 lines | ~54 |
+| 22:43 | Edited specs/012-profile-screen/plan.md | 1→5 lines | ~81 |
+| 22:43 | Edited specs/012-profile-screen/data-model.md | modified 1() | ~71 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | expanded (+10 lines) | ~272 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | modified edit() | ~159 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | inline fix | ~92 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | modified edit() | ~80 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | modified reason() | ~60 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | modified address() | ~49 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | modified link() | ~48 |
+| 22:45 | Edited specs/012-profile-screen/contracts/account-ui.md | inline fix | ~33 |
+| 22:45 | Edited specs/012-profile-screen/contracts/account-ui.md | inline fix | ~31 |
+| 22:45 | Edited specs/012-profile-screen/quickstart.md | inline fix | ~56 |
+| 22:45 | Edited specs/012-profile-screen/quickstart.md | inline fix | ~10 |
+| 22:45 | Edited specs/012-profile-screen/tasks.md | inline fix | ~59 |
+| 22:46 | Edited specs/012-profile-screen/tasks.md | "sync:status.signInRequire" → "account.errors.signInRequ" | ~100 |
+| 22:46 | Edited specs/012-profile-screen/tasks.md | "passwordLabel" → "errors.signInRequired" | ~21 |
+| 22:46 | Edited src/design-system/palette.ts | modified badge() | ~99 |
+| 22:46 | Edited src/design-system/palette.ts | modified hero() | ~66 |
+| 22:46 | Edited src/design-system/tokens.ts | modified avatar() | ~122 |
+| 22:47 | Edited src/design-system/Button.tsx | expanded (+8 lines) | ~99 |
+| 22:47 | Edited src/design-system/Button.tsx | CSS: backgroundColor | ~92 |
+| 22:47 | Created tests/unit/design-system/Button.test.tsx | — | ~563 |
+| 22:47 | Created src/features/account/signInMethods.ts | — | ~808 |
+| 22:47 | Created tests/unit/account/signInMethods.test.ts | — | ~717 |
+| 22:47 | Edited src/services/auth/authRepository.ts | 2→7 lines | ~61 |
+| 22:48 | Edited src/services/auth/authRepository.ts | added optional chaining | ~690 |
+| 22:48 | Edited specs/012-profile-screen/contracts/auth-repository.md | modified getAccountDetails() | ~131 |
+| 22:48 | Edited src/services/auth/authRepository.ts | added 1 condition(s) | ~226 |
+| 22:48 | Created tests/unit/account/getAccountDetails.test.ts | — | ~1588 |
+| 22:48 | Edited tests/unit/account/getAccountDetails.test.ts | modified auth() | ~66 |
+| 22:49 | Edited tests/unit/design-system/Button.test.tsx | 5→5 lines | ~95 |
+| 22:49 | Edited tests/unit/design-system/Button.test.tsx | added optional chaining | ~164 |
+| 22:49 | Edited tests/unit/design-system/Button.test.tsx | inline fix | ~14 |
+| 22:49 | Edited tests/unit/design-system/Button.test.tsx | removed 2 lines | ~6 |
+| 22:49 | Created src/features/account/useAccountDetails.ts | — | ~578 |
+| 22:50 | Edited src/i18n/locales/en/auth.json | expanded (+38 lines) | ~406 |
+| 22:50 | Edited src/i18n/locales/ar/auth.json | expanded (+38 lines) | ~392 |
+| 22:50 | Created src/features/account/ProfileHero.tsx | — | ~1189 |
+| 22:52 | Created src/features/account/ProfileCard.tsx | — | ~1529 |
+| 22:53 | Created src/app/(app)/account/index.tsx | — | ~1158 |
+| 22:54 | Created tests/integration/account/account-screen.test.tsx | — | ~1722 |
+| 22:54 | Created tests/integration/auth/account-profile-view.test.tsx | — | ~537 |
+| 22:54 | Edited tests/integration/auth/delete-account-confirm.test.tsx | CSS: 012 | ~58 |
+| 22:58 | Edited src/features/account/ProfileHero.tsx | inline fix | ~11 |
+| 22:58 | Edited src/app/(app)/account/index.tsx | inline fix | ~26 |
+| 22:59 | Edited src/features/account/ProfileCard.tsx | CSS: textAlign | ~18 |
+| 22:59 | Edited src/features/account/ProfileCard.tsx | CSS: textAlign | ~14 |
+| 22:59 | Edited src/features/account/ProfileCard.tsx | CSS: textAlign | ~14 |
+| 23:02 | Edited specs/012-profile-screen/tasks.md | modified checkpoint() | ~677 |
+| 23:03 | Edited src/features/account/ProfileCard.tsx | language() → word() | ~56 |
+| 23:03 | 012 MVP: ProfileHero/ProfileCard/screen rewrite, tests, phone screenshots ar/en dark/light, Tajawal wrap fix | src/features/account/*, src/app/(app)/account/index.tsx, tests/integration/account/* | jest 1084/59/0, stopped for owner | ~60k |
+| 23:05 | Edited src/app/(app)/(tabs)/settings.tsx | CSS: FR-010 | ~46 |
+| 23:06 | Edited tests/integration/settings/settings-screen.test.tsx | modified T019() | ~250 |
+| 23:06 | Edited tests/integration/settings/settings-screen.test.tsx | added 1 import(s) | ~40 |
+| 23:07 | Edited src/features/auth/schemas.ts | 7→10 lines | ~98 |
+| 23:07 | Edited src/features/auth/schemas.ts | modified edit() | ~374 |
+| 23:07 | Edited src/services/auth/authRepository.ts | added nullish coalescing | ~874 |
+| 23:08 | Created src/features/account/useProfileEdits.ts | — | ~788 |
+| 23:08 | Created src/app/(app)/account/name.tsx | — | ~734 |
+| 23:08 | Created src/app/(app)/account/password.tsx | — | ~907 |
+| 23:08 | Edited src/app/(app)/account/password.tsx | 3→2 lines | ~12 |
+| 23:09 | Created tests/unit/account/changePassword.test.ts | — | ~664 |
+| 23:09 | Created tests/unit/account/updateDisplayName.test.ts | — | ~836 |
+| 23:09 | Created tests/unit/account/schemas.test.ts | — | ~565 |
+| 23:10 | Created tests/integration/account/name-edit.test.tsx | — | ~1852 |
+| 23:15 | Edited tests/integration/account/name-edit.test.tsx | 2→4 lines | ~60 |
+| 23:16 | Created tests/integration/account/password-change.test.tsx | — | ~1729 |
+| 23:16 | Edited src/features/account/useProfileEdits.ts | 1→2 lines | ~36 |
+| 23:16 | Edited tests/integration/account/password-change.test.tsx | 4→1 lines | ~29 |
+| 23:16 | Edited tests/integration/account/account-screen.test.tsx | expanded (+9 lines) | ~130 |
+| 23:16 | Edited tests/integration/account/account-screen.test.tsx | added 1 import(s) | ~43 |
+| 23:18 | Edited tests/integration/settings/settings-screen.test.tsx | inline fix | ~11 |
+| 23:29 | Edited src/features/account/useAccountDetails.ts | added optional chaining | ~62 |
+| 23:31 | Edited src/features/account/useAccountDetails.ts | — | ~0 |
+| 23:33 | Edited src/design-system/Button.tsx | CSS: apply, 012 | ~116 |
+| 23:33 | Edited src/design-system/Button.tsx | 5→7 lines | ~111 |
+| 10:08 | Edited src/app/(app)/account/index.tsx | removed 6 lines | ~5 |
+| 10:08 | Edited src/app/(app)/account/index.tsx | CSS: footer | ~132 |
+| 10:10 | Edited src/app/(app)/account/index.tsx | 21→24 lines | ~306 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~6 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~6 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~6 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~6 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | inline fix | ~5 |
+| 10:20 | Edited specs/012-profile-screen/tasks.md | modified checkpoint() | ~1155 |
+| 10:20 | Edited tests/unit/design-system/Button.test.tsx | CSS: 012 | ~135 |
+| 10:21 | Edited specs/012-profile-screen/tasks.md | inline fix | ~44 |
+| 10:30 | 012 PR1 scope: T019+US2+US3+T044 done, toast/Button fixes, nuqta-012 deleted, phone back on 005 | account/*, useProfileEdits, schemas, authRepository, tasks.md | 1131/59/0, FR-019 blocked on DEV setting | ~250k |
+| 10:26 | Edited src/features/auth/schemas.ts | modified change() | ~252 |
+| 10:26 | Edited src/services/auth/authRepository.ts | added optional chaining | ~450 |
+| 10:27 | Edited src/features/account/useProfileEdits.ts | modified emailChangeErrorKey() | ~111 |
+| 10:27 | Edited src/features/account/useProfileEdits.ts | modified useEmailChange() | ~331 |
+| 10:27 | Edited src/features/account/useProfileEdits.ts | added 1 import(s) | ~34 |
+| 10:27 | Edited src/features/account/signInMethods.ts | modified editCapabilities() | ~174 |
+| 10:27 | Edited src/features/account/ProfileCard.tsx | CSS: pendingEmail, onEditEmail | ~215 |
+| 10:27 | Edited src/features/account/ProfileCard.tsx | expanded (+11 lines) | ~100 |
+| 10:27 | Edited src/features/account/ProfileCard.tsx | 2→7 lines | ~91 |
+| 10:27 | Edited src/app/(app)/account/index.tsx | inline fix | ~20 |
+| 10:27 | Edited src/app/(app)/account/index.tsx | CSS: FR-016 | ~142 |
+| 10:27 | Edited src/app/(app)/account/index.tsx | inline fix | ~28 |
+| 10:27 | Edited src/app/(app)/account/index.tsx | 3→5 lines | ~76 |
+| 10:27 | Edited src/app/(app)/account/index.tsx | 1→2 lines | ~48 |
+| 10:27 | Created src/app/(app)/account/email.tsx | — | ~928 |
+| 10:28 | Edited src/i18n/locales/ar/auth.json | 3→4 lines | ~30 |
+| 10:28 | Edited src/i18n/locales/ar/auth.json | expanded (+13 lines) | ~190 |
+| 10:28 | Edited src/i18n/locales/en/auth.json | 3→4 lines | ~28 |
+| 10:28 | Edited src/i18n/locales/en/auth.json | expanded (+13 lines) | ~216 |
+| 10:28 | Created tests/unit/account/requestEmailChange.test.ts | — | ~665 |
+| 10:28 | Edited tests/unit/account/signInMethods.test.ts | 5→5 lines | ~62 |
+| 10:28 | Edited tests/unit/account/schemas.test.ts | 3→8 lines | ~64 |
+| 10:28 | Edited tests/unit/account/schemas.test.ts | expanded (+17 lines) | ~210 |
+| 10:29 | Edited tests/integration/account/account-screen.test.tsx | CSS: mockPending | ~197 |
+| 10:29 | Edited tests/integration/account/account-screen.test.tsx | 2→2 lines | ~18 |
+| 10:29 | Edited tests/integration/account/account-screen.test.tsx | added 1 condition(s) | ~196 |
+| 10:29 | Edited tests/integration/account/account-screen.test.tsx | CSS: change | ~297 |
+| 10:29 | Created tests/integration/account/email-change.test.tsx | — | ~2499 |
+| 10:38 | Edited src/app/(app)/account/email.tsx | inline fix | ~14 |
+| 10:38 | Edited src/app/(app)/account/email.tsx | expanded (+6 lines) | ~72 |
+| 10:38 | Edited src/app/(app)/account/password.tsx | inline fix | ~14 |
+| 10:38 | Edited src/app/(app)/account/password.tsx | expanded (+9 lines) | ~92 |

@@ -16,6 +16,7 @@ import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
 import { useSetLanguage } from '@/features/settings/useLanguage';
+import { OtherAccountData } from '@/features/sync/OtherAccountData';
 import { SyncStatusIndicator } from '@/features/sync/SyncStatusIndicator';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
@@ -60,6 +61,8 @@ export default function SettingsScreen() {
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <ScrollView contentContainerStyle={styles.content}>
         <SyncStatusIndicator />
+        {/* 012 FR-010: saved data from another account, moved here from the Account screen. */}
+        <OtherAccountData />
         {/* One row: no section label (a label groups two or more rows). */}
         <FormGroup>
           <SettingsRow icon="account" label={t('settings:rows.account')} onPress={openAccount} />

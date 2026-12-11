@@ -42,7 +42,12 @@ export type AuthErrorCategory =
   | 'provider_error'
   | 'weak_password'
   | 'link_expired_or_used'
-  | 'rate_limited';
+  | 'rate_limited'
+  // 012 profile edits (contracts/auth-repository.md §New error categories).
+  | 'email_in_use'
+  | 'email_invalid'
+  | 'wrong_current_password'
+  | 'same_password';
 
 /** Typed failure surfaced to feature hooks instead of a raw provider exception. */
 export class AuthRepositoryError extends Error {
@@ -634,4 +639,159 @@ export async function deletionStatus(
   } catch {
     return null;
   }
+}
+
+const PROFILE_COLUMNS = 'id, email, display_name, locale, theme, currency, created_at, updated_at';
+
+/**
+ * The signed-in user's id for an online-only edit. `getSession()` refreshes an expired access token
+ * first, so a rejection after this point is the provider refusing the session itself.
+ */
+async function sessionUserId(): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new AuthRepositoryError(classifyAuthError(error), error);
+  if (!data.session) throw new AuthRepositoryError('invalid_session');
+  return data.session.user.id;
+}
+
+/**
+ * 012 name change (contracts/auth-repository.md `updateDisplayName`, research R9). Errors:
+ * `network` (no answer), `invalid_session` (401: the JWT is rejected after supabase-js already tried
+ * its refresh), `server_error` (anything else).
+ */
+export async function updateDisplayName(name: string): Promise<Profile> {
+  const userId = await sessionUserId();
+  const { data, error, status } = await supabase
+    .from('profiles')
+    .update({ display_name: name.trim(), updated_at: new Date().toISOString() })
+    .eq('id', userId)
+    .select(PROFILE_COLUMNS)
+    .single();
+  if (error || !data) {
+    const category = status === 401 ? 'invalid_session' : status === 0 ? 'network' : 'server_error';
+    throw new AuthRepositoryError(category, error);
+  }
+  return mapProfileRow(data as ProfileRow);
+}
+
+/** Provider codes for a wrong or missing current password ("Require current password" ON, R8). */
+const WRONG_CURRENT_PASSWORD_CODES = new Set([
+  'current_password_mismatch',
+  'current_password_required',
+  'invalid_credentials',
+]);
+/** Provider codes that reject the session itself. */
+const SESSION_REJECTED_CODES = new Set(['session_not_found', 'session_expired', 'bad_jwt']);
+
+/**
+ * 012 password change (contracts/auth-repository.md `changePassword`, research R8). The server
+ * checks `current_password`; the session stays (no sign-out, unlike the reset flow). An unknown
+ * 4xx is `server_error` ("not saved"), never `invalid_session`, so it cannot pause sync by mistake.
+ */
+export async function changePassword({
+  currentPassword,
+  newPassword,
+}: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+    current_password: currentPassword,
+  });
+  if (!error) return;
+
+  const code = error.code ?? '';
+  let category: AuthErrorCategory;
+  if (WRONG_CURRENT_PASSWORD_CODES.has(code)) category = 'wrong_current_password';
+  else if (code === 'same_password') category = 'same_password';
+  else if (code === 'weak_password') category = 'weak_password';
+  else if (isRequestFailure(error)) category = requestFailureCategory(error);
+  else if (SESSION_REJECTED_CODES.has(code) || error.status === 401 || error.status === 403) {
+    category = 'invalid_session';
+  } else category = 'server_error';
+  throw new AuthRepositoryError(category, error);
+}
+
+const EMAIL_INVALID_CODES = new Set(['email_address_invalid', 'validation_failed']);
+
+/**
+ * 012 email change (contracts/auth-repository.md `requestEmailChange`, research R7). With "Secure
+ * email change" on, the provider mails a link to the current AND the new address and changes
+ * `user.email` only once both are opened; until then the address is `user.new_email`. A new request
+ * replaces the pending address. Writes nothing to `profiles` (R6): `getAccountDetails` syncs the
+ * confirmed address later. Google accounts never get here (the hook's caller checks FR-014).
+ */
+export async function requestEmailChange(newEmail: string): Promise<{ pendingEmail: string }> {
+  const { data, error } = await supabase.auth.updateUser(
+    { email: newEmail },
+    { emailRedirectTo: OAUTH_REDIRECT_URL },
+  );
+  if (!error) return { pendingEmail: data.user?.new_email ?? newEmail };
+
+  const code = error.code ?? '';
+  let category: AuthErrorCategory;
+  if (code === 'email_exists') category = 'email_in_use';
+  else if (EMAIL_INVALID_CODES.has(code)) category = 'email_invalid';
+  else if (code === 'over_email_send_rate_limit' || error.status === 429) category = 'rate_limited';
+  else if (isRequestFailure(error)) category = requestFailureCategory(error);
+  else if (SESSION_REJECTED_CODES.has(code) || error.status === 401 || error.status === 403) {
+    category = 'invalid_session';
+  } else category = 'server_error';
+  throw new AuthRepositoryError(category, error);
+}
+
+/** 012 (data-model.md §AccountDetails): what the Account screen needs from the provider's user. */
+export interface AccountDetails {
+  /** The confirmed sign-in address. */
+  email: string;
+  /** The address of an email change waiting for confirmation; display only, never stored. */
+  pendingEmail: string | null;
+  /** The provider's user (identities, app_metadata) for the sign-in methods; `null` when unknown. */
+  user: Pick<User, 'identities' | 'app_metadata'> | null;
+  /** Set when `profiles.email` was just synced to the confirmed address. */
+  profile?: Profile;
+}
+
+/**
+ * 012 research R6, contracts/auth-repository.md `getAccountDetails`. Online: `auth.getUser()` (fresh,
+ * includes `new_email`); offline: the stored session's user; neither: the profile's email.
+ *
+ * Side effect: when the confirmed `user.email` differs from `profiles.email`, the row is updated to
+ * `user.email` — ONLY the confirmed address, never `user.new_email` (owner 2026-12-10). A failed
+ * sync is logged and ignored (the next load retries). Never throws for offline; `invalid_session`
+ * only when the provider rejects the session.
+ */
+export async function getAccountDetails(profile: Profile): Promise<AccountDetails> {
+  // Session-less local mode (offline open, or sync paused) has no user to ask about: asking would
+  // read as a rejected session and pause sync for nothing.
+  const stored = (await supabase.auth.getSession()).data.session;
+  if (!stored) return { email: profile.email, pendingEmail: null, user: null };
+
+  let user: User = stored.user;
+  const fresh = await supabase.auth.getUser();
+  if (fresh.error) {
+    if (classifyAuthError(fresh.error) === 'invalid_session') {
+      throw new AuthRepositoryError('invalid_session', fresh.error);
+    }
+    // Offline or backend failing: the stored session's user (may lack a just-confirmed change).
+  } else if (fresh.data.user) {
+    user = fresh.data.user;
+  }
+
+  const confirmed = user.email ?? profile.email;
+  const details: AccountDetails = { email: confirmed, pendingEmail: user.new_email ?? null, user };
+  if (confirmed === profile.email) return details;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ email: confirmed, updated_at: new Date().toISOString() })
+    .eq('id', profile.id)
+    .select('id, email, display_name, locale, theme, currency, created_at, updated_at')
+    .single();
+  if (error || !data) {
+    console.warn('profile email sync failed', error?.code);
+    return details;
+  }
+  return { ...details, profile: mapProfileRow(data as ProfileRow) };
 }
