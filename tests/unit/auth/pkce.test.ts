@@ -24,10 +24,17 @@ function nativeCrypto() {
   };
 }
 
-/** Loads the real client module in a fresh registry, with `expo-crypto` replaced. */
+/**
+ * Loads the real client module in a fresh registry, with `expo-crypto` replaced. Session storage
+ * is the plain in-memory AsyncStorage here so the verifier can be read back; its encryption is
+ * covered by secureSessionStorage.test.ts.
+ */
 function loadClient(expoCrypto: object) {
   jest.resetModules();
   jest.doMock('expo-crypto', () => expoCrypto);
+  jest.doMock('@/services/auth/secureSessionStorage', () => ({
+    secureSessionStorage: jest.requireMock('@react-native-async-storage/async-storage'),
+  }));
   const { supabase } = jest.requireActual<typeof import('@/services/auth/supabaseClient')>(
     '@/services/auth/supabaseClient',
   );
@@ -81,6 +88,7 @@ afterEach(() => {
   }
   globalThis.fetch = originalFetch;
   jest.dontMock('expo-crypto');
+  jest.dontMock('@/services/auth/secureSessionStorage');
   jest.dontMock('@/services/auth/supabaseClient');
   jest.dontMock('expo-web-browser');
 });
