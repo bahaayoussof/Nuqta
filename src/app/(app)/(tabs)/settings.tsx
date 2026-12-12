@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -17,14 +17,11 @@ import { useSetLanguage } from '@/features/settings/useLanguage';
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
 const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
-/** The privacy policy page (Arabic and English), on the developer's own domain. */
-const PRIVACY_POLICY_URL = 'https://bahaa.qzz.io/nuqta/privacy/';
-
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
  * then preferences, data, privacy and about. Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
- * opens its web page in the browser; support opens the support form.
+ * opens the in-app policy (with a link to its web page); support opens the support form.
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -104,7 +101,7 @@ export default function SettingsScreen() {
             key="privacy"
             icon="shield"
             label={t('settings:rows.privacy')}
-            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+            onPress={() => router.push('/(app)/privacy' as Href)}
           />,
         ])}
         {section(t('settings:sections.about'), [

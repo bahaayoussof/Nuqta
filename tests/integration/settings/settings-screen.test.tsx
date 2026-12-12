@@ -115,13 +115,12 @@ describe('Settings screen', () => {
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
-  test('(b) the privacy policy opens its web page in the browser', async () => {
+  test('(b) the privacy policy opens the in-app policy screen, not the browser', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const tree = await render(<SettingsScreen />);
     await act(async () => pressableWith(tree, 'سياسة الخصوصية').props.onPress());
-    expect(open).toHaveBeenCalledWith('https://bahaa.qzz.io/nuqta/privacy/');
-    expect(texts(tree)).not.toContain('لسه هيتعمل');
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush.mock.calls).toEqual([['/(app)/privacy']]);
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   });
 

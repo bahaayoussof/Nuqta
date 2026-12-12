@@ -32,6 +32,11 @@
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
     "version": "الإصدار {{version}}"
   },
+  "privacy": {
+    "title": "سياسة الخصوصية",
+    "back": "رجوع",
+    "web": "افتح السياسة على الموقع"
+  },
   "support": {
     "title": "الدعم والمساعدة",
     "close": "إغلاق",
