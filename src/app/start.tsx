@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
@@ -13,8 +13,10 @@ import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
 import { formatDateTime } from '@/lib/dates';
 
 /**
- * First run: start with an empty notebook, or link Google and restore the newest Drive backup
- * (shown with its date and counts before anything is replaced). No account is needed to start.
+ * First run: one "Continue with Google". After Google's screens it looks for a Drive backup:
+ * found → its date and counts, restore or start empty (a later backup then asks how to settle the
+ * two copies); none → straight in, with backup linked. "Use without an account" keeps the app
+ * offline-first: Drive can be linked later from Settings.
  */
 export default function StartScreen() {
   const styles = useStyles();
@@ -75,26 +77,37 @@ export default function StartScreen() {
               onPress={() => restore.mutate(undefined, { onSuccess: () => void enter() })}
             />
             <Button
-              label={t('backup:start.cancel')}
+              label={t('backup:start.startEmpty')}
               variant="neutral"
               disabled={busy}
-              onPress={() => linkForRestore.reset()}
+              onPress={() => void enter()}
             />
           </>
         ) : (
           <>
-            {linkForRestore.isSuccess ? (
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                {t('backup:start.none')}
-              </Text>
-            ) : null}
-            <Button label={t('backup:start.start')} disabled={busy} onPress={() => void enter()} />
             <GoogleButton
-              label={t('backup:start.restore')}
+              label={t('backup:start.continueWithGoogle')}
               busy={linkForRestore.isPending}
               disabled={busy}
-              onPress={() => linkForRestore.mutate()}
+              onPress={() =>
+                linkForRestore.mutate(undefined, {
+                  onSuccess: (latest) => {
+                    if (!latest) void enter();
+                  },
+                })
+              }
             />
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              hitSlop={spacing.space3}
+              onPress={() => void enter()}
+              style={styles.skip}
+            >
+              <Text style={[styles.body, { color: colors.textSecondary }]}>
+                {t('backup:start.withoutGoogle')}
+              </Text>
+            </Pressable>
           </>
         )}
       </View>
@@ -106,6 +119,7 @@ const useStyles = createStyles((t) => ({
   container: { flex: 1, paddingHorizontal: spacing.space6 },
   identity: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.space4 },
   actions: { gap: spacing.space3 },
+  skip: { alignItems: 'center', paddingVertical: spacing.space2 },
   title: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'center' },
   body: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'center' },
 }));

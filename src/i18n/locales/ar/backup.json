@@ -11,15 +11,14 @@
   },
   "start": {
     "tagline": "سجّل معاملاتك مع أصحابك، واعرف مين عليه ايه.",
-    "start": "ابدأ",
-    "restore": "رجّع نسخة من Google Drive",
     "lookingUp": "بندوّر على آخر نسخة…",
     "foundTitle": "لقينا نسخة",
     "foundBody": "اتعملت {{date}} وفيها {{persons}} شخص و{{occasions}} مناسبة و{{transactions}} معاملة.",
     "confirm": "رجّع النسخة دي",
-    "cancel": "إلغاء",
     "restoring": "بنرجّع بياناتك…",
-    "none": "مفيش نسخ محفوظة على Google Drive للحساب ده. تقدر تبدأ من جديد."
+    "continueWithGoogle": "المتابعة بحساب Google",
+    "withoutGoogle": "استخدم بدون حساب",
+    "startEmpty": "ابدأ من غير النسخة دي"
   },
   "screen": {
     "title": "النسخ الاحتياطي",
