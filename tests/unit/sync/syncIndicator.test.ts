@@ -673,6 +673,14 @@ describe('010 sync row: rendered states and taps', () => {
     await act(async () => tree.unmount());
   });
 
+  test('offline_pending: says the edits are saved on this device, with no count', async () => {
+    const tree = await renderWith({ state: 'offline_pending', n: 3 });
+    const saved = jest.requireActual('@/i18n/locales/ar/sync.json').status.offlinePending;
+    expect(saved).not.toMatch(/\d|{{/);
+    expect(tree.root.findAllByType(Text).some((n) => n.props.children === saved)).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
   test('(f) sign_in_required → sign-in help dialog', async () => {
     const tree = await renderWith({ state: 'sign_in_required', n: 2 });
     const help = jest.requireActual('@/i18n/locales/ar/sync.json').status.signInRequiredHelp;

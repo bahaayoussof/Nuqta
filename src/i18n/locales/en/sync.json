@@ -2,8 +2,7 @@
   "status": {
     "pending": "{{n}} changes still to sync",
     "pendingOne": "{{n}} change still to sync",
-    "offlinePending": "{{n}} changes saved on this device. They'll upload when you're online with the app open.",
-    "offlinePendingOne": "{{n}} change saved on this device. It'll upload when you're online with the app open.",
+    "offlinePending": "Your changes are saved on this device. They'll upload to your account once you're online with the app open.",
     "waiting": "{{n}} changes waiting to upload. We'll try again soon.",
     "waitingOne": "{{n}} change waiting to upload. We'll try again soon.",
     "syncing": "Syncing {{percent}}%",
