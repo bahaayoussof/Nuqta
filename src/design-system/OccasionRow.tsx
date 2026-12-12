@@ -107,5 +107,3 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
   },
 }));
-
-export default OccasionRow;

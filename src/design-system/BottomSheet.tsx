@@ -194,5 +194,3 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
   },
 }));
-
-export default BottomSheet;

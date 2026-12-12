@@ -50,5 +50,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.body.lineHeight,
   },
 }));
-
-export default CardSheet;

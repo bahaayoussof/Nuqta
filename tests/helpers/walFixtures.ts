@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SUFFIXES = ['', '-wal', '-journal', '-shm'] as const;
+const SUFFIXES = ['', '-wal', '-journal', '-shm'] as const;
 export type StoreFiles = {
   main?: Uint8Array | null;
   wal?: Uint8Array | null;
@@ -95,7 +95,7 @@ export function buildRollbackJournal(workDir: string) {
 }
 
 /** Frames of a WAL: offset, page number, commit flag (database size after commit ≠ 0). */
-export function walFrames(wal: Uint8Array, pageSize: number) {
+function walFrames(wal: Uint8Array, pageSize: number) {
   const size = FRAME_HEADER + pageSize;
   const frames: { offset: number; pgno: number; commit: boolean }[] = [];
   for (let off = WAL_HEADER; off + size <= wal.length; off += size) {

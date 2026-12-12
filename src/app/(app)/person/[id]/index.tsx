@@ -15,13 +15,7 @@ import { NotesCard } from '@/design-system/NotesCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import {
-  createStyles,
-  icon,
-  spacing,
-  useColors,
-  useElevationScheme,
-} from '@/design-system/tokens';
+import { createStyles, icon, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -86,8 +80,7 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { person, balance, balanceError, retryBalance, transactions, loading, error, retry } =
-    usePerson(id);
+  const { person, balance, retryBalance, transactions, loading, error, retry } = usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -132,7 +125,7 @@ export default function PersonDetailsScreen() {
     body = (
       <View style={[styles.state, styles.error, styles.padded]}>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
+          {t(notFound ? 'errors.notFound' : 'loadFailed')}
         </Text>
         <Button
           label={t(notFound ? 'details.backToList' : 'retry')}
@@ -159,7 +152,7 @@ export default function PersonDetailsScreen() {
           // Balance query failed: say so, never show a zero (PR #2 review).
           <View style={[styles.error, styles.balanceError]}>
             <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-              {t(balanceError === 'errors.network' ? balanceError : 'details.balanceFailed')}
+              {t('details.balanceFailed')}
             </Text>
             <Button
               label={t('retry')}

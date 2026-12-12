@@ -11,11 +11,9 @@
   },
   "start": {
     "tagline": "Record what you give and get with friends, and know who owes what.",
-    "lookingUp": "Looking for your latest backup…",
     "foundTitle": "Backup found",
     "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
     "confirm": "Restore this backup",
-    "restoring": "Restoring your data…",
     "continueWithGoogle": "Continue with Google",
     "withoutGoogle": "Use without an account",
     "startEmpty": "Start without this backup",
@@ -32,14 +30,11 @@
     "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
     "link": "Link Google Account",
     "linkCaption": "Backs up to your Google",
-    "linking": "Linking…",
     "lastBackup": "Last backup: {{when}}",
     "noBackupYet": "No backup yet",
     "backupNow": "Back up your data",
-    "backingUp": "Backing up…",
     "backedUp": "Backup saved",
     "restore": "Restore from Google Drive",
-    "restoring": "Restoring your data…",
     "restored": "Your data is back",
     "unlink": "Sign out",
     "auto": "We back up on our own when you leave the app, if anything changed."
@@ -68,8 +63,7 @@
     "restoreHint": "The data on this device is replaced by the Drive backup.",
     "keepMine": "Keep this device's copy",
     "keepMineHint": "This device's copy becomes the latest on Drive. Things only in the Drive backup won't show here.",
-    "later": "Later",
-    "done": "All done"
+    "later": "Later"
   },
   "errors": {
     "cancelled": "You cancelled linking. You can try again.",

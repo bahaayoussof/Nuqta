@@ -90,9 +90,7 @@ export default function OccasionsScreen() {
   } else if (error) {
     body = (
       <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(error === 'errors.network' ? error : 'loadFailed')}
-        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
         <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
       </View>
     );

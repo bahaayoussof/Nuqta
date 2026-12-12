@@ -15,13 +15,7 @@ import { NotesCard } from '@/design-system/NotesCard';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import {
-  createStyles,
-  icon,
-  spacing,
-  useColors,
-  useElevationScheme,
-} from '@/design-system/tokens';
+import { createStyles, icon, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import {
   occasionsMutationKeys,
@@ -142,7 +136,7 @@ export default function OccasionDetailsScreen() {
     body = (
       <View style={[styles.state, styles.error, styles.padded]}>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
+          {t(notFound ? 'errors.notFound' : 'loadFailed')}
         </Text>
         <Button
           label={t(notFound ? 'details.backToList' : 'retry')}

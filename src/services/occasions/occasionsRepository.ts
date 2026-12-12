@@ -10,7 +10,7 @@ import type { Occasion, OccasionInput, OccasionType } from '@/types/occasions';
  */
 
 /** The closed error-category set of contracts/occasions-service.md §Errors (+ 004 `storage_full`). */
-export type OccasionsErrorCategory = 'network' | 'not_found' | 'server_error' | 'storage_full';
+export type OccasionsErrorCategory = 'not_found' | 'server_error' | 'storage_full';
 
 export class OccasionsRepositoryError extends Error {
   readonly category: OccasionsErrorCategory;
@@ -22,7 +22,7 @@ export class OccasionsRepositoryError extends Error {
   }
 }
 
-export interface OccasionRow {
+interface OccasionRow {
   id: string;
   title: string;
   type: OccasionType;
@@ -33,7 +33,7 @@ export interface OccasionRow {
   updated_at: string;
 }
 
-export function mapOccasionRow(row: OccasionRow): Occasion {
+function mapOccasionRow(row: OccasionRow): Occasion {
   return {
     id: row.id,
     title: row.title,

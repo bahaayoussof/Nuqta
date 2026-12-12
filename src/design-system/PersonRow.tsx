@@ -97,7 +97,9 @@ export function PersonRow({
         <View style={styles.amountLine}>
           <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
           {status !== 'settled' ? (
-            <Text style={[styles.currency, { color: colors[amountRole[status]] }]}>{currencyLabel}</Text>
+            <Text style={[styles.currency, { color: colors[amountRole[status]] }]}>
+              {currencyLabel}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -158,5 +160,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
   },
 }));
-
-export default PersonRow;

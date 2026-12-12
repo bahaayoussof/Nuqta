@@ -170,5 +170,3 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
     </FormScreen>
   );
 }
-
-export default OccasionForm;

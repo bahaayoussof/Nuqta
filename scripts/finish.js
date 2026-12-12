@@ -7,14 +7,18 @@ const out = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
 
 const branch = out('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
 if (branch === 'master' || branch === 'HEAD') {
-  console.error(`finish: refusing to run on ${branch === 'HEAD' ? 'a detached HEAD' : 'master'}; a PR needs a branch.`);
+  console.error(
+    `finish: refusing to run on ${branch === 'HEAD' ? 'a detached HEAD' : 'master'}; a PR needs a branch.`,
+  );
   process.exit(1);
 }
 
 const message = process.argv.slice(2).join(' ').trim();
 if (out('git', ['status', '--porcelain'])) {
   if (!message) {
-    console.error('finish: uncommitted changes; pass a commit message: npm run finish -- "message"');
+    console.error(
+      'finish: uncommitted changes; pass a commit message: npm run finish -- "message"',
+    );
     process.exit(1);
   }
   run('git', ['add', '-A']);

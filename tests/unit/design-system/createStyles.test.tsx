@@ -60,14 +60,18 @@ describe('createStyles (011)', () => {
     });
     act(() => root.update(<Probe />));
     expect(seen[1]).toBe(seen[0]);
-    expect(seen[0]).toEqual({ title: { fontFamily: 'Tajawal', fontSize: 17, fontWeight: '500', lineHeight: 24 } });
+    expect(seen[0]).toEqual({
+      title: { fontFamily: 'Tajawal', fontSize: 17, fontWeight: '500', lineHeight: 24 },
+    });
 
     await act(async () => {
       await i18n.changeLanguage('en');
     });
     const en = seen[seen.length - 1];
     expect(en).not.toBe(seen[0]);
-    expect(en).toEqual({ title: { fontFamily: undefined, fontSize: 17, fontWeight: '600', lineHeight: 24 } });
+    expect(en).toEqual({
+      title: { fontFamily: undefined, fontSize: 17, fontWeight: '600', lineHeight: 24 },
+    });
     act(() => root.unmount());
   });
 });

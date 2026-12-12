@@ -33,17 +33,13 @@ import { Icon, type IconName } from './Icon';
  * and touch target — the Account screen's «حذف الحساب نهائياً».
  */
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'neutral'
-  | 'destructive-outline'
-  | 'destructive-text';
+  'primary' | 'secondary' | 'neutral' | 'destructive-outline' | 'destructive-text';
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
  * via `hitSlop`. `default` is every existing button, unchanged.
  */
-export type ButtonSize = 'default' | 'compact';
+type ButtonSize = 'default' | 'compact';
 
 export interface ButtonProps {
   label: string;
@@ -66,11 +62,7 @@ export interface ButtonProps {
   textColor?: string;
 }
 
-function variantStyle(
-  variant: ButtonVariant,
-  colors: Record<ColorRole, string>,
-  isLight: boolean,
-) {
+function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>, isLight: boolean) {
   switch (variant) {
     case 'primary':
       return {
@@ -249,5 +241,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
   },
 }));
-
-export default Button;

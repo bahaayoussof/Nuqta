@@ -220,11 +220,6 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.typography.headline.fontWeight,
     lineHeight: t.typography.headline.lineHeight,
   },
-  tagline: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    lineHeight: t.typography.secondary.lineHeight,
-  },
   loading: {
     paddingVertical: spacing.space8,
   },

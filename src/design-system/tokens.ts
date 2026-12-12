@@ -35,7 +35,7 @@ import '@/i18n';
 
 import { colorsDark, colorsLight, type ColorRole } from './palette';
 
-export { colorsDark, colorsLight, type ColorRole };
+export { colorsLight, type ColorRole };
 
 // ---------------------------------------------------------------------------
 // Spacing (Component Showcase designMd §spacing — exact values, base-4 rhythm per DESIGN.md §6)
@@ -75,7 +75,7 @@ function makeTypography(weight600: '500' | '600') {
   } as const;
 }
 
-export type Typography = ReturnType<typeof makeTypography>;
+type Typography = ReturnType<typeof makeTypography>;
 
 // ---------------------------------------------------------------------------
 // Per-language styles (011 research R5)
@@ -301,16 +301,3 @@ export function useElevationScheme(): 'light' | 'dark' {
   const scheme = useColorScheme();
   return scheme === 'dark' ? 'dark' : 'light';
 }
-
-export const tokens = {
-  colorsLight,
-  colorsDark,
-  spacing,
-  radius,
-  elevation,
-  icon,
-  componentSize,
-  hairlineWidth,
-} as const;
-
-export default tokens;

@@ -1,13 +1,11 @@
 {
   "header": {
-    "title": "Nuqta",
-    "account": "Account"
+    "title": "Nuqta"
   },
   "greeting": {
     "named": "Welcome, {{name}}",
     "plain": "Welcome"
   },
-  "tagline": "A live ledger for your occasion gifts",
   "card": {
     "title": "Net in occasions",
     "owedToUser": "You're owed in occasions",

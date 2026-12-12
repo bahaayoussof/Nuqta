@@ -16,7 +16,7 @@ import { createStyles, elevation, radius, spacing, useElevationScheme } from './
  * timing (e.g. `useMutationToast` / `useTimedFlag`). Screens render toasts inside `ToastOverlay`,
  * beside their scroll container and never in it, and pass `hideToasts` to its `onScrollBeginDrag`.
  */
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
+type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastProps {
   visible: boolean;
@@ -270,5 +270,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
   },
 }));
-
-export default Toast;

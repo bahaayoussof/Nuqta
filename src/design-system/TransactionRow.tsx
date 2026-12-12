@@ -180,5 +180,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
   },
 }));
-
-export default TransactionRow;

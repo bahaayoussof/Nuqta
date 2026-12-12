@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { loadAppearance, saveAppearance, type AppearanceChoice } from './appearance';
 
-export const appearanceKey = ['appearance'] as const;
+const appearanceKey = ['appearance'] as const;
 
 export function useAppearance() {
   return useQuery({

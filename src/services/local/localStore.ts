@@ -271,17 +271,8 @@ export async function createLocalStore(db: Db) {
 
 // --- The device's store -------------------------------------------------------------------------
 
-/** Guard state of a store that must stay unopened (007 research R11). */
-export type BlockedStoreState = 'update_required' | 'unreadable';
-
-export function blockedStoreState(e: unknown): BlockedStoreState | null {
-  if (!(e instanceof LocalStoreError)) return null;
-  if (e.category === 'newer_schema') return 'update_required';
-  return e.category === 'unreadable' ? 'unreadable' : null;
-}
-
 /** Throws `newer_schema` / `unreadable` unless the files are absent or a supported version. */
-export async function assertSupportedFiles(file: string): Promise<void> {
+async function assertSupportedFiles(file: string): Promise<void> {
   const v = await readSchemaVersion(file);
   if (v === 'unreadable') throw new LocalStoreError('unreadable');
   if (v !== 'absent' && v.version > SCHEMA_VERSION) throw new LocalStoreError('newer_schema');

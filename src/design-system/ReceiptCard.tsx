@@ -24,21 +24,11 @@ const PERFORATION_CIRCLE = 20;
 const NOTCH_RADIUS = PERFORATION_CIRCLE / 2;
 const SHADOW_PAD = 6;
 
-export function buildTeethPath(width: number): string {
-  const count = Math.max(1, Math.ceil(width / TOOTH_WIDTH));
-  let d = '';
-  for (let i = 0; i < count; i += 1) {
-    const x = i * TOOTH_WIDTH;
-    d += `M${x} 0 L${x + TOOTH_WIDTH / 2} ${TOOTH_HEIGHT} L${x + TOOTH_WIDTH} 0 Z `;
-  }
-  return d.trim();
-}
-
 /**
  * Single closed receipt silhouette: rounded top corners, semicircular side notches centred on
  * `notchY` cut into the left/right edges, and a clean zigzag cut along the bottom edge.
  */
-export function buildReceiptPath(width: number, height: number, notchY: number): string {
+function buildReceiptPath(width: number, height: number, notchY: number): string {
   if (width <= 0 || height <= TOOTH_HEIGHT) return '';
   const r = Math.min(CARD_RADIUS, width / 2, height / 2);
   const bottomY = height - TOOTH_HEIGHT;
@@ -105,7 +95,11 @@ export function TransactionHeader({
       >
         <Icon name={iconName} size={18} color={titleColor} />
       </Pressable>
-      <Text style={[styles.headerTitle, { color: titleColor }]} numberOfLines={1} accessibilityRole="header">
+      <Text
+        style={[styles.headerTitle, { color: titleColor }]}
+        numberOfLines={1}
+        accessibilityRole="header"
+      >
         {title}
       </Text>
     </View>

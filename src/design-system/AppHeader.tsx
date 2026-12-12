@@ -27,7 +27,7 @@ import {
  * trailing icon actions), `form` (close + title, trailing caption, bottom divider). Without
  * `variant` the header renders exactly as before (centered title, plain back/close).
  */
-export type AppHeaderVariant = 'default' | 'root' | 'detail' | 'form';
+type AppHeaderVariant = 'default' | 'root' | 'detail' | 'form';
 
 export interface AppHeaderProps {
   title: string;
@@ -47,7 +47,7 @@ export interface AppHeaderProps {
 }
 
 /** Circular icon action of the detail header (export: back, edit). Visual 36px, hit area ≥ 44px. */
-export function HeaderIconAction({
+function HeaderIconAction({
   icon: iconName,
   onPress,
   accessibilityLabel,
@@ -306,5 +306,3 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
   },
 }));
-
-export default AppHeader;

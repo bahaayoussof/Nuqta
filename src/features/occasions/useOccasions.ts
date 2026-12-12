@@ -46,14 +46,12 @@ export const occasionDetailQueryOptions = (id: string) =>
     ...LOCAL_READ,
   });
 
-export type OccasionsErrorKey =
-  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
+export type OccasionsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed occasions call to its `occasions`-namespace copy (contracts/occasions-service.md). */
 export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
   const category =
     error instanceof occasionsRepository.OccasionsRepositoryError ? error.category : null;
-  if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
   if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';

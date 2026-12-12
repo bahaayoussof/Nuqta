@@ -97,9 +97,7 @@ export default function PersonsScreen() {
   } else if (error) {
     body = (
       <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(error === 'errors.network' ? error : 'loadFailed')}
-        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
         <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
       </View>
     );
@@ -190,10 +188,6 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
-  },
-  footnote: {
-    textAlign: 'center',
-    paddingTop: spacing.space4,
   },
   loading: {
     paddingVertical: spacing.space8,

@@ -2,7 +2,7 @@
 const MINOR_PER_MAJOR = 100n;
 
 /** Largest amount of one transaction, in minor units (10,000,000 EGP — spec FR-002). */
-export const MAX_AMOUNT_MINOR = 1_000_000_000;
+const MAX_AMOUNT_MINOR = 1_000_000_000;
 
 // Built once per language: a new Intl.NumberFormat per row cost seconds for 2 000 rows on Hermes
 // (device D5, same as the SC-002 collator fix).

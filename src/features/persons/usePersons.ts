@@ -79,14 +79,12 @@ export const personsListQueryOptions = queryOptions({
   ...LOCAL_READ,
 });
 
-export type PersonsErrorKey =
-  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
+export type PersonsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed persons call to its `persons`-namespace copy (contracts/persons-service.md). */
 export function personsErrorKey(error: unknown): PersonsErrorKey {
   const category =
     error instanceof personsRepository.PersonsRepositoryError ? error.category : null;
-  if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
   if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';
@@ -182,7 +180,6 @@ export function usePerson(id: string) {
     // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
     // person → a real settled 0 (no transactions).
     balance: balances.data ? (balances.data.get(id) ?? NO_BALANCE) : null,
-    balanceError: balances.isError ? personsErrorKey(balances.error) : null,
     retryBalance,
     transactions,
     loading: (query.isPending || balances.isPending) && !query.isError,

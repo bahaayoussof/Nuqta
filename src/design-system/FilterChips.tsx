@@ -17,7 +17,7 @@ import {
  */
 // ponytail: wraps instead of the export's horizontal scroll — RN's horizontal ScrollView ignores
 // the app-language RTL direction; switch to a ScrollView if a screen ever needs many chips.
-export interface FilterChipOption<T extends string> {
+interface FilterChipOption<T extends string> {
   value: T;
   label: string;
 }
@@ -95,5 +95,3 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
   },
 }));
-
-export default FilterChips;

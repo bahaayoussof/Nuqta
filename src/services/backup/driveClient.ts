@@ -9,7 +9,7 @@ const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
 
-export type BackupCounts = { persons: number; occasions: number; transactions: number };
+type BackupCounts = { persons: number; occasions: number; transactions: number };
 
 /** What each backup carries in its Drive properties (strings on Drive). */
 export type BackupProps = {
@@ -38,7 +38,7 @@ type DriveFile = {
 };
 
 /** Minimal Response surface used here (both expo/fetch's and the test fake's). */
-export type FetchResponse = {
+type FetchResponse = {
   ok: boolean;
   status: number;
   json(): Promise<unknown>;

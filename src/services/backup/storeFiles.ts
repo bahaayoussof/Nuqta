@@ -23,7 +23,7 @@ import { RECORD_TABLES, SCHEMA_VERSION, TABLE_COLUMNS } from '@/services/local/s
 import { BackupError, toBackupError } from './errors';
 
 const SNAPSHOT = 'nuqta.snapshot.db';
-export const INCOMING = 'nuqta.incoming.db';
+const INCOMING = 'nuqta.incoming.db';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
 

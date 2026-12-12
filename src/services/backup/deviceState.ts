@@ -25,7 +25,7 @@ export type BackupState = {
   conflict: DriveConflict | null;
 };
 
-export type DriveConflict = { fileId: string; createdAt: number };
+type DriveConflict = { fileId: string; createdAt: number };
 
 export const EMPTY_BACKUP_STATE: BackupState = {
   linkedEmail: null,

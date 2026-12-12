@@ -394,5 +394,3 @@ const useStyles = createStyles((t) => ({
     textAlign: 'center',
   },
 }));
-
-export default TransactionForm;

@@ -139,7 +139,7 @@ describe('Settings screen', () => {
     // The one control labelled "Account" is the Account row in the list, not a header button.
     const accountButtons = tree.root.findAll(
       (n) =>
-        n.props?.accessibilityLabel === i18n.t('home:header.account') &&
+        n.props?.accessibilityLabel === i18n.t('settings:rows.account') &&
         typeof n.props?.onPress === 'function',
     );
     const handlers = new Set(accountButtons.map((n) => n.props.onPress));

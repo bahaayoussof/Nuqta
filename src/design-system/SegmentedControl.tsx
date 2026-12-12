@@ -15,7 +15,7 @@ import {
  * `surfaceSubtle` track, equal segments, the selected one raised on `surface`. An optional status
  * dot never carries meaning alone — the label does.
  */
-export interface SegmentOption<T extends string> {
+interface SegmentOption<T extends string> {
   value: T;
   label: string;
   dot?: ColorRole;
@@ -128,5 +128,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
   },
 }));
-
-export default SegmentedControl;

@@ -23,7 +23,7 @@ const optionalText = (max: number, message: string) =>
     .transform((value) => (value === '' ? null : value));
 
 /** Arabic-Indic (٠–٩) and Extended Arabic-Indic (۰–۹) digits → ASCII; Arabic keyboards emit them. */
-export function toAsciiDigits(text: string): string {
+function toAsciiDigits(text: string): string {
   return text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
 }
 

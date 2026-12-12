@@ -238,7 +238,9 @@ export function PersonHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: stateTheme.amountColor }]}>{currencyLabel}</Text>
+            <Text style={[styles.currency, { color: stateTheme.amountColor }]}>
+              {currencyLabel}
+            </Text>
           </View>
 
           <View
@@ -431,5 +433,3 @@ const useStyles = createStyles((t) => ({
     fontVariant: ['tabular-nums'],
   },
 }));
-
-export default PersonHeroCard;

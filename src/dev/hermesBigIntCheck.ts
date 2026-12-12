@@ -26,7 +26,11 @@ function* rows(received: number, extra: number, paid: number): Generator<Balance
 const show = ({ balanceMinor, status }: { balanceMinor: bigint; status: string }) =>
   `${balanceMinor.toString()} ${status}`;
 
-export function runHermesBigIntCheck(): { engine: string; pass: boolean; cases: HermesBigIntCase[] } {
+export function runHermesBigIntCheck(): {
+  engine: string;
+  pass: boolean;
+  cases: HermesBigIntCase[];
+} {
   const checks: [string, string, () => string][] = [
     ['sum 9007200 × 10^9', '9007200000000000 positive', () => show(deriveBalance(rows(N, 0, 0)))],
     ['near-cancel', '1 positive', () => show(deriveBalance(rows(N, 1, N)))],

@@ -77,7 +77,7 @@ async function recorded<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export type DriveStatus =
+type DriveStatus =
   | { kind: 'empty' }
   | { kind: 'in_sync'; latest: DriveBackup }
   | { kind: 'conflict'; latest: DriveBackup };

@@ -10,7 +10,7 @@ import type { Person, PersonInput } from '@/types/persons';
  */
 
 /** The closed error-category set of contracts/persons-service.md §Errors (+ 004 `storage_full`). */
-export type PersonsErrorCategory = 'network' | 'not_found' | 'server_error' | 'storage_full';
+export type PersonsErrorCategory = 'not_found' | 'server_error' | 'storage_full';
 
 export class PersonsRepositoryError extends Error {
   readonly category: PersonsErrorCategory;

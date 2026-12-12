@@ -38,7 +38,7 @@ export interface TransactionDetail extends TransactionListItem {
   occasionArchived: boolean;
 }
 
-export function mapTransactionRow(row: LocalRecord): Transaction {
+function mapTransactionRow(row: LocalRecord): Transaction {
   return {
     id: row.id,
     personId: row.person_id as string,

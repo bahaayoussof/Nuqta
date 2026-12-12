@@ -310,5 +310,3 @@ const useStyles = createStyles((t) => ({
     fontVariant: ['tabular-nums'],
   },
 }));
-
-export default OccasionHeroCard;

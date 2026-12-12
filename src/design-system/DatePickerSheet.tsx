@@ -327,5 +327,3 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
 }));
-
-export default DatePickerSheet;

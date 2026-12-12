@@ -2,24 +2,14 @@
   "title": "People",
   "searchPlaceholder": "Search by name or relationship...",
   "filter": {
-    "open": "Filter people",
-    "title": "Filter people",
-    "close": "Close",
-    "balanceStatus": "Balance status",
     "all": "All",
-    "chip": "{{label}} ({{n}})",
-    "apply": "Apply",
-    "clear": "Clear all"
+    "chip": "{{label}} ({{n}})"
   },
   "searchClear": "Clear search",
-  "add": "Add person",
-  "sectionTitle": "People",
-  "sortedAlphabetically": "Sorted A–Z",
   "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {
     "title": "No people yet",
-    "body": "Add your first person to start recording transactions with them.",
-    "action": "Add person"
+    "body": "Add your first person to start recording transactions with them."
   },
   "noResults": {
     "title": "No matching people",
@@ -54,13 +44,11 @@
     "deleted": "Person deleted"
   },
   "errors": {
-    "network": "No internet. Check your connection and try again.",
     "generic": "Couldn't save the person. Try again.",
     "notFound": "This person doesn't exist or was deleted.",
     "storageFull": "Device storage is full, so nothing was saved. Free up space and try again."
   },
   "details": {
-    "record": "Record a transaction with {{name}}",
     "back": "Back",
     "edit": "Edit person",
     "call": "Call",
@@ -75,8 +63,6 @@
   },
   "history": {
     "title": "Transactions",
-    "count": "Transactions: {{n}}",
-    "sort": "Newest first",
     "sortNewest": "Sorted newest first",
     "sortOldest": "Sorted oldest first",
     "empty": {

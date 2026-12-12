@@ -1,9 +1,6 @@
 {
   "extends": "expo",
-  "ignorePatterns": [
-    "/dist/*",
-    "/supabase/functions/*"
-  ],
+  "ignorePatterns": ["/dist/*"],
   "rules": {
     "no-restricted-imports": [
       "error",
@@ -40,9 +37,7 @@
         ],
         "patterns": [
           {
-            "group": [
-              "@solar-icons/*"
-            ],
+            "group": ["@solar-icons/*"],
             "message": "FR-001: icons only through src/design-system/Icon.tsx"
           }
         ]
@@ -51,9 +46,7 @@
   },
   "overrides": [
     {
-      "files": [
-        "src/design-system/Icon.tsx"
-      ],
+      "files": ["src/design-system/Icon.tsx"],
       "rules": {
         "no-restricted-imports": [
           "error",

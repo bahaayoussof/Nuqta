@@ -222,5 +222,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: MONTH_LINE,
   },
 }));
-
-export default MonthlyBars;
