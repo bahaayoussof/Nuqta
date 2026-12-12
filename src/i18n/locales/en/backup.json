@@ -11,15 +11,14 @@
   },
   "start": {
     "tagline": "Record what you give and get with friends, and know who owes what.",
-    "start": "Start",
-    "restore": "Restore from Google Drive",
     "lookingUp": "Looking for your latest backup…",
     "foundTitle": "Backup found",
     "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
     "confirm": "Restore this backup",
-    "cancel": "Cancel",
     "restoring": "Restoring your data…",
-    "none": "There are no backups on Google Drive for this account. You can start fresh."
+    "continueWithGoogle": "Continue with Google",
+    "withoutGoogle": "Use without an account",
+    "startEmpty": "Start without this backup"
   },
   "screen": {
     "title": "Backup",
