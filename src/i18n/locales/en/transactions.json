@@ -79,8 +79,8 @@
     "noOccasion": "No occasion",
     "date": "Date",
     "note": "Note",
-    "edit": "Edit transaction",
-    "delete": "Delete transaction",
+    "edit": "Edit",
+    "delete": "Delete",
     "backToList": "Back to transactions"
   },
   "delete": {

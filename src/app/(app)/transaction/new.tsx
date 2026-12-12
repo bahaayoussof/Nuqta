@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
+import { TransactionHeader } from '@/design-system/ReceiptCard';
 import { EmptyState } from '@/design-system/EmptyState';
 import { spacing, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
@@ -63,11 +63,11 @@ export default function NewTransactionScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="form"
+      <TransactionHeader
+        variant="close"
         title={t('form.titleNew')}
-        onClose={() => router.back()}
-        closeAccessibilityLabel={t('form.close')}
+        onPress={() => router.back()}
+        accessibilityLabel={t('form.close')}
       />
       {body}
     </View>
