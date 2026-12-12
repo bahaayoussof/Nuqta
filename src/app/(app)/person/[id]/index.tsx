@@ -15,7 +15,14 @@ import { NotesCard } from '@/design-system/NotesCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { createStyles, icon, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
+import {
+  createStyles,
+  icon,
+  spacing,
+  useColors,
+  useElevationScheme,
+  useHeaderDivider,
+} from '@/design-system/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -75,6 +82,7 @@ export default function PersonDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation('persons');
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
@@ -220,7 +228,17 @@ export default function PersonDetailsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.space2 }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + spacing.space2,
+            paddingBottom: spacing.space2,
+            backgroundColor: colors.background,
+          },
+          headerDividerStyle,
+        ]}
+      >
         <HeaderCircleButton
           icon={backArrow}
           accessibilityLabel={t('details.back')}

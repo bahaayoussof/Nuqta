@@ -258,6 +258,21 @@ export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
 
 export const hairlineWidth = 1;
 
+/**
+ * 1px bottom hairline separating a header layer from the page surface below it.
+ * Uses the theme's `divider` colour in both light and dark themes (no shadow).
+ */
+export const headerDivider = {
+  light: {
+    borderBottomWidth: hairlineWidth,
+    borderBottomColor: colorsLight.divider,
+  },
+  dark: {
+    borderBottomWidth: hairlineWidth,
+    borderBottomColor: colorsDark.divider,
+  },
+} as const satisfies Record<'light' | 'dark', ViewStyle>;
+
 // ---------------------------------------------------------------------------
 // Runtime color resolution
 // ---------------------------------------------------------------------------
@@ -300,4 +315,9 @@ const sheetCardShadowLight: ViewStyle = {
 export function useElevationScheme(): 'light' | 'dark' {
   const scheme = useColorScheme();
   return scheme === 'dark' ? 'dark' : 'light';
+}
+
+/** Bottom 1px hairline divider for headers, matching `useColors` / `useElevationScheme`. */
+export function useHeaderDivider(): ViewStyle {
+  return headerDivider[useElevationScheme()];
 }

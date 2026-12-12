@@ -16,7 +16,7 @@ import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors, useHeaderDivider } from '@/design-system/tokens';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
@@ -40,6 +40,7 @@ export default function HomeScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation('home');
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
@@ -136,7 +137,11 @@ export default function HomeScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View
-        style={[styles.header, { paddingTop: insets.top }]}
+        style={[
+          styles.header,
+          { paddingTop: insets.top, backgroundColor: colors.background },
+          headerDividerStyle,
+        ]}
         accessibilityRole="header"
         accessibilityLabel={t('header.title')}
       >

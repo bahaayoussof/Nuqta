@@ -7,12 +7,12 @@ import { Icon, type IconName } from './Icon';
 import {
   createStyles,
   elevation,
-  hairlineWidth,
   icon,
   radius,
   spacing,
   useColors,
   useElevationScheme,
+  useHeaderDivider,
   useLanguageTokens,
 } from './tokens';
 
@@ -97,6 +97,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const styles = useStyles();
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
   const { fontFamily } = useLanguageTokens();
@@ -110,10 +111,7 @@ export function AppHeader({
         style={[
           styles.container,
           { paddingTop: insets.top, backgroundColor: colors.background },
-          variant === 'form' && {
-            borderBottomWidth: hairlineWidth,
-            borderBottomColor: colors.divider,
-          },
+          headerDividerStyle,
         ]}
       >
         {/* Root: when title + action no longer fit (large font) the action wraps to its own line at
@@ -179,7 +177,13 @@ export function AppHeader({
   const backIcon = rtl ? 'chevronRight' : 'chevronLeft';
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.surface }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, backgroundColor: colors.surface },
+        headerDividerStyle,
+      ]}
+    >
       <View style={styles.row}>
         <View style={styles.action}>
           {onBack ? (

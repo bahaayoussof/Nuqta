@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
-import { createStyles, useColors, useElevationScheme } from './tokens';
+import { createStyles, spacing, useColors, useElevationScheme, useHeaderDivider } from './tokens';
 
 const TOOTH_WIDTH = 13;
 const TOOTH_HEIGHT = 11;
@@ -69,6 +69,7 @@ export function TransactionHeader({
 }: TransactionHeaderProps) {
   const styles = useStyles();
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
@@ -78,7 +79,17 @@ export function TransactionHeader({
   const titleColor = isDark ? '#F4F7FB' : colors.textPrimary;
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+    <View
+      style={[
+        styles.header,
+        {
+          paddingTop: insets.top + 16,
+          paddingBottom: spacing.space3,
+          backgroundColor: colors.background,
+        },
+        headerDividerStyle,
+      ]}
+    >
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
