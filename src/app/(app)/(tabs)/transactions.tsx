@@ -1,15 +1,16 @@
 import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { SearchInput } from '@/design-system/SearchInput';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -126,11 +127,12 @@ export default function TransactionsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
       <View style={styles.body}>
-        <FlatList
+        <AppFlatList
           data={rows}
           keyExtractor={(tx) => tx.id}
           contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
           keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
@@ -153,12 +155,10 @@ export default function TransactionsScreen() {
           ListEmptyComponent={body}
           renderItem={renderItem}
         />
-        {saved || deleted ? (
-          <View style={styles.toast}>
-            <Toast visible={saved} message={t('toast.saved')} />
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </View>
-        ) : null}
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
         <Fab icon="billPlus" accessibilityLabel={t('common:add.transaction')} onPress={record} />
       </View>
     </View>
@@ -182,14 +182,6 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  toast: {
-    position: 'absolute',
-    top: spacing.space2,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
-    zIndex: 10,
   },
   loading: {
     paddingVertical: spacing.space8,

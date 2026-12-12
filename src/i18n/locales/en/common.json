@@ -35,10 +35,6 @@
     }
   },
   "toast": {
-    "success": "Done",
-    "error": "Something went wrong",
-    "warning": "Heads up",
-    "info": "Note",
     "dismiss": "Dismiss"
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, PanResponder, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
@@ -9,26 +9,25 @@ import { createStyles, elevation, radius, spacing, useElevationScheme } from './
 /**
  * Shared four-state Toast primitive. Dark rounded card with a slanted leading-edge accent
  * clipped by the card's corner, a circular state-colored badge holding the matching Solar
- * icon, a bold title, and a body line. Supports horizontal swipe-to-dismiss (either direction)
- * and a `dismiss` accessibility action.
+ * icon, and the message. Supports horizontal swipe-to-dismiss (either direction) and a `dismiss`
+ * accessibility action.
  *
  * Purely presentational and controlled by the caller via `visible`. Callers own show/hide
- * timing (e.g. `useMutationToast` / `useTimedFlag`) and positioning.
+ * timing (e.g. `useMutationToast` / `useTimedFlag`). Screens render toasts inside `ToastOverlay`,
+ * beside their scroll container and never in it, and pass `hideToasts` to its `onScrollBeginDrag`.
  */
 export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastProps {
   visible: boolean;
   message: string;
-  /** Bold title line; defaults to the localized state label when omitted. */
-  title?: string;
   variant?: ToastVariant;
   /** Optional callback fired when the user dismisses the toast via swipe or accessibility action. */
   onDismiss?: () => void;
 }
 
 const CARD_SURFACE = '#222F40';
-const TITLE_COLOR = '#FFFFFF';
+const ICON_COLOR = '#FFFFFF';
 const BODY_COLOR = 'rgba(255, 255, 255, 0.78)';
 const BADGE_SIZE = 40;
 const ACCENT_WIDTH = 22;
@@ -46,7 +45,33 @@ const VARIANT_CONFIG: Record<ToastVariant, { color: string; icon: IconName }> = 
   info: { color: '#3B82F6', icon: 'info' },
 };
 
-export function Toast({ visible, message, title, variant = 'success', onDismiss }: ToastProps) {
+const scrollListeners = new Set<() => void>();
+
+/** For a scroll container's `onScrollBeginDrag`: toasts on screen go and stay gone. */
+export function hideToasts(): void {
+  scrollListeners.forEach((hide) => hide());
+}
+
+/** Floats toasts above the content: no layout space, and they do not scroll with it. */
+export function ToastOverlay({
+  position = 'top',
+  children,
+}: {
+  position?: 'top' | 'bottom';
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.overlay, position === 'top' ? styles.overlayTop : styles.overlayBottom]}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function Toast({ visible, message, variant = 'success', onDismiss }: ToastProps) {
   const styles = useStyles();
   const { t, i18n } = useTranslation('common');
   const elevationScheme = useElevationScheme();
@@ -70,6 +95,16 @@ export function Toast({ visible, message, title, variant = 'success', onDismiss 
     }
   }, [visible, translateX, opacity]);
 
+  // Dismissed, not paused: only the next `visible` false → true shows it again.
+  useEffect(() => {
+    if (!visible) return;
+    const hide = () => setDismissed(true);
+    scrollListeners.add(hide);
+    return () => {
+      scrollListeners.delete(hide);
+    };
+  }, [visible]);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -87,9 +122,7 @@ export function Toast({ visible, message, title, variant = 'success', onDismiss 
             Math.abs(gestureState.vx) >= DISMISS_VELOCITY;
           if (shouldDismiss) {
             const dir =
-              gestureState.dx !== 0
-                ? Math.sign(gestureState.dx)
-                : Math.sign(gestureState.vx) || 1;
+              gestureState.dx !== 0 ? Math.sign(gestureState.dx) : Math.sign(gestureState.vx) || 1;
             Animated.parallel([
               Animated.timing(translateX, {
                 toValue: dir * SWIPE_OUT_DISTANCE,
@@ -143,7 +176,6 @@ export function Toast({ visible, message, title, variant = 'success', onDismiss 
   const { color: accentColor, icon: iconName } = VARIANT_CONFIG[variant];
   const shadow = elevation.elevation1[elevationScheme];
   const isRtl = i18n.dir() === 'rtl';
-  const resolvedTitle = title ?? t(`toast.${variant}`);
 
   return (
     <Animated.View
@@ -178,13 +210,10 @@ export function Toast({ visible, message, title, variant = 'success', onDismiss 
       </View>
 
       <View style={[styles.badge, { backgroundColor: accentColor }]}>
-        <Icon name={iconName} size={20} color={TITLE_COLOR} />
+        <Icon name={iconName} size={20} color={ICON_COLOR} />
       </View>
 
       <View style={styles.textBlock}>
-        <Text style={[styles.title, { color: TITLE_COLOR }]} numberOfLines={1}>
-          {resolvedTitle}
-        </Text>
         <Text style={[styles.message, { color: BODY_COLOR }]} numberOfLines={2}>
           {message}
         </Text>
@@ -194,6 +223,15 @@ export function Toast({ visible, message, title, variant = 'success', onDismiss 
 }
 
 const useStyles = createStyles((t) => ({
+  overlay: {
+    position: 'absolute',
+    start: spacing.space4,
+    end: spacing.space4,
+    gap: spacing.space2,
+    zIndex: 10,
+  },
+  overlayTop: { top: spacing.space2 },
+  overlayBottom: { bottom: spacing.space4 },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -225,13 +263,6 @@ const useStyles = createStyles((t) => ({
   textBlock: {
     flex: 1,
     alignItems: 'flex-start',
-    gap: 2,
-  },
-  title: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.bodyStrong.fontSize,
-    fontWeight: '700',
-    lineHeight: t.typography.bodyStrong.lineHeight,
   },
   message: {
     fontFamily: t.fontFamily,

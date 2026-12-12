@@ -1,9 +1,10 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { CashFlowSummary } from '@/design-system/CashFlowSummary';
@@ -144,14 +145,14 @@ export default function HomeScreen() {
           <Wordmark width={HEADER_WORDMARK_WIDTH} color={colors.textPrimary} />
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <AppScrollView contentContainerStyle={styles.content}>
         <View style={styles.greeting}>
           <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>
             {name ? t('greeting.named', { name }) : t('greeting.plain')}
           </Text>
         </View>
         {body}
-      </ScrollView>
+      </AppScrollView>
       <Fab icon="plus" accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
       <BottomSheet

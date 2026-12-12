@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/design-system/AppHeader';
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
 import { GoogleButton } from '@/features/backup/GoogleButton';
@@ -61,7 +62,7 @@ export default function BackupScreen() {
         onBack={() => router.back()}
         backAccessibilityLabel={t('backup:screen.back')}
       />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
         {linked && state?.linkedEmail ? (
           <GoogleAccountHero
             name={state.linkedName}
@@ -104,7 +105,7 @@ export default function BackupScreen() {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </AppScrollView>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
         {!linked ? (
@@ -151,10 +152,10 @@ export default function BackupScreen() {
         )}
       </View>
 
-      <View style={styles.toast} pointerEvents="none">
+      <ToastOverlay position="bottom">
         <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
         <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
-      </View>
+      </ToastOverlay>
 
       <Dialog
         visible={confirm === 'restore'}
@@ -199,11 +200,4 @@ const useStyles = createStyles((t) => ({
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
-  toast: {
-    position: 'absolute',
-    bottom: spacing.space4,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
-  },
 }));

@@ -1,16 +1,10 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  ScrollView,
-  Text,
-  TextInput as RNTextInput,
-  View,
-} from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
@@ -139,7 +133,7 @@ export function TransactionForm({
       behavior="padding"
       keyboardVerticalOffset={-insets.bottom}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <AppScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Controller
           control={control}
           name="direction"
@@ -330,7 +324,7 @@ export function TransactionForm({
             </ReceiptCard>
           )}
         />
-      </ScrollView>
+      </AppScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {errorKey && !pending ? (

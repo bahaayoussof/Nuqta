@@ -1,17 +1,18 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Icon, type IconName } from '@/design-system/Icon';
 import { NotesCard } from '@/design-system/NotesCard';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import {
   componentSize,
@@ -154,9 +155,6 @@ export default function OccasionDetailsScreen() {
   } else {
     body = (
       <>
-        <Toast visible={saved} message={t('toast.saved')} />
-        <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
-        <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         <OccasionHeroCard
           title={occasion.title}
           subtitle={subtitle || undefined}
@@ -249,58 +247,69 @@ export default function OccasionDetailsScreen() {
         ) : null}
       </View>
 
-      <FlatList
-        data={rows}
-        keyExtractor={(tx) => tx.id}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
-        initialNumToRender={12}
-        windowSize={7}
-        ListHeaderComponent={body}
-        renderItem={({ item: tx }) => (
-          <View
-            style={[
-              styles.txCardShell,
-              {
-                boxShadow: isDark
-                  ? '0 10px 24px rgba(0, 0, 0, 0.32)'
-                  : '0 4px 12px rgba(15, 23, 42, 0.06)',
-              },
-            ]}
-          >
+      <View style={styles.list}>
+        <AppFlatList
+          data={rows}
+          keyExtractor={(tx) => tx.id}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + spacing.space4 },
+          ]}
+          initialNumToRender={12}
+          windowSize={7}
+          onScrollBeginDrag={hideToasts}
+          ListHeaderComponent={body}
+          renderItem={({ item: tx }) => (
             <View
               style={[
-                styles.txCard,
+                styles.txCardShell,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.borderDefault,
-                  backgroundColor: isDark ? '#121A24' : colors.surface,
+                  boxShadow: isDark
+                    ? '0 10px 24px rgba(0, 0, 0, 0.32)'
+                    : '0 4px 12px rgba(15, 23, 42, 0.06)',
                 },
               ]}
             >
-              {isDark ? (
-                <Svg style={StyleSheet.absoluteFill} accessible={false}>
-                  <Defs>
-                    <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor="#151E2A" />
-                      <Stop offset="1" stopColor="#121A24" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
-                </Svg>
-              ) : null}
-              <TransactionRow
-                personName={tx.personName}
-                amountMinor={tx.amountMinor}
-                direction={tx.direction}
-                occasionTitle={tx.occasionTitle}
-                date={tx.date}
-                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-              />
+              <View
+                style={[
+                  styles.txCard,
+                  {
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.borderDefault,
+                    backgroundColor: isDark ? '#121A24' : colors.surface,
+                  },
+                ]}
+              >
+                {isDark ? (
+                  <Svg style={StyleSheet.absoluteFill} accessible={false}>
+                    <Defs>
+                      <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor="#151E2A" />
+                        <Stop offset="1" stopColor="#121A24" />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
+                  </Svg>
+                ) : null}
+                <TransactionRow
+                  personName={tx.personName}
+                  amountMinor={tx.amountMinor}
+                  direction={tx.direction}
+                  occasionTitle={tx.occasionTitle}
+                  date={tx.date}
+                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+                />
+              </View>
             </View>
-          </View>
-        )}
-        ListFooterComponent={footer}
-        ListFooterComponentStyle={styles.grow}
-      />
+          )}
+          ListFooterComponent={footer}
+          ListFooterComponentStyle={styles.grow}
+        />
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
+          <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
+        </ToastOverlay>
+      </View>
 
       {!loading && !error && occasion && !occasion.archivedAt ? (
         <Pressable
@@ -348,6 +357,9 @@ export default function OccasionDetailsScreen() {
 
 const useStyles = createStyles((t) => ({
   screen: {
+    flex: 1,
+  },
+  list: {
     flex: 1,
   },
   topBar: {

@@ -1,7 +1,14 @@
-import { Animated, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import {
+  Animated,
+  PanResponder,
+  StyleSheet,
+  Text,
+  type GestureResponderEvent,
+  type PanResponderGestureState,
+} from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import '@/i18n';
 
 const mounted: ReactTestRenderer[] = [];
@@ -20,7 +27,7 @@ function renderToast(props: React.ComponentProps<typeof Toast>) {
   return tree;
 }
 
-test('renders all four variants with localized titles and hides when visible=false', () => {
+test('renders all four variants with the message only and hides when visible=false', () => {
   const hidden = renderToast({ visible: false, message: 'Hidden' });
   expect(hidden.toJSON()).toBeNull();
 
@@ -28,6 +35,7 @@ test('renders all four variants with localized titles and hides when visible=fal
     const tree = renderToast({ visible: true, variant, message: `Body ${variant}` });
     const alert = tree.root.find((n) => n.props?.accessibilityRole === 'alert');
     expect(alert.props.accessibilityActions).toEqual([{ name: 'dismiss', label: 'إغلاق' }]);
+    expect(tree.root.findAllByType(Text).map((n) => n.props.children)).toEqual([`Body ${variant}`]);
   }
 });
 
@@ -105,4 +113,34 @@ test('dismisses via accessibility dismiss action', () => {
 
   expect(onDismiss).toHaveBeenCalledTimes(1);
   expect(tree.toJSON()).toBeNull();
+});
+
+test('a scroll hides it for good; only the next show brings it back', () => {
+  const tree = renderToast({ visible: true, message: 'Saved' });
+  act(() => hideToasts());
+  expect(tree.toJSON()).toBeNull();
+
+  // Still visible for the caller, re-rendered, scrolled again: stays hidden.
+  act(() => tree.update(<Toast visible message="Saved" />));
+  act(() => hideToasts());
+  expect(tree.toJSON()).toBeNull();
+
+  act(() => tree.update(<Toast visible={false} message="Saved" />));
+  act(() => tree.update(<Toast visible message="Saved" />));
+  expect(tree.toJSON()).not.toBeNull();
+});
+
+test('the overlay takes no layout space and lets touches through around the toast', () => {
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(
+      <ToastOverlay>
+        <Toast visible message="Saved" />
+      </ToastOverlay>,
+    );
+  });
+  mounted.push(tree);
+  const root = tree.toJSON() as { props: { style: object; pointerEvents: string } };
+  expect(StyleSheet.flatten(root.props.style)).toMatchObject({ position: 'absolute' });
+  expect(root.props.pointerEvents).toBe('box-none');
 });

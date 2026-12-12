@@ -5,13 +5,13 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScrollView } from './AppScrollView';
 import { Icon, type IconName } from './Icon';
 
 import {
@@ -115,13 +115,13 @@ export function BottomSheet({
           </View>
           {/* 005 D5: a 430-person picker grew past the screen and pushed the header (close,
               search) off it — the sheet is capped and its content scrolls under the header. */}
-          <ScrollView
+          <AppScrollView
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled"
           >
             {children}
-          </ScrollView>
+          </AppScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

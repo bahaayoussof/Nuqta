@@ -1,13 +1,14 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { ReceiptCard, ReceiptRow, TransactionHeader } from '@/design-system/ReceiptCard';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
@@ -71,39 +72,46 @@ export default function TransactionDetailsScreen() {
 
     body = (
       <>
-        <Toast visible={saved} message={t('toast.saved')} />
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <ReceiptCard
-            amountLabel={t('details.amount')}
-            currencyLabel={t('form.currency')}
-            amountSlot={
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.amount, { color: stateColor }]}
-              >
-                {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
-              </Text>
-            }
+        <View style={styles.scroll}>
+          <AppScrollView
+            contentContainerStyle={styles.scrollContent}
+            onScrollBeginDrag={hideToasts}
           >
-            <ReceiptRow
-              label={t('details.person')}
-              value={tx.personName}
-              onPress={() => router.push(`/person/${tx.personId}` as Href)}
-            />
-            <ReceiptRow
-              label={t('details.occasion')}
-              value={tx.occasionTitle}
-              placeholder={t('details.noOccasion')}
-            />
-            <ReceiptRow
-              label={t('details.date')}
-              value={formatCalendarDate(tx.date, i18n.language)}
-              isLast={!tx.note}
-            />
-            {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
-          </ReceiptCard>
-        </ScrollView>
+            <ReceiptCard
+              amountLabel={t('details.amount')}
+              currencyLabel={t('form.currency')}
+              amountSlot={
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.amount, { color: stateColor }]}
+                >
+                  {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
+                </Text>
+              }
+            >
+              <ReceiptRow
+                label={t('details.person')}
+                value={tx.personName}
+                onPress={() => router.push(`/person/${tx.personId}` as Href)}
+              />
+              <ReceiptRow
+                label={t('details.occasion')}
+                value={tx.occasionTitle}
+                placeholder={t('details.noOccasion')}
+              />
+              <ReceiptRow
+                label={t('details.date')}
+                value={formatCalendarDate(tx.date, i18n.language)}
+                isLast={!tx.note}
+              />
+              {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
+            </ReceiptCard>
+          </AppScrollView>
+          <ToastOverlay>
+            <Toast visible={saved} message={t('toast.saved')} />
+          </ToastOverlay>
+        </View>
 
         <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.actionSlot}>
@@ -157,6 +165,9 @@ export default function TransactionDetailsScreen() {
 
 const useStyles = createStyles((t) => ({
   screen: {
+    flex: 1,
+  },
+  scroll: {
     flex: 1,
   },
   scrollContent: {

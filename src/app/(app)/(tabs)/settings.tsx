@@ -1,14 +1,15 @@
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { FormGroup } from '@/design-system/FormGroup';
 import type { IconName } from '@/design-system/Icon';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
@@ -53,7 +54,7 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <AppScrollView contentContainerStyle={styles.content} onScrollBeginDrag={hideToasts}>
         {/* The Google account (backup) entry leads the page; its row says what the group is. */}
         {section(null, [
           <SettingsRow
@@ -112,11 +113,11 @@ export default function SettingsScreen() {
           />,
           comingSoonRow('support', 'support'),
         ])}
-      </ScrollView>
+      </AppScrollView>
 
-      <View style={styles.toast} pointerEvents="none">
+      <ToastOverlay position="bottom">
         <Toast visible={comingSoonVisible} message={t('settings:comingSoon')} />
-      </View>
+      </ToastOverlay>
     </View>
   );
 }
@@ -133,13 +134,5 @@ const useStyles = createStyles((t) => ({
     fontWeight: '600',
     marginBottom: spacing.space2,
     paddingHorizontal: spacing.space2,
-  },
-  // Above the content, at the bottom of the screen (just above the tab bar).
-  toast: {
-    position: 'absolute',
-    bottom: spacing.space4,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
   },
 }));

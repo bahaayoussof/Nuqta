@@ -96,7 +96,6 @@ const TEMPLATES: Record<string, string[]> = {
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
-  'common:toast.*': values('success', 'error', 'warning', 'info'), // ToastVariant
 };
 
 describe('i18n completeness (011)', () => {

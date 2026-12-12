@@ -1,8 +1,9 @@
 import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
@@ -10,7 +11,7 @@ import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
@@ -134,11 +135,12 @@ export default function OccasionsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
       <View style={styles.body}>
-        <FlatList
+        <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
           contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
           keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
@@ -161,12 +163,10 @@ export default function OccasionsScreen() {
             ) : null
           }
         />
-        {saved || deleted ? (
-          <View style={styles.toast}>
-            <Toast visible={saved} message={t('toast.saved')} />
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </View>
-        ) : null}
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
         <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
       </View>
     </View>
@@ -190,14 +190,6 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  toast: {
-    position: 'absolute',
-    top: spacing.space2,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
-    zIndex: 10,
   },
   caption: {
     fontFamily: t.fontFamily,
