@@ -6,7 +6,7 @@ import type { User } from '@supabase/supabase-js';
 import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import PasswordChangeScreen from '@/app/(app)/account/password';
+import { PasswordChangeSheet } from '@/features/account/AccountEditSheets';
 import { usePasswordChangedNotice } from '@/features/account/useProfileEdits';
 import { handleBackendError } from '@/features/auth/routeGuard';
 import { authSessionQueryOptions } from '@/features/auth/useAuth';
@@ -18,9 +18,8 @@ import * as authRepository from '@/services/auth/authRepository';
 import * as accountStore from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 
-const mockBack = jest.fn();
+const mockClose = jest.fn();
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: mockBack }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -45,7 +44,7 @@ const renderScreen = async () => {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={qc}>
-        <PasswordChangeScreen />
+        <PasswordChangeSheet visible onClose={mockClose} />
       </QueryClientProvider>,
     );
   });
@@ -87,7 +86,7 @@ const fill = async (current: string, next: string, again: string) => {
 };
 const submit = async () => {
   const button = tree.root.find(
-    (n) => n.props.label === ar.account.passwordEdit.save && typeof n.props.onPress === 'function',
+    (n) => n.props.testID === 'account-sheet-save' && typeof n.props.onPress === 'function',
   );
   await act(async () => button.props.onPress());
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -144,6 +143,8 @@ it('validation: current required, too short, mismatch — nothing is sent', asyn
   await fill('', '12345', '54321');
   await submit();
   expect(texts()).toContain(ar.account.passwordEdit.errors.currentRequired);
+  await fill('old', '12345', '54321');
+  await submit();
   expect(texts()).toContain(ar.signUp.errors.passwordTooShort.replace('{{min}}', '6'));
   await fill('old', 'secret1', 'secret2');
   await submit();
@@ -162,17 +163,17 @@ it.each<[authRepository.AuthErrorCategory, string]>([
   await fill('old-secret', 'new-secret', 'new-secret');
   await submit();
   expect(texts()).toContain(message);
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
   expect(usePasswordChangedNotice.getState().pending).toBe(false);
   expect(store.pauseSync).not.toHaveBeenCalled();
 });
 
-it('success: sends current + new, goes back with the toast notice, the session stays', async () => {
+it('success: sends current + new, closes with the toast notice, the session stays', async () => {
   const change = jest.spyOn(authRepository, 'changePassword').mockResolvedValue();
   await fill('old-secret', 'new-secret', 'new-secret');
   await submit();
   expect(change).toHaveBeenCalledWith({ currentPassword: 'old-secret', newPassword: 'new-secret' });
-  expect(mockBack).toHaveBeenCalledTimes(1);
+  expect(mockClose).toHaveBeenCalledTimes(1);
   expect(usePasswordChangedNotice.getState().pending).toBe(true);
   expect(qc.getQueryData(authSessionQueryOptions.queryKey)).toEqual(SESSION);
 });
@@ -182,63 +183,8 @@ it('session expired mid-edit (U2): sign-in-required copy, unchanged, global guar
   await fill('old-secret', 'new-secret', 'new-secret');
   await submit();
   expect(texts()).toContain(ar.account.errors.signInRequired);
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
   expect(syncEngine.stop).toHaveBeenCalled();
   expect(store.pauseSync).toHaveBeenCalledWith('auth_required');
   expect(qc.getQueryData(authSessionQueryOptions.queryKey)).toMatchObject({ session: null });
-});
-
-describe('the route is gated by the sign-in methods (FR-021, PR #33 review)', () => {
-  const saveButtons = () =>
-    tree.root.findAll(
-      (n) =>
-        n.props.label === ar.account.passwordEdit.save && typeof n.props.onPress === 'function',
-    );
-
-  const rerender = async () => {
-    await act(async () => tree.unmount());
-    // A fresh visit: the details are fetched again for this test's account.
-    qc.removeQueries({ queryKey: ['auth', 'accountDetails'] });
-    mockBack.mockClear();
-    await renderScreen();
-  };
-
-  it('an email account stays and sees the form', () => {
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(saveButtons().length).toBeGreaterThan(0);
-  });
-
-  it('a Google-only account opening it directly goes straight back and never sees the form', async () => {
-    providers = ['google'];
-    const change = jest.spyOn(authRepository, 'changePassword');
-    await rerender();
-    expect(mockBack).toHaveBeenCalledTimes(1);
-    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
-    expect(saveButtons()).toHaveLength(0);
-    expect(change).not.toHaveBeenCalled();
-  });
-
-  it('a Google + email account may change its password', async () => {
-    providers = ['google', 'email'];
-    await rerender();
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(saveButtons().length).toBeGreaterThan(0);
-  });
-
-  it('nothing can be submitted while the sign-in methods are still loading', async () => {
-    jest.spyOn(authRepository, 'getAccountDetails').mockImplementation(() => new Promise(() => {}));
-    await rerender();
-    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
-    expect(saveButtons()).toHaveLength(0);
-    expect(mockBack).not.toHaveBeenCalled();
-  });
-
-  it('details that cannot be read send the user back', async () => {
-    jest
-      .spyOn(authRepository, 'getAccountDetails')
-      .mockRejectedValue(new authRepository.AuthRepositoryError('invalid_session'));
-    await rerender();
-    expect(saveButtons()).toHaveLength(0);
-    expect(mockBack).toHaveBeenCalledTimes(1);
-  });
 });

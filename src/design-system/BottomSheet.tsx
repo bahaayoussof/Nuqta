@@ -33,6 +33,7 @@ import {
 export interface BottomSheetProps {
   visible: boolean;
   title: string;
+  subtitle?: string;
   icon?: IconName;
   closeAccessibilityLabel: string;
   onClose: () => void;
@@ -42,6 +43,7 @@ export interface BottomSheetProps {
 export function BottomSheet({
   visible,
   title,
+  subtitle,
   icon: iconName,
   closeAccessibilityLabel,
   onClose,
@@ -91,12 +93,15 @@ export function BottomSheet({
                   color={colors.textPrimary}
                 />
               ) : null}
-              <Text
-                accessibilityRole="header"
-                style={[styles.title, { color: colors.textPrimary }]}
-              >
-                {title}
-              </Text>
+              <View style={styles.titleStack}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.title, { color: colors.textPrimary }]}
+                >
+                  {title}
+                </Text>
+                {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+              </View>
             </View>
             <Pressable
               onPress={onClose}
@@ -155,15 +160,26 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'space-between',
   },
   titleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space2,
+  },
+  titleStack: {
+    flexShrink: 1,
+    alignItems: 'flex-start',
   },
   title: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.headline.fontSize,
     lineHeight: t.typography.headline.lineHeight,
     fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
+  },
+  subtitle: {
+    fontFamily: t.fontFamily,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: '#8B98AC',
   },
   close: {
     width: icon.size + spacing.space2,

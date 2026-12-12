@@ -2,7 +2,8 @@
 // the تغيير chip, lock reasons, exact sign-in strings, the LTR-isolated email and the decorative
 // avatar, for each sign-in method set; the email pencil only for email-only accounts and the pending
 // email line (T040, FR-014, FR-016).
-import { Text } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Modal, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import AccountScreen from '@/app/(app)/account';
@@ -51,17 +52,26 @@ jest.mock('@/features/auth/useDeleteAccount', () => ({
 const EMAIL = '⁦bahaa@example.com⁩';
 const a = ar.account;
 
+let qc: QueryClient;
 let tree: ReactTestRenderer;
 
 const render = async (methods: SignInMethod[]) => {
   mockMethods = methods;
+  qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   await act(async () => {
-    tree = create(<AccountScreen />);
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <AccountScreen />
+      </QueryClientProvider>,
+    );
   });
 };
 
 afterEach(async () => {
   await act(async () => tree.unmount());
+  qc.clear();
   mockPush.mockClear();
 });
 
@@ -111,10 +121,17 @@ describe.each<[string, SignInMethod[]]>([
   });
 
   it('name pencil always; email pencil only for email-only accounts', async () => {
+    const visibleSheetTitles = () =>
+      tree.root
+        .findAllByType(Modal)
+        .filter((m) => m.props.visible)
+        .flatMap((m) => m.findAllByType(Text).map((n) => String(n.props.children)));
+
     const pen = byTestId('profile-name-edit')[0]!;
     expect(pen.props.accessibilityLabel).toBe(a.edit.name);
     await act(async () => pen.props.onPress());
-    expect(mockPush).toHaveBeenCalledWith('/(app)/account/name');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(visibleSheetTitles()).toContain(a.nameEdit.title);
 
     const emailPen = byTestId('profile-email-edit');
     const emailOnly = email && !google;
@@ -122,7 +139,8 @@ describe.each<[string, SignInMethod[]]>([
     if (emailOnly) {
       expect(emailPen[0]!.props.accessibilityLabel).toBe(a.edit.email);
       await act(async () => emailPen[0]!.props.onPress());
-      expect(mockPush).toHaveBeenCalledWith('/(app)/account/email');
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(visibleSheetTitles()).toContain(a.emailEdit.title);
     }
   });
 
@@ -139,7 +157,12 @@ describe.each<[string, SignInMethod[]]>([
     if (email) {
       expect(chip[0]!.props.accessibilityLabel).toBe(a.edit.password);
       await act(async () => chip[0]!.props.onPress());
-      expect(mockPush).toHaveBeenCalledWith('/(app)/account/password');
+      expect(mockPush).not.toHaveBeenCalled();
+      const visibleTitles = tree.root
+        .findAllByType(Modal)
+        .filter((m) => m.props.visible)
+        .flatMap((m) => m.findAllByType(Text).map((n) => String(n.props.children)));
+      expect(visibleTitles).toContain(a.passwordEdit.title);
     }
     const lockedOnly = google && !email;
     expect(texts().includes(a.locked.passwordGoogle)).toBe(lockedOnly);

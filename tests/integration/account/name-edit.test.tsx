@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import NameEditScreen from '@/app/(app)/account/name';
+import { NameEditSheet } from '@/features/account/AccountEditSheets';
 import { handleBackendError } from '@/features/auth/routeGuard';
 import { authSessionQueryOptions, useAuth } from '@/features/auth/useAuth';
 import i18n from '@/i18n';
@@ -17,9 +17,8 @@ import * as accountStore from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 import type { Profile } from '@/types/auth';
 
-const mockBack = jest.fn();
+const mockClose = jest.fn();
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: mockBack }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -84,9 +83,7 @@ const greeting = () => tree.root.findByProps({ testID: 'greeting' }).props.child
 const type = (value: string) => act(async () => input().props.onChangeText(value));
 const save = async () => {
   const button = tree.root.find(
-    (n) =>
-      n.props.label === i18n.t('auth:account.nameEdit.save') &&
-      typeof n.props.onPress === 'function',
+    (n) => n.props.testID === 'account-sheet-save' && typeof n.props.onPress === 'function',
   );
   await act(async () => button.props.onPress());
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -96,10 +93,10 @@ const updateFails = (category: authRepository.AuthErrorCategory) =>
     .spyOn(authRepository, 'updateDisplayName')
     .mockRejectedValue(new authRepository.AuthRepositoryError(category));
 
-it('prefills the current name; a save updates the greeting and the local store, then goes back', async () => {
+it('prefills the current name; a save updates the greeting and the local store, then closes', async () => {
   const saved = { ...profile, displayName: 'New Name' };
   const update = jest.spyOn(authRepository, 'updateDisplayName').mockResolvedValue(saved);
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   expect(input().props.value).toBe('Old Name');
 
   await type('  New Name ');
@@ -108,7 +105,7 @@ it('prefills the current name; a save updates the greeting and the local store, 
   expect(update).toHaveBeenCalledWith('New Name');
   expect(greeting()).toBe('New Name');
   expect(store.setProfile).toHaveBeenCalledWith(saved);
-  expect(mockBack).toHaveBeenCalledTimes(1);
+  expect(mockClose).toHaveBeenCalledTimes(1);
 });
 
 it.each([
@@ -116,7 +113,7 @@ it.each([
   ['a'.repeat(101), ar.signUp.errors.displayNameTooLong],
 ])('%j is blocked with the sign-up message', async (value, message) => {
   const update = jest.spyOn(authRepository, 'updateDisplayName');
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   await type(value);
   await save();
   expect(texts()).toContain(message);
@@ -125,17 +122,17 @@ it.each([
 
 it('offline: needs-connection, the old name stays', async () => {
   updateFails('network');
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   await type('New Name');
   await save();
   expect(texts()).toContain(sync.errors.needsConnection);
   expect(greeting()).toBe('Old Name');
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
 });
 
 it('server error: not saved, the old name stays, a retry works', async () => {
   updateFails('server_error');
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   await type('New Name');
   await save();
   expect(texts()).toContain(ar.account.errors.notSaved);
@@ -146,18 +143,18 @@ it('server error: not saved, the old name stays, a retry works', async () => {
     .mockResolvedValue({ ...profile, displayName: 'New Name' });
   await save();
   expect(greeting()).toBe('New Name');
-  expect(mockBack).toHaveBeenCalledTimes(1);
+  expect(mockClose).toHaveBeenCalledTimes(1);
 });
 
 it('session expired mid-edit (U2): sign-in-required copy, old name, global guard ran', async () => {
   updateFails('invalid_session');
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   await type('New Name');
   await save();
 
   expect(texts()).toContain(ar.account.errors.signInRequired);
   expect(greeting()).toBe('Old Name');
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
   // handleBackendError: engine stopped, sync paused `auth_required`, session entry session-less.
   expect(syncEngine.stop).toHaveBeenCalled();
   expect(store.pauseSync).toHaveBeenCalledWith('auth_required');
@@ -168,7 +165,7 @@ it('session expired mid-edit (U2): sign-in-required copy, old name, global guard
 });
 
 it('language switch mid-edit (U1): typed text stays, labels change', async () => {
-  await render(<NameEditScreen />);
+  await render(<NameEditSheet visible onClose={mockClose} />);
   await type('Typed');
   expect(texts()).toContain(ar.account.nameEdit.title);
 

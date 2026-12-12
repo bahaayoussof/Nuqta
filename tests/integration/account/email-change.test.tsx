@@ -7,7 +7,7 @@ import type { User } from '@supabase/supabase-js';
 import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import EmailChangeScreen from '@/app/(app)/account/email';
+import { EmailChangeSheet } from '@/features/account/AccountEditSheets';
 import { ProfileCard } from '@/features/account/ProfileCard';
 import { editCapabilities } from '@/features/account/signInMethods';
 import { useAccountDetails } from '@/features/account/useAccountDetails';
@@ -22,9 +22,8 @@ import * as accountStore from '@/services/local/accountStore';
 import { syncEngine } from '@/services/sync/syncEngine';
 import type { Profile } from '@/types/auth';
 
-const mockBack = jest.fn();
+const mockClose = jest.fn();
 jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: mockBack }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -71,7 +70,7 @@ const render = async () => {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={qc}>
-        <EmailChangeScreen />
+        <EmailChangeSheet visible onClose={mockClose} />
         <EmailRow />
       </QueryClientProvider>,
     );
@@ -99,7 +98,7 @@ beforeEach(async () => {
     user: { identities: [{ provider }], app_metadata: {} } as unknown as User,
   }));
   useEmailSentNotice.getState().set(false);
-  mockBack.mockClear();
+  mockClose.mockClear();
   store.pauseSync.mockClear();
   store.setProfile.mockClear();
 });
@@ -115,7 +114,7 @@ const type = (value: string) =>
   act(async () => tree.root.findByType(TextInput).props.onChangeText(value));
 const submit = async () => {
   const button = tree.root.find(
-    (n) => n.props.label === e.save && typeof n.props.onPress === 'function',
+    (n) => n.props.testID === 'account-sheet-save' && typeof n.props.onPress === 'function',
   );
   await act(async () => button.props.onPress());
   await flush();
@@ -146,7 +145,7 @@ it('success: «sent» notice, back, and the row shows the current email plus the
   await type('  new@example.com ');
   await submit();
   expect(request).toHaveBeenCalledWith('new@example.com');
-  expect(mockBack).toHaveBeenCalledTimes(1);
+  expect(mockClose).toHaveBeenCalledTimes(1);
   expect(useEmailSentNotice.getState().pending).toBe(true);
 
   expect(texts()).toContain(isolated('old@example.com'));
@@ -195,7 +194,7 @@ it.each<[authRepository.AuthErrorCategory, string]>([
   await type('new@example.com');
   await submit();
   expect(texts()).toContain(message);
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
   expect(useEmailSentNotice.getState().pending).toBe(false);
   expect(pendingLines()).toHaveLength(0);
   expect(store.pauseSync).not.toHaveBeenCalled();
@@ -207,43 +206,14 @@ it('session expired mid-edit (U2): sign-in-required copy, global guard ran', asy
   await type('new@example.com');
   await submit();
   expect(texts()).toContain(ar.account.errors.signInRequired);
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockClose).not.toHaveBeenCalled();
   expect(syncEngine.stop).toHaveBeenCalled();
   expect(store.pauseSync).toHaveBeenCalledWith('auth_required');
 });
 
-it('a Google account: no email pencil on the row, and a direct visit goes straight back (FR-014)', async () => {
+it('a Google account: no email pencil on the row (FR-014)', async () => {
   provider = 'google';
-  const request = jest.spyOn(authRepository, 'requestEmailChange');
   await render();
   expect(tree.root.findAll((n) => n.props.testID === 'profile-email-edit')).toHaveLength(0);
   expect(texts()).toContain(ar.account.locked.emailGoogle);
-  expect(mockBack).toHaveBeenCalledTimes(1);
-  expect(request).not.toHaveBeenCalled();
-});
-
-it('a Google account opening it directly never sees the form, so nothing can be sent (FR-014)', async () => {
-  provider = 'google';
-  await render();
-  expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
-  expect(
-    tree.root.findAll((n) => n.props.label === e.save && typeof n.props.onPress === 'function'),
-  ).toHaveLength(0);
-});
-
-it('nothing can be submitted while the sign-in methods are still loading', async () => {
-  jest.spyOn(authRepository, 'getAccountDetails').mockImplementation(() => new Promise(() => {}));
-  const request = jest.spyOn(authRepository, 'requestEmailChange');
-  await render();
-  expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
-  expect(
-    tree.root.findAll((n) => n.props.label === e.save && typeof n.props.onPress === 'function'),
-  ).toHaveLength(0);
-  expect(mockBack).not.toHaveBeenCalled();
-  expect(request).not.toHaveBeenCalled();
-});
-
-it('an email-only account stays on the screen', async () => {
-  await render();
-  expect(mockBack).not.toHaveBeenCalled();
 });

@@ -1,5 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,11 @@ import { Dialog } from '@/design-system/Dialog';
 import { Toast } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { ProfileCard } from '@/features/account/ProfileCard';
+import {
+  EmailChangeSheet,
+  NameEditSheet,
+  PasswordChangeSheet,
+} from '@/features/account/AccountEditSheets';
 import { ProfileHero } from '@/features/account/ProfileHero';
 import { editCapabilities } from '@/features/account/signInMethods';
 import { useAccountDetails } from '@/features/account/useAccountDetails';
@@ -42,6 +47,7 @@ export default function AccountScreen() {
     useDeleteAccount();
   const busy = signingOut || deleting;
   const name = profile?.displayName ?? '';
+  const [activeSheet, setActiveSheet] = useState<'name' | 'email' | 'password' | null>(null);
   // FR-020: the password screen sets the notice on success; it shows here once, as a toast.
   const passwordChanged = usePasswordChangedNotice();
   const [passwordToast, showPasswordToast] = useTimedFlag();
@@ -74,9 +80,9 @@ export default function AccountScreen() {
           email={email}
           pendingEmail={pendingEmail}
           capabilities={editCapabilities(signInMethods)}
-          onEditName={() => router.push('/(app)/account/name' as Href)}
-          onEditEmail={() => router.push('/(app)/account/email' as Href)}
-          onChangePassword={() => router.push('/(app)/account/password' as Href)}
+          onEditName={() => setActiveSheet('name')}
+          onEditEmail={() => setActiveSheet('email')}
+          onChangePassword={() => setActiveSheet('password')}
         />
       </ScrollView>
 
@@ -117,6 +123,12 @@ export default function AccountScreen() {
         confirmLoading={deleting}
       />
       <SignOutDialogs flow={signOutFlow} />
+      <NameEditSheet visible={activeSheet === 'name'} onClose={() => setActiveSheet(null)} />
+      <EmailChangeSheet visible={activeSheet === 'email'} onClose={() => setActiveSheet(null)} />
+      <PasswordChangeSheet
+        visible={activeSheet === 'password'}
+        onClose={() => setActiveSheet(null)}
+      />
     </View>
   );
 }
