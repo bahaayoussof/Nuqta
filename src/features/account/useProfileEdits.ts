@@ -69,6 +69,7 @@ export function useNameEdit() {
     save: mutation.mutate,
     saving: mutation.isPending,
     errorKey: mutation.isError ? nameEditErrorKey(mutation.error) : null,
+    reset: mutation.reset,
   };
 }
 
@@ -89,6 +90,7 @@ export function usePasswordChange() {
     change: mutation.mutate,
     changing: mutation.isPending,
     errorKey: mutation.isError ? passwordChangeErrorKey(mutation.error) : null,
+    reset: mutation.reset,
   };
 }
 
@@ -116,5 +118,6 @@ export function useEmailChange() {
     request: mutation.mutate,
     requesting: mutation.isPending,
     errorKey: mutation.isError ? emailChangeErrorKey(mutation.error) : null,
+    reset: mutation.reset,
   };
 }
