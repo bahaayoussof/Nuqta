@@ -13,6 +13,7 @@ import {
 
 import { type Db, LocalStoreError, openDb, type OpenDb } from './db';
 import { finishPendingSwap, readSchemaVersion } from './dbFiles';
+import { importLegacyStore } from './legacyStore';
 import { RECORD_TABLES, runMigrations, SCHEMA_VERSION } from './schema';
 
 export type Entity = 'person' | 'occasion' | 'transaction';
@@ -305,6 +306,9 @@ export async function openLocalStore(): Promise<LocalStore> {
   }
   try {
     const store = await createLocalStore(db);
+    // A notebook from the account-based build moves over once; a failed copy leaves the store
+    // empty and is tried again on the next start.
+    await importLegacyStore(store).catch(() => false);
     handle = db;
     current = store;
     return store;

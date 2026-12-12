@@ -65,6 +65,31 @@ export function formatAmountInput(text: string): string {
   return `${intPart}.${clean.slice(dot + 1)}`;
 }
 
+/**
+ * The amount field's next value as the user types (review finding 4, 2026-12-12). The grouping
+ * commas are the field's own, so a comma the user types is a decimal point: some keyboards' decimal
+ * key types `,` (or `٫`), and stripping it turned "12,5" into 125. A pasted "12,5" (a comma and one
+ * or two digits at the end) is read the same way. Deleting never turns a grouping comma into one.
+ */
+export function amountInputChange(previous: string, next: string): string {
+  let text = next.replace(/٫/g, '.');
+  if (text.length >= previous.length && !text.includes('.')) {
+    let i = 0;
+    while (i < previous.length && previous[i] === text[i]) i++;
+    const typedComma =
+      text.length === previous.length + 1 &&
+      text[i] === ',' &&
+      text.slice(i + 1) === previous.slice(i);
+    if (typedComma) {
+      text = `${text.slice(0, i)}.${text.slice(i + 1)}`;
+    } else if (text.length > previous.length + 1 && /,\d{1,2}$/.test(text)) {
+      const last = text.lastIndexOf(',');
+      text = `${text.slice(0, last)}.${text.slice(last + 1)}`;
+    }
+  }
+  return formatAmountInput(text);
+}
+
 export type AmountError = 'required' | 'invalid' | 'tooSmall' | 'tooLarge' | 'decimals';
 export type ParsedAmount = { ok: true; minor: number } | { ok: false; error: AmountError };
 

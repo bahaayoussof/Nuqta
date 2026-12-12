@@ -211,3 +211,20 @@ test('the restore dialog uses the normal action style, cancel left and restore r
     i18n.t('backup:restoreConfirm.confirm'),
   ]);
 });
+
+test('an empty phone that links finds the backup on Drive and asks before anything else', async () => {
+  onDrive = [backup];
+  await render();
+  const link = tree!.root.find(
+    (n) => typeof n.props?.onPress === 'function' && n.props.label === label('link'),
+  );
+  await act(async () => link.props.onPress());
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+  const all = texts().join(' ');
+  expect(all).toContain(i18n.t('backup:restoreConfirm.foundTitle'));
+  expect(all).toContain(i18n.t('backup:restoreConfirm.confirm'));
+});

@@ -4,12 +4,18 @@ import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/go
 
 import { BackupError } from './errors';
 
+/** What backup needs on every silent request: the app's hidden Drive folder and the email. */
 export const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.appdata',
   'https://www.googleapis.com/auth/userinfo.email',
-  // Name and photo for the account shown on the Backup screen.
-  'https://www.googleapis.com/auth/userinfo.profile',
 ];
+
+/**
+ * Asked for when linking: Drive plus the name and photo shown on the Account screen and Home.
+ * Silent requests never ask for the profile scope with Drive, so a link granted before it was
+ * added keeps backing up (review finding 3, 2026-12-12).
+ */
+export const LINK_SCOPES = [...DRIVE_SCOPES, 'https://www.googleapis.com/auth/userinfo.profile'];
 
 /** The linked Google account as shown in the app. */
 export type GoogleAccount = { email: string; name: string | null; photo: string | null };
@@ -94,7 +100,7 @@ export function createGoogleAuth(
     async link() {
       let granted: string;
       try {
-        granted = (await requireNative().authorize(DRIVE_SCOPES)).accessToken;
+        granted = (await requireNative().authorize(LINK_SCOPES)).accessToken;
       } catch (e) {
         throw e instanceof BackupError ? e : fromNative(e);
       }
@@ -102,7 +108,16 @@ export function createGoogleAuth(
       return readAccount(granted);
     },
     async profile() {
-      return readAccount(await accessToken());
+      // Its own silent request with the profile scope: null when the grant lacks it (an older
+      // link), and then the caller shows the email alone. Backup's Drive token is left alone.
+      let bearer: string | null;
+      try {
+        bearer = await requireNative().getAccessToken(LINK_SCOPES);
+      } catch (e) {
+        throw e instanceof BackupError ? e : fromNative(e);
+      }
+      if (!bearer) throw new BackupError('permission');
+      return readAccount(bearer);
     },
     accessToken,
     async invalidate(stale) {

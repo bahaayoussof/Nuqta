@@ -1,4 +1,4 @@
-import { formatAmount, parseAmount } from '@/lib/money';
+import { amountInputChange, formatAmount, parseAmount } from '@/lib/money';
 
 /** T008 — research R9: absolute value, grouping, 0–2 fraction digits, Latin digits. */
 
@@ -66,13 +66,12 @@ describe('formatAmount (bigint, 005)', () => {
     expect(formatAmount(0n, 'ar')).toBe('0');
   });
 
-  it.each([0, 1, 5, 10, 99, 100, 105, 150, 99999, 100000, 123456, 1000000000, -120000, 9007199254740991])(
-    'number %p output unchanged vs 004',
-    (n) => {
-      expect(formatAmount(n, 'en')).toBe(formatAmount004(n, 'en'));
-      expect(formatAmount(n, 'ar')).toBe(formatAmount004(n, 'ar'));
-    },
-  );
+  it.each([
+    0, 1, 5, 10, 99, 100, 105, 150, 99999, 100000, 123456, 1000000000, -120000, 9007199254740991,
+  ])('number %p output unchanged vs 004', (n) => {
+    expect(formatAmount(n, 'en')).toBe(formatAmount004(n, 'en'));
+    expect(formatAmount(n, 'ar')).toBe(formatAmount004(n, 'ar'));
+  });
 });
 
 describe('parseAmount (005)', () => {
@@ -115,5 +114,40 @@ describe('parseAmount (005)', () => {
 
   it('never rounds', () => {
     expect(parseAmount('0.019')).toEqual({ ok: false, error: 'decimals' });
+  });
+});
+
+// Review finding 4 (2026-12-12): a comma the user types is a decimal point, never dropped.
+describe('amountInputChange', () => {
+  /** Types `keys` one at a time into an empty field, as the form does. */
+  const type = (keys: string, start = '') =>
+    [...keys].reduce((value, key) => amountInputChange(value, value + key), start);
+
+  test('digits are grouped with commas as they are typed', () => {
+    expect(type('1234567')).toBe('1,234,567');
+  });
+
+  test.each([
+    ['12,5', '12.5'],
+    ['12٫5', '12.5'],
+    ['1234,75', '1,234.75'],
+    ['12.5', '12.5'],
+  ])('typing %s keeps the decimal: %s', (keys, shown) => {
+    expect(type(keys)).toBe(shown);
+    const parsed = parseAmount(shown);
+    expect(parsed.ok && parsed.minor).toBe(Math.round(Number(shown.replace(/,/g, '')) * 100));
+  });
+
+  test('a pasted "12,5" is twelve and a half; a pasted "1,234" is a thousands group', () => {
+    expect(amountInputChange('', '12,5')).toBe('12.5');
+    expect(amountInputChange('', '1,234')).toBe('1,234');
+  });
+
+  test('deleting back from "1,234" never makes a grouping comma a decimal point', () => {
+    expect(amountInputChange('1,234', '1,23')).toBe('123');
+  });
+
+  test('a comma typed after the decimal point is dropped', () => {
+    expect(type(',', '12.5')).toBe('12.5');
   });
 });

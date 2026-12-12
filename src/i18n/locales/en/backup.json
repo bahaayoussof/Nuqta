@@ -46,6 +46,8 @@
   },
   "restoreConfirm": {
     "title": "Restore the Google Drive backup?",
+    "foundTitle": "We found a backup on Google Drive",
+    "foundBody": "You have a backup from {{date}}. Restore it to this device?",
     "body": "The backup made {{date}} will replace all the data on this device.",
     "confirm": "Restore",
     "cancel": "Cancel",

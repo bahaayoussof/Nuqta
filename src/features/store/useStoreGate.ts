@@ -33,16 +33,26 @@ function stateOf(error: unknown): Exclude<StoreGateState, 'opening' | 'ready'> {
 }
 
 /**
+ * Opens the store and tells whether the start screen is behind us. A notebook that already holds
+ * records (brought over from the account-based build) has nothing to start: it opens to Home.
+ */
+export async function openStoreGate(): Promise<{ started: boolean }> {
+  const store = await openLocalStore();
+  if (await isStarted()) return { started: true };
+  const c = await store.counts();
+  if (c.persons + c.occasions + c.transactions === 0) return { started: false };
+  await markStarted();
+  return { started: true };
+}
+
+/**
  * Opens the device's store before any screen of `(app)` draws. A newer or unreadable store stays
  * untouched (constitution IV); `started` is false until the start screen was passed.
  */
 export function useStoreGate() {
   const query = useQuery({
     queryKey: storeGateKey,
-    queryFn: async () => {
-      await openLocalStore();
-      return { started: await isStarted() };
-    },
+    queryFn: openStoreGate,
     networkMode: 'always',
     retry: false,
     staleTime: Infinity,

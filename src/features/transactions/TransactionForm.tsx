@@ -19,12 +19,16 @@ import { SearchInput } from '@/design-system/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { matchesSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
-import { formatAmountInput } from '@/lib/money';
+import { amountInputChange } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
-import { transactionDefaultValues, transactionResolver, type TransactionFormValues } from './schemas';
+import {
+  transactionDefaultValues,
+  transactionResolver,
+  type TransactionFormValues,
+} from './schemas';
 import type { TransactionsErrorKey } from './useTransactions';
 
 /** What the direction changes in the form: only the tone and helper (US1 #2). */
@@ -136,7 +140,10 @@ export function TransactionForm({
       behavior="padding"
       keyboardVerticalOffset={-insets.bottom}
     >
-      <AppScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <AppScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <Controller
           control={control}
           name="direction"
@@ -161,7 +168,9 @@ export function TransactionForm({
               amountSlot={
                 <ReceiptAmountInput
                   value={amountField.value}
-                  onChangeText={(text) => amountField.onChange(formatAmountInput(text))}
+                  onChangeText={(text) =>
+                    amountField.onChange(amountInputChange(amountField.value, text))
+                  }
                   color={primaryTextColor}
                   placeholderColor={placeholderColor}
                   accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
@@ -169,7 +178,10 @@ export function TransactionForm({
               }
               amountFooter={
                 amountFieldState.error?.message ? (
-                  <Text accessibilityRole="alert" style={[styles.amountError, { color: colors.error }]}>
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.amountError, { color: colors.error }]}
+                  >
                     {fieldError(amountFieldState.error.message)}
                   </Text>
                 ) : null

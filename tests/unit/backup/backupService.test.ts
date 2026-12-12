@@ -15,6 +15,7 @@ import {
   type BackupDeps,
   keepThisDevice,
   KEEP_BACKUPS,
+  findRestorableBackup,
   linkDrive,
   linkedAccount,
   mergeWithLatest,
@@ -154,7 +155,7 @@ function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
     deviceId,
     createdAt,
     appVersion: '1.0.0',
-    persons: 0,
+    persons: 1, // every backup put here holds people
     occasions: 0,
     transactions: 0,
     bytes,
@@ -204,6 +205,7 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
 });
 
 test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   await linkDrive();
   for (let i = 0; i < 4; i++) {
     clock += 60_000;
@@ -214,6 +216,7 @@ test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, asyn
 });
 
 test('an upload Drive stored damaged is removed and never deletes an older backup', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   await linkDrive();
   for (let i = 0; i < 2; i++) {
     clock += 60_000;
@@ -227,6 +230,7 @@ test('an upload Drive stored damaged is removed and never deletes an older backu
 });
 
 test('another device’s unseen backup on Drive: nothing is uploaded, the conflict is recorded', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const theirs = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
   const result = await linkDrive();
   expect(result).toEqual({ kind: 'conflict' });
@@ -244,6 +248,51 @@ test('keep this device’s copy: uploads it as the newest backup and clears the 
   // The next backup sees its own copy on top: no new conflict.
   clock += 60_000;
   await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+});
+
+// --- Empty phone (review finding 1) -----------------------------------------------------------
+
+test('an empty phone linking to another device’s backup uploads nothing and raises no conflict', async () => {
+  const theirs = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  // Nothing uploaded; the backup already on Drive comes back for the user to decide on first.
+  expect(await linkDrive()).toMatchObject({ kind: 'nothing_to_save', found: { id: theirs } });
+  expect(files.map((f) => f.id)).toEqual([theirs]);
+  expect((await readBackupState()).conflict).toBeNull();
+  expect((await findRestorableBackup())?.id).toBe(theirs);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toEqual({ kind: 'nothing_to_save' });
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect(files).toHaveLength(1);
+});
+
+test('keep this device’s copy on an empty phone uploads nothing and keeps the real backup', async () => {
+  const theirs = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await writeBackupState({
+    linkedEmail: 'me@example.com',
+    conflict: { fileId: theirs, createdAt: clock - 1000 },
+  });
+  expect(await keepThisDevice()).toBeNull();
+  expect(files.map((f) => f.id)).toEqual([theirs]);
+  expect((await readBackupState()).conflict).toBeNull();
+  expect((await findRestorableBackup())?.id).toBe(theirs);
+});
+
+test('an empty backup on top never hides the older real one: restore brings that back', async () => {
+  const real = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 2000);
+  files.unshift({ ...files[0], id: 'empty', persons: 0, createdAt: clock - 1000 });
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  expect((await findRestorableBackup())?.id).toBe(real);
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma']);
+  expect((await readBackupState()).lastSyncedFileId).toBe(real);
+});
+
+test('this device’s own copy on top hides Restore', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  await keepThisDevice();
+  expect(await findRestorableBackup()).toBeNull();
 });
 
 // --- Restore ----------------------------------------------------------------------------------
@@ -347,9 +396,10 @@ test('automatic backup: only when linked, changed, and at least 15 minutes after
 });
 
 test('automatic backup never runs while a conflict waits for the user', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
   await linkDrive();
-  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await putPerson(requireCurrentStore().db, 'c', 'Camelia', 2);
   clock += AUTO_BACKUP_GAP_MS + 1;
   expect(await autoBackupIfDue()).toBeNull();
   expect(files).toHaveLength(1);
@@ -396,4 +446,9 @@ describe('linkedAccount', () => {
     auth.profile.mockResolvedValueOnce({ email: 'other@example.com', name: 'X', photo: null });
     expect(await linkedAccount()).toEqual({ email: 'me@example.com', name: null, photo: null });
   });
+});
+
+test('an empty phone linking to an empty Drive finds nothing and uploads nothing', async () => {
+  expect(await linkDrive()).toEqual({ kind: 'nothing_to_save', found: null });
+  expect(files).toHaveLength(0);
 });

@@ -94,6 +94,8 @@ async function driveStatus(deps: BackupDeps, state: BackupState): Promise<DriveS
 }
 
 async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup> {
+  // Last line of defence: an empty copy never reaches Drive, whatever path asked for it.
+  if (await isEmpty(store)) throw new BackupError('generic', new Error('empty notebook'));
   const stamp = await store.changeStamp();
   const snapshot = await takeSnapshot(store);
   const uploaded = await deps.drive.upload(snapshot.bytes, {
@@ -123,13 +125,26 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
   return uploaded;
 }
 
-export type BackupResult = { kind: 'backed_up'; backup: DriveBackup } | { kind: 'conflict' };
+export type BackupResult =
+  | { kind: 'backed_up'; backup: DriveBackup }
+  | { kind: 'conflict' }
+  /** `found`: on linking, Drive's newest backup with data, for the user to decide on first. */
+  | { kind: 'nothing_to_save'; found?: DriveBackup | null };
+
+/** A notebook that never held a person, occasion or transaction (deletes keep their rows). */
+async function isEmpty(store: LocalStore): Promise<boolean> {
+  const counts = await store.counts();
+  return counts.persons + counts.occasions + counts.transactions === 0;
+}
 
 /**
  * Uploads this device's data unless Drive's newest copy came from another device and was never
- * seen here: then nothing is uploaded and the conflict is recorded for the user to settle.
+ * seen here: then nothing is uploaded and the conflict is recorded for the user to settle. An
+ * empty notebook uploads nothing and raises no conflict: an empty copy on top of Drive would hide
+ * the real backup and, after `KEEP_BACKUPS` more, delete it.
  */
 async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promise<BackupResult> {
+  if (await isEmpty(store)) return { kind: 'nothing_to_save' };
   const state = await readBackupState();
   const status = await driveStatus(deps, state);
   if (status.kind === 'conflict') {
@@ -177,7 +192,10 @@ export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
         linkedName: account.name,
         linkedPhoto: account.photo,
       });
-      return backupUnlessConflict(deps, requireCurrentStore());
+      const result = await backupUnlessConflict(deps, requireCurrentStore());
+      if (result.kind !== 'nothing_to_save') return result;
+      // An empty phone uploads nothing; a backup already on Drive is shown to the user first.
+      return { kind: 'nothing_to_save', found: newestWithData(await deps.drive.list()) };
     }),
   );
 }
@@ -224,15 +242,22 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
   });
 }
 
-/** Conflict choice "keep this device's copy": uploads it as the newest backup. */
-export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup> {
-  return exclusive(() => recorded(() => upload(deps, requireCurrentStore())));
-}
-
-async function latestBackup(deps: BackupDeps): Promise<DriveBackup> {
-  const [latest] = await deps.drive.list();
-  if (!latest) throw new BackupError('not_found');
-  return latest;
+/**
+ * Conflict choice "keep this device's copy": uploads it as the newest backup. An empty notebook
+ * uploads nothing (it would bury the real backup); the conflict is cleared and Drive's backup
+ * stays restorable.
+ */
+export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null> {
+  return exclusive(() =>
+    recorded(async () => {
+      const store = requireCurrentStore();
+      if (await isEmpty(store)) {
+        await writeBackupState({ conflict: null, lastError: null });
+        return null;
+      }
+      return upload(deps, store);
+    }),
+  );
 }
 
 /** A backup with no person, occasion or transaction has nothing to bring back. */
@@ -240,19 +265,31 @@ function holdsData(backup: DriveBackup): boolean {
   return backup.persons + backup.occasions + backup.transactions > 0;
 }
 
-/**
- * Drive's newest backup when restoring it would bring something back: it holds data and it is not
- * the copy this device already saved, restored or merged. Otherwise null (the backup screen then
- * hides "Restore from Google Drive").
- */
-export async function findRestorableBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
-  const [latest] = await deps.drive.list();
-  if (!latest || !holdsData(latest)) return null;
-  const state = await readBackupState();
-  return latest.id === state.lastSyncedFileId ? null : latest;
+/** Drive's newest backup that holds data (an empty copy on top never hides an older real one). */
+function newestWithData(all: DriveBackup[]): DriveBackup | null {
+  return all.find(holdsData) ?? null;
 }
 
-/** Replaces this device's data with Drive's newest backup. Returns the reopened store. */
+async function latestBackup(deps: BackupDeps): Promise<DriveBackup> {
+  const latest = newestWithData(await deps.drive.list());
+  if (!latest) throw new BackupError('not_found');
+  return latest;
+}
+
+/**
+ * The backup "Restore from Google Drive" would bring back: Drive's newest backup that holds data,
+ * unless this device already holds it or something newer (its own last backup, restore or merge
+ * is on top). Otherwise null, and the backup screen hides the button.
+ */
+export async function findRestorableBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
+  const all = await deps.drive.list();
+  const state = await readBackupState();
+  if (all[0] && all[0].id === state.lastSyncedFileId) return null;
+  const latest = newestWithData(all);
+  return latest && latest.id !== state.lastSyncedFileId ? latest : null;
+}
+
+/** Replaces this device's data with Drive's newest backup that holds data. Returns the store. */
 export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
   return exclusive(() =>
     recorded(async () => {
@@ -274,7 +311,7 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
   );
 }
 
-/** Merges Drive's newest backup into this device's data, then backs up the result. */
+/** Merges Drive's newest backup that holds data into this device's, then backs up the result. */
 export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
   return exclusive(() =>
     recorded(async () => {
@@ -287,7 +324,7 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
   );
 }
 
-/** Start screen: links Google only to read the newest backup (no upload); an empty one is none. */
+/** Start screen: links Google only to read the newest backup that holds data (no upload). */
 export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null> {
   return exclusive(() =>
     recorded(async () => {
@@ -298,8 +335,7 @@ export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null
         linkedName: account.name,
         linkedPhoto: account.photo,
       });
-      const [latest] = await deps.drive.list();
-      return latest && holdsData(latest) ? latest : null;
+      return newestWithData(await deps.drive.list());
     }),
   );
 }

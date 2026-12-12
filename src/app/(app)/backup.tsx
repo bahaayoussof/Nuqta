@@ -22,6 +22,8 @@ import {
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { formatDateTime } from '@/lib/dates';
+import type { BackupResult } from '@/services/backup/backupService';
+import type { DriveBackup } from '@/services/backup/driveClient';
 import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
@@ -41,6 +43,18 @@ export default function BackupScreen() {
   const [confirm, setConfirm] = useState<'restore' | 'unlink' | null>(null);
   const [savedVisible, showSaved] = useTimedFlag();
   const [restoredVisible, showRestored] = useTimedFlag();
+  // A backup Drive already held when an empty phone linked: offered before anything else.
+  const [found, setFound] = useState<DriveBackup | null>(null);
+  // Saved → the toast; a conflict → its sheet; an empty notebook saves nothing, and a backup
+  // already on Drive is offered for restore first.
+  const afterBackup = (r: BackupResult) => {
+    if (r.kind === 'backed_up') showSaved();
+    else if (r.kind === 'conflict') showConflict(false);
+    else if (r.found) {
+      setFound(r.found);
+      setConfirm('restore');
+    }
+  };
   const insets = useSafeAreaInsets();
   const linked = Boolean(state?.linkedEmail);
   const latest = useLatestBackup(linked);
@@ -116,7 +130,7 @@ export default function BackupScreen() {
             <GoogleButton
               label={t('backup:screen.link')}
               busy={actions.link.isPending}
-              onPress={() => actions.link.mutate(undefined, { onSuccess: () => showSaved() })}
+              onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
             />
             <Text style={[styles.caption, { color: colors.textMuted }]}>
               {t('backup:screen.linkCaption')}
@@ -129,11 +143,7 @@ export default function BackupScreen() {
                 label={t('backup:screen.backupNow')}
                 loading={actions.backupNow.isPending}
                 disabled={busy}
-                onPress={() =>
-                  actions.backupNow.mutate(undefined, {
-                    onSuccess: (r) => (r.kind === 'backed_up' ? showSaved() : showConflict(false)),
-                  })
-                }
+                onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
               />
             ) : null}
             {latest.data ? (
@@ -162,27 +172,35 @@ export default function BackupScreen() {
 
       <Dialog
         visible={confirm === 'restore'}
-        title={t('backup:restoreConfirm.title')}
+        title={t(found ? 'backup:restoreConfirm.foundTitle' : 'backup:restoreConfirm.title')}
         description={
-          latest.data
-            ? [
-                t('backup:restoreConfirm.body', {
-                  date: formatDateTime(latest.data.createdAt, i18n.language),
-                }),
-                // Only when restoring would drop something: data here that Drive does not have.
-                unsaved.data ? t('backup:restoreConfirm.unsaved') : null,
-              ]
-                .filter(Boolean)
-                .join(' ')
-            : undefined
+          found
+            ? t('backup:restoreConfirm.foundBody', {
+                date: formatDateTime(found.createdAt, i18n.language),
+              })
+            : latest.data
+              ? [
+                  t('backup:restoreConfirm.body', {
+                    date: formatDateTime(latest.data.createdAt, i18n.language),
+                  }),
+                  // Only when restoring would drop something: data here that Drive does not have.
+                  unsaved.data ? t('backup:restoreConfirm.unsaved') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : undefined
         }
         cancelLabel={t('backup:restoreConfirm.cancel')}
-        confirmLabel={latest.data ? t('backup:restoreConfirm.confirm') : undefined}
+        confirmLabel={found || latest.data ? t('backup:restoreConfirm.confirm') : undefined}
         // Restoring is the step the user asked for, not a delete: the normal action style.
         confirmVariant="primary"
-        onCancel={() => setConfirm(null)}
+        onCancel={() => {
+          setConfirm(null);
+          setFound(null);
+        }}
         onConfirm={() => {
           setConfirm(null);
+          setFound(null);
           actions.restore.mutate(undefined, { onSuccess: () => showRestored() });
         }}
       />

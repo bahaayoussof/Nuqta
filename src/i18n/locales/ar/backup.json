@@ -46,6 +46,8 @@
   },
   "restoreConfirm": {
     "title": "ترجّع نسخة Google Drive؟",
+    "foundTitle": "لقينا نسخة على Google Drive",
+    "foundBody": "عندك نسخة اتعملت {{date}}. ترجّعها على الجهاز ده؟",
     "body": "النسخة اللي اتعملت {{date}} هتحل محل كل البيانات اللي على الجهاز ده.",
     "confirm": "رجّع النسخة",
     "cancel": "إلغاء",
