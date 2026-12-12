@@ -239,7 +239,7 @@ Rules:
 - Financial amounts may be visually stronger than surrounding text.
 - Avoid oversized headings in auth/settings screens.
 - Avoid using multiple font sizes for the same semantic role.
-- Currency should be visually secondary to the numeric amount when shown together.
+- Currency is smaller than the numeric amount when shown together, and always takes the amount's colour, never muted.
 
 ---
 
@@ -579,7 +579,7 @@ Visual reference: `files/design/exports/person_details_canonical/`.
 
 - top-right label: `صافي الحساب` (start edge; caption/secondary text)
 - large centered amount (amount large, colored by status (§5): positive `paid`, negative `received`, zero `textMuted`)
-- smaller currency, muted, on the same baseline right after the number in reading order
+- smaller currency, in the amount's colour (never muted), on the same baseline right after the number in reading order
 - centered semantic badge below amount (shared `Badge`, slightly larger padding than in rows)
 - padding `space5`, radius `lg`
 
@@ -1446,7 +1446,7 @@ Arabic UI currency:
 
 Amount presentation should visually prioritize the number.
 
-Currency should be smaller and secondary.
+Currency is smaller than the amount and always takes the amount's colour, on every screen and in both themes. It is never muted (owner, 2026-12-12).
 
 Formatting must be locale-aware.
 
