@@ -1,7 +1,7 @@
-// Drive backup trial: Home greets with the linked Google account's name and photo, and falls back
-// to the name typed on the welcome screen ("Use without an account").
+// Drive backup trial: Home greets with the linked Google account's name, and falls back to the
+// name typed on the welcome screen ("Use without an account"). The photo is not shown on Home.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { Image, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
@@ -50,24 +50,23 @@ function render(account: { email: string; name: string | null; photo: string | n
 }
 
 const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
-const photos = () => tree!.root.findAll((n) => n.props?.testID === 'home-google-photo');
+const images = () => tree!.root.findAllByType(Image);
 const localName = (displayName: string | null) =>
   jest
     .spyOn(profileModule, 'useProfile')
     .mockReturnValue({ profile: { displayName, currency: 'EGP' } } as never);
 
-test('linked: the Google name and photo lead, over the local name', () => {
+test('linked: the Google name leads, over the local name; its photo is not shown', () => {
   localName('Local');
   render({ email: 'me@example.com', name: 'Zaki Youssef', photo: 'https://lh3.example/p.jpg' });
   expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki Youssef' }));
-  expect(photos()[0]?.props.source).toEqual({ uri: 'https://lh3.example/p.jpg' });
+  expect(images()).toHaveLength(0);
 });
 
-test('not linked: the name typed on the welcome screen, no photo', () => {
+test('not linked: the name typed on the welcome screen', () => {
   localName('Zaki');
   render(null);
   expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki' }));
-  expect(photos()).toHaveLength(0);
 });
 
 test('linked without a Google name: falls back to the local name, then the plain greeting', () => {

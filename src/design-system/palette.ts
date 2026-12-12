@@ -19,6 +19,9 @@ export const colorsLight = {
   surfaceSubtle: '#F1F5F9',
   surfaceElevated: '#FFFFFF',
   overlay: 'rgba(15, 23, 42, 0.4)',
+  // Bottom sheets: darker than `surface` in light, so a card on the sheet stands out.
+  sheetSurface: '#EDF1F6',
+  sheetHandle: '#C2CBD6',
 
   textPrimary: '#0F172A',
   textSecondary: '#475569',
@@ -69,6 +72,8 @@ export const colorsDark = {
   surfaceSubtle: '#1C2634',
   surfaceElevated: '#222F40',
   overlay: 'rgba(0, 0, 0, 0.75)',
+  sheetSurface: '#222F40',
+  sheetHandle: '#3B4D66',
 
   textPrimary: '#F8FAFC',
   textSecondary: '#94A3B8',

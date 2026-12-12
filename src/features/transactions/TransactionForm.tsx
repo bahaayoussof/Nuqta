@@ -5,7 +5,7 @@ import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { CardSheet } from '@/design-system/CardSheet';
 import { Button } from '@/design-system/Button';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
 import { OptionList, type OptionListItem } from '@/design-system/OptionList';
@@ -121,6 +121,7 @@ export function TransactionForm({
   });
 
   const personOptions = personPickerOptions(persons);
+  const foundPersons = personOptions.filter((o) => matchesSearch(o.label, personQuery));
   const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
@@ -190,30 +191,31 @@ export function TransactionForm({
                       onPress={() => openSheet('person')}
                       errorText={fieldError(fieldState.error?.message)}
                     />
-                    <BottomSheet
+                    <CardSheet
                       visible={sheet === 'person'}
                       title={t('form.person')}
                       icon="user"
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
-                    >
-                      <View style={styles.sheet}>
+                      emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
+                      above={
                         <SearchInput
                           value={personQuery}
                           onChangeText={setPersonQuery}
                           placeholder={t('form.personSearch')}
                           clearAccessibilityLabel={t('form.close')}
                         />
-                        <OptionList
-                          options={personOptions.filter((o) => matchesSearch(o.label, personQuery))}
-                          selected={field.value || null}
-                          onSelect={(id) => {
-                            field.onChange(id);
-                            closeSheet();
-                          }}
-                        />
-                      </View>
-                    </BottomSheet>
+                      }
+                    >
+                      <OptionList
+                        options={foundPersons}
+                        selected={field.value || null}
+                        onSelect={(id) => {
+                          field.onChange(id);
+                          closeSheet();
+                        }}
+                      />
+                    </CardSheet>
                   </>
                 )}
               />
@@ -234,7 +236,7 @@ export function TransactionForm({
                       )}
                       onPress={() => openSheet('occasion')}
                     />
-                    <BottomSheet
+                    <CardSheet
                       visible={sheet === 'occasion'}
                       title={t('form.occasion')}
                       icon="confetti"
@@ -249,7 +251,7 @@ export function TransactionForm({
                           closeSheet();
                         }}
                       />
-                    </BottomSheet>
+                    </CardSheet>
                   </>
                 )}
               />
@@ -379,9 +381,6 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 14.5,
     lineHeight: 20,
-  },
-  sheet: {
-    gap: spacing.space3,
   },
   footer: {
     paddingHorizontal: 18,

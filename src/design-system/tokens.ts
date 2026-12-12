@@ -169,7 +169,24 @@ export const elevation = {
       elevation: 4,
     },
   },
-  /** Modal overlays — Dialog / BottomSheet (Component Showcase Level 3). */
+  /** The bottom sheet's own shadow, cast upwards on the scrim. */
+  sheet: {
+    light: {
+      shadowColor: 'rgba(15, 23, 42, 0.18)',
+      shadowOffset: { width: 0, height: -8 },
+      shadowRadius: 24,
+      shadowOpacity: 1,
+      elevation: 8,
+    },
+    dark: {
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowOffset: { width: 0, height: -8 },
+      shadowRadius: 24,
+      shadowOpacity: 1,
+      elevation: 8,
+    },
+  },
+  /** Modal overlays — Dialog (Component Showcase Level 3). */
   elevation2: {
     light: {
       shadowColor: 'rgba(15, 23, 42, 0.12)',

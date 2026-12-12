@@ -5,12 +5,11 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { CardSheet } from '@/design-system/CardSheet';
 import { Button } from '@/design-system/Button';
 import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
-import { FormGroup } from '@/design-system/FormGroup';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import type { IconName } from '@/design-system/Icon';
 import { MonthlyBars } from '@/design-system/MonthlyBars';
@@ -46,9 +45,8 @@ export default function HomeScreen() {
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
   const { loading, error, retry, summary, recent, months } = useDashboard();
-  // The linked Google account's name and photo lead; the local display name is the fallback.
+  // The linked Google account's name leads; the local display name is the fallback.
   const name = account?.name?.trim() || profile?.displayName?.trim();
-  const photo = account?.photo ?? null;
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const received = t('transactions:direction.received');
   const paid = t('transactions:direction.paid');
@@ -159,27 +157,25 @@ export default function HomeScreen() {
       </AppScrollView>
       <Fab icon="plus" accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
-      <BottomSheet
+      <CardSheet
         visible={adding}
         title={t('common:add.any')}
         icon="plus"
         closeAccessibilityLabel={t('transactions:form.close')}
         onClose={() => setAdding(false)}
       >
-        <FormGroup>
-          {ADDS.map(({ key, icon, href }) => (
-            <SettingsRow
-              key={key}
-              icon={icon}
-              label={t(`common:add.${key}`)}
-              onPress={() => {
-                setAdding(false);
-                router.push(href);
-              }}
-            />
-          ))}
-        </FormGroup>
-      </BottomSheet>
+        {ADDS.map(({ key, icon, href }) => (
+          <SettingsRow
+            key={key}
+            icon={icon}
+            label={t(`common:add.${key}`)}
+            onPress={() => {
+              setAdding(false);
+              router.push(href);
+            }}
+          />
+        ))}
+      </CardSheet>
     </View>
   );
 }
@@ -204,20 +200,10 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space4,
   },
   // Start-edge Text column (cerebrum bug-035: parent alignItems, not textAlign).
-  greetingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
   greeting: {
     flex: 1,
     alignItems: 'flex-start',
     gap: spacing.space1,
-  },
-  photo: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
   },
   sectionHeader: {
     flexDirection: 'row',
