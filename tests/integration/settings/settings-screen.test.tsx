@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
-import { Appearance, Text } from 'react-native';
+import { Appearance, Linking, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
@@ -115,16 +115,23 @@ describe('Settings screen', () => {
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
-  test.each(['سياسة الخصوصية', 'الدعم والمساعدة'])(
-    '(b) %s: coming-soon toast, navigates nowhere',
-    async (label) => {
-      const tree = await render(<SettingsScreen />);
-      await act(async () => pressableWith(tree, label).props.onPress());
-      expect(texts(tree)).toContain('لسه هيتعمل');
-      expect(mockPush).not.toHaveBeenCalled();
-      expect(mockBack).not.toHaveBeenCalled();
-    },
-  );
+  test('(b) the privacy policy opens its web page in the browser', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const tree = await render(<SettingsScreen />);
+    await act(async () => pressableWith(tree, 'سياسة الخصوصية').props.onPress());
+    expect(open).toHaveBeenCalledWith('https://bahaa.qzz.io/nuqta/privacy/');
+    expect(texts(tree)).not.toContain('لسه هيتعمل');
+    expect(mockPush).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  test.each(['الدعم والمساعدة'])('(b) %s: coming-soon toast, navigates nowhere', async (label) => {
+    const tree = await render(<SettingsScreen />);
+    await act(async () => pressableWith(tree, label).props.onPress());
+    expect(texts(tree)).toContain('لسه هيتعمل');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
 
   test('(b) the Account row opens the Google account and backup screen', async () => {
     const tree = await render(<SettingsScreen />);

@@ -17,6 +17,7 @@ import {
   restoreLatest,
   unlinkDrive,
 } from '@/services/backup/backupService';
+import { profileKey } from '@/features/profile/useProfile';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
 
 export const backupStateKey = ['backup', 'state'] as const;
@@ -63,8 +64,15 @@ export function useUnsavedChanges(enabled: boolean) {
   });
 }
 
-/** Backup state, Drive's newest copy and the unsaved flag all live under ['backup']. */
-const refreshState = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['backup'] });
+/**
+ * Backup state, Drive's newest copy and the unsaved flag all live under ['backup']; linking also
+ * keeps the Google name as the profile's display name.
+ */
+const refreshState = (qc: QueryClient) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: ['backup'] }),
+    qc.invalidateQueries({ queryKey: profileKey }),
+  ]);
 
 /** After a restore or merge every screen's data changed: read it all again. */
 const refreshAll = (qc: QueryClient) => qc.invalidateQueries();

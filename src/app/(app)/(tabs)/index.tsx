@@ -45,8 +45,9 @@ export default function HomeScreen() {
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
   const { loading, error, retry, summary, recent, months } = useDashboard();
-  // The linked Google account's name leads; the local display name is the fallback.
-  const name = account?.name?.trim() || profile?.displayName?.trim();
+  // The notebook's own name leads (set from Google on linking, editable on the account screen);
+  // the linked Google account's name covers a link made before it was kept.
+  const name = profile?.displayName?.trim() || account?.name?.trim();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const received = t('transactions:direction.received');
   const paid = t('transactions:direction.paid');

@@ -8,10 +8,14 @@ import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
+import { FormGroup } from '@/design-system/FormGroup';
+import { SettingsRow } from '@/design-system/SettingsRow';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
 import { GoogleButton } from '@/features/backup/GoogleButton';
+import { NameSheet } from '@/features/profile/NameSheet';
+import { useProfile, useSetDisplayName } from '@/features/profile/useProfile';
 import {
   backupActionErrorKey,
   useBackupActions,
@@ -43,6 +47,11 @@ export default function BackupScreen() {
   const [confirm, setConfirm] = useState<'restore' | 'unlink' | null>(null);
   const [savedVisible, showSaved] = useTimedFlag();
   const [restoredVisible, showRestored] = useTimedFlag();
+  const [nameSavedVisible, showNameSaved] = useTimedFlag();
+  const [editingName, setEditingName] = useState(false);
+  const { profile } = useProfile();
+  const setDisplayName = useSetDisplayName();
+  const displayName = profile.displayName?.trim() ?? '';
   // A backup Drive already held when an empty phone linked: offered before anything else.
   const [found, setFound] = useState<DriveBackup | null>(null);
   // Saved → the toast; a conflict → its sheet; an empty notebook saves nothing, and a backup
@@ -88,6 +97,16 @@ export default function BackupScreen() {
           />
         ) : null}
         <View style={styles.body}>
+          {/* The name Home greets with: typed at the start, or Google's on linking; kept after
+              sign-out, and editable here. */}
+          <FormGroup>
+            <SettingsRow
+              icon="user"
+              label={displayName || t('backup:screen.nameEmpty')}
+              accessibilityLabel={`${t('backup:screen.nameRow')}, ${displayName || t('backup:screen.nameEmpty')}`}
+              onPress={() => setEditingName(true)}
+            />
+          </FormGroup>
           <Text style={[styles.text, { color: colors.textSecondary }]}>
             {t('backup:screen.intro')}
           </Text>
@@ -168,8 +187,21 @@ export default function BackupScreen() {
       <ToastOverlay position="bottom">
         <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
         <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
+        <Toast visible={nameSavedVisible} message={t('backup:screen.nameSaved')} />
       </ToastOverlay>
 
+      <NameSheet
+        visible={editingName}
+        initial={displayName}
+        title={t('backup:screen.nameEditTitle')}
+        subtitle={t('backup:screen.nameEditBody')}
+        buttonLabel={t('backup:screen.nameSave')}
+        onClose={() => setEditingName(false)}
+        onSave={(name) => {
+          setEditingName(false);
+          setDisplayName.mutate(name, { onSuccess: () => showNameSaved() });
+        }}
+      />
       <Dialog
         visible={confirm === 'restore'}
         title={t(found ? 'backup:restoreConfirm.foundTitle' : 'backup:restoreConfirm.title')}

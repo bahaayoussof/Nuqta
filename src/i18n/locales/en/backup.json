@@ -26,6 +26,12 @@
   },
   "screen": {
     "title": "Account",
+    "nameRow": "Name",
+    "nameEmpty": "Add your name",
+    "nameEditTitle": "Edit your name",
+    "nameEditBody": "It shows in the greeting on Home.",
+    "nameSave": "Save",
+    "nameSaved": "Name saved",
     "back": "Back",
     "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
     "link": "Link Google Account",

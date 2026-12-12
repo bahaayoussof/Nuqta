@@ -56,11 +56,17 @@ const localName = (displayName: string | null) =>
     .spyOn(profileModule, 'useProfile')
     .mockReturnValue({ profile: { displayName, currency: 'EGP' } } as never);
 
-test('linked: the Google name leads, over the local name; its photo is not shown', () => {
-  localName('Local');
+test('linked: the saved name leads (linking saves Google’s, an edit replaces it); no photo', () => {
+  localName('Zaki');
   render({ email: 'me@example.com', name: 'Zaki Youssef', photo: 'https://lh3.example/p.jpg' });
-  expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki Youssef' }));
+  expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki' }));
   expect(images()).toHaveLength(0);
+});
+
+test('linked before the name was saved: the Google name fills in', () => {
+  localName(null);
+  render({ email: 'me@example.com', name: 'Zaki Youssef', photo: null });
+  expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki Youssef' }));
 });
 
 test('not linked: the name typed on the welcome screen', () => {

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { LOCAL_READ } from '@/features/transactions/queries';
 import { DEFAULT_PROFILE, requireCurrentStore } from '@/services/local/localStore';
@@ -16,4 +16,17 @@ export function useProfile() {
     ...LOCAL_READ,
   });
   return { profile: query.data ?? DEFAULT_PROFILE };
+}
+
+/** Saves the display name Home greets with; Home and the account screen read it again. */
+export function useSetDisplayName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (displayName: string) => {
+      const store = requireCurrentStore();
+      await store.setProfile({ ...(await store.profile()), displayName });
+    },
+    networkMode: 'always',
+    onSettled: () => qc.invalidateQueries({ queryKey: profileKey }),
+  });
 }

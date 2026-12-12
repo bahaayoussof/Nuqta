@@ -21,6 +21,7 @@ import {
   mergeWithLatest,
   restoreLatest,
   setBackupDeps,
+  unlinkDrive,
 } from '@/services/backup/backupService';
 import {
   getDeviceId,
@@ -451,4 +452,30 @@ describe('linkedAccount', () => {
 test('an empty phone linking to an empty Drive finds nothing and uploads nothing', async () => {
   expect(await linkDrive()).toEqual({ kind: 'nothing_to_save', found: null });
   expect(files).toHaveLength(0);
+});
+
+// --- The Google name is kept on the phone (review finding 5) ------------------------------------
+
+test('linking saves the Google name as the notebook’s name, and it stays after sign-out', async () => {
+  const store = requireCurrentStore();
+  await store.setProfile({ displayName: 'Typed', currency: 'EGP' });
+  (auth.link as jest.Mock).mockResolvedValueOnce({
+    email: 'me@example.com',
+    name: ' Zaki Youssef ',
+    photo: null,
+  });
+  await linkDrive();
+  expect((await store.profile()).displayName).toBe('Zaki Youssef');
+  await unlinkDrive();
+  expect((await store.profile()).displayName).toBe('Zaki Youssef');
+});
+
+test('an older link fills an empty name from Google, but never replaces an edited one', async () => {
+  const store = requireCurrentStore();
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  await linkedAccount();
+  expect((await store.profile()).displayName).toBe('Zaki');
+  await store.setProfile({ displayName: 'Edited', currency: 'EGP' });
+  await linkedAccount();
+  expect((await store.profile()).displayName).toBe('Edited');
 });

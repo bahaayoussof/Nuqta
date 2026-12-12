@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -20,11 +20,14 @@ import { useTimedFlag } from '@/lib/useTimedFlag';
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
 const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
+/** The privacy policy page (Arabic and English), on the developer's own domain. */
+const PRIVACY_POLICY_URL = 'https://bahaa.qzz.io/nuqta/privacy/';
+
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
  * then preferences, data, privacy and about. Language switches the whole app live (011
- * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; unbuilt rows
- * (export, privacy policy, support) only show the coming-soon toast (FR-005). Hook calls only.
+ * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
+ * opens its web page in the browser; support still shows the coming-soon toast (FR-005).
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -103,7 +106,14 @@ export default function SettingsScreen() {
             }
           />,
         ])}
-        {section(t('settings:sections.privacy'), [comingSoonRow('privacy', 'shield')])}
+        {section(t('settings:sections.privacy'), [
+          <SettingsRow
+            key="privacy"
+            icon="shield"
+            label={t('settings:rows.privacy')}
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+          />,
+        ])}
         {section(t('settings:sections.about'), [
           <SettingsRow
             key="about"

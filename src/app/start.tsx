@@ -4,14 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
-import { FormGroup } from '@/design-system/FormGroup';
-import { TextInput } from '@/design-system/TextInput';
 import { Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import { backupActionErrorKey, useBackupActions } from '@/features/backup/useBackup';
+import { NameSheet } from '@/features/profile/NameSheet';
 import { StoreStatusView } from '@/features/store/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
 import { formatDateTime } from '@/lib/dates';
@@ -35,7 +33,6 @@ export default function StartScreen() {
   const markStarted = useMarkStarted();
   const { linkForRestore, restore } = useBackupActions();
   const [askingName, setAskingName] = useState(false);
-  const [name, setName] = useState('');
 
   if (gate.state !== 'ready') {
     return <StoreStatusView state={gate.state} onRetry={gate.retry} />;
@@ -45,9 +42,9 @@ export default function StartScreen() {
     await markStarted();
     router.replace('/(app)/(tabs)' as Href);
   };
-  const enterWithName = async () => {
+  const enterWithName = async (name: string) => {
     const store = requireCurrentStore();
-    await store.setProfile({ ...(await store.profile()), displayName: name.trim() });
+    await store.setProfile({ ...(await store.profile()), displayName: name });
     setAskingName(false);
     await enter();
   };
@@ -126,35 +123,14 @@ export default function StartScreen() {
         )}
       </View>
 
-      <BottomSheet
+      <NameSheet
         visible={askingName}
         title={t('backup:start.nameTitle')}
         subtitle={t('backup:start.nameBody')}
-        icon="user"
-        closeAccessibilityLabel={t('backup:start.nameClose')}
+        buttonLabel={t('backup:start.nameContinue')}
         onClose={() => setAskingName(false)}
-      >
-        <View style={styles.sheet}>
-          <FormGroup>
-            <TextInput
-              presentation="grouped"
-              leadingIcon="user"
-              label={t('backup:start.nameLabel')}
-              placeholder={t('backup:start.namePlaceholder')}
-              autoCapitalize="words"
-              autoComplete="name"
-              textContentType="name"
-              value={name}
-              onChangeText={setName}
-            />
-          </FormGroup>
-          <Button
-            label={t('backup:start.nameContinue')}
-            disabled={name.trim().length === 0}
-            onPress={() => void enterWithName()}
-          />
-        </View>
-      </BottomSheet>
+        onSave={(name) => void enterWithName(name)}
+      />
     </View>
   );
 }
@@ -164,7 +140,6 @@ const useStyles = createStyles((t) => ({
   identity: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.space4 },
   actions: { gap: spacing.space3 },
   skip: { alignItems: 'center', paddingVertical: spacing.space2 },
-  sheet: { gap: spacing.space4 },
   title: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'center' },
   body: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'center' },
 }));

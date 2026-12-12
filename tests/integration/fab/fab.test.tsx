@@ -9,6 +9,7 @@ import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import { BottomSheet } from '@/design-system/BottomSheet';
+import { Button } from '@/design-system/Button';
 import { Fab } from '@/design-system/Fab';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import * as backupModule from '@/features/backup/useBackup';
@@ -68,10 +69,12 @@ test.each([
   ['persons', PersonsScreen, 'person', '/person/new'],
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
   ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
-] as const)('%s: FAB adds straight away; no header add button', (ns, Screen, key, href) => {
+] as const)('%s: FAB adds straight away; no header add button', (_ns, Screen, key, href) => {
   const tree = render(<Screen />);
+  // No compact add button in the header (its old `add` label was removed with it).
   const header = tree.root.findAll(
-    (n) => n.props?.label === i18n.t(`${ns}:add`) && n.props?.size === 'compact',
+    (n) =>
+      n.type === Button && n.props?.size === 'compact' && typeof n.props?.onPress === 'function',
   );
   expect(header).toHaveLength(0);
   const fab = tree.root.findByType(Fab);

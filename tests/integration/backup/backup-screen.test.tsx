@@ -228,3 +228,30 @@ test('an empty phone that links finds the backup on Drive and asks before anythi
   expect(all).toContain(i18n.t('backup:restoreConfirm.foundTitle'));
   expect(all).toContain(i18n.t('backup:restoreConfirm.confirm'));
 });
+
+test('the name row shows the saved name and edits it', async () => {
+  await harness.store.setProfile({ displayName: 'Zaki', currency: 'EGP' });
+  await render();
+  expect(texts()).toContain('Zaki');
+  const row = tree!.root.find(
+    (n) => typeof n.props?.onPress === 'function' && n.props.label === 'Zaki',
+  );
+  await act(async () => row.props.onPress());
+  const input = tree!.root.find(
+    (n) => n.props?.label === i18n.t('backup:start.nameLabel') && n.props.onChangeText,
+  );
+  expect(input.props.value).toBe('Zaki');
+  await act(async () => input.props.onChangeText('  Zaki Youssef '));
+  const save = tree!.root.find(
+    (n) =>
+      typeof n.props?.onPress === 'function' && n.props.label === i18n.t('backup:screen.nameSave'),
+  );
+  await act(async () => save.props.onPress());
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+  expect((await harness.store.profile()).displayName).toBe('Zaki Youssef');
+  expect(texts()).toContain('Zaki Youssef');
+});

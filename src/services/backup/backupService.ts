@@ -192,12 +192,28 @@ export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
         linkedName: account.name,
         linkedPhoto: account.photo,
       });
+      await keepGoogleName(account.name, true);
       const result = await backupUnlessConflict(deps, requireCurrentStore());
       if (result.kind !== 'nothing_to_save') return result;
       // An empty phone uploads nothing; a backup already on Drive is shown to the user first.
       return { kind: 'nothing_to_save', found: newestWithData(await deps.drive.list()) };
     }),
   );
+}
+
+/**
+ * Keeps the Google name as the notebook's own display name, so Home still greets by name after
+ * sign-out and a backup carries it. A new link writes it; otherwise it only fills an empty name,
+ * so a name the user edited stays.
+ */
+async function keepGoogleName(name: string | null, replace: boolean): Promise<void> {
+  const store = currentStoreOrNull();
+  const trimmed = name?.trim();
+  if (!store || !trimmed) return;
+  const profile = await store.profile();
+  if (!replace && profile.displayName?.trim()) return;
+  if (profile.displayName === trimmed) return;
+  await store.setProfile({ ...profile, displayName: trimmed });
 }
 
 /**
@@ -209,10 +225,14 @@ export async function linkedAccount(deps = defaultDeps()): Promise<GoogleAccount
   const state = await readBackupState();
   if (!state.linkedEmail) return null;
   const known = { email: state.linkedEmail, name: state.linkedName, photo: state.linkedPhoto };
-  if (known.name !== null || known.photo !== null) return known;
+  if (known.name !== null || known.photo !== null) {
+    await keepGoogleName(known.name, false).catch(() => undefined);
+    return known;
+  }
   const fresh = await deps.auth.profile().catch(() => null);
   if (!fresh || fresh.email !== state.linkedEmail) return known;
   await writeBackupState({ linkedName: fresh.name, linkedPhoto: fresh.photo });
+  await keepGoogleName(fresh.name, false).catch(() => undefined);
   return { ...known, name: fresh.name, photo: fresh.photo };
 }
 
@@ -335,6 +355,7 @@ export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null
         linkedName: account.name,
         linkedPhoto: account.photo,
       });
+      await keepGoogleName(account.name, true);
       return newestWithData(await deps.drive.list());
     }),
   );
