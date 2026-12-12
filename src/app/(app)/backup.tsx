@@ -77,11 +77,16 @@ export default function BackupScreen() {
         ) : null}
 
         {!linked ? (
-          <GoogleButton
-            label={t('backup:screen.link')}
-            busy={actions.link.isPending}
-            onPress={() => actions.link.mutate(undefined, { onSuccess: () => showSaved() })}
-          />
+          <View style={styles.group}>
+            <GoogleButton
+              label={t('backup:screen.link')}
+              busy={actions.link.isPending}
+              onPress={() => actions.link.mutate(undefined, { onSuccess: () => showSaved() })}
+            />
+            <Text style={[styles.caption, { color: colors.textMuted }]}>
+              {t('backup:screen.linkCaption')}
+            </Text>
+          </View>
         ) : (
           <View style={styles.group}>
             <Text style={[styles.strong, { color: colors.textPrimary }]}>
@@ -175,6 +180,7 @@ const useStyles = createStyles((t) => ({
   body: { padding: spacing.space6, gap: spacing.space4 },
   group: { gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
+  caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
   toast: {
     position: 'absolute',
