@@ -18,6 +18,7 @@ import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { formatMonthName } from '@/lib/dates';
@@ -43,8 +44,11 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
+  const { data: account } = useLinkedAccount();
   const { loading, error, retry, summary, recent, months } = useDashboard();
-  const name = profile?.displayName?.trim();
+  // The linked Google account's name and photo lead; the local display name is the fallback.
+  const name = account?.name?.trim() || profile?.displayName?.trim();
+  const photo = account?.photo ?? null;
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const received = t('transactions:direction.received');
   const paid = t('transactions:direction.paid');
@@ -200,9 +204,20 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space4,
   },
   // Start-edge Text column (cerebrum bug-035: parent alignItems, not textAlign).
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+  },
   greeting: {
+    flex: 1,
     alignItems: 'flex-start',
     gap: spacing.space1,
+  },
+  photo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
   sectionHeader: {
     flexDirection: 'row',

@@ -137,7 +137,10 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     lineHeight: t.typography.body.lineHeight,
   },
+  // Cancel on the left, the action on the right, in Arabic and English alike (owner, 2026-12-12):
+  // the row ignores the layout direction so RTL does not swap them.
   actions: {
+    direction: 'ltr',
     flexDirection: 'row',
     gap: spacing.space3,
     marginTop: spacing.space3,

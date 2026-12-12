@@ -16,6 +16,7 @@ import {
   keepThisDevice,
   KEEP_BACKUPS,
   linkDrive,
+  linkedAccount,
   mergeWithLatest,
   restoreLatest,
   setBackupDeps,
@@ -27,6 +28,7 @@ import {
   writeBackupState,
 } from '@/services/backup/deviceState';
 import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
+import { BackupError } from '@/services/backup/errors';
 import type { Db } from '@/services/local/db';
 import {
   closeLocalStore,
@@ -91,6 +93,11 @@ const drive: DriveClient = {
 
 const auth = {
   link: jest.fn(async () => ({ email: 'me@example.com', name: null, photo: null })),
+  profile: jest.fn(async () => ({
+    email: 'me@example.com',
+    name: 'Zaki',
+    photo: 'https://lh3.example/p.jpg' as string | null,
+  })),
   accessToken: jest.fn(async () => 'token'),
   invalidate: jest.fn(async () => undefined),
   unlink: jest.fn(async () => undefined),
@@ -346,4 +353,47 @@ test('automatic backup never runs while a conflict waits for the user', async ()
   clock += AUTO_BACKUP_GAP_MS + 1;
   expect(await autoBackupIfDue()).toBeNull();
   expect(files).toHaveLength(1);
+});
+
+// --- Linked account (name and photo) ---------------------------------------------------------
+
+describe('linkedAccount', () => {
+  test('not linked: null, Google never asked', async () => {
+    expect(await linkedAccount()).toBeNull();
+    expect(auth.profile).not.toHaveBeenCalled();
+  });
+
+  test('a link that kept the name and photo answers from the device', async () => {
+    await writeBackupState({
+      linkedEmail: 'me@example.com',
+      linkedName: 'Zaki',
+      linkedPhoto: null,
+    });
+    expect(await linkedAccount()).toEqual({ email: 'me@example.com', name: 'Zaki', photo: null });
+    expect(auth.profile).not.toHaveBeenCalled();
+  });
+
+  test('an older link without them reads them once from Google and keeps them', async () => {
+    await writeBackupState({ linkedEmail: 'me@example.com' });
+    const account = { email: 'me@example.com', name: 'Zaki', photo: 'https://lh3.example/p.jpg' };
+    expect(await linkedAccount()).toEqual(account);
+    expect(await readBackupState()).toMatchObject({
+      linkedName: 'Zaki',
+      linkedPhoto: 'https://lh3.example/p.jpg',
+    });
+    expect(await linkedAccount()).toEqual(account);
+    expect(auth.profile).toHaveBeenCalledTimes(1);
+  });
+
+  test('when Google cannot be read (offline, old grant) the email stands alone', async () => {
+    await writeBackupState({ linkedEmail: 'me@example.com' });
+    auth.profile.mockRejectedValueOnce(new BackupError('permission'));
+    expect(await linkedAccount()).toEqual({ email: 'me@example.com', name: null, photo: null });
+  });
+
+  test('another account’s profile is never shown', async () => {
+    await writeBackupState({ linkedEmail: 'me@example.com' });
+    auth.profile.mockResolvedValueOnce({ email: 'other@example.com', name: 'X', photo: null });
+    expect(await linkedAccount()).toEqual({ email: 'me@example.com', name: null, photo: null });
+  });
 });

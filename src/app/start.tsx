@@ -1,9 +1,13 @@
 import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
+import { FormGroup } from '@/design-system/FormGroup';
+import { TextInput } from '@/design-system/TextInput';
 import { Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
@@ -11,12 +15,14 @@ import { backupActionErrorKey, useBackupActions } from '@/features/backup/useBac
 import { StoreStatusView } from '@/features/store/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
 import { formatDateTime } from '@/lib/dates';
+import { requireCurrentStore } from '@/services/local/localStore';
 
 /**
  * First run: one "Continue with Google". After Google's screens it looks for a Drive backup:
  * found → its date and counts, restore or start empty (a later backup then asks how to settle the
  * two copies); none → straight in, with backup linked. "Use without an account" keeps the app
- * offline-first: Drive can be linked later from Settings.
+ * offline-first: a sheet asks for the name Home greets (kept in the local store, so a later backup
+ * carries it); Continue waits for a name, and closing the sheet stays here.
  */
 export default function StartScreen() {
   const styles = useStyles();
@@ -28,6 +34,8 @@ export default function StartScreen() {
   const gate = useStoreGate();
   const markStarted = useMarkStarted();
   const { linkForRestore, restore } = useBackupActions();
+  const [askingName, setAskingName] = useState(false);
+  const [name, setName] = useState('');
 
   if (gate.state !== 'ready') {
     return <StoreStatusView state={gate.state} onRetry={gate.retry} />;
@@ -36,6 +44,12 @@ export default function StartScreen() {
   const enter = async () => {
     await markStarted();
     router.replace('/(app)/(tabs)' as Href);
+  };
+  const enterWithName = async () => {
+    const store = requireCurrentStore();
+    await store.setProfile({ ...(await store.profile()), displayName: name.trim() });
+    setAskingName(false);
+    await enter();
   };
   const found = linkForRestore.data;
   const busy = linkForRestore.isPending || restore.isPending;
@@ -101,7 +115,7 @@ export default function StartScreen() {
               accessibilityRole="button"
               disabled={busy}
               hitSlop={spacing.space3}
-              onPress={() => void enter()}
+              onPress={() => setAskingName(true)}
               style={styles.skip}
             >
               <Text style={[styles.body, { color: colors.textSecondary }]}>
@@ -111,6 +125,36 @@ export default function StartScreen() {
           </>
         )}
       </View>
+
+      <BottomSheet
+        visible={askingName}
+        title={t('backup:start.nameTitle')}
+        subtitle={t('backup:start.nameBody')}
+        icon="user"
+        closeAccessibilityLabel={t('backup:start.nameClose')}
+        onClose={() => setAskingName(false)}
+      >
+        <View style={styles.sheet}>
+          <FormGroup>
+            <TextInput
+              presentation="grouped"
+              leadingIcon="user"
+              label={t('backup:start.nameLabel')}
+              placeholder={t('backup:start.namePlaceholder')}
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              value={name}
+              onChangeText={setName}
+            />
+          </FormGroup>
+          <Button
+            label={t('backup:start.nameContinue')}
+            disabled={name.trim().length === 0}
+            onPress={() => void enterWithName()}
+          />
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -120,6 +164,7 @@ const useStyles = createStyles((t) => ({
   identity: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.space4 },
   actions: { gap: spacing.space3 },
   skip: { alignItems: 'center', paddingVertical: spacing.space2 },
+  sheet: { gap: spacing.space4 },
   title: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'center' },
   body: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'center' },
 }));

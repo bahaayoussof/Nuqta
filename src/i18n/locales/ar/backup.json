@@ -18,7 +18,13 @@
     "restoring": "بنرجّع بياناتك…",
     "continueWithGoogle": "المتابعة بحساب Google",
     "withoutGoogle": "استخدم بدون حساب",
-    "startEmpty": "ابدأ من غير النسخة دي"
+    "startEmpty": "ابدأ من غير النسخة دي",
+    "nameTitle": "اسمك إيه؟",
+    "nameBody": "هنستخدمه في الترحيب في الصفحة الرئيسية.",
+    "nameLabel": "الاسم",
+    "namePlaceholder": "اكتب اسمك",
+    "nameContinue": "متابعة",
+    "nameClose": "إغلاق"
   },
   "screen": {
     "title": "الحساب",
@@ -42,7 +48,8 @@
     "title": "ترجّع نسخة Google Drive؟",
     "body": "النسخة اللي اتعملت {{date}} هتحل محل كل البيانات اللي على الجهاز ده.",
     "confirm": "رجّع النسخة",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "unsaved": "في تعديلات على الجهاز ده لسه ما اتحفظتش على حسابك، وهتضيع لو رجّعت النسخة."
   },
   "unlinkConfirm": {
     "title": "تسجّل الخروج من Google؟",

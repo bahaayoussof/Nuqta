@@ -18,6 +18,7 @@ import {
   useBackupState,
   useConflictSheet,
   useLatestBackup,
+  useLinkedAccount,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { formatDateTime } from '@/lib/dates';
@@ -43,6 +44,7 @@ export default function BackupScreen() {
   const insets = useSafeAreaInsets();
   const linked = Boolean(state?.linkedEmail);
   const latest = useLatestBackup(linked);
+  const account = useLinkedAccount();
   const unsaved = useUnsavedChanges(linked);
   const busy =
     actions.link.isPending ||
@@ -65,9 +67,9 @@ export default function BackupScreen() {
       <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
         {linked && state?.linkedEmail ? (
           <GoogleAccountHero
-            name={state.linkedName}
+            name={account.data?.name ?? state.linkedName}
             email={state.linkedEmail}
-            photo={state.linkedPhoto}
+            photo={account.data?.photo ?? state.linkedPhoto}
           />
         ) : null}
         <View style={styles.body}>
@@ -162,13 +164,21 @@ export default function BackupScreen() {
         title={t('backup:restoreConfirm.title')}
         description={
           latest.data
-            ? t('backup:restoreConfirm.body', {
-                date: formatDateTime(latest.data.createdAt, i18n.language),
-              })
+            ? [
+                t('backup:restoreConfirm.body', {
+                  date: formatDateTime(latest.data.createdAt, i18n.language),
+                }),
+                // Only when restoring would drop something: data here that Drive does not have.
+                unsaved.data ? t('backup:restoreConfirm.unsaved') : null,
+              ]
+                .filter(Boolean)
+                .join(' ')
             : undefined
         }
         cancelLabel={t('backup:restoreConfirm.cancel')}
         confirmLabel={latest.data ? t('backup:restoreConfirm.confirm') : undefined}
+        // Restoring is the step the user asked for, not a delete: the normal action style.
+        confirmVariant="primary"
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
