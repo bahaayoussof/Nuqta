@@ -26,7 +26,7 @@
     "back": "Back",
     "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
     "link": "Link Google Account",
-    "linkCaption": "Backs up to your Google Drive",
+    "linkCaption": "Backs up to your Google",
     "linking": "Linking…",
     "linkedAs": "Linked to {{email}}",
     "lastBackup": "Last backup: {{when}}",
