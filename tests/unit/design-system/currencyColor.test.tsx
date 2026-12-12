@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
@@ -69,11 +68,6 @@ const cases: [string, ReactElement, string[]][] = [
   [
     'OccasionHeroCard',
     <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} {...person} />,
-    ['7'],
-  ],
-  [
-    'BalanceSummary',
-    <BalanceSummary key="bs" balanceMinor={700n} status="negative" currencyLabel={CUR} />,
     ['7'],
   ],
 ];

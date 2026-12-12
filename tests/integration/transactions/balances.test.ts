@@ -3,10 +3,6 @@
 // person keeps its balance; Occasion Details list and counts follow every write (US2 #5).
 import { QueryClient } from '@tanstack/react-query';
 
-import {
-  amountRole as summaryRole,
-  statusTone as summaryTone,
-} from '@/design-system/BalanceSummary';
 import { amountRole as rowRole, statusTone as rowTone } from '@/design-system/PersonRow';
 import { countByStatus, filterPersons, statusDot } from '@/features/persons/search';
 import {
@@ -130,7 +126,7 @@ test('Independent Test: 1 000 − 400 → 600 owed; delete 400 → 1 000; pay 1 
   s = await screens();
   expect(s.row).toMatchObject({ balanceMinor: -50000n, status: 'negative' });
   expect(s.chips.negative).toBe(1);
-  expect(summaryTone[s.details!.status]).toBe('received'); // عنده in green
+  expect(rowTone[s.details!.status]).toBe('received'); // عنده in green
   expect(s.occasionCount).toBe(1); // no-occasion transaction does not count
 });
 
@@ -155,13 +151,8 @@ test('editing a transaction moves it between occasions and updates counts', asyn
 });
 
 test('FR-030: positive → paid, negative → received, settled neutral, never warning', () => {
-  for (const [tone, role] of [
-    [rowTone, rowRole],
-    [summaryTone, summaryRole],
-  ] as const) {
-    expect(tone).toEqual({ positive: 'paid', negative: 'received', settled: 'neutral' });
-    expect(role).toEqual({ positive: 'paid', negative: 'received', settled: 'textMuted' });
-  }
+  expect(rowTone).toEqual({ positive: 'paid', negative: 'received', settled: 'neutral' });
+  expect(rowRole).toEqual({ positive: 'paid', negative: 'received', settled: 'textMuted' });
   expect(['positive', 'negative', 'settled', 'all'].map((v) => statusDot(v as never))).toEqual([
     'paid',
     'received',
