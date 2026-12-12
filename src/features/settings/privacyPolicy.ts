@@ -1,0 +1,323 @@
+// Generated from the published policy page (bahaa.qzz.io/nuqta/privacy/, nuqta-site.zip, Dec 12).
+// Keep the two in step: change the page and this file together. Links are written [text](url).
+import type { PrivacyPolicy } from './privacyPolicyTypes';
+
+export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
+  ar: {
+    title: 'سياسة الخصوصية لتطبيق نُقْطَة',
+    effective: 'تاريخ السريان: 12 ديسمبر 2026',
+    intro: [
+      {
+        kind: 'p',
+        text: 'توضح هذه السياسة كيف يتعامل تطبيق نُقْطَة (Nuqta، واسم حزمته على أندرويد com.nuqta.app)، من تطوير Bahaa Youssof («نحن»)، مع بياناتك. نُقْطَة دفتر لتسجيل النقوط: من أعطاك كم في مناسباتك، وكم أعطيت أنت في مناسباتهم.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'باختصار',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'دفترك محفوظ على موبايلك. ليس لدينا أي خوادم، ولا يصلنا دفترك ولا بيانات حسابك على Google. الشيء الوحيد الذي قد يصلنا هو رسالة تختار أنت إرسالها لنا من صفحة التواصل في التطبيق.',
+              'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد مخفي خاص بالتطبيق داخل Google Drive الخاص بك. لا يقرأ هذا المجلد إلا تطبيق نُقْطَة على جهاز مربوط بنفس حساب Google، ولا نستطيع نحن الاطلاع عليه.',
+              'لا يحتوي نُقْطَة على إعلانات، ولا أدوات تحليلات، ولا تقارير أعطال، ولا أي تتبع.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'البيانات المحفوظة على موبايلك',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'الأشخاص الذين تضيفهم: الاسم، ورقم الهاتف وصلة القرابة والملاحظات إن أدخلتها.',
+              'المناسبات: العنوان والنوع والتاريخ والملاحظات.',
+              'المعاملات: الشخص والمناسبة، وهل المبلغ دخل أم خرج، والمبلغ والتاريخ والملاحظة.',
+              'إعداداتك: الاسم الذي يحيّيك به التطبيق، والعملة، واللغة، والمظهر.',
+              'إذا ربطت حساب Google: البريد الإلكتروني للحساب، والاسم، ورابط الصورة الشخصية، ووقت آخر نسخة احتياطية.',
+              'معرّف عشوائي يُنشأ لهذا التثبيت، للتمييز بين النسخ الاحتياطية القادمة من أجهزة مختلفة. لا يرتبط بهويتك ولا بعتاد موبايلك.',
+            ],
+          },
+          {
+            kind: 'p',
+            text: 'تبقى هذه البيانات على الموبايل. يستبعد التطبيق دفتره من النسخ الاحتياطي التلقائي في أندرويد ومن النقل بين الأجهزة، فلا يُنسخ خارج الموبايل إلا عبر النسخ الاحتياطي على Google Drive داخل التطبيق، إذا فعّلته.',
+          },
+          {
+            kind: 'p',
+            text: 'لا يقرأ نُقْطَة جهات الاتصال أو الموقع أو الصور أو الكاميرا أو الميكروفون أو بيانات التطبيقات الأخرى، إلا صورة تختارها أنت لترفقها برسالة دعم. أرقام الهواتف هي فقط ما تكتبه بنفسك. عند الضغط على زر الاتصال لشخص ما، يفتح التطبيق شاشة الاتصال في موبايلك بالرقم، ولا يُجري المكالمة بنفسه.',
+          },
+        ],
+      },
+      {
+        heading: 'النسخ الاحتياطي على Google Drive (اختياري)',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'يمكنك استخدام نُقْطَة دون ربط أي حساب. إذا اخترت ربط حساب Google، تعرض لك Google ما يطلبه التطبيق:',
+          },
+          {
+            kind: 'table',
+            headers: ['الصلاحية', 'لماذا يطلبها نُقْطَة'],
+            rows: [
+              [
+                'drive.appdata',
+                'لحفظ ملفات النسخ الاحتياطية الخاصة بنُقْطَة وعرضها واسترجاعها وحذفها، في مجلد مخفي خاص بالتطبيق في Drive. لا يستطيع نُقْطَة رؤية أو تعديل أي ملف آخر في Drive.',
+              ],
+              ['userinfo.email', 'لعرض حساب Google الذي تُحفظ عليه النسخ.'],
+              ['userinfo.profile', 'لعرض اسمك وصورتك من Google في شاشة الحساب والشاشة الرئيسية.'],
+            ],
+          },
+          {
+            kind: 'list',
+            items: [
+              'كل نسخة احتياطية هي نسخة كاملة من دفترك (البيانات المذكورة أعلاه)، ومعها بيانات وصفية يحفظها Drive مع الملف: إصدار التطبيق، وإصدار صيغة النسخة، ووقت إنشائها، والمعرّف العشوائي للتثبيت، وعدد الأشخاص والمناسبات والمعاملات.',
+              'ينشئ التطبيق نسخة عندما تضغط «احفظ بياناتك»، وتلقائيًا عند الخروج من التطبيق إذا تغيّر شيء (مرة كل 15 دقيقة على الأكثر). يحتفظ بآخر 3 نسخ ويحذف الأقدم منها.',
+              'تنتقل النسخ عبر اتصال HTTPS مشفّر مباشرة بين موبايلك وGoogle، وتحفظها Google وفق سياسة الخصوصية والحماية الخاصة بها. لا يضيف نُقْطَة تشفيرًا خاصًا به إلى النسخ، لذا يستطيع من يدخل إلى حساب Google الخاص بك قراءتها. احمِ حسابك بكلمة مرور قوية والتحقق بخطوتين.',
+              'إذن الوصول الذي تمنحه Google يبقى في ذاكرة التطبيق فقط طوال الحاجة إليه، ولا يخزّنه التطبيق. يُحفظ اسمك وبريدك ورابط صورتك على الموبايل فقط لعرضها داخل التطبيق.',
+              'لا يحصل أحد آخر على هذه البيانات: لا تُرسل إلينا، ولا تُباع، ولا تُستخدم للإعلانات أو لتقييم الجدارة الائتمانية، ولا يقرأها أي إنسان.',
+            ],
+          },
+          {
+            kind: 'p',
+            text: 'بيان بيانات Google: يلتزم نُقْطَة، في استخدامه للمعلومات التي يتلقاها من Google APIs ونقلها إلى أي تطبيق آخر، بسياسة بيانات المستخدمين لخدمات Google API ([Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy))، بما في ذلك متطلبات الاستخدام المحدود (Limited Use).',
+          },
+        ],
+      },
+      {
+        heading: 'مشاركة البيانات',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'بيانات دفترك لا تصل إلينا أصلًا، ولا نبيع أي بيانات ولا نؤجرها ولا ننقلها لأحد، بما فيها رسائل التواصل. الخدمة الخارجية الوحيدة التي يتصل بها التطبيق هي Google، وفقط بعد أن تربط حسابك، لإجراء النسخ الاحتياطي الذي طلبته وعرض اسم حسابك وصورته.',
+          },
+        ],
+      },
+      {
+        heading: 'الاحتفاظ بالبيانات وحذفها',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'على الموبايل: يبقى دفترك حتى تمسحه. عند حذف شخص أو مناسبة أو معاملة، يُمسح من الموبايل ولا يدخل في النسخ الاحتياطية الجديدة. إذا حذفت شخصًا واحتفظت بمعاملاته، يبقى اسمه فقط مع هذه المعاملات. لمسح كل شيء من الموبايل، احذف التطبيق، أو افتح إعدادات أندرويد > التطبيقات > نُقْطَة > مساحة التخزين > محو مساحة التخزين (قد تختلف الأسماء حسب الموبايل).',
+              'تسجيل الخروج: من الإعدادات > الحساب > «تسجيل الخروج». يطلب التطبيق من Google إلغاء وصوله إلى Drive، ويزيل بيانات حسابك من التطبيق. يبقى دفترك على الموبايل، وتبقى نسخك في Drive.',
+              'النسخ الأقدم: يحتفظ التطبيق بآخر 3 نسخ في Drive، فقد تبقى فيها بيانات حذفتها حتى تحل محلها نسخ أحدث. لإزالتها فورًا، احذف نسخ نُقْطَة من Drive كما في الخطوة التالية.',
+              'النسخ في Drive: افتح Google Drive من المتصفح، ثم الإعدادات > إدارة التطبيقات، وابحث عن نُقْطَة، ثم خيارات > حذف بيانات التطبيق المخفية. هذا يحذف كل نسخ نُقْطَة. تخضع البيانات المحذوفة من Drive لمواعيد الحذف لدى Google.',
+              'يمكنك إلغاء وصول التطبيق في أي وقت من حساب Google عبر [myaccount.google.com/permissions](https://myaccount.google.com/permissions).',
+            ],
+          },
+          {
+            kind: 'p',
+            text: 'بما أن بيانات دفترك لا تصل إلينا، لا نستطيع حذفها أو استرجاعها نيابة عنك، فهذه الخطوات بيدك. إن احتجت مساعدة، راسلنا.',
+          },
+        ],
+      },
+      {
+        heading: 'الحماية',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'يحفظ التطبيق بياناتك في مساحته الخاصة على الموبايل، ولا تستطيع التطبيقات الأخرى الوصول إليها، وتحميها حماية التخزين في أندرويد وقفل الشاشة. كل ما يُرسل إلى Google ينتقل عبر HTTPS.',
+          },
+        ],
+      },
+      {
+        heading: 'الأطفال',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'نُقْطَة تطبيق عام لتسجيل النقوط، ولا يستهدف الأطفال. وبما أن التطبيق لا يرسل إلينا بيانات شخصية، فلا نجمع عمدًا أي بيانات من الأطفال.',
+          },
+        ],
+      },
+      {
+        heading: 'تغييرات على هذه السياسة',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'إذا غيّرنا طريقة تعامل التطبيق مع البيانات، سنحدّث هذه الصفحة وتاريخ سريانها قبل إصدار النسخة الجديدة. وإذا شمل التغيير بيانات Google الخاصة بك، سنطلب موافقتك داخل التطبيق قبل تطبيقه.',
+          },
+        ],
+      },
+      {
+        heading: 'رسائل التواصل',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك وما كتبته وأي صورة أرفقتها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
+          },
+        ],
+      },
+      {
+        heading: 'التواصل',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Bahaa Youssof\nالبريد الإلكتروني: [baha2.youssef@gmail.com](mailto:baha2.youssef@gmail.com)\nالموقع: [bahaa.qzz.io/nuqta](https://bahaa.qzz.io/nuqta/)',
+          },
+        ],
+      },
+    ],
+  },
+  en: {
+    title: 'Nuqta Privacy Policy',
+    effective: 'Effective date: 12 December 2026',
+    intro: [
+      {
+        kind: 'p',
+        text: 'This privacy policy explains how the Nuqta app (نُقْطَة, Android package com.nuqta.app), made by Bahaa Youssof ("we"), handles your information. Nuqta is a notebook for gift money: who gave you how much at your occasions, and how much you gave at theirs.',
+      },
+    ],
+    sections: [
+      {
+        heading: 'In short',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. The only thing that can reach us is a message you choose to send from the app's contact page.",
+              "If you link Google Drive, the app saves copies of your notebook in a hidden, app-only folder in your own Google Drive. Only Nuqta, on a device linked to the same Google account, can read that folder. We can't see it.",
+              'Nuqta has no ads, no analytics, no crash reporting and no tracking.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'What the app keeps on your phone',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'People you add: name, and the phone number, relationship and notes if you enter them.',
+              'Occasions: title, type, date and notes.',
+              'Transactions: the person, the occasion, whether money came in or went out, the amount, the date and a note.',
+              'Your settings: the name the app greets you with, currency, language and appearance.',
+              "If you link Google: the account's email address, name, profile photo link, and when the last backup was made.",
+              "A random ID created for this install, used to tell apart backups that come from different devices. It isn't linked to your identity or to your phone's hardware.",
+            ],
+          },
+          {
+            kind: 'p',
+            text: "This data stays on the phone. The app excludes its notebook from Android's automatic backup and from phone-to-phone transfer, so it leaves the phone only through Nuqta's own Google Drive backup, if you turn it on.",
+          },
+          {
+            kind: 'p',
+            text: "Nuqta doesn't read your contacts, location, photos, camera, microphone or other apps' data, except a photo you choose to attach to a support message. The only phone numbers it holds are the ones you type in. When you tap Call on a person, the app opens your phone's dialer with that number; it doesn't place the call itself.",
+          },
+        ],
+      },
+      {
+        heading: 'Google Drive backup (optional)',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'You can use Nuqta without linking any account. If you choose to link your Google account, Google shows you what the app is asking for:',
+          },
+          {
+            kind: 'table',
+            headers: ['Permission (scope)', 'Why Nuqta asks for it'],
+            rows: [
+              [
+                'drive.appdata',
+                "To save, list, restore and delete Nuqta's own backup files in a hidden, app-only folder in your Drive. Nuqta can't see or change any other file in your Drive.",
+              ],
+              ['userinfo.email', 'To show which Google account your backups go to.'],
+              [
+                'userinfo.profile',
+                'To show your Google name and photo on the Account and Home screens.',
+              ],
+            ],
+          },
+          {
+            kind: 'list',
+            items: [
+              "Each backup is a full copy of your notebook (the data listed above), with a few details Drive stores alongside the file: the app version, the backup format version, when it was made, the install's random ID, and the number of people, occasions and transactions.",
+              'The app backs up when you tap "Back up your data", and automatically when you leave the app if something changed (at most once every 15 minutes). It keeps the 3 newest backups and deletes older ones.',
+              "Backups travel over encrypted HTTPS connections directly between your phone and Google, and Google stores them under its own privacy and security practices. Nuqta doesn't add its own encryption to backups, so anyone who gets into your Google account could read them. Protect your account with a strong password and 2-Step Verification.",
+              "The access Google grants is held only in the app's memory while needed and isn't saved by the app. Your name, email and photo link are saved on the phone only to show them in the app.",
+              "Nobody else gets this data. It isn't sent to us, sold, used for advertising or for credit decisions, or read by any person.",
+            ],
+          },
+          {
+            kind: 'p',
+            text: "Google user data: Nuqta's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.",
+          },
+        ],
+      },
+      {
+        heading: 'Sharing',
+        blocks: [
+          {
+            kind: 'p',
+            text: "Your notebook data never reaches us, and we don't sell, rent or transfer any data to anyone, support messages included. The only outside service the app talks to is Google, and only after you link your account, to run the backup you asked for and to show your account's name and photo.",
+          },
+        ],
+      },
+      {
+        heading: 'Keeping and deleting your data',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              "On your phone: your notebook stays until you erase it. When you delete a person, occasion or transaction, it's removed from the phone and left out of new backups. If you delete a person but keep their transactions, only that person's name stays with those transactions. To erase everything from the phone, uninstall Nuqta, or open Android Settings > Apps > Nuqta > Storage > Clear storage (names vary by phone).",
+              'Signing out: in Nuqta, open Settings > Account > Sign out. The app asks Google to end its access to your Drive and removes your account details from the app. Your notebook stays on the phone and your backups stay in Drive.',
+              "Older backups: the app keeps the 3 newest backups in Drive, so data you deleted can stay in them until newer backups replace them. To remove it right away, delete Nuqta's backups from Drive as described next.",
+              "Backups in Drive: open Google Drive in a web browser, go to Settings > Manage apps, find Nuqta, then choose Options > Delete hidden app data. This deletes all of Nuqta's backups. Data deleted from Drive follows Google's own deletion timeline.",
+              "You can remove the app's access at any time from your Google account at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).",
+            ],
+          },
+          {
+            kind: 'p',
+            text: "Because your notebook data never reaches us, we can't delete or recover it for you; these steps are in your hands. If you need help, write to us.",
+          },
+        ],
+      },
+      {
+        heading: 'Security',
+        blocks: [
+          {
+            kind: 'p',
+            text: "The app keeps your data in its private storage on the phone, which other apps can't access, protected by Android's storage protection and your screen lock. Everything sent to Google travels over HTTPS.",
+          },
+        ],
+      },
+      {
+        heading: 'Children',
+        blocks: [
+          {
+            kind: 'p',
+            text: "Nuqta is a general app for recording gift money and isn't directed at children. Since the app doesn't send us personal data, we don't knowingly collect any from children.",
+          },
+        ],
+      },
+      {
+        heading: 'Changes to this policy',
+        blocks: [
+          {
+            kind: 'p',
+            text: "If we change how the app handles data, we'll update this page and its effective date before the new version is released. If the change affects your Google data, we'll ask for your agreement in the app before it applies.",
+          },
+        ],
+      },
+      {
+        heading: 'Support messages',
+        blocks: [
+          {
+            kind: 'p',
+            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, what you wrote and any photo you attached. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
+          },
+        ],
+      },
+      {
+        heading: 'Contact',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Bahaa Youssof\nEmail: [baha2.youssef@gmail.com](mailto:baha2.youssef@gmail.com)\nWebsite: [bahaa.qzz.io/nuqta](https://bahaa.qzz.io/nuqta/)',
+          },
+        ],
+      },
+    ],
+  },
+};
