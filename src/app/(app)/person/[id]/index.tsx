@@ -81,7 +81,7 @@ export default function PersonDetailsScreen() {
   const router = useRouter();
   const { profile } = useProfile();
   const { person, balance, retryBalance, transactions, loading, error, retry } = usePerson(id);
-  const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
+  const { archive, archiving, keeping, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const saved = useMutationToast(personsMutationKeys.save);
@@ -332,15 +332,35 @@ export default function PersonDetailsScreen() {
         />
       ) : null}
 
+      {/* With transactions there are two ways to delete: with them, or keeping them under the
+          name (balances unchanged). Without any, one plain delete. */}
       <Dialog
         visible={confirming}
         title={t('delete.title')}
-        description={t('delete.body')}
+        description={t(transactions.length > 0 ? 'delete.bodyWithTransactions' : 'delete.body')}
         cancelLabel={t('delete.cancel')}
-        confirmLabel={t('delete.confirm')}
+        confirmLabel={transactions.length > 0 ? undefined : t('delete.confirm')}
         onCancel={closeDialog}
-        onConfirm={archive}
+        onConfirm={() => archive(false)}
         confirmLoading={archiving}
+        extraActions={
+          transactions.length > 0
+            ? [
+                {
+                  label: t('delete.withTransactions', { count: transactions.length }),
+                  variant: 'destructive-outline',
+                  onPress: () => archive(false),
+                  loading: keeping === false,
+                },
+                {
+                  label: t('delete.personOnly'),
+                  variant: 'destructive-outline',
+                  onPress: () => archive(true),
+                  loading: keeping === true,
+                },
+              ]
+            : undefined
+        }
         errorText={archiveError && !archiving ? t(archiveError) : null}
       />
     </View>

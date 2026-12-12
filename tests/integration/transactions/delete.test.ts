@@ -67,28 +67,32 @@ async function expectGoneEverywhere(id: string) {
   expect(filterTransactions(list, 'نقطة', NO_FILTERS)).toHaveLength(0);
   expect((await personBalances()).get(personId)).toBeUndefined();
   expect((await occasionTransactionCounts()).get(occasionId)).toBeUndefined();
-  // Never physically removed.
-  const row = await local.store.get('transaction', id);
-  expect(row?.archived_at).toEqual(expect.any(String));
+  // Removed for good: no row, only its id and time in deleted_records.
+  expect(await local.store.get('transaction', id)).toBeNull();
+  const marks = await local.db.getAllAsync<Record<string, unknown>>(
+    'SELECT * FROM deleted_records WHERE id = ?',
+    [id],
+  );
+  expect(marks).toEqual([{ id, record_table: 'transactions', deleted_at: expect.any(String) }]);
   // Can't be opened, edited or deleted again.
   expect(await errorOf(getTransaction(id))).toBe('errors.notFound');
   expect(await errorOf(updateTransaction(id, input()))).toBe('errors.notFound');
   expect(await errorOf(archiveTransaction(id))).toBe('errors.notFound');
 }
 
-test('deleting a saved transaction: one archive write, gone everywhere, row kept', async () => {
+test('deleting a saved transaction: one delete, gone everywhere, row removed', async () => {
   const id = await seedConfirmed();
   expect((await personBalances()).get(personId)?.balanceMinor).toBe(70000n);
   await archiveTransaction(id);
   const ops = (await local.writes()).filter((o) => o.entity_id === id);
-  expect(ops.map((o) => o.kind)).toEqual(['archive']);
+  expect(ops.map((o) => o.kind)).toEqual(['delete']);
   await expectGoneEverywhere(id);
 });
 
-test('deleting a new transaction: create, then exactly one archive', async () => {
+test('deleting a new transaction: create, then exactly one delete', async () => {
   const { id } = await createTransaction(input());
   await archiveTransaction(id);
   const ops = (await local.writes()).filter((o) => o.entity_id === id);
-  expect(ops.map((o) => o.kind)).toEqual(['create', 'archive']);
+  expect(ops.map((o) => o.kind)).toEqual(['create', 'delete']);
   await expectGoneEverywhere(id);
 });

@@ -9,8 +9,8 @@ import { LocalStoreError } from '@/services/local/db';
 import type { Direction, Transaction, TransactionInput } from '@/types/transactions';
 
 /**
- * Transactions data access (005 plan step 4). Local store only. "Delete" is a one-way archive (spec P1); there is no restore
- * and no physical delete.
+ * Transactions data access (005 plan step 4). Local store only. Delete is for good; there is no
+ * restore.
  */
 
 export type TransactionsErrorCategory =
@@ -150,11 +150,13 @@ export function updateTransaction(id: string, input: TransactionInput): Promise<
   });
 }
 
-/** One-way delete (archive). Already deleted or missing → `not_found`. */
+/** Deletes a transaction for good. Already deleted or missing → `not_found`. */
 export function archiveTransaction(id: string): Promise<void> {
   return local(async (store) => {
     await activeTransaction(store, id);
-    await store.writeChange('transaction', 'archive', id, {});
+    if (!(await store.remove('transaction', id))) {
+      throw new TransactionsRepositoryError('not_found');
+    }
   });
 }
 

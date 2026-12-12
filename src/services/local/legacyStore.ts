@@ -8,7 +8,7 @@ import { Directory, Paths } from 'expo-file-system';
 
 import { sqlitePath } from './dbFiles';
 import type { LocalStore } from './localStore';
-import { RECORD_TABLES, TABLE_COLUMNS } from './schema';
+import { purgeHidden, RECORD_TABLES, TABLE_COLUMNS } from './schema';
 
 const LEGACY_FILE_RE = /^nuqta-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$/;
 
@@ -88,7 +88,9 @@ export async function importLegacyStore(
       }
       if (statements.length === 0) return false;
       try {
-        await db.execAsync(`BEGIN IMMEDIATE;\n${statements.join('\n')}\nCOMMIT;`);
+        await db.execAsync(`BEGIN IMMEDIATE;\n${statements.join('\n')}`);
+        await purgeHidden(db);
+        await db.execAsync('COMMIT;');
       } catch (e) {
         await db.execAsync('ROLLBACK').catch(() => undefined);
         throw e;

@@ -104,6 +104,7 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
     createdAt: deps.now(),
     appVersion: deps.appVersion,
     ...(await store.counts()),
+    deleted: await store.deletedCount(),
   });
   // Drive's checksum of what it stored against the bytes sent: a damaged upload is removed and
   // never counts as a backup (and never makes an older one deleted).
@@ -131,10 +132,14 @@ export type BackupResult =
   /** `found`: on linking, Drive's newest backup with data, for the user to decide on first. */
   | { kind: 'nothing_to_save'; found?: DriveBackup | null };
 
-/** A notebook that never held a person, occasion or transaction (deletes keep their rows). */
+/**
+ * A notebook that never held a person, occasion or transaction. One where everything was deleted
+ * is not empty: its backup is what removes the deleted records from Drive's newest copy.
+ */
 async function isEmpty(store: LocalStore): Promise<boolean> {
   const counts = await store.counts();
-  return counts.persons + counts.occasions + counts.transactions === 0;
+  if (counts.persons + counts.occasions + counts.transactions > 0) return false;
+  return (await store.deletedCount()) === 0;
 }
 
 /**
@@ -171,10 +176,7 @@ export async function hasUnsavedChanges(): Promise<boolean> {
   const state = await readBackupState();
   const stamp = await store.changeStamp();
   if (stamp === state.lastStamp) return false;
-  if (state.lastStamp === null) {
-    const counts = await store.counts();
-    return counts.persons + counts.occasions + counts.transactions > 0;
-  }
+  if (state.lastStamp === null) return !(await isEmpty(store));
   return true;
 }
 
@@ -281,8 +283,9 @@ export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null
 }
 
 /** A backup with no person, occasion or transaction has nothing to bring back. */
+/** A backup of a notebook that was used (one where everything was later deleted included). */
 function holdsData(backup: DriveBackup): boolean {
-  return backup.persons + backup.occasions + backup.transactions > 0;
+  return backup.persons + backup.occasions + backup.transactions + backup.deleted > 0;
 }
 
 /** Drive's newest backup that holds data (an empty copy on top never hides an older real one). */

@@ -34,6 +34,7 @@ const backup: DriveBackup = {
   persons: 1,
   occasions: 0,
   transactions: 0,
+  deleted: 0,
 };
 
 let onDrive: DriveBackup[];

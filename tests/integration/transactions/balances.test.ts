@@ -161,13 +161,24 @@ test('FR-030: positive → paid, negative → received, settled neutral, never w
   ]);
 });
 
-test('archived person keeps name and balance', async () => {
+test('a deleted person whose transactions were kept keeps name and balance', async () => {
   await save({ direction: 'PAID', amountMinor: 2500 });
-  await run(archivePersonMutationOptions(qc), personId);
+  await run(archivePersonMutationOptions(qc), { id: personId, keepTransactions: true });
   const [balances, list] = await Promise.all([
     qc.fetchQuery(balancesQueryOptions),
     qc.fetchQuery(transactionsListQueryOptions),
   ]);
   expect(balances.get(personId)).toEqual({ balanceMinor: -2500n, status: 'negative' });
   expect(list[0].personName).toBe('محمد');
+});
+
+test('a person deleted with their transactions leaves the balances and the list', async () => {
+  await save({ direction: 'PAID', amountMinor: 2500 });
+  await run(archivePersonMutationOptions(qc), { id: personId, keepTransactions: false });
+  const [balances, list] = await Promise.all([
+    qc.fetchQuery(balancesQueryOptions),
+    qc.fetchQuery(transactionsListQueryOptions),
+  ]);
+  expect(balances.get(personId)).toBeUndefined();
+  expect(list).toEqual([]);
 });

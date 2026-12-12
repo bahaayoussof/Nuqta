@@ -38,18 +38,18 @@ beforeEach(async () => {
 
 afterEach(() => db.close());
 
-test('names joined, archived references still resolve, archived transactions left out', async () => {
+test('names joined; a person deleted but kept by name still resolves; deleted transactions and occasions are gone', async () => {
   await store.writeChange('transaction', 'create', tx(1), transaction(P1, O1, '2026-05-01'));
   await store.writeChange('transaction', 'create', tx(2), transaction(P2, null, '2026-06-01'));
   await store.writeChange('transaction', 'create', tx(3), transaction(P1, null, '2026-04-01'));
-  await store.writeChange('transaction', 'archive', tx(3), {});
-  await store.writeChange('person', 'archive', P2, {});
-  await store.writeChange('occasion', 'archive', O1, {});
+  await store.remove('transaction', tx(3));
+  await store.remove('person', P2, { keepTransactions: true });
+  await store.remove('occasion', O1);
 
   const rows = await store.listTransactionsWithNames();
   expect(rows.map((r) => [r.id, r.person_name, r.occasion_title])).toEqual([
     [tx(2), 'Mona', null],
-    [tx(1), 'Ali', 'Wedding'],
+    [tx(1), 'Ali', null],
   ]);
   expect(rows[0]).toMatchObject({
     person_id: P2,

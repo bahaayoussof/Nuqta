@@ -97,8 +97,8 @@ test('list = active only, ordered by date desc then created desc', async () => {
   expect(list[0]).toMatchObject({ personName: 'محمد', occasionTitle: null });
 });
 
-test('record with an archived person → errors.personArchived, nothing written', async () => {
-  await local.store.writeChange('person', 'archive', personId, {});
+test('record with a deleted person → errors.personArchived, nothing written', async () => {
+  await local.store.remove('person', personId);
   const before = (await local.writes()).length;
   expect(await errorOf(createTransaction(input()))).toBe('errors.personArchived');
   expect(await errorOf(createTransaction(input({ personId: 'missing' })))).toBe(
@@ -107,22 +107,23 @@ test('record with an archived person → errors.personArchived, nothing written'
   expect(await local.writes()).toHaveLength(before);
 });
 
-test('record with an archived occasion → errors.occasionArchived', async () => {
-  await local.store.writeChange('occasion', 'archive', occasionId, {});
+test('record with a deleted occasion → errors.occasionArchived', async () => {
+  await local.store.remove('occasion', occasionId);
   expect(await errorOf(createTransaction(input({ occasionId })))).toBe('errors.occasionArchived');
 });
 
-test('edit amount of a transaction whose person/occasion is archived → saved, no ref fields in payload', async () => {
+test('edit amount of a transaction whose person was deleted (kept by name) and occasion deleted → saved, no ref fields in payload', async () => {
   const t = await createTransaction(input({ occasionId }));
-  await local.store.writeChange('person', 'archive', personId, {});
-  await local.store.writeChange('occasion', 'archive', occasionId, {});
-  await updateTransaction(t.id, input({ occasionId, amountMinor: 777 }));
+  await local.store.remove('person', personId, { keepTransactions: true });
+  await local.store.remove('occasion', occasionId);
+  // The deleted occasion is gone from the transaction; the person stays by name.
+  expect(await getTransaction(t.id)).toMatchObject({ personId, occasionId: null });
+  await updateTransaction(t.id, input({ amountMinor: 777 }));
   const ops = (await local.writes()).filter((o) => o.entity === 'transaction');
   expect(JSON.parse(ops.at(-1)!.payload)).toEqual({ amount_minor: 777 });
-  // The archived person still resolves its name in the list (FR-012).
   expect((await listActiveTransactions())[0]).toMatchObject({
     personName: 'محمد',
-    occasionTitle: 'فرح',
+    occasionTitle: null,
   });
 });
 
@@ -130,8 +131,8 @@ test('edit selecting a different archived person / occasion is refused; occasion
   const t = await createTransaction(input({ occasionId }));
   const other = (await local.seedPerson({ name: 'سارة' })).id;
   const otherOcc = (await local.seedOccasion({ title: 'عيد' })).id;
-  await local.store.writeChange('person', 'archive', other, {}); // archived while the form is open
-  await local.store.writeChange('occasion', 'archive', otherOcc, {});
+  await local.store.remove('person', other); // deleted while the form is open
+  await local.store.remove('occasion', otherOcc);
   expect(await errorOf(updateTransaction(t.id, input({ personId: other, occasionId })))).toBe(
     'errors.personArchived',
   );

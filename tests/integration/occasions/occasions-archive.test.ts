@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('delete (archive) an occasion (US5)', () => {
-  it('archive sets archived_at, the list drops it, and it still loads by id', async () => {
+  it('delete removes the row for good; the list drops it and it no longer loads', async () => {
     const row = await local.seedOccasion({ title: 'فرح إسلام' });
     const queryClient = newClient();
     await queryClient.fetchQuery(occasionsListQueryOptions);
@@ -50,12 +50,14 @@ describe('delete (archive) an occasion (US5)', () => {
     const observer = new MutationObserver(queryClient, archiveOccasionMutationOptions(queryClient));
     await observer.mutate(row.id);
 
-    expect((await local.store.get('occasion', row.id))?.archived_at).not.toBeNull();
-    expect((await local.writes()).map((op) => op.kind)).toEqual(['archive']);
+    expect(await local.store.get('occasion', row.id)).toBeNull();
+    expect((await local.writes()).map((op) => op.kind)).toEqual(['delete']);
     expect(queryClient.getQueryState(occasionsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(await queryClient.fetchQuery(occasionsListQueryOptions)).toEqual([]);
-    const details = await queryClient.fetchQuery(occasionDetailQueryOptions(row.id));
-    expect(details.archivedAt).not.toBeNull();
+    const details = await queryClient
+      .fetchQuery(occasionDetailQueryOptions(row.id))
+      .catch((caught: unknown) => caught);
+    expect(occasionsErrorKey(details)).toBe('errors.notFound');
   });
 
   it('archiving again → errors.notFound (one-way, no restore)', async () => {
@@ -71,9 +73,7 @@ describe('delete (archive) an occasion (US5)', () => {
     const row = await local.seedOccasion({ title: 'فرح' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, archiveOccasionMutationOptions(queryClient));
-    jest
-      .spyOn(local.store, 'writeChange')
-      .mockRejectedValueOnce(new LocalStoreError('storage_full'));
+    jest.spyOn(local.store, 'remove').mockRejectedValueOnce(new LocalStoreError('storage_full'));
     const error = await observer.mutate(row.id).catch((caught: unknown) => caught);
     expect(occasionsErrorKey(error)).toBe('errors.storageFull');
     expect((await local.store.get('occasion', row.id))?.archived_at).toBeNull();

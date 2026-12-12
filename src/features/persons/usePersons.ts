@@ -115,12 +115,22 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
-/** One-way archive (ADR-012). Invalidates every persons query, so the list drops the person. */
+export interface DeletePersonVariables {
+  id: string;
+  /** Keep the person's transactions (shown under their name); else they are deleted too. */
+  keepTransactions: boolean;
+}
+
+/**
+ * Deletes a person for good. Refreshes every query: their transactions may be gone too, which
+ * changes lists, balances and occasion totals.
+ */
 export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
-    mutationFn: (id: string) => personsRepository.archivePerson(id),
-    onSuccess: () => afterLocalWrite(queryClient),
+    mutationFn: ({ id, keepTransactions }: DeletePersonVariables) =>
+      personsRepository.archivePerson(id, { keepTransactions }),
+    onSuccess: () => queryClient.invalidateQueries(),
     networkMode: 'always' as const,
   };
 }
@@ -215,7 +225,10 @@ export function useSavePerson(id?: string) {
   };
 }
 
-/** Delete (archive) a person: on success the list drops them and the user lands on the Persons tab. */
+/**
+ * Delete a person for good: on success the list drops them and the user lands on the Persons tab.
+ * `archive(keepTransactions)`; `keeping` says which of the two choices is running.
+ */
 export function useArchivePerson(id: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -223,14 +236,14 @@ export function useArchivePerson(id: string) {
   const { isPending, mutate, reset } = mutation;
 
   const archive = useCallback(
-    () =>
+    (keepTransactions: boolean) =>
       guardedMutate(
         {
           isPending,
           mutate: (variables) =>
             mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
         },
-        id,
+        { id, keepTransactions },
       ),
     [id, isPending, mutate, router],
   );
@@ -238,6 +251,7 @@ export function useArchivePerson(id: string) {
   return {
     archive,
     archiving: isPending,
+    keeping: isPending ? (mutation.variables?.keepTransactions ?? null) : null,
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
     reset,
   };

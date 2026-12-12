@@ -11,13 +11,13 @@ import {
   type Direction,
 } from '@/lib/balance';
 
-import { type Db, LocalStoreError, openDb, type OpenDb } from './db';
+import { type Db, LocalStoreError, openDb, type OpenDb, type SqlParam } from './db';
 import { finishPendingSwap, readSchemaVersion } from './dbFiles';
 import { importLegacyStore } from './legacyStore';
 import { RECORD_TABLES, runMigrations, SCHEMA_VERSION } from './schema';
 
 export type Entity = 'person' | 'occasion' | 'transaction';
-export type OpKind = 'create' | 'update' | 'archive';
+export type OpKind = 'create' | 'update';
 
 type Value = string | number | null;
 
@@ -66,6 +66,47 @@ function nextStamp(previous: string | null): string {
   const now = Date.now();
   const before = previous === null ? Number.NaN : Date.parse(previous);
   return iso(Number.isNaN(before) || now > before ? now : before + 1);
+}
+
+/**
+ * Removes records for good: each row is deleted and only its id and time stay in
+ * `deleted_records`, so a merge with an older backup can't bring it back.
+ */
+async function forget(tx: Db, table: string, where: string, params: SqlParam[] = []) {
+  const now = iso(Date.now());
+  await tx.runAsync(
+    `INSERT OR IGNORE INTO deleted_records (id, record_table, deleted_at)
+       SELECT id, '${table}', ? FROM ${table} WHERE ${where}`,
+    [now, ...params],
+  );
+  await tx.runAsync(`DELETE FROM ${table} WHERE ${where}`, params);
+}
+
+/**
+ * Keeps references whole after a delete or a merge: a transaction whose person is gone goes too,
+ * a transaction whose occasion is gone loses the occasion, and a deleted person kept only for
+ * their transactions (name only) goes once none is left.
+ */
+export async function tidyReferences(tx: Db): Promise<void> {
+  await forget(tx, 'transactions', 'person_id NOT IN (SELECT id FROM persons)');
+  await tx.runAsync(
+    `UPDATE transactions SET occasion_id = NULL
+      WHERE occasion_id IS NOT NULL AND occasion_id NOT IN (SELECT id FROM occasions)`,
+  );
+  await forget(
+    tx,
+    'persons',
+    'archived_at IS NOT NULL AND id NOT IN (SELECT person_id FROM transactions)',
+  );
+}
+
+/**
+ * After a delete: `secure_delete` already overwrote the freed space with zeros; this folds the
+ * write-ahead log back into the file and empties it, so the deleted text isn't left there either.
+ * Best effort: a busy log is folded in later by SQLite itself.
+ */
+function scrubFile(db: Db): Promise<void> {
+  return serial(db, () => db.execAsync('PRAGMA wal_checkpoint(TRUNCATE)').catch(() => undefined));
 }
 
 const LOCK_RETRY_MS = [50, 100, 200, 400, 800, 1600, 2000]; // ≈ 5 s in total
@@ -182,9 +223,8 @@ export async function createLocalStore(db: Db) {
     },
 
     /**
-     * Create, edit or archive one record. Every change stamps `updated_at` (never going back),
-     * which the merge of two devices' backups relies on. An edit that changes nothing writes
-     * nothing; archiving an archived record changes nothing.
+     * Create or edit one record. Every change stamps `updated_at` (never going back), which the
+     * merge of two devices' backups relies on. An edit that changes nothing writes nothing.
      */
     writeChange: (entity: Entity, kind: OpKind, id: string, values: Record<string, Value>) =>
       inTx(db, async (tx) => {
@@ -203,15 +243,6 @@ export async function createLocalStore(db: Db) {
         const rec = await getRecord(tx, entity, id);
         if (!rec) return null;
         const stamp = nextStamp(rec.updated_at);
-        if (kind === 'archive') {
-          if (rec.archived_at !== null) return rec;
-          await tx.runAsync(`UPDATE ${table} SET archived_at = ?, updated_at = ? WHERE id = ?`, [
-            stamp,
-            stamp,
-            id,
-          ]);
-          return getRecord(tx, entity, id);
-        }
 
         const diff = fields.filter((f) => values[f] !== undefined && !same(values[f], rec[f]));
         if (diff.length === 0) return rec;
@@ -221,6 +252,58 @@ export async function createLocalStore(db: Db) {
         );
         return getRecord(tx, entity, id);
       }),
+
+    /**
+     * Deletes one record for good (its row is removed; see `forget`). An occasion's transactions
+     * stay without it. A person's transactions go with them when `keepTransactions` is false (or
+     * there are none); otherwise the person stays hidden with the name only, so those transactions
+     * still show who they were with. Returns false when the record is missing or already deleted.
+     */
+    remove: async (
+      entity: Entity,
+      id: string,
+      { keepTransactions = false }: { keepTransactions?: boolean } = {},
+    ): Promise<boolean> => {
+      const { table } = ENTITIES[entity];
+      const done = await inTx(db, async (tx) => {
+        await tx.execAsync('PRAGMA secure_delete = ON');
+        const rec = await getRecord(tx, entity, id);
+        if (!rec || rec.archived_at !== null) return false;
+        if (entity === 'occasion') {
+          const linked = await tx.getAllAsync<{ id: string; updated_at: string }>(
+            'SELECT id, updated_at FROM transactions WHERE occasion_id = ?',
+            [id],
+          );
+          for (const t of linked) {
+            await tx.runAsync(
+              'UPDATE transactions SET occasion_id = NULL, updated_at = ? WHERE id = ?',
+              [nextStamp(t.updated_at), t.id],
+            );
+          }
+        }
+        if (entity === 'person' && keepTransactions) {
+          const [{ n }] = await tx.getAllAsync<{ n: number }>(
+            'SELECT count(*) AS n FROM transactions WHERE person_id = ?',
+            [id],
+          );
+          if (n > 0) {
+            const stamp = nextStamp(rec.updated_at);
+            await tx.runAsync(
+              `UPDATE persons SET phone = NULL, relationship = NULL, notes = NULL,
+                 archived_at = ?, updated_at = ? WHERE id = ?`,
+              [stamp, stamp, id],
+            );
+            return true;
+          }
+        }
+        if (entity === 'person') await forget(tx, 'transactions', 'person_id = ?', [id]);
+        await forget(tx, table, 'id = ?', [id]);
+        if (entity === 'transaction') await tidyReferences(tx);
+        return true;
+      });
+      if (done) await scrubFile(db);
+      return done;
+    },
 
     profile: async (): Promise<LocalProfile> => {
       const [row] = await db.getAllAsync<{ profile_json: string | null }>(
@@ -243,7 +326,7 @@ export async function createLocalStore(db: Db) {
         ]);
       }),
 
-    /** Records per table, archived ones included (they are part of the backup). */
+    /** Records per table (a deleted person kept by name for their transactions included). */
     counts: async (): Promise<StoreCounts> => {
       const [row] = await db.getAllAsync<StoreCounts>(
         `SELECT (SELECT count(*) FROM persons) AS persons,
@@ -253,14 +336,25 @@ export async function createLocalStore(db: Db) {
       return row;
     },
 
+    /** How many records were deleted for good (`deleted_records`): a notebook with any is not new. */
+    deletedCount: async (): Promise<number> => {
+      const [row] = await db.getAllAsync<{ n: number }>(
+        'SELECT count(*) AS n FROM deleted_records',
+      );
+      return row.n;
+    },
+
     /**
      * Changes whenever any record is added or changed: the backup compares it with the stamp of
      * the last backup to know whether there is anything new to upload.
      */
     changeStamp: async (): Promise<string> => {
-      const parts = RECORD_TABLES.map(
-        (t) => `(SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM ${t})`,
-      );
+      const parts = [
+        ...RECORD_TABLES.map(
+          (t) => `(SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM ${t})`,
+        ),
+        `(SELECT count(*) FROM deleted_records)`,
+      ];
       const [row] = await db.getAllAsync<{ stamp: string }>(
         `SELECT ${parts.join(` || '|' || `)} AS stamp`,
       );

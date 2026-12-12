@@ -69,7 +69,7 @@
   },
   "delete": {
     "title": "Delete this transaction?",
-    "body": "This transaction will be hidden from lists and balances.",
+    "body": "This transaction will be deleted for good and leave your balances.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },

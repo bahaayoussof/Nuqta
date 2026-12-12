@@ -6,7 +6,7 @@ import type { Person, PersonInput } from '@/types/persons';
 
 /**
  * Persons data access (contracts/persons-service.md, Constitution VIII). Every call reads and writes
- * the device's local store. There is deliberately no delete and no restore function (ADR-012, spec Q3).
+ * the device's local store. Delete is for good and has no restore (`archivePerson`).
  */
 
 /** The closed error-category set of contracts/persons-service.md §Errors (+ 004 `storage_full`). */
@@ -103,10 +103,19 @@ export function updatePerson(id: string, input: PersonInput): Promise<Person> {
   });
 }
 
-/** One-way archive (ADR-012). Already archived or missing → `not_found`. */
-export function archivePerson(id: string): Promise<void> {
+/**
+ * Deletes a person for good. Their transactions go with them, unless `keepTransactions`: then the
+ * person stays hidden with the name only, so those transactions keep showing who they were with.
+ * Already deleted or missing → `not_found`.
+ */
+export function archivePerson(
+  id: string,
+  { keepTransactions = false }: { keepTransactions?: boolean } = {},
+): Promise<void> {
   return local(async (store) => {
     await activeRecord(store, id);
-    await store.writeChange('person', 'archive', id, {});
+    if (!(await store.remove('person', id, { keepTransactions }))) {
+      throw new PersonsRepositoryError('not_found');
+    }
   });
 }

@@ -79,7 +79,7 @@
   },
   "delete": {
     "title": "Delete this occasion?",
-    "body": "This occasion will be hidden from your list, but past transactions are kept. This can't be undone.",
+    "body": "This occasion will be deleted for good. Its transactions stay, without an occasion. This can't be undone.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },

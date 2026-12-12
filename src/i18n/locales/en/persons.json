@@ -72,8 +72,11 @@
   },
   "delete": {
     "title": "Delete this person?",
-    "body": "This person will be hidden from your list, but past transactions are kept. This can't be undone.",
+    "body": "This person will be deleted for good. This can't be undone.",
     "cancel": "Cancel",
-    "confirm": "Delete"
+    "confirm": "Delete",
+    "bodyWithTransactions": "This person has transactions. Delete them too, or keep them under this name so balances stay the same. This can't be undone.",
+    "withTransactions": "Delete with transactions ({{count}})",
+    "personOnly": "Delete person only"
   }
 }

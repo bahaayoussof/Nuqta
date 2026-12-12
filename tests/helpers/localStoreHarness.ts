@@ -49,6 +49,12 @@ export async function openLocalHarness(_unused?: string, path?: string): Promise
     log.push({ entity, entity_id: id, kind, payload: JSON.stringify(changed) });
     return out;
   };
+  const remove = store.remove;
+  store.remove = async (entity, id, options) => {
+    const out = await remove(entity, id, options);
+    log.push({ entity, entity_id: id, kind: 'delete', payload: JSON.stringify(options ?? {}) });
+    return out;
+  };
   setCurrentStore(store);
   let seeded = 0;
   const seed = async (

@@ -17,6 +17,7 @@ import {
   type LocalStore,
   openLocalStore,
   STORE_FILE,
+  tidyReferences,
 } from '@/services/local/localStore';
 import { RECORD_TABLES, SCHEMA_VERSION, TABLE_COLUMNS } from '@/services/local/schema';
 
@@ -96,29 +97,37 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
 }
 
 /**
- * Merges the staged backup into the store, record by record: a record only in one copy is kept,
- * a record in both keeps the copy with the newer `updated_at` (a tie keeps this device's).
- * One transaction: all of it or nothing.
+ * Merges the staged backup into the store, record by record: a record deleted in either copy stays
+ * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
+ * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
  */
 export async function mergeIncoming(store: LocalStore): Promise<void> {
   const db = store.db;
-  const statements = RECORD_TABLES.map((table) => {
-    const cols = TABLE_COLUMNS[table];
-    const list = cols.join(', ');
-    const set = cols
-      .filter((c) => c !== 'id')
-      .map((c) => `${c} = excluded.${c}`)
-      .join(', ');
-    return (
-      `INSERT INTO main.${table} (${list}) SELECT ${list} FROM incoming.${table} WHERE true ` +
-      `ON CONFLICT(id) DO UPDATE SET ${set} WHERE excluded.updated_at > main.${table}.updated_at;`
-    );
-  }).join('\n');
+  const deleted = 'SELECT id FROM main.deleted_records';
+  const statements = [
+    'INSERT OR IGNORE INTO main.deleted_records SELECT * FROM incoming.deleted_records;',
+    ...RECORD_TABLES.map((table) => {
+      const cols = TABLE_COLUMNS[table];
+      const list = cols.join(', ');
+      const set = cols
+        .filter((c) => c !== 'id')
+        .map((c) => `${c} = excluded.${c}`)
+        .join(', ');
+      return (
+        `DELETE FROM main.${table} WHERE id IN (${deleted});\n` +
+        `INSERT INTO main.${table} (${list}) SELECT ${list} FROM incoming.${table} ` +
+        `WHERE id NOT IN (${deleted}) ` +
+        `ON CONFLICT(id) DO UPDATE SET ${set} WHERE excluded.updated_at > main.${table}.updated_at;`
+      );
+    }),
+  ].join('\n');
 
   await store.serial(async () => {
     await db.execAsync(`ATTACH DATABASE ${quote(sqlitePath(INCOMING))} AS incoming`);
     try {
-      await db.execAsync(`BEGIN IMMEDIATE;\n${statements}\nCOMMIT;`);
+      await db.execAsync(`PRAGMA secure_delete = ON;\nBEGIN IMMEDIATE;\n${statements}`);
+      await tidyReferences(db);
+      await db.execAsync('COMMIT;');
     } catch (e) {
       await db.execAsync('ROLLBACK').catch(() => undefined);
       throw toBackupError(e);

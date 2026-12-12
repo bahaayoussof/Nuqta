@@ -16,6 +16,7 @@ import {
   keepThisDevice,
   KEEP_BACKUPS,
   findRestorableBackup,
+  hasUnsavedChanges,
   linkDrive,
   linkedAccount,
   mergeWithLatest,
@@ -36,6 +37,7 @@ import {
   closeLocalStore,
   createLocalStore,
   openLocalStore,
+  type LocalStore,
   requireCurrentStore,
 } from '@/services/local/localStore';
 
@@ -133,13 +135,18 @@ const names = async () =>
 
 let otherCount = 0;
 /** A backup file made on another device, with the given people (id, name, minute). */
-async function otherDeviceBytes(people: [string, string, number][], userVersion?: number) {
+async function otherDeviceBytes(
+  people: [string, string, number][],
+  userVersion?: number,
+  extra?: (store: LocalStore) => Promise<void>,
+) {
   otherCount += 1;
   const dbPath = join(otherDir, `other-${otherCount}.db`);
   const snapPath = join(otherDir, `snap-${otherCount}.db`);
   const db = openNodeSqliteDb(dbPath);
-  await createLocalStore(db);
+  const store = await createLocalStore(db);
   for (const [id, name, minute] of people) await putPerson(db, id, name, minute);
+  await extra?.(store);
   await db.execAsync(`VACUUM INTO '${snapPath}'`);
   db.close();
   const bytes = new Uint8Array(readFileSync(snapPath));
@@ -159,6 +166,7 @@ function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
     persons: 1, // every backup put here holds people
     occasions: 0,
     transactions: 0,
+    deleted: 0,
     bytes,
   });
   return `f${nextId}`;
@@ -194,7 +202,7 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   const result = await linkDrive();
   expect(result.kind).toBe('backed_up');
   expect(files).toHaveLength(1);
-  expect(files[0]).toMatchObject({ deviceId: await getDeviceId(), schema: 1, persons: 1 });
+  expect(files[0]).toMatchObject({ deviceId: await getDeviceId(), schema: 2, persons: 1 });
   const state = await readBackupState();
   expect(state).toMatchObject({
     linkedEmail: 'me@example.com',
@@ -373,6 +381,106 @@ test('merge keeps records from both copies; the newer edit wins and a tie keeps 
   expect(merged.persons).toBe(5);
   expect(await readBackupState()).toMatchObject({ lastSyncedFileId: merged.id, conflict: null });
   expect(leftovers()).toEqual([]);
+});
+
+async function putTransaction(db: Db, id: string, personId: string, minute: number) {
+  await db.runAsync(
+    `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+       note, archived_at, created_at, updated_at)
+     VALUES (?, ?, NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+    [id, personId, iso(0), iso(minute)],
+  );
+}
+
+const ids = async (table: string) =>
+  (
+    await requireCurrentStore().db.getAllAsync<{ id: string }>(
+      `SELECT id FROM ${table} ORDER BY id`,
+    )
+  ).map((r) => r.id);
+
+test('merge: a record deleted here stays deleted, even when the other copy edited it later', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await putPerson(store.db, 'k', 'Keep', 1);
+  await store.remove('person', 'a');
+  putOnDrive(
+    await otherDeviceBytes([
+      ['a', 'Amal (edited there later)', 50],
+      ['k', 'Keep', 1],
+    ]),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Keep']);
+  expect(await ids('deleted_records')).toEqual(['a']);
+});
+
+test('merge: a record deleted in the other copy is deleted here, with its marker', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await putPerson(store.db, 'k', 'Keep', 1);
+  await putTransaction(store.db, 't1', 'a', 2);
+  putOnDrive(
+    await otherDeviceBytes(
+      [
+        ['a', 'Amal', 1],
+        ['k', 'Keep', 1],
+      ],
+      undefined,
+      async (other) => {
+        await putTransaction(other.db, 't1', 'a', 2);
+        await other.remove('person', 'a'); // with their transactions
+      },
+    ),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Keep']);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await ids('deleted_records')).toEqual(['a', 't1']);
+});
+
+test('merge: a transaction added here for a person the other copy deleted with their transactions goes too', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await putTransaction(store.db, 't-new', 'a', 9); // added here, after their copy was made
+  putOnDrive(
+    await otherDeviceBytes([['a', 'Amal', 1]], undefined, (other) => other.remove('person', 'a')),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  await mergeWithLatest();
+  expect(await ids('persons')).toEqual([]);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await ids('deleted_records')).toEqual(['a', 't-new']);
+});
+
+// --- Deleting everything ----------------------------------------------------------------------
+
+test('a notebook where everything was deleted still backs up, so Drive’s newest copy drops it', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(files).toHaveLength(1);
+
+  await store.remove('person', 'a');
+  expect(await hasUnsavedChanges()).toBe(true);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toMatchObject({ kind: 'backed_up' });
+  expect(files).toHaveLength(2);
+  const newest = files[1];
+  expect(newest).toMatchObject({ persons: 0, occasions: 0, transactions: 0, deleted: 1 });
+  // The all-deleted copy is the one a restore uses, not the older copy that still has Amal.
+  const listed = await drive.list();
+  expect(listed[0].id).toBe(newest.id);
+  await restoreLatest();
+  expect(await names()).toEqual([]);
 });
 
 // --- Automatic backup -------------------------------------------------------------------------

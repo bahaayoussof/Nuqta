@@ -9,7 +9,8 @@ const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
 
-type BackupCounts = { persons: number; occasions: number; transactions: number };
+/** `deleted`: records deleted for good. A backup where everything was deleted still counts. */
+type BackupCounts = { persons: number; occasions: number; transactions: number; deleted: number };
 
 /** What each backup carries in its Drive properties (strings on Drive). */
 export type BackupProps = {
@@ -65,6 +66,7 @@ function toBackup(f: DriveFile): DriveBackup {
     persons: num(p.persons),
     occasions: num(p.occasions),
     transactions: num(p.transactions),
+    deleted: num(p.deleted),
   };
 }
 

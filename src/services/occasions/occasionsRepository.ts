@@ -6,7 +6,7 @@ import type { Occasion, OccasionInput, OccasionType } from '@/types/occasions';
 
 /**
  * Occasions data access (contracts/occasions-service.md, Constitution VIII). Every call reads and
- * writes the device's local store. There is deliberately no delete and no restore function (spec Q1).
+ * writes the device's local store. Delete is for good and has no restore (`archiveOccasion`).
  */
 
 /** The closed error-category set of contracts/occasions-service.md §Errors (+ 004 `storage_full`). */
@@ -113,10 +113,13 @@ export function updateOccasion(id: string, input: OccasionInput): Promise<Occasi
   });
 }
 
-/** One-way archive (spec Q1). Already archived or missing → `not_found`. */
+/**
+ * Deletes an occasion for good; its transactions stay, without the occasion. Already deleted or
+ * missing → `not_found`.
+ */
 export function archiveOccasion(id: string): Promise<void> {
   return local(async (store) => {
     await activeRecord(store, id);
-    await store.writeChange('occasion', 'archive', id, {});
+    if (!(await store.remove('occasion', id))) throw new OccasionsRepositoryError('not_found');
   });
 }

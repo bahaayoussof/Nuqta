@@ -29,7 +29,7 @@ export type Db = {
 export type OpenDb = Db & { closeAsync(): Promise<void> };
 
 export const OPEN_PRAGMAS =
-  'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;';
+  'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;';
 
 const wrap = (db: SQLite.SQLiteDatabase): Db => ({
   execAsync: (sql) => db.execAsync(sql),

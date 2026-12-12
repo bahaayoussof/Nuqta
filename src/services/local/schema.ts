@@ -61,7 +61,56 @@ export const migrations: MigrationStep[] = [
     profile_json text null
   );
   `,
+
+  // 2 — real deletion. A deleted record's row is removed; `deleted_records` keeps only its id and
+  // when it went, so a merge with an older backup can't bring it back. Records hidden by the old
+  // "delete" (archived) are removed here, except a person whose transactions are still kept: that
+  // person keeps only the name, so those transactions keep showing who they were with and no
+  // balance changes. Backups are migrated before a restore or merge, so they are cleaned the same.
+  async (tx) => {
+    await tx.execAsync(`
+      create table deleted_records (
+        id text primary key,
+        record_table text not null,
+        deleted_at text not null
+      );
+    `);
+    await purgeHidden(tx);
+  },
 ];
+
+/**
+ * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
+ * leaving a `deleted_records` marker, and a deleted occasion leaves its transactions. A hidden
+ * person with transactions keeps the name only, so no balance changes. Run by migration 2 and
+ * after the one-time import of the account-based notebook.
+ */
+export async function purgeHidden(tx: Db): Promise<void> {
+  const now = new Date().toISOString();
+  const gone = (table: string, where: string) =>
+    tx.execAsync(`
+      INSERT OR IGNORE INTO deleted_records (id, record_table, deleted_at)
+        SELECT id, '${table}', '${now}' FROM ${table} WHERE ${where};
+      DELETE FROM ${table} WHERE ${where};
+    `);
+  await gone('transactions', 'archived_at IS NOT NULL');
+  await tx.execAsync(`
+    UPDATE transactions
+       SET occasion_id = NULL, updated_at = max(updated_at, '${now}')
+     WHERE occasion_id IN (SELECT id FROM occasions WHERE archived_at IS NOT NULL);
+  `);
+  await gone('occasions', 'archived_at IS NOT NULL');
+  const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
+  await tx.execAsync(`
+    UPDATE persons
+       SET phone = NULL, relationship = NULL, notes = NULL, updated_at = max(updated_at, '${now}')
+     WHERE ${kept} AND (phone IS NOT NULL OR relationship IS NOT NULL OR notes IS NOT NULL);
+  `);
+  await gone(
+    'persons',
+    'archived_at IS NOT NULL AND id NOT IN (SELECT person_id FROM transactions)',
+  );
+}
 
 /** The newest schema this build can open; a store or backup with a higher version is refused. */
 export const SCHEMA_VERSION = migrations.length;

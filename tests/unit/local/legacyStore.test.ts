@@ -92,12 +92,14 @@ afterEach(async () => {
   rmSync(mockDir, { recursive: true, force: true });
 });
 
-it('brings the old notebook over on first open, archived records and profile included', async () => {
+it('brings the old notebook over on first open with its profile; records it only hid are deleted', async () => {
   writeLegacyNotebook(USER, 'Amal', JSON.stringify({ displayName: 'Zaki', currency: 'EGP' }));
 
   const store = await openLocalStore();
 
-  expect(await store.counts()).toEqual({ persons: 2, occasions: 1, transactions: 1 });
+  // p2 was only hidden there and has no transactions: it is deleted for good on the way in.
+  expect(await store.counts()).toEqual({ persons: 1, occasions: 1, transactions: 1 });
+  expect(await store.deletedCount()).toBe(1);
   expect((await store.list('person')).map((p) => p.name)).toEqual(['Amal']);
   const [t] = await store.list('transaction');
   expect(t).toMatchObject({ id: 't1', person_id: 'p1', amount_minor: 150000, note: 'gift' });
@@ -109,13 +111,13 @@ it('brings the old notebook over on first open, archived records and profile inc
 it('copies only once: a notebook that already holds data is left as it is', async () => {
   writeLegacyNotebook(USER, 'Amal');
   let store = await openLocalStore();
-  await store.writeChange('person', 'archive', 'p1', {});
+  await store.remove('person', 'p1', { keepTransactions: true });
   await closeLocalStore();
 
   store = await openLocalStore();
 
   expect((await store.list('person')).map((p) => p.name)).toEqual([]);
-  expect(await store.counts()).toEqual({ persons: 2, occasions: 1, transactions: 1 });
+  expect(await store.counts()).toEqual({ persons: 1, occasions: 1, transactions: 1 });
 });
 
 it("doesn't touch a notebook that was started in this build", async () => {
