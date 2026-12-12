@@ -49,6 +49,8 @@ Layout per export: net headline (amount in `received`/`paid` color + currency + 
 Props: `{ title: string; receivedLabel: string; paidLabel: string; months: { label: string; valueLabel: string; accessibilityLabel: string; receivedMinor: bigint; paidMinor: bigint }[] }`.
 Card with a title (no subtitle) and, on the same line and vertically centred against it, legend dots (`received`, `paid`; text labels so color is never the only signal). One stacked `View` column per month: received at the bottom, paid on top, no gap, one rounded top; the column height is received + paid, scaled to the tallest month's total, and a month with one series at zero shows a single color. The `valueLabel`s sit in one aligned row at the top of the plot, each centred over its column, independent of the column heights. A 1dp baseline (the `divider` token, inset like the plot) runs directly under the columns, which stand on it, with the month `label`s below it. Row direction follows the layout (RTL mirrors). Labels are passed in already formatted; the component has no i18n or money logic.
 
+*Superseded by owner 2026-12-12: no `valueLabel` is drawn or passed; the exact amounts stay in each column's `accessibilityLabel`. `chart.pair` is removed.*
+
 ### Reused unchanged
 
 `AppHeader` (root) + `HeaderIconAction`, `Button` (primary + secondary, with `Plus` / `UserPlus` icons), `GroupedRow`, `TransactionRow`, `EmptyState`, `SyncStatusIndicator`, `BottomNavigation` (via tabs layout), `ActivityIndicator` + `Button` retry pattern of the Transactions tab.
