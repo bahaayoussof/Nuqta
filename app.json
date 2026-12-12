@@ -14,7 +14,7 @@
       "package": "com.nuqta.app",
       "icon": "./assets/images/icon.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
+        "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#1C2739"
       },
       "allowBackup": false
