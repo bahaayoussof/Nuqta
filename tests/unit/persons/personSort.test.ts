@@ -3,12 +3,26 @@
 import { toPersonListItems } from '@/features/persons/usePersons';
 import type { Person } from '@/types/persons';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id' }));
 
-const NAMES = ['يوسف', 'أحمد', 'Bob', 'alice', 'إبراهيم', 'Zed', 'سارة', 'آدم', 'émile', 'Ahmed', 'ياسر'];
+const NAMES = [
+  'يوسف',
+  'أحمد',
+  'Bob',
+  'alice',
+  'إبراهيم',
+  'Zed',
+  'سارة',
+  'آدم',
+  'émile',
+  'Ahmed',
+  'ياسر',
+];
 const people = (names: string[]) =>
-  names.map((name, i) => ({ id: String(i), name, phone: null, relationship: null, notes: null }) as unknown as Person);
+  names.map(
+    (name, i) =>
+      ({ id: String(i), name, phone: null, relationship: null, notes: null }) as unknown as Person,
+  );
 
 test.each(['ar', 'en'])('%s: same order as localeCompare', (language) => {
   const expected = [...NAMES].sort((a, b) => a.localeCompare(b, language));

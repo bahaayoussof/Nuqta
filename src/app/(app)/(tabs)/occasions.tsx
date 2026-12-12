@@ -51,7 +51,6 @@ const OccasionListRow = memo(function OccasionListRow({
         // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
         countLabel={t('row.transactions', { n: count })}
         icon={occasionTypeIcon[occasion.type]}
-        syncState={occasion.syncState}
         onPress={() => onOpen(occasion.id)}
       />
     </GroupedRow>

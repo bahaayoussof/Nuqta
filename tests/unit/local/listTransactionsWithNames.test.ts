@@ -1,11 +1,10 @@
 // Transactions list query (FR-012, FR-015): one local query joins the person name and occasion
 // title, keeps archived references resolvable, drops archived transactions and sorts newest
 // transaction date first, then newest created first.
-import { type AccountStore, createAccountStore } from '@/services/local/accountStore';
+import { createLocalStore, type LocalStore } from '@/services/local/localStore';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -16,7 +15,7 @@ const O1 = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
 const tx = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, '0')}`;
 
 let db: NodeSqliteDb;
-let store: AccountStore;
+let store: LocalStore;
 
 const person = (name: string) => ({ name, phone: null, relationship: null, notes: null });
 const occasion = (title: string) => ({ title, type: 'WEDDING', occasion_date: null, notes: null });
@@ -31,7 +30,7 @@ const transaction = (person_id: string, occasion_id: string | null, transaction_
 
 beforeEach(async () => {
   db = openNodeSqliteDb();
-  store = await createAccountStore(db, 'user-a');
+  store = await createLocalStore(db);
   await store.writeChange('person', 'create', P1, person('Ali'));
   await store.writeChange('person', 'create', P2, person('Mona'));
   await store.writeChange('occasion', 'create', O1, occasion('Wedding'));
@@ -59,7 +58,6 @@ test('names joined, archived references still resolve, archived transactions lef
     amount_minor: 100,
     transaction_date: '2026-06-01',
     archived_at: null,
-    sync_state: 'pending',
   });
 });
 

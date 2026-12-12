@@ -1,0 +1,7 @@
+{
+  "name": "nuqta-google-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Google authorization for Drive backup (Android AuthorizationClient)",
+  "main": "index.ts"
+}

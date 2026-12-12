@@ -11,16 +11,15 @@ import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Fab } from '@/design-system/Fab';
 import { SettingsRow } from '@/design-system/SettingsRow';
-import * as authModule from '@/features/auth/useAuth';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as occasionsModule from '@/features/occasions/useOccasions';
 import * as toastModule from '@/features/persons/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
+import * as profileModule from '@/features/profile/useProfile';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -32,7 +31,7 @@ const mounted: ReactTestRenderer[] = [];
 beforeEach(() => {
   mockPush.mockClear();
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
-  jest.spyOn(authModule, 'useAuth').mockReturnValue({ profile: null } as never);
+  jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: null } as never);
   jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
   jest
     .spyOn(transactionsModule, 'useTransactions')

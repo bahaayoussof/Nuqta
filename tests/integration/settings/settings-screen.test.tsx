@@ -9,14 +9,10 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
-import { colorsLight } from '@/design-system/tokens';
-import * as useSyncStatusModule from '@/features/sync/useSyncStatus';
-import * as accountStoreModule from '@/services/local/accountStore';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
@@ -46,11 +42,10 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockBack.mockClear();
   setColorScheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
-  jest.spyOn(useSyncStatusModule, 'useSyncStatus').mockReturnValue({ state: 'synced', n: 0 });
 });
 
 afterEach(async () => {
-  // Unmount so screen timers (toast, sync confirmation) never outlive the test.
+  // Unmount so screen timers (toast) never outlive the test.
   await act(async () => mounted.splice(0).forEach((tree) => tree.unmount()));
   qc.clear();
   jest.restoreAllMocks();
@@ -87,16 +82,17 @@ const pressableWith = (tree: ReactTestRenderer, text: string) =>
 /** A segment of one control (011: Appearance and Language both have an Automatic segment). */
 const radio = (tree: ReactTestRenderer, label: string, group = 'المظهر') =>
   tree.root
-    .find((n) => n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === group)
+    .find(
+      (n) => n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === group,
+    )
     .find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
 describe('Settings screen', () => {
-  test('(a) every row in order, labels only over 2+ rows; synced on open → no sync row', async () => {
+  test('(a) every row in order, labels only over 2+ rows; no account or sync rows', async () => {
     const tree = await render(<SettingsScreen />);
     // Labels via i18n so a copy change does not break the order check.
     const k = (key: string) => i18n.t(`settings:${key}`);
     const expected = [
-      k('rows.account'),
       k('sections.preferences'),
       k('rows.appearance'),
       k('appearance.system'),
@@ -107,39 +103,20 @@ describe('Settings screen', () => {
       k('language.en'),
       k('sections.data'),
       k('rows.backup'),
-      k('rows.restore'),
       k('rows.export'),
       k('sections.privacy'),
       k('rows.privacy'),
-      k('rows.deleteAccount'),
       k('sections.about'),
       k('rows.about'),
       k('rows.support'),
     ];
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
-    expect(texts(tree)).not.toContain('كل تعديلاتك متزامنة');
+    expect(texts(tree)).not.toContain('حذف الحساب');
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
-  // 012 T019 (FR-010): "saved data from another account" moved here from the Account screen.
-  test('(a2) saved data from another account: under the sync status, above the account row', async () => {
-    const title = i18n.t('sync:otherData.title');
-    let tree = await render(<SettingsScreen />);
-    expect(texts(tree)).not.toContain(title);
-    await act(async () => tree.unmount());
-
-    jest
-      .spyOn(accountStoreModule, 'listInactiveStores')
-      .mockResolvedValue([{ userId: 'other-user', inactiveSince: Date.UTC(2026, 11, 1) }]);
-    tree = await render(<SettingsScreen />);
-    await tick();
-    const all = texts(tree);
-    expect(all).toContain(title);
-    expect(all.indexOf(title)).toBeLessThan(all.indexOf(i18n.t('settings:rows.account')));
-  });
-
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
-  test.each(['استعادة البيانات', 'تصدير البيانات', 'سياسة الخصوصية', 'الدعم والمساعدة'])(
+  test.each(['تصدير البيانات', 'سياسة الخصوصية', 'الدعم والمساعدة'])(
     '(b) %s: coming-soon toast, navigates nowhere',
     async (label) => {
       const tree = await render(<SettingsScreen />);
@@ -150,46 +127,19 @@ describe('Settings screen', () => {
     },
   );
 
-  test('(b) backup toggle: coming-soon toast, stays off, navigates nowhere', async () => {
+  test('(b) backup row opens the Google Drive backup screen', async () => {
     const tree = await render(<SettingsScreen />);
-    const toggle = () =>
-      tree.root.find(
-        (n) =>
-          typeof n.props?.onValueChange === 'function' &&
-          n.props.accessibilityLabel === 'النسخ الاحتياطي',
-      );
-    expect(toggle().props.value).toBe(false);
-    await act(async () => toggle().props.onValueChange(true));
-    expect(texts(tree)).toContain('لسه هيتعمل');
-    expect(toggle().props.value).toBe(false);
-    expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  test('(b) delete account: red row opens the Account screen confirmation, navigates nowhere', async () => {
-    const tree = await render(<SettingsScreen />);
-    const confirmTitle = i18n.t('auth:account.delete.confirmTitle');
-    const dialog = () =>
-      tree.root.find((n) => n.props?.title === confirmTitle && 'visible' in n.props);
-    expect(dialog().props.visible).toBe(false);
-    const row = pressableWith(tree, 'حذف الحساب');
-    const label = row.findAllByType(Text).find((n) => n.props.children === 'حذف الحساب');
-    expect(label?.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colorsLight.destructive })]),
-    );
-    await act(async () => row.props.onPress());
-    expect(dialog().props.visible).toBe(true);
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.backup')).props.onPress());
+    expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
     expect(texts(tree)).not.toContain('لسه هيتعمل');
-    expect(mockPush).not.toHaveBeenCalled();
   });
 
-  test('(c) Account row opens Account; the header has no screen icon and no account button', async () => {
+  test('(c) the header has no screen icon and no account button', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
     expect(
       tree.root.findAll((n) => n.props?.accessibilityLabel === i18n.t('home:header.account')),
     ).toHaveLength(0);
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
-    expect(mockPush.mock.calls).toEqual([['/(app)/account']]);
   });
 
   test('(d) About row opens About', async () => {

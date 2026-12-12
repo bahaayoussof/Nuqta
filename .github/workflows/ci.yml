@@ -1,8 +1,7 @@
 name: CI
 
 # Runs the same checks as the local git hooks (.githooks/pre-commit and pre-push):
-# typecheck, lint and the Jest suite. The integration suite (npm run test:integration) needs a
-# live Supabase project and test accounts, so it is not run here.
+# typecheck, lint and the Jest suite.
 
 on:
   pull_request:

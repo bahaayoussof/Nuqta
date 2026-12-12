@@ -3,7 +3,7 @@
  * also writes real files. `Directory(Paths.document, 'SQLite')` maps to `sqliteDir()` (a getter,
  * so a `jest.mock` factory can run before the test's directory constant exists). Only the members
  * the app uses: `exists`, `size`, `bytes()`, `open()` (read-only handle: `readBytes`, `close`),
- * `delete()`, `list()`, `name`.
+ * `delete()`, `list()`, `name`, and for backups `uri`, `md5`, `write(bytes)`, `move(file)`.
  *
  *   jest.mock('expo-file-system', () =>
  *     jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir));
@@ -12,6 +12,7 @@
  * `exists` / `bytes` / `delete` throws on that call (`bytes` also covers `open()`, the other way to
  * read a file's bytes); one matching `survive` ignores `delete()`.
  */
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -39,9 +40,26 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
     fs.existsSync(p) && fs.statSync(p).isDirectory() === dir;
 
   class File {
-    readonly path: string;
+    path: string;
     constructor(...parts: unknown[]) {
       this.path = resolve(parts);
+    }
+    get uri() {
+      return `file://${encodeURI(this.path)}`;
+    }
+    get md5() {
+      return isKind(this.path, false)
+        ? createHash('md5').update(fs.readFileSync(this.path)).digest('hex')
+        : null;
+    }
+    write(bytes: Uint8Array) {
+      fs.writeFileSync(this.path, bytes);
+    }
+    /** Like expo-file-system: fails when the destination exists; the file then points there. */
+    move(to: { path: string }) {
+      if (fs.existsSync(to.path)) throw new Error(`destination exists: ${to.path}`);
+      fs.renameSync(this.path, to.path);
+      this.path = to.path;
     }
     get name() {
       return path.basename(this.path);

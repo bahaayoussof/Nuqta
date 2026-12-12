@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SyncStateBadge } from '@/design-system/Badge';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { ReceiptCard, ReceiptRow, TransactionHeader } from '@/design-system/ReceiptCard';
@@ -85,13 +84,6 @@ export default function TransactionDetailsScreen() {
               >
                 {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
               </Text>
-            }
-            amountFooter={
-              tx.syncState !== 'synced' ? (
-                <View style={styles.chipWrap}>
-                  <SyncStateBadge state={tx.syncState} />
-                </View>
-              ) : undefined
             }
           >
             <ReceiptRow
@@ -180,13 +172,6 @@ const useStyles = createStyles((t) => ({
     letterSpacing: -2,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
-  },
-  chipWrap: {
-    marginTop: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.space2,
   },
   actions: {
     flexDirection: 'row',

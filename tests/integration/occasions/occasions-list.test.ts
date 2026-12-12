@@ -4,7 +4,6 @@ import { filterOccasions } from '@/features/occasions/search';
 import { occasionsErrorKey, occasionsListQueryOptions } from '@/features/occasions/useOccasions';
 import { occasionCountsQueryOptions } from '@/features/transactions/queries';
 
-import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -12,9 +11,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * store: no request is made; the repository keeps the former server order.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -33,13 +29,11 @@ const load = () => newClient().fetchQuery(occasionsListQueryOptions);
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakeOccasions.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('browse occasions (US2)', () => {
@@ -86,9 +80,9 @@ describe('browse occasions (US2)', () => {
     await local.seedOccasion({ title: 'أ' });
     await local.seedOccasion({ title: 'ب' });
     // 005 T049: counts from the `occasionCounts()` query.
-    const counts = await new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }).fetchQuery(
-      occasionCountsQueryOptions,
-    );
+    const counts = await new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    }).fetchQuery(occasionCountsQueryOptions);
     for (const occasion of await load()) expect(counts.get(occasion.id) ?? 0).toBe(0);
   });
 

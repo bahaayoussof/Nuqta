@@ -21,7 +21,7 @@ import {
   useColors,
   useElevationScheme,
 } from '@/design-system/tokens';
-import { useAuth } from '@/features/auth/useAuth';
+import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
@@ -84,7 +84,7 @@ export default function PersonDetailsScreen() {
   const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile } = useProfile();
   const { person, balance, balanceError, retryBalance, transactions, loading, error, retry } =
     usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
@@ -152,7 +152,6 @@ export default function PersonDetailsScreen() {
           <PersonHeroCard
             name={person.name}
             subtitle={subtitle || undefined}
-            syncState={person.syncState}
             balanceMinor={balance.balanceMinor}
             status={balance.status}
             currencyLabel={currencyLabel}
@@ -313,7 +312,6 @@ export default function PersonDetailsScreen() {
                 direction={tx.direction}
                 occasionTitle={tx.occasionTitle}
                 date={tx.date}
-                syncState={tx.syncState}
                 onPress={() => router.push(`/transaction/${tx.id}` as Href)}
               />
             </View>

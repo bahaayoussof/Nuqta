@@ -1,0 +1,78 @@
+{
+  "store": {
+    "opening": "Getting your data ready…",
+    "failed": "We couldn't open your data. Try again.",
+    "upgradeFailed": "We couldn't open your data on this device. Nothing was changed.",
+    "storageFull": "Your device is out of space. Free up some space and try again.",
+    "updateRequiredTitle": "Update the app",
+    "updateRequiredBody": "Your data on this device was made by a newer version of the app. Update the app to open it. Your data is unchanged.",
+    "unreadableBody": "The app can't read the data on this device. Update the app and try again. Your data is unchanged.",
+    "retry": "Try again"
+  },
+  "start": {
+    "tagline": "Record what you give and get with friends, and know who owes what.",
+    "start": "Start",
+    "restore": "Restore from Google Drive",
+    "lookingUp": "Looking for your latest backup…",
+    "foundTitle": "Backup found",
+    "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
+    "confirm": "Restore this backup",
+    "cancel": "Cancel",
+    "restoring": "Restoring your data…",
+    "none": "There are no backups on Google Drive for this account. You can start fresh."
+  },
+  "screen": {
+    "title": "Backup",
+    "back": "Back",
+    "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
+    "link": "Link Google Drive",
+    "linking": "Linking…",
+    "linkedAs": "Linked to {{email}}",
+    "lastBackup": "Last backup: {{when}}",
+    "noBackupYet": "No backup yet",
+    "backupNow": "Back up now",
+    "backingUp": "Backing up…",
+    "backedUp": "Backup saved",
+    "restore": "Restore from Google Drive",
+    "restoring": "Restoring your data…",
+    "restored": "Your data is back",
+    "unlink": "Unlink",
+    "auto": "We back up on our own when you leave the app, if anything changed."
+  },
+  "restoreConfirm": {
+    "title": "Restore the Google Drive backup?",
+    "body": "The backup made {{date}} will replace all the data on this device.",
+    "confirm": "Restore",
+    "cancel": "Cancel"
+  },
+  "unlinkConfirm": {
+    "title": "Unlink Google Drive?",
+    "body": "Your data stays on this device and your backups stay on Drive, but no new backups will be made.",
+    "confirm": "Unlink",
+    "cancel": "Cancel"
+  },
+  "conflict": {
+    "title": "The Drive backup is different",
+    "body": "A backup on Google Drive was made from another device {{date}} and has things this device doesn't. What should we do?",
+    "merge": "Merge both",
+    "mergeHint": "Everything from both devices stays. If the same item changed on both, the latest change wins.",
+    "restore": "Restore the Drive backup",
+    "restoreHint": "The data on this device is replaced by the Drive backup.",
+    "keepMine": "Keep this device's copy",
+    "keepMineHint": "This device's copy becomes the latest on Drive. Things only in the Drive backup won't show here.",
+    "later": "Later",
+    "done": "All done"
+  },
+  "errors": {
+    "cancelled": "You cancelled linking. You can try again.",
+    "offline": "No internet. Check your connection and try again.",
+    "driveFull": "Your Google Drive is full, so the backup wasn't saved.",
+    "permission": "The app no longer has access to Google Drive. Link it again.",
+    "setup": "Google linking isn't set up in this version of the app.",
+    "unavailable": "Google services aren't available on this device.",
+    "newerSchema": "This backup was made by a newer version of the app. Update the app first.",
+    "corrupt": "This backup is damaged and can't be restored.",
+    "notFound": "There are no backups on Google Drive for this account.",
+    "generic": "Something went wrong. Try again."
+  }
+}

@@ -5,10 +5,8 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 import type { OccasionType } from '@/types/occasions';
 
-import { SyncStateBadge } from './Badge';
 import { Icon } from './Icon';
 import { createStyles, useColors, useElevationScheme } from './tokens';
 
@@ -16,7 +14,6 @@ export interface OccasionHeroCardProps {
   title: string;
   subtitle?: string;
   type: OccasionType;
-  syncState?: SyncState;
   totalMinor: bigint;
   currencyLabel: string;
   transactionCount: number;
@@ -31,7 +28,6 @@ export function OccasionHeroCard({
   title,
   subtitle,
   type,
-  syncState,
   totalMinor,
   currencyLabel,
   transactionCount,
@@ -59,7 +55,9 @@ export function OccasionHeroCard({
       style={[
         styles.shadowShell,
         {
-          boxShadow: isDark ? '0 22px 44px rgba(0, 0, 0, 0.5)' : '0 12px 28px rgba(15, 23, 42, 0.08)',
+          boxShadow: isDark
+            ? '0 22px 44px rgba(0, 0, 0, 0.5)'
+            : '0 12px 28px rgba(15, 23, 42, 0.08)',
         },
       ]}
     >
@@ -113,7 +111,6 @@ export function OccasionHeroCard({
                 {subtitle}
               </Text>
             ) : null}
-            <SyncStateBadge state={syncState} />
           </View>
           <View
             style={[

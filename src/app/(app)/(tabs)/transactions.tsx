@@ -45,7 +45,6 @@ const TransactionListRow = memo(function TransactionListRow({
       direction={tx.direction}
       occasionTitle={tx.occasionTitle}
       date={tx.date}
-      syncState={tx.syncState}
       variant="card"
       onPress={() => onOpen(tx.id)}
     />

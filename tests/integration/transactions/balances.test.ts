@@ -3,7 +3,10 @@
 // person keeps its balance; Occasion Details list and counts follow every write (US2 #5).
 import { QueryClient } from '@tanstack/react-query';
 
-import { amountRole as summaryRole, statusTone as summaryTone } from '@/design-system/BalanceSummary';
+import {
+  amountRole as summaryRole,
+  statusTone as summaryTone,
+} from '@/design-system/BalanceSummary';
 import { amountRole as rowRole, statusTone as rowTone } from '@/design-system/PersonRow';
 import { countByStatus, filterPersons, statusDot } from '@/features/persons/search';
 import {
@@ -11,10 +14,7 @@ import {
   personsListQueryOptions,
   toPersonListItems,
 } from '@/features/persons/usePersons';
-import {
-  balancesQueryOptions,
-  occasionCountsQueryOptions,
-} from '@/features/transactions/queries';
+import { balancesQueryOptions, occasionCountsQueryOptions } from '@/features/transactions/queries';
 import {
   archiveTransactionMutationOptions,
   saveTransactionMutationOptions,
@@ -24,7 +24,6 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -58,7 +57,10 @@ const save = (over: Partial<TransactionInput>, id?: string) =>
   });
 
 /** Runs a mutation the way useMutation does: fn, then its onSuccess invalidation. */
-async function run<T>(opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: () => unknown }, v: T) {
+async function run<T>(
+  opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: () => unknown },
+  v: T,
+) {
   await opts.mutationFn(v);
   await opts.onSuccess();
 }
@@ -87,7 +89,14 @@ test('Independent Test: 1 000 − 400 → 600 owed; delete 400 → 1 000; pay 1 
   const saveOpts = saveTransactionMutationOptions(qc);
   await screens(); // warm caches: later reads must be refreshed by invalidation, not by luck
   await run(saveOpts, {
-    input: { direction: 'RECEIVED', amountMinor: 100000, personId, occasionId, date: '2026-12-01', note: null },
+    input: {
+      direction: 'RECEIVED',
+      amountMinor: 100000,
+      personId,
+      occasionId,
+      date: '2026-12-01',
+      note: null,
+    },
   });
   const paid = await save({ direction: 'PAID', amountMinor: 40000, date: '2026-12-02' });
   await saveOpts.onSuccess();
@@ -109,7 +118,14 @@ test('Independent Test: 1 000 − 400 → 600 owed; delete 400 → 1 000; pay 1 
   expect(s.occasionCount).toBe(1);
 
   await run(saveOpts, {
-    input: { direction: 'PAID', amountMinor: 150000, personId, occasionId: null, date: '2026-12-03', note: null },
+    input: {
+      direction: 'PAID',
+      amountMinor: 150000,
+      personId,
+      occasionId: null,
+      date: '2026-12-03',
+      note: null,
+    },
   });
   s = await screens();
   expect(s.row).toMatchObject({ balanceMinor: -50000n, status: 'negative' });
@@ -124,7 +140,14 @@ test('editing a transaction moves it between occasions and updates counts', asyn
   await screens();
   await run(saveTransactionMutationOptions(qc), {
     id: tx.id,
-    input: { direction: 'RECEIVED', amountMinor: 100000, personId, occasionId: other, date: '2026-12-01', note: null },
+    input: {
+      direction: 'RECEIVED',
+      amountMinor: 100000,
+      personId,
+      occasionId: other,
+      date: '2026-12-01',
+      note: null,
+    },
   });
   const counts = await qc.fetchQuery(occasionCountsQueryOptions);
   expect(counts.get(occasionId) ?? 0).toBe(0);

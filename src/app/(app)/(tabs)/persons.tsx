@@ -45,7 +45,6 @@ const PersonListRow = memo(function PersonListRow({
       caption={person.relationship}
       balanceMinor={person.balanceMinor}
       status={person.status}
-      syncState={person.syncState}
       onPress={() => onOpen(person.id)}
     />
   );

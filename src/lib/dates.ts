@@ -134,3 +134,23 @@ export function monthGrid(year: number, month: number, weekStart: WeekStart): (s
   for (let start = 0; start < cells.length; start += 7) weeks.push(cells.slice(start, start + 7));
   return weeks;
 }
+
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A moment in the phone's time zone, e.g. `12 December 2026, 3:15 PM` (backup times). */
+export function formatDateTime(ms: number, language: string): string {
+  let format = dateTimeFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      numberingSystem: 'latn',
+    });
+    dateTimeFormats.set(language, format);
+  }
+  return format.format(ms);
+}

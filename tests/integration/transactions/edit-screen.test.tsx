@@ -33,7 +33,6 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -132,7 +131,7 @@ test('archived person/occasion stay selected with the suffix, never offered as c
 test('Details → delete → Cancel: dialog shown, then closed; transaction, list and outbox unchanged', async () => {
   const { id } = await createTransaction(input());
   mockParams.id = id;
-  const before = { list: await listActiveTransactions(), outbox: await local.outbox() };
+  const before = { list: await listActiveTransactions(), writes: await local.writes() };
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const t = i18n.getFixedT('ar', 'transactions');
 
@@ -172,7 +171,7 @@ test('Details → delete → Cancel: dialog shown, then closed; transaction, lis
   expect(hasText(t('delete.title'))).toBe(false);
   expect(mockRouter.back).not.toHaveBeenCalled();
 
-  expect({ list: await listActiveTransactions(), outbox: await local.outbox() }).toEqual(before);
+  expect({ list: await listActiveTransactions(), writes: await local.writes() }).toEqual(before);
   expect((await getTransaction(id)).archivedAt).toBeNull();
   await act(async () => tree.unmount());
 });

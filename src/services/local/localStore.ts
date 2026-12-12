@@ -1,0 +1,336 @@
+// The device's local store (Drive backup trial, constitution 2.0.0). One SQLite file per device,
+// `nuqta.db`, usable with no account. Repositories read and write it; the backup layer copies it
+// to Google Drive and writes validated copies back (`services/backup`).
+//
+// `createLocalStore(db)` binds the store API to an open `Db`; `openLocalStore()` opens the
+// device's file after proving from its bytes that this build supports it (007 store safety).
+import {
+  type BalanceInput,
+  type BalanceStatus,
+  deriveBalance,
+  type Direction,
+} from '@/lib/balance';
+
+import { type Db, LocalStoreError, openDb, type OpenDb } from './db';
+import { finishPendingSwap, readSchemaVersion } from './dbFiles';
+import { RECORD_TABLES, runMigrations, SCHEMA_VERSION } from './schema';
+
+export type Entity = 'person' | 'occasion' | 'transaction';
+export type OpKind = 'create' | 'update' | 'archive';
+
+type Value = string | number | null;
+
+export type LocalRecord = {
+  id: string;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+  [field: string]: Value;
+};
+
+/** The device owner's own settings; there is no account. */
+export type LocalProfile = { displayName: string | null; currency: string };
+
+export const DEFAULT_PROFILE: LocalProfile = { displayName: null, currency: 'EGP' };
+
+/** What a backup's description shows ("12 people, 80 transactions"). */
+export type StoreCounts = { persons: number; occasions: number; transactions: number };
+
+/** The device's store file in expo-sqlite's default directory. */
+export const STORE_FILE = 'nuqta.db';
+
+const ENTITIES = {
+  person: { table: 'persons', fields: ['name', 'phone', 'relationship', 'notes'] },
+  occasion: { table: 'occasions', fields: ['title', 'type', 'occasion_date', 'notes'] },
+  transaction: {
+    table: 'transactions',
+    fields: ['person_id', 'occasion_id', 'direction', 'amount_minor', 'transaction_date', 'note'],
+  },
+} as const satisfies Record<Entity, { table: string; fields: readonly string[] }>;
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+function pick(source: Record<string, unknown>, keys: readonly string[]): Record<string, Value> {
+  const out: Record<string, Value> = {};
+  for (const k of keys) out[k] = (source[k] as Value | undefined) ?? null;
+  return out;
+}
+
+/**
+ * The time a change is stamped with. The merge of two devices' backups keeps the newer
+ * `updated_at`, so a record's own stamp never goes back, even when the phone's clock did.
+ */
+function nextStamp(previous: string | null): string {
+  const now = Date.now();
+  const before = previous === null ? Number.NaN : Date.parse(previous);
+  return iso(Number.isNaN(before) || now > before ? now : before + 1);
+}
+
+const LOCK_RETRY_MS = [50, 100, 200, 400, 800, 1600, 2000]; // ≈ 5 s in total
+
+/**
+ * expo-sqlite runs an exclusive transaction on its own connection, which has no busy timeout, so a
+ * "database is locked" failure (it rolled back completely) is retried a few times. Work of one
+ * store runs one piece after another (`serial`): a backup snapshot or a merge never overlaps a
+ * user's save.
+ */
+const queues = new WeakMap<Db, Promise<unknown>>();
+
+function serial<T>(db: Db, fn: () => Promise<T>): Promise<T> {
+  const next = (queues.get(db) ?? Promise.resolve()).then(fn);
+  queues.set(
+    db,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+async function inTxNow<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    let out!: T;
+    try {
+      await db.withExclusiveTransactionAsync(async (tx) => {
+        out = await fn(tx);
+      });
+      return out;
+    } catch (e) {
+      if (/SQLITE_FULL|database or disk is full/i.test(String(e))) {
+        throw new LocalStoreError('storage_full', e);
+      }
+      const locked = /database is locked|SQLITE_BUSY/i.test(
+        `${String(e)} ${String((e as { cause?: unknown })?.cause)}`,
+      );
+      if (!locked || attempt >= LOCK_RETRY_MS.length) throw e;
+      await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS[attempt]));
+    }
+  }
+}
+
+const inTx = <T>(db: Db, fn: (tx: Db) => Promise<T>) => serial(db, () => inTxNow(db, fn));
+
+async function getRecord(db: Db, entity: Entity, id: string): Promise<LocalRecord | null> {
+  const rows = await db.getAllAsync<LocalRecord>(
+    `SELECT * FROM ${ENTITIES[entity].table} WHERE id = ?`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+export type LocalStore = Awaited<ReturnType<typeof createLocalStore>>;
+
+export async function createLocalStore(db: Db) {
+  await runMigrations(db);
+  await db.runAsync('INSERT OR IGNORE INTO meta (id, created_at) VALUES (1, ?)', [Date.now()]);
+
+  return {
+    /** The open database, for the backup layer only (snapshot, merge). */
+    db,
+
+    /** Runs `fn` after every queued write of this store, and before any later one. */
+    serial: <T>(fn: () => Promise<T>) => serial(db, fn),
+
+    list: (entity: Entity) =>
+      db.getAllAsync<LocalRecord>(
+        `SELECT * FROM ${ENTITIES[entity].table} WHERE archived_at IS NULL`,
+      ),
+
+    get: (entity: Entity, id: string) => getRecord(db, entity, id),
+
+    /**
+     * 005 Transactions list: active transactions, newest date first then newest created first
+     * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
+     * resolve (FR-012): the joins do not filter on `archived_at`.
+     */
+    listTransactionsWithNames: () =>
+      db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
+        `SELECT t.*, p.name AS person_name, o.title AS occasion_title
+         FROM transactions t
+         LEFT JOIN persons p ON p.id = t.person_id
+         LEFT JOIN occasions o ON o.id = t.occasion_id
+         WHERE t.archived_at IS NULL
+         ORDER BY t.transaction_date DESC, t.created_at DESC`,
+      ),
+
+    /**
+     * 005 (research R9): each person's balance over its active transactions. Rows are read, never
+     * summed in SQL; `deriveBalance` accumulates in `BigInt`, so the result is exact.
+     */
+    balances: async (): Promise<Map<string, { balanceMinor: bigint; status: BalanceStatus }>> => {
+      const rows = await db.getAllAsync<{
+        person_id: string;
+        direction: Direction;
+        amount_minor: number;
+      }>('SELECT person_id, direction, amount_minor FROM transactions WHERE archived_at IS NULL');
+      const byPerson = new Map<string, BalanceInput[]>();
+      for (const row of rows) {
+        const items = byPerson.get(row.person_id) ?? [];
+        items.push({ direction: row.direction, amountMinor: row.amount_minor });
+        byPerson.set(row.person_id, items);
+      }
+      return new Map([...byPerson].map(([id, items]) => [id, deriveBalance(items)]));
+    },
+
+    /** 005: active transactions per occasion (a count, not money). */
+    occasionCounts: async (): Promise<Map<string, number>> => {
+      const rows = await db.getAllAsync<{ occasion_id: string; n: number }>(
+        `SELECT occasion_id, count(*) AS n FROM transactions
+         WHERE archived_at IS NULL AND occasion_id IS NOT NULL GROUP BY occasion_id`,
+      );
+      return new Map(rows.map((r) => [r.occasion_id, r.n]));
+    },
+
+    /**
+     * Create, edit or archive one record. Every change stamps `updated_at` (never going back),
+     * which the merge of two devices' backups relies on. An edit that changes nothing writes
+     * nothing; archiving an archived record changes nothing.
+     */
+    writeChange: (entity: Entity, kind: OpKind, id: string, values: Record<string, Value>) =>
+      inTx(db, async (tx) => {
+        const { table, fields } = ENTITIES[entity];
+        if (kind === 'create') {
+          const now = nextStamp(null);
+          const row = pick(values, fields);
+          await tx.runAsync(
+            `INSERT INTO ${table} (id, ${fields.join(', ')}, created_at, updated_at)
+             VALUES (?, ${fields.map(() => '?').join(', ')}, ?, ?)`,
+            [id, ...fields.map((f) => row[f]), now, now],
+          );
+          return getRecord(tx, entity, id);
+        }
+
+        const rec = await getRecord(tx, entity, id);
+        if (!rec) return null;
+        const stamp = nextStamp(rec.updated_at);
+        if (kind === 'archive') {
+          if (rec.archived_at !== null) return rec;
+          await tx.runAsync(`UPDATE ${table} SET archived_at = ?, updated_at = ? WHERE id = ?`, [
+            stamp,
+            stamp,
+            id,
+          ]);
+          return getRecord(tx, entity, id);
+        }
+
+        const diff = fields.filter((f) => values[f] !== undefined && !same(values[f], rec[f]));
+        if (diff.length === 0) return rec;
+        await tx.runAsync(
+          `UPDATE ${table} SET ${diff.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+          [...diff.map((f) => values[f] ?? null), stamp, id],
+        );
+        return getRecord(tx, entity, id);
+      }),
+
+    profile: async (): Promise<LocalProfile> => {
+      const [row] = await db.getAllAsync<{ profile_json: string | null }>(
+        'SELECT profile_json FROM meta WHERE id = 1',
+      );
+      try {
+        const saved = row?.profile_json
+          ? (JSON.parse(row.profile_json) as Partial<LocalProfile>)
+          : {};
+        return { ...DEFAULT_PROFILE, ...saved };
+      } catch {
+        return DEFAULT_PROFILE;
+      }
+    },
+
+    setProfile: (profile: LocalProfile) =>
+      serial(db, async () => {
+        await db.runAsync('UPDATE meta SET profile_json = ? WHERE id = 1', [
+          JSON.stringify(profile),
+        ]);
+      }),
+
+    /** Records per table, archived ones included (they are part of the backup). */
+    counts: async (): Promise<StoreCounts> => {
+      const [row] = await db.getAllAsync<StoreCounts>(
+        `SELECT (SELECT count(*) FROM persons) AS persons,
+                (SELECT count(*) FROM occasions) AS occasions,
+                (SELECT count(*) FROM transactions) AS transactions`,
+      );
+      return row;
+    },
+
+    /**
+     * Changes whenever any record is added or changed: the backup compares it with the stamp of
+     * the last backup to know whether there is anything new to upload.
+     */
+    changeStamp: async (): Promise<string> => {
+      const parts = RECORD_TABLES.map(
+        (t) => `(SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM ${t})`,
+      );
+      const [row] = await db.getAllAsync<{ stamp: string }>(
+        `SELECT ${parts.join(` || '|' || `)} AS stamp`,
+      );
+      return row.stamp;
+    },
+  };
+}
+
+// --- The device's store -------------------------------------------------------------------------
+
+/** Guard state of a store that must stay unopened (007 research R11). */
+export type BlockedStoreState = 'update_required' | 'unreadable';
+
+export function blockedStoreState(e: unknown): BlockedStoreState | null {
+  if (!(e instanceof LocalStoreError)) return null;
+  if (e.category === 'newer_schema') return 'update_required';
+  return e.category === 'unreadable' ? 'unreadable' : null;
+}
+
+/** Throws `newer_schema` / `unreadable` unless the files are absent or a supported version. */
+export async function assertSupportedFiles(file: string): Promise<void> {
+  const v = await readSchemaVersion(file);
+  if (v === 'unreadable') throw new LocalStoreError('unreadable');
+  if (v !== 'absent' && v.version > SCHEMA_VERSION) throw new LocalStoreError('newer_schema');
+}
+
+let handle: OpenDb | null = null;
+let current: LocalStore | null = null;
+
+/**
+ * Opens the device's store (once per run) and makes it the repositories' store. A newer or
+ * unreadable file stays untouched (`LocalStoreError`).
+ */
+export async function openLocalStore(): Promise<LocalStore> {
+  if (current) return current;
+  await finishPendingSwap(STORE_FILE);
+  await assertSupportedFiles(STORE_FILE);
+  let db: OpenDb;
+  try {
+    db = await openDb(STORE_FILE);
+  } catch (e) {
+    throw new LocalStoreError('io', e);
+  }
+  try {
+    const store = await createLocalStore(db);
+    handle = db;
+    current = store;
+    return store;
+  } catch (e) {
+    await db.closeAsync().catch(() => undefined);
+    throw e instanceof LocalStoreError ? e : new LocalStoreError('io', e);
+  }
+}
+
+/** Closes the device's store; the next `openLocalStore` opens the file again (restore). */
+export async function closeLocalStore(): Promise<void> {
+  const db = handle;
+  current = null;
+  handle = null;
+  await db?.closeAsync();
+}
+
+export function setCurrentStore(store: LocalStore | null): void {
+  current = store;
+}
+
+export function currentStoreOrNull(): LocalStore | null {
+  return current;
+}
+
+export function requireCurrentStore(): LocalStore {
+  if (!current) throw new LocalStoreError('io', new Error('no local store open'));
+  return current;
+}

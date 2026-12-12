@@ -17,7 +17,6 @@ import {
 } from '@/features/transactions/queries';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import * as personsRepository from '@/services/persons/personsRepository';
-import { syncEngine } from '@/services/sync/syncEngine';
 import type { Person, PersonInput } from '@/types/persons';
 
 /** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
@@ -94,11 +93,10 @@ export function personsErrorKey(error: unknown): PersonsErrorKey {
 }
 
 /**
- * Saved locally: refresh every persons query and let the engine send the change (004). 005:
- * transaction lists and details show person names, so they refresh too.
+ * Saved locally: refresh every persons query. 005: transaction lists and details show person
+ * names, so they refresh too.
  */
 function afterLocalWrite(queryClient: QueryClient) {
-  syncEngine.trigger();
   void invalidateTransactionNames(queryClient);
   return queryClient.invalidateQueries({ queryKey: personsKeys.all });
 }

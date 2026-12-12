@@ -10,7 +10,6 @@ import { guardedMutate } from '@/features/persons/usePersons';
 import { LocalStoreError } from '@/services/local/db';
 import type { OccasionInput } from '@/types/occasions';
 
-import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -18,9 +17,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * request is made; the change is queued for sync.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -52,13 +48,11 @@ let local: LocalHarness;
 const stored = () => local.store.list('occasion');
 
 beforeEach(async () => {
-  fakeOccasions.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('add an occasion (US1)', () => {
@@ -73,7 +67,7 @@ describe('add an occasion (US1)', () => {
 
     expect(occasion).toMatchObject({ ...minimal, archivedAt: null });
     expect(await stored()).toHaveLength(1);
-    expect((await local.outbox()).map((op) => op.kind)).toEqual(['create']);
+    expect((await local.writes()).map((op) => op.kind)).toEqual(['create']);
     const list = await queryClient.fetchQuery(occasionsListQueryOptions);
     expect(list.map((item) => item.title)).toEqual(['فرح إسلام']);
   });
@@ -95,7 +89,7 @@ describe('add an occasion (US1)', () => {
   it('the type must be chosen: an unselected type is rejected before anything is saved', async () => {
     const parsed = await resolveForm({ title: 'فرح' });
     expect(parsed.errors).toMatchObject({ type: { message: 'form.typeRequired' } });
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 
   it('the same title twice creates two separate occasions (FR-003)', async () => {
@@ -109,7 +103,9 @@ describe('add an occasion (US1)', () => {
   it('a full device maps to errors.storageFull, stores nothing and keeps the values', async () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
-    jest.spyOn(local.store, 'writeChange').mockRejectedValueOnce(new LocalStoreError('storage_full'));
+    jest
+      .spyOn(local.store, 'writeChange')
+      .mockRejectedValueOnce(new LocalStoreError('storage_full'));
     const error = await observer.mutate({ input: minimal }).catch((caught: unknown) => caught);
 
     expect(occasionsErrorKey(error)).toBe('errors.storageFull');

@@ -5,16 +5,13 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import type { BalanceStatus } from '@/lib/balance';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 
-import { SyncStateBadge } from './Badge';
 import { Icon } from './Icon';
 import { createStyles, useColors, useElevationScheme } from './tokens';
 
 export interface PersonHeroCardProps {
   name: string;
   subtitle?: string;
-  syncState?: SyncState;
   balanceMinor: bigint;
   status: BalanceStatus;
   currencyLabel: string;
@@ -107,7 +104,6 @@ function getStateTheme(
 export function PersonHeroCard({
   name,
   subtitle,
-  syncState,
   balanceMinor,
   status,
   currencyLabel,
@@ -137,7 +133,9 @@ export function PersonHeroCard({
       style={[
         styles.shadowShell,
         {
-          boxShadow: isDark ? '0 22px 44px rgba(0, 0, 0, 0.5)' : '0 12px 28px rgba(15, 23, 42, 0.08)',
+          boxShadow: isDark
+            ? '0 22px 44px rgba(0, 0, 0, 0.5)'
+            : '0 12px 28px rgba(15, 23, 42, 0.08)',
         },
       ]}
     >
@@ -172,7 +170,11 @@ export function PersonHeroCard({
               ry={125}
               gradientUnits="userSpaceOnUse"
             >
-              <Stop offset="0" stopColor={stateTheme.glowColor} stopOpacity={stateTheme.glowOpacity} />
+              <Stop
+                offset="0"
+                stopColor={stateTheme.glowColor}
+                stopOpacity={stateTheme.glowOpacity}
+              />
               <Stop offset="0.68" stopColor={stateTheme.glowColor} stopOpacity={0} />
               <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
             </RadialGradient>
@@ -191,7 +193,6 @@ export function PersonHeroCard({
                 {subtitle}
               </Text>
             ) : null}
-            <SyncStateBadge state={syncState} />
           </View>
           <View
             style={[

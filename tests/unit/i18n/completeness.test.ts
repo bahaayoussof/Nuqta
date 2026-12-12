@@ -17,7 +17,7 @@ import { OCCASION_TYPES } from '@/types/occasions';
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
-const NAMESPACES = ['auth', 'common', 'persons', 'occasions', 'sync', 'transactions', 'home', 'settings'];
+const NAMESPACES = ['backup', 'common', 'persons', 'occasions', 'transactions', 'home', 'settings'];
 const LANGS = ['ar', 'en'] as const;
 
 type Tree = { [k: string]: unknown };
@@ -56,11 +56,11 @@ const files = sourceFiles(SRC).map((path) => ({
 }));
 const lineOf = (text: string, index: number) => text.slice(0, index).split('\n').length;
 
-/** `const { t } = useTranslation('ns')` / `{ t: tSync }` / `useTranslation()` (default 'auth'). */
+/** `const { t } = useTranslation('ns')` / `{ t: tSync }` / `useTranslation()` (default 'common'). */
 function hooks(text: string) {
   const found: { name: string; ns: string; at: number }[] = [];
   for (const m of text.matchAll(/const\s*\{([^}]*)\}\s*=\s*useTranslation\(([^)]*)\)/g)) {
-    const ns = /['"](\w+)['"]/.exec(m[2])?.[1] ?? 'auth';
+    const ns = /['"](\w+)['"]/.exec(m[2])?.[1] ?? 'common';
     for (const part of m[1].split(',')) {
       const [from, alias] = part.split(':').map((s) => s.trim());
       if (from === 't') found.push({ name: alias ?? 't', ns, at: m.index ?? 0 });
@@ -69,13 +69,13 @@ function hooks(text: string) {
   return found;
 }
 
-/** Namespace of a call: explicit `ns:` prefix → the nearest hook declaring that name → 'auth'. */
+/** Namespace of a call: explicit `ns:` prefix → the nearest hook declaring that name → 'common'. */
 function resolve(text: string, fn: string, key: string, at: number) {
   if (/^\w+:/.test(key)) return key;
-  if (fn === 'i18n.t') return `auth:${key}`;
+  if (fn === 'i18n.t') return `common:${key}`;
   const decls = hooks(text).filter((h) => h.name === fn);
   const before = decls.filter((h) => h.at < at).pop();
-  return `${(before ?? decls[0])?.ns ?? 'auth'}:${key}`;
+  return `${(before ?? decls[0])?.ns ?? 'common'}:${key}`;
 }
 
 const values = (...v: readonly string[]) => [...v];
@@ -89,22 +89,12 @@ const TEMPLATES: Record<string, string[]> = {
   'occasions:types.*': values(...OCCASION_TYPES),
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
-  'settings:rows.*': values('restore', 'export', 'privacy', 'support'), // Settings comingSoonRow
+  'settings:rows.*': values('export', 'privacy', 'support'), // Settings comingSoonRow
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
   'settings:language.*': values('ar', 'en'), // AppLanguage
   'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
-  'sync:field.*': values(
-    // sync-issues FIELDS (person, occasion, transaction)
-    'name', 'phone', 'relationship', 'notes',
-    'title', 'type', 'occasion_date',
-    'amount_minor', 'person_id', 'occasion_id', 'direction', 'transaction_date', 'note',
-  ),
-  'auth:resetPassword.fields.*': values('newPassword', 'passwordConfirmation'),
-  'auth:signIn.fields.*': values('email', 'password'),
-  'auth:signUp.fields.*': values('displayName', 'email', 'password', 'passwordConfirmation'),
-  'sync:marker.*': values('pending', 'blocked'), // SyncState without 'synced'
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
   'common:toast.*': values('success', 'error', 'warning', 'info'), // ToastVariant
 };
@@ -139,7 +129,8 @@ describe('i18n completeness (011)', () => {
       for (const m of calls) {
         const full = resolve(text, m[1] || 't', m[3], m.index ?? 0);
         const miss = missingIn(full);
-        if (miss.length) problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${full} (missing ${miss})`);
+        if (miss.length)
+          problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${full} (missing ${miss})`);
       }
     }
     expect(problems).toEqual([]);
@@ -151,19 +142,24 @@ describe('i18n completeness (011)', () => {
       const ns = /features\/(\w+)\//.exec(rel)![1];
       for (const m of text.matchAll(/['"]([a-z]\w*(?:\.\w+)+)['"]/g)) {
         const miss = missingIn(`${ns}:${m[1]}`);
-        if (miss.length) problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${ns}:${m[1]} (missing ${miss})`);
+        if (miss.length)
+          problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${ns}:${m[1]} (missing ${miss})`);
       }
     }
     expect(problems).toEqual([]);
   });
 
   test("(2c) every namespaced 'ns:key' string in the code exists in both languages", () => {
-    const pattern = new RegExp(`['"\`]((?:${NAMESPACES.join('|')}):[a-zA-Z]\\w*(?:\\.\\w+)*)['"\`]`, 'g');
+    const pattern = new RegExp(
+      `['"\`]((?:${NAMESPACES.join('|')}):[a-zA-Z]\\w*(?:\\.\\w+)*)['"\`]`,
+      'g',
+    );
     const problems: string[] = [];
     for (const { rel, text } of files) {
       for (const m of text.matchAll(pattern)) {
         const miss = missingIn(m[1]);
-        if (miss.length) problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${m[1]} (missing ${miss})`);
+        if (miss.length)
+          problems.push(`${rel}:${lineOf(text, m.index ?? 0)} ${m[1]} (missing ${miss})`);
       }
     }
     expect(problems).toEqual([]);

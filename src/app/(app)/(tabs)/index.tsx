@@ -17,7 +17,7 @@ import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
-import { useAuth } from '@/features/auth/useAuth';
+import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { formatMonthName } from '@/lib/dates';
 import { formatAmount, formatCompactAmount } from '@/lib/money';
@@ -41,7 +41,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile } = useProfile();
   const { loading, error, retry, summary, recent, months } = useDashboard();
   const name = profile?.displayName?.trim();
   const language = i18n.language === 'en' ? 'en' : 'ar';
@@ -123,7 +123,6 @@ export default function HomeScreen() {
                   direction={tx.direction}
                   occasionTitle={tx.occasionTitle}
                   date={tx.date}
-                  syncState={tx.syncState}
                   onPress={() => router.push(`/transaction/${tx.id}` as Href)}
                 />
               </GroupedRow>

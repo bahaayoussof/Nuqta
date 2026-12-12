@@ -1,7 +1,7 @@
 import type { Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
-import { zodFormResolver } from '@/features/auth/schemas';
+import { zodFormResolver } from '@/lib/zodFormResolver';
 import type { PersonInput } from '@/types/persons';
 
 /** research R4 — mirrored by the `persons.name` check constraint. */

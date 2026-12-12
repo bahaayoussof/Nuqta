@@ -21,7 +21,7 @@ import {
   useColors,
   useElevationScheme,
 } from '@/design-system/tokens';
-import { useAuth } from '@/features/auth/useAuth';
+import { useProfile } from '@/features/profile/useProfile';
 import {
   occasionsMutationKeys,
   useArchiveOccasion,
@@ -84,7 +84,7 @@ export default function OccasionDetailsScreen() {
   const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile } = useProfile();
   const { occasion, transactions, loading, error, retry } = useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
@@ -161,7 +161,6 @@ export default function OccasionDetailsScreen() {
           title={occasion.title}
           subtitle={subtitle || undefined}
           type={occasion.type}
-          syncState={occasion.syncState}
           totalMinor={totalMinor}
           currencyLabel={currencyLabel}
           transactionCount={transactions.length}
@@ -208,7 +207,9 @@ export default function OccasionDetailsScreen() {
     );
     footer = (
       <View style={styles.footer}>
-        {occasion.notes ? <NotesCard title={t('details.notesTitle')} text={occasion.notes} /> : null}
+        {occasion.notes ? (
+          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
+        ) : null}
 
         {occasion.archivedAt ? null : (
           <View style={styles.delete}>
@@ -292,7 +293,6 @@ export default function OccasionDetailsScreen() {
                 direction={tx.direction}
                 occasionTitle={tx.occasionTitle}
                 date={tx.date}
-                syncState={tx.syncState}
                 onPress={() => router.push(`/transaction/${tx.id}` as Href)}
               />
             </View>

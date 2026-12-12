@@ -1,0 +1,20 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
+
+/**
+ * Google authorization through Play Services' AuthorizationClient (Android). Tokens stay with
+ * Play Services; the app keeps them in memory only. Rejections carry a `code`:
+ * E_CANCELLED, E_SETUP (DEVELOPER_ERROR: SHA-1 or OAuth client missing), E_NETWORK,
+ * E_NO_ACTIVITY, E_UNAVAILABLE, E_FAILED.
+ */
+export type NuqtaGoogleAuthNative = {
+  /** Interactive: shows Google's account and consent screens when needed. */
+  authorize(scopes: string[]): Promise<{ accessToken: string }>;
+  /** Silent: null when the user must be asked again (consent removed, account gone). */
+  getAccessToken(scopes: string[]): Promise<string | null>;
+  /** Drops a cached token so the next request gets a fresh one. */
+  clearToken(token: string): Promise<void>;
+};
+
+/** Null in Expo Go, on iOS/web and in Jest: the module exists only in a dev or release build. */
+export const NuqtaGoogleAuth =
+  requireOptionalNativeModule<NuqtaGoogleAuthNative>('NuqtaGoogleAuth');

@@ -3,9 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 
-import { SyncStateBadge } from './Badge';
 import { Icon } from './Icon';
 import {
   createStyles,
@@ -32,7 +30,6 @@ export interface TransactionRowProps {
   occasionTitle?: string | null;
   /** `YYYY-MM-DD`. */
   date: string;
-  syncState?: SyncState;
   /** `'card'` renders a standalone card with a start status rail (Transactions list); `'grouped'` sits inside `GroupedRow`. */
   variant?: 'grouped' | 'card';
   onPress?: () => void;
@@ -44,7 +41,6 @@ export function TransactionRow({
   direction,
   occasionTitle,
   date,
-  syncState,
   variant = 'grouped',
   onPress,
 }: TransactionRowProps) {
@@ -98,7 +94,6 @@ export function TransactionRow({
           <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
             {meta}
           </Text>
-          <SyncStateBadge state={syncState} />
         </View>
       </View>
       <View style={styles.amountBlock}>

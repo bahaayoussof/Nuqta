@@ -1,9 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 
 import { personDetailQueryOptions, personsErrorKey } from '@/features/persons/usePersons';
-import { balancesQueryOptions, transactionsListQueryOptions } from '@/features/transactions/queries';
+import {
+  balancesQueryOptions,
+  transactionsListQueryOptions,
+} from '@/features/transactions/queries';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -11,9 +13,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * store: no request is made.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -30,13 +29,11 @@ function newClient() {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('person details (US3)', () => {
@@ -80,7 +77,9 @@ describe('person details (US3)', () => {
     // 005 T049: real `balances()` / transactions queries; none recorded → settled, empty history.
     const qc = newClient();
     expect((await qc.fetchQuery(balancesQueryOptions)).get(row.id)).toBeUndefined();
-    const history = (await qc.fetchQuery(transactionsListQueryOptions)).filter((t) => t.personId === row.id);
+    const history = (await qc.fetchQuery(transactionsListQueryOptions)).filter(
+      (t) => t.personId === row.id,
+    );
     expect(history).toEqual([]);
   });
 });

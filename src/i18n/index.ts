@@ -2,16 +2,14 @@ import i18n, { type BackendModule, type ResourceKey } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 // Arabic-first per Constitution Principle VI / specs/product.md — 'ar' is the default language,
-// not a fallback. Not itself a numbered task: minimal plumbing required for the auth namespace
-// (T017) and every i18next-keyed screen task to actually render. The live language is
+// not a fallback. Not itself a numbered task: minimal plumbing required for every i18next-keyed screen task to actually render. The live language is
 // `i18n.language` (011).
 
 const NAMESPACES = [
-  'auth',
+  'backup',
   'common',
   'persons',
   'occasions',
-  'sync',
   'transactions',
   'home',
   'settings',
@@ -24,21 +22,19 @@ type Namespace = (typeof NAMESPACES)[number];
 // one language's JSON, not both. Metro needs literal paths, so every file is listed.
 const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {
   ar: {
-    auth: () => require('./locales/ar/auth.json'),
+    backup: () => require('./locales/ar/backup.json'),
     common: () => require('./locales/ar/common.json'),
     persons: () => require('./locales/ar/persons.json'),
     occasions: () => require('./locales/ar/occasions.json'),
-    sync: () => require('./locales/ar/sync.json'),
     transactions: () => require('./locales/ar/transactions.json'),
     home: () => require('./locales/ar/home.json'),
     settings: () => require('./locales/ar/settings.json'),
   },
   en: {
-    auth: () => require('./locales/en/auth.json'),
+    backup: () => require('./locales/en/backup.json'),
     common: () => require('./locales/en/common.json'),
     persons: () => require('./locales/en/persons.json'),
     occasions: () => require('./locales/en/occasions.json'),
-    sync: () => require('./locales/en/sync.json'),
     transactions: () => require('./locales/en/transactions.json'),
     home: () => require('./locales/en/home.json'),
     settings: () => require('./locales/en/settings.json'),
@@ -82,7 +78,7 @@ void i18n
       console.error(`[i18n] missing ${lngs.join(',')}:${ns}:${key}`);
     },
     ns: [...NAMESPACES],
-    defaultNS: 'auth',
+    defaultNS: 'common',
     interpolation: { escapeValue: false },
   });
 

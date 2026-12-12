@@ -9,7 +9,6 @@ import {
 } from '@/features/occasions/useOccasions';
 import type { OccasionInput } from '@/types/occasions';
 
-import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -17,9 +16,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * store: no request is made; only the changed fields are queued.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -46,13 +42,11 @@ async function resolveForm(values: OccasionFormValues) {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakeOccasions.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('edit an occasion (US4)', () => {
@@ -70,7 +64,7 @@ describe('edit an occasion (US4)', () => {
 
     expect(occasion).toMatchObject({ id: row.id, title: 'خطوبة كريم', type: 'engagement' });
     expect(await local.store.list('occasion')).toHaveLength(1);
-    expect(JSON.parse((await local.outbox())[0]!.payload)).toEqual({
+    expect(JSON.parse((await local.writes())[0]!.payload)).toEqual({
       title: 'خطوبة كريم',
       type: 'engagement',
     });
@@ -115,7 +109,7 @@ describe('edit an occasion (US4)', () => {
   it('an empty title is rejected by the schema before anything is saved', async () => {
     const parsed = await resolveForm({ title: '  ', type: 'wedding', date: '', notes: '' });
     expect(parsed.errors).toMatchObject({ title: { message: 'form.titleRequired' } });
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 
   it('an archived occasion → errors.notFound, unchanged', async () => {
@@ -127,6 +121,6 @@ describe('edit an occasion (US4)', () => {
       .catch((caught: unknown) => caught);
     expect(occasionsErrorKey(error)).toBe('errors.notFound');
     expect((await local.store.get('occasion', row.id))?.title).toBe('قديمة');
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 });

@@ -1,6 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import arOccasions from '@/i18n/locales/ar/occasions.json';
 import enOccasions from '@/i18n/locales/en/occasions.json';
@@ -28,15 +25,5 @@ describe('OCCASION_TYPES', () => {
     }
     expect(Object.keys(occasionTypeIcon).sort()).toEqual([...OCCASION_TYPES].sort());
     expect(Object.keys(arOccasions.types).sort()).toEqual([...OCCASION_TYPES].sort());
-  });
-
-  it('equals the type list of the 0006 check constraint', () => {
-    const sql = readFileSync(
-      join(__dirname, '../../../supabase/migrations/0006_create_occasions.sql'),
-      'utf8',
-    );
-    const check = /type in \(([^)]*)\)/.exec(sql)?.[1] ?? '';
-    const keys = [...check.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
-    expect(keys).toEqual([...OCCASION_TYPES]);
   });
 });

@@ -11,7 +11,6 @@ import { LocalStoreError } from '@/services/local/db';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { PersonInput } from '@/types/persons';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -19,9 +18,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * local account store: no request is made; the archive is queued for sync.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -41,13 +37,11 @@ function newClient() {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('delete (archive) a person (US5)', () => {
@@ -61,7 +55,7 @@ describe('delete (archive) a person (US5)', () => {
     await observer.mutate(row.id);
 
     expect((await local.store.get('person', row.id))?.archived_at).not.toBeNull();
-    expect((await local.outbox()).map((op) => op.kind)).toEqual(['archive']);
+    expect((await local.writes()).map((op) => op.kind)).toEqual(['archive']);
     expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     const list = await queryClient.fetchQuery(personsListQueryOptions);
     expect(list.map((person) => person.name)).toEqual(['أحمد']);
@@ -84,7 +78,7 @@ describe('delete (archive) a person (US5)', () => {
       .mutate({ id: row.id, input: { name: 'جديد', phone: null } as PersonInput })
       .catch((caught: unknown) => caught);
     expect(personsErrorKey(edit)).toBe('errors.notFound');
-    expect(await local.outbox()).toHaveLength(1);
+    expect(await local.writes()).toHaveLength(1);
   });
 
   it("a person of another account cannot be archived from this account's store", async () => {
@@ -99,7 +93,9 @@ describe('delete (archive) a person (US5)', () => {
 
   it('a full device maps to errors.storageFull and changes nothing', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
-    jest.spyOn(local.store, 'writeChange').mockRejectedValueOnce(new LocalStoreError('storage_full'));
+    jest
+      .spyOn(local.store, 'writeChange')
+      .mockRejectedValueOnce(new LocalStoreError('storage_full'));
     const error = await personsRepository.archivePerson(row.id).catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.storageFull');
     expect((await local.store.get('person', row.id))?.archived_at).toBeNull();

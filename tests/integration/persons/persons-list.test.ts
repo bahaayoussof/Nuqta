@@ -6,7 +6,6 @@ import {
   toPersonListItems,
 } from '@/features/persons/usePersons';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -14,9 +13,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * request is made.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -38,13 +34,11 @@ async function listNames(language: string) {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('browse persons (US2)', () => {

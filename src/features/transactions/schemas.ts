@@ -1,7 +1,7 @@
 import type { Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
-import { zodFormResolver } from '@/features/auth/schemas';
+import { zodFormResolver } from '@/lib/zodFormResolver';
 import { parseIsoDate, todayIso } from '@/lib/dates';
 import { type AmountError, parseAmount } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
@@ -22,25 +22,27 @@ const AMOUNT_MESSAGE: Record<AmountError, string> = {
  * Record/Edit Transaction (005 data-model §3). Messages are i18next keys in the `transactions`
  * namespace. The amount is typed text, parsed to minor units by `parseAmount` (no floats).
  */
-export const transactionSchema = z.object({
-  direction: z.enum(['RECEIVED', 'PAID']),
-  amount: z.string().transform((value, ctx) => {
-    const parsed = parseAmount(value);
-    if (!parsed.ok) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: AMOUNT_MESSAGE[parsed.error] });
-      return z.NEVER;
-    }
-    return parsed.minor;
-  }),
-  personId: z.string().min(1, 'validation.personRequired'),
-  occasionId: z.string().transform((value) => (value === '' ? null : value)),
-  date: z.string().refine((value) => parseIsoDate(value) !== null),
-  note: z
-    .string()
-    .trim()
-    .max(TRANSACTION_NOTE_MAX_LENGTH, 'validation.noteTooLong')
-    .transform((value) => (value === '' ? null : value)),
-}).transform(({ amount, ...rest }) => ({ ...rest, amountMinor: amount })) satisfies z.ZodType<
+export const transactionSchema = z
+  .object({
+    direction: z.enum(['RECEIVED', 'PAID']),
+    amount: z.string().transform((value, ctx) => {
+      const parsed = parseAmount(value);
+      if (!parsed.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: AMOUNT_MESSAGE[parsed.error] });
+        return z.NEVER;
+      }
+      return parsed.minor;
+    }),
+    personId: z.string().min(1, 'validation.personRequired'),
+    occasionId: z.string().transform((value) => (value === '' ? null : value)),
+    date: z.string().refine((value) => parseIsoDate(value) !== null),
+    note: z
+      .string()
+      .trim()
+      .max(TRANSACTION_NOTE_MAX_LENGTH, 'validation.noteTooLong')
+      .transform((value) => (value === '' ? null : value)),
+  })
+  .transform(({ amount, ...rest }) => ({ ...rest, amountMinor: amount })) satisfies z.ZodType<
   TransactionInput,
   z.ZodTypeDef,
   unknown
@@ -82,7 +84,7 @@ export function transactionFormValues(tx: TransactionInput): TransactionFormValu
   };
 }
 
-export const transactionResolver =zodFormResolver(transactionSchema) as unknown as Resolver<
+export const transactionResolver = zodFormResolver(transactionSchema) as unknown as Resolver<
   TransactionFormValues,
   unknown,
   TransactionInput

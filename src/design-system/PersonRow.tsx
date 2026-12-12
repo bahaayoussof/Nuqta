@@ -3,9 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 
-import { SyncStateBadge, type BadgeTone } from './Badge';
+import type { BadgeTone } from './Badge';
 import {
   type ColorRole,
   createStyles,
@@ -41,8 +40,6 @@ export interface PersonRowProps {
   /** Derived balance (005: exact `bigint`, never converted to `number`). */
   balanceMinor: bigint;
   status: BalanceStatus;
-  /** 004 record marker under the name/caption (DESIGN.md §43 Sync state). */
-  syncState?: SyncState;
   onPress?: () => void;
   accessibilityLabel?: string;
 }
@@ -52,7 +49,6 @@ export function PersonRow({
   caption,
   balanceMinor,
   status,
-  syncState,
   onPress,
   accessibilityLabel,
 }: PersonRowProps) {
@@ -64,7 +60,6 @@ export function PersonRow({
   const amount =
     status === 'settled' ? '-' : formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
   const label = t(`balance.row.${status}`);
-  const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
   const railColor =
     status === 'negative'
       ? colors.received
@@ -81,9 +76,7 @@ export function PersonRow({
       accessibilityRole="button"
       accessibilityLabel={
         accessibilityLabel ??
-        [name, caption, status === 'settled' ? undefined : amount, label, marker]
-          .filter(Boolean)
-          .join(', ')
+        [name, caption, status === 'settled' ? undefined : amount, label].filter(Boolean).join(', ')
       }
       style={({ pressed }) => [
         styles.row,
@@ -106,7 +99,6 @@ export function PersonRow({
             {caption}
           </Text>
         ) : null}
-        <SyncStateBadge state={syncState} />
       </View>
       <View style={styles.balance}>
         <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>

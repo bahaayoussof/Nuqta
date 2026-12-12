@@ -1,0 +1,349 @@
+// Drive backup trial: backup, restore and merge end to end on real SQLite files (node:sqlite behind
+// the expo-sqlite mock, real files behind expo-file-system), with Google and Drive faked. Covers the
+// three conflict choices, the checks a downloaded backup must pass, the interrupted swap and the
+// automatic backup's conditions.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  AUTO_BACKUP_GAP_MS,
+  autoBackupIfDue,
+  backupNow,
+  type BackupDeps,
+  keepThisDevice,
+  KEEP_BACKUPS,
+  linkDrive,
+  mergeWithLatest,
+  restoreLatest,
+  setBackupDeps,
+} from '@/services/backup/backupService';
+import {
+  getDeviceId,
+  readBackupState,
+  resetDeviceIdCache,
+  writeBackupState,
+} from '@/services/backup/deviceState';
+import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
+import type { Db } from '@/services/local/db';
+import {
+  closeLocalStore,
+  createLocalStore,
+  openLocalStore,
+  requireCurrentStore,
+} from '@/services/local/localStore';
+
+import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
+
+const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-'));
+const otherDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-other-'));
+
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: async (name: string) => {
+    const db = jest
+      .requireActual('../../helpers/nodeSqliteDb')
+      .openNodeSqliteDb(jest.requireActual('node:path').join(mockDir, name));
+    return { ...db, closeAsync: async () => db.close() };
+  },
+}));
+jest.mock('expo-file-system', () =>
+  jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
+);
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+
+// --- Fake Google and Drive ---------------------------------------------------------------------
+
+type Stored = DriveBackup & { bytes: Uint8Array };
+
+let files: Stored[];
+let clock: number;
+let corruptNextUpload: boolean;
+let nextId: number;
+
+const md5 = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex');
+
+const drive: DriveClient = {
+  list: async () =>
+    [...files].sort((a, b) => b.createdAt - a.createdAt).map(({ bytes: _b, ...meta }) => meta),
+  upload: async (bytes: Uint8Array, props: BackupProps) => {
+    const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), bytes };
+    if (corruptNextUpload) {
+      corruptNextUpload = false;
+      stored.md5 = 'damaged';
+    }
+    files.push(stored);
+    const { bytes: _b, ...meta } = stored;
+    return meta;
+  },
+  download: async (id) => {
+    const f = files.find((x) => x.id === id);
+    if (!f) throw new Error('not found');
+    return f.bytes;
+  },
+  remove: async (id) => {
+    files = files.filter((x) => x.id !== id);
+  },
+};
+
+const auth = {
+  link: jest.fn(async () => ({ email: 'me@example.com' })),
+  accessToken: jest.fn(async () => 'token'),
+  invalidate: jest.fn(async () => undefined),
+  unlink: jest.fn(async () => undefined),
+};
+
+const deps: BackupDeps = {
+  auth,
+  drive,
+  now: () => clock,
+  appVersion: '1.0.0',
+};
+
+// --- Data helpers -----------------------------------------------------------------------------
+
+const iso = (minute: number) => new Date(Date.UTC(2026, 11, 1, 0, minute)).toISOString();
+
+async function putPerson(db: Db, id: string, name: string, minute: number) {
+  await db.runAsync(
+    `INSERT INTO persons (id, name, archived_at, created_at, updated_at) VALUES (?, ?, null, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`,
+    [id, name, iso(0), iso(minute)],
+  );
+}
+
+const names = async () =>
+  (
+    await requireCurrentStore().db.getAllAsync<{ name: string }>(
+      'SELECT name FROM persons ORDER BY name',
+    )
+  ).map((r) => r.name);
+
+let otherCount = 0;
+/** A backup file made on another device, with the given people (id, name, minute). */
+async function otherDeviceBytes(people: [string, string, number][], userVersion?: number) {
+  otherCount += 1;
+  const dbPath = join(otherDir, `other-${otherCount}.db`);
+  const snapPath = join(otherDir, `snap-${otherCount}.db`);
+  const db = openNodeSqliteDb(dbPath);
+  await createLocalStore(db);
+  for (const [id, name, minute] of people) await putPerson(db, id, name, minute);
+  await db.execAsync(`VACUUM INTO '${snapPath}'`);
+  db.close();
+  const bytes = new Uint8Array(readFileSync(snapPath));
+  if (userVersion !== undefined) new DataView(bytes.buffer).setUint32(60, userVersion);
+  return bytes;
+}
+
+function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
+  files.push({
+    id: `f${++nextId}`,
+    name: 'x',
+    md5: md5(bytes),
+    schema: 1,
+    deviceId,
+    createdAt,
+    appVersion: '1.0.0',
+    persons: 0,
+    occasions: 0,
+    transactions: 0,
+    bytes,
+  });
+  return `f${nextId}`;
+}
+
+const leftovers = () => readdirSync(mockDir).filter((f) => /snapshot|incoming|\.next/.test(f));
+
+beforeEach(async () => {
+  await closeLocalStore();
+  for (const f of readdirSync(mockDir)) rmSync(join(mockDir, f), { force: true });
+  await AsyncStorage.clear();
+  resetDeviceIdCache();
+  files = [];
+  clock = Date.UTC(2026, 11, 12, 10);
+  corruptNextUpload = false;
+  nextId = 0;
+  jest.clearAllMocks();
+  setBackupDeps(deps);
+  await openLocalStore();
+});
+
+afterAll(async () => {
+  await closeLocalStore();
+  setBackupDeps(null);
+  rmSync(mockDir, { recursive: true, force: true });
+  rmSync(otherDir, { recursive: true, force: true });
+});
+
+// --- Backup -----------------------------------------------------------------------------------
+
+test('linking with an empty Drive uploads a backup of this device, with its counts', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const result = await linkDrive();
+  expect(result.kind).toBe('backed_up');
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({ deviceId: await getDeviceId(), schema: 1, persons: 1 });
+  const state = await readBackupState();
+  expect(state).toMatchObject({
+    linkedEmail: 'me@example.com',
+    lastSyncedFileId: files[0].id,
+    lastError: null,
+    conflict: null,
+  });
+  expect(leftovers()).toEqual([]);
+});
+
+test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, async () => {
+  await linkDrive();
+  for (let i = 0; i < 4; i++) {
+    clock += 60_000;
+    await backupNow();
+  }
+  expect(files).toHaveLength(KEEP_BACKUPS);
+  expect(files.map((f) => f.id)).toEqual(['f3', 'f4', 'f5']);
+});
+
+test('an upload Drive stored damaged is removed and never deletes an older backup', async () => {
+  await linkDrive();
+  for (let i = 0; i < 2; i++) {
+    clock += 60_000;
+    await backupNow();
+  }
+  corruptNextUpload = true;
+  clock += 60_000;
+  await expect(backupNow()).rejects.toMatchObject({ code: 'generic' });
+  expect(files.map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
+  expect((await readBackupState()).lastError).toBe('generic');
+});
+
+test('another device’s unseen backup on Drive: nothing is uploaded, the conflict is recorded', async () => {
+  const theirs = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  const result = await linkDrive();
+  expect(result).toEqual({ kind: 'conflict' });
+  expect(files).toHaveLength(1);
+  expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock - 1000 });
+});
+
+test('keep this device’s copy: uploads it as the newest backup and clears the conflict', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const kept = await keepThisDevice();
+  expect(kept.deviceId).toBe(await getDeviceId());
+  expect((await readBackupState()).conflict).toBeNull();
+  // The next backup sees its own copy on top: no new conflict.
+  clock += 60_000;
+  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+});
+
+// --- Restore ----------------------------------------------------------------------------------
+
+test('restore replaces this device’s data with Drive’s newest backup', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const theirs = putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma']);
+  expect(await readBackupState()).toMatchObject({ lastSyncedFileId: theirs, conflict: null });
+  expect(leftovers()).toEqual([]);
+  // In sync now: the next backup uploads instead of reporting a conflict.
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+});
+
+test('a backup from a newer app version is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 99), 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'newer_schema' });
+  expect(await names()).toEqual(['Amal']);
+  expect((await readBackupState()).lastError).toBe('newer_schema');
+});
+
+test('a damaged backup is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await otherDeviceBytes([['b', 'Basma', 1]]);
+  putOnDrive(bytes.slice(0, 100), 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
+test('an empty Drive has nothing to restore', async () => {
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'not_found' });
+});
+
+test('a restore stopped after its commit point is finished by the next open', async () => {
+  // Stage Drive's backup as the pending replacement, as a restore does before it swaps.
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await otherDeviceBytes([['b', 'Basma', 1]]);
+  await closeLocalStore();
+  writeFileSync(join(mockDir, 'nuqta.db.next'), bytes);
+  await openLocalStore();
+  expect(await names()).toEqual(['Basma']);
+  expect(existsSync(join(mockDir, 'nuqta.db.next'))).toBe(false);
+});
+
+// --- Merge ------------------------------------------------------------------------------------
+
+test('merge keeps records from both copies; the newer edit wins and a tie keeps this device’s', async () => {
+  const db = requireCurrentStore().db;
+  await putPerson(db, 'a', 'Amal', 1); // only here
+  await putPerson(db, 'x', 'Xena (here, newer)', 5);
+  await putPerson(db, 'y', 'Yara (theirs, newer)', 2);
+  await putPerson(db, 't', 'Tie (here)', 3);
+  putOnDrive(
+    await otherDeviceBytes([
+      ['b', 'Basma', 1], // only there
+      ['x', 'Xena (theirs, older)', 4],
+      ['y', 'Yara (theirs, newer)', 9],
+      ['t', 'Tie (theirs)', 3],
+    ]),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive(); // records the conflict
+  const merged = await mergeWithLatest();
+  expect(await names()).toEqual([
+    'Amal',
+    'Basma',
+    'Tie (here)',
+    'Xena (here, newer)',
+    'Yara (theirs, newer)',
+  ]);
+  expect(merged.deviceId).toBe(await getDeviceId());
+  expect(merged.persons).toBe(5);
+  expect(await readBackupState()).toMatchObject({ lastSyncedFileId: merged.id, conflict: null });
+  expect(leftovers()).toEqual([]);
+});
+
+// --- Automatic backup -------------------------------------------------------------------------
+
+test('automatic backup: only when linked, changed, and at least 15 minutes after the last', async () => {
+  const db = requireCurrentStore().db;
+  await putPerson(db, 'a', 'Amal', 1);
+  expect(await autoBackupIfDue()).toBeNull(); // not linked
+  await linkDrive();
+  expect(files).toHaveLength(1);
+
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toBeNull(); // nothing changed
+
+  await putPerson(db, 'b', 'Basma', 2);
+  clock = (await readBackupState()).lastBackupAt! + AUTO_BACKUP_GAP_MS - 1;
+  expect(await autoBackupIfDue()).toBeNull(); // too soon
+
+  clock += 2;
+  expect(await autoBackupIfDue()).toMatchObject({ kind: 'backed_up' });
+  expect(files).toHaveLength(2);
+});
+
+test('automatic backup never runs while a conflict waits for the user', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await linkDrive();
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toBeNull();
+  expect(files).toHaveLength(1);
+});

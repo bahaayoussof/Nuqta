@@ -1,0 +1,108 @@
+// Google authorization for Drive backup. The native module (modules/google-auth) asks Play
+// Services for a short-lived access token; it is held in memory only, never stored.
+import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/google-auth';
+
+import { BackupError } from './errors';
+
+export const DRIVE_SCOPES = [
+  'https://www.googleapis.com/auth/drive.appdata',
+  'https://www.googleapis.com/auth/userinfo.email',
+];
+
+const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+
+export type GoogleAuth = {
+  /** Interactive linking: Google's account and consent screens, then the account's email. */
+  link(): Promise<{ email: string }>;
+  /** A valid token without asking the user; `permission` when they must link again. */
+  accessToken(): Promise<string>;
+  /** After a 401: drops the token so `accessToken` fetches a fresh one. */
+  invalidate(token: string): Promise<void>;
+  /** Unlink: revokes the app's grant at Google and drops the token. */
+  unlink(): Promise<void>;
+};
+
+type Fetch = typeof fetch;
+
+function fromNative(e: unknown): BackupError {
+  const code = (e as { code?: string } | null)?.code;
+  switch (code) {
+    case 'E_CANCELLED':
+      return new BackupError('cancelled', e);
+    case 'E_SETUP':
+      return new BackupError('setup', e);
+    case 'E_NETWORK':
+      return new BackupError('offline', e);
+    case 'E_UNAVAILABLE':
+      return new BackupError('unavailable', e);
+    default:
+      return new BackupError('generic', e);
+  }
+}
+
+export function createGoogleAuth(
+  native: NuqtaGoogleAuthNative | null = NuqtaGoogleAuth,
+  fetchImpl: Fetch = fetch,
+): GoogleAuth {
+  let token: string | null = null;
+
+  const requireNative = () => {
+    if (!native) throw new BackupError('setup');
+    return native;
+  };
+
+  const accessToken = async () => {
+    if (token) return token;
+    let fresh: string | null;
+    try {
+      fresh = await requireNative().getAccessToken(DRIVE_SCOPES);
+    } catch (e) {
+      throw e instanceof BackupError ? e : fromNative(e);
+    }
+    if (!fresh) throw new BackupError('permission');
+    token = fresh;
+    return fresh;
+  };
+
+  return {
+    async link() {
+      let granted: string;
+      try {
+        granted = (await requireNative().authorize(DRIVE_SCOPES)).accessToken;
+      } catch (e) {
+        throw e instanceof BackupError ? e : fromNative(e);
+      }
+      token = granted;
+      let res: Response;
+      try {
+        res = await fetchImpl(USERINFO_URL, { headers: { Authorization: `Bearer ${granted}` } });
+      } catch (e) {
+        throw new BackupError('offline', e);
+      }
+      if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
+      const { email } = (await res.json()) as { email?: string };
+      if (!email) throw new BackupError('permission');
+      return { email };
+    },
+    accessToken,
+    async invalidate(stale) {
+      if (token === stale) token = null;
+      await native?.clearToken(stale).catch(() => undefined);
+    },
+    async unlink() {
+      const current = token ?? (await native?.getAccessToken(DRIVE_SCOPES).catch(() => null));
+      token = null;
+      if (!current) return;
+      // Best effort: unlinking always succeeds on the device even offline.
+      await fetchImpl(`${REVOKE_URL}?token=${encodeURIComponent(current)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      }).catch(() => undefined);
+      await native?.clearToken(current).catch(() => undefined);
+    },
+  };
+}
+
+let shared: GoogleAuth | null = null;
+export const googleAuth = (): GoogleAuth => (shared ??= createGoogleAuth());
