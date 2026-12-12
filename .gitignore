@@ -110,3 +110,6 @@ src/dev/DesignSystemPreview.tsx
 .local/
 # Local spec archives (not source)
 specs/005-transactions.zip
+
+# Local device screenshots (show real data)
+shots/

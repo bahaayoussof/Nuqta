@@ -19,6 +19,7 @@ import {
   elevation,
   icon,
   radius,
+  SheetScope,
   spacing,
   useColors,
   useElevationScheme,
@@ -51,7 +52,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const styles = useStyles();
   const colors = useColors();
-  const shadow = elevation.elevation2[useElevationScheme()];
+  const shadow = elevation.sheet[useElevationScheme()];
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
 
@@ -73,14 +74,13 @@ export function BottomSheet({
           style={[
             styles.sheet,
             {
-              backgroundColor: colors.surfaceElevated,
-              paddingBottom: insets.bottom + spacing.space6,
+              backgroundColor: colors.sheetSurface,
               ...shadow,
             },
           ]}
         >
           <View
-            style={[styles.handle, { backgroundColor: colors.borderStrong }]}
+            style={[styles.handle, { backgroundColor: colors.sheetHandle }]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
@@ -108,7 +108,7 @@ export function BottomSheet({
               accessibilityRole="button"
               accessibilityLabel={closeAccessibilityLabel}
               hitSlop={spacing.space2}
-              style={[styles.close, { backgroundColor: colors.surfaceSubtle }]}
+              style={[styles.close, { backgroundColor: colors.sheetCard }]}
             >
               <Icon name="close" size={icon.size - spacing.space2} color={colors.textSecondary} />
             </Pressable>
@@ -117,10 +117,13 @@ export function BottomSheet({
               search) off it — the sheet is capped and its content scrolls under the header. */}
           <AppScrollView
             style={styles.body}
-            contentContainerStyle={styles.bodyContent}
+            contentContainerStyle={[
+              styles.bodyContent,
+              { paddingBottom: insets.bottom + spacing.space6 },
+            ]}
             keyboardShouldPersistTaps="handled"
           >
-            {children}
+            <SheetScope.Provider value>{children}</SheetScope.Provider>
           </AppScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -137,15 +140,16 @@ const useStyles = createStyles((t) => ({
     maxHeight: '90%',
     gap: spacing.space5,
     paddingTop: spacing.space3,
-    paddingHorizontal: spacing.space5,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
   },
   body: {
     flexShrink: 1,
   },
-  // Same spacing between the caller's children as the sheet had before the scroll wrapper.
+  // The side and bottom padding is inside the scroll view, which would otherwise clip the shadow
+  // of a card in it.
   bodyContent: {
+    paddingHorizontal: spacing.space5,
     gap: spacing.space5,
   },
   handle: {
@@ -158,6 +162,7 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.space5,
   },
   titleRow: {
     flex: 1,
