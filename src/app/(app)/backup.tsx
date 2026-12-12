@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { Toast } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import {
   backupActionErrorKey,
@@ -15,14 +17,16 @@ import {
   useBackupState,
   useConflictSheet,
   useLatestBackup,
+  useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { formatDateTime } from '@/lib/dates';
 import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
 /**
- * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed, back up
- * now, restore Drive's newest copy (after a confirmation), or unlink. Hook calls only.
+ * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed. The
+ * actions sit at the bottom: "Save a copy" only while this device has unsaved data, "Restore"
+ * only when Drive holds a backup (after a confirmation), and "Sign out" (unlink) always.
  */
 export default function BackupScreen() {
   const styles = useStyles();
@@ -35,9 +39,10 @@ export default function BackupScreen() {
   const [confirm, setConfirm] = useState<'restore' | 'unlink' | null>(null);
   const [savedVisible, showSaved] = useTimedFlag();
   const [restoredVisible, showRestored] = useTimedFlag();
-  const latest = useLatestBackup(confirm === 'restore');
-
+  const insets = useSafeAreaInsets();
   const linked = Boolean(state?.linkedEmail);
+  const latest = useLatestBackup(linked);
+  const unsaved = useUnsavedChanges(linked);
   const busy =
     actions.link.isPending ||
     actions.backupNow.isPending ||
@@ -56,26 +61,52 @@ export default function BackupScreen() {
         onBack={() => router.back()}
         backAccessibilityLabel={t('backup:screen.back')}
       />
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.text, { color: colors.textSecondary }]}>
-          {t('backup:screen.intro')}
-        </Text>
-
-        {errorKey ? (
-          <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
-            {t(errorKey)}
+      <ScrollView contentContainerStyle={styles.scroll}>
+        {linked && state?.linkedEmail ? (
+          <GoogleAccountHero
+            name={state.linkedName}
+            email={state.linkedEmail}
+            photo={state.linkedPhoto}
+          />
+        ) : null}
+        <View style={styles.body}>
+          <Text style={[styles.text, { color: colors.textSecondary }]}>
+            {t('backup:screen.intro')}
           </Text>
-        ) : null}
 
-        {state?.conflict ? (
-          <View style={styles.group}>
-            <Text style={[styles.strong, { color: colors.textPrimary }]}>
-              {t('backup:conflict.title')}
+          {errorKey ? (
+            <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+              {t(errorKey)}
             </Text>
-            <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
-          </View>
-        ) : null}
+          ) : null}
 
+          {state?.conflict ? (
+            <View style={styles.group}>
+              <Text style={[styles.strong, { color: colors.textPrimary }]}>
+                {t('backup:conflict.title')}
+              </Text>
+              <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
+            </View>
+          ) : null}
+
+          {linked ? (
+            <View style={styles.group}>
+              <Text style={[styles.text, { color: colors.textSecondary }]}>
+                {state?.lastBackupAt
+                  ? t('backup:screen.lastBackup', {
+                      when: formatDateTime(state.lastBackupAt, i18n.language),
+                    })
+                  : t('backup:screen.noBackupYet')}
+              </Text>
+              <Text style={[styles.text, { color: colors.textMuted }]}>
+                {t('backup:screen.auto')}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
         {!linked ? (
           <GoogleButton
             label={t('backup:screen.link')}
@@ -83,46 +114,37 @@ export default function BackupScreen() {
             onPress={() => actions.link.mutate(undefined, { onSuccess: () => showSaved() })}
           />
         ) : (
-          <View style={styles.group}>
-            <Text style={[styles.strong, { color: colors.textPrimary }]}>
-              {t('backup:screen.linkedAs', { email: state?.linkedEmail })}
-            </Text>
-            <Text style={[styles.text, { color: colors.textSecondary }]}>
-              {state?.lastBackupAt
-                ? t('backup:screen.lastBackup', {
-                    when: formatDateTime(state.lastBackupAt, i18n.language),
+          <>
+            {unsaved.data ? (
+              <Button
+                label={t('backup:screen.backupNow')}
+                loading={actions.backupNow.isPending}
+                disabled={busy}
+                onPress={() =>
+                  actions.backupNow.mutate(undefined, {
+                    onSuccess: (r) => (r.kind === 'backed_up' ? showSaved() : showConflict(false)),
                   })
-                : t('backup:screen.noBackupYet')}
-            </Text>
-            <Text style={[styles.text, { color: colors.textMuted }]}>
-              {t('backup:screen.auto')}
-            </Text>
-            <Button
-              label={t('backup:screen.backupNow')}
-              loading={actions.backupNow.isPending}
-              disabled={busy}
-              onPress={() =>
-                actions.backupNow.mutate(undefined, {
-                  onSuccess: (r) => (r.kind === 'backed_up' ? showSaved() : showConflict(false)),
-                })
-              }
-            />
-            <Button
-              label={t('backup:screen.restore')}
-              variant="secondary"
-              loading={actions.restore.isPending}
-              disabled={busy}
-              onPress={() => setConfirm('restore')}
-            />
+                }
+              />
+            ) : null}
+            {latest.data ? (
+              <Button
+                label={t('backup:screen.restore')}
+                variant="secondary"
+                loading={actions.restore.isPending}
+                disabled={busy}
+                onPress={() => setConfirm('restore')}
+              />
+            ) : null}
             <Button
               label={t('backup:screen.unlink')}
               variant="destructive-outline"
               disabled={busy}
               onPress={() => setConfirm('unlink')}
             />
-          </View>
+          </>
         )}
-      </ScrollView>
+      </View>
 
       <View style={styles.toast} pointerEvents="none">
         <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
@@ -137,14 +159,7 @@ export default function BackupScreen() {
             ? t('backup:restoreConfirm.body', {
                 date: formatDateTime(latest.data.createdAt, i18n.language),
               })
-            : latest.isPending
-              ? t('backup:start.lookingUp')
-              : latest.isSuccess
-                ? t('backup:errors.notFound')
-                : undefined
-        }
-        errorText={
-          latest.isError ? t(backupActionErrorKey(latest.error) ?? 'backup:errors.generic') : null
+            : undefined
         }
         cancelLabel={t('backup:restoreConfirm.cancel')}
         confirmLabel={latest.data ? t('backup:restoreConfirm.confirm') : undefined}
@@ -172,8 +187,10 @@ export default function BackupScreen() {
 
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
+  scroll: { flexGrow: 1 },
   body: { padding: spacing.space6, gap: spacing.space4 },
   group: { gap: spacing.space3 },
+  actions: { paddingHorizontal: spacing.space6, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
   toast: {

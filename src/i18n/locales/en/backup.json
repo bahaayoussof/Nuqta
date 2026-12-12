@@ -21,21 +21,20 @@
     "startEmpty": "Start without this backup"
   },
   "screen": {
-    "title": "Backup",
+    "title": "Account",
     "back": "Back",
     "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
-    "link": "Link Google Drive",
+    "link": "Continue with Google",
     "linking": "Linking…",
-    "linkedAs": "Linked to {{email}}",
     "lastBackup": "Last backup: {{when}}",
     "noBackupYet": "No backup yet",
-    "backupNow": "Back up now",
+    "backupNow": "Save a copy to your account",
     "backingUp": "Backing up…",
     "backedUp": "Backup saved",
     "restore": "Restore from Google Drive",
     "restoring": "Restoring your data…",
     "restored": "Your data is back",
-    "unlink": "Unlink",
+    "unlink": "Sign out",
     "auto": "We back up on our own when you leave the app, if anything changed."
   },
   "restoreConfirm": {
@@ -45,9 +44,9 @@
     "cancel": "Cancel"
   },
   "unlinkConfirm": {
-    "title": "Unlink Google Drive?",
-    "body": "Your data stays on this device and your backups stay on Drive, but no new backups will be made.",
-    "confirm": "Unlink",
+    "title": "Sign out of Google?",
+    "body": "Your data stays on this device and your backups stay on Drive. No new backups are made until you sign in again.",
+    "confirm": "Sign out",
     "cancel": "Cancel"
   },
   "conflict": {

@@ -35,10 +35,12 @@ export default function SettingsScreen() {
   const setLanguage = useSetLanguage();
   const [comingSoonVisible, showComingSoon] = useTimedFlag();
 
-  const section = (title: string, children: ReactNode) => (
+  const section = (title: string | null, children: ReactNode) => (
     <View>
       <View style={styles.sectionTitleSlot}>
-        <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>
+        {title ? (
+          <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>
+        ) : null}
       </View>
       {/* Rows as an array, not a fragment: FormGroup draws its divider between direct children. */}
       <FormGroup>{children}</FormGroup>
@@ -52,6 +54,15 @@ export default function SettingsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <ScrollView contentContainerStyle={styles.content}>
+        {/* The Google account (backup) entry leads the page; its row says what the group is. */}
+        {section(null, [
+          <SettingsRow
+            key="account"
+            icon="account"
+            label={t('settings:rows.account')}
+            onPress={() => router.push('/(app)/backup' as Href)}
+          />,
+        ])}
         {section(t('settings:sections.preferences'), [
           <SettingsRow
             key="appearance"
@@ -90,15 +101,6 @@ export default function SettingsScreen() {
               />
             }
           />,
-        ])}
-        {section(t('settings:sections.data'), [
-          <SettingsRow
-            key="backup"
-            icon="backup"
-            label={t('settings:rows.backup')}
-            onPress={() => router.push('/(app)/backup' as Href)}
-          />,
-          comingSoonRow('export', 'download'),
         ])}
         {section(t('settings:sections.privacy'), [comingSoonRow('privacy', 'shield')])}
         {section(t('settings:sections.about'), [

@@ -1,15 +1,13 @@
 {
   "sections": {
     "preferences": "Preferences",
-    "data": "Data",
     "privacy": "Privacy",
     "about": "About the app"
   },
   "rows": {
+    "account": "Account",
     "appearance": "Appearance",
     "language": "Language",
-    "backup": "Backup",
-    "export": "Export data",
     "privacy": "Privacy policy",
     "about": "About Nuqta",
     "support": "Support and help"

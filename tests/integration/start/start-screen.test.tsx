@@ -37,7 +37,7 @@ const backup: DriveBackup = {
 
 let onDrive: DriveBackup[];
 const markStarted = jest.fn(async () => undefined);
-const link = jest.fn(async () => ({ email: 'me@example.com' }));
+const link = jest.fn(async () => ({ email: 'me@example.com', name: null, photo: null }));
 let tree: ReactTestRenderer | null = null;
 let qc: QueryClient;
 

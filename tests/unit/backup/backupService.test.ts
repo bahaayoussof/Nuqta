@@ -90,7 +90,7 @@ const drive: DriveClient = {
 };
 
 const auth = {
-  link: jest.fn(async () => ({ email: 'me@example.com' })),
+  link: jest.fn(async () => ({ email: 'me@example.com', name: null, photo: null })),
   accessToken: jest.fn(async () => 'token'),
   invalidate: jest.fn(async () => undefined),
   unlink: jest.fn(async () => undefined),

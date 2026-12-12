@@ -12,6 +12,9 @@ const BACKUP = 'nuqta.backup';
 export type BackupState = {
   /** The Google account Drive backups go to; null = not linked. */
   linkedEmail: string | null;
+  /** The linked account's name and photo URL from Google, when it shares them. */
+  linkedName: string | null;
+  linkedPhoto: string | null;
   /** The Drive backup this device's data last matched (uploaded, restored or merged). */
   lastSyncedFileId: string | null;
   lastBackupAt: number | null;
@@ -26,6 +29,8 @@ export type DriveConflict = { fileId: string; createdAt: number };
 
 export const EMPTY_BACKUP_STATE: BackupState = {
   linkedEmail: null,
+  linkedName: null,
+  linkedPhoto: null,
   lastSyncedFileId: null,
   lastBackupAt: null,
   lastStamp: null,

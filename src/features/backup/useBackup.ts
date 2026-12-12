@@ -8,6 +8,7 @@ import {
   backupNow,
   findLatestBackup,
   getBackupState,
+  hasUnsavedChanges,
   keepThisDevice,
   linkDrive,
   linkForRestore,
@@ -25,7 +26,7 @@ export function useBackupState() {
   return useQuery({ queryKey: backupStateKey, queryFn: getBackupState, ...LOCAL });
 }
 
-/** Drive's newest backup, read when `enabled` (before a restore is confirmed). */
+/** Drive's newest backup, read when `enabled` (linked); null when Drive holds none. */
 export function useLatestBackup(enabled: boolean) {
   return useQuery({
     queryKey: ['backup', 'latest'],
@@ -36,7 +37,19 @@ export function useLatestBackup(enabled: boolean) {
   });
 }
 
-const refreshState = (qc: QueryClient) => qc.invalidateQueries({ queryKey: backupStateKey });
+/** Whether this device has data Drive does not have yet (read again each time a screen opens). */
+export function useUnsavedChanges(enabled: boolean) {
+  return useQuery({
+    queryKey: ['backup', 'unsaved'],
+    queryFn: () => hasUnsavedChanges(),
+    enabled,
+    gcTime: 0,
+    ...LOCAL,
+  });
+}
+
+/** Backup state, Drive's newest copy and the unsaved flag all live under ['backup']. */
+const refreshState = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['backup'] });
 
 /** After a restore or merge every screen's data changed: read it all again. */
 const refreshAll = (qc: QueryClient) => qc.invalidateQueries();

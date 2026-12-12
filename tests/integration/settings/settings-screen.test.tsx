@@ -93,6 +93,7 @@ describe('Settings screen', () => {
     // Labels via i18n so a copy change does not break the order check.
     const k = (key: string) => i18n.t(`settings:${key}`);
     const expected = [
+      k('rows.account'),
       k('sections.preferences'),
       k('rows.appearance'),
       k('appearance.system'),
@@ -101,9 +102,6 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
-      k('sections.data'),
-      k('rows.backup'),
-      k('rows.export'),
       k('sections.privacy'),
       k('rows.privacy'),
       k('sections.about'),
@@ -112,11 +110,12 @@ describe('Settings screen', () => {
     ];
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
     expect(texts(tree)).not.toContain('حذف الحساب');
+    expect(texts(tree)).not.toContain('تصدير البيانات');
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
-  test.each(['تصدير البيانات', 'سياسة الخصوصية', 'الدعم والمساعدة'])(
+  test.each(['سياسة الخصوصية', 'الدعم والمساعدة'])(
     '(b) %s: coming-soon toast, navigates nowhere',
     async (label) => {
       const tree = await render(<SettingsScreen />);
@@ -127,9 +126,9 @@ describe('Settings screen', () => {
     },
   );
 
-  test('(b) backup row opens the Google Drive backup screen', async () => {
+  test('(b) the Account row opens the Google account and backup screen', async () => {
     const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.backup')).props.onPress());
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
     expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
@@ -137,9 +136,16 @@ describe('Settings screen', () => {
   test('(c) the header has no screen icon and no account button', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
-    expect(
-      tree.root.findAll((n) => n.props?.accessibilityLabel === i18n.t('home:header.account')),
-    ).toHaveLength(0);
+    // The one control labelled "Account" is the Account row in the list, not a header button.
+    const accountButtons = tree.root.findAll(
+      (n) =>
+        n.props?.accessibilityLabel === i18n.t('home:header.account') &&
+        typeof n.props?.onPress === 'function',
+    );
+    const handlers = new Set(accountButtons.map((n) => n.props.onPress));
+    expect(handlers.size).toBe(1);
+    await act(async () => accountButtons[0].props.onPress());
+    expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
   });
 
   test('(d) About row opens About', async () => {

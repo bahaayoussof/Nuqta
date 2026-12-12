@@ -1,15 +1,13 @@
 {
   "sections": {
     "preferences": "التفضيلات",
-    "data": "البيانات",
     "privacy": "الخصوصية",
     "about": "عن التطبيق"
   },
   "rows": {
+    "account": "الحساب",
     "appearance": "المظهر",
     "language": "اللغة",
-    "backup": "النسخ الاحتياطي",
-    "export": "تصدير البيانات",
     "privacy": "سياسة الخصوصية",
     "about": "عن نُقْطَة",
     "support": "الدعم والمساعدة"

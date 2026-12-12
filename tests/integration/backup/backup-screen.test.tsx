@@ -1,0 +1,163 @@
+// Drive backup trial, Backup screen: the actions sit at the bottom and show only when they apply.
+// "Save a copy" while this device has unsaved data, "Restore" when Drive holds a backup, and
+// "Sign out" whenever Google is linked.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Text } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import BackupScreen from '@/app/(app)/backup';
+import { setBackupDeps } from '@/services/backup/backupService';
+import { writeBackupState } from '@/services/backup/deviceState';
+import type { DriveBackup } from '@/services/backup/driveClient';
+import i18n from '@/i18n';
+
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+
+const backup: DriveBackup = {
+  id: 'f1',
+  name: 'x',
+  md5: null,
+  schema: 1,
+  deviceId: 'other',
+  createdAt: Date.UTC(2026, 11, 10, 9),
+  appVersion: '1.0.0',
+  persons: 1,
+  occasions: 0,
+  transactions: 0,
+};
+
+let onDrive: DriveBackup[];
+let harness: LocalHarness;
+let qc: QueryClient;
+let tree: ReactTestRenderer | null = null;
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await act(async () => {
+    await i18n.changeLanguage('ar');
+  });
+  onDrive = [];
+  harness = await openLocalHarness();
+  qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+  setBackupDeps({
+    auth: {
+      link: jest.fn(async () => ({ email: 'me@example.com', name: 'Zaki', photo: null })),
+      accessToken: jest.fn(),
+      invalidate: jest.fn(),
+      unlink: jest.fn(),
+    },
+    drive: { list: async () => onDrive, upload: jest.fn(), download: jest.fn(), remove: jest.fn() },
+    now: () => Date.UTC(2026, 11, 12),
+    appVersion: '1.0.0',
+  });
+});
+
+afterEach(async () => {
+  if (tree) await act(async () => tree?.unmount());
+  tree = null;
+  qc.clear();
+  setBackupDeps(null);
+  harness.close();
+});
+
+const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+const label = (key: string) => i18n.t(`backup:screen.${key}`);
+
+async function render() {
+  await act(async () => {
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <BackupScreen />
+      </QueryClientProvider>,
+    );
+  });
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+const linked = () => writeBackupState({ linkedEmail: 'me@example.com' });
+
+test('not linked: only the Google button, no account shown', async () => {
+  await render();
+  expect(texts()).toContain(label('link'));
+  expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-avatar')).toHaveLength(0);
+  for (const key of ['backupNow', 'restore', 'unlink']) expect(texts()).not.toContain(label(key));
+});
+
+test('linked, empty notebook, nothing on Drive: only Sign out', async () => {
+  await linked();
+  await render();
+  expect(texts()).toContain(label('unlink'));
+  expect(texts()).not.toContain(label('backupNow'));
+  expect(texts()).not.toContain(label('restore'));
+});
+
+test('unsaved data shows Save a copy; a backup on Drive shows Restore', async () => {
+  await linked();
+  await harness.seedPerson({ name: 'Amal' });
+  onDrive = [backup];
+  await render();
+  const all = texts();
+  expect(all).toContain(label('backupNow'));
+  expect(all).toContain(label('restore'));
+  // The order at the bottom: save, restore, sign out.
+  expect(all.indexOf(label('backupNow'))).toBeLessThan(all.indexOf(label('restore')));
+  expect(all.indexOf(label('restore'))).toBeLessThan(all.indexOf(label('unlink')));
+});
+
+test('data that is already on Drive hides Save a copy', async () => {
+  await harness.seedPerson({ name: 'Amal' });
+  await writeBackupState({
+    linkedEmail: 'me@example.com',
+    lastStamp: await harness.store.changeStamp(),
+    lastBackupAt: Date.UTC(2026, 11, 12),
+  });
+  await render();
+  expect(texts()).not.toContain(label('backupNow'));
+  expect(texts()).toContain(label('unlink'));
+});
+
+test('the actions sit below the scrolling content', async () => {
+  await linked();
+  await harness.seedPerson({ name: 'Amal' });
+  await render();
+  const scroll = tree!.root.find((n) => n.props?.contentContainerStyle !== undefined);
+  const inScroll = scroll.findAllByType(Text).map((n) => String(n.props.children));
+  expect(inScroll).not.toContain(label('backupNow'));
+  expect(inScroll).not.toContain(label('unlink'));
+});
+
+test('linked: the Google account sits on top with its name, email and photo', async () => {
+  await writeBackupState({
+    linkedEmail: 'me@example.com',
+    linkedName: 'Zaki',
+    linkedPhoto: 'https://lh3.googleusercontent.com/a/photo',
+  });
+  await render();
+  const all = texts();
+  expect(all).toContain('Zaki');
+  expect(all).toContain('\u2066me@example.com\u2069');
+  const photo = tree!.root.find((n) => n.props?.testID === 'google-account-photo');
+  expect(photo.props.source).toEqual({ uri: 'https://lh3.googleusercontent.com/a/photo' });
+});
+
+test('linked without a name or photo: the email alone and the placeholder avatar', async () => {
+  await linked();
+  await render();
+  expect(texts()).toContain('\u2066me@example.com\u2069');
+  expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-photo')).toHaveLength(0);
+});

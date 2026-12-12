@@ -147,14 +147,36 @@ export function getBackupState(): Promise<BackupState> {
 }
 
 /**
+ * Whether this device holds data Drive does not have yet: changed since the last backup, restore
+ * or merge. An empty notebook that was never backed up has nothing to save.
+ */
+export async function hasUnsavedChanges(): Promise<boolean> {
+  const store = currentStoreOrNull();
+  if (!store) return false;
+  const state = await readBackupState();
+  const stamp = await store.changeStamp();
+  if (stamp === state.lastStamp) return false;
+  if (state.lastStamp === null) {
+    const counts = await store.counts();
+    return counts.persons + counts.occasions + counts.transactions > 0;
+  }
+  return true;
+}
+
+/**
  * Links Google Drive (Google's screens), then backs up straight away, or records a conflict when
  * Drive already holds another device's data.
  */
 export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
   return exclusive(() =>
     recorded(async () => {
-      const { email } = await deps.auth.link();
-      await writeBackupState({ ...EMPTY_BACKUP_STATE, linkedEmail: email });
+      const account = await deps.auth.link();
+      await writeBackupState({
+        ...EMPTY_BACKUP_STATE,
+        linkedEmail: account.email,
+        linkedName: account.name,
+        linkedPhoto: account.photo,
+      });
       return backupUnlessConflict(deps, requireCurrentStore());
     }),
   );
@@ -241,8 +263,13 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
 export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null> {
   return exclusive(() =>
     recorded(async () => {
-      const { email } = await deps.auth.link();
-      await writeBackupState({ ...EMPTY_BACKUP_STATE, linkedEmail: email });
+      const account = await deps.auth.link();
+      await writeBackupState({
+        ...EMPTY_BACKUP_STATE,
+        linkedEmail: account.email,
+        linkedName: account.name,
+        linkedPhoto: account.photo,
+      });
       return (await deps.drive.list())[0] ?? null;
     }),
   );

@@ -56,7 +56,8 @@ a decimal library) — unsafe floating-point arithmetic for money is prohibited.
 ### IV. Security by Default
 User data lives on the device by default and MUST NOT leave it except through the user-initiated
 Google Drive backup. The backup MUST request only the `drive.appdata` scope (plus
-`userinfo.email` to show the linked account), MUST be written only to the hidden
+`userinfo.email` and `userinfo.profile` to show the linked account's email, name and photo),
+MUST be written only to the hidden
 `appDataFolder`, and MUST never be shared or exposed outside the user's own Google account.
 Google access tokens are held by Google Play Services and MUST NOT be persisted in app storage
 (AsyncStorage, SQLite, logs). The mobile client MUST NOT embed any privileged credential or
@@ -199,4 +200,7 @@ Amendment history:
   (`drive.appdata`, backup / restore / newest-wins merge). Source: Drive backup study
   (2026-12-11), trial on spike/drive-backup.
 
-**Version**: 2.0.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-12
+- 2.1.0 (2026-12-12) — IV: `userinfo.profile` added beside `userinfo.email`, so the Backup screen
+  shows the linked Google account's name and photo (owner request). Drive access unchanged.
+
+**Version**: 2.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-12

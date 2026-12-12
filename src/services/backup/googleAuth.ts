@@ -7,14 +7,19 @@ import { BackupError } from './errors';
 export const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.appdata',
   'https://www.googleapis.com/auth/userinfo.email',
+  // Name and photo for the account shown on the Backup screen.
+  'https://www.googleapis.com/auth/userinfo.profile',
 ];
+
+/** The linked Google account as shown in the app. */
+export type GoogleAccount = { email: string; name: string | null; photo: string | null };
 
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
 export type GoogleAuth = {
   /** Interactive linking: Google's account and consent screens, then the account's email. */
-  link(): Promise<{ email: string }>;
+  link(): Promise<GoogleAccount>;
   /** A valid token without asking the user; `permission` when they must link again. */
   accessToken(): Promise<string>;
   /** After a 401: drops the token so `accessToken` fetches a fresh one. */
@@ -81,9 +86,13 @@ export function createGoogleAuth(
         throw new BackupError('offline', e);
       }
       if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
-      const { email } = (await res.json()) as { email?: string };
-      if (!email) throw new BackupError('permission');
-      return { email };
+      const info = (await res.json()) as { email?: string; name?: string; picture?: string };
+      if (!info.email) throw new BackupError('permission');
+      return {
+        email: info.email,
+        name: info.name?.trim() || null,
+        photo: info.picture?.startsWith('https://') ? info.picture : null,
+      };
     },
     accessToken,
     async invalidate(stale) {
