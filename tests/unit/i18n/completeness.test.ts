@@ -106,6 +106,7 @@ const TEMPLATES: Record<string, string[]> = {
   'auth:signUp.fields.*': values('displayName', 'email', 'password', 'passwordConfirmation'),
   'sync:marker.*': values('pending', 'blocked'), // SyncState without 'synced'
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
+  'common:toast.*': values('success', 'error', 'warning', 'info'), // ToastVariant
 };
 
 describe('i18n completeness (011)', () => {

@@ -2,8 +2,8 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
+import { TransactionHeader } from '@/design-system/ReceiptCard';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
@@ -56,7 +56,7 @@ export default function EditTransactionScreen() {
             ? { id: tx.occasionId, label: tx.occasionTitle ?? '' }
             : null
         }
-        saveLabel={t('form.saveEdit')}
+        saveLabel={t('form.save')}
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
@@ -66,11 +66,11 @@ export default function EditTransactionScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="form"
+      <TransactionHeader
+        variant="close"
         title={t('form.titleEdit')}
-        onClose={() => router.back()}
-        closeAccessibilityLabel={t('form.close')}
+        onPress={() => router.back()}
+        accessibilityLabel={t('form.close')}
       />
       {body}
     </View>

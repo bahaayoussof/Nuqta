@@ -5,15 +5,25 @@ import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 import type { SyncState } from '@/services/local/accountStore';
 
-import { Badge, SyncStateBadge } from './Badge';
-import { createStyles, spacing, useColors } from './tokens';
+import { SyncStateBadge } from './Badge';
+import { Icon } from './Icon';
+import {
+  createStyles,
+  elevation,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
- * Canonical TransactionRow (DESIGN.md §15, Stitch `transactions_list_canonical`): person name and
- * the metadata line `occasion • date` (occasion omitted when none) at the start; amount over the
- * direction badge at the end (`استلمت` green / `دفعت` red — direction, never balance). Number only,
- * as PersonRow. Same row everywhere (list, Person Details, Occasion Details); the parent groups
- * rows and draws the dividers.
+ * Canonical TransactionRow (DESIGN.md §15, Stitch `transactions_list_canonical`): direction arrow
+ * icon (`arrowDown` green received / `arrowUp` red paid) in a 40dp slot, person name and
+ * metadata line `occasion • date` (occasion omitted when none) at the start; single-line amount
+ * vertically centered at the end (`received` green / `paid` red). Number only, as PersonRow; zero
+ * amounts show a dash. Same row everywhere (list, Person Details, Occasion Details); the parent
+ * groups rows and draws the dividers.
  */
 export interface TransactionRowProps {
   personName: string;
@@ -23,6 +33,8 @@ export interface TransactionRowProps {
   /** `YYYY-MM-DD`. */
   date: string;
   syncState?: SyncState;
+  /** `'card'` renders a standalone card with a start status rail (Transactions list); `'grouped'` sits inside `GroupedRow`. */
+  variant?: 'grouped' | 'card';
   onPress?: () => void;
 }
 
@@ -33,37 +45,64 @@ export function TransactionRow({
   occasionTitle,
   date,
   syncState,
+  variant = 'grouped',
   onPress,
 }: TransactionRowProps) {
   const styles = useStyles();
   const colors = useColors();
+  const elevationScheme = useElevationScheme();
+  const shadow = elevation.elevation1[elevationScheme];
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const amount = formatAmount(amountMinor, language);
-  const tone = direction === 'RECEIVED' ? 'received' : 'paid';
-  const label = t(direction === 'RECEIVED' ? 'direction.received' : 'direction.paid');
+  const amount = amountMinor === 0 ? '-' : formatAmount(amountMinor, language);
+  const isReceived = direction === 'RECEIVED';
+  const tone = isReceived ? 'received' : 'paid';
+  const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
+  const label = t(isReceived ? 'direction.received' : 'direction.paid');
   const meta = [occasionTitle, formatCalendarDate(date, i18n.language)].filter(Boolean).join(' • ');
+  const isCard = variant === 'card';
 
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"
-      accessibilityLabel={[personName, meta, amount, label].join(', ')}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
+      accessibilityLabel={[personName, meta, amountMinor === 0 ? undefined : amount, label]
+        .filter(Boolean)
+        .join(', ')}
+      style={({ pressed }) => [
+        styles.row,
+        isCard
+          ? [
+              styles.card,
+              {
+                backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                shadowColor: shadow.shadowColor,
+                shadowOffset: shadow.shadowOffset,
+                shadowOpacity: shadow.shadowOpacity,
+                shadowRadius: shadow.shadowRadius,
+                elevation: shadow.elevation,
+              },
+            ]
+          : pressed && { backgroundColor: colors.background },
+      ]}
     >
-      <View style={styles.identity}>
-        <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-          {personName}
-        </Text>
-        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-          {meta}
-        </Text>
-        <SyncStateBadge state={syncState} />
+      <View style={styles.leading}>
+        <View style={styles.well}>
+          <Icon name={dirIcon} size={icon.size - spacing.space1} color={colors[tone]} />
+        </View>
+        <View style={styles.identity}>
+          <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+            {personName}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+            {meta}
+          </Text>
+          <SyncStateBadge state={syncState} />
+        </View>
       </View>
       <View style={styles.amountBlock}>
         <Text style={[styles.amount, { color: colors[tone] }]}>{amount}</Text>
-        <Badge label={label} tone={tone} />
       </View>
     </Pressable>
   );
@@ -75,11 +114,34 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.space3,
-    padding: spacing.space4,
+    paddingVertical: spacing.space4,
+    paddingHorizontal: spacing.space5,
+  },
+  card: {
+    minHeight: 66,
+    borderRadius: radius.md,
+    marginBottom: spacing.space2,
+    paddingVertical: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
+  leading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space1,
+    minWidth: 0,
+  },
+  well: {
+    width: spacing.space10,
+    height: spacing.space10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    transform: [{ rotate: '45deg' }],
   },
   // `flex-start`: a stretched Text would align by its first strong character in RTL.
   identity: {
-    flexShrink: 1,
+    flex: 1,
     alignItems: 'flex-start',
   },
   name: {
@@ -96,6 +158,7 @@ const useStyles = createStyles((t) => ({
   amountBlock: {
     alignItems: 'flex-end',
     gap: spacing.space1,
+    flexShrink: 0,
   },
   amount: {
     fontFamily: t.fontFamily,

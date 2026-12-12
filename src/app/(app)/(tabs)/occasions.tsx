@@ -97,32 +97,18 @@ export default function OccasionsScreen() {
       </View>
     );
   } else if (occasions.length === 0) {
-    body = (
-      <EmptyState
-        title={t('empty.title')}
-        body={t('empty.body')}
-        actionLabel={t('empty.action')}
-        onAction={addOccasion}
-      />
-    );
+    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
         onAction={() => setQuery('')}
+        centered
       />
     );
   } else {
-    body = (
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.caption, { color: colors.textMuted }]}>
-          {/* `n`, not `count`: `count` would route through i18next plurals (Intl.PluralRules, R8). */}
-          {t('total', { n: occasions.length })}
-        </Text>
-        <Text style={[styles.caption, { color: colors.textMuted }]}>{t('sortedNewest')}</Text>
-      </View>
-    );
+    body = null;
   }
   // Virtualized like the Persons list: only the rows on screen (and a few around them) are mounted,
   // instead of every occasion inside one ScrollView.
@@ -148,36 +134,42 @@ export default function OccasionsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
-      <FlatList
-        data={rows}
-        keyExtractor={(occasion) => occasion.id}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        initialNumToRender={12}
-        windowSize={7}
-        ListHeaderComponent={
-          <View style={styles.header}>
+      <View style={styles.body}>
+        <FlatList
+          data={rows}
+          keyExtractor={(occasion) => occasion.id}
+          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={12}
+          windowSize={7}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <SearchInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('searchPlaceholder')}
+                clearAccessibilityLabel={t('searchClear')}
+              />
+            </View>
+          }
+          ListEmptyComponent={body}
+          renderItem={renderItem}
+          ListFooterComponent={
+            rows.length > 0 ? (
+              <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
+                {t('footnote')}
+              </Text>
+            ) : null
+          }
+        />
+        {saved || deleted ? (
+          <View style={styles.toast}>
             <Toast visible={saved} message={t('toast.saved')} />
             <Toast visible={deleted} message={t('toast.deleted')} />
-            <SearchInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('searchPlaceholder')}
-              clearAccessibilityLabel={t('searchClear')}
-            />
-            {body}
           </View>
-        }
-        renderItem={renderItem}
-        ListFooterComponent={
-          rows.length > 0 ? (
-            <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-              {t('footnote')}
-            </Text>
-          ) : null
-        }
-      />
-      <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+        ) : null}
+        <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+      </View>
     </View>
   );
 }
@@ -186,19 +178,27 @@ const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
+  body: {
+    flex: 1,
+  },
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
+  },
+  contentEmpty: {
+    flexGrow: 1,
   },
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.space1,
+  toast: {
+    position: 'absolute',
+    top: spacing.space2,
+    start: spacing.space4,
+    end: spacing.space4,
+    gap: spacing.space2,
+    zIndex: 10,
   },
   caption: {
     fontFamily: t.fontFamily,

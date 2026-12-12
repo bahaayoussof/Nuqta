@@ -4,9 +4,13 @@ import { Icon, type IconName } from './Icon';
 import { elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
 
 const SIZE = 56;
+const OFFSET = spacing.space4;
 
-/** Bottom padding a scrolling list needs so the FAB never covers its last row. */
-export const FAB_CLEARANCE = SIZE + spacing.space4 * 2;
+/**
+ * Bottom padding of every scrolling screen that shows the FAB: its offset + size + an 8dp gap, so
+ * the last content stops just above the FAB and is never covered by it.
+ */
+export const FAB_CLEARANCE = OFFSET + SIZE + spacing.space2;
 
 /**
  * Floating add button of a tab screen (owner, 2026-12-10): 56dp circle, 16dp from the content
@@ -44,8 +48,8 @@ export function Fab({
 const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
-    bottom: spacing.space4,
-    end: spacing.space4,
+    bottom: OFFSET,
+    end: OFFSET,
     width: SIZE,
     height: SIZE,
     borderRadius: radius.full,

@@ -8,7 +8,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
 import TransactionDetailsScreen from '@/app/(app)/transaction/[id]/index';
-import { BalanceSummary } from '@/design-system/BalanceSummary';
+import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { Button } from '@/design-system/Button';
 import { saveOccasionMutationOptions } from '@/features/occasions/useOccasions';
 import { savePersonMutationOptions } from '@/features/persons/usePersons';
@@ -79,14 +79,14 @@ test('a failed balances query shows the error state with retry, never a 0 balanc
   const screen = await render(<PersonDetailsScreen />, newClient());
   await waitFor(() => texts(screen).includes(t('details.balanceFailed')));
 
-  expect(screen.root.findAllByType(BalanceSummary)).toHaveLength(0);
+  expect(screen.root.findAllByType(PersonHeroCard)).toHaveLength(0);
   expect(texts(screen).some((s) => /^[0٠]([.,٫][0٠]+)?$/.test(s.trim()))).toBe(false);
   const retry = screen.root.findAll((n) => n.type === Button && n.props.label === t('retry'));
   expect(retry).toHaveLength(1);
 
   // Retry reloads the balance (the read works again): the real summary replaces the error.
   await act(async () => retry[0].props.onPress());
-  await waitFor(() => screen.root.findAllByType(BalanceSummary).length === 1);
+  await waitFor(() => screen.root.findAllByType(PersonHeroCard).length === 1);
   expect(balances).toHaveBeenCalledTimes(2);
   expect(texts(screen)).not.toContain(t('details.balanceFailed'));
 });

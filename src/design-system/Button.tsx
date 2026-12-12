@@ -1,4 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import {
   type ColorRole,
@@ -47,6 +55,14 @@ export interface ButtonProps {
   /** Optional leading icon (non-directional), e.g. `'userAdd'`, `'check'`. */
   icon?: IconName;
   size?: ButtonSize;
+  /** Optional corner radius override (e.g. 16dp on receipt screens). */
+  borderRadius?: number;
+  /** Optional vertical linear gradient fill (e.g. `#FFFFFF` → `#E8EEF6`). */
+  gradientColors?: readonly [string, string];
+  /** Optional border color override (e.g. `rgba(242,109,109,0.55)`). */
+  borderColor?: string;
+  /** Optional text/spinner color override. */
+  textColor?: string;
 }
 
 function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>) {
@@ -102,10 +118,18 @@ export function Button({
   accessibilityLabel,
   icon: iconName,
   size = 'default',
+  borderRadius,
+  gradientColors,
+  borderColor: borderColorOverride,
+  textColor: textColorOverride,
 }: ButtonProps) {
   const styles = useStyles();
   const colors = useColors();
-  const { backgroundColor, borderColor, borderWidth, textColor } = variantStyle(variant, colors);
+  const variantStyles = variantStyle(variant, colors);
+  const backgroundColor = gradientColors ? 'transparent' : variantStyles.backgroundColor;
+  const borderColor = borderColorOverride ?? variantStyles.borderColor;
+  const borderWidth = variantStyles.borderWidth;
+  const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
   const compact = size === 'compact';
 
@@ -124,12 +148,25 @@ export function Button({
           backgroundColor,
           borderColor,
           borderWidth,
+          borderRadius: borderRadius ?? radius.md,
+          overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
           opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
         },
       ]}
     >
+      {gradientColors ? (
+        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+          <Defs>
+            <LinearGradient id="buttonGradient" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={gradientColors[0]} />
+              <Stop offset="1" stopColor={gradientColors[1]} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
+        </Svg>
+      ) : null}
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : iconName ? (

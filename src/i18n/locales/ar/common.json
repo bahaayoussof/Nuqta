@@ -33,5 +33,12 @@
       "negative": "ليك فلوس",
       "settled": "خالص"
     }
+  },
+  "toast": {
+    "success": "تم بنجاح",
+    "error": "حصل خطأ",
+    "warning": "خد بالك",
+    "info": "ملاحظة",
+    "dismiss": "إغلاق"
   }
 }

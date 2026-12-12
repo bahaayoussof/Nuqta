@@ -2,8 +2,8 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { CashFlowSummary } from '@/design-system/CashFlowSummary';
@@ -15,6 +15,7 @@ import type { IconName } from '@/design-system/Icon';
 import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
+import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDashboard } from '@/features/home/useDashboard';
@@ -27,14 +28,18 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
   { key: 'occasion', icon: 'gift', href: '/occasion/new' as Href },
 ];
 
+const HEADER_WORDMARK_HEIGHT = 30;
+const HEADER_WORDMARK_WIDTH = HEADER_WORDMARK_HEIGHT / WORDMARK_ASPECT;
+
 /**
- * Home dashboard (008, DESIGN.md §25): root header with the account action,
- * greeting, then the dashboard blocks. Reads only: every action is navigation (FR-009).
+ * Home dashboard (008, DESIGN.md §25): wordmark header, greeting, then the dashboard blocks.
+ * Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation('home');
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
   const { loading, error, retry, summary, recent, months } = useDashboard();
@@ -131,18 +136,15 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="root"
-        title={t('header.title')}
-        trailing={
-          <HeaderIconAction
-            icon="account"
-            accessibilityLabel={t('header.account')}
-            // The generated route types list `account/index.tsx` only as `/account/index`.
-            onPress={() => router.push('/(app)/account' as Href)}
-          />
-        }
-      />
+      <View
+        style={[styles.header, { paddingTop: insets.top }]}
+        accessibilityRole="header"
+        accessibilityLabel={t('header.title')}
+      >
+        <View style={styles.headerRow}>
+          <Wordmark width={HEADER_WORDMARK_WIDTH} color={colors.textPrimary} />
+        </View>
+      </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.greeting}>
           <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>
@@ -181,6 +183,16 @@ export default function HomeScreen() {
 const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
+  },
+  header: {
+    width: '100%',
+  },
+  headerRow: {
+    height: 56,
+    paddingHorizontal: spacing.space4,
+    direction: 'ltr',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   content: {
     padding: spacing.space4,

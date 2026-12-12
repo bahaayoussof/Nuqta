@@ -5,6 +5,7 @@ import { createFormControl, type FieldErrors } from 'react-hook-form';
 
 import { guardedMutate } from '@/features/persons/usePersons';
 import {
+  initialOccasionId,
   initialPersonId,
   transactionDefaultValues,
   transactionResolver,
@@ -139,6 +140,15 @@ test('?personId= pre-selects only an active person', () => {
   expect(initialPersonId(persons, 'zzz')).toBe('');
   expect(initialPersonId(persons)).toBe('');
   expect(transactionDefaultValues('a').personId).toBe('a');
+});
+
+test('?occasionId= pre-selects only an active occasion', () => {
+  const occasions = [occasion('x'), occasion('y', { archivedAt: 'z' })];
+  expect(initialOccasionId(occasions, 'x')).toBe('x');
+  expect(initialOccasionId(occasions, 'y')).toBe('');
+  expect(initialOccasionId(occasions, 'zzz')).toBe('');
+  expect(initialOccasionId(occasions)).toBe('');
+  expect(transactionDefaultValues('', 'x').occasionId).toBe('x');
 });
 
 test('person picker: active persons only, relationship (or phone) second line', () => {

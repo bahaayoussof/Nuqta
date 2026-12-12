@@ -112,6 +112,7 @@
     "title": "Saved data from other accounts",
     "item": "Saved data from another account — unused since {{date}}",
     "remove": "Delete",
+    "removeAll": "Delete all",
     "confirmTitle": "Delete saved data?",
     "confirmBody": "This deletes that account's data from this device, including changes not uploaded yet. Your current account won't be affected."
   },

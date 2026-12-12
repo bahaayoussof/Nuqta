@@ -162,8 +162,10 @@ test('Details → delete → Cancel: dialog shown, then closed; transaction, lis
   expect(dialog().props.visible).toBe(true);
   expect(hasText(t('delete.title'))).toBe(true);
   expect(hasText(t('delete.body'))).toBe(true);
-  expect(buttonByLabel(t('delete.cancel'))).toHaveLength(1);
-  expect(buttonByLabel(t('delete.confirm'))).toHaveLength(1);
+  const dialogButtonByLabel = (label: string) =>
+    dialog().findAll((n) => n.type === Button && n.props.label === label);
+  expect(dialogButtonByLabel(t('delete.cancel'))).toHaveLength(1);
+  expect(dialogButtonByLabel(t('delete.confirm'))).toHaveLength(1);
 
   await act(async () => buttonByLabel(t('delete.cancel'))[0].props.onPress());
   expect(dialog().props.visible).toBe(false);

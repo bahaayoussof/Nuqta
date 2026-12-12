@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { zodFormResolver } from '@/features/auth/schemas';
 import { parseIsoDate, todayIso } from '@/lib/dates';
 import { type AmountError, parseAmount } from '@/lib/money';
+import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
@@ -55,11 +56,14 @@ export interface TransactionFormValues {
   note: string;
 }
 
-export const transactionDefaultValues = (personId = ''): TransactionFormValues => ({
+export const transactionDefaultValues = (
+  personId = '',
+  occasionId = '',
+): TransactionFormValues => ({
   direction: 'RECEIVED',
   amount: '',
   personId,
-  occasionId: '',
+  occasionId,
   date: todayIso(),
   note: '',
 });
@@ -87,4 +91,9 @@ export const transactionResolver =zodFormResolver(transactionSchema) as unknown 
 /** `?personId=` pre-selects only an active person of this account; anything else is ignored. */
 export function initialPersonId(persons: readonly Person[], personId?: string): string {
   return persons.some((p) => p.id === personId && p.archivedAt === null) ? personId! : '';
+}
+
+/** `?occasionId=` pre-selects only an active occasion of this account; anything else is ignored. */
+export function initialOccasionId(occasions: readonly Occasion[], occasionId?: string): string {
+  return occasions.some((o) => o.id === occasionId && o.archivedAt === null) ? occasionId! : '';
 }
