@@ -32,5 +32,41 @@
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
     "version": "الإصدار {{version}}"
   },
-  "comingSoon": "لسه هيتعمل"
+  "support": {
+    "title": "الدعم والمساعدة",
+    "close": "إغلاق",
+    "identityCaption": "اكتب لنا مشكلتك أو سؤالك",
+    "kind": "النوع",
+    "kinds": {
+      "complaint": "شكوى",
+      "question": "استفسار"
+    },
+    "name": "الاسم",
+    "namePlaceholder": "اسمك",
+    "message": "الرسالة",
+    "messagePlaceholder": "اكتب اللي حابب تقوله",
+    "messageRequired": "اكتب رسالتك الأول",
+    "image": "صورة (اختياري)",
+    "addImage": "ضيف صورة",
+    "removeImage": "شيل الصورة",
+    "imageFailed": "مقدرناش نفتح الصور، جرّب تاني.",
+    "note": "هيتفتح تطبيق الإيميل والرسالة جاهزة فيه، وإنت تدوس إرسال من هناك.",
+    "send": "كمّل في الإيميل",
+    "sent": "اتبعتت رسالتك، وهنرد عليك على إيميلك.",
+    "opened": "لو بعتّ الرسالة من تطبيق الإيميل، هنرد عليك على إيميلك.",
+    "openedWithoutImage": "اتفتح الإيميل من غير الصورة، ضيفها من هناك قبل ما تبعت.",
+    "noMailTitle": "مفيش تطبيق إيميل",
+    "noMailBody": "ابعت رسالتك على {{email}}",
+    "copyEmail": "انسخ الإيميل",
+    "copied": "اتنسخ الإيميل",
+    "ok": "تمام",
+    "mail": {
+      "subject": "نُقْطَة: {{kind}} من {{name}}",
+      "subjectNoName": "نُقْطَة: {{kind}}",
+      "name": "الاسم: {{name}}",
+      "kind": "النوع: {{kind}}",
+      "app": "إصدار التطبيق: {{version}}",
+      "device": "الجهاز: {{os}} {{version}}"
+    }
+  }
 }

@@ -32,5 +32,41 @@
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
     "version": "Version {{version}}"
   },
-  "comingSoon": "Coming soon"
+  "support": {
+    "title": "Help and support",
+    "close": "Close",
+    "identityCaption": "Tell us about a problem or ask a question",
+    "kind": "Type",
+    "kinds": {
+      "complaint": "Complaint",
+      "question": "Question"
+    },
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "message": "Message",
+    "messagePlaceholder": "Write what you would like to tell us",
+    "messageRequired": "Write your message first",
+    "image": "Picture (optional)",
+    "addImage": "Add a picture",
+    "removeImage": "Remove the picture",
+    "imageFailed": "We couldn’t open your photos. Try again.",
+    "note": "Your mail app opens with the message ready, and you press Send there.",
+    "send": "Continue in mail",
+    "sent": "Your message was sent. We’ll reply to your email.",
+    "opened": "If you sent the message from your mail app, we’ll reply to your email.",
+    "openedWithoutImage": "Your mail opened without the picture. Add it there before you send.",
+    "noMailTitle": "No mail app",
+    "noMailBody": "Send your message to {{email}}",
+    "copyEmail": "Copy the email",
+    "copied": "Email copied",
+    "ok": "OK",
+    "mail": {
+      "subject": "Nuqta: {{kind}} from {{name}}",
+      "subjectNoName": "Nuqta: {{kind}}",
+      "name": "Name: {{name}}",
+      "kind": "Type: {{kind}}",
+      "app": "App version: {{version}}",
+      "device": "Phone: {{os}} {{version}}"
+    }
+  }
 }

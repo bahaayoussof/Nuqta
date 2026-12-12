@@ -17,10 +17,12 @@ import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
+import { CopyIcon } from '@solar-icons/react-native/broken/copy';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
+import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
@@ -130,6 +132,9 @@ export const iconRegistry = {
   restore: { broken: HistoryIcon },
   shield: { broken: ShieldIcon },
   support: { broken: HeadphonesRoundIcon },
+  // Support form (Dec 12): attach a picture, copy the support email.
+  gallery: { broken: GalleryIcon },
+  copy: { broken: CopyIcon },
   // FAB icons (owner, 2026-12-10): what the button will do.
   plus: { broken: AddIcon },
   userPlus: { broken: UserPlusIcon },

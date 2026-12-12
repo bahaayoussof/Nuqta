@@ -89,7 +89,6 @@ const TEMPLATES: Record<string, string[]> = {
   'occasions:types.*': values(...OCCASION_TYPES),
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
-  'settings:rows.*': values('privacy', 'support'), // Settings comingSoonRow
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
   'settings:language.*': values('ar', 'en'), // AppLanguage
   'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS

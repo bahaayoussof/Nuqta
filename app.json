@@ -53,6 +53,14 @@
         }
       ],
       "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nuqta uses your photos only to attach a picture you choose to a support message.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "./plugins/withDataExtractionRules"
     ],
     "experiments": {

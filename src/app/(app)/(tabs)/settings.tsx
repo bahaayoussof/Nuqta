@@ -6,16 +6,13 @@ import { Linking, Text, View } from 'react-native';
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { FormGroup } from '@/design-system/FormGroup';
-import type { IconName } from '@/design-system/Icon';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
 import { useSetLanguage } from '@/features/settings/useLanguage';
-import { useTimedFlag } from '@/lib/useTimedFlag';
 
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
 const LANGUAGES: AppLanguage[] = ['ar', 'en'];
@@ -27,7 +24,7 @@ const PRIVACY_POLICY_URL = 'https://bahaa.qzz.io/nuqta/privacy/';
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
  * then preferences, data, privacy and about. Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
- * opens its web page in the browser; support still shows the coming-soon toast (FR-005).
+ * opens its web page in the browser; support opens the support form.
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -37,7 +34,6 @@ export default function SettingsScreen() {
   const appearance = useAppearance();
   const setAppearance = useSetAppearance();
   const setLanguage = useSetLanguage();
-  const [comingSoonVisible, showComingSoon] = useTimedFlag();
 
   const section = (title: string | null, children: ReactNode) => (
     <View>
@@ -50,14 +46,11 @@ export default function SettingsScreen() {
       <FormGroup>{children}</FormGroup>
     </View>
   );
-  const comingSoonRow = (key: string, icon: IconName) => (
-    <SettingsRow key={key} icon={icon} label={t(`settings:rows.${key}`)} onPress={showComingSoon} />
-  );
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView contentContainerStyle={styles.content} onScrollBeginDrag={hideToasts}>
+      <AppScrollView contentContainerStyle={styles.content}>
         {/* The Google account (backup) entry leads the page; its row says what the group is. */}
         {section(null, [
           <SettingsRow
@@ -121,13 +114,14 @@ export default function SettingsScreen() {
             label={t('settings:rows.about')}
             onPress={() => router.push('/(app)/about' as Href)}
           />,
-          comingSoonRow('support', 'support'),
+          <SettingsRow
+            key="support"
+            icon="support"
+            label={t('settings:rows.support')}
+            onPress={() => router.push('/(app)/support' as Href)}
+          />,
         ])}
       </AppScrollView>
-
-      <ToastOverlay position="bottom">
-        <Toast visible={comingSoonVisible} message={t('settings:comingSoon')} />
-      </ToastOverlay>
     </View>
   );
 }

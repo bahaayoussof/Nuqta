@@ -125,12 +125,11 @@ describe('Settings screen', () => {
     open.mockRestore();
   });
 
-  test.each(['الدعم والمساعدة'])('(b) %s: coming-soon toast, navigates nowhere', async (label) => {
+  test('(b) Help and support opens the support form', async () => {
     const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, label).props.onPress());
-    expect(texts(tree)).toContain('لسه هيتعمل');
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(mockBack).not.toHaveBeenCalled();
+    await act(async () => pressableWith(tree, 'الدعم والمساعدة').props.onPress());
+    expect(mockPush.mock.calls).toEqual([['/(app)/support']]);
+    expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
   test('(b) the Account row opens the Google account and backup screen', async () => {
