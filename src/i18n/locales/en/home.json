@@ -15,8 +15,7 @@
     "settled": "Nothing owed in occasions"
   },
   "chart": {
-    "title": "Last 4 months",
-    "pair": "{{received}} / {{paid}}"
+    "title": "Last 4 months"
   },
   "recent": {
     "title": "Recent transactions",

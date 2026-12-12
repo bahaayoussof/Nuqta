@@ -1,41 +1,4 @@
-import { formatAmount, formatCompactAmount, parseAmount } from '@/lib/money';
-
-/** 008 T017 — compact chart values (plan Decision 2): EGP below as minor units (×100). */
-describe('formatCompactAmount', () => {
-  const egp = (value: number) => BigInt(value) * 100n;
-
-  it('below 1,000 → the plain amount', () => {
-    expect(formatCompactAmount(egp(750), 'en')).toBe('750');
-    expect(formatCompactAmount(egp(0), 'en')).toBe('0');
-  });
-
-  it('thousands → one decimal, trailing .0 dropped, k', () => {
-    expect(formatCompactAmount(egp(3200), 'en')).toBe('3.2k');
-    expect(formatCompactAmount(egp(14000), 'en')).toBe('14k');
-    expect(formatCompactAmount(egp(999900), 'en')).toBe('999.9k');
-  });
-
-  it('rounds half up at one decimal', () => {
-    expect(formatCompactAmount(egp(3250), 'en')).toBe('3.3k');
-    expect(formatCompactAmount(egp(3249), 'en')).toBe('3.2k');
-  });
-
-  it('millions → M', () => {
-    expect(formatCompactAmount(egp(1500000), 'en')).toBe('1.5M');
-  });
-
-  it('a value that rounds up to 1,000k shows as 1M', () => {
-    expect(formatCompactAmount(egp(999950), 'en')).toBe('1M');
-  });
-
-  it('Latin digits and the same k/M in Arabic and English', () => {
-    for (const value of [750, 3200, 14000, 3250, 999900, 1500000, 0]) {
-      const ar = formatCompactAmount(egp(value), 'ar');
-      expect(ar).toBe(formatCompactAmount(egp(value), 'en'));
-      expect(ar).toMatch(/^[0-9.,]+[kM]?$/);
-    }
-  });
-});
+import { formatAmount, parseAmount } from '@/lib/money';
 
 /** T008 — research R9: absolute value, grouping, 0–2 fraction digits, Latin digits. */
 

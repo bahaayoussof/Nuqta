@@ -159,7 +159,7 @@ export default function TransactionsScreen() {
           <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab icon="billPlus" accessibilityLabel={t('common:add.transaction')} onPress={record} />
+        <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} />
       </View>
     </View>
   );

@@ -7,7 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
-import { ReceiptCard, ReceiptRow, TransactionHeader } from '@/design-system/ReceiptCard';
+import {
+  ReceiptAmount,
+  ReceiptCard,
+  ReceiptRow,
+  TransactionHeader,
+} from '@/design-system/ReceiptCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -80,14 +85,12 @@ export default function TransactionDetailsScreen() {
             <ReceiptCard
               amountLabel={t('details.amount')}
               currencyLabel={t('form.currency')}
+              currencyColor={stateColor}
               amountSlot={
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.amount, { color: stateColor }]}
-                >
-                  {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
-                </Text>
+                <ReceiptAmount
+                  value={formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
+                  color={stateColor}
+                />
               }
             >
               <ReceiptRow
@@ -173,16 +176,6 @@ const useStyles = createStyles((t) => ({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: spacing.space4,
-  },
-  amount: {
-    flexShrink: 1,
-    fontFamily: t.fontFamily,
-    fontSize: 56,
-    fontWeight: '700',
-    lineHeight: 68,
-    letterSpacing: -2,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
   },
   actions: {
     flexDirection: 'row',

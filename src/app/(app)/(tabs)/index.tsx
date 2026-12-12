@@ -21,7 +21,7 @@ import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { formatMonthName } from '@/lib/dates';
-import { formatAmount, formatCompactAmount } from '@/lib/money';
+import { formatAmount } from '@/lib/money';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
   { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
@@ -92,10 +92,6 @@ export default function HomeScreen() {
             const label = formatMonthName(year, month, language);
             return {
               label,
-              valueLabel: t('chart.pair', {
-                received: formatCompactAmount(receivedMinor, language),
-                paid: formatCompactAmount(paidMinor, language),
-              }),
               accessibilityLabel: `${label}, ${received} ${formatAmount(receivedMinor, language)} ${currency}, ${paid} ${formatAmount(paidMinor, language)} ${currency}`,
               receivedMinor,
               paidMinor,
@@ -155,7 +151,7 @@ export default function HomeScreen() {
         </View>
         {body}
       </AppScrollView>
-      <Fab icon="plus" accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <Fab accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
       <CardSheet
         visible={adding}
@@ -207,8 +203,9 @@ const useStyles = createStyles((t) => ({
   },
   sectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     alignItems: 'center',
+    gap: spacing.space2,
     paddingBottom: spacing.space2,
   },
   sectionTitle: {

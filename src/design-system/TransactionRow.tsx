@@ -51,6 +51,7 @@ export function TransactionRow({
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const amount = amountMinor === 0 ? '-' : formatAmount(amountMinor, language);
+  const currencyLabel = t('common:currency.EGP');
   const isReceived = direction === 'RECEIVED';
   const tone = isReceived ? 'received' : 'paid';
   const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
@@ -97,7 +98,12 @@ export function TransactionRow({
         </View>
       </View>
       <View style={styles.amountBlock}>
-        <Text style={[styles.amount, { color: colors[tone] }]}>{amount}</Text>
+        <View style={styles.amountLine}>
+          <Text style={[styles.amount, { color: colors[tone] }]}>{amount}</Text>
+          {amountMinor !== 0 ? (
+            <Text style={[styles.currency, { color: colors[tone] }]}>{currencyLabel}</Text>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -155,12 +161,23 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space1,
     flexShrink: 0,
   },
+  amountLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.space1,
+  },
   amount: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.amountSmall.fontSize,
     fontWeight: t.typography.amountMedium.fontWeight,
     lineHeight: t.typography.amountSmall.lineHeight,
     fontVariant: ['tabular-nums'],
+  },
+  currency: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
 }));
 

@@ -55,31 +55,14 @@ export function formatAmount(amountMinor: number | bigint, language: 'ar' | 'en'
   return `${whole}${decimal}${minor.toString().padStart(2, '0').replace(/0$/, '')}`;
 }
 
-const THOUSAND_MINOR = 1_000n * MINOR_PER_MAJOR;
-const MILLION_MINOR = 1_000_000n * MINOR_PER_MAJOR;
-
-/**
- * Short chart value (008, plan Decision 2): below 1,000 → `formatAmount`; then thousands (`k`) or
- * millions (`M`) with one decimal, half up, trailing `.0` dropped. Integer `bigint` math only.
- * Latin digits and the same suffixes in both languages; absolute value.
- */
-export function formatCompactAmount(amountMinor: bigint, language: 'ar' | 'en'): string {
-  const absolute = amountMinor < 0n ? -amountMinor : amountMinor;
-  if (absolute < THOUSAND_MINOR) return formatAmount(absolute, language);
-  const scaled = (unit: bigint) => (absolute * 10n + unit / 2n) / unit; // tenths, half up
-  let unit = absolute < MILLION_MINOR ? THOUSAND_MINOR : MILLION_MINOR;
-  let tenths = scaled(unit);
-  // 999,950 rounds to 1000.0k: show it as 1M instead.
-  if (unit === THOUSAND_MINOR && tenths >= 10_000n) {
-    unit = MILLION_MINOR;
-    tenths = scaled(unit);
-  }
-  const whole = formatAmount((tenths / 10n) * MINOR_PER_MAJOR, language);
-  const fraction = tenths % 10n;
-  const suffix = unit === THOUSAND_MINOR ? 'k' : 'M';
-  return fraction === 0n
-    ? `${whole}${suffix}`
-    : `${whole}${separators(language).decimal}${fraction}${suffix}`;
+/** Formats a typed/pre-filled decimal amount string with thousands commas while preserving `.` and decimals. */
+export function formatAmountInput(text: string): string {
+  const clean = text.replace(/,/g, '');
+  if (!/^\d*(?:\.\d*)?$/.test(clean)) return text;
+  const dot = clean.indexOf('.');
+  if (dot === -1) return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const intPart = clean.slice(0, dot).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${intPart}.${clean.slice(dot + 1)}`;
 }
 
 export type AmountError = 'required' | 'invalid' | 'tooSmall' | 'tooLarge' | 'decimals';

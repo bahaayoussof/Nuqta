@@ -70,7 +70,9 @@ export function MoneyInput({
           accessibilityHint={helper}
           style={[styles.amount, { color: colors.textPrimary }]}
         />
-        <Text style={[styles.currency, { color: colors.textMuted }]}>{currency}</Text>
+        <Text style={[styles.currency, { color: value ? colors.textPrimary : colors.textMuted }]}>
+          {currency}
+        </Text>
       </View>
       <Text style={[styles.helper, { color: colors[tone] }]}>{helper}</Text>
       {error ? (

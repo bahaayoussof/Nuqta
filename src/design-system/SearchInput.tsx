@@ -5,11 +5,11 @@ import { Pressable, TextInput as RNTextInput, Text, View } from 'react-native';
 import { Icon } from './Icon';
 import {
   createStyles,
-  elevation,
   hairlineWidth,
   icon,
   radius,
   spacing,
+  useCardShadow,
   useColors,
   useElevationScheme,
 } from './tokens';
@@ -40,7 +40,8 @@ export function SearchInput({
   const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const scheme = useElevationScheme();
+  const shadow = useCardShadow();
   const [isFocused, setIsFocused] = useState(false);
 
   return (
@@ -49,13 +50,13 @@ export function SearchInput({
         styles.field,
         {
           backgroundColor: colors.surface,
-          borderColor: isFocused ? colors.focus : 'transparent',
+          borderColor: isFocused
+            ? colors.focus
+            : scheme === 'light'
+              ? colors.borderDefault
+              : 'transparent',
           borderWidth: hairlineWidth,
-          shadowColor: shadow.shadowColor,
-          shadowOffset: shadow.shadowOffset,
-          shadowOpacity: shadow.shadowOpacity,
-          shadowRadius: shadow.shadowRadius,
-          elevation: shadow.elevation,
+          ...shadow,
         },
       ]}
     >

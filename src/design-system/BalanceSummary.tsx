@@ -17,7 +17,7 @@ import {
 
 /**
  * Canonical balance summary of Person Details (DESIGN.md §17, Stitch `person_details_canonical`):
- * start-edge label, large centered amount colored by status with a smaller muted currency after
+ * start-edge label, large centered amount colored by status with a smaller currency in the same color after
  * it on the same baseline, and the summary badge below. The amount is never repeated in the
  * badge. No decorative blob (§17). The balance is derived by the caller, never stored.
  */
@@ -71,7 +71,7 @@ export function BalanceSummary({ balanceMinor, status, currencyLabel }: BalanceS
       </Text>
       <View style={styles.amountLine}>
         <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
-        <Text style={[styles.currency, { color: colors.textMuted }]}>{currencyLabel}</Text>
+        <Text style={[styles.currency, { color: colors[amountRole[status]] }]}>{currencyLabel}</Text>
       </View>
       <Badge label={label} tone={statusTone[status]} size="summary" />
     </View>

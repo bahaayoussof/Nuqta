@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { zodFormResolver } from '@/lib/zodFormResolver';
 import { parseIsoDate, todayIso } from '@/lib/dates';
-import { type AmountError, parseAmount } from '@/lib/money';
+import { type AmountError, formatAmountInput, parseAmount } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
@@ -74,9 +74,10 @@ export const transactionDefaultValues = (
 export function transactionFormValues(tx: TransactionInput): TransactionFormValues {
   const major = Math.floor(tx.amountMinor / 100);
   const cents = tx.amountMinor % 100;
+  const raw = cents === 0 ? String(major) : `${major}.${String(cents).padStart(2, '0')}`;
   return {
     direction: tx.direction,
-    amount: cents === 0 ? String(major) : `${major}.${String(cents).padStart(2, '0')}`,
+    amount: formatAmountInput(raw),
     personId: tx.personId,
     occasionId: tx.occasionId ?? '',
     date: tx.date,

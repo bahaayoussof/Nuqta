@@ -167,7 +167,7 @@ export default function OccasionsScreen() {
           <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+        <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
       </View>
     </View>
   );

@@ -88,7 +88,7 @@ export function CashFlowSummary({
           {settled ? null : (
             <View style={styles.amountLine}>
               <Text style={[styles.amount, { color: colors[role] }]}>{net}</Text>
-              <Text style={[styles.currency, { color: colors.textMuted }]}>{currencyLabel}</Text>
+              <Text style={[styles.currency, { color: colors[role] }]}>{currencyLabel}</Text>
             </View>
           )}
           <Text
@@ -157,7 +157,7 @@ function Tile({
       </View>
       <View style={styles.amountLine}>
         <Text style={[styles.tileAmount, { color: colors.textPrimary }]}>{amount}</Text>
-        <Text style={[styles.tileCurrency, { color: colors.neutral }]}>{currencyLabel}</Text>
+        <Text style={[styles.tileCurrency, { color: colors.textPrimary }]}>{currencyLabel}</Text>
       </View>
     </View>
   );
@@ -274,9 +274,9 @@ const useStyles = createStyles((t) => ({
   // Export: text-xs font-bold text-slate-500.
   tileCurrency: {
     fontFamily: t.fontFamily,
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 16,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
   },
 }));
 

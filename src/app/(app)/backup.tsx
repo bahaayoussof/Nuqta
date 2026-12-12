@@ -60,6 +60,7 @@ export default function BackupScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader
+        variant="detail"
         title={t('backup:screen.title')}
         onBack={() => router.back()}
         backAccessibilityLabel={t('backup:screen.back')}

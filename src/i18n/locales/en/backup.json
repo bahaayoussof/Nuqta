@@ -35,7 +35,7 @@
     "linking": "Linking…",
     "lastBackup": "Last backup: {{when}}",
     "noBackupYet": "No backup yet",
-    "backupNow": "Save a copy to your account",
+    "backupNow": "Back up your data",
     "backingUp": "Backing up…",
     "backedUp": "Backup saved",
     "restore": "Restore from Google Drive",

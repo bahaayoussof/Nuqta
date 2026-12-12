@@ -14,40 +14,44 @@
 // which no component description in the Showcase uses.
 
 export const colorsLight = {
-  background: '#F8FAFC',
-  surface: '#FFFFFF',
-  surfaceSubtle: '#F1F5F9',
-  surfaceElevated: '#FFFFFF',
-  overlay: 'rgba(15, 23, 42, 0.4)',
-  // Bottom sheets: darker than `surface` in light, so a card on the sheet stands out.
+  background: '#EDF1F6',
+  surface: '#FCFDFF',
+  surfaceSubtle: '#E4E9F0',
+  surfaceElevated: '#FCFDFF',
+  overlay: 'rgba(16, 24, 40, 0.20)',
+  // Bottom sheets: the card is lighter than the sheet in both themes. Inside a sheet `useColors`
+  // serves `sheetCard*` / `sheetDivider` as `surface`, `surfaceSubtle` and `divider`.
   sheetSurface: '#EDF1F6',
   sheetHandle: '#C2CBD6',
+  sheetCard: '#FCFDFF',
+  sheetCardSubtle: '#E4E9F0',
+  sheetDivider: '#E2E8F0',
 
   textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  textMuted: '#94A3B8',
+  textSecondary: '#667085',
+  textMuted: '#64748B',
   textDisabled: '#CBD5E1',
   textInverse: '#FFFFFF',
 
-  divider: '#F1F5F9',
-  borderDefault: '#E2E8F0',
-  borderStrong: '#CBD5E1',
+  divider: '#E2E8F0',
+  borderDefault: '#D6DCE5',
+  borderStrong: '#C2CBD6',
 
   primary: '#0F172A',
   primaryPressed: '#334155',
-  primarySubtle: '#F1F5F9',
+  primarySubtle: '#E4E9F0',
   primaryText: '#FFFFFF',
 
   received: '#16A34A',
   receivedSurface: '#DCFCE7',
   paid: '#DC2626',
   paidSurface: '#FEE2E2',
-  neutral: '#64748B',
-  neutralSurface: '#F1F5F9',
+  neutral: '#475569',
+  neutralSurface: '#E4E9F0',
 
   // Destructive (account/data deletion) reuses the paid-subtle surface tone — the Component
   // Showcase defines no separate "destructive-subtle" token, and DESIGN.md does not ask for one.
-  destructive: '#DC2626',
+  destructive: '#B91C1C',
   destructiveSurface: '#FEE2E2',
 
   // No explicit "focus" color exists in the Component Showcase or DESIGN.md; the nearest defined
@@ -72,8 +76,11 @@ export const colorsDark = {
   surfaceSubtle: '#1C2634',
   surfaceElevated: '#222F40',
   overlay: 'rgba(0, 0, 0, 0.75)',
-  sheetSurface: '#222F40',
-  sheetHandle: '#3B4D66',
+  sheetSurface: '#0F1722',
+  sheetHandle: '#3A4A61',
+  sheetCard: '#1A2434',
+  sheetCardSubtle: '#243145',
+  sheetDivider: '#2A374B',
 
   textPrimary: '#F8FAFC',
   textSecondary: '#94A3B8',

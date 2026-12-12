@@ -148,23 +148,21 @@ export default function PersonsScreen() {
               {!loading && !error && persons.length > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
+              {rows.length > 0 ? (
+                <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  {t('balanceFootnote')}
+                </Text>
+              ) : null}
             </View>
           }
           ListEmptyComponent={body}
           renderItem={renderItem}
-          ListFooterComponent={
-            rows.length > 0 ? (
-              <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-                {t('balanceFootnote')}
-              </Text>
-            ) : null
-          }
         />
         <ToastOverlay>
           <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab icon="userAdd" accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} />
       </View>
     </View>
   );

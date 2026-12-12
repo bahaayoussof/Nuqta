@@ -26,8 +26,9 @@
  * invented numbers).
  */
 
+import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
 
 // `createStyles` reads the live language, so i18next must be started wherever tokens are used.
 import '@/i18n';
@@ -155,11 +156,11 @@ export const elevation = {
   /** Sticky elements / floating actions / Toast (Component Showcase Level 2). */
   elevation1: {
     light: {
-      shadowColor: 'rgba(15, 23, 42, 0.08)',
+      shadowColor: 'rgba(15, 23, 42, 0.14)',
       shadowOffset: { width: 0, height: 4 },
       shadowRadius: 16,
       shadowOpacity: 1,
-      elevation: 4,
+      elevation: 5,
     },
     dark: {
       shadowColor: 'rgba(0, 0, 0, 0.45)',
@@ -265,10 +266,35 @@ export const hairlineWidth = 1;
 // available at runtime) is out of scope here — this hook only implements the "system" default,
 // which is what every primitive needs to render at all before that preference wiring exists.
 
+/** True inside a `BottomSheet`: its contents get the sheet's card colours and card shadow. */
+export const SheetScope = createContext(false);
+
+const onSheet = (colors: Record<ColorRole, string>): Record<ColorRole, string> => ({
+  ...colors,
+  surface: colors.sheetCard,
+  surfaceSubtle: colors.sheetCardSubtle,
+  divider: colors.sheetDivider,
+});
+const sheetColorsLight = onSheet(colorsLight);
+const sheetColorsDark = onSheet(colorsDark);
+
 export function useColors(): Record<ColorRole, string> {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? colorsDark : colorsLight;
+  const dark = useColorScheme() === 'dark';
+  const inSheet = useContext(SheetScope);
+  if (inSheet) return dark ? sheetColorsDark : sheetColorsLight;
+  return dark ? colorsDark : colorsLight;
 }
+
+/** Shadow of a card: `elevation1`, or a stronger one on a light sheet, which is close in tone. */
+export function useCardShadow(): ViewStyle {
+  const scheme = useElevationScheme();
+  const inSheet = useContext(SheetScope);
+  return inSheet && scheme === 'light' ? sheetCardShadowLight : elevation.elevation1[scheme];
+}
+
+const sheetCardShadowLight: ViewStyle = {
+  boxShadow: '0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.10)',
+};
 
 /** Resolves which half of an `elevation.*` shadow pair (light/dark) to use, matching `useColors`. */
 export function useElevationScheme(): 'light' | 'dark' {

@@ -65,7 +65,8 @@ export function OccasionHeroCard({
         style={[
           styles.card,
           {
-            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.borderDefault,
+            borderTopWidth: isDark ? 1 : 0,
+            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
           },
         ]}
       >
@@ -84,21 +85,23 @@ export function OccasionHeroCard({
                     <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
                   ]}
             </LinearGradient>
-            <RadialGradient
-              id="occasionHeroGlow"
-              cx={glowCx}
-              cy={35}
-              rx={150}
-              ry={125}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop offset="0" stopColor={glowColor} stopOpacity={glowOpacity} />
-              <Stop offset="0.68" stopColor={glowColor} stopOpacity={0} />
-              <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
-            </RadialGradient>
+            {isDark ? (
+              <RadialGradient
+                id="occasionHeroGlow"
+                cx={glowCx}
+                cy={35}
+                rx={150}
+                ry={125}
+                gradientUnits="userSpaceOnUse"
+              >
+                <Stop offset="0" stopColor={glowColor} stopOpacity={glowOpacity} />
+                <Stop offset="0.68" stopColor={glowColor} stopOpacity={0} />
+                <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
+              </RadialGradient>
+            ) : null}
           </Defs>
           <Rect width="100%" height="100%" fill="url(#occasionHeroBg)" />
-          <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" />
+          {isDark ? <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" /> : null}
         </Svg>
 
         <View style={styles.topRow}>
@@ -134,6 +137,9 @@ export function OccasionHeroCard({
         >
           <View style={styles.amountGroup}>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
               style={[
                 styles.amount,
                 { color: nameColor },
@@ -148,7 +154,7 @@ export function OccasionHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: mutedColor }]}>{currencyLabel}</Text>
+            <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
           </View>
         </View>
 
@@ -262,17 +268,19 @@ const useStyles = createStyles((t) => ({
   },
   amount: {
     fontFamily: t.fontFamily,
-    fontSize: 52,
-    fontWeight: '700',
-    letterSpacing: -2.2,
-    lineHeight: 52,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
+    lineHeight: t.typography.amountLarge.lineHeight,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
   currency: {
     fontFamily: t.fontFamily,
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 18,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+    flexShrink: 0,
   },
   statsRow: {
     marginTop: 18,

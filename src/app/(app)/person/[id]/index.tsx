@@ -9,13 +9,13 @@ import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
 import { NotesCard } from '@/design-system/NotesCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import {
-  componentSize,
   createStyles,
   icon,
   spacing,
@@ -292,7 +292,8 @@ export default function PersonDetailsScreen() {
                 style={[
                   styles.txCard,
                   {
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.borderDefault,
+                    borderWidth: isDark ? 1 : 0,
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'transparent',
                     backgroundColor: isDark ? '#121A24' : colors.surface,
                   },
                 ]}
@@ -331,32 +332,11 @@ export default function PersonDetailsScreen() {
       </View>
 
       {!loading && !error && person && !person.archivedAt ? (
-        <Pressable
-          onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
-          accessibilityRole="button"
+        <Fab
+          aboveAction
           accessibilityLabel={t('details.addTransaction')}
-          style={({ pressed }) => [
-            styles.fab,
-            {
-              bottom: insets.bottom + spacing.space4 + componentSize.buttonHeight + spacing.space4,
-              opacity: pressed ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.96 : 1 }],
-            },
-          ]}
-        >
-          <View style={styles.fabInner}>
-            <Svg style={StyleSheet.absoluteFill} accessible={false}>
-              <Defs>
-                <LinearGradient id="personFabBg" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#FFFFFF" />
-                  <Stop offset="1" stopColor="#E8EEF6" />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#personFabBg)" />
-            </Svg>
-            <Icon name="plus" size={icon.size} color="#0B0F17" />
-          </View>
-        </Pressable>
+          onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
+        />
       ) : null}
 
       <Dialog
@@ -457,8 +437,10 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
+  // The padding keeps the last row or the notes clear of the FAB, which sits above this button.
   delete: {
     marginTop: 'auto',
+    paddingTop: FAB_CLEARANCE - spacing.space4,
   },
   state: {
     paddingVertical: spacing.space8,
@@ -472,21 +454,5 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
-  },
-  fab: {
-    position: 'absolute',
-    start: 18,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    boxShadow: '0 12px 26px rgba(0, 0, 0, 0.55)',
-  },
-  fabInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 }));

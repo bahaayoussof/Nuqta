@@ -63,21 +63,26 @@ export function GoogleAccountHero({
       </Svg>
 
       <View
-        style={{ width: wordmarkWidth, height: avatarTop + avatar }}
+        style={{
+          width: wordmarkWidth,
+          height: scheme === 'dark' ? avatarTop + avatar : avatar,
+        }}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
       >
-        <Wordmark
-          width={wordmarkWidth}
-          color={colors.wordmark}
-          opacity={heroWordmarkOpacity[scheme]}
-        />
+        {scheme === 'dark' ? (
+          <Wordmark
+            width={wordmarkWidth}
+            color={colors.wordmark}
+            opacity={heroWordmarkOpacity[scheme]}
+          />
+        ) : null}
         <View
           testID="google-account-avatar"
           style={[
             styles.avatar,
             {
-              top: avatarTop,
+              top: scheme === 'dark' ? avatarTop : 0,
               start: (wordmarkWidth - avatar) / 2,
               width: avatar,
               height: avatar,

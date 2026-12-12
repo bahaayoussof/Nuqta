@@ -17,6 +17,7 @@ import {
   radius,
   spacing,
   useColors,
+  useElevationScheme,
 } from './tokens';
 import { Icon, type IconName } from './Icon';
 
@@ -65,7 +66,11 @@ export interface ButtonProps {
   textColor?: string;
 }
 
-function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>) {
+function variantStyle(
+  variant: ButtonVariant,
+  colors: Record<ColorRole, string>,
+  isLight: boolean,
+) {
   switch (variant) {
     case 'primary':
       return {
@@ -77,7 +82,7 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>)
     case 'secondary':
       return {
         backgroundColor: colors.surfaceSubtle,
-        borderColor: colors.borderDefault,
+        borderColor: isLight ? colors.borderStrong : colors.borderDefault,
         borderWidth: hairlineWidth,
         textColor: colors.textPrimary,
       };
@@ -87,15 +92,15 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>)
       // resolution).
       return {
         backgroundColor: colors.neutralSurface,
-        borderColor: 'transparent',
-        borderWidth: 0,
+        borderColor: isLight ? colors.borderDefault : 'transparent',
+        borderWidth: isLight ? hairlineWidth : 0,
         textColor: colors.textPrimary,
       };
     case 'destructive-outline':
       return {
         backgroundColor: 'transparent',
         borderColor: colors.destructive,
-        borderWidth: hairlineWidth,
+        borderWidth: isLight ? 1.5 : hairlineWidth,
         textColor: colors.destructive,
       };
     case 'destructive-text':
@@ -125,7 +130,8 @@ export function Button({
 }: ButtonProps) {
   const styles = useStyles();
   const colors = useColors();
-  const variantStyles = variantStyle(variant, colors);
+  const isLight = useElevationScheme() === 'light';
+  const variantStyles = variantStyle(variant, colors, isLight);
   const backgroundColor = gradientColors ? 'transparent' : variantStyles.backgroundColor;
   const borderColor = borderColorOverride ?? variantStyles.borderColor;
   const borderWidth = variantStyles.borderWidth;

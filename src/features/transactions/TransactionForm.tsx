@@ -10,6 +10,7 @@ import { Button } from '@/design-system/Button';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
 import { OptionList, type OptionListItem } from '@/design-system/OptionList';
 import {
+  ReceiptAmountInput,
   ReceiptCard,
   ReceiptRow,
   TransactionDirectionSegment,
@@ -18,6 +19,7 @@ import { SearchInput } from '@/design-system/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { matchesSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
+import { formatAmountInput } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
@@ -155,15 +157,14 @@ export function TransactionForm({
             <ReceiptCard
               amountLabel={t('form.amount')}
               currencyLabel={t('form.currency')}
+              currencyColor={amountField.value ? primaryTextColor : placeholderColor}
               amountSlot={
-                <RNTextInput
+                <ReceiptAmountInput
                   value={amountField.value}
-                  onChangeText={amountField.onChange}
-                  keyboardType="decimal-pad"
-                  placeholder="0"
-                  placeholderTextColor={placeholderColor}
+                  onChangeText={(text) => amountField.onChange(formatAmountInput(text))}
+                  color={primaryTextColor}
+                  placeholderColor={placeholderColor}
                   accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
-                  style={[styles.amountInput, { color: primaryTextColor }]}
                 />
               }
               amountFooter={
@@ -354,19 +355,6 @@ const useStyles = createStyles((t) => ({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: spacing.space4,
-  },
-  amountInput: {
-    minWidth: 44,
-    flexShrink: 1,
-    paddingVertical: 4,
-    paddingHorizontal: 0,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: 56,
-    fontWeight: '700',
-    lineHeight: 68,
-    letterSpacing: -2,
-    fontVariant: ['tabular-nums'],
   },
   amountError: {
     marginTop: 8,

@@ -143,7 +143,8 @@ export function PersonHeroCard({
         style={[
           styles.card,
           {
-            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.borderDefault,
+            borderTopWidth: isDark ? 1 : 0,
+            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
           },
         ]}
       >
@@ -162,25 +163,27 @@ export function PersonHeroCard({
                     <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
                   ]}
             </LinearGradient>
-            <RadialGradient
-              id="personHeroGlow"
-              cx={glowCx}
-              cy={35}
-              rx={150}
-              ry={125}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop
-                offset="0"
-                stopColor={stateTheme.glowColor}
-                stopOpacity={stateTheme.glowOpacity}
-              />
-              <Stop offset="0.68" stopColor={stateTheme.glowColor} stopOpacity={0} />
-              <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
-            </RadialGradient>
+            {isDark ? (
+              <RadialGradient
+                id="personHeroGlow"
+                cx={glowCx}
+                cy={35}
+                rx={150}
+                ry={125}
+                gradientUnits="userSpaceOnUse"
+              >
+                <Stop
+                  offset="0"
+                  stopColor={stateTheme.glowColor}
+                  stopOpacity={stateTheme.glowOpacity}
+                />
+                <Stop offset="0.68" stopColor={stateTheme.glowColor} stopOpacity={0} />
+                <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
+              </RadialGradient>
+            ) : null}
           </Defs>
           <Rect width="100%" height="100%" fill="url(#personHeroBg)" />
-          <Rect width="100%" height="100%" fill="url(#personHeroGlow)" />
+          {isDark ? <Rect width="100%" height="100%" fill="url(#personHeroGlow)" /> : null}
         </Svg>
 
         <View style={styles.topRow}>
@@ -218,6 +221,9 @@ export function PersonHeroCard({
         >
           <View style={styles.amountGroup}>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
               style={[
                 styles.amount,
                 { color: stateTheme.amountColor },
@@ -232,7 +238,7 @@ export function PersonHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: mutedColor }]}>{currencyLabel}</Text>
+            <Text style={[styles.currency, { color: stateTheme.amountColor }]}>{currencyLabel}</Text>
           </View>
 
           <View
@@ -357,21 +363,24 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   amount: {
     fontFamily: t.fontFamily,
-    fontSize: 52,
-    fontWeight: '700',
-    letterSpacing: -2.2,
-    lineHeight: 52,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
+    lineHeight: t.typography.amountLarge.lineHeight,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
   currency: {
     fontFamily: t.fontFamily,
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 18,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+    flexShrink: 0,
   },
   chip: {
     height: 28,
