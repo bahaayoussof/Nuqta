@@ -18,7 +18,13 @@
     "restoring": "Restoring your data…",
     "continueWithGoogle": "Continue with Google",
     "withoutGoogle": "Use without an account",
-    "startEmpty": "Start without this backup"
+    "startEmpty": "Start without this backup",
+    "nameTitle": "What's your name?",
+    "nameBody": "We'll use it to greet you on Home.",
+    "nameLabel": "Name",
+    "namePlaceholder": "Type your name",
+    "nameContinue": "Continue",
+    "nameClose": "Close"
   },
   "screen": {
     "title": "Account",
@@ -42,7 +48,8 @@
     "title": "Restore the Google Drive backup?",
     "body": "The backup made {{date}} will replace all the data on this device.",
     "confirm": "Restore",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "unsaved": "This device has changes that aren't saved to your account yet, and restoring will lose them."
   },
   "unlinkConfirm": {
     "title": "Sign out of Google?",

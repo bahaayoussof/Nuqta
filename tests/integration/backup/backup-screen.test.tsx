@@ -1,5 +1,6 @@
 // Drive backup trial, Backup screen: the actions sit at the bottom and show only when they apply.
-// "Save a copy" while this device has unsaved data, "Restore" when Drive holds a backup, and
+// "Save a copy" while this device has unsaved data, "Restore" when Drive holds a backup with data
+// that this device does not already have, and
 // "Sign out" whenever Google is linked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,6 +54,9 @@ beforeEach(async () => {
   setBackupDeps({
     auth: {
       link: jest.fn(async () => ({ email: 'me@example.com', name: 'Zaki', photo: null })),
+      profile: jest.fn(async () => {
+        throw new Error('offline');
+      }),
       accessToken: jest.fn(),
       invalidate: jest.fn(),
       unlink: jest.fn(),
@@ -119,6 +123,21 @@ test('unsaved data shows Save a copy; a backup on Drive shows Restore', async ()
   expect(all.indexOf(label('restore'))).toBeLessThan(all.indexOf(label('unlink')));
 });
 
+test('an empty backup on Drive (linked before any data) hides Restore', async () => {
+  await linked();
+  onDrive = [{ ...backup, deviceId: 'this', persons: 0 }];
+  await render();
+  expect(texts()).not.toContain(label('restore'));
+  expect(texts()).toContain(label('unlink'));
+});
+
+test('the copy this device already saved hides Restore', async () => {
+  await writeBackupState({ linkedEmail: 'me@example.com', lastSyncedFileId: backup.id });
+  onDrive = [backup];
+  await render();
+  expect(texts()).not.toContain(label('restore'));
+});
+
 test('data that is already on Drive hides Save a copy', async () => {
   await harness.seedPerson({ name: 'Amal' });
   await writeBackupState({
@@ -160,4 +179,35 @@ test('linked without a name or photo: the email alone and the placeholder avatar
   await render();
   expect(texts()).toContain('\u2066me@example.com\u2069');
   expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-photo')).toHaveLength(0);
+});
+
+test('the restore dialog uses the normal action style, cancel left and restore right', async () => {
+  await linked();
+  await harness.seedPerson({ name: 'Amal' });
+  onDrive = [backup];
+  await render();
+  const restore = tree!.root.find(
+    (n) =>
+      typeof n.props?.onPress === 'function' &&
+      n.props.label === label('restore') &&
+      n.props.variant === 'secondary',
+  );
+  await act(async () => restore.props.onPress());
+  const confirm = tree!.root.find(
+    (n) => n.props?.label === i18n.t('backup:restoreConfirm.confirm') && n.props.variant,
+  );
+  expect(confirm.props.variant).toBe('primary');
+  // Unsaved data here: the dialog says it would be lost.
+  expect(texts().join(' ')).toContain(i18n.t('backup:restoreConfirm.unsaved'));
+  // The actions row keeps cancel then restore, left to right, even in Arabic.
+  const flat = (n: { props: { style?: unknown } }) =>
+    Object.assign({}, ...[n.props.style].flat(Infinity).filter(Boolean));
+  let row = confirm.parent!;
+  while (flat(row).flexDirection !== 'row') row = row.parent!;
+  expect(flat(row)).toMatchObject({ direction: 'ltr', flexDirection: 'row' });
+  const labels = row.findAll((n) => typeof n.props?.label === 'string' && n.props.variant);
+  expect(labels.map((n) => n.props.label)).toEqual([
+    i18n.t('backup:restoreConfirm.cancel'),
+    i18n.t('backup:restoreConfirm.confirm'),
+  ]);
 });

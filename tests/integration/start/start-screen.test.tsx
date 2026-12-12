@@ -13,6 +13,8 @@ import { BackupError } from '@/services/backup/errors';
 import * as gateModule from '@/features/store/useStoreGate';
 import i18n from '@/i18n';
 
+import { openLocalHarness } from '../../helpers/localStoreHarness';
+
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -58,7 +60,13 @@ beforeEach(async () => {
     .mockReturnValue({ state: 'ready', started: false, retry: jest.fn() } as never);
   jest.spyOn(gateModule, 'useMarkStarted').mockReturnValue(markStarted);
   setBackupDeps({
-    auth: { link, accessToken: jest.fn(), invalidate: jest.fn(), unlink: jest.fn() },
+    auth: {
+      link,
+      profile: jest.fn(),
+      accessToken: jest.fn(),
+      invalidate: jest.fn(),
+      unlink: jest.fn(),
+    },
     drive: {
       list: async () => onDrive,
       upload: jest.fn(),
@@ -133,12 +141,47 @@ test('a backup on Drive is shown with its counts before anything is replaced', a
   expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
 });
 
-test('use without an account: opens the app, not linked, Google never asked', async () => {
+test('use without an account: asks for a name, then opens the app, not linked', async () => {
+  const harness = await openLocalHarness();
+  try {
+    await render();
+    await press(i18n.t('backup:start.withoutGoogle'));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(texts()).toContain(i18n.t('backup:start.nameTitle'));
+    const cont = () =>
+      tree!.root.find(
+        (n) =>
+          typeof n.props?.onPress === 'function' &&
+          n.props.accessibilityRole &&
+          hasText(n, i18n.t('backup:start.nameContinue')),
+      );
+    // Continue waits for a name.
+    expect(cont().props.disabled ?? cont().props.accessibilityState?.disabled).toBe(true);
+    const field = tree!.root.find(
+      (n) => typeof n.props?.onChangeText === 'function' && n.props.value === '',
+    );
+    await act(async () => field.props.onChangeText('  Zaki  '));
+    await press(i18n.t('backup:start.nameContinue'));
+    expect(link).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+    expect((await harness.store.profile()).displayName).toBe('Zaki');
+    expect((await readBackupState()).linkedEmail).toBeNull();
+  } finally {
+    harness.close();
+  }
+});
+
+test('closing the name sheet stays on the welcome screen', async () => {
   await render();
   await press(i18n.t('backup:start.withoutGoogle'));
-  expect(link).not.toHaveBeenCalled();
-  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
-  expect((await readBackupState()).linkedEmail).toBeNull();
+  const close = tree!.root.find(
+    (n) =>
+      typeof n.props?.onPress === 'function' &&
+      n.props.accessibilityLabel === i18n.t('backup:start.nameClose'),
+  );
+  await act(async () => close.props.onPress());
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(markStarted).not.toHaveBeenCalled();
 });
 
 test('closing Google’s screen shows no error and stays on the welcome screen', async () => {

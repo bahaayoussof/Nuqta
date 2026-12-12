@@ -20,6 +20,8 @@ const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 export type GoogleAuth = {
   /** Interactive linking: Google's account and consent screens, then the account's email. */
   link(): Promise<GoogleAccount>;
+  /** The linked account's email, name and photo, read without asking the user. */
+  profile(): Promise<GoogleAccount>;
   /** A valid token without asking the user; `permission` when they must link again. */
   accessToken(): Promise<string>;
   /** After a 401: drops the token so `accessToken` fetches a fresh one. */
@@ -70,6 +72,24 @@ export function createGoogleAuth(
     return fresh;
   };
 
+  /** Google's userinfo for the token: the email is required, name and photo when shared. */
+  const readAccount = async (bearer: string): Promise<GoogleAccount> => {
+    let res: Response;
+    try {
+      res = await fetchImpl(USERINFO_URL, { headers: { Authorization: `Bearer ${bearer}` } });
+    } catch (e) {
+      throw new BackupError('offline', e);
+    }
+    if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
+    const info = (await res.json()) as { email?: string; name?: string; picture?: string };
+    if (!info.email) throw new BackupError('permission');
+    return {
+      email: info.email,
+      name: info.name?.trim() || null,
+      photo: info.picture?.startsWith('https://') ? info.picture : null,
+    };
+  };
+
   return {
     async link() {
       let granted: string;
@@ -79,20 +99,10 @@ export function createGoogleAuth(
         throw e instanceof BackupError ? e : fromNative(e);
       }
       token = granted;
-      let res: Response;
-      try {
-        res = await fetchImpl(USERINFO_URL, { headers: { Authorization: `Bearer ${granted}` } });
-      } catch (e) {
-        throw new BackupError('offline', e);
-      }
-      if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
-      const info = (await res.json()) as { email?: string; name?: string; picture?: string };
-      if (!info.email) throw new BackupError('permission');
-      return {
-        email: info.email,
-        name: info.name?.trim() || null,
-        photo: info.picture?.startsWith('https://') ? info.picture : null,
-      };
+      return readAccount(granted);
+    },
+    async profile() {
+      return readAccount(await accessToken());
     },
     accessToken,
     async invalidate(stale) {

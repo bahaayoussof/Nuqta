@@ -18,7 +18,7 @@ import {
 } from './deviceState';
 import { createDriveClient, type DriveBackup, type DriveClient } from './driveClient';
 import { BackupError, toBackupError } from './errors';
-import { type GoogleAuth, googleAuth } from './googleAuth';
+import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
   mergeIncoming,
@@ -182,6 +182,22 @@ export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
   );
 }
 
+/**
+ * The linked Google account as the app shows it (backup screen, Home), or null when not linked.
+ * A link made before the name and photo were kept has neither: they are read once from Google,
+ * silently; when that fails (offline, or the old grant lacks the profile scope) the email is shown.
+ */
+export async function linkedAccount(deps = defaultDeps()): Promise<GoogleAccount | null> {
+  const state = await readBackupState();
+  if (!state.linkedEmail) return null;
+  const known = { email: state.linkedEmail, name: state.linkedName, photo: state.linkedPhoto };
+  if (known.name !== null || known.photo !== null) return known;
+  const fresh = await deps.auth.profile().catch(() => null);
+  if (!fresh || fresh.email !== state.linkedEmail) return known;
+  await writeBackupState({ linkedName: fresh.name, linkedPhoto: fresh.photo });
+  return { ...known, name: fresh.name, photo: fresh.photo };
+}
+
 export function unlinkDrive(deps = defaultDeps()): Promise<void> {
   return exclusive(async () => {
     await deps.auth.unlink();
@@ -219,9 +235,21 @@ async function latestBackup(deps: BackupDeps): Promise<DriveBackup> {
   return latest;
 }
 
-/** The newest backup on Drive (for the start screen's preview), or null. */
-export function findLatestBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
-  return deps.drive.list().then((all) => all[0] ?? null);
+/** A backup with no person, occasion or transaction has nothing to bring back. */
+function holdsData(backup: DriveBackup): boolean {
+  return backup.persons + backup.occasions + backup.transactions > 0;
+}
+
+/**
+ * Drive's newest backup when restoring it would bring something back: it holds data and it is not
+ * the copy this device already saved, restored or merged. Otherwise null (the backup screen then
+ * hides "Restore from Google Drive").
+ */
+export async function findRestorableBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
+  const [latest] = await deps.drive.list();
+  if (!latest || !holdsData(latest)) return null;
+  const state = await readBackupState();
+  return latest.id === state.lastSyncedFileId ? null : latest;
 }
 
 /** Replaces this device's data with Drive's newest backup. Returns the reopened store. */
@@ -259,7 +287,7 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
   );
 }
 
-/** Start screen: links Google only to read the newest backup (no upload). */
+/** Start screen: links Google only to read the newest backup (no upload); an empty one is none. */
 export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null> {
   return exclusive(() =>
     recorded(async () => {
@@ -270,7 +298,8 @@ export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null
         linkedName: account.name,
         linkedPhoto: account.photo,
       });
-      return (await deps.drive.list())[0] ?? null;
+      const [latest] = await deps.drive.list();
+      return latest && holdsData(latest) ? latest : null;
     }),
   );
 }

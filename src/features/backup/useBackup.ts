@@ -6,12 +6,13 @@ import { create } from 'zustand';
 import {
   autoBackupIfDue,
   backupNow,
-  findLatestBackup,
+  findRestorableBackup,
   getBackupState,
   hasUnsavedChanges,
   keepThisDevice,
   linkDrive,
   linkForRestore,
+  linkedAccount,
   mergeWithLatest,
   restoreLatest,
   unlinkDrive,
@@ -26,11 +27,25 @@ export function useBackupState() {
   return useQuery({ queryKey: backupStateKey, queryFn: getBackupState, ...LOCAL });
 }
 
-/** Drive's newest backup, read when `enabled` (linked); null when Drive holds none. */
+/**
+ * The linked Google account (email, name, photo) for the backup screen and Home; null when not
+ * linked. Kept until a link, unlink or restore refreshes the backup queries.
+ */
+export function useLinkedAccount() {
+  return useQuery({
+    queryKey: ['backup', 'account'],
+    queryFn: () => linkedAccount(),
+    staleTime: Infinity,
+    retry: false,
+    ...LOCAL,
+  });
+}
+
+/** Drive's newest backup worth restoring, read when `enabled` (linked); else null. */
 export function useLatestBackup(enabled: boolean) {
   return useQuery({
     queryKey: ['backup', 'latest'],
-    queryFn: () => findLatestBackup(),
+    queryFn: () => findRestorableBackup(),
     enabled,
     gcTime: 0,
     retry: false,

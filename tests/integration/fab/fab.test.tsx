@@ -11,6 +11,7 @@ import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Fab } from '@/design-system/Fab';
 import { SettingsRow } from '@/design-system/SettingsRow';
+import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as occasionsModule from '@/features/occasions/useOccasions';
 import * as toastModule from '@/features/persons/useMutationToast';
@@ -32,6 +33,7 @@ beforeEach(() => {
   mockPush.mockClear();
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
   jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: null } as never);
+  jest.spyOn(backupModule, 'useLinkedAccount').mockReturnValue({ data: null } as never);
   jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
   jest
     .spyOn(transactionsModule, 'useTransactions')
