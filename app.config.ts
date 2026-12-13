@@ -14,13 +14,40 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     plugins: [
       ...(config.plugins ?? []),
       [
+        'expo-font',
+        {
+          android: {
+            fonts: [
+              {
+                fontFamily: 'Tajawal',
+                fontDefinitions: [
+                  {
+                    path: './assets/fonts/Tajawal/Tajawal-Regular.ttf',
+                    weight: 400,
+                  },
+                  {
+                    path: './assets/fonts/Tajawal/Tajawal-Medium.ttf',
+                    weight: 500,
+                  },
+                  {
+                    path: './assets/fonts/Tajawal/Tajawal-Bold.ttf',
+                    weight: 700,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      [
         'expo-splash-screen',
         {
           image: './assets/images/icon.png',
           imageWidth: 200,
           resizeMode: 'contain',
           backgroundColor: colorsLight.background,
-          dark: { image: './assets/images/icon.png', backgroundColor: colorsDark.background },
+          // No dark image: Android falls back to the light one, so the same logo is not shipped twice.
+          dark: { backgroundColor: colorsDark.background },
         },
       ],
     ],
