@@ -1,10 +1,12 @@
 {
   "sections": {
+    "data": "Data",
     "preferences": "Preferences",
     "privacy": "Privacy",
     "about": "About the app"
   },
   "rows": {
+    "import": "Import from a sheet",
     "account": "Account",
     "appearance": "Appearance",
     "language": "Language",
@@ -77,5 +79,61 @@
       "app": "App version: {{version}}",
       "device": "Phone: {{os}} {{version}}"
     }
+  },
+  "sheetImport": {
+    "title": "Import from a sheet",
+    "back": "Back",
+    "intro": "Download the sheet from Google Sheets as a CSV file (File, then Download, then CSV), then pick it here. You see everything before it is saved.",
+    "columnsHint": "Columns: Name, Paid, Received, Notes. If the names differ, you choose each column yourself.",
+    "pick": "Choose a CSV file",
+    "pickAnother": "Choose another file",
+    "readFailed": "We couldn't read this file. Make sure it is a CSV file.",
+    "empty": "The file is empty.",
+    "columns": "Columns",
+    "fields": {
+      "name": "Name",
+      "paid": "Paid",
+      "received": "Received",
+      "notes": "Notes",
+      "net": "Net"
+    },
+    "noColumn": "Not in the file",
+    "mappingNeeded": "Some columns weren't found. Choose the name column, and the paid or received column.",
+    "date": "Date of these gifts",
+    "summary": {
+      "new": "New people: {{n}}",
+      "existing": "Existing people: {{n}}",
+      "transactions": "Gifts to save: {{n}}",
+      "paid": "Paid: {{amount}}",
+      "received": "Received: {{amount}}"
+    },
+    "totalsMatch": "The sums match the sheet's totals row.",
+    "totalsMismatch": "The sums don't match the sheet's totals row.",
+    "issuesCount": "Rows with a problem, not saved: {{n}}",
+    "badge": {
+      "new": "New",
+      "existing": "Existing"
+    },
+    "issues": {
+      "noName": "No name",
+      "nameTooLong": "Name longer than 100 characters",
+      "badPaid": "Paid amount isn't a valid number",
+      "badReceived": "Received amount isn't a valid number",
+      "notesTooLong": "Notes longer than 500 characters",
+      "ambiguousName": "More than one person has this name"
+    },
+    "netMismatch": "The sheet's net is different",
+    "line": "Row {{n}}",
+    "import": "Save the gifts",
+    "confirmTitle": "Save these gifts?",
+    "confirmBody": "New people: {{persons}}, gifts: {{transactions}}, dated {{date}}.",
+    "confirmSkipped": "Rows with a problem won't be saved: {{n}}.",
+    "confirm": "Save",
+    "cancel": "Cancel",
+    "done": "Gifts saved",
+    "failed": "We couldn't save, and nothing was saved. Try again.",
+    "storageFull": "The phone's storage is full, and nothing was saved.",
+    "nothing": "There is nothing to save in this file.",
+    "close": "Close"
   }
 }
