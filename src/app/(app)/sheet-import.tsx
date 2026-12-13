@@ -272,6 +272,19 @@ export default function SheetImportScreen() {
               {readError}
             </Text>
           ) : null}
+          {persons.isError ? (
+            <>
+              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+                {t('settings:sheetImport.peopleFailed')}
+              </Text>
+              <Button
+                label={t('settings:sheetImport.retry')}
+                variant="secondary"
+                loading={persons.isFetching}
+                onPress={() => void persons.refetch()}
+              />
+            </>
+          ) : null}
           {save.error ? (
             <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
               {t(sheetImportErrorKey(save.error))}

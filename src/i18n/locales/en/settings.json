@@ -88,6 +88,8 @@
     "pick": "Choose a CSV file",
     "pickAnother": "Choose another file",
     "readFailed": "We couldn't read this file. Make sure it is a CSV file.",
+    "peopleFailed": "We couldn't read your people, so the preview can't be shown. Try again.",
+    "retry": "Try again",
     "empty": "The file is empty.",
     "columns": "Columns",
     "fields": {
