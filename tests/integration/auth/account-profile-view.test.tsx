@@ -5,19 +5,21 @@ import authAr from '@/i18n/locales/ar/auth.json';
 import authEn from '@/i18n/locales/en/auth.json';
 
 /**
- * T068 — Account/Profile is view-only: display name and email, sign-out and delete, and no
- * editing or preference controls (spec.md US6, FR-022/FR-023). No component renderer is installed
- * (ADR-020), so this checks the screen's source; the rendered screen is checked on a device.
+ * T068, updated for 012 (T015): the Account screen shows the identity (hero + card), sign-out and
+ * delete, and still no language, theme or currency control. Editing moved to its own routes
+ * (012 FR-011+), so the screen itself has no input of any kind. The rendered screen is covered by
+ * tests/integration/account/account-screen.test.tsx.
  */
 
 // Code only: the doc comment names the controls that are deliberately absent.
 const screen = readFileSync(join(__dirname, '../../../src/app/(app)/account/index.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('Account/Profile view (T068)', () => {
-  it('shows the stored display name and email', () => {
-    expect(screen).toMatch(/\{profile\?\.displayName\}/);
-    expect(screen).toMatch(/\{profile\?\.email\}/);
+describe('Account/Profile view (T068, 012 T015)', () => {
+  it('shows the display name and the confirmed email in the hero and the card', () => {
+    expect(screen).toMatch(/profile\?\.displayName/);
+    expect(screen).toMatch(/<ProfileHero name=\{name\} email=\{email\} \/>/);
+    expect(screen).toMatch(/<ProfileCard\s+name=\{name\}\s+email=\{email\}/);
   });
 
   it('has no input or toggle of any kind', () => {

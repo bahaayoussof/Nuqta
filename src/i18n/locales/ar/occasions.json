@@ -66,11 +66,17 @@
     "edit": "تعديل المناسبة",
     "notesTitle": "ملاحظات",
     "delete": "حذف المناسبة",
-    "backToList": "رجوع للمناسبات"
+    "backToList": "رجوع للمناسبات",
+    "totalLabel": "إجمالي المناسبة",
+    "statsTransactions": "المعاملات",
+    "statsLastTransaction": "آخر معاملة",
+    "addTransaction": "إضافة معاملة"
   },
   "history": {
-    "title": "المعاملات المرتبطة",
+    "title": "المعاملات",
     "count": "المعاملات: {{n}}",
+    "sortNewest": "مرتبة من الأحدث للأقدم",
+    "sortOldest": "مرتبة من الأقدم للأحدث",
     "empty": {
       "title": "مفيش معاملات لسه",
       "body": "هتظهر هنا المعاملات اللي سجلتها في المناسبة دي."

@@ -66,11 +66,17 @@
     "edit": "Edit occasion",
     "notesTitle": "Notes",
     "delete": "Delete occasion",
-    "backToList": "Back to occasions"
+    "backToList": "Back to occasions",
+    "totalLabel": "Occasion total",
+    "statsTransactions": "Transactions",
+    "statsLastTransaction": "Last transaction",
+    "addTransaction": "Add transaction"
   },
   "history": {
-    "title": "Linked transactions",
+    "title": "Transactions",
     "count": "Transactions: {{n}}",
+    "sortNewest": "Sorted newest first",
+    "sortOldest": "Sorted oldest first",
     "empty": {
       "title": "No transactions yet",
       "body": "Transactions you record for this occasion will appear here."

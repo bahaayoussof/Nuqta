@@ -23,7 +23,7 @@ import {
 
 const VIEW: Record<SyncIndicatorState, { key: string; icon: IconName }> = {
   synced: { key: 'status.synced', icon: 'cloudCheck' },
-  offline_pending: { key: 'status.pending', icon: 'cloudOff' },
+  offline_pending: { key: 'status.offlinePending', icon: 'cloudOff' },
   waiting: { key: 'status.pending', icon: 'clock' },
   syncing: { key: 'status.syncing', icon: 'refresh' },
   attention: { key: 'status.attention', icon: 'alert' },
@@ -79,9 +79,7 @@ export function SyncStatusIndicator() {
       : effectiveState === 'syncing'
         ? t(view.key, { percent: formattedPercent })
         : t(
-            effectiveState === 'offline_pending' ||
-              effectiveState === 'waiting' ||
-              effectiveState === 'attention'
+            effectiveState === 'waiting' || effectiveState === 'attention'
               ? countedSyncKey(view.key, n, lang)
               : view.key,
             { n: formattedCount },

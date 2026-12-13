@@ -221,7 +221,15 @@ export const icon = {
 
 export const componentSize = {
   buttonHeight: 52,
+  /**
+   * 012 profile avatar (research R3): 34% of the wordmark width (168/495 px in the references) on
+   * a 390 dp screen. Also the size a later real avatar takes (spec FR-003a).
+   */
+  avatar: 80,
 } as const;
+
+/** 012 profile hero watermark opacity per scheme (spec FR-002: dark 10%, light 7%). */
+export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
 
 // ---------------------------------------------------------------------------
 // Structural constants

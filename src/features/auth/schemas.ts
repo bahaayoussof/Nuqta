@@ -15,13 +15,16 @@ export const PASSWORD_MIN_LENGTH = 6;
 
 export const DISPLAY_NAME_MAX_LENGTH = 100;
 
+/** Display name rule shared by sign-up and the 012 name edit: trim, then 1 to 100 characters. */
+const displayNameField = z
+  .string()
+  .trim()
+  .min(1, 'signUp.errors.displayNameRequired')
+  .max(DISPLAY_NAME_MAX_LENGTH, 'signUp.errors.displayNameTooLong');
+
 export const signUpSchema = z
   .object({
-    displayName: z
-      .string()
-      .trim()
-      .min(1, 'signUp.errors.displayNameRequired')
-      .max(DISPLAY_NAME_MAX_LENGTH, 'signUp.errors.displayNameTooLong'),
+    displayName: displayNameField,
     email: z
       .string()
       .trim()
@@ -109,3 +112,53 @@ export const resetPasswordFormOptions = {
   resolver: zodFormResolver(resetPasswordSchema),
   defaultValues: { newPassword: '', passwordConfirmation: '' },
 };
+
+/** 012 name edit (FR-011): the sign-up name rule and messages. */
+export const nameChangeSchema = z.object({ displayName: displayNameField });
+
+export type NameChangeValues = z.infer<typeof nameChangeSchema>;
+
+export const nameChangeFormOptions = (displayName: string) => ({
+  resolver: zodFormResolver(nameChangeSchema),
+  defaultValues: { displayName },
+});
+
+/** 012 password change (FR-019): current required; new password follows the sign-up rules. */
+export const passwordChangeSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'account.passwordEdit.errors.currentRequired'),
+    newPassword: z.string().min(PASSWORD_MIN_LENGTH, 'signUp.errors.passwordTooShort'),
+    passwordConfirmation: z.string(),
+  })
+  .refine((values) => values.passwordConfirmation === values.newPassword, {
+    path: ['passwordConfirmation'],
+    message: 'signUp.errors.passwordMismatch',
+  });
+
+export type PasswordChangeValues = z.infer<typeof passwordChangeSchema>;
+
+export const passwordChangeFormOptions = {
+  resolver: zodFormResolver(passwordChangeSchema),
+  defaultValues: { currentPassword: '', newPassword: '', passwordConfirmation: '' },
+};
+
+/** 012 email change (FR-017): the sign-up email rule, and not the current address (any case). */
+export const emailChangeSchema = (currentEmail: string) =>
+  z.object({
+    email: z
+      .string()
+      .trim()
+      .min(1, 'signUp.errors.emailRequired')
+      .email('signUp.errors.emailInvalid')
+      .refine(
+        (email) => email.toLowerCase() !== currentEmail.trim().toLowerCase(),
+        'account.emailEdit.errors.same',
+      ),
+  });
+
+export type EmailChangeValues = z.infer<ReturnType<typeof emailChangeSchema>>;
+
+export const emailChangeFormOptions = (currentEmail: string) => ({
+  resolver: zodFormResolver(emailChangeSchema(currentEmail)),
+  defaultValues: { email: '' },
+});

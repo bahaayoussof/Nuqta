@@ -1,4 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import {
   type ColorRole,
@@ -19,8 +27,16 @@ import { Icon, type IconName } from './Icon';
  * Variants are DESIGN.md's approved set: `primary | secondary | neutral | destructive-outline`.
  * This intentionally does not reuse the Component Showcase's `ghost`/filled-`destructive` prose
  * variants — see tokens.ts header for the resolution.
+ *
+ * `destructive-text` (012 FR-029a, research R12): plain red text, no border or fill, same height
+ * and touch target — the Account screen's «حذف الحساب نهائياً».
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'destructive-outline';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'neutral'
+  | 'destructive-outline'
+  | 'destructive-text';
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
@@ -39,6 +55,14 @@ export interface ButtonProps {
   /** Optional leading icon (non-directional), e.g. `'userAdd'`, `'check'`. */
   icon?: IconName;
   size?: ButtonSize;
+  /** Optional corner radius override (e.g. 16dp on receipt screens). */
+  borderRadius?: number;
+  /** Optional vertical linear gradient fill (e.g. `#FFFFFF` → `#E8EEF6`). */
+  gradientColors?: readonly [string, string];
+  /** Optional border color override (e.g. `rgba(242,109,109,0.55)`). */
+  borderColor?: string;
+  /** Optional text/spinner color override. */
+  textColor?: string;
 }
 
 function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>) {
@@ -74,6 +98,13 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>)
         borderWidth: hairlineWidth,
         textColor: colors.destructive,
       };
+    case 'destructive-text':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        borderWidth: 0,
+        textColor: colors.destructive,
+      };
   }
 }
 
@@ -87,10 +118,18 @@ export function Button({
   accessibilityLabel,
   icon: iconName,
   size = 'default',
+  borderRadius,
+  gradientColors,
+  borderColor: borderColorOverride,
+  textColor: textColorOverride,
 }: ButtonProps) {
   const styles = useStyles();
   const colors = useColors();
-  const { backgroundColor, borderColor, borderWidth, textColor } = variantStyle(variant, colors);
+  const variantStyles = variantStyle(variant, colors);
+  const backgroundColor = gradientColors ? 'transparent' : variantStyles.backgroundColor;
+  const borderColor = borderColorOverride ?? variantStyles.borderColor;
+  const borderWidth = variantStyles.borderWidth;
+  const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
   const compact = size === 'compact';
 
@@ -109,12 +148,25 @@ export function Button({
           backgroundColor,
           borderColor,
           borderWidth,
+          borderRadius: borderRadius ?? radius.md,
+          overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
           opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
         },
       ]}
     >
+      {gradientColors ? (
+        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+          <Defs>
+            <LinearGradient id="buttonGradient" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={gradientColors[0]} />
+              <Stop offset="1" stopColor={gradientColors[1]} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
+        </Svg>
+      ) : null}
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : iconName ? (
@@ -124,7 +176,14 @@ export function Button({
             size={compact ? iconToken.size - spacing.space2 : iconToken.size - spacing.space1}
             color={textColor}
           />
-          <Text style={[styles.label, compact && styles.compactLabel, { color: textColor }]}>
+          {/* Shrink-to-fit next to the icon, so `fill` cannot apply. Android measures a Tajawal line a
+              few px narrower than it draws it and dropped the last word (012: «غيّر كلمة السر» lost
+              «السر»); one line that scales down those few px instead (bug-007). */}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.label, compact && styles.compactLabel, { color: textColor }]}
+          >
             {label}
           </Text>
         </View>

@@ -68,12 +68,17 @@
     "notesTitle": "Contact notes",
     "delete": "Delete person",
     "backToList": "Back to people",
-    "balanceFailed": "Couldn't load the balance."
+    "balanceFailed": "Couldn't load the balance.",
+    "statsTransactions": "Transactions",
+    "statsLastTransaction": "Last transaction",
+    "addTransaction": "Add transaction"
   },
   "history": {
-    "title": "Shared transactions",
+    "title": "Transactions",
     "count": "Transactions: {{n}}",
     "sort": "Newest first",
+    "sortNewest": "Sorted newest first",
+    "sortOldest": "Sorted oldest first",
     "empty": {
       "title": "No transactions yet",
       "body": "Transactions you record with this person will appear here."

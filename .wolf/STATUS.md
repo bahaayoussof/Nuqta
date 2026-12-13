@@ -2,11 +2,102 @@
 
 > Single source of truth for resuming work. Read this FIRST when starting a session.
 > Update this file at the end of every work phase so the next `/clear` resumes in 1 read.
-> Last updated: 2026-12-09 (010 Settings: T001–T015 implemented, 974/59/0, phone pass T016 pending; not committed) — before that: 2026-12-09 (010 Settings: spec written on `feature/010-settings-screen`, waiting for owner approval + Q1/Q2) — before that: 2026-12-09 (009 Solar icons: plan done on `feature/009-change-icons`, waiting for owner approval; nothing committed) — before that: 2026-12-08 (cleanup items 7 + 8 pushed: f96eb16 grouped-row shadow, 95c3c7c details virtualized; notes committed + pushed) — before that: 2026-12-08 (followup-006 fixes fece587 + 452dfbe + 7500607 pushed; phone checks PASS; master = origin/master) — before that: 2026-12-08 (PR #2 merged as a528a22; 8 follow-up commits on `master` pushed, master = origin/master @ 6b89449; Supabase = one DEV project only) — before that: 2026-12-07 (007 D3 (b) PASS on release → T070 ticked, all 007 gates closed; phone now on 007 release; not committed) — before that: 2026-12-07 (T074-006: 006 DONE, B006 = 866/59 skipped, next quest = joint 005 + 006 release via Git on request; not committed) — before that: 2026-12-07 (006 T064–T067, T068-006, T069b done; device D2 + D6-006 PASS; T074-006 left; not committed) — before that: 2026-12-07 (006 T064–T066 done on DEV, T067 Advisors pass / Max rows open; not committed) — before that: 2026-12-07 (T074-005: 005 DONE as an internal milestone, next quest = 006, B005 = 784, not committed) — before that: 2026-12-07 (005 device pass: T068-005, T069a, T071, T073 PASS; 5 device bugs fixed; B005 = 784; not committed) — before that: 2026-12-07 (005 automated tasks implemented, 770 passed / 13 failed = 007 version-2 tests, not committed) — before that: 2026-12-06 (007 device gates: D0, D6-007, D3 (a), D4, D7 PASS; D3 (b) blocked on release build; not committed) — before that: 2026-12-03 (007 store safety Phases 1–2 implemented, 650 passed, not committed) — before that: 2026-12-03 (release close-out: 004 fast-forwarded into `master` @ `a5637c8`, not pushed) — before that: 2026-12-03 (phone run: SC-002 fixed, SC-004 pass, F-checks done; F4/F6 deviations open) — before that: 2026-12-02 (release sprint: T068 done, RB-1b checks pass, 3 sync fixes, T055 open with SC-002/SC-004 FAIL) — before that: 2026-12-01 (T055 removal crash points + release runtime PASS, F15 PASS, RB-1b/T055/T068 still open) — before that: 2026-11-29 (004 US5 + T060–T065 implemented; DEV 0009 + delete-account v2 deployed 2026-11-02; DEV now PAUSED) — before that: 2026-10-29 (004 US6 + US1 MVP implemented, T018–T029; see current quest) — earlier: 2026-10-28 (004 Offline-First: final clarification pass done — Keep mine net-unchanged exclusion, Welcome locked-data notice, RB-1 release blocker; T001–T003 APPLIED (constitution 1.2.0, ADR-022/023/024); RB-1a resolved at planning level by ADR-025 (durable `account_deletions` record, tasks T047/T060–T065); 2026-10-29 ADR-026 local-first usage with sync gating (no local lock on session expiry/401/uncertain deletion; confirmed deletion → keep/remove; 3rd AsyncStorage key `nuqta.activeLocalAccount`); ADR-026 amendment: OQ-2 resolved at planning level (inactive data kept on switch + explicit removal FR-017e, T066/T067), local-access trade-off accepted (S6); final review: D2 sign-out + "keep on this device", RB-1b requirements defined (still blocks release until verified), IR-1 store rediscovery open (needs expo-file-system decision), RET-1 open; 2026-10-29 FINAL PLANNING DECISIONS recorded (ADR-026 "Final planning decisions"): Sign out and keep approved, zero-count sign-out now asks keep/remove (no silent removal), IR-1 approach = read-only `expo-file-system` scan → in-memory unverified candidates, never attributed by filename/opened/synced/deleted (T068 [GATED], compatibility unverified), removal action authenticated-only, `{ userId, inactiveSince }` approved subject to tests (A13 #7–#10); RB-1b still release blocker, RET-1 open non-blocking; next = user authorization of implementation; nothing implemented, nothing committed)
+> Last updated: 2026-12-11 (012 one PR opened incl. US4; 3 US4 mail checks parked on DEV mail rate limit; T034 blocked) — before that: 2026-12-11 (012 PR 1 scope implemented: T019 + US2 + US3 + T044, 1131/59/0, phone checked, throwaway nuqta-012 deleted; FR-019 blocked on DEV "Require current password" behaving OFF; not committed) — before that: 2026-12-10 (012 MVP implemented: US1 + US6 regression, 1084/59/0, phone screenshots; stopped for owner review; not committed) — before that: 2026-12-10 (012 Profile screen: spec written on `feature/012-profile-screen`, 2 open questions, design PNGs + wordmark SVG missing) — before that: 2026-12-09 (010 Settings: T001–T015 implemented, 974/59/0, phone pass T016 pending; not committed) — before that: 2026-12-09 (010 Settings: spec written on `feature/010-settings-screen`, waiting for owner approval + Q1/Q2) — before that: 2026-12-09 (009 Solar icons: plan done on `feature/009-change-icons`, waiting for owner approval; nothing committed) — before that: 2026-12-08 (cleanup items 7 + 8 pushed: f96eb16 grouped-row shadow, 95c3c7c details virtualized; notes committed + pushed) — before that: 2026-12-08 (followup-006 fixes fece587 + 452dfbe + 7500607 pushed; phone checks PASS; master = origin/master) — before that: 2026-12-08 (PR #2 merged as a528a22; 8 follow-up commits on `master` pushed, master = origin/master @ 6b89449; Supabase = one DEV project only) — before that: 2026-12-07 (007 D3 (b) PASS on release → T070 ticked, all 007 gates closed; phone now on 007 release; not committed) — before that: 2026-12-07 (T074-006: 006 DONE, B006 = 866/59 skipped, next quest = joint 005 + 006 release via Git on request; not committed) — before that: 2026-12-07 (006 T064–T067, T068-006, T069b done; device D2 + D6-006 PASS; T074-006 left; not committed) — before that: 2026-12-07 (006 T064–T066 done on DEV, T067 Advisors pass / Max rows open; not committed) — before that: 2026-12-07 (T074-005: 005 DONE as an internal milestone, next quest = 006, B005 = 784, not committed) — before that: 2026-12-07 (005 device pass: T068-005, T069a, T071, T073 PASS; 5 device bugs fixed; B005 = 784; not committed) — before that: 2026-12-07 (005 automated tasks implemented, 770 passed / 13 failed = 007 version-2 tests, not committed) — before that: 2026-12-06 (007 device gates: D0, D6-007, D3 (a), D4, D7 PASS; D3 (b) blocked on release build; not committed) — before that: 2026-12-03 (007 store safety Phases 1–2 implemented, 650 passed, not committed) — before that: 2026-12-03 (release close-out: 004 fast-forwarded into `master` @ `a5637c8`, not pushed) — before that: 2026-12-03 (phone run: SC-002 fixed, SC-004 pass, F-checks done; F4/F6 deviations open) — before that: 2026-12-02 (release sprint: T068 done, RB-1b checks pass, 3 sync fixes, T055 open with SC-002/SC-004 FAIL) — before that: 2026-12-01 (T055 removal crash points + release runtime PASS, F15 PASS, RB-1b/T055/T068 still open) — before that: 2026-11-29 (004 US5 + T060–T065 implemented; DEV 0009 + delete-account v2 deployed 2026-11-02; DEV now PAUSED) — before that: 2026-10-29 (004 US6 + US1 MVP implemented, T018–T029; see current quest) — earlier: 2026-10-28 (004 Offline-First: final clarification pass done — Keep mine net-unchanged exclusion, Welcome locked-data notice, RB-1 release blocker; T001–T003 APPLIED (constitution 1.2.0, ADR-022/023/024); RB-1a resolved at planning level by ADR-025 (durable `account_deletions` record, tasks T047/T060–T065); 2026-10-29 ADR-026 local-first usage with sync gating (no local lock on session expiry/401/uncertain deletion; confirmed deletion → keep/remove; 3rd AsyncStorage key `nuqta.activeLocalAccount`); ADR-026 amendment: OQ-2 resolved at planning level (inactive data kept on switch + explicit removal FR-017e, T066/T067), local-access trade-off accepted (S6); final review: D2 sign-out + "keep on this device", RB-1b requirements defined (still blocks release until verified), IR-1 store rediscovery open (needs expo-file-system decision), RET-1 open; 2026-10-29 FINAL PLANNING DECISIONS recorded (ADR-026 "Final planning decisions"): Sign out and keep approved, zero-count sign-out now asks keep/remove (no silent removal), IR-1 approach = read-only `expo-file-system` scan → in-memory unverified candidates, never attributed by filename/opened/synced/deleted (T068 [GATED], compatibility unverified), removal action authenticated-only, `{ userId, inactiveSince }` approved subject to tests (A13 #7–#10); RB-1b still release blocker, RET-1 open non-blocking; next = user authorization of implementation; nothing implemented, nothing committed)
 
 ---
 
-## 🚀 Current quest — 011 Runtime language switch: MVP T001–T023 run, reported; waiting for owner (2026-12-10)
+## 🚀 Current quest — 012 Profile screen: ONE PR opened against master (US1 + T019 + US2 + US3 + US4 + US6), US4 mail checks PARKED (2026-12-11)
+
+- **Owner decisions 2026-12-11**: PR 2 split dropped (US4 ships in the same PR); then mail-dependent checks parked; commit + push + PR authorized for this PR only.
+- **Done [X]**: T003–T033 (minus T034), T035–T041, T043, T044.
+- **NOT verified (PR must not merge until they pass)**, reason DEV mail rate limit (built-in mailer, 2 sending requests/hour):
+  1. Two-link confirmation (both links → new email on next load, `profiles.email` = new).
+  2. Second request replacing the pending address (C2), incl. opening the superseded link.
+  3. Old address refused at sign-in after the change.
+- **State to resume them**: throwaway `nuqta-013` still on DEV and signed in on the phone (agent-chosen password, not recorded in the repo), pending change → `nuqta-014`, one of two links opened (confirm_status 1). After the checks: delete 013 in-app, verify DEV via read-only SQL, sign the phone back into Tester 005 (its data was kept on this device), Arabic.
+- **T034 BLOCKED**: DEV "Require current password" still behaves OFF (re-checked on 013). Not worked around. Password-reset retest "with it ON" not run (setting not ON).
+- **T042** unchecked (PARTIAL). Polish T045–T048 open.
+- Evidence: tasks.md §"US4 checkpoint"; screenshots `specs/012-profile-screen/evidence/us4/`.
+
+## (previous state) 012 Profile screen: PR 1 scope IMPLEMENTED (US1 + T019 + US2 + US3 + US6), waiting for owner (2026-12-11)
+
+- **Done, marked [X]**:
+  - T019, T021–T033, T044 (plus T003–T018, T020, T043 from the MVP).
+  - jest 1130/59/0 in the full run, plus 1 Button test added after it (1131).
+  - tsc, eslint and the scratch test typecheck are clean.
+- **Phone, all checked**:
+  - Name screen and password screen in ar and en.
+  - Toast above the footer (fixed).
+  - SC-004: the old password is refused and the new one accepted.
+  - T044: keep and remove sign-out, plus the confirmed deletion of the throwaway `nuqta-012`.
+    - DEV shows 0 users for 012 and 0 orphan profiles.
+  - The phone is back on Tester 005, Arabic.
+  - Evidence is in tasks.md §"PR 1 checkpoint".
+- **New files this round**:
+  - `src/features/account/useProfileEdits.ts`
+  - `src/app/(app)/account/{name,password}.tsx`
+  - `tests/unit/account/*`
+  - `tests/integration/account/{name-edit,password-change}.test.tsx`
+- **Changed this round**:
+  - `schemas.ts`, `authRepository.ts`, `settings.tsx`
+  - `Button.tsx` (icon label stays on one line)
+  - `account/index.tsx` (toast overlay)
+- **Open / owner**:
+  - **T001**: the owner reads the dashboard. DEV "Require current password" BEHAVES OFF, so a wrong current password is accepted.
+    - FR-019 is unenforced until the owner turns it ON.
+    - The R8 fallback needs owner approval.
+  - T002: the email part is PR 2.
+  - T034: only the wrong-current refusal remains, blocked by the above.
+  - Polish T045–T048.
+  - PR 2 (US4 email): NOT started.
+- **No commits.** The `/speckit-git-commit` hook was not run. Every Git write needs the owner's explicit request.
+
+## (previous state) 012 Profile screen: MVP IMPLEMENTED (Setup + Foundational + US1 minus T019 + US6 regression), STOPPED for owner review (2026-12-10)
+
+- **Done, marked [X]**:
+  - T003–T018, T020, T043.
+  - jest 1084/59/0 (baseline 1038); tsc and eslint clean; the tests' scratch typecheck is clean.
+  - Phone screenshots: `specs/012-profile-screen/evidence/us1/{ar,en}-{dark,light}.png`, taken on Tester 005, email/password.
+  - Details are in tasks.md §Evidence.
+- **New files**:
+  - `src/features/account/{ProfileHero,ProfileCard}.tsx`
+  - `src/app/(app)/account/index.tsx`, rewritten
+  - `tests/integration/account/account-screen.test.tsx`
+  - `account-profile-view.test.tsx` and `delete-account-confirm.test.tsx`, both adjusted
+- **Open**:
+  - T001: owner dashboard values.
+  - T002: throwaway credentials.
+  - T019: Settings move. Same PR, NEXT after owner OK.
+  - T044: sign-out keep/remove plus the confirmed deletion. Needs a throwaway account and its password; delete-cancel passed.
+  - US2, US3 and Polish. Do NOT start PR 2 (US4).
+- **PR 1 gap**: the name pencil and the تغيير chip push routes that don't exist yet (Unmatched Route) until US2/US3.
+- No commits.
+
+## (previous state) 012 Profile screen: TASKS DONE (T001–T047)
+
+- Plan approved. Owner rules added: R6 profile-email sync writes ONLY confirmed `user.email`, never `new_email` (test T011 a/b); DEV dashboard settings = owner's, agent reads/records only (T001).
+- tasks.md: Setup T001–T003, Foundational T004–T013, US1 T014–T019 (MVP), US2 T020–T025, US3 T026–T033, US4 T034–T041, US6 T042–T043, Polish T044–T047. No commits.
+
+- Design files copied to `specs/012-profile-screen/design/` (hash-identical to `files/design/exports/account_profile_simplified/`). Owner rulings applied: spec wins on camera badge + gap; refs win on «إيميل وكلمة سر», «تسجيل الخروج», «حذف الحساب نهائياً» plain red text (FR-029a, labels only), pencils (FR-004/FR-014).
+- Plan: plan.md, research.md R1–R13, data-model.md, contracts/{auth-repository,account-ui}.md, quickstart.md. No deps, no migration, no storage. Key: Wordmark via react-native-svg; mockup px scale ≠ tokens (button 92px vs 52dp) → sizes from tokens, proportions only (avatar 80dp token); ScrollView flexGrow + hero flexGrow + footer outside scroll; email LRI/PDI isolate; getUser() for identities/new_email + app-side profiles.email sync; password via updateUser({password,current_password}); 3 FormScreen routes name/email/password; Button `destructive-text` variant.
+- OWNER PREREQS (DEV dashboard): Secure email change ON; Require current password when updating ON; Secure password change (reauth) OFF. First task verifies + captures error codes. R8 fallback (signInWithPassword re-auth) needs owner OK.
+- Owner to approve: ar caveat copy (contracts/account-ui.md), English "Delete account permanently". Follow-up still open: OtherAccountData → Settings (ship with/before 012).
+
+- 2026-12-10 late: owner said design files are in `specs/012-profile-screen/design/` — they are NOT (folder absent). Found instead at `files/design/exports/account_profile_simplified/` as profile-dark.JPG, profile-light.JPG, nuqta-wordmark.svg (SVG OK: 1 path, fill+stroke currentColor, viewBox 38 38 294.72 177.17). Images open but conflict with spec: camera badge (FR-003 removed it), big gap card→actions (FR-007), «إيميل وكلمة سر» vs FR-006, «تسجيل الخروج» / «حذف الحساب نهائياً» red text-link vs current labels/outline button, pencil icons on name/email rows. /speckit-plan NOT run; waiting for owner.
+- FR-007 settled (owner option A): hero absorbs all spare height, avatar centred, card directly above pinned actions. FR-010 REMOVED (owner): single-device note off this screen (still on sync-issues.tsx:236, outside 012); OtherAccountData moves to Settings next to sync = FOLLOW-UP (010 amendment or later spec), must ship with/before 012 or users lose the removal entry. Checklist re-run: all pass. WAIT: owner copying profile-dark.png, profile-light.png, nuqta-wordmark.svg into `specs/012-profile-screen/design/`; do NOT run /speckit-plan until owner says files are in place; then verify all 3 + SVG single path fill=currentColor; no size guessing.
+- SCOPE CHANGE (owner, later 2026-12-10): photo upload REMOVED (US5, FR-022–027, SC-006–008 kept as one-line "removed" stubs; no Supabase Storage anywhere). Avatar = static placeholder: solid circle + existing `account` icon (Icon.tsx UserRoundedIcon), no badge, not tappable (FR-003); FR-003a hero reserves final avatar size/position for a later real avatar. FR-007/SC-002/US1#5 now PIN sign out + delete to bottom; leftover height → hero grows (my reading to keep defect 4 fixed — owner to confirm); old "directly after content" assumption deleted. Checklist re-run: all pass. Left before /speckit-plan: PNGs, wordmark SVG, confirm FR-007 hero-absorbs reading.
+
+- ANSWERED (owner 2026-12-10, spec §Clarifications): Q1 email change → links to BOTH current + new address, completes when both opened (Supabase "Secure email change" stays ON; plan verifies on DEV). Q2 Google-only password row → locked, no تغيير chip, short reason. Checklist all pass. Next: owner adds PNGs + SVG → `/speckit-plan`.
+
+- Branch `feature/012-profile-screen` (created by `/speckit-specify` hook from master @ 3a4c4cd). `.specify/feature.json` → `specs/012-profile-screen`. Nothing committed.
+- Written: `specs/012-profile-screen/spec.md` (US1 layout+4 defects P1, US2 name P1, US3 password P2, US4 email P2, US5 photo P3, US6 sign-out/delete unchanged P1; FR-001–FR-030; SC-001–SC-009) + `checklists/requirements.md` (all pass except open markers).
+- Open questions: FR-016 email change confirmation to NEW address only (owner text) vs BOTH (Supabase "secure email change" default) — copy must match; FR-021 password row for Google-only accounts (hide / locked with reason / "set a password").
+- Blockers: design PNGs `specs/012-profile-screen/design/profile-{dark,light}.png` NOT in repo; wordmark SVG (single path, currentColor) NOT in repo or git history. Current account screen (`src/app/(app)/account/index.tsx`) has no avatar / sign-in-method row → the 4 "defects" are from a mockup, not code.
+- Spec supersedes 001 FR-023 / DESIGN.md §36 view-only rule; approves Storage for the profile photo only (Constitution IX attachments note).
+- Defaults taken (Assumptions): placeholder = account icon (no initials), library-only picker (no camera), private bucket (read own folder only), edits online-only, new password entered twice, actions flow after content (not pinned), keep OtherAccountData + single-device note.
+- Next: owner answers Q1/Q2 (+ adds PNGs and SVG) → `/speckit-clarify` or `/speckit-plan`.
+
+## ✅ Done — 011 Runtime language switch (merged as PR #6 @ 3a4c4cd)
 
 - UPDATE 18:00: Phases 4–9 started. Owner changed scope mid-run: TWO options only (العربية | English, segmented control kept), `AppLanguage='ar'|'en'`, first launch resolves phone ar→ar, en→en, else→ar and saves at once; unknown/old 'system' stored → unset → re-resolved; control shows `i18n.language`. Save race fixed (write→read back→switch + mutation scope); reproduced in unit test only. T024/T028/T029 done (see tasks.md Evidence "two options only"). Phone runs DEBUG build (Metro 8085), Language=العربية. NEXT: update spec.md (Q1/FR-004–006/T026 superseded), T027, T030–T035 (completeness test, gates, walkthrough). No commits.
 

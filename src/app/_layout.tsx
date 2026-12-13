@@ -11,10 +11,14 @@ import { PreferencesGate } from '@/features/settings/PreferencesGate';
 
 import '@/i18n';
 
-const queryClient: QueryClient = new QueryClient({
+// One client per JS runtime. Fast Refresh re-runs this module (editing a locale file reaches it
+// through '@/i18n'); a new client here left mounted screens' queries on the old one, so a save
+// invalidated the new cache and the Persons list never refreshed until a restart.
+const runtime = globalThis as { __nuqtaQueryClient?: QueryClient };
+const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient({
   queryCache: new QueryCache({ onError: (error) => handleBackendError(queryClient, error) }),
   mutationCache: new MutationCache({ onError: (error) => handleBackendError(queryClient, error) }),
-});
+}));
 
 // Keep the native splash up until the stored appearance is applied and the first view has laid
 // out (010 T016): otherwise the window shows the phone's mode before the chosen one.

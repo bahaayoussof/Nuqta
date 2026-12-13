@@ -2,12 +2,16 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
+import { TransactionHeader } from '@/design-system/ReceiptCard';
 import { EmptyState } from '@/design-system/EmptyState';
 import { spacing, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
-import { initialPersonId, transactionDefaultValues } from '@/features/transactions/schemas';
+import {
+  initialOccasionId,
+  initialPersonId,
+  transactionDefaultValues,
+} from '@/features/transactions/schemas';
 import { recordScreenState, TransactionForm } from '@/features/transactions/TransactionForm';
 import { useSaveTransaction } from '@/features/transactions/useTransactions';
 
@@ -17,7 +21,10 @@ import { useSaveTransaction } from '@/features/transactions/useTransactions';
  * back to the caller, which shows `toast.saved`. No BottomNavigation.
  */
 export default function NewTransactionScreen() {
-  const { personId } = useLocalSearchParams<{ personId?: string }>();
+  const { personId, occasionId } = useLocalSearchParams<{
+    personId?: string;
+    occasionId?: string;
+  }>();
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
@@ -40,7 +47,10 @@ export default function NewTransactionScreen() {
   } else {
     body = (
       <TransactionForm
-        initialValues={transactionDefaultValues(initialPersonId(persons, personId))}
+        initialValues={transactionDefaultValues(
+          initialPersonId(persons, personId),
+          initialOccasionId(occasions, occasionId),
+        )}
         persons={persons}
         occasions={occasions}
         saveLabel={t('form.save')}
@@ -53,11 +63,11 @@ export default function NewTransactionScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="form"
+      <TransactionHeader
+        variant="close"
         title={t('form.titleNew')}
-        onClose={() => router.back()}
-        closeAccessibilityLabel={t('form.close')}
+        onPress={() => router.back()}
+        accessibilityLabel={t('form.close')}
       />
       {body}
     </View>

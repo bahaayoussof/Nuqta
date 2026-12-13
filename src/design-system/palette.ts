@@ -55,6 +55,12 @@ export const colorsLight = {
   warning: '#D97706',
   // 004 blocked-record badge (DESIGN.md §43 Sync state): the warning hue at a subtle surface tone.
   warningSurface: '#FEF3C7',
+
+  // 012 profile hero (spec FR-002): light = white to #F7F8FB, wordmark near-black (opacity in
+  // tokens.ts `heroWordmarkOpacity`).
+  heroStart: '#FFFFFF',
+  heroEnd: '#F7F8FB',
+  wordmark: '#0F172A',
 } as const;
 
 export const colorsDark = {
@@ -94,6 +100,11 @@ export const colorsDark = {
   success: '#22C55E',
   warning: '#F59E0B',
   warningSurface: '#451A03',
+
+  // 012 profile hero (spec FR-002): radial gradient surfaceSubtle → background, wordmark white.
+  heroStart: '#1C2634',
+  heroEnd: '#0B0F17',
+  wordmark: '#FFFFFF',
 } as const;
 
 export type ColorRole = keyof typeof colorsLight;

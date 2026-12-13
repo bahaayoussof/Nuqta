@@ -20,6 +20,10 @@ import {
   setActiveLocalAccount,
 } from '@/services/local/accountStore';
 
+/** No garbage-collection timer: a default client's 5-minute timer kept Jest from exiting. */
+const newQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+
 const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-offline-'));
 
 jest.mock('expo-sqlite', () => {
@@ -171,7 +175,7 @@ describe('initialized current local account', () => {
 
   test('user sign-out keeps the data (store inactive) and the next open goes to Welcome', async () => {
     authGetSession.mockResolvedValue({ data: { session: stored }, error: null });
-    const client = new QueryClient();
+    const client = newQueryClient();
     client.setQueryData(['auth', 'session'], { session: stored, profile: cachedProfile });
     await signOutAndClearCache(client);
 

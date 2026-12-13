@@ -4,15 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { Badge, SyncStateBadge } from '@/design-system/Badge';
+import { SyncStateBadge } from '@/design-system/Badge';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
-import { FormGroup } from '@/design-system/FormGroup';
-import { FormSelector } from '@/design-system/FormSelector';
-import { NotesCard } from '@/design-system/NotesCard';
+import { ReceiptCard, ReceiptRow, TransactionHeader } from '@/design-system/ReceiptCard';
 import { Toast } from '@/design-system/Toast';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
   transactionsMutationKeys,
@@ -23,16 +20,16 @@ import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
 /**
- * Transaction Details (spec US4, DESIGN.md §31, Stitch `transaction_details`): detail header,
- * amount card (amount + currency + direction badge), person (→ Person Details) / occasion / date
- * info rows, note card when present, sync badge, edit + delete (archive, shared Dialog). Missing or
- * archived → `errors.notFound` with the way back. No BottomNavigation.
+ * Transaction Details (spec US4, DESIGN.md §31, Receipt redesign): detail header, shared ReceiptCard
+ * (state-colored amount + status chip, person / occasion / date / optional note / profile link),
+ * edit + delete (archive, shared Dialog). Missing or archived → `errors.notFound`.
  */
 export default function TransactionDetailsScreen() {
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation('transactions');
   const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { transaction: tx, loading } = useTransaction(id);
@@ -69,61 +66,73 @@ export default function TransactionDetailsScreen() {
       </View>
     );
   } else {
-    const tone = tx.direction === 'RECEIVED' ? 'received' : 'paid';
+    const isReceived = tx.direction === 'RECEIVED';
+    const tone = isReceived ? 'received' : 'paid';
+    const stateColor = isDark ? (isReceived ? '#35D07F' : '#F26D6D') : colors[tone];
+
     body = (
       <>
         <Toast visible={saved} message={t('toast.saved')} />
-        <View style={[styles.amountCard, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('details.amount')}</Text>
-          <View style={styles.amountLine}>
-            <Text style={[styles.amount, { color: colors[tone] }]}>
-              {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
-            </Text>
-            <Text style={[styles.currency, { color: colors.textSecondary }]}>
-              {t('form.currency')}
-            </Text>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ReceiptCard
+            amountLabel={t('details.amount')}
+            currencyLabel={t('form.currency')}
+            amountSlot={
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.amount, { color: stateColor }]}
+              >
+                {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
+              </Text>
+            }
+            amountFooter={
+              tx.syncState !== 'synced' ? (
+                <View style={styles.chipWrap}>
+                  <SyncStateBadge state={tx.syncState} />
+                </View>
+              ) : undefined
+            }
+          >
+            <ReceiptRow
+              label={t('details.person')}
+              value={tx.personName}
+              onPress={() => router.push(`/person/${tx.personId}` as Href)}
+            />
+            <ReceiptRow
+              label={t('details.occasion')}
+              value={tx.occasionTitle}
+              placeholder={t('details.noOccasion')}
+            />
+            <ReceiptRow
+              label={t('details.date')}
+              value={formatCalendarDate(tx.date, i18n.language)}
+              isLast={!tx.note}
+            />
+            {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
+          </ReceiptCard>
+        </ScrollView>
+
+        <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.actionSlot}>
+            <Button
+              label={t('details.edit')}
+              onPress={() => router.push(`/transaction/${id}/edit` as Href)}
+              borderRadius={16}
+              gradientColors={isDark ? ['#FFFFFF', '#E8EEF6'] : undefined}
+              textColor={isDark ? '#0B0F17' : undefined}
+            />
           </View>
-          <View style={styles.badges}>
-            <Badge label={t(`direction.${tone}`)} tone={tone} />
-            <SyncStateBadge state={tx.syncState} />
+          <View style={styles.actionSlot}>
+            <Button
+              label={t('details.delete')}
+              variant="destructive-outline"
+              onPress={() => setConfirming(true)}
+              borderRadius={16}
+              borderColor={isDark ? 'rgba(242, 109, 109, 0.55)' : colors.destructive}
+              textColor={isDark ? '#F26D6D' : colors.destructive}
+            />
           </View>
-        </View>
-
-        <FormGroup>
-          <FormSelector
-            icon="user"
-            label={t('details.person')}
-            value={tx.personName}
-            placeholder={t('details.person')}
-            trailingLabel={t('details.profile')}
-            onPress={() => router.push(`/person/${tx.personId}` as Href)}
-          />
-          <FormSelector
-            icon="confetti"
-            label={t('details.occasion')}
-            value={tx.occasionTitle}
-            placeholder={t('details.noOccasion')}
-          />
-          <FormSelector
-            icon="calendar"
-            label={t('details.date')}
-            value={formatCalendarDate(tx.date, i18n.language)}
-            placeholder={t('details.date')}
-          />
-        </FormGroup>
-
-        {tx.note ? <NotesCard title={t('details.note')} text={tx.note} /> : null}
-
-        <View style={styles.actions}>
-          <Button
-            label={t('details.edit')}
-            onPress={() => router.push(`/transaction/${id}/edit` as Href)}
-          />
-          <Button
-            label={t('details.delete')}
-            variant="destructive-outline"
-            onPress={() => setConfirming(true)}
-          />
         </View>
       </>
     );
@@ -131,17 +140,13 @@ export default function TransactionDetailsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="detail"
+      <TransactionHeader
+        variant="back"
         title={t('details.title')}
-        onBack={() => router.back()}
-        backAccessibilityLabel={t('details.back')}
+        onPress={() => router.back()}
+        accessibilityLabel={t('details.back')}
       />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
-      >
-        {body}
-      </ScrollView>
+      {body}
 
       <Dialog
         visible={confirming}
@@ -162,49 +167,35 @@ const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
-  content: {
+  scrollContent: {
     flexGrow: 1,
-    gap: spacing.space4,
-    padding: spacing.space4,
-  },
-  amountCard: {
-    alignItems: 'center',
-    gap: spacing.space2,
-    padding: spacing.space6,
-    borderRadius: radius.lg,
-  },
-  amountLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.space2,
+    paddingBottom: spacing.space4,
   },
   amount: {
+    flexShrink: 1,
     fontFamily: t.fontFamily,
-    fontSize: t.typography.amountLarge.fontSize,
-    fontWeight: t.typography.amountLarge.fontWeight,
-    lineHeight: t.typography.amountLarge.lineHeight,
-    letterSpacing: t.typography.amountLarge.letterSpacing,
+    fontSize: 56,
+    fontWeight: '700',
+    lineHeight: 68,
+    letterSpacing: -2,
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
-  currency: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.bodyStrong.fontSize,
-    lineHeight: t.typography.bodyStrong.lineHeight,
-    fontWeight: t.typography.bodyStrong.fontWeight,
-  },
-  badges: {
+  chipWrap: {
+    marginTop: 14,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.space2,
   },
-  caption: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-  },
-  // Pinned to the bottom when the content is short (§31).
   actions: {
-    marginTop: 'auto',
-    gap: spacing.space3,
+    flexDirection: 'row',
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    gap: 12,
+  },
+  actionSlot: {
+    flex: 1,
   },
   state: {
     paddingVertical: spacing.space8,
@@ -212,6 +203,7 @@ const useStyles = createStyles((t) => ({
   error: {
     alignItems: 'center',
     gap: spacing.space3,
+    paddingHorizontal: spacing.space4,
   },
   errorText: {
     fontFamily: t.fontFamily,

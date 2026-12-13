@@ -1,20 +1,26 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { AppHeader, HeaderIconAction } from '@/design-system/AppHeader';
-import { Badge, SyncStateBadge } from '@/design-system/Badge';
-import { BalanceSummary } from '@/design-system/BalanceSummary';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
-import { GroupedRow } from '@/design-system/GroupedRow';
+import { Icon, type IconName } from '@/design-system/Icon';
 import { NotesCard } from '@/design-system/NotesCard';
+import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { Toast } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import {
+  componentSize,
+  createStyles,
+  icon,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from '@/design-system/tokens';
 import { useAuth } from '@/features/auth/useAuth';
 import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -25,18 +31,57 @@ import { useTimedFlag } from '@/lib/useTimedFlag';
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
 const ltr = (text: string) => `⁦${text}⁩`;
 
+function HeaderCircleButton({
+  icon: iconName,
+  accessibilityLabel,
+  onPress,
+  isDark,
+  iconColor,
+  borderColor,
+  backgroundColor,
+}: {
+  icon: IconName;
+  accessibilityLabel: string;
+  onPress: () => void;
+  isDark: boolean;
+  iconColor: string;
+  borderColor: string;
+  backgroundColor: string;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={spacing.space1}
+      style={({ pressed }) => [
+        styles.headerCircle,
+        {
+          backgroundColor,
+          borderColor,
+          opacity: pressed ? (isDark ? 0.75 : 0.85) : 1,
+          transform: [{ scale: pressed ? 0.95 : 1 }],
+        },
+      ]}
+    >
+      <Icon name={iconName} size={icon.size - spacing.space1} color={iconColor} />
+    </Pressable>
+  );
+}
+
 /**
- * Person Details (spec US3–US5, DESIGN.md §28, Stitch `person_details_canonical`): detail header
- * (back, name, `relationship • phone`, edit, call when a phone exists — DA2/DA5), derived balance
- * summary, 005: record CTA (active persons only) and the transaction history (count badge, newest
- * first, TransactionRows), notes card when notes exist (DA3), and the delete (archive) action at
- * the bottom (DA7). No BottomNavigation.
+ * Person Details: minimal circle-action header, full-width hero card with net balance and stats,
+ * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
+ * action at the bottom. No BottomNavigation.
  */
 export default function PersonDetailsScreen() {
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation('persons');
+  const { t, i18n } = useTranslation('persons');
   const colors = useColors();
+  const scheme = useElevationScheme();
+  const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
@@ -44,6 +89,7 @@ export default function PersonDetailsScreen() {
     usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const saved = useMutationToast(personsMutationKeys.save);
   const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
@@ -64,9 +110,17 @@ export default function PersonDetailsScreen() {
   const currency = profile?.currency ?? '';
   const currencyLabel = t(`common:currency.${currency}`, { defaultValue: currency });
 
+  const sortedTransactions = useMemo(
+    () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
+    [transactions, sortOrder],
+  );
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
-  const rows = !loading && !error && person ? transactions : [];
-  const lastIndex = rows.length - 1;
+  const rows = !loading && !error && person ? sortedTransactions : [];
+
+  const circleBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
+  const circleBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
+  const headerIconColor = isDark ? '#F4F7FB' : colors.textPrimary;
+  const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
   let body;
   let footer = null;
@@ -75,7 +129,7 @@ export default function PersonDetailsScreen() {
   } else if (error || !person) {
     const notFound = error === 'errors.notFound';
     body = (
-      <View style={[styles.state, styles.error]}>
+      <View style={[styles.state, styles.error, styles.padded]}>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
           {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
         </Text>
@@ -95,14 +149,19 @@ export default function PersonDetailsScreen() {
         <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
         <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         {balance ? (
-          <BalanceSummary
+          <PersonHeroCard
+            name={person.name}
+            subtitle={subtitle || undefined}
+            syncState={person.syncState}
             balanceMinor={balance.balanceMinor}
             status={balance.status}
             currencyLabel={currencyLabel}
+            transactionCount={transactions.length}
+            lastTransactionDate={transactions[0]?.date}
           />
         ) : (
           // Balance query failed: say so, never show a zero (PR #2 review).
-          <View style={styles.error}>
+          <View style={[styles.error, styles.balanceError]}>
             <Text style={[styles.errorText, { color: colors.textSecondary }]}>
               {t(balanceError === 'errors.network' ? balanceError : 'details.balanceFailed')}
             </Text>
@@ -115,28 +174,41 @@ export default function PersonDetailsScreen() {
           </View>
         )}
 
-        {person.archivedAt ? null : (
-          <Button
-            label={t('details.record', { name: person.name.trim().split(/\s+/)[0] })}
-            icon="add"
-            onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
-          />
-        )}
-
         <View style={styles.historyHeader}>
-          <View style={styles.historyTitle}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.sectionTitle, { color: colors.textPrimary }]}
-            >
-              {t('history.title')}
-            </Text>
-            <Badge label={t('history.count', { n: transactions.length })} tone="info" />
-          </View>
-          <Text style={[styles.caption, { color: colors.textMuted }]}>{t('history.sort')}</Text>
+          <Text
+            accessibilityRole="header"
+            style={[styles.sectionTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
+          >
+            {t('history.title')}
+          </Text>
+          <Pressable
+            onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+            accessibilityRole="button"
+            accessibilityLabel={t(
+              sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest',
+            )}
+            hitSlop={spacing.space1}
+            style={({ pressed }) => [
+              styles.sortButton,
+              {
+                backgroundColor: circleBg,
+                borderColor: circleBorder,
+                opacity: pressed ? 0.75 : 1,
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+              },
+            ]}
+          >
+            <Icon
+              name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'}
+              size={16}
+              color={headerIconColor}
+            />
+          </Pressable>
         </View>
         {transactions.length === 0 ? (
-          <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+          <View style={styles.emptyWrap}>
+            <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+          </View>
         ) : null}
       </>
     );
@@ -159,59 +231,126 @@ export default function PersonDetailsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="detail"
-        title={person?.name ?? ''}
-        subtitle={subtitle || undefined}
-        marker={<SyncStateBadge state={person?.syncState} />}
-        onBack={back}
-        backAccessibilityLabel={t('details.back')}
-        trailing={
-          person ? (
-            <>
-              {person.archivedAt ? null : (
-                <HeaderIconAction
-                  icon="pen"
-                  accessibilityLabel={t('details.edit')}
-                  onPress={() => router.push(`/person/${id}/edit` as Href)}
-                />
-              )}
-              {phone ? (
-                <HeaderIconAction
-                  icon="phone"
-                  accessibilityLabel={t('details.call')}
-                  onPress={call}
-                />
-              ) : null}
-            </>
-          ) : undefined
-        }
-      />
+      <View style={[styles.topBar, { paddingTop: insets.top + spacing.space2 }]}>
+        <HeaderCircleButton
+          icon={backArrow}
+          accessibilityLabel={t('details.back')}
+          onPress={back}
+          isDark={isDark}
+          iconColor={headerIconColor}
+          borderColor={circleBorder}
+          backgroundColor={circleBg}
+        />
+        {person ? (
+          <View style={styles.topBarTrailing}>
+            {person.archivedAt ? null : (
+              <HeaderCircleButton
+                icon="pen"
+                accessibilityLabel={t('details.edit')}
+                onPress={() => router.push(`/person/${id}/edit` as Href)}
+                isDark={isDark}
+                iconColor={headerIconColor}
+                borderColor={circleBorder}
+                backgroundColor={circleBg}
+              />
+            )}
+            {phone ? (
+              <HeaderCircleButton
+                icon="phone"
+                accessibilityLabel={t('details.call')}
+                onPress={call}
+                isDark={isDark}
+                iconColor={headerIconColor}
+                borderColor={circleBorder}
+                backgroundColor={circleBg}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
       <FlatList
         data={rows}
         keyExtractor={(tx) => tx.id}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
         initialNumToRender={12}
         windowSize={7}
-        ListHeaderComponent={
-          <View style={[styles.header, rows.length > 0 && styles.headerBeforeRows]}>{body}</View>
-        }
-        renderItem={({ item: tx, index }) => (
-          <GroupedRow first={index === 0} last={index === lastIndex}>
-            <TransactionRow
-              personName={tx.personName}
-              amountMinor={tx.amountMinor}
-              direction={tx.direction}
-              occasionTitle={tx.occasionTitle}
-              date={tx.date}
-              syncState={tx.syncState}
-              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-            />
-          </GroupedRow>
+        ListHeaderComponent={body}
+        renderItem={({ item: tx }) => (
+          <View
+            style={[
+              styles.txCardShell,
+              {
+                boxShadow: isDark
+                  ? '0 10px 24px rgba(0, 0, 0, 0.32)'
+                  : '0 4px 12px rgba(15, 23, 42, 0.06)',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.txCard,
+                {
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.borderDefault,
+                  backgroundColor: isDark ? '#121A24' : colors.surface,
+                },
+              ]}
+            >
+              {isDark ? (
+                <Svg style={StyleSheet.absoluteFill} accessible={false}>
+                  <Defs>
+                    <LinearGradient id="txCardBg" x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor="#151E2A" />
+                      <Stop offset="1" stopColor="#121A24" />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="100%" height="100%" fill="url(#txCardBg)" />
+                </Svg>
+              ) : null}
+              <TransactionRow
+                personName={tx.personName}
+                amountMinor={tx.amountMinor}
+                direction={tx.direction}
+                occasionTitle={tx.occasionTitle}
+                date={tx.date}
+                syncState={tx.syncState}
+                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              />
+            </View>
+          </View>
         )}
         ListFooterComponent={footer}
         ListFooterComponentStyle={styles.grow}
       />
+
+      {!loading && !error && person && !person.archivedAt ? (
+        <Pressable
+          onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
+          accessibilityRole="button"
+          accessibilityLabel={t('details.addTransaction')}
+          style={({ pressed }) => [
+            styles.fab,
+            {
+              bottom: insets.bottom + spacing.space4 + componentSize.buttonHeight + spacing.space4,
+              opacity: pressed ? 0.9 : 1,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+            },
+          ]}
+        >
+          <View style={styles.fabInner}>
+            <Svg style={StyleSheet.absoluteFill} accessible={false}>
+              <Defs>
+                <LinearGradient id="personFabBg" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor="#FFFFFF" />
+                  <Stop offset="1" stopColor="#E8EEF6" />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#personFabBg)" />
+            </Svg>
+            <Icon name="plus" size={icon.size} color="#0B0F17" />
+          </View>
+        </Pressable>
+      ) : null}
 
       <Dialog
         visible={confirming}
@@ -232,47 +371,80 @@ const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.space4,
+  },
+  topBarTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   content: {
     flexGrow: 1,
-    padding: spacing.space4,
   },
-  header: {
-    gap: spacing.space4,
+  padded: {
+    paddingHorizontal: spacing.space4,
   },
-  headerBeforeRows: {
-    paddingBottom: spacing.space4,
+  balanceError: {
+    marginTop: 14,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space6,
+  },
+  historyHeader: {
+    marginTop: 24,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontFamily: t.fontFamily,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
+  sortButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyWrap: {
+    marginTop: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
+  txCardShell: {
+    marginTop: 12,
+    marginHorizontal: 16,
+    borderRadius: 20,
+  },
+  txCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {
     flexGrow: 1,
     gap: spacing.space4,
-    paddingTop: spacing.space4,
+    paddingTop: spacing.space6,
+    paddingHorizontal: spacing.space4,
   },
   grow: {
     flexGrow: 1,
-  },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-    fontWeight: t.typography.bodyStrong.fontWeight,
-  },
-  historyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.space2,
-  },
-  historyTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.space2,
-    flexShrink: 1,
-  },
-  caption: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
   },
   // Pinned to the bottom when the content is short; after the history when it is long (DA7).
   delete: {
@@ -290,5 +462,21 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    start: 18,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    boxShadow: '0 12px 26px rgba(0, 0, 0, 0.55)',
+  },
+  fabInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 }));

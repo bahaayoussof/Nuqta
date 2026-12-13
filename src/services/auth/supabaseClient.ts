@@ -1,8 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import * as ExpoCrypto from 'expo-crypto';
+import { AppState } from 'react-native';
 
 import { fetchWithTimeout } from './fetchWithTimeout';
+import { secureSessionStorage } from './secureSessionStorage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -51,12 +52,17 @@ function ensurePkceCrypto(): void {
 
 ensurePkceCrypto();
 
-// AsyncStorage-backed session persistence per research.md §Session persistence and validity
-// checks. `flowType: 'pkce'` is client-wide (research.md §Google sign-in): OAuth and email links
-// return a code, which the repository exchanges itself — hence `detectSessionInUrl: false`.
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Narrowed once here so the factory below needs no non-null assertions.
+const url: string = supabaseUrl;
+const anonKey: string = supabaseAnonKey;
+
+// Session persistence per research.md §Session persistence and validity checks, sealed with a
+// SecureStore-held key before it reaches AsyncStorage (secureSessionStorage.ts). `flowType: 'pkce'`
+// is client-wide (research.md §Google sign-in): OAuth and email links return a code, which the
+// repository exchanges itself — hence `detectSessionInUrl: false`.
+export const supabase = createClient(url, anonKey, {
   auth: {
-    storage: AsyncStorage,
+    storage: secureSessionStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
@@ -64,5 +70,32 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
   global: { fetch: fetchWithTimeout },
 });
+
+// Outside a browser the auth library can't tell whether the app is in front, so its refresh timer
+// (a check every 30 s) would run all the time. As Supabase's React Native guide advises, it runs
+// only while the app is active. A token that expired meanwhile is refreshed by the next
+// `getSession()` (the sync engine calls it before every send) or by the timer once it restarts.
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') void supabase.auth.startAutoRefresh();
+  else void supabase.auth.stopAutoRefresh();
+});
+
+/**
+ * 012 password change: a throwaway client that checks the current password by signing in with it,
+ * without touching the signed-in session. It stores nothing (memory only), never refreshes and
+ * has its own storage key, so the app's session, its listeners and sync never see it. Only
+ * `authRepository` calls it, and it revokes the throwaway session straight after the check.
+ */
+export function createPasswordCheckClient() {
+  return createClient(url, anonKey, {
+    auth: {
+      storageKey: 'nuqta-password-check',
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: fetchWithTimeout },
+  });
+}
 
 export default supabase;

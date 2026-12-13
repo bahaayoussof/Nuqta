@@ -1,15 +1,21 @@
 name: Android APK
 
-# Asks EAS Build for an installable APK (eas.json "preview" profile) only when a release is cut:
-# press "Run workflow" on the Actions tab, or push a version tag such as v1.0.1. A GitHub release
-# that creates a new v tag starts it through that tag, so one release means one build. Merges to
-# master don't start a build, because EAS's free plan allows only a limited number each month.
-# The build runs on Expo's servers and is signed with the keystore EAS keeps for the project; the
-# APK link shows in this run's log and on expo.dev. Until the project is linked to EAS (projectId)
-# and the EXPO_TOKEN secret is set, the job only prints what is missing and succeeds.
+# Asks EAS Build for an installable APK (eas.json "preview" profile) only when asked:
+# press "Run workflow" on the Actions tab and type the branch to build (any branch, not only
+# master), or push a version tag such as v1.0.1. Merges to master don't start a build, because
+# EAS's free plan allows only a limited number each month.
+# The build runs on Expo's servers and is signed with the keystore EAS keeps for the project. When
+# it finishes, the APK link shows as a notice on this run's summary page, and on expo.dev. Until
+# the project is linked to EAS (projectId) and the EXPO_TOKEN secret is set, the job only prints
+# what is missing and succeeds.
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: true
+        default: master
   push:
     tags: ['v*']
 
@@ -24,9 +30,12 @@ jobs:
   apk:
     name: EAS build (preview APK)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A manual run builds the branch typed into "Run workflow"; a tag push builds that tag.
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Check the EXPO_TOKEN secret
         id: token
@@ -68,7 +77,23 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Start the APK build
+      - name: Build the APK on EAS
         if: steps.project.outputs.ready == 'true'
-        # --no-wait: the job ends once EAS has the build; the APK link is in the log and on expo.dev.
-        run: eas build --platform android --profile preview --non-interactive --no-wait
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          eas build --platform android --profile preview --non-interactive --wait --json > build.json
+          APK=$(jq -r '.[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl // empty' build.json)
+          ID=$(jq -r '.[0].id // empty' build.json)
+          if [ -z "$APK" ]; then
+            echo "::error::EAS did not return an APK link."
+            cat build.json
+            exit 1
+          fi
+          echo "::notice title=APK for $REF::$APK"
+          {
+            echo "### APK for \`$REF\`"
+            echo ""
+            echo "- Download: $APK"
+            echo "- EAS build: $ID"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View, useWindowDimensions } from 'react-native';
 
 import { Button } from '@/design-system/Button';
+import { Wordmark } from '@/design-system/Wordmark';
 import { spacing, useColors, useLanguageTokens } from '@/design-system/tokens';
 import type { AccountStoreState } from '@/features/sync/useAccountStore';
 
@@ -32,6 +33,7 @@ export function SessionCheckView({ failed, onRetry, init, onRebuild }: SessionCh
   const { t } = useTranslation('auth');
   const { t: tSync } = useTranslation('sync');
   const colors = useColors();
+  const { width } = useWindowDimensions();
   const { fontFamily, typography } = useLanguageTokens();
   const textStyle = [
     typography.body,
@@ -68,7 +70,7 @@ export function SessionCheckView({ failed, onRetry, init, onRebuild }: SessionCh
       </>
     );
   } else {
-    content = <ActivityIndicator color={colors.textPrimary} />;
+    content = <Wordmark width={Math.min(width * 0.52, 220)} color={colors.wordmark} />;
   }
 
   return (

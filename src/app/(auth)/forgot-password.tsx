@@ -1,11 +1,12 @@
+import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { TextInput } from '@/design-system/TextInput';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, useColors } from '@/design-system/tokens';
+import { AuthFormLayout, AuthLinkRow } from '@/features/auth/AuthFormLayout';
 import { forgotPasswordFormOptions, type ForgotPasswordValues } from '@/features/auth/schemas';
 import { usePasswordReset } from '@/features/auth/usePasswordReset';
 
@@ -18,24 +19,31 @@ export default function ForgotPasswordScreen() {
   const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
-  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { requestReset, requesting, requested, requestErrorKey } = usePasswordReset();
   const { control, handleSubmit } = useForm<ForgotPasswordValues>(forgotPasswordFormOptions);
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.space6, paddingBottom: insets.bottom + spacing.space6 },
-      ]}
-      keyboardShouldPersistTaps="handled"
+    <AuthFormLayout
+      title={t('forgotPassword.title')}
+      subtitle={t('forgotPassword.explanation')}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/welcome'))}
+      backAccessibilityLabel={t('account.back')}
+      primaryButton={
+        <Button
+          label={t('forgotPassword.submit')}
+          loading={requesting}
+          onPress={handleSubmit((values) => requestReset(values))}
+        />
+      }
+      bottomRow={
+        <AuthLinkRow
+          prefix={t('forgotPassword.rememberedPrefix')}
+          linkLabel={t('forgotPassword.signInLink')}
+          onPress={() => router.push('/(auth)/sign-in')}
+        />
+      }
     >
-      <Text style={[styles.title, { color: colors.textPrimary }]}>{t('forgotPassword.title')}</Text>
-      <Text style={[styles.body, { color: colors.textSecondary }]}>
-        {t('forgotPassword.explanation')}
-      </Text>
-
       <Controller
         control={control}
         name="email"
@@ -55,42 +63,25 @@ export default function ForgotPasswordScreen() {
       />
 
       {requestErrorKey && !requesting ? (
-        <Text accessibilityRole="alert" style={[styles.body, { color: colors.error }]}>
+        <Text accessibilityRole="alert" style={[styles.feedback, { color: colors.error }]}>
           {t(requestErrorKey)}
         </Text>
       ) : null}
       {requested && !requesting ? (
-        <Text accessibilityRole="alert" style={[styles.body, { color: colors.success }]}>
+        <Text accessibilityRole="alert" style={[styles.feedback, { color: colors.success }]}>
           {t('forgotPassword.sent')}
         </Text>
       ) : null}
-      <Button
-        label={t('forgotPassword.submit')}
-        loading={requesting}
-        onPress={handleSubmit((values) => requestReset(values))}
-      />
-    </ScrollView>
+    </AuthFormLayout>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    gap: spacing.space4,
-    paddingHorizontal: spacing.space6,
-  },
-  title: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.title.fontSize,
-    fontWeight: t.typography.title.fontWeight,
-    lineHeight: t.typography.title.lineHeight,
-  },
-  body: {
+  feedback: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.body.fontSize,
     fontWeight: t.typography.body.fontWeight,
     lineHeight: t.typography.body.lineHeight,
+    textAlign: 'center',
   },
 }));

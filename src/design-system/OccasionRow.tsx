@@ -44,17 +44,19 @@ export function OccasionRow({
       // Pressed tint = canvas (export `slate-50`), as PersonRow.
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
     >
-      <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
-        <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
-      </View>
-      <View style={styles.identity}>
-        <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
-          {caption}
-        </Text>
-        <SyncStateBadge state={syncState} />
+      <View style={styles.leading}>
+        <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
+          <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
+        </View>
+        <View style={styles.identity}>
+          <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+            {caption}
+          </Text>
+          <SyncStateBadge state={syncState} />
+        </View>
       </View>
       <View style={styles.end}>
         <Badge label={countLabel} tone="info" />
@@ -68,15 +70,25 @@ const useStyles = createStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.space3,
-    padding: spacing.space4,
+    paddingVertical: spacing.space4,
+    paddingHorizontal: spacing.space5,
+  },
+  leading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    minWidth: 0,
   },
   well: {
     width: spacing.space10,
     height: spacing.space10,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   // `flex-start`, not stretch: a stretched Text aligns by its first strong character, so a Latin
   // title would jump to the far edge in RTL.
@@ -96,8 +108,10 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
   },
   end: {
-    alignItems: 'flex-end',
-    gap: spacing.space1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+    flexShrink: 0,
   },
 }));
 

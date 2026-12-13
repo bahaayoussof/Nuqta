@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, Text } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { TextInput, type TextInputPrimitiveProps } from '@/design-system/TextInput';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AuthFormLayout, AuthLinkRow } from '@/features/auth/AuthFormLayout';
 import { signInFormOptions, type SignInValues } from '@/features/auth/schemas';
 import { useSignIn } from '@/features/auth/useAuth';
 
@@ -40,22 +40,29 @@ export default function SignInScreen() {
   const styles = useStyles();
   const { t } = useTranslation('auth');
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signIn, submitting, signInErrorKey } = useSignIn();
   const { control, handleSubmit } = useForm<SignInValues>(signInFormOptions);
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.space6, paddingBottom: insets.bottom + spacing.space6 },
-      ]}
-      keyboardShouldPersistTaps="handled"
+    <AuthFormLayout
+      title={t('signIn.title')}
+      subtitle={t('signIn.subtitle')}
+      primaryButton={
+        <Button
+          label={t('signIn.submit')}
+          loading={submitting}
+          onPress={handleSubmit((values) => signIn(values))}
+        />
+      }
+      bottomRow={
+        <AuthLinkRow
+          prefix={t('signIn.noAccountPrefix')}
+          linkLabel={t('signIn.createAccountLink')}
+          onPress={() => router.push('/(auth)/sign-up')}
+        />
+      }
     >
-      <Text style={[styles.title, { color: colors.textPrimary }]}>{t('signIn.title')}</Text>
-
       {fields.map(({ name, props }) => (
         <Controller
           key={name}
@@ -74,44 +81,43 @@ export default function SignInScreen() {
         />
       ))}
 
+      <Pressable
+        accessibilityRole="link"
+        disabled={submitting}
+        hitSlop={spacing.space2}
+        style={styles.forgotLink}
+        onPress={() => router.push('/(auth)/forgot-password')}
+      >
+        <Text style={[styles.forgotText, { color: colors.textSecondary }]}>
+          {t('signIn.forgotPassword')}
+        </Text>
+      </Pressable>
+
       {signInErrorKey && !submitting ? (
-        <Text accessibilityRole="alert" style={[styles.body, { color: colors.error }]}>
+        <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
           {t(signInErrorKey)}
         </Text>
       ) : null}
-      <Button
-        label={t('signIn.submit')}
-        loading={submitting}
-        onPress={handleSubmit((values) => signIn(values))}
-      />
-      <Button
-        label={t('signIn.forgotPassword')}
-        variant="neutral"
-        disabled={submitting}
-        onPress={() => router.push('/(auth)/forgot-password')}
-      />
-    </ScrollView>
+    </AuthFormLayout>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  screen: {
-    flex: 1,
+  forgotLink: {
+    alignSelf: 'flex-start',
   },
-  content: {
-    gap: spacing.space4,
-    paddingHorizontal: spacing.space6,
-  },
-  title: {
+  forgotText: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.title.fontSize,
-    fontWeight: t.typography.title.fontWeight,
-    lineHeight: t.typography.title.lineHeight,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+    textDecorationLine: 'underline',
   },
-  body: {
+  error: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.body.fontSize,
     fontWeight: t.typography.body.fontWeight,
     lineHeight: t.typography.body.lineHeight,
+    textAlign: 'center',
   },
 }));

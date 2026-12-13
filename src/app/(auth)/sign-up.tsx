@@ -1,12 +1,15 @@
+import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/design-system/Button';
 import { TextInput, type TextInputPrimitiveProps } from '@/design-system/TextInput';
 import { Toast } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AuthFormLayout } from '@/features/auth/AuthFormLayout';
+import { LegalLine } from '@/features/auth/LegalLine';
 import { PASSWORD_MIN_LENGTH, signUpFormOptions, type SignUpValues } from '@/features/auth/schemas';
 import { useSignUp } from '@/features/auth/useAuth';
 
@@ -46,6 +49,7 @@ export default function SignUpScreen() {
   const { t } = useTranslation('auth');
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     signUp,
     submitting,
@@ -58,14 +62,18 @@ export default function SignUpScreen() {
   } = useSignUp();
   const { control, handleSubmit } = useForm<SignUpValues>(signUpFormOptions);
 
-  const contentStyle = [
-    styles.content,
-    { paddingTop: insets.top + spacing.space6, paddingBottom: insets.bottom + spacing.space6 },
-  ];
-
   if (pendingEmail) {
     return (
-      <View style={[styles.screen, contentStyle, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.pendingScreen,
+          {
+            paddingTop: insets.top + spacing.space6,
+            paddingBottom: insets.bottom + spacing.space6,
+            backgroundColor: colors.background,
+          },
+        ]}
+      >
         <Text style={[styles.title, { color: colors.textPrimary }]}>
           {t('signUp.pending.title')}
         </Text>
@@ -89,13 +97,20 @@ export default function SignUpScreen() {
   }
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={contentStyle}
-      keyboardShouldPersistTaps="handled"
+    <AuthFormLayout
+      title={t('signUp.title')}
+      subtitle={t('signUp.subtitle')}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/welcome'))}
+      backAccessibilityLabel={t('account.back')}
+      primaryButton={
+        <Button
+          label={t('signUp.submit')}
+          loading={submitting}
+          onPress={handleSubmit((values) => signUp(values))}
+        />
+      }
+      bottomRow={<LegalLine />}
     >
-      <Text style={[styles.title, { color: colors.textPrimary }]}>{t('signUp.title')}</Text>
-
       {fields.map(({ name, props }) => (
         <Controller
           key={name}
@@ -118,24 +133,17 @@ export default function SignUpScreen() {
       ))}
 
       {signUpErrorKey && !submitting ? (
-        <Text accessibilityRole="alert" style={[styles.body, { color: colors.error }]}>
+        <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
           {t(signUpErrorKey)}
         </Text>
       ) : null}
-      <Button
-        label={t('signUp.submit')}
-        loading={submitting}
-        onPress={handleSubmit((values) => signUp(values))}
-      />
-    </ScrollView>
+    </AuthFormLayout>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  screen: {
+  pendingScreen: {
     flex: 1,
-  },
-  content: {
     gap: spacing.space4,
     paddingHorizontal: spacing.space6,
   },
@@ -150,5 +158,12 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     fontWeight: t.typography.body.fontWeight,
     lineHeight: t.typography.body.lineHeight,
+  },
+  error: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    fontWeight: t.typography.body.fontWeight,
+    lineHeight: t.typography.body.lineHeight,
+    textAlign: 'center',
   },
 }));
