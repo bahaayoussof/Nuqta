@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import type { BalanceStatus } from '@/lib/balance';
-import { formatCalendarDate } from '@/lib/dates';
+import { formatMonthDay } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 
 import { Icon } from './Icon';
@@ -12,6 +12,7 @@ import { createStyles, useColors, useElevationScheme } from './tokens';
 export interface PersonHeroCardProps {
   name: string;
   subtitle?: string;
+  notes?: string | null;
   balanceMinor: bigint;
   status: BalanceStatus;
   currencyLabel: string;
@@ -104,6 +105,7 @@ function getStateTheme(
 export function PersonHeroCard({
   name,
   subtitle,
+  notes,
   balanceMinor,
   status,
   currencyLabel,
@@ -126,7 +128,9 @@ export function PersonHeroCard({
 
   const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const mutedColor = isDark ? '#78859A' : colors.textSecondary;
-  const statValueColor = isDark ? '#D7DEE9' : colors.textPrimary;
+  const statLabelColor = isDark ? '#6E7A8C' : colors.textSecondary;
+  const statValueColor = isDark ? '#F1F5F9' : colors.textPrimary;
+  const trimmedNotes = notes?.trim();
 
   return (
     <View
@@ -210,6 +214,21 @@ export function PersonHeroCard({
           </View>
         </View>
 
+        {trimmedNotes ? (
+          <View style={styles.notesRow}>
+            <View style={styles.notesIcon}>
+              <Icon name="note" size={14} color={statLabelColor} />
+            </View>
+            <Text
+              style={[styles.notesText, { color: statLabelColor }]}
+              numberOfLines={2}
+              ellipsizeMode="tail"
+            >
+              {trimmedNotes}
+            </Text>
+          </View>
+        ) : null}
+
         <Text style={[styles.balanceLabel, { color: mutedColor }]}>
           {t('common:balance.summaryTitle')}
         </Text>
@@ -263,12 +282,12 @@ export function PersonHeroCard({
               style={[
                 styles.statBox,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault,
                   backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
                 },
               ]}
             >
-              <Text style={[styles.statLabel, { color: mutedColor }]}>
+              <Text style={[styles.statLabel, { color: statLabelColor }]}>
                 {t('details.statsTransactions')}
               </Text>
               <Text style={[styles.statValue, { color: statValueColor }]}>
@@ -279,16 +298,16 @@ export function PersonHeroCard({
               style={[
                 styles.statBox,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault,
                   backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
                 },
               ]}
             >
-              <Text style={[styles.statLabel, { color: mutedColor }]}>
+              <Text style={[styles.statLabel, { color: statLabelColor }]}>
                 {t('details.statsLastTransaction')}
               </Text>
               <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
-                {lastTransactionDate ? formatCalendarDate(lastTransactionDate, i18n.language) : '—'}
+                {lastTransactionDate ? formatMonthDay(lastTransactionDate, i18n.language) : '—'}
               </Text>
             </View>
           </View>
@@ -313,8 +332,8 @@ const useStyles = createStyles((t) => ({
     borderBottomRightRadius: 32,
     borderTopWidth: 1,
     paddingTop: 20,
-    paddingHorizontal: 22,
-    paddingBottom: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 18,
     overflow: 'hidden',
   },
   topRow: {
@@ -330,7 +349,7 @@ const useStyles = createStyles((t) => ({
   name: {
     fontFamily: t.fontFamily,
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 28,
   },
   subtitle: {
@@ -347,6 +366,21 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  notesRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  notesIcon: {
+    marginTop: 2,
+  },
+  notesText: {
+    flex: 1,
+    fontFamily: t.fontFamily,
+    fontSize: 12,
+    lineHeight: 17,
   },
   balanceLabel: {
     fontFamily: t.fontFamily,
@@ -402,22 +436,24 @@ const useStyles = createStyles((t) => ({
   chipText: {
     fontFamily: t.fontFamily,
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 16,
   },
   statsRow: {
-    marginTop: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  statBox: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+  },
+  statBox: {
+    flex: 1,
+    height: 28,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 6,
   },
   statLabel: {
@@ -427,9 +463,9 @@ const useStyles = createStyles((t) => ({
   },
   statValue: {
     fontFamily: t.fontFamily,
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 16,
+    fontSize: 10,
+    fontWeight: '400',
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
 }));

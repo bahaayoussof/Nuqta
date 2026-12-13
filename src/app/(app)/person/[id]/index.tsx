@@ -11,7 +11,6 @@ import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
-import { NotesCard } from '@/design-system/NotesCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
@@ -150,6 +149,7 @@ export default function PersonDetailsScreen() {
           <PersonHeroCard
             name={person.name}
             subtitle={subtitle || undefined}
+            notes={person.notes}
             balanceMinor={balance.balanceMinor}
             status={balance.status}
             currencyLabel={currencyLabel}
@@ -204,15 +204,13 @@ export default function PersonDetailsScreen() {
         </View>
         {transactions.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+            <EmptyState icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
           </View>
         ) : null}
       </>
     );
     footer = (
       <View style={styles.footer}>
-        {person.notes ? <NotesCard title={t('details.notesTitle')} text={person.notes} /> : null}
-
         {person.archivedAt ? null : (
           <View style={styles.delete}>
             <Button
@@ -432,7 +430,7 @@ const useStyles = createStyles((t) => ({
   sectionTitle: {
     fontFamily: t.fontFamily,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 22,
   },
   sortButton: {
