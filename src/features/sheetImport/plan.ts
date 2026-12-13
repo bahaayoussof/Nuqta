@@ -198,10 +198,12 @@ export function buildPlan(
     else if (!received.ok) issue = 'badReceived';
 
     let netMismatch = false;
-    if (issue === null && mapping.net !== null) {
-      const net = readAmount(cellAt(cells, mapping.net), { signed: true });
+    const netCell = cellAt(cells, mapping.net);
+    if (issue === null && netCell !== '') {
+      // A net the app can't read can't be checked, so it is shown as a mismatch too.
+      const net = readAmount(netCell, { signed: true });
       const expected = (received.ok ? received.minor : 0) - (paid.ok ? paid.minor : 0);
-      netMismatch = net.ok && net.minor !== expected;
+      netMismatch = !net.ok || net.minor !== expected;
     }
 
     if (issue === null && noteText) {

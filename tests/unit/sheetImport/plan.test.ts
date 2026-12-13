@@ -116,6 +116,12 @@ describe('buildPlan', () => {
     const plan = buildPlan(t, guessMapping(t.headers), []);
     expect(plan.rows.map((r) => r.netMismatch)).toEqual([true, false, false]);
   });
+
+  it('flags a net it cannot read and skips a blank one', () => {
+    const t = table('الاسم,دفعت,استلمت,الصافي\nعلي,,100,abc\nمنى,,100,');
+    const plan = buildPlan(t, guessMapping(t.headers), []);
+    expect(plan.rows.map((r) => r.netMismatch)).toEqual([true, false]);
+  });
 });
 
 describe('mergeNotes', () => {
