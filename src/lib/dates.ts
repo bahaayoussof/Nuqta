@@ -54,6 +54,25 @@ export function formatCalendarDate(iso: string, language: string): string {
   return format.format(Date.UTC(parts.year, parts.month - 1, parts.day));
 }
 
+const monthDayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** `'2026-12-13'` → `13 ديسمبر` (ar) / `13 December` (en), Latin digits, no year or day shift. */
+export function formatMonthDay(iso: string, language: string): string {
+  const parts = parseIsoDate(iso);
+  if (!parts) return iso;
+  let format = monthDayFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      day: 'numeric',
+      month: 'long',
+      numberingSystem: 'latn',
+      timeZone: 'UTC',
+    });
+    monthDayFormats.set(language, format);
+  }
+  return format.format(Date.UTC(parts.year, parts.month - 1, parts.day));
+}
+
 const monthFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** `(2026, 1)` → `يناير` (ar) / `January` (en); UTC, so no time zone moves the month. */

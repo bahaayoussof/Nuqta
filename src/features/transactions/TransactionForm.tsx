@@ -329,7 +329,7 @@ export function TransactionForm({
                         {
                           color: primaryTextColor,
                           textAlign: rtl ? 'right' : 'left',
-                          fontWeight: field.value ? '700' : '400',
+                          fontWeight: field.value ? '500' : '400',
                         },
                       ]}
                     />

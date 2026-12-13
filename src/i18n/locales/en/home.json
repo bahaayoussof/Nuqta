@@ -13,11 +13,14 @@
     "settled": "Nothing owed in occasions"
   },
   "chart": {
-    "title": "Last 4 months"
+    "title": "Last 4 months",
+    "empty": "No activity in the last 4 months"
   },
   "recent": {
     "title": "Recent transactions",
     "seeAll": "See all",
-    "empty": "No transactions yet"
+    "empty": "No transactions yet",
+    "emptyBody": "Record the first one and it shows up here.",
+    "emptyAction": "Add transaction"
   }
 }

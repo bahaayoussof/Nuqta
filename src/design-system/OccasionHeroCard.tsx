@@ -231,7 +231,7 @@ const useStyles = createStyles((t) => ({
   name: {
     fontFamily: t.fontFamily,
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 28,
   },
   subtitle: {
@@ -305,7 +305,7 @@ const useStyles = createStyles((t) => ({
   statValue: {
     fontFamily: t.fontFamily,
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 17,
     fontVariant: ['tabular-nums'],
   },

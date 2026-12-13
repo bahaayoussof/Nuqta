@@ -63,7 +63,7 @@ function makeTypography(weight600: '500' | '600') {
   return {
     display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
     displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
-    title: { fontSize: 20, fontWeight: '700', lineHeight: 30 },
+    title: { fontSize: 20, fontWeight: '500', lineHeight: 30 },
     headline: { fontSize: 17, fontWeight: weight600, lineHeight: 24 },
     body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
     bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },

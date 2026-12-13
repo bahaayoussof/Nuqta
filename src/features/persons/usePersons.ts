@@ -203,7 +203,7 @@ export function usePerson(id: string) {
  * `not_found` edit (archived meanwhile) surfaces `errors.notFound`; the screen offers the way
  * back to the list.
  */
-export function useSavePerson(id?: string) {
+export function useSavePerson(id?: string, onSaved?: (person: Person) => void) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const mutation = useMutation(savePersonMutationOptions(queryClient));
@@ -212,10 +212,16 @@ export function useSavePerson(id?: string) {
   const save = useCallback(
     (input: PersonInput) =>
       guardedMutate(
-        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
+        {
+          isPending,
+          mutate: (variables) =>
+            mutate(variables, {
+              onSuccess: (person) => (onSaved ? onSaved(person) : router.back()),
+            }),
+        },
         { id, input },
       ),
-    [id, isPending, mutate, router],
+    [id, isPending, mutate, onSaved, router],
   );
 
   return {

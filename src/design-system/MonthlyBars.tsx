@@ -66,6 +66,7 @@ export function MonthlyBars({ title, receivedLabel, paidLabel, months }: Monthly
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
   const max = months.reduce((top, m) => (total(m) > top ? total(m) : top), 0n);
+  if (max === 0n) return null;
 
   return (
     <View
@@ -152,7 +153,7 @@ const useStyles = createStyles((t) => ({
     flexShrink: 1,
     fontFamily: t.fontFamily,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 20,
   },
   // gap-3 between items

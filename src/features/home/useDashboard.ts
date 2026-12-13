@@ -14,7 +14,7 @@ export function useDashboard() {
   const { transactions, loading, error, retry } = useTransactions();
   const summary = useMemo(() => summarizeCashFlow(transactions), [transactions]);
   // The list is already newest date, then newest created (Transactions-tab order): no re-sort.
-  const recent = transactions.slice(0, 3);
+  const recent = transactions.slice(0, 5);
   // ponytail: `todayIso()` is read when the list changes, not at midnight; a Home left open across
   // a month edge shows the old window until the next data change or remount.
   const months = useMemo(() => monthlyTotals(transactions, todayIso()), [transactions]);

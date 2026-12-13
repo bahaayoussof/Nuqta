@@ -200,7 +200,7 @@ export default function OccasionDetailsScreen() {
         </View>
         {transactions.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+            <EmptyState icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
           </View>
         ) : null}
       </>
@@ -384,7 +384,7 @@ const useStyles = createStyles((t) => ({
   sectionTitle: {
     fontFamily: t.fontFamily,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 22,
   },
   sortButton: {

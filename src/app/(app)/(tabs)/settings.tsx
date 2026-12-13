@@ -132,7 +132,7 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
-    fontWeight: '600',
+    fontWeight: '500',
     marginBottom: spacing.space2,
     paddingHorizontal: spacing.space2,
   },

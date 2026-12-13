@@ -42,7 +42,7 @@
   },
   "noPersons": {
     "title": "No people yet",
-    "body": "To record a transaction, add the person first.",
+    "body": "Add someone first, then record what you gave or got.",
     "add": "Add person"
   },
   "validation": {

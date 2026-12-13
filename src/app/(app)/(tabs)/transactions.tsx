@@ -97,14 +97,14 @@ export default function TransactionsScreen() {
       </View>
     );
   } else if (transactions.length === 0) {
-    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
+    body = <EmptyState icon="bill" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
+        icon="search"
         title={t('noResults.title')}
         actionLabel={t('noResults.clear')}
         onAction={() => dispatch({ type: 'clearAll' })}
-        centered
       />
     );
   } else {
@@ -130,7 +130,7 @@ export default function TransactionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(tx) => tx.id}
-          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -175,9 +175,6 @@ const useStyles = createStyles((t) => ({
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
-  },
-  contentEmpty: {
-    flexGrow: 1,
   },
   header: {
     gap: spacing.space4,

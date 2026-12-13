@@ -95,14 +95,14 @@ export default function OccasionsScreen() {
       </View>
     );
   } else if (occasions.length === 0) {
-    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
+    body = <EmptyState icon="confetti" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
+        icon="search"
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
         onAction={() => setQuery('')}
-        centered
       />
     );
   } else {
@@ -136,7 +136,7 @@ export default function OccasionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -181,9 +181,6 @@ const useStyles = createStyles((t) => ({
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
-  },
-  contentEmpty: {
-    flexGrow: 1,
   },
   header: {
     gap: spacing.space4,

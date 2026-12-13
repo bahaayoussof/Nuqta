@@ -23,7 +23,12 @@ export default function AppLayout() {
   // A stack so a pushed screen's AppHeader back action returns to the previous screen.
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="transaction/new"
+          options={{ presentation: 'transparentModal', animation: 'fade' }}
+        />
+      </Stack>
       <ConflictDialog />
     </>
   );

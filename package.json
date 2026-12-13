@@ -55,6 +55,16 @@
     "prettier": "^3.3.3",
     "typescript": "~6.0.3"
   },
+  "expo": {
+    "autolinking": {
+      "//exclude": "A drawer navigator (expo-router/drawer) or expo-router/js-stack WILL CRASH at runtime while these are excluded: their native code is not in the app. Before adding one, remove all three from this list, run `npx expo install react-native-gesture-handler react-native-reanimated react-native-worklets`, and rebuild the native app.",
+      "exclude": [
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-worklets"
+      ]
+    }
+  },
   "jest": {
     "preset": "jest-expo",
     "setupFiles": [

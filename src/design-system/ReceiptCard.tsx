@@ -560,7 +560,7 @@ const useStyles = createStyles((t) => ({
   headerTitle: {
     fontFamily: t.fontFamily,
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 24,
     flexShrink: 1,
   },
@@ -589,7 +589,7 @@ const useStyles = createStyles((t) => ({
   segmentLabel: {
     fontFamily: t.fontFamily,
     fontSize: 13.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 18,
   },
   shadowWrapper: {
@@ -607,7 +607,7 @@ const useStyles = createStyles((t) => ({
   amountLabel: {
     fontFamily: t.fontFamily,
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 16,
     alignSelf: 'flex-start',
   },
@@ -680,13 +680,13 @@ const useStyles = createStyles((t) => ({
   rowLabel: {
     fontFamily: t.fontFamily,
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 14,
   },
   rowValue: {
     fontFamily: t.fontFamily,
     fontSize: 14.5,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 20,
     marginTop: 4,
   },

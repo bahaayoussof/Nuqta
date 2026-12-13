@@ -102,14 +102,14 @@ export default function PersonsScreen() {
       </View>
     );
   } else if (persons.length === 0) {
-    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
+    body = <EmptyState icon="users" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
+        icon="search"
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
         onAction={clearAll}
-        centered
       />
     );
   } else {
@@ -130,7 +130,7 @@ export default function PersonsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(person) => person.id}
-          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -176,9 +176,6 @@ const useStyles = createStyles((t) => ({
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
-  },
-  contentEmpty: {
-    flexGrow: 1,
   },
   header: {
     gap: spacing.space4,
