@@ -5,6 +5,7 @@ import {
   guessMapping,
   mappingIsComplete,
   mappingIsDefault,
+  mergeNotes,
   readAmount,
   toTable,
 } from '@/features/sheetImport/plan';
@@ -108,5 +109,21 @@ describe('buildPlan', () => {
   it('reports totals that do not match', () => {
     const t = table('الاسم,دفعت,استلمت\nعلي,100,\nالمجموع,999,0');
     expect(buildPlan(t, guessMapping(t.headers), []).totals).toBe('mismatch');
+  });
+
+  it('checks the sign of the net column against received minus paid', () => {
+    const t = table('الاسم,دفعت,استلمت,الصافي\nعلي,,100,-100\nمنى,,100,100\nسعد,50,,-50');
+    const plan = buildPlan(t, guessMapping(t.headers), []);
+    expect(plan.rows.map((r) => r.netMismatch)).toEqual([true, false, false]);
+  });
+});
+
+describe('mergeNotes', () => {
+  it('adds a note that only appears inside a longer line', () => {
+    expect(mergeNotes('قابلناه في فرح منى', 'منى')).toBe('قابلناه في فرح منى\nمنى');
+  });
+
+  it('keeps notes unchanged when the note is already a line', () => {
+    expect(mergeNotes('أول\nمنى', 'منى')).toBe('أول\nمنى');
   });
 });

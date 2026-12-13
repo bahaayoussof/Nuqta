@@ -148,10 +148,10 @@ export function readAmount(cell: string, { signed = false } = {}): Amount {
 const cellAt = (cells: readonly string[], index: number | null) =>
   index === null ? '' : (cells[index] ?? '').trim();
 
-/** Notes after adding `extra`: unchanged when already there, else on a new line. */
+/** Notes after adding `extra`: unchanged when it is already one of the lines, else on a new line. */
 export function mergeNotes(current: string | null, extra: string): string {
   if (!current) return extra;
-  if (current.includes(extra)) return current;
+  if (current.split('\n').some((line) => line.trim() === extra)) return current;
   return `${current}\n${extra}`;
 }
 
@@ -200,8 +200,8 @@ export function buildPlan(
     let netMismatch = false;
     if (issue === null && mapping.net !== null) {
       const net = readAmount(cellAt(cells, mapping.net), { signed: true });
-      const diff = Math.abs((received.ok ? received.minor : 0) - (paid.ok ? paid.minor : 0));
-      netMismatch = net.ok && Math.abs(net.minor) !== diff;
+      const expected = (received.ok ? received.minor : 0) - (paid.ok ? paid.minor : 0);
+      netMismatch = net.ok && net.minor !== expected;
     }
 
     if (issue === null && noteText) {
