@@ -200,7 +200,11 @@ export default function OccasionDetailsScreen() {
         </View>
         {transactions.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <EmptyState icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
+            <EmptyState
+              icon="bill"
+              title={t('history.empty.title')}
+              body={t('history.empty.body')}
+            />
           </View>
         ) : null}
       </>

@@ -187,17 +187,11 @@ export default function NewTransactionScreen() {
               },
             ]}
           >
-            {renderSheetHeader(
-              t('persons:form.addTitle'),
-              t('persons:form.close'),
-              () => setAddingPerson(false),
+            {renderSheetHeader(t('persons:form.addTitle'), t('persons:form.close'), () =>
+              setAddingPerson(false),
             )}
             <SheetScope.Provider value>
-              <PersonForm
-                onSubmit={savePerson}
-                pending={savingPerson}
-                errorKey={personErrorKey}
-              />
+              <PersonForm onSubmit={savePerson} pending={savingPerson} errorKey={personErrorKey} />
             </SheetScope.Provider>
           </View>
         </KeyboardAvoidingView>

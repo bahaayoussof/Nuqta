@@ -6,7 +6,7 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { formatAmount } from '@/lib/money';
 
 import { Icon } from './Icon';
-import { createStyles } from './tokens';
+import { createStyles, useColors, useElevationScheme } from './tokens';
 
 export interface HomeHeroCardProps {
   greeting: string;
@@ -21,7 +21,17 @@ type NetStateTheme = {
   amountColor: string;
 };
 
-function getNetStateTheme(netMinor: bigint): NetStateTheme {
+function getNetStateTheme(
+  netMinor: bigint,
+  isDark: boolean,
+  colors: ReturnType<typeof useColors>,
+): NetStateTheme {
+  if (!isDark) {
+    // Light mode (DESIGN.md §6): white hero like the person card, no glow, palette tones.
+    const color =
+      netMinor > 0n ? colors.received : netMinor < 0n ? colors.paid : colors.textPrimary;
+    return { glowColor: color, glowOpacity: 0, amountColor: color };
+  }
   if (netMinor > 0n) {
     return {
       glowColor: '#22C55E',
@@ -53,9 +63,34 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
   const { t, i18n } = useTranslation('home');
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
 
   const netMinor = BigInt(net);
-  const stateTheme = getNetStateTheme(netMinor);
+  const stateTheme = getNetStateTheme(netMinor, isDark, colors);
+  const tone = isDark
+    ? {
+        text: '#F1F5F9',
+        muted: '#6E7A8C',
+        faint: 'rgba(241, 245, 249, 0.34)',
+        statLabel: 'rgba(241, 245, 249, 0.36)',
+        badge: '#1B2532',
+        statBorder: 'rgba(255, 255, 255, 0.07)',
+        statBg: 'rgba(255, 255, 255, 0.018)',
+        received: '#22C55E',
+        paid: '#EF4444',
+      }
+    : {
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        faint: colors.textSecondary,
+        statLabel: colors.textSecondary,
+        badge: colors.surfaceSubtle,
+        statBorder: colors.borderDefault,
+        statBg: colors.surfaceSubtle,
+        received: colors.received,
+        paid: colors.paid,
+      };
   const netAmount = formatAmount(netMinor, language);
   const receivedAmount = formatAmount(received, language);
   const paidAmount = formatAmount(paid, language);
@@ -65,9 +100,16 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
       <Svg style={StyleSheet.absoluteFill} accessible={false}>
         <Defs>
           <LinearGradient id="homeHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
-            <Stop key="0" offset="0" stopColor="#1A2534" />
-            <Stop key="0.45" offset="0.45" stopColor="#141C28" />
-            <Stop key="1" offset="1" stopColor="#111823" />
+            {isDark
+              ? [
+                  <Stop key="0" offset="0" stopColor="#1A2534" />,
+                  <Stop key="0.45" offset="0.45" stopColor="#141C28" />,
+                  <Stop key="1" offset="1" stopColor="#111823" />,
+                ]
+              : [
+                  <Stop key="0" offset="0" stopColor={colors.heroStart} />,
+                  <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
+                ]}
           </LinearGradient>
           <RadialGradient
             id="homeHeroGlow"
@@ -87,20 +129,20 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
           </RadialGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#homeHeroBg)" />
-        <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" />
+        {isDark ? <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" /> : null}
       </Svg>
 
       <View style={styles.topRow}>
-        <Text style={styles.greeting} numberOfLines={2}>
+        <Text style={[styles.greeting, { color: tone.text }]} numberOfLines={2}>
           {greeting}
         </Text>
-        <View style={styles.walletBadge}>
-          <Icon name="wallet" size={18} color="#F1F5F9" />
+        <View style={[styles.walletBadge, { backgroundColor: tone.badge }]}>
+          <Icon name="wallet" size={18} color={tone.text} />
         </View>
       </View>
 
       <View style={styles.balanceBlock}>
-        <Text style={styles.balanceLabel}>{t('card.title')}</Text>
+        <Text style={[styles.balanceLabel, { color: tone.muted }]}>{t('card.title')}</Text>
 
         <View
           accessible
@@ -115,20 +157,28 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
           >
             {netAmount}
           </Text>
-          <Text style={styles.currency}>EGP</Text>
+          <Text style={[styles.currency, { color: tone.faint }]}>EGP</Text>
         </View>
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>{t('transactions:direction.received')}</Text>
-          <Text style={[styles.statValue, { color: '#22C55E' }]} numberOfLines={1}>
+        <View
+          style={[styles.statBox, { borderColor: tone.statBorder, backgroundColor: tone.statBg }]}
+        >
+          <Text style={[styles.statLabel, { color: tone.statLabel }]}>
+            {t('transactions:direction.received')}
+          </Text>
+          <Text style={[styles.statValue, { color: tone.received }]} numberOfLines={1}>
             {receivedAmount}
           </Text>
         </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>{t('transactions:direction.paid')}</Text>
-          <Text style={[styles.statValue, { color: '#EF4444' }]} numberOfLines={1}>
+        <View
+          style={[styles.statBox, { borderColor: tone.statBorder, backgroundColor: tone.statBg }]}
+        >
+          <Text style={[styles.statLabel, { color: tone.statLabel }]}>
+            {t('transactions:direction.paid')}
+          </Text>
+          <Text style={[styles.statValue, { color: tone.paid }]} numberOfLines={1}>
             {paidAmount}
           </Text>
         </View>
@@ -160,14 +210,12 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 22,
     fontWeight: '700',
-    color: '#F1F5F9',
     letterSpacing: -0.4,
   },
   walletBadge: {
     width: 34,
     height: 34,
     borderRadius: 12,
-    backgroundColor: '#1B2532',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -179,7 +227,6 @@ const useStyles = createStyles((t) => ({
   balanceLabel: {
     fontFamily: t.fontFamily,
     fontSize: 12,
-    color: '#6E7A8C',
     textAlign: t.isArabic ? 'right' : 'left',
   },
   amountRow: {
@@ -201,7 +248,6 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 13,
     fontWeight: '700',
-    color: 'rgba(241, 245, 249, 0.34)',
     paddingBottom: 6,
     flexShrink: 0,
   },
@@ -213,18 +259,15 @@ const useStyles = createStyles((t) => ({
   statBox: {
     flex: 1,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
     borderRadius: 12,
     paddingHorizontal: 11,
     paddingTop: 7,
     paddingBottom: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.018)',
     gap: 2,
   },
   statLabel: {
     fontFamily: t.fontFamily,
     fontSize: 10,
-    color: 'rgba(241, 245, 249, 0.36)',
     alignSelf: 'flex-start',
     textAlign: t.isArabic ? 'right' : 'left',
   },
