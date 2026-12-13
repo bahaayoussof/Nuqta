@@ -95,12 +95,7 @@ export function FormScreen({
             {errorText}
           </Text>
         ) : null}
-        <Button
-          label={saveLabel}
-          icon={saveIcon ?? undefined}
-          loading={pending}
-          onPress={onSave}
-        />
+        <Button label={saveLabel} icon={saveIcon ?? undefined} loading={pending} onPress={onSave} />
       </View>
     </KeyboardAvoidingView>
   );

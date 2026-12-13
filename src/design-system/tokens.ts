@@ -247,7 +247,8 @@ export const componentSize = {
   attachmentTile: 64,
   attachmentRemoveBadge: 22,
   attachmentRemoveIcon: 12,
-  attachmentRemoveOffset: -6,
+  /** Inside the tile's corner: Android takes no touches outside a parent's bounds. */
+  attachmentRemoveOffset: 4,
   attachmentDashedWidth: 1.5,
 } as const;
 

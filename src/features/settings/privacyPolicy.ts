@@ -46,7 +46,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           },
           {
             kind: 'p',
-            text: 'لا يقرأ نُقْطَة جهات الاتصال أو الموقع أو الصور أو الكاميرا أو الميكروفون أو بيانات التطبيقات الأخرى، إلا صورة تختارها أنت لترفقها برسالة دعم. أرقام الهواتف هي فقط ما تكتبه بنفسك. عند الضغط على زر الاتصال لشخص ما، يفتح التطبيق شاشة الاتصال في موبايلك بالرقم، ولا يُجري المكالمة بنفسه.',
+            text: 'لا يقرأ نُقْطَة جهات الاتصال أو الموقع أو الصور أو الكاميرا أو الميكروفون أو بيانات التطبيقات الأخرى، إلا صورًا تختارها أنت لترفقها برسالة دعم. أرقام الهواتف هي فقط ما تكتبه بنفسك. عند الضغط على زر الاتصال لشخص ما، يفتح التطبيق شاشة الاتصال في موبايلك بالرقم، ولا يُجري المكالمة بنفسه.',
           },
         ],
       },
@@ -145,7 +145,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك وما كتبته وأي صورة أرفقتها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
+            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك وما كتبته وأي صور أرفقتها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
           },
         ],
       },
@@ -203,7 +203,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           },
           {
             kind: 'p',
-            text: "Nuqta doesn't read your contacts, location, photos, camera, microphone or other apps' data, except a photo you choose to attach to a support message. The only phone numbers it holds are the ones you type in. When you tap Call on a person, the app opens your phone's dialer with that number; it doesn't place the call itself.",
+            text: "Nuqta doesn't read your contacts, location, photos, camera, microphone or other apps' data, except photos you choose to attach to a support message. The only phone numbers it holds are the ones you type in. When you tap Call on a person, the app opens your phone's dialer with that number; it doesn't place the call itself.",
           },
         ],
       },
@@ -305,7 +305,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, what you wrote and any photo you attached. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
+            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, what you wrote and any photos you attached. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
           },
         ],
       },

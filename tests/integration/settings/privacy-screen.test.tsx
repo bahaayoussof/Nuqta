@@ -68,7 +68,7 @@ test('Arabic: the whole policy, in order, with the deletion and support wording'
   );
   expect(all.join('\n')).toContain('يحتفظ التطبيق بآخر 3 نسخ في Drive');
   expect(all.join('\n')).toContain('baha2.youssef@gmail.com');
-  expect(all.join('\n')).toContain('إلا صورة تختارها أنت لترفقها برسالة دعم');
+  expect(all.join('\n')).toContain('إلا صورًا تختارها أنت لترفقها برسالة دعم');
 });
 
 test('English follows the app language', async () => {
@@ -76,7 +76,7 @@ test('English follows the app language', async () => {
   const all = texts(await render());
   expect(all).toContain('Nuqta Privacy Policy');
   expect(all).toContain('Keeping and deleting your data');
-  expect(all.join('\n')).toContain('except a photo you choose to attach to a support message');
+  expect(all.join('\n')).toContain('except photos you choose to attach to a support message');
   expect(all).not.toContain(PRIVACY_POLICY.ar.title);
 });
 

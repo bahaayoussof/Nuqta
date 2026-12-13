@@ -18,7 +18,11 @@ jest.mock('expo-mail-composer', () => ({
 
 const available = MailComposer.isAvailableAsync as jest.Mock;
 const compose = MailComposer.composeAsync as jest.Mock;
-const draft = { subject: 'Nuqta: Question', body: 'Hello\nthere', imageUris: ['file:///cache/p.jpg'] };
+const draft = {
+  subject: 'Nuqta: Question',
+  body: 'Hello\nthere',
+  imageUris: ['file:///cache/p.jpg'],
+};
 let openURL: jest.SpyInstance;
 
 beforeEach(() => {
