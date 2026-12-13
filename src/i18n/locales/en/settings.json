@@ -49,9 +49,13 @@
     "name": "Name",
     "namePlaceholder": "Your name",
     "message": "Message",
-    "messagePlaceholder": "Write what you would like to tell us",
+    "messagePlaceholders": {
+      "complaint": "Describe your complaint",
+      "question": "Write your question"
+    },
     "messageRequired": "Write your message first",
-    "image": "Picture (optional)",
+    "image": "Photos (optional)",
+    "imageCount": "Photos (optional · {{count}} of 5)",
     "addImage": "Add a picture",
     "removeImage": "Remove the picture",
     "imageFailed": "We couldn’t open your photos. Try again.",

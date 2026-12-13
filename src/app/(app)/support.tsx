@@ -14,7 +14,15 @@ import { Icon } from '@/design-system/Icon';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { TextInput } from '@/design-system/TextInput';
 import { Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, icon, radius, spacing, useColors } from '@/design-system/tokens';
+import {
+  componentSize,
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+} from '@/design-system/tokens';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import {
@@ -30,7 +38,7 @@ import {
   type SupportSendResult,
 } from '@/services/support/supportSender';
 
-const THUMB = 64;
+const MAX_IMAGES = 5;
 
 /**
  * Help and support (Dec 12): the type (complaint or question), the name (the notebook's name or
@@ -50,7 +58,7 @@ export default function SupportScreen() {
   // Null until the user types: the shown name follows the saved name once it loads.
   const [typedName, setTypedName] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageUris, setImageUris] = useState<string[]>([]);
   const [messageError, setMessageError] = useState(false);
   const [sending, setSending] = useState(false);
   const [noMailApp, setNoMailApp] = useState(false);
@@ -63,15 +71,25 @@ export default function SupportScreen() {
   const name = typedName ?? savedName;
 
   const pickImage = async () => {
+    const remaining = MAX_IMAGES - imageUris.length;
+    if (remaining <= 0) return;
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 0.7,
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
       });
-      if (!picked.canceled && picked.assets[0]) setImageUri(picked.assets[0].uri);
+      if (!picked.canceled && picked.assets.length > 0) {
+        setImageUris((prev) => [...prev, ...picked.assets.map((a) => a.uri)].slice(0, MAX_IMAGES));
+      }
     } catch {
       showImageFailed();
     }
+  };
+
+  const removeImage = (index: number) => {
+    setImageUris((prev) => prev.filter((_, i) => i !== index));
   };
 
   const send = async () => {
@@ -82,7 +100,7 @@ export default function SupportScreen() {
     setSending(true);
     const draft = buildSupportDraft(
       t,
-      { kind, name, message, imageUri },
+      { kind, name, message, imageUris },
       {
         appVersion: Constants.expoConfig?.version ?? '',
         os: Platform.OS === 'ios' ? 'iOS' : 'Android',
@@ -98,7 +116,7 @@ export default function SupportScreen() {
       showResult();
       if (outcome === 'sent') {
         setMessage('');
-        setImageUri(null);
+        setImageUris([]);
       }
     }
   };
@@ -116,6 +134,16 @@ export default function SupportScreen() {
         ? t('settings:support.openedWithoutImage')
         : t('settings:support.opened');
 
+  const imageLabel =
+    imageUris.length === 0
+      ? t('settings:support.image')
+      : t('settings:support.imageCount', { count: imageUris.length });
+
+  const messagePlaceholder =
+    kind === 'complaint'
+      ? t('settings:support.messagePlaceholders.complaint')
+      : t('settings:support.messagePlaceholders.question');
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader
@@ -129,6 +157,7 @@ export default function SupportScreen() {
         identityCaption={t('settings:support.identityCaption')}
         note={t('settings:support.note')}
         saveLabel={t('settings:support.send')}
+        saveIcon={null}
         onSave={() => void send()}
         pending={sending}
         errorText={null}
@@ -164,7 +193,7 @@ export default function SupportScreen() {
             leadingIcon="note"
             multiline
             label={t('settings:support.message')}
-            placeholder={t('settings:support.messagePlaceholder')}
+            placeholder={messagePlaceholder}
             value={message}
             onChangeText={(text) => {
               setMessage(text);
@@ -173,39 +202,43 @@ export default function SupportScreen() {
             errorText={messageError ? t('settings:support.messageRequired') : undefined}
           />
           <View style={styles.groupedRow}>
-            <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>
-              {t('settings:support.image')}
-            </Text>
-            {imageUri ? (
-              <View style={styles.imageLine}>
-                <Image source={{ uri: imageUri }} style={styles.thumb} />
+            <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{imageLabel}</Text>
+            <View style={styles.photoRow}>
+              {imageUris.map((uri, index) => (
+                <View key={`${uri}-${index}`} style={styles.photoTile}>
+                  <Image source={{ uri }} style={styles.photoImage} />
+                  <Pressable
+                    onPress={() => removeImage(index)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('settings:support.removeImage')}
+                    hitSlop={spacing.space2}
+                    style={[
+                      styles.removeBadge,
+                      {
+                        backgroundColor: colors.attachmentRemoveBg,
+                        borderColor: colors.attachmentRemoveBorder,
+                      },
+                    ]}
+                  >
+                    <Icon
+                      name="close"
+                      size={componentSize.attachmentRemoveIcon}
+                      color={colors.attachmentRemoveIcon}
+                    />
+                  </Pressable>
+                </View>
+              ))}
+              {imageUris.length < MAX_IMAGES ? (
                 <Pressable
-                  onPress={() => setImageUri(null)}
+                  onPress={() => void pickImage()}
                   accessibilityRole="button"
-                  accessibilityLabel={t('settings:support.removeImage')}
-                  hitSlop={spacing.space2}
-                  style={styles.action}
+                  accessibilityLabel={t('settings:support.addImage')}
+                  style={[styles.addTile, { borderColor: colors.attachmentAddBorder }]}
                 >
-                  <Icon name="close" size={icon.size - spacing.space1} color={colors.textMuted} />
-                  <Text style={[styles.actionText, { color: colors.textSecondary }]}>
-                    {t('settings:support.removeImage')}
-                  </Text>
+                  <Icon name="plus" size={icon.size} color={colors.attachmentAddIcon} />
                 </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => void pickImage()}
-                accessibilityRole="button"
-                accessibilityLabel={t('settings:support.addImage')}
-                hitSlop={spacing.space2}
-                style={styles.action}
-              >
-                <Icon name="gallery" size={icon.size - spacing.space1} color={colors.textMuted} />
-                <Text style={[styles.actionText, { color: colors.primary }]}>
-                  {t('settings:support.addImage')}
-                </Text>
-              </Pressable>
-            )}
+              ) : null}
+            </View>
           </View>
         </FormGroup>
       </FormScreen>
@@ -255,27 +288,43 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
-  imageLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
-  thumb: {
-    width: THUMB,
-    height: THUMB,
-    borderRadius: radius.md,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  photoRow: {
+    direction: 'ltr',
+    flexDirection: t.isArabic ? 'row-reverse' : 'row',
+    flexWrap: 'wrap',
     alignSelf: 'flex-start',
-    gap: spacing.space2,
-    minHeight: 44,
+    gap: spacing.space3,
+    paddingTop: spacing.space1,
   },
-  actionText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    fontWeight: t.typography.bodyStrong.fontWeight,
+  photoTile: {
+    width: componentSize.attachmentTile,
+    height: componentSize.attachmentTile,
+  },
+  photoImage: {
+    width: componentSize.attachmentTile,
+    height: componentSize.attachmentTile,
+    borderRadius: radius.xl,
+  },
+  removeBadge: {
+    position: 'absolute',
+    top: componentSize.attachmentRemoveOffset,
+    ...(t.isArabic
+      ? { left: componentSize.attachmentRemoveOffset }
+      : { right: componentSize.attachmentRemoveOffset }),
+    width: componentSize.attachmentRemoveBadge,
+    height: componentSize.attachmentRemoveBadge,
+    borderRadius: radius.full,
+    borderWidth: hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addTile: {
+    width: componentSize.attachmentTile,
+    height: componentSize.attachmentTile,
+    borderRadius: radius.xl,
+    borderWidth: componentSize.attachmentDashedWidth,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 }));

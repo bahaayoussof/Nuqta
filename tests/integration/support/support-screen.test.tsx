@@ -109,7 +109,23 @@ test('an empty message is not sent and asks for it', async () => {
   expect(field(tree, s('message')).props.errorText).toBeUndefined();
 });
 
-test('sending hands the built mail, with the picked picture, to the mail app', async () => {
+test('default is question; switching kind swaps the message placeholder and keeps typed text', async () => {
+  const tree = await render();
+  expect(field(tree, s('message')).props.placeholder).toBe(s('messagePlaceholders.question'));
+
+  await type(tree, s('message'), 'نص مكتوب');
+  await act(async () =>
+    tree.root
+      .find(
+        (n) => n.props?.accessibilityRole === 'radio' && texts(n).includes(s('kinds.complaint')),
+      )
+      .props.onPress(),
+  );
+  expect(field(tree, s('message')).props.placeholder).toBe(s('messagePlaceholders.complaint'));
+  expect(field(tree, s('message')).props.value).toBe('نص مكتوب');
+});
+
+test('sending hands the built mail, with the picked pictures, to the mail app', async () => {
   mockSavedName = 'زكي';
   pick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/p.jpg' }] });
   send.mockResolvedValue('sent');
@@ -123,7 +139,12 @@ test('sending hands the built mail, with the picked picture, to the mail app', a
   );
   await type(tree, s('message'), 'النسخة مش بتترفع');
   await press(tree, s('addImage'));
-  expect(pick).toHaveBeenCalledWith({ mediaTypes: ['images'], quality: 0.7 });
+  expect(pick).toHaveBeenCalledWith({
+    mediaTypes: ['images'],
+    quality: 0.7,
+    allowsMultipleSelection: true,
+    selectionLimit: 5,
+  });
   expect(tree.root.findAllByType(Image)[0].props.source).toEqual({ uri: 'file:///cache/p.jpg' });
 
   await press(tree, s('send'));
@@ -132,11 +153,54 @@ test('sending hands the built mail, with the picked picture, to the mail app', a
   expect(draft.subject).toBe('نُقْطَة: شكوى من زكي');
   expect(draft.body).toContain('النسخة مش بتترفع');
   expect(draft.body).toContain('إصدار التطبيق: 1.0.0');
-  expect(draft.imageUri).toBe('file:///cache/p.jpg');
+  expect(draft.imageUris).toEqual(['file:///cache/p.jpg']);
   // Sent: the form clears and says so.
   expect(field(tree, s('message')).props.value).toBe('');
   expect(tree.root.findAllByType(Image)).toHaveLength(0);
   expect(texts(tree.root)).toContain(s('sent'));
+});
+
+test('up to 5 pictures: label shows live count, add tile hides at 5, removing updates count', async () => {
+  const tree = await render();
+  expect(texts(tree.root)).toContain('صور (اختياري)');
+
+  pick.mockResolvedValueOnce({
+    canceled: false,
+    assets: [
+      { uri: 'file:///cache/1.jpg' },
+      { uri: 'file:///cache/2.jpg' },
+      { uri: 'file:///cache/3.jpg' },
+    ],
+  });
+  await press(tree, s('addImage'));
+  expect(tree.root.findAllByType(Image)).toHaveLength(3);
+  expect(texts(tree.root)).toContain('صور (اختياري · \u20663\u2069 من \u20665\u2069)');
+  expect(() => pressable(tree, s('addImage'))).not.toThrow();
+
+  pick.mockResolvedValueOnce({
+    canceled: false,
+    assets: [{ uri: 'file:///cache/4.jpg' }, { uri: 'file:///cache/5.jpg' }],
+  });
+  await press(tree, s('addImage'));
+  expect(tree.root.findAllByType(Image)).toHaveLength(5);
+  expect(texts(tree.root)).toContain('صور (اختياري · \u20665\u2069 من \u20665\u2069)');
+  expect(
+    tree.root.findAll(
+      (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === s('addImage'),
+    ),
+  ).toHaveLength(0);
+
+  await act(async () => {
+    await tree.root
+      .findAll(
+        (n) =>
+          typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === s('removeImage'),
+      )[0]
+      .props.onPress();
+  });
+  expect(tree.root.findAllByType(Image)).toHaveLength(4);
+  expect(texts(tree.root)).toContain('صور (اختياري · \u20664\u2069 من \u20665\u2069)');
+  expect(() => pressable(tree, s('addImage'))).not.toThrow();
 });
 
 test('a removed picture is not sent; Android shows how to finish in the mail app', async () => {
@@ -147,7 +211,7 @@ test('a removed picture is not sent; Android shows how to finish in the mail app
   await press(tree, s('addImage'));
   await press(tree, s('removeImage'));
   await press(tree, s('send'));
-  expect(send.mock.calls[0][0].imageUri).toBeNull();
+  expect(send.mock.calls[0][0].imageUris).toEqual([]);
   // Not known to be sent: the message stays.
   expect(field(tree, s('message')).props.value).toBe('سؤال');
   expect(texts(tree.root)).toContain(s('opened'));

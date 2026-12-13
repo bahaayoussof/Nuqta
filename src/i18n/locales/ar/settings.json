@@ -49,9 +49,13 @@
     "name": "الاسم",
     "namePlaceholder": "اسمك",
     "message": "الرسالة",
-    "messagePlaceholder": "اكتب اللي حابب تقوله",
+    "messagePlaceholders": {
+      "complaint": "اكتب تفاصيل شكوتك",
+      "question": "اكتب تفاصيل استفسارك"
+    },
     "messageRequired": "اكتب رسالتك الأول",
-    "image": "صورة (اختياري)",
+    "image": "صور (اختياري)",
+    "imageCount": "صور (اختياري · \u2066{{count}}\u2069 من \u20665\u2069)",
     "addImage": "ضيف صورة",
     "removeImage": "شيل الصورة",
     "imageFailed": "مقدرناش نفتح الصور، جرّب تاني.",

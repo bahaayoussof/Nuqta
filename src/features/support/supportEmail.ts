@@ -9,7 +9,7 @@ export interface SupportFormValues {
   kind: SupportKind;
   name: string;
   message: string;
-  imageUri: string | null;
+  imageUris: string[];
 }
 
 /** App version and the phone's system, so a reply can match the build the user runs. */
@@ -50,5 +50,5 @@ export function buildSupportDraft(
     t('settings:support.mail.app', { version: context.appVersion }),
     t('settings:support.mail.device', { os: context.os, version: context.osVersion }),
   ];
-  return { subject, body: lines.join('\n'), imageUri: values.imageUri };
+  return { subject, body: lines.join('\n'), imageUris: values.imageUris };
 }

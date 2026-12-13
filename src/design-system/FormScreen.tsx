@@ -20,6 +20,7 @@ export interface FormScreenProps {
   identityCaption?: string;
   note?: string;
   saveLabel: string;
+  saveIcon?: IconName | null;
   onSave: () => void;
   pending: boolean;
   errorText: string | null;
@@ -31,6 +32,7 @@ export function FormScreen({
   identityCaption,
   note,
   saveLabel,
+  saveIcon = 'check',
   onSave,
   pending,
   errorText,
@@ -93,7 +95,12 @@ export function FormScreen({
             {errorText}
           </Text>
         ) : null}
-        <Button label={saveLabel} icon="check" loading={pending} onPress={onSave} />
+        <Button
+          label={saveLabel}
+          icon={saveIcon ?? undefined}
+          loading={pending}
+          onPress={onSave}
+        />
       </View>
     </KeyboardAvoidingView>
   );

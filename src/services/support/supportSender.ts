@@ -8,8 +8,8 @@ export const SUPPORT_EMAIL = 'baha2.youssef@gmail.com';
 export interface SupportDraft {
   subject: string;
   body: string;
-  /** A local file URI of the picked picture, or null. */
-  imageUri: string | null;
+  /** Local file URIs of the picked pictures, or empty. */
+  imageUris: string[];
 }
 
 /**
@@ -33,7 +33,7 @@ export async function sendSupportMessage(draft: SupportDraft): Promise<SupportSe
         recipients: [SUPPORT_EMAIL],
         subject: draft.subject,
         body: draft.body,
-        attachments: draft.imageUri ? [draft.imageUri] : undefined,
+        attachments: draft.imageUris.length > 0 ? draft.imageUris : undefined,
       });
       if (status === MailComposer.MailComposerStatus.SENT) return 'sent';
       if (status === MailComposer.MailComposerStatus.CANCELLED) return 'cancelled';
@@ -45,7 +45,7 @@ export async function sendSupportMessage(draft: SupportDraft): Promise<SupportSe
   const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
   try {
     await Linking.openURL(url);
-    return draft.imageUri ? 'openedWithoutImage' : 'opened';
+    return draft.imageUris.length > 0 ? 'openedWithoutImage' : 'opened';
   } catch {
     return 'unavailable';
   }

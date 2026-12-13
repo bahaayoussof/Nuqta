@@ -16,7 +16,7 @@ test('Arabic: subject with the kind and name; name, kind, message, version and p
       kind: 'complaint',
       name: '  زكي ',
       message: ' النسخة مش بتترفع \n',
-      imageUri: 'file:///p.jpg',
+      imageUris: ['file:///p.jpg'],
     },
     context,
   );
@@ -33,18 +33,18 @@ test('Arabic: subject with the kind and name; name, kind, message, version and p
       'الجهاز: Android 35',
     ].join('\n'),
   );
-  expect(draft.imageUri).toBe('file:///p.jpg');
+  expect(draft.imageUris).toEqual(['file:///p.jpg']);
 });
 
 test('English, no name: the subject and body leave the name out', async () => {
   await i18n.changeLanguage('en');
   const draft = buildSupportDraft(
     i18n.t,
-    { kind: 'question', name: ' ', message: 'How do I restore?', imageUri: null },
+    { kind: 'question', name: ' ', message: 'How do I restore?', imageUris: [] },
     context,
   );
   expect(draft.subject).toBe('Nuqta: Question');
   expect(draft.body.split('\n')[0]).toBe('Type: Question');
   expect(draft.body).not.toContain('Name:');
-  expect(draft.imageUri).toBeNull();
+  expect(draft.imageUris).toEqual([]);
 });

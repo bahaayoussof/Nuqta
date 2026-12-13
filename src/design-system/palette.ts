@@ -68,6 +68,13 @@ export const colorsLight = {
   heroStart: '#FFFFFF',
   heroEnd: '#F7F8FB',
   wordmark: '#0F172A',
+
+  // Support photo attachment tiles & remove badge.
+  attachmentRemoveBg: '#0F172A',
+  attachmentRemoveBorder: '#FFFFFF',
+  attachmentRemoveIcon: '#FFFFFF',
+  attachmentAddBorder: '#C2CBD6',
+  attachmentAddIcon: '#64748B',
 } as const;
 
 export const colorsDark = {
@@ -117,6 +124,13 @@ export const colorsDark = {
   heroStart: '#1C2634',
   heroEnd: '#0B0F17',
   wordmark: '#FFFFFF',
+
+  // Support photo attachment tiles & remove badge.
+  attachmentRemoveBg: '#0B0F17',
+  attachmentRemoveBorder: '#343E4E',
+  attachmentRemoveIcon: '#C8D2E0',
+  attachmentAddBorder: '#303C4C',
+  attachmentAddIcon: '#6E7A8C',
 } as const;
 
 export type ColorRole = keyof typeof colorsLight;

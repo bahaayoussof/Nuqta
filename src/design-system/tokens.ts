@@ -244,6 +244,11 @@ export const componentSize = {
    * a 390 dp screen. Also the size a later real avatar takes (spec FR-003a).
    */
   avatar: 80,
+  attachmentTile: 64,
+  attachmentRemoveBadge: 22,
+  attachmentRemoveIcon: 12,
+  attachmentRemoveOffset: -6,
+  attachmentDashedWidth: 1.5,
 } as const;
 
 /** 012 profile hero watermark opacity per scheme (spec FR-002: dark 10%, light 7%). */
