@@ -88,107 +88,110 @@ export default function BackupScreen() {
         onBack={() => router.back()}
         backAccessibilityLabel={t('backup:screen.back')}
       />
-      <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
-        {linked && state?.linkedEmail ? (
-          <GoogleAccountHero
-            name={account.data?.name ?? state.linkedName}
-            email={state.linkedEmail}
-            photo={account.data?.photo ?? state.linkedPhoto}
-          />
-        ) : null}
-        <View style={styles.body}>
-          {/* The name Home greets with: typed at the start, or Google's on linking; kept after
+      {/* Below the header, so the toast shows at the top like every other screen. */}
+      <View style={styles.content}>
+        <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
+          {linked && state?.linkedEmail ? (
+            <GoogleAccountHero
+              name={account.data?.name ?? state.linkedName}
+              email={state.linkedEmail}
+              photo={account.data?.photo ?? state.linkedPhoto}
+            />
+          ) : null}
+          <View style={styles.body}>
+            {/* The name Home greets with: typed at the start, or Google's on linking; kept after
               sign-out, and editable here. */}
-          <FormGroup>
-            <SettingsRow
-              icon="user"
-              label={displayName || t('backup:screen.nameEmpty')}
-              accessibilityLabel={`${t('backup:screen.nameRow')}, ${displayName || t('backup:screen.nameEmpty')}`}
-              onPress={() => setEditingName(true)}
-            />
-          </FormGroup>
-          <Text style={[styles.text, { color: colors.textSecondary }]}>
-            {t('backup:screen.intro')}
-          </Text>
-
-          {errorKey ? (
-            <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
-              {t(errorKey)}
+            <FormGroup>
+              <SettingsRow
+                icon="user"
+                label={displayName || t('backup:screen.nameEmpty')}
+                accessibilityLabel={`${t('backup:screen.nameRow')}, ${displayName || t('backup:screen.nameEmpty')}`}
+                onPress={() => setEditingName(true)}
+              />
+            </FormGroup>
+            <Text style={[styles.text, { color: colors.textSecondary }]}>
+              {t('backup:screen.intro')}
             </Text>
-          ) : null}
 
-          {state?.conflict ? (
-            <View style={styles.group}>
-              <Text style={[styles.strong, { color: colors.textPrimary }]}>
-                {t('backup:conflict.title')}
+            {errorKey ? (
+              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+                {t(errorKey)}
               </Text>
-              <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
-            </View>
-          ) : null}
+            ) : null}
 
-          {linked ? (
-            <View style={styles.group}>
-              <Text style={[styles.text, { color: colors.textSecondary }]}>
-                {state?.lastBackupAt
-                  ? t('backup:screen.lastBackup', {
-                      when: formatDateTime(state.lastBackupAt, i18n.language),
-                    })
-                  : t('backup:screen.noBackupYet')}
-              </Text>
-              <Text style={[styles.text, { color: colors.textMuted }]}>
-                {t('backup:screen.auto')}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </AppScrollView>
+            {state?.conflict ? (
+              <View style={styles.group}>
+                <Text style={[styles.strong, { color: colors.textPrimary }]}>
+                  {t('backup:conflict.title')}
+                </Text>
+                <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
+              </View>
+            ) : null}
 
-      <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
-        {!linked ? (
-          <View style={styles.group}>
-            <GoogleButton
-              label={t('backup:screen.link')}
-              busy={actions.link.isPending}
-              onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
-            />
-            <Text style={[styles.caption, { color: colors.textMuted }]}>
-              {t('backup:screen.linkCaption')}
-            </Text>
+            {linked ? (
+              <View style={styles.group}>
+                <Text style={[styles.text, { color: colors.textSecondary }]}>
+                  {state?.lastBackupAt
+                    ? t('backup:screen.lastBackup', {
+                        when: formatDateTime(state.lastBackupAt, i18n.language),
+                      })
+                    : t('backup:screen.noBackupYet')}
+                </Text>
+                <Text style={[styles.text, { color: colors.textMuted }]}>
+                  {t('backup:screen.auto')}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        ) : (
-          <>
-            {unsaved.data ? (
-              <Button
-                label={t('backup:screen.backupNow')}
-                loading={actions.backupNow.isPending}
-                disabled={busy}
-                onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
-              />
-            ) : null}
-            {latest.data ? (
-              <Button
-                label={t('backup:screen.restore')}
-                variant="secondary"
-                loading={actions.restore.isPending}
-                disabled={busy}
-                onPress={() => setConfirm('restore')}
-              />
-            ) : null}
-            <Button
-              label={t('backup:screen.unlink')}
-              variant="destructive-outline"
-              disabled={busy}
-              onPress={() => setConfirm('unlink')}
-            />
-          </>
-        )}
-      </View>
+        </AppScrollView>
 
-      <ToastOverlay position="bottom">
-        <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
-        <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
-        <Toast visible={nameSavedVisible} message={t('backup:screen.nameSaved')} />
-      </ToastOverlay>
+        <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
+          {!linked ? (
+            <View style={styles.group}>
+              <GoogleButton
+                label={t('backup:screen.link')}
+                busy={actions.link.isPending}
+                onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
+              />
+              <Text style={[styles.caption, { color: colors.textMuted }]}>
+                {t('backup:screen.linkCaption')}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {unsaved.data ? (
+                <Button
+                  label={t('backup:screen.backupNow')}
+                  loading={actions.backupNow.isPending}
+                  disabled={busy}
+                  onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
+                />
+              ) : null}
+              {latest.data ? (
+                <Button
+                  label={t('backup:screen.restore')}
+                  variant="secondary"
+                  loading={actions.restore.isPending}
+                  disabled={busy}
+                  onPress={() => setConfirm('restore')}
+                />
+              ) : null}
+              <Button
+                label={t('backup:screen.unlink')}
+                variant="destructive-outline"
+                disabled={busy}
+                onPress={() => setConfirm('unlink')}
+              />
+            </>
+          )}
+        </View>
+
+        <ToastOverlay>
+          <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
+          <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
+          <Toast visible={nameSavedVisible} message={t('backup:screen.nameSaved')} />
+        </ToastOverlay>
+      </View>
 
       <NameSheet
         visible={editingName}
@@ -254,6 +257,7 @@ export default function BackupScreen() {
 
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
+  content: { flex: 1 },
   scroll: { flexGrow: 1 },
   body: { padding: spacing.space6, gap: spacing.space4 },
   group: { gap: spacing.space3 },

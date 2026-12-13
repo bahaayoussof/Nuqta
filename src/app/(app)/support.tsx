@@ -152,131 +152,135 @@ export default function SupportScreen() {
         onClose={() => router.back()}
         closeAccessibilityLabel={t('settings:support.close')}
       />
-      <FormScreen
-        identityIcon="support"
-        identityCaption={t('settings:support.identityCaption')}
-        note={t('settings:support.note')}
-        saveLabel={t('settings:support.send')}
-        saveIcon={null}
-        onSave={() => void send()}
-        pending={sending}
-        errorText={null}
-      >
-        <FormGroup>
-          <View style={styles.groupedRow}>
-            <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>
-              {t('settings:support.kind')}
-            </Text>
-            <SegmentedControl<SupportKind>
-              options={SUPPORT_KINDS.map((value) => ({
-                value,
-                label: supportKindLabel(t, value),
-              }))}
-              selected={kind}
-              onSelect={setKind}
-              accessibilityLabel={t('settings:support.kind')}
-            />
-          </View>
-          <TextInput
-            presentation="grouped"
-            leadingIcon="user"
-            label={t('settings:support.name')}
-            placeholder={t('settings:support.namePlaceholder')}
-            autoCapitalize="words"
-            autoComplete="name"
-            textContentType="name"
-            value={name}
-            onChangeText={setTypedName}
-          />
-          <TextInput
-            presentation="grouped"
-            leadingIcon="note"
-            multiline
-            label={t('settings:support.message')}
-            placeholder={messagePlaceholder}
-            value={message}
-            onChangeText={(text) => {
-              setMessage(text);
-              if (text.trim()) setMessageError(false);
-            }}
-            errorText={messageError ? t('settings:support.messageRequired') : undefined}
-          />
-          <View style={styles.groupedRow}>
-            <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{imageLabel}</Text>
-            <View style={styles.photoRow}>
-              {imageUris.map((uri, index) => (
-                <View key={`${uri}-${index}`} style={styles.photoTile}>
-                  <Image source={{ uri }} style={styles.photoImage} />
-                  <Pressable
-                    onPress={() => removeImage(index)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('settings:support.removeImage')}
-                    hitSlop={spacing.space2}
-                    style={[
-                      styles.removeBadge,
-                      {
-                        backgroundColor: colors.attachmentRemoveBg,
-                        borderColor: colors.attachmentRemoveBorder,
-                      },
-                    ]}
-                  >
-                    <Icon
-                      name="close"
-                      size={componentSize.attachmentRemoveIcon}
-                      color={colors.attachmentRemoveIcon}
-                    />
-                  </Pressable>
-                </View>
-              ))}
-              {imageUris.length < MAX_IMAGES ? (
-                <Pressable
-                  onPress={() => void pickImage()}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('settings:support.addImage')}
-                  style={[styles.addTile, { borderColor: colors.attachmentAddBorder }]}
-                >
-                  <Icon name="plus" size={icon.size} color={colors.attachmentAddIcon} />
-                </Pressable>
-              ) : null}
+      {/* Below the header, so the toast shows at the top like every other screen. */}
+      <View style={styles.content}>
+        <FormScreen
+          identityIcon="support"
+          identityCaption={t('settings:support.identityCaption')}
+          note={t('settings:support.note')}
+          saveLabel={t('settings:support.send')}
+          saveIcon={null}
+          onSave={() => void send()}
+          pending={sending}
+          errorText={null}
+        >
+          <FormGroup>
+            <View style={styles.groupedRow}>
+              <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>
+                {t('settings:support.kind')}
+              </Text>
+              <SegmentedControl<SupportKind>
+                options={SUPPORT_KINDS.map((value) => ({
+                  value,
+                  label: supportKindLabel(t, value),
+                }))}
+                selected={kind}
+                onSelect={setKind}
+                accessibilityLabel={t('settings:support.kind')}
+              />
             </View>
-          </View>
-        </FormGroup>
-      </FormScreen>
+            <TextInput
+              presentation="grouped"
+              leadingIcon="user"
+              label={t('settings:support.name')}
+              placeholder={t('settings:support.namePlaceholder')}
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              value={name}
+              onChangeText={setTypedName}
+            />
+            <TextInput
+              presentation="grouped"
+              leadingIcon="note"
+              multiline
+              label={t('settings:support.message')}
+              placeholder={messagePlaceholder}
+              value={message}
+              onChangeText={(text) => {
+                setMessage(text);
+                if (text.trim()) setMessageError(false);
+              }}
+              errorText={messageError ? t('settings:support.messageRequired') : undefined}
+            />
+            <View style={styles.groupedRow}>
+              <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{imageLabel}</Text>
+              <View style={styles.photoRow}>
+                {imageUris.map((uri, index) => (
+                  <View key={`${uri}-${index}`} style={styles.photoTile}>
+                    <Image source={{ uri }} style={styles.photoImage} />
+                    <Pressable
+                      onPress={() => removeImage(index)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('settings:support.removeImage')}
+                      hitSlop={spacing.space2}
+                      style={[
+                        styles.removeBadge,
+                        {
+                          backgroundColor: colors.attachmentRemoveBg,
+                          borderColor: colors.attachmentRemoveBorder,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        name="close"
+                        size={componentSize.attachmentRemoveIcon}
+                        color={colors.attachmentRemoveIcon}
+                      />
+                    </Pressable>
+                  </View>
+                ))}
+                {imageUris.length < MAX_IMAGES ? (
+                  <Pressable
+                    onPress={() => void pickImage()}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('settings:support.addImage')}
+                    style={[styles.addTile, { borderColor: colors.attachmentAddBorder }]}
+                  >
+                    <Icon name="plus" size={icon.size} color={colors.attachmentAddIcon} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          </FormGroup>
+        </FormScreen>
 
-      <Dialog
-        visible={noMailApp}
-        title={t('settings:support.noMailTitle')}
-        description={t('settings:support.noMailBody', { email: SUPPORT_EMAIL })}
-        cancelLabel={t('settings:support.ok')}
-        onCancel={() => setNoMailApp(false)}
-        extraActions={[
-          {
-            label: t('settings:support.copyEmail'),
-            onPress: () => void copyEmail(),
-            variant: 'primary',
-          },
-        ]}
-      />
+        <Dialog
+          visible={noMailApp}
+          title={t('settings:support.noMailTitle')}
+          description={t('settings:support.noMailBody', { email: SUPPORT_EMAIL })}
+          cancelLabel={t('settings:support.ok')}
+          onCancel={() => setNoMailApp(false)}
+          extraActions={[
+            {
+              label: t('settings:support.copyEmail'),
+              onPress: () => void copyEmail(),
+              variant: 'primary',
+            },
+          ]}
+        />
 
-      <ToastOverlay position="top">
-        <Toast
-          visible={resultVisible}
-          message={resultMessage}
-          variant={result === 'sent' ? 'success' : 'info'}
-        />
-        <Toast visible={copiedVisible} message={t('settings:support.copied')} />
-        <Toast
-          visible={imageFailedVisible}
-          message={t('settings:support.imageFailed')}
-          variant="error"
-        />
-      </ToastOverlay>
+        <ToastOverlay>
+          <Toast
+            visible={resultVisible}
+            message={resultMessage}
+            variant={result === 'sent' ? 'success' : 'info'}
+          />
+          <Toast visible={copiedVisible} message={t('settings:support.copied')} />
+          <Toast
+            visible={imageFailedVisible}
+            message={t('settings:support.imageFailed')}
+            variant="error"
+          />
+        </ToastOverlay>
+      </View>
     </View>
   );
 }
 
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
+  content: { flex: 1 },
   // Same frame as a grouped TextInput row (DESIGN.md §10).
   groupedRow: {
     gap: spacing.space2,

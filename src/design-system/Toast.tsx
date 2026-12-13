@@ -52,20 +52,14 @@ export function hideToasts(): void {
   scrollListeners.forEach((hide) => hide());
 }
 
-/** Floats toasts above the content: no layout space, and they do not scroll with it. */
-export function ToastOverlay({
-  position = 'top',
-  children,
-}: {
-  position?: 'top' | 'bottom';
-  children: ReactNode;
-}) {
+/**
+ * Floats toasts above the content: no layout space, and they do not scroll with it. Always at the
+ * top of its parent (owner, Dec 13): place it in the area below the screen's header.
+ */
+export function ToastOverlay({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.overlay, position === 'top' ? styles.overlayTop : styles.overlayBottom]}
-    >
+    <View pointerEvents="box-none" style={[styles.overlay, styles.overlayTop]}>
       {children}
     </View>
   );
@@ -231,7 +225,6 @@ const useStyles = createStyles((t) => ({
     zIndex: 10,
   },
   overlayTop: { top: spacing.space2 },
-  overlayBottom: { bottom: spacing.space4 },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
