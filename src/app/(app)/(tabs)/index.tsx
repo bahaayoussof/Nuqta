@@ -1,22 +1,20 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { CardSheet } from '@/design-system/CardSheet';
 import { Button } from '@/design-system/Button';
-import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
+import { HomeHeroCard } from '@/design-system/HomeHeroCard';
 import type { IconName } from '@/design-system/Icon';
 import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
-import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
-import { createStyles, spacing, useColors, useHeaderDivider } from '@/design-system/tokens';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
@@ -29,19 +27,14 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
   { key: 'occasion', icon: 'gift', href: '/occasion/new' as Href },
 ];
 
-const HEADER_WORDMARK_HEIGHT = 30;
-const HEADER_WORDMARK_WIDTH = HEADER_WORDMARK_HEIGHT / WORDMARK_ASPECT;
-
 /**
- * Home dashboard (008, DESIGN.md §25): wordmark header, greeting, then the dashboard blocks.
+ * Home dashboard (008, DESIGN.md §25): hero card, then the dashboard blocks.
  * Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation('home');
   const colors = useColors();
-  const headerDividerStyle = useHeaderDivider();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
@@ -49,6 +42,7 @@ export default function HomeScreen() {
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
+  const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const received = t('transactions:direction.received');
   const paid = t('transactions:direction.paid');
@@ -75,46 +69,42 @@ export default function HomeScreen() {
   } else {
     body = (
       <>
-        <CashFlowSummary
-          title={t('card.title')}
-          receivedLabel={received}
-          paidLabel={paid}
-          currencyLabel={currency}
-          receivedMinor={summary.receivedMinor}
-          paidMinor={summary.paidMinor}
-          netMinor={summary.netMinor}
-          direction={summary.direction}
-          directionLabel={t(`card.${summary.direction}`)}
-        />
-        <MonthlyBars
-          title={t('chart.title')}
-          receivedLabel={received}
-          paidLabel={paid}
-          months={months.map(({ year, month, receivedMinor, paidMinor }) => {
-            const label = formatMonthName(year, month, language);
-            return {
-              label,
-              accessibilityLabel: `${label}, ${received} ${formatAmount(receivedMinor, language)} ${currency}, ${paid} ${formatAmount(paidMinor, language)} ${currency}`,
-              receivedMinor,
-              paidMinor,
-            };
-          })}
-        />
+        {months.some((m) => m.receivedMinor + m.paidMinor > 0n) ? (
+          <MonthlyBars
+            title={t('chart.title')}
+            receivedLabel={received}
+            paidLabel={paid}
+            months={months.map(({ year, month, receivedMinor, paidMinor }) => {
+              const label = formatMonthName(year, month, language);
+              return {
+                label,
+                accessibilityLabel: `${label}, ${received} ${formatAmount(receivedMinor, language)} ${currency}, ${paid} ${formatAmount(paidMinor, language)} ${currency}`,
+                receivedMinor,
+                paidMinor,
+              };
+            })}
+          />
+        ) : null}
         <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('recent.title')}
             </Text>
-            <Button
-              label={t('recent.seeAll')}
-              variant="neutral"
-              size="compact"
-              fullWidth={false}
-              onPress={() => router.push('/transactions' as Href)}
-            />
+            {recent.length > 0 ? (
+              <Pressable
+                onPress={() => router.push('/transactions' as Href)}
+                accessibilityRole="button"
+                accessibilityLabel={t('recent.seeAll')}
+                style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllPressed]}
+              >
+                <Text style={[styles.seeAllText, { color: colors.primary }]}>
+                  {t('recent.seeAll')}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           {recent.length === 0 ? (
-            <EmptyState title={t('recent.empty')} />
+            <EmptyState icon="bill" title={t('recent.empty')} />
           ) : (
             recent.map((tx, index) => (
               <GroupedRow key={tx.id} first={index === 0} last={index === recent.length - 1}>
@@ -136,26 +126,14 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top, backgroundColor: colors.background },
-          headerDividerStyle,
-        ]}
-        accessibilityRole="header"
-        accessibilityLabel={t('header.title')}
-      >
-        <View style={styles.headerRow}>
-          <Wordmark width={HEADER_WORDMARK_WIDTH} color={colors.textPrimary} />
-        </View>
-      </View>
       <AppScrollView contentContainerStyle={styles.content}>
-        <View style={styles.greeting}>
-          <Text style={[styles.greetingTitle, { color: colors.textPrimary }]}>
-            {name ? t('greeting.named', { name }) : t('greeting.plain')}
-          </Text>
-        </View>
-        {body}
+        <HomeHeroCard
+          greeting={greeting}
+          net={summary.netMinor}
+          received={summary.receivedMinor}
+          paid={summary.paidMinor}
+        />
+        <View style={styles.lowerContent}>{body}</View>
       </AppScrollView>
       <Fab accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
@@ -186,45 +164,40 @@ const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
-  header: {
-    width: '100%',
-  },
-  headerRow: {
-    height: 56,
-    paddingHorizontal: spacing.space4,
-    direction: 'ltr',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
   content: {
-    padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
-    gap: spacing.space4,
   },
-  // Start-edge Text column (cerebrum bug-035: parent alignItems, not textAlign).
-  greeting: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: spacing.space1,
+  lowerContent: {
+    padding: spacing.space4,
+    gap: spacing.space4,
   },
   sectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.space2,
+    width: '100%',
     paddingBottom: spacing.space2,
+  },
+  seeAllButton: {
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 0,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  seeAllPressed: {
+    opacity: 0.7,
+  },
+  seeAllText: {
+    fontFamily: t.fontFamily,
+    fontSize: 14,
+    fontWeight: '500',
   },
   sectionTitle: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
-  },
-  greetingTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.headline.fontSize,
-    fontWeight: t.typography.headline.fontWeight,
-    lineHeight: t.typography.headline.lineHeight,
   },
   loading: {
     paddingVertical: spacing.space8,
