@@ -261,10 +261,30 @@ export function itemIssue(item: ImportItem): ItemIssue | null {
   return null;
 }
 
-/** The sheet's own totals row, when it has one (`null` per amount it couldn't read). */
+/**
+ * The sheet's own totals row, when it has one: per amount, `null` when the cell is blank or the
+ * column isn't mapped, `'unreadable'` when it holds something that isn't an amount.
+ */
+export type SheetTotal = bigint | null | 'unreadable';
 export interface SheetTotals {
-  paidMinor: number | null;
-  receivedMinor: number | null;
+  paidMinor: SheetTotal;
+  receivedMinor: SheetTotal;
+}
+
+/**
+ * A totals cell. Like `readAmount`, but with no per-transaction limit, since a total can pass it.
+ */
+export function readTotal(cell: string): SheetTotal {
+  if (cell.trim() === '') return null;
+  const amount = readAmount(cell);
+  if (amount.ok) return BigInt(amount.minor);
+  if (amount.negative) return 'unreadable';
+  const s = toLatin(cell)
+    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|£|\$/gi, '')
+    .replace(/[\s\u00a0\u200e\u200f\u2066-\u2069,٬]/g, '')
+    .replace(/٫/g, '.');
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+  return m ? BigInt(m[1]) * 100n + BigInt((m[2] ?? '').padEnd(2, '0')) : 'unreadable';
 }
 
 export interface ReviewData {
@@ -299,8 +319,7 @@ export function buildReview(
       const total = (target: 'paid' | 'received') => {
         const col = find(target);
         if (col === null) return null;
-        const a = readAmount(cell(cells, col));
-        return a.ok ? a.minor : null;
+        return readTotal(cell(cells, col));
       };
       totals = { paidMinor: total('paid'), receivedMinor: total('received') };
       continue;
@@ -396,7 +415,8 @@ export function summarize(
 
   let totals: ReviewSummary['totals'] = 'none';
   if (review.totals) {
-    const fits = (sheet: number | null, sum: bigint) => sheet === null || BigInt(sheet) === sum;
+    // A blank cell isn't checked; one that can't be read doesn't count as a match.
+    const fits = (sheet: SheetTotal, sum: bigint) => sheet === null || sheet === sum;
     totals =
       fits(review.totals.paidMinor, paidMinor) && fits(review.totals.receivedMinor, receivedMinor)
         ? 'match'

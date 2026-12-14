@@ -127,7 +127,7 @@ describe('buildReview', () => {
       ['سامي', 'PAID', 50000, 'فرح', TODAY],
       ['سامي', 'RECEIVED', 25000, 'فرح', TODAY],
     ]);
-    expect(r.totals).toEqual({ paidMinor: 50000, receivedMinor: 25000 });
+    expect(r.totals).toEqual({ paidMinor: 50000n, receivedMinor: 25000n });
   });
 
   it('follows the column order for the amounts and the notes', () => {
@@ -175,6 +175,16 @@ describe('summarize', () => {
     const s = summarize(review(csv), existingNameSet([{ name: 'هدى' }]), 'create');
     expect(s.toAdd).toHaveLength(3);
     expect(s.totals).toBe('match');
+  });
+
+  it('does not call an unreadable total a match, and reads totals past the row limit', () => {
+    const bad = review('الاسم,دفعت,استلمت\nسامي,500,\nالاجمالي,500,كتير');
+    expect(bad.totals).toEqual({ paidMinor: 50000n, receivedMinor: 'unreadable' });
+    expect(summarize(bad, new Set(), 'skip').totals).toBe('mismatch');
+
+    const big = review('الاسم,دفعت\nسامي,"9,000,000"\nهدى,"9,000,000"\nالاجمالي,"18,000,000"');
+    expect(big.totals?.paidMinor).toBe(1_800_000_000n);
+    expect(summarize(big, new Set(), 'skip').totals).toBe('match');
   });
 
   it('leaves unchecked items out of the totals', () => {
