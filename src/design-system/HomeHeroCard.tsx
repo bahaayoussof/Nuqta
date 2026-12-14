@@ -229,6 +229,7 @@ export function HomeHeroCard({
               },
             ]}
           >
+            <View style={[styles.pillDot, { backgroundColor: stateTheme.badgeText }]} />
             <Text style={[styles.pillBadgeText, { color: stateTheme.badgeText }]}>
               {badgeLabel}
             </Text>
@@ -350,9 +351,17 @@ const useStyles = createStyles((t) => ({
     alignSelf: 'flex-end',
     marginTop: 6,
     borderWidth: 1,
-    borderRadius: 9999,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pillDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   pillBadgeText: {
     fontFamily: t.fontFamily,
@@ -371,6 +380,7 @@ const useStyles = createStyles((t) => ({
   amountRow: {
     marginTop: 18,
     maxWidth: '100%',
+    alignSelf: t.isArabic ? 'flex-end' : 'flex-start',
     flexDirection: 'row',
     direction: 'ltr',
     alignItems: 'flex-end',
@@ -417,7 +427,7 @@ const useStyles = createStyles((t) => ({
   },
   panelAmount: {
     maxWidth: '100%',
-    alignSelf: 'flex-start',
+    alignSelf: t.isArabic ? 'flex-end' : 'flex-start',
     direction: 'ltr',
     fontFamily: t.fontFamily,
     fontSize: 24,

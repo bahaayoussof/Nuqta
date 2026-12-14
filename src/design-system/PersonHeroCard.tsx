@@ -214,6 +214,20 @@ export function PersonHeroCard({
                 {subtitle}
               </Text>
             ) : null}
+            {trimmedNotes ? (
+              <View style={styles.notesRow}>
+                <View style={styles.notesIcon}>
+                  <Icon name="note" size={14} color={statLabelColor} />
+                </View>
+                <Text
+                  style={[styles.notesText, { color: statLabelColor }]}
+                  numberOfLines={2}
+                  ellipsizeMode="tail"
+                >
+                  {trimmedNotes}
+                </Text>
+              </View>
+            ) : null}
           </View>
           <View
             style={[
@@ -228,20 +242,18 @@ export function PersonHeroCard({
           </View>
         </View>
 
-        {trimmedNotes ? (
-          <View style={styles.notesRow}>
-            <View style={styles.notesIcon}>
-              <Icon name="note" size={14} color={statLabelColor} />
-            </View>
-            <Text
-              style={[styles.notesText, { color: statLabelColor }]}
-              numberOfLines={2}
-              ellipsizeMode="tail"
-            >
-              {trimmedNotes}
-            </Text>
-          </View>
-        ) : null}
+        <View
+          style={[
+            styles.chip,
+            {
+              backgroundColor: stateTheme.chipBg,
+              borderColor: stateTheme.chipBorder,
+            },
+          ]}
+        >
+          <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
+          <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
+        </View>
 
         <Text style={[styles.balanceLabel, { color: mutedColor }]}>
           {t('common:balance.summaryTitle')}
@@ -256,7 +268,7 @@ export function PersonHeroCard({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.65}
+              minimumFontScale={0.5}
               style={[
                 styles.amount,
                 { color: stateTheme.amountColor },
@@ -271,22 +283,9 @@ export function PersonHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: stateTheme.amountColor }]}>
-              {currencyLabel}
+            <Text style={[styles.currency, { color: mutedColor }]}>
+              {currencyLabel === 'ج.م' ? 'EGP' : currencyLabel || 'EGP'}
             </Text>
-          </View>
-
-          <View
-            style={[
-              styles.chip,
-              {
-                backgroundColor: stateTheme.chipBg,
-                borderColor: stateTheme.chipBorder,
-              },
-            ]}
-          >
-            <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
-            <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
           </View>
         </View>
 
@@ -353,7 +352,6 @@ export function PersonHeroCard({
 
 const useStyles = createStyles((t) => ({
   shadowShell: {
-    marginTop: 14,
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 32,
@@ -418,50 +416,51 @@ const useStyles = createStyles((t) => ({
   },
   balanceLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
-    lineHeight: 16,
-    marginTop: 16,
+    fontSize: 13.5,
+    lineHeight: 18,
+    marginTop: 14,
   },
   amountRow: {
-    marginTop: 7,
+    marginTop: 16,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
+    alignItems: 'flex-end',
   },
   amountGroup: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    direction: 'ltr',
+    justifyContent: 'flex-start',
+    alignItems: 'flex-end',
     gap: 6,
     flex: 1,
     minWidth: 0,
   },
   amount: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.amountLarge.fontSize,
-    fontWeight: t.typography.amountLarge.fontWeight,
-    letterSpacing: t.typography.amountLarge.letterSpacing,
-    lineHeight: t.typography.amountLarge.lineHeight,
+    fontSize: 44,
+    fontWeight: '700',
+    letterSpacing: -1.4,
+    lineHeight: 50,
     includeFontPadding: false,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
   currency: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    fontWeight: t.typography.bodyStrong.fontWeight,
-    lineHeight: t.typography.secondary.lineHeight,
+    fontSize: 12.5,
+    fontWeight: '500',
+    paddingBottom: 6,
     flexShrink: 0,
   },
   chip: {
-    height: 28,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    alignSelf: 'flex-end',
+    marginTop: 6,
+    height: 26,
+    borderRadius: 8,
+    paddingHorizontal: 10,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexShrink: 0,
   },
   chipDot: {
     width: 5,

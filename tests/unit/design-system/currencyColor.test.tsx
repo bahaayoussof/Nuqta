@@ -4,7 +4,6 @@ import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { PersonRow } from '@/design-system/PersonRow';
 import i18n from '@/i18n';
 
@@ -18,11 +17,6 @@ const CUR = 'EGP';
 const person = { currencyLabel: CUR, transactionCount: 1, lastTransactionDate: '2026-12-12' };
 const cases: [string, ReactElement, string[]][] = [
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
-  [
-    'PersonHeroCard',
-    <PersonHeroCard key="ph" name="A" balanceMinor={700n} status="positive" {...person} />,
-    ['7'],
-  ],
   [
     'OccasionHeroCard',
     <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} {...person} />,
