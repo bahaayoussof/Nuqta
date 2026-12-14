@@ -1,35 +1,87 @@
 import { parseCsv } from '@/features/sheetImport/csv';
 import {
-  buildPlan,
-  foldLabel,
-  guessMapping,
-  mappingIsComplete,
-  mappingIsDefault,
-  mergeNotes,
+  amountInputText,
+  assignTarget,
+  buildReview,
+  columnCounts,
+  columnsReady,
+  customNameTaken,
+  detectColumns,
+  existingNameSet,
+  type ImportColumn,
+  itemIssue,
+  moveColumn,
+  parseSheetDate,
   readAmount,
+  summarize,
+  takenTargets,
   toTable,
 } from '@/features/sheetImport/plan';
 
+const TODAY = '2026-12-14';
 const table = (csv: string) => toTable(parseCsv(csv))!;
+const review = (csv: string, edit?: (cols: ImportColumn[]) => ImportColumn[]) => {
+  const t = table(csv);
+  const cols = detectColumns(t);
+  return buildReview(t, edit ? edit(cols) : cols, TODAY);
+};
 
-describe('guessMapping', () => {
-  it('finds the default headers in any order', () => {
-    const m = guessMapping(['ملاحظات', 'استلمت', 'الاسم', 'دفعت']);
-    expect(m).toEqual({ name: 2, paid: 3, received: 1, notes: 0, net: null });
-    expect(mappingIsDefault(m)).toBe(true);
+describe('detectColumns', () => {
+  it('keeps the file order, matches the default headers and ignores the rest', () => {
+    const cols = detectColumns(
+      table('ملاحظات,استلمت,الاسم,دفعت,عمود\nفرح,100,سامي,50,x\nالاجمالي,100,,50,'),
+    );
+    expect(cols.map((c) => [c.header, c.target])).toEqual([
+      ['ملاحظات', 'notes'],
+      ['استلمت', 'received'],
+      ['الاسم', 'name'],
+      ['دفعت', 'paid'],
+      ['عمود', 'ignore'],
+    ]);
+    expect(cols.map((c) => c.type)).toEqual(['text', 'number', 'text', 'number', 'text']);
   });
 
-  it('accepts the older names and spelling variants', () => {
-    const m = guessMapping(['إسم', 'دين علينا', 'نقطه بره', 'الصافى', 'ملاحظة']);
-    expect(m).toEqual({ name: 0, received: 1, paid: 2, net: 3, notes: 4 });
+  it('detects date columns and gives a meaning to the first matching column only', () => {
+    const cols = detectColumns(table('الاسم,التاريخ,اسم\nسامي,05/11/2026,x'));
+    expect(cols.map((c) => [c.target, c.type])).toEqual([
+      ['name', 'text'],
+      ['date', 'date'],
+      ['ignore', 'text'],
+    ]);
+  });
+});
+
+describe('column choices', () => {
+  const cols = detectColumns(table('الاسم,دفعت,س,ص\nسامي,1,a,b'));
+
+  it('greys out meanings another column has', () => {
+    expect([...takenTargets(cols, 2)].sort()).toEqual(['name', 'paid']);
+    expect(takenTargets(cols, 0).has('name')).toBe(false);
   });
 
-  it('leaves unknown headers for the user to choose', () => {
-    const m = guessMapping(['الاسم', 'عمود 1', 'عمود 2']);
-    expect(m.paid).toBeNull();
-    expect(m.received).toBeNull();
-    expect(mappingIsComplete(m)).toBe(false);
-    expect(mappingIsComplete({ ...m, paid: 1 })).toBe(true);
+  it('moves a meaning to the new column and frees the old one', () => {
+    const next = assignTarget(cols, 2, 'paid');
+    expect(next.map((c) => c.target)).toEqual(['name', 'ignore', 'paid', 'ignore']);
+  });
+
+  it('blocks a typed name another column already uses', () => {
+    expect(customNameTaken(cols, 2, 'دفعت')).toBe(true);
+    expect(customNameTaken(cols, 2, ' ص ')).toBe(true);
+    expect(customNameTaken(cols, 2, 'س')).toBe(false);
+    const typed = assignTarget(cols, 2, 'custom', 'المناسبة');
+    expect(customNameTaken(typed, 3, 'المناسبه')).toBe(true);
+  });
+
+  it('needs a name column and at least one money column', () => {
+    expect(columnsReady(cols)).toBe(true);
+    expect(columnsReady(assignTarget(cols, 1, 'ignore'))).toBe(false);
+    expect(columnsReady(assignTarget(cols, 0, 'ignore'))).toBe(false);
+    expect(columnCounts(cols)).toEqual({ mapped: 2, ignored: 2 });
+  });
+
+  it('reorders the columns', () => {
+    expect(moveColumn(cols, 3, 0).map((c) => c.index)).toEqual([3, 0, 1, 2]);
+    expect(moveColumn(cols, 0, 2).map((c) => c.index)).toEqual([1, 2, 0, 3]);
   });
 });
 
@@ -40,96 +92,102 @@ describe('readAmount', () => {
     ['1,500', 150000],
     ['١٢٠٠', 120000],
     ['250 ج.م', 25000],
+    ['EGP 1 000', 100000],
     ['12.5', 1250],
   ])('%s → %d', (cell, minor) => {
     expect(readAmount(cell)).toEqual({ ok: true, minor });
   });
 
-  it('refuses text and negative amounts unless signed', () => {
-    expect(readAmount('abc').ok).toBe(false);
-    expect(readAmount('-100').ok).toBe(false);
-    expect(readAmount('-100', { signed: true })).toEqual({ ok: true, minor: -10000 });
+  it('refuses text and negative amounts', () => {
+    expect(readAmount('abc')).toEqual({ ok: false, negative: false });
+    expect(readAmount('-100')).toEqual({ ok: false, negative: true });
+    expect(readAmount('(100)')).toEqual({ ok: false, negative: true });
   });
 });
 
-describe('buildPlan', () => {
-  const csv = [
-    'الاسم,دفعت,استلمت,الصافي,ملاحظات',
-    'سامي,500,,-500,',
-    'هدى,,1000,1000,من الفرح',
-    'كريم,200,300,999,',
-    ',,,,',
-    'ليلى,abc,,,',
-    'الإجمالي,700,1300,600,',
-  ].join('\n');
-
-  it('turns rows into people and transactions and skips the totals row', () => {
-    const t = table(csv);
-    const plan = buildPlan(t, guessMapping(t.headers), []);
-    expect(plan.rows.map((r) => r.name)).toEqual(['سامي', 'هدى', 'كريم', 'ليلى']);
-    expect(plan.newPersons).toBe(3);
-    expect(plan.transactions).toBe(4);
-    expect(plan.paidMinor).toBe(70000n);
-    expect(plan.receivedMinor).toBe(130000n);
-    expect(plan.issues).toBe(1);
-    expect(plan.rows[3].issue).toBe('badPaid');
-    expect(plan.rows[2].netMismatch).toBe(true);
-    expect(plan.rows[0].netMismatch).toBe(false);
-    expect(plan.totals).toBe('match');
-    expect(plan.notes.get(`new:${foldLabel('هدى')}`)).toBe('من الفرح');
+describe('parseSheetDate', () => {
+  it.each([
+    ['05/11/2026', '2026-11-05'],
+    ['5-1-2026', '2026-01-05'],
+    ['2026-11-05', '2026-11-05'],
+    ['٠٥/١١/٢٠٢٦', '2026-11-05'],
+  ])('%s → %s', (cell, iso) => {
+    expect(parseSheetDate(cell)).toBe(iso);
   });
 
-  it('adds to an existing person and merges their notes once', () => {
-    const t = table('الاسم,دفعت,استلمت,ملاحظات\nأحمد,100,,جديد\nاحمد,,50,قديم');
-    const plan = buildPlan(t, guessMapping(t.headers), [{ id: 'p1', name: 'احمد', notes: 'قديم' }]);
-    expect(plan.rows.every((r) => r.target.kind === 'existing')).toBe(true);
-    expect(plan.newPersons).toBe(0);
-    expect(plan.existingPersons).toBe(1);
-    expect(plan.notes.get('p1')).toBe('قديم\nجديد');
-    expect(plan.totals).toBe('none');
+  it.each(['31/02/2026', 'yesterday', '11/2026', ''])('refuses %s', (cell) => {
+    expect(parseSheetDate(cell)).toBeNull();
   });
+});
 
-  it('puts two rows of the same new name on one person', () => {
-    const t = table('الاسم,دفعت,استلمت\nمنى,100,\nمُنى,,40');
-    const plan = buildPlan(t, guessMapping(t.headers), []);
-    expect(plan.newPersons).toBe(1);
-    expect(plan.transactions).toBe(2);
-  });
-
-  it('flags a name two existing people share', () => {
-    const t = table('الاسم,دفعت,استلمت\nعلي,100,');
-    const plan = buildPlan(t, guessMapping(t.headers), [
-      { id: 'a', name: 'علي', notes: null },
-      { id: 'b', name: 'على', notes: null },
+describe('buildReview', () => {
+  it('gives one item per amount and leaves blank, zero and totals rows out', () => {
+    const r = review('الاسم,دفعت,استلمت,ملاحظات\nسامي,500,250,فرح\nهدى,,0,\nالاجمالي,500,250,');
+    expect(r.items.map((i) => [i.name, i.direction, i.amountMinor, i.note, i.date])).toEqual([
+      ['سامي', 'PAID', 50000, 'فرح', TODAY],
+      ['سامي', 'RECEIVED', 25000, 'فرح', TODAY],
     ]);
-    expect(plan.rows[0].issue).toBe('ambiguousName');
-    expect(plan.transactions).toBe(0);
+    expect(r.totals).toEqual({ paidMinor: 50000, receivedMinor: 25000 });
   });
 
-  it('reports totals that do not match', () => {
-    const t = table('الاسم,دفعت,استلمت\nعلي,100,\nالمجموع,999,0');
-    expect(buildPlan(t, guessMapping(t.headers), []).totals).toBe('mismatch');
+  it('follows the column order for the amounts and the notes', () => {
+    const r = review('الاسم,دفعت,س,استلمت,ملاحظات\nسامي,1,x,2,y', (cols) =>
+      moveColumn(assignTarget(cols, 2, 'custom', 'المناسبة'), 3, 1),
+    );
+    expect(r.items.map((i) => i.direction)).toEqual(['RECEIVED', 'PAID']);
+    expect(r.items[0].note).toBe('المناسبة: x\ny');
   });
 
-  it('checks the sign of the net column against received minus paid', () => {
-    const t = table('الاسم,دفعت,استلمت,الصافي\nعلي,,100,-100\nمنى,,100,100\nسعد,50,,-50');
-    const plan = buildPlan(t, guessMapping(t.headers), []);
-    expect(plan.rows.map((r) => r.netMismatch)).toEqual([true, false, false]);
+  it('takes the row date from the date column, or today', () => {
+    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,بكرة');
+    expect(r.items.map((i) => i.date)).toEqual(['2026-03-04', TODAY]);
   });
 
-  it('flags a net it cannot read and skips a blank one', () => {
-    const t = table('الاسم,دفعت,استلمت,الصافي\nعلي,,100,abc\nمنى,,100,');
-    const plan = buildPlan(t, guessMapping(t.headers), []);
-    expect(plan.rows.map((r) => r.netMismatch)).toEqual([true, false]);
+  it('flags negative or unreadable amounts and leaves them unchecked', () => {
+    const r = review('الاسم,دفعت,استلمت\nسامي,-100,abc\n,50,');
+    expect(r.items.map((i) => [itemIssue(i), i.included])).toEqual([
+      ['negativeAmount', false],
+      ['badAmount', false],
+      ['noName', false],
+    ]);
   });
 });
 
-describe('mergeNotes', () => {
-  it('adds a note that only appears inside a longer line', () => {
-    expect(mergeNotes('قابلناه في فرح منى', 'منى')).toBe('قابلناه في فرح منى\nمنى');
+describe('summarize', () => {
+  const csv = 'الاسم,دفعت,استلمت\nسامي,500,\nهدى,,1000\nهدى,200,\nليلى,x,\nالاجمالي,700,1000';
+
+  it('skips existing names by default and counts them', () => {
+    const s = summarize(review(csv), existingNameSet([{ name: 'هدي' }]), 'skip');
+    expect(s.toAdd.map((i) => i.name)).toEqual(['سامي']);
+    expect(s).toMatchObject({
+      paidMinor: 50000n,
+      receivedMinor: 0n,
+      counts: { all: 4, PAID: 3, RECEIVED: 1 },
+      existingNames: 1,
+      existingItems: 2,
+      skipped: 2,
+      flagged: 1,
+      totals: 'mismatch',
+    });
   });
 
-  it('keeps notes unchanged when the note is already a line', () => {
-    expect(mergeNotes('أول\nمنى', 'منى')).toBe('أول\nمنى');
+  it('adds existing names when asked and checks the totals row', () => {
+    const s = summarize(review(csv), existingNameSet([{ name: 'هدى' }]), 'create');
+    expect(s.toAdd).toHaveLength(3);
+    expect(s.totals).toBe('match');
   });
+
+  it('leaves unchecked items out of the totals', () => {
+    const r = review(csv);
+    r.items[0].included = false;
+    const s = summarize(r, new Set(), 'skip');
+    expect(s.paidMinor).toBe(20000n);
+    expect(s.skipped).toBe(1);
+  });
+});
+
+it('writes minor units back as the amount field text', () => {
+  expect(amountInputText(12550)).toBe('125.50');
+  expect(amountInputText(100)).toBe('1');
+  expect(amountInputText(null)).toBe('');
 });

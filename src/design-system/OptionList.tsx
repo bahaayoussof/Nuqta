@@ -15,6 +15,10 @@ export interface OptionListItem<T extends string> {
   icon?: IconName;
   /** Optional muted second line (005 person picker: relationship or phone). */
   caption?: string | null;
+  /** Shown greyed and can't be picked (import: a meaning another column already has). */
+  disabled?: boolean;
+  /** Short muted tag at the end of the row, such as "مستخدم". */
+  tag?: string | null;
 }
 
 export interface OptionListProps<T extends string> {
@@ -28,19 +32,21 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup">
-      {options.map(({ value, label, icon: iconName, caption }, index) => {
+      {options.map(({ value, label, icon: iconName, caption, disabled, tag }, index) => {
         const isSelected = value === selected;
         return (
           <Pressable
             key={value}
             onPress={() => onSelect(value)}
+            disabled={disabled}
             accessibilityRole="radio"
-            accessibilityLabel={caption ? `${label}, ${caption}` : label}
-            accessibilityState={{ selected: isSelected, checked: isSelected }}
+            accessibilityLabel={[label, caption, tag].filter(Boolean).join(', ')}
+            accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
             style={({ pressed }) => [
               styles.row,
               index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
-              pressed && { backgroundColor: colors.surfaceSubtle },
+              pressed && !disabled && { backgroundColor: colors.surfaceSubtle },
+              disabled && styles.disabled,
             ]}
           >
             {iconName ? (
@@ -66,6 +72,11 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
                 </Text>
               ) : null}
             </View>
+            {tag ? (
+              <Text style={[styles.tag, { color: colors.textMuted, borderColor: colors.divider }]}>
+                {tag}
+              </Text>
+            ) : null}
             {isSelected ? (
               <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
             ) : null}
@@ -98,6 +109,17 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
+  },
+  tag: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    borderWidth: hairlineWidth,
+    borderRadius: spacing.space2,
+    paddingHorizontal: spacing.space2,
+  },
+  disabled: {
+    opacity: 0.45,
   },
   selectedLabel: {
     fontWeight: t.typography.bodyStrong.fontWeight,

@@ -1,0 +1,270 @@
+import { useTranslation } from 'react-i18next';
+import { Pressable, Text, View } from 'react-native';
+
+import { FilterChips } from '@/design-system/FilterChips';
+import { FormGroup } from '@/design-system/FormGroup';
+import { Icon } from '@/design-system/Icon';
+import { SegmentedControl } from '@/design-system/SegmentedControl';
+import { SettingsRow } from '@/design-system/SettingsRow';
+import { createStyles, icon, spacing, useColors } from '@/design-system/tokens';
+import { formatAmount } from '@/lib/money';
+
+import {
+  type DuplicateMode,
+  foldLabel,
+  type ImportItem,
+  itemIssue,
+  type ReviewSummary,
+} from './plan';
+
+export type ReviewFilter = 'all' | 'PAID' | 'RECEIVED';
+
+const LTR = (text: string) => `⁦${text}⁩`;
+
+interface ReviewHeaderProps {
+  summary: ReviewSummary;
+  filter: ReviewFilter;
+  onFilter: (filter: ReviewFilter) => void;
+  duplicateMode: DuplicateMode;
+  onDuplicateMode: (mode: DuplicateMode) => void;
+  onColumns: () => void;
+}
+
+/**
+ * Step 3's top (owner spec, figure 6): the totals line (what will be added, and whether it agrees
+ * with the sheet's totals row), the way back to the columns, the existing-names choice (skip by
+ * default) and the type filter.
+ */
+export function ReviewHeader({
+  summary,
+  filter,
+  onFilter,
+  duplicateMode,
+  onDuplicateMode,
+  onColumns,
+}: ReviewHeaderProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language === 'en' ? 'en' : 'ar';
+  const money = (minor: bigint) =>
+    LTR(`${formatAmount(minor, language)} ${t('transactions:form.currency')}`);
+
+  return (
+    <View style={styles.body}>
+      <View style={styles.totals}>
+        <Text
+          style={[styles.strong, { color: colors.textPrimary }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {t('settings:sheetImport.review.total', {
+            paid: money(summary.paidMinor),
+            received: money(summary.receivedMinor),
+          })}
+        </Text>
+        {summary.totals !== 'none' ? (
+          <Text
+            style={[
+              styles.caption,
+              { color: summary.totals === 'match' ? colors.success : colors.warning },
+            ]}
+          >
+            {t(
+              summary.totals === 'match'
+                ? 'settings:sheetImport.review.totalsMatch'
+                : 'settings:sheetImport.review.totalsMismatch',
+            )}
+          </Text>
+        ) : null}
+        {summary.flagged > 0 ? (
+          <Text style={[styles.caption, { color: colors.error }]}>
+            {t('settings:sheetImport.review.flagged', { n: summary.flagged })}
+          </Text>
+        ) : null}
+      </View>
+
+      <FormGroup>
+        <SettingsRow
+          icon="filter"
+          label={t('settings:sheetImport.review.columns')}
+          value={t('settings:sheetImport.review.columnsValue')}
+          onPress={onColumns}
+        />
+      </FormGroup>
+
+      {summary.existingNames > 0 ? (
+        <View style={styles.existing}>
+          <Text style={[styles.text, { color: colors.textSecondary }]}>
+            {t('settings:sheetImport.review.existing', {
+              names: summary.existingNames,
+              rows: summary.existingItems,
+            })}
+          </Text>
+          <SegmentedControl
+            options={[
+              { value: 'skip', label: t('settings:sheetImport.review.skipExisting') },
+              { value: 'create', label: t('settings:sheetImport.review.createExisting') },
+            ]}
+            selected={duplicateMode}
+            onSelect={onDuplicateMode}
+          />
+        </View>
+      ) : null}
+
+      <FilterChips
+        options={[
+          { value: 'all', label: t('settings:sheetImport.review.all', { n: summary.counts.all }) },
+          {
+            value: 'PAID',
+            label: t('settings:sheetImport.review.paid', { n: summary.counts.PAID }),
+          },
+          {
+            value: 'RECEIVED',
+            label: t('settings:sheetImport.review.received', { n: summary.counts.RECEIVED }),
+          },
+        ]}
+        selected={filter}
+        onSelect={onFilter}
+      />
+    </View>
+  );
+}
+
+interface ReviewRowProps {
+  item: ImportItem;
+  /** The name exists in Nuqta and existing names are skipped. */
+  willSkip: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+}
+
+/** One review row: checkbox, name, type, amount and the pencil (figure 6). */
+export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language === 'en' ? 'en' : 'ar';
+  const issue = itemIssue(item);
+  const out = !item.included || issue !== null || willSkip;
+  const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
+  const name = item.name.trim() || t('settings:sheetImport.review.noName');
+  const amount =
+    item.amountMinor !== null
+      ? formatAmount(item.amountMinor, language)
+      : item.amountText.trim() || '-';
+
+  return (
+    <View style={styles.row}>
+      <Pressable
+        onPress={onToggle}
+        disabled={issue !== null}
+        accessibilityRole="checkbox"
+        accessibilityLabel={`${t('settings:sheetImport.review.include')}, ${name}`}
+        accessibilityState={{ checked: item.included && issue === null, disabled: issue !== null }}
+        hitSlop={spacing.space2}
+        style={[
+          styles.check,
+          {
+            borderColor: item.included && !issue ? colors.primary : colors.borderStrong,
+            backgroundColor: item.included && !issue ? colors.primary : undefined,
+            opacity: issue ? 0.4 : 1,
+          },
+        ]}
+      >
+        {item.included && !issue ? (
+          <Icon name="check" size={icon.size - spacing.space3} color={colors.primaryText} />
+        ) : null}
+      </Pressable>
+
+      <View style={[styles.rowText, out && styles.dim]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.strong, { color: colors.textPrimary }, !item.included && styles.struck]}
+        >
+          {name}
+        </Text>
+        <Text style={[styles.caption, { color: issue ? colors.error : typeColor }]}>
+          {issue
+            ? t(`settings:sheetImport.issues.${issue}`)
+            : willSkip
+              ? t('settings:sheetImport.review.willSkip')
+              : t(
+                  item.direction === 'PAID'
+                    ? 'transactions:direction.paid'
+                    : 'transactions:direction.received',
+                )}
+        </Text>
+      </View>
+
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.5}
+        style={[
+          styles.amount,
+          { color: issue ? colors.error : colors.textPrimary },
+          out && styles.dim,
+        ]}
+      >
+        {LTR(amount)}
+      </Text>
+
+      <Pressable
+        onPress={onEdit}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('settings:sheetImport.review.edit')}, ${name}`}
+        hitSlop={spacing.space2}
+        style={styles.pen}
+      >
+        <Icon name="pen" size={icon.size - spacing.space2} color={colors.textSecondary} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Whether the item's name exists and existing names are skipped. */
+export function skippedAsExisting(
+  item: ImportItem,
+  existing: ReadonlySet<string>,
+  mode: DuplicateMode,
+): boolean {
+  return mode === 'skip' && existing.has(foldLabel(item.name));
+}
+
+const useStyles = createStyles((t) => ({
+  body: { padding: spacing.space4, gap: spacing.space4 },
+  totals: { gap: spacing.space1, alignItems: 'flex-start' },
+  existing: { gap: spacing.space2 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space3,
+  },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Stretched text, start-aligned under the root direction (bug-007 / bug-035).
+  rowText: { flex: 1, gap: 2, alignItems: 'flex-start' },
+  dim: { opacity: 0.45 },
+  struck: { textDecorationLine: 'line-through' },
+  amount: {
+    maxWidth: '35%',
+    fontFamily: t.fontFamily,
+    ...t.typography.bodyStrong,
+    fontVariant: ['tabular-nums'],
+    writingDirection: 'ltr',
+  },
+  pen: { padding: spacing.space1 },
+  text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
+  caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },
+  strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
+}));

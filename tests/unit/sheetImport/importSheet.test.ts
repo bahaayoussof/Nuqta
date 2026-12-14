@@ -1,7 +1,15 @@
-// Sheet import saves a plan in one transaction: new people, notes on existing people and one
-// transaction per amount; a failing write saves nothing.
+// Sheet import saves the chosen items in one transaction: new people (one per name) and one
+// transaction per item with its own date and note; existing people are never touched; a failing
+// write saves nothing.
 import { parseCsv } from '@/features/sheetImport/csv';
-import { buildPlan, guessMapping, toTable } from '@/features/sheetImport/plan';
+import {
+  buildReview,
+  detectColumns,
+  type DuplicateMode,
+  existingNameSet,
+  summarize,
+  toTable,
+} from '@/features/sheetImport/plan';
 import { importSheet, planChanges } from '@/services/import/sheetImportRepository';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/local/localStore';
 
@@ -33,41 +41,50 @@ afterEach(() => {
   db.close();
 });
 
-async function planFor(csv: string) {
+async function itemsFor(csv: string, mode: DuplicateMode = 'skip') {
   const table = toTable(parseCsv(csv))!;
-  const persons = (await store.list('person')).map((p) => ({
-    id: p.id,
-    name: String(p.name),
-    notes: (p.notes as string | null) ?? null,
-  }));
-  return buildPlan(table, guessMapping(table.headers), persons);
+  const review = buildReview(table, detectColumns(table), '2026-12-14');
+  const people = (await store.list('person')).map((p) => ({ name: String(p.name) }));
+  return summarize(review, existingNameSet(people), mode).toAdd;
 }
 
-it('creates people and transactions and updates existing notes', async () => {
-  const plan = await planFor(
-    'الاسم,دفعت,استلمت,ملاحظات\nسامي,500,250,\nهدى,,1000,من الفرح\nليلى,x,,\nالاجمالي,500,1250,',
+it('creates people and dated transactions, skipping names that exist', async () => {
+  const items = await itemsFor(
+    'الاسم,دفعت,استلمت,التاريخ,ملاحظات\nسامي,500,250,05/11/2026,فرح\nهدى,,1000,,\nليلى,x,,,\nسامى,100,,,\nالاجمالي,600,1250,,',
   );
-  const result = await importSheet(plan, '2026-12-13');
+  const result = await importSheet(items);
   expect(result).toEqual({ persons: 1, transactions: 3 });
 
   const persons = await store.list('person');
   expect(persons.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
-  expect(persons.find((p) => p.id === EXISTING)?.notes).toBe('جارتنا\nمن الفرح');
+  expect(persons.find((p) => p.id === EXISTING)?.notes).toBe('جارتنا');
 
-  const balances = await store.balances();
   const sami = persons.find((p) => p.name === 'سامي')!;
-  expect(balances.get(sami.id)?.balanceMinor).toBe(-25000n);
-  expect(balances.get(EXISTING)?.balanceMinor).toBe(100000n);
+  const balances = await store.balances();
+  expect(balances.get(sami.id)?.balanceMinor).toBe(-35000n);
+  expect(balances.has(EXISTING)).toBe(false);
 
   const txs = await store.list('transaction');
-  expect(txs.every((t) => t.transaction_date === '2026-12-13' && t.occasion_id === null)).toBe(
-    true,
+  expect(txs.map((t) => [t.direction, t.amount_minor, t.transaction_date, t.note]).sort()).toEqual(
+    [
+      ['PAID', 10000, '2026-12-14', null],
+      ['PAID', 50000, '2026-11-05', 'فرح'],
+      ['RECEIVED', 25000, '2026-11-05', 'فرح'],
+    ].sort(),
   );
+  expect(txs.every((t) => t.occasion_id === null)).toBe(true);
+});
+
+it('makes a new person for an existing name when asked', async () => {
+  const items = await itemsFor('الاسم,استلمت\nهدى,300', 'create');
+  expect(await importSheet(items)).toEqual({ persons: 1, transactions: 1 });
+  const persons = await store.list('person');
+  expect(persons.filter((p) => p.name === 'هدى')).toHaveLength(2);
 });
 
 it('saves nothing when one write fails', async () => {
-  const plan = await planFor('الاسم,دفعت,استلمت\nسامي,500,\nكريم,100,');
-  const { changes } = planChanges(plan, '2026-12-13');
+  const items = await itemsFor('الاسم,دفعت,استلمت\nسامي,500,\nكريم,100,');
+  const { changes } = planChanges(items);
   // The last write breaks the table's amount check, after the others ran.
   changes[changes.length - 1].values.amount_minor = 0;
   await expect(store.writeMany(changes)).rejects.toThrow();

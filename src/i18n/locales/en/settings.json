@@ -83,59 +83,100 @@
   "sheetImport": {
     "title": "Import from a sheet",
     "back": "Back",
-    "intro": "Download the sheet from Google Sheets as a CSV file (File, then Download, then CSV), then pick it here. You see everything before it is saved.",
-    "columnsHint": "Columns: Name, Paid, Received, Notes. If the names differ, you choose each column yourself.",
-    "pick": "Choose a CSV file",
-    "pickAnother": "Choose another file",
-    "readFailed": "We couldn't read this file. Make sure it is a CSV file.",
-    "peopleFailed": "We couldn't read your people, so the preview can't be shown. Try again.",
-    "retry": "Try again",
+    "close": "Close",
+    "readFailed": "We couldn't read this file. Make sure it's a CSV file.",
     "empty": "The file is empty.",
-    "columns": "Columns",
-    "fields": {
+    "noRows": "The file only has a header row, with no rows under it.",
+    "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
+    "retry": "Try again",
+    "failed": "We couldn't add them, and nothing was saved. Try again.",
+    "storageFull": "Your device storage is full, and nothing was saved.",
+    "step": "Step {{n}} of 3",
+    "pick": {
+      "title": "Choose the file",
+      "intro": "Download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV), then pick it here. Nothing is saved until you tap Add.",
+      "hint": "Usual columns: Name, Paid, Received, Notes.",
+      "button": "Choose a CSV file",
+      "another": "Choose another file",
+      "rows": "{{n}} rows",
+      "next": "Continue"
+    },
+    "columns": {
+      "title": "Match the columns",
+      "hint": "Pick what each column means, and drag ⠿ to reorder the columns.",
+      "mapped": "Matched: {{n}}",
+      "ignored": "Ignored: {{n}}",
+      "next": "Continue to review",
+      "needed": "Pick the name column, and the Paid or Received column.",
+      "taken": "Used",
+      "custom": "Type another column name…",
+      "customTitle": "Column name",
+      "customHint": "Type the column's name as it is in the sheet. Its value goes into each row's note.",
+      "customPlaceholder": "For example: Occasion",
+      "customTaken": "This name is already used by another column",
+      "customConfirm": "Done",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "drag": "Drag to reorder the column"
+    },
+    "targets": {
       "name": "Name",
       "paid": "Paid",
       "received": "Received",
       "notes": "Notes",
-      "net": "Net"
+      "date": "Date",
+      "ignore": "Ignore"
     },
-    "noColumn": "Not in the file",
-    "mappingNeeded": "Some columns weren't found. Choose the name column, and the paid or received column.",
-    "date": "Date of these gifts",
-    "summary": {
-      "new": "New people: {{n}}",
-      "existing": "Existing people: {{n}}",
-      "transactions": "Gifts to save: {{n}}",
-      "paid": "Paid: {{amount}}",
-      "received": "Received: {{amount}}"
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date"
     },
-    "totalsMatch": "The sums match the sheet's totals row.",
-    "totalsMismatch": "The sums don't match the sheet's totals row.",
-    "issuesCount": "Rows with a problem, not saved: {{n}}",
-    "badge": {
-      "new": "New",
-      "existing": "Existing"
+    "review": {
+      "title": "Review the import",
+      "total": "To add: paid {{paid}} · received {{received}}",
+      "totalsMatch": "Matches the sheet's totals row.",
+      "totalsMismatch": "Differs from the sheet's totals row.",
+      "columns": "Columns",
+      "columnsValue": "Matched",
+      "all": "All ({{n}})",
+      "paid": "Paid ({{n}})",
+      "received": "Received ({{n}})",
+      "existing": "Names you already have: {{names}} ({{rows}} rows)",
+      "skipExisting": "Skip them",
+      "createExisting": "New person",
+      "willSkip": "Already there, will be skipped",
+      "flagged": "Rows to fix before they can be added: {{n}}",
+      "empty": "This sheet has no amounts.",
+      "noName": "No name",
+      "include": "Add",
+      "edit": "Edit",
+      "add": "Add",
+      "nothing": "No rows will be added."
     },
     "issues": {
       "noName": "No name",
       "nameTooLong": "Name longer than 100 characters",
-      "badPaid": "Paid amount isn't a valid number",
-      "badReceived": "Received amount isn't a valid number",
-      "notesTooLong": "Notes longer than 500 characters",
-      "ambiguousName": "More than one person has this name"
+      "badAmount": "The amount isn't a valid number",
+      "negativeAmount": "The amount is negative",
+      "noteTooLong": "Note longer than 500 characters"
     },
-    "netMismatch": "The sheet's net is different",
-    "line": "Row {{n}}",
-    "import": "Save the gifts",
-    "confirmTitle": "Save these gifts?",
-    "confirmBody": "New people: {{persons}}, gifts: {{transactions}}, dated {{date}}.",
-    "confirmSkipped": "Rows with a problem won't be saved: {{n}}.",
-    "confirm": "Save",
-    "cancel": "Cancel",
-    "done": "Gifts saved",
-    "failed": "We couldn't save, and nothing was saved. Try again.",
-    "storageFull": "The phone's storage is full, and nothing was saved.",
-    "nothing": "There is nothing to save in this file.",
-    "close": "Close"
+    "edit": {
+      "title": "Edit row",
+      "personPlaceholder": "Type the name",
+      "nameRequired": "Type the name.",
+      "nameTooLong": "The name is longer than 100 characters.",
+      "save": "Save"
+    },
+    "done": {
+      "title": "Import finished",
+      "added": "Added: {{n}}",
+      "people": "New people: {{n}}",
+      "skipped": "Skipped: {{n}}",
+      "failed": "Failed: {{n}}",
+      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "finish": "Done",
+      "again": "Import another file"
+    }
   }
 }

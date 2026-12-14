@@ -14,7 +14,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
 import { OCCASION_TYPES } from '@/types/occasions';
-import { IMPORT_FIELDS } from '@/features/sheetImport/plan';
+import { COLUMN_TARGETS, COLUMN_TYPES, ITEM_ISSUES } from '@/features/sheetImport/plan';
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
@@ -96,15 +96,9 @@ const TEMPLATES: Record<string, string[]> = {
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
-  'settings:sheetImport.fields.*': values(...IMPORT_FIELDS),
-  'settings:sheetImport.issues.*': values(
-    'noName',
-    'nameTooLong',
-    'badPaid',
-    'badReceived',
-    'notesTooLong',
-    'ambiguousName',
-  ), // RowIssue
+  'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
+  'settings:sheetImport.types.*': values(...COLUMN_TYPES),
+  'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
 };
 
 describe('i18n completeness (011)', () => {
