@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -131,6 +132,7 @@ export function PersonHeroCard({
   const statLabelColor = isDark ? '#6E7A8C' : colors.textSecondary;
   const statValueColor = isDark ? '#F1F5F9' : colors.textPrimary;
   const trimmedNotes = notes?.trim();
+  const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
 
   return (
     <View
@@ -144,15 +146,27 @@ export function PersonHeroCard({
       ]}
     >
       <View
+        onLayout={(e) => {
+          const { width: w, height: h } = e.nativeEvent.layout;
+          setCardSize((prev) =>
+            prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+          );
+        }}
         style={[
           styles.card,
           {
+            backgroundColor: isDark ? '#121A24' : colors.heroEnd,
             borderTopWidth: isDark ? 1 : 0,
             borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
           },
         ]}
       >
-        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+        <Svg
+          style={StyleSheet.absoluteFill}
+          width={cardSize?.width}
+          height={cardSize?.height}
+          accessible={false}
+        >
           <Defs>
             {/* 158deg CSS linear-gradient: (0.313, 0.036) -> (0.687, 0.964) */}
             <LinearGradient id="personHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
@@ -287,10 +301,20 @@ export function PersonHeroCard({
                 },
               ]}
             >
-              <Text style={[styles.statLabel, { color: statLabelColor }]}>
+              <Text
+                style={[styles.statLabel, { color: statLabelColor }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {t('details.statsTransactions')}
               </Text>
-              <Text style={[styles.statValue, { color: statValueColor }]}>
+              <Text
+                style={[styles.statValue, { color: statValueColor }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                ellipsizeMode="tail"
+              >
                 {formatNumber(transactionCount, language)}
               </Text>
             </View>
@@ -303,10 +327,20 @@ export function PersonHeroCard({
                 },
               ]}
             >
-              <Text style={[styles.statLabel, { color: statLabelColor }]}>
+              <Text
+                style={[styles.statLabel, { color: statLabelColor }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {t('details.statsLastTransaction')}
               </Text>
-              <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
+              <Text
+                style={[styles.statValue, { color: statValueColor }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                ellipsizeMode="tail"
+              >
                 {lastTransactionDate ? formatMonthDay(lastTransactionDate, i18n.language) : '—'}
               </Text>
             </View>
@@ -333,7 +367,7 @@ const useStyles = createStyles((t) => ({
     borderTopWidth: 1,
     paddingTop: 20,
     paddingHorizontal: 20,
-    paddingBottom: 18,
+    paddingBottom: 14,
     overflow: 'hidden',
   },
   topRow: {
@@ -386,7 +420,7 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 11.5,
     lineHeight: 16,
-    marginTop: 24,
+    marginTop: 16,
   },
   amountRow: {
     marginTop: 7,
@@ -408,6 +442,7 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.typography.amountLarge.fontWeight,
     letterSpacing: t.typography.amountLarge.letterSpacing,
     lineHeight: t.typography.amountLarge.lineHeight,
+    includeFontPadding: false,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
@@ -440,32 +475,35 @@ const useStyles = createStyles((t) => ({
     lineHeight: 16,
   },
   statsRow: {
-    marginTop: 12,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   statBox: {
     flex: 1,
+    minWidth: 0,
     height: 28,
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 4,
+    overflow: 'hidden',
   },
   statLabel: {
+    flexShrink: 1,
     fontFamily: t.fontFamily,
     fontSize: 11,
     lineHeight: 15,
   },
   statValue: {
-    fontFamily: t.fontFamily,
-    fontSize: 10,
-    fontWeight: '400',
-    fontVariant: ['tabular-nums'],
     flexShrink: 1,
+    fontFamily: t.fontFamily,
+    fontSize: 11,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
 }));

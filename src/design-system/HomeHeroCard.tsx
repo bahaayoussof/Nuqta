@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
@@ -10,15 +11,20 @@ import { createStyles, useColors, useElevationScheme } from './tokens';
 
 export interface HomeHeroCardProps {
   greeting: string;
+  owedToMe: bigint | number;
+  iOwe: bigint | number;
   net: bigint | number;
-  received: bigint | number;
-  paid: bigint | number;
+  onPressOwedToMe?: () => void;
+  onPressIOwe?: () => void;
 }
 
 type NetStateTheme = {
   glowColor: string;
   glowOpacity: number;
   amountColor: string;
+  badgeBg?: string;
+  badgeBorder?: string;
+  badgeText?: string;
 };
 
 function getNetStateTheme(
@@ -27,16 +33,41 @@ function getNetStateTheme(
   colors: ReturnType<typeof useColors>,
 ): NetStateTheme {
   if (!isDark) {
-    // Light mode (DESIGN.md §6): white hero like the person card, no glow, palette tones.
-    const color =
-      netMinor > 0n ? colors.received : netMinor < 0n ? colors.paid : colors.textPrimary;
-    return { glowColor: color, glowOpacity: 0, amountColor: color };
+    if (netMinor > 0n) {
+      return {
+        glowColor: colors.received,
+        glowOpacity: 0,
+        amountColor: colors.received,
+        badgeBg: colors.receivedSurface,
+        badgeBorder: 'rgba(22, 163, 74, 0.25)',
+        badgeText: colors.received,
+      };
+    }
+    if (netMinor < 0n) {
+      return {
+        glowColor: colors.paid,
+        glowOpacity: 0,
+        amountColor: colors.paid,
+        badgeBg: colors.paidSurface,
+        badgeBorder: 'rgba(220, 38, 38, 0.25)',
+        badgeText: colors.paid,
+      };
+    }
+    return {
+      glowColor: colors.textPrimary,
+      glowOpacity: 0,
+      amountColor: colors.textPrimary,
+    };
   }
+
   if (netMinor > 0n) {
     return {
       glowColor: '#22C55E',
       glowOpacity: 0.2,
       amountColor: '#22C55E',
+      badgeBg: 'rgba(34, 197, 94, 0.14)',
+      badgeBorder: 'rgba(34, 197, 94, 0.28)',
+      badgeText: '#22C55E',
     };
   }
   if (netMinor < 0n) {
@@ -44,6 +75,9 @@ function getNetStateTheme(
       glowColor: '#EF4444',
       glowOpacity: 0.2,
       amountColor: '#EF4444',
+      badgeBg: 'rgba(239, 68, 68, 0.14)',
+      badgeBorder: 'rgba(239, 68, 68, 0.28)',
+      badgeText: '#EF4444',
     };
   }
   return {
@@ -54,10 +88,17 @@ function getNetStateTheme(
 }
 
 /**
- * Full-width Home dashboard hero card: greeting with wallet badge, net balance with EGP currency,
- * and received / paid summary boxes.
+ * Full-width Home dashboard hero card: greeting with wallet icon, net status pill badge,
+ * net balance (ليك − عليك) with EGP currency, and edge-to-edge ليك / عليك panels.
  */
-export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProps) {
+export function HomeHeroCard({
+  greeting,
+  owedToMe,
+  iOwe,
+  net,
+  onPressOwedToMe,
+  onPressIOwe,
+}: HomeHeroCardProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation('home');
@@ -65,39 +106,62 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
+  const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
 
+  const owedToMeMinor = BigInt(owedToMe);
+  const iOweMinor = BigInt(iOwe);
   const netMinor = BigInt(net);
+  const bothZero = owedToMeMinor === 0n && iOweMinor === 0n;
   const stateTheme = getNetStateTheme(netMinor, isDark, colors);
+
   const tone = isDark
     ? {
         text: '#F1F5F9',
         muted: '#6E7A8C',
-        faint: 'rgba(241, 245, 249, 0.34)',
-        statLabel: 'rgba(241, 245, 249, 0.36)',
-        badge: '#1B2532',
-        statBorder: 'rgba(255, 255, 255, 0.07)',
-        statBg: 'rgba(255, 255, 255, 0.018)',
+        faint: 'rgba(241, 245, 249, 0.38)',
+        panelLabel: 'rgba(241, 245, 249, 0.55)',
+        walletBg: '#1B2532',
+        panelDivider: 'rgba(255, 255, 255, 0.08)',
+        owedPanelBg: 'rgba(34, 197, 94, 0.08)',
+        iOwePanelBg: 'rgba(239, 68, 68, 0.08)',
         received: '#22C55E',
         paid: '#EF4444',
       }
     : {
         text: colors.textPrimary,
         muted: colors.textSecondary,
-        faint: colors.textSecondary,
-        statLabel: colors.textSecondary,
-        badge: colors.surfaceSubtle,
-        statBorder: colors.borderDefault,
-        statBg: colors.surfaceSubtle,
+        faint: colors.textMuted,
+        panelLabel: colors.textSecondary,
+        walletBg: colors.surfaceSubtle,
+        panelDivider: colors.divider,
+        owedPanelBg: 'rgba(22, 163, 74, 0.08)',
+        iOwePanelBg: 'rgba(220, 38, 38, 0.08)',
         received: colors.received,
         paid: colors.paid,
       };
+
   const netAmount = formatAmount(netMinor, language);
-  const receivedAmount = formatAmount(received, language);
-  const paidAmount = formatAmount(paid, language);
+  const owedToMeAmount = formatAmount(owedToMeMinor, language);
+  const iOweAmount = formatAmount(iOweMinor, language);
+
+  const badgeLabel =
+    netMinor > 0n ? t('card.badgeOwedToMe') : netMinor < 0n ? t('card.badgeIOwe') : null;
+  const onPressBadge = netMinor > 0n ? onPressOwedToMe : netMinor < 0n ? onPressIOwe : undefined;
 
   return (
-    <View style={[styles.card, { paddingTop: insets.top + 14 }]}>
-      <Svg style={StyleSheet.absoluteFill} accessible={false}>
+    <View
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setCardSize((prev) => (prev && prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+      }}
+      style={[styles.card, { backgroundColor: isDark ? '#111823' : colors.heroEnd }]}
+    >
+      <Svg
+        style={StyleSheet.absoluteFill}
+        width={cardSize?.width}
+        height={cardSize?.height}
+        accessible={false}
+      >
         <Defs>
           <LinearGradient id="homeHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
             {isDark
@@ -132,57 +196,110 @@ export function HomeHeroCard({ greeting, net, received, paid }: HomeHeroCardProp
         {isDark ? <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" /> : null}
       </Svg>
 
-      <View style={styles.topRow}>
-        <Text style={[styles.greeting, { color: tone.text }]} numberOfLines={2}>
-          {greeting}
-        </Text>
-        <View style={[styles.walletBadge, { backgroundColor: tone.badge }]}>
-          <Icon name="wallet" size={18} color={tone.text} />
+      <View style={[styles.upperContent, { paddingTop: insets.top + 14, paddingBottom: bothZero ? 16 : 12 }]}>
+        <View style={styles.topRow}>
+          <Text style={[styles.greeting, { color: tone.text }]} numberOfLines={2}>
+            {greeting}
+          </Text>
+          <View style={[styles.walletBadge, { backgroundColor: tone.walletBg }]}>
+            <Icon name="wallet" size={18} color={tone.text} />
+          </View>
         </View>
-      </View>
 
-      <View style={styles.balanceBlock}>
-        <Text style={[styles.balanceLabel, { color: tone.muted }]}>{t('card.title')}</Text>
-
-        <View
-          accessible
-          accessibilityLabel={`${t('card.title')}, ${netAmount} EGP`}
-          style={styles.amountRow}
-        >
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.65}
-            style={[styles.amount, { color: stateTheme.amountColor }]}
+        {badgeLabel ? (
+          <Pressable
+            onPress={onPressBadge}
+            disabled={!onPressBadge}
+            accessibilityRole="button"
+            accessibilityLabel={badgeLabel}
+            style={({ pressed }) => [
+              styles.pillBadge,
+              {
+                backgroundColor: stateTheme.badgeBg,
+                borderColor: stateTheme.badgeBorder,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
           >
-            {netAmount}
-          </Text>
-          <Text style={[styles.currency, { color: tone.faint }]}>EGP</Text>
+            <Text style={[styles.pillBadgeText, { color: stateTheme.badgeText }]}>
+              {badgeLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <View style={[styles.balanceBlock, { marginTop: badgeLabel ? 10 : 18 }]}>
+          <Text style={[styles.balanceLabel, { color: tone.muted }]}>{t('card.title')}</Text>
+
+          <View
+            accessible
+            accessibilityLabel={`${t('card.title')}, ${netAmount} EGP`}
+            style={styles.amountRow}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={[styles.amount, { color: stateTheme.amountColor }]}
+            >
+              {netAmount}
+            </Text>
+            <Text style={[styles.currency, { color: tone.muted }]}>EGP</Text>
+          </View>
         </View>
       </View>
 
-      <View style={styles.statsRow}>
-        <View
-          style={[styles.statBox, { borderColor: tone.statBorder, backgroundColor: tone.statBg }]}
-        >
-          <Text style={[styles.statLabel, { color: tone.statLabel }]}>
-            {t('transactions:direction.received')}
-          </Text>
-          <Text style={[styles.statValue, { color: tone.received }]} numberOfLines={1}>
-            {receivedAmount}
-          </Text>
+      {!bothZero ? (
+        <View style={[styles.panelsRow, { borderTopColor: tone.panelDivider }]}>
+          <Pressable
+            onPress={onPressOwedToMe}
+            disabled={!onPressOwedToMe}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('card.owedToMe')}, ${owedToMeAmount} EGP`}
+            style={({ pressed }) => [
+              styles.panel,
+              { backgroundColor: tone.owedPanelBg, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Text style={[styles.panelLabel, { color: tone.panelLabel }]}>
+              {t('card.owedToMe')}
+            </Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={[
+                styles.panelAmount,
+                { color: owedToMeMinor > 0n ? tone.received : tone.text },
+              ]}
+            >
+              {owedToMeAmount}
+            </Text>
+          </Pressable>
+
+          <View style={[styles.panelDivider, { backgroundColor: tone.panelDivider }]} />
+
+          <Pressable
+            onPress={onPressIOwe}
+            disabled={!onPressIOwe}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('card.iOwe')}, ${iOweAmount} EGP`}
+            style={({ pressed }) => [
+              styles.panel,
+              { backgroundColor: tone.iOwePanelBg, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Text style={[styles.panelLabel, { color: tone.panelLabel }]}>{t('card.iOwe')}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={[styles.panelAmount, { color: iOweMinor > 0n ? tone.paid : tone.text }]}
+            >
+              {iOweAmount}
+            </Text>
+          </Pressable>
         </View>
-        <View
-          style={[styles.statBox, { borderColor: tone.statBorder, backgroundColor: tone.statBg }]}
-        >
-          <Text style={[styles.statLabel, { color: tone.statLabel }]}>
-            {t('transactions:direction.paid')}
-          </Text>
-          <Text style={[styles.statValue, { color: tone.paid }]} numberOfLines={1}>
-            {paidAmount}
-          </Text>
-        </View>
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -194,10 +311,11 @@ const useStyles = createStyles((t) => ({
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 18,
     overflow: 'hidden',
+  },
+  upperContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
   },
   topRow: {
     flexDirection: 'row',
@@ -220,17 +338,31 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
     flexShrink: 0,
   },
+  pillBadge: {
+    alignSelf: 'flex-end',
+    marginTop: 6,
+    borderWidth: 1,
+    borderRadius: 9999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  pillBadgeText: {
+    fontFamily: t.fontFamily,
+    fontSize: 10.5,
+    fontWeight: '700',
+    lineHeight: 14,
+  },
   balanceBlock: {
-    marginTop: 26,
     alignItems: 'flex-start',
   },
   balanceLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     textAlign: t.isArabic ? 'right' : 'left',
   },
   amountRow: {
-    marginTop: 7,
+    marginTop: 18,
+    maxWidth: '100%',
     flexDirection: 'row',
     direction: 'ltr',
     alignItems: 'flex-end',
@@ -240,44 +372,51 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 46,
     fontWeight: '700',
+    lineHeight: 52,
+    includeFontPadding: false,
     letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
   currency: {
     fontFamily: t.fontFamily,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '500',
     paddingBottom: 6,
     flexShrink: 0,
   },
-  statsRow: {
-    marginTop: 11,
+  panelsRow: {
     flexDirection: 'row',
-    gap: 10,
+    borderTopWidth: 1,
   },
-  statBox: {
+  panelDivider: {
+    width: 1,
+  },
+  panel: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 11,
-    paddingTop: 7,
-    paddingBottom: 8,
-    gap: 2,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 7,
   },
-  statLabel: {
+  panelLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 10,
-    alignSelf: 'flex-start',
+    fontSize: 12,
+    fontWeight: '500',
     textAlign: t.isArabic ? 'right' : 'left',
   },
-  statValue: {
+  panelAmount: {
+    maxWidth: '100%',
+    alignSelf: 'flex-start',
+    direction: 'ltr',
     fontFamily: t.fontFamily,
-    fontSize: 15,
+    fontSize: 24,
     fontWeight: '700',
-    alignSelf: 'flex-end',
-    textAlign: t.isArabic ? 'left' : 'right',
-    lineHeight: 17,
+    lineHeight: 28,
+    includeFontPadding: false,
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
 }));

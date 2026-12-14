@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -27,6 +27,10 @@ import {
 } from '@/features/persons/usePersons';
 
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
+
+function isBalanceFilter(value: string | undefined): value is BalanceFilter {
+  return value === 'all' || value === 'positive' || value === 'negative' || value === 'settled';
+}
 
 /**
  * One list row. Memoized with a stable `onOpen`, so a keystroke, chip tap or toast no longer
@@ -62,9 +66,19 @@ export default function PersonsScreen() {
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
+  const { filter: filterParam } = useLocalSearchParams<{ filter?: string }>();
   const { persons, loading, error, retry } = usePersons();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<BalanceFilter>('all');
+  const [prevFilterParam, setPrevFilterParam] = useState(filterParam);
+  const [filter, setFilter] = useState<BalanceFilter>(() =>
+    isBalanceFilter(filterParam) ? filterParam : 'all',
+  );
+  if (filterParam !== prevFilterParam) {
+    setPrevFilterParam(filterParam);
+    if (isBalanceFilter(filterParam)) {
+      setFilter(filterParam);
+    }
+  }
   const index = useMemo(() => personSearchIndex(persons), [persons]);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);

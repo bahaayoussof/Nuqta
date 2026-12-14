@@ -10,11 +10,11 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  balancesQueryOptions,
   invalidateTransactionNames,
   LOCAL_READ,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
+import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { Person, PersonInput } from '@/types/persons';
@@ -31,8 +31,7 @@ export const personsMutationKeys = {
   archive: ['persons', 'archive'] as const,
 };
 
-/** Derived balances by person (005 `balances()` query; never stored, never serialized). */
-export type PersonBalances = ReadonlyMap<string, { balanceMinor: bigint; status: BalanceStatus }>;
+export type { PersonBalances };
 
 const NO_BALANCE = deriveBalance([]);
 
@@ -149,21 +148,21 @@ export function guardedMutate<T>(
 export function usePersons() {
   const { i18n } = useTranslation();
   const query = useQuery(personsListQueryOptions);
-  const balances = useQuery(balancesQueryOptions);
+  const balances = useBalances();
   const { refetch, data } = query;
-  const refetchBalances = balances.refetch;
+  const retryBalances = balances.retry;
   const retry = useCallback(() => {
     void refetch();
-    void refetchBalances();
-  }, [refetch, refetchBalances]);
+    retryBalances();
+  }, [refetch, retryBalances]);
   const persons = useMemo(
-    () => (data ? toPersonListItems(data, i18n.language, balances.data) : []),
-    [data, i18n.language, balances.data],
+    () => (data ? toPersonListItems(data, i18n.language, balances.byPerson ?? undefined) : []),
+    [data, i18n.language, balances.byPerson],
   );
-  const failed = query.isError ? query.error : balances.isError ? balances.error : null;
+  const failed = query.isError ? query.error : balances.error;
   return {
     persons,
-    loading: (query.isPending || balances.isPending) && failed === null,
+    loading: (query.isPending || balances.loading) && failed === null,
     error: failed !== null ? personsErrorKey(failed) : null,
     retry,
   };
@@ -175,12 +174,10 @@ export function usePersons() {
  */
 export function usePerson(id: string) {
   const query = useQuery(personDetailQueryOptions(id));
-  const balances = useQuery(balancesQueryOptions);
+  const balances = useBalances();
   const list = useQuery(transactionsListQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const refetchBalances = balances.refetch;
-  const retryBalance = useCallback(() => void refetchBalances(), [refetchBalances]);
   const transactions = useMemo(
     () => (list.data ?? []).filter((t) => t.personId === id),
     [list.data, id],
@@ -189,10 +186,10 @@ export function usePerson(id: string) {
     person: query.data ?? null,
     // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
     // person → a real settled 0 (no transactions).
-    balance: balances.data ? (balances.data.get(id) ?? NO_BALANCE) : null,
-    retryBalance,
+    balance: balances.byPerson ? (balances.byPerson.get(id) ?? NO_BALANCE) : null,
+    retryBalance: balances.retry,
     transactions,
-    loading: (query.isPending || balances.isPending) && !query.isError,
+    loading: (query.isPending || balances.loading) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };

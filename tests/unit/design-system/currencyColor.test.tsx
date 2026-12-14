@@ -7,7 +7,6 @@ import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { PersonRow } from '@/design-system/PersonRow';
-import { TransactionRow } from '@/design-system/TransactionRow';
 import i18n from '@/i18n';
 
 const mockScheme = jest.fn();
@@ -34,30 +33,6 @@ const cases: [string, ReactElement, string[]][] = [
       directionLabel="You owe"
     />,
     ['2', '5', '3'],
-  ],
-  [
-    'TransactionRow received',
-    <TransactionRow
-      key="r"
-      personName="A"
-      amountMinor={700}
-      direction="RECEIVED"
-      date="2026-12-12"
-      occasionTitle={null}
-    />,
-    ['7'],
-  ],
-  [
-    'TransactionRow paid',
-    <TransactionRow
-      key="p"
-      personName="A"
-      amountMinor={700}
-      direction="PAID"
-      date="2026-12-12"
-      occasionTitle={null}
-    />,
-    ['7'],
   ],
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
   [

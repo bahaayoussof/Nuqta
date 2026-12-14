@@ -26,7 +26,9 @@ beforeEach(async () => {
     error: null,
     retry: jest.fn(),
     transactions: [],
-    summary: { receivedMinor: 0, paidMinor: 0, netMinor: 0, direction: 'settled' },
+    owedToMe: 0n,
+    iOwe: 0n,
+    net: 0n,
     recent: [],
     months: [],
   } as never);
