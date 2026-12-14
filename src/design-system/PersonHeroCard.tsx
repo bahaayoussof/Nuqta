@@ -283,9 +283,7 @@ export function PersonHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: mutedColor }]}>
-              {currencyLabel === 'ج.م' ? 'EGP' : currencyLabel || 'EGP'}
-            </Text>
+            <Text style={[styles.currency, { color: mutedColor }]}>EGP</Text>
           </View>
         </View>
 

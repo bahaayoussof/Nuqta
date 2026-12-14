@@ -240,9 +240,9 @@ Rules:
 - Avoid oversized headings in auth/settings screens.
 - Avoid using multiple font sizes for the same semantic role.
 - Currency is smaller than the numeric amount when shown together.
-- Transaction rows and the Home hero show the amount in the primary text colour and the currency
-  in muted grey, so the screen doesn't carry too many colours (owner, 2026-12-14). Elsewhere the
-  currency takes its amount's colour.
+- Transaction rows show the amount in the primary text colour and the currency in muted grey, and
+  the Home and person heroes show the currency in muted grey, so the screen doesn't carry too many
+  colours (owner, 2026-12-14). Elsewhere the currency takes its amount's colour.
 
 ---
 
@@ -461,7 +461,8 @@ Rules:
 - must still look editable
 - Arabic currency label: `ج.م`
 
-Do not use `EGP` in the Arabic UI.
+Do not use `EGP` in the Arabic UI, except on the Home and person heroes, which show `EGP` in both
+languages (owner choice).
 
 Props (contract, spec 005 `contracts/ui-screens.md`): `value: string` (raw typed text, parsed by
 `parseAmount` on save), `onChangeText`, `direction: 'RECEIVED' | 'PAID'` (tone `received` / `paid`
