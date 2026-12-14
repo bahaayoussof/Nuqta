@@ -132,8 +132,8 @@ export default function HomeScreen() {
           owedToMe={owedToMe}
           iOwe={iOwe}
           net={net}
-          onPressOwedToMe={() => router.push('/persons?filter=negative' as Href)}
-          onPressIOwe={() => router.push('/persons?filter=positive' as Href)}
+          onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
+          onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
         <View style={styles.lowerContent}>{body}</View>
       </AppScrollView>

@@ -84,7 +84,6 @@ const values = (...v: readonly string[]) => [...v];
  * code can put there (from the TS unions / arrays named in the comment).
  */
 const TEMPLATES: Record<string, string[]> = {
-  'home:card.*': values('userOwes', 'owedToUser', 'settled'), // CashFlowDirection
   'common:add.*': values('transaction', 'person', 'occasion'), // Home ADDS
   'occasions:types.*': values(...OCCASION_TYPES),
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus

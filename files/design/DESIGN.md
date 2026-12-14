@@ -239,7 +239,10 @@ Rules:
 - Financial amounts may be visually stronger than surrounding text.
 - Avoid oversized headings in auth/settings screens.
 - Avoid using multiple font sizes for the same semantic role.
-- Currency is smaller than the numeric amount when shown together, and always takes the amount's colour, never muted.
+- Currency is smaller than the numeric amount when shown together.
+- Transaction rows and the Home hero show the amount in the primary text colour and the currency
+  in muted grey, so the screen doesn't carry too many colours (owner, 2026-12-14). Elsewhere the
+  currency takes its amount's colour.
 
 ---
 

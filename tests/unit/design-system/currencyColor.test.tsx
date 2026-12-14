@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { PersonRow } from '@/design-system/PersonRow';
@@ -18,22 +17,6 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 const CUR = 'EGP';
 const person = { currencyLabel: CUR, transactionCount: 1, lastTransactionDate: '2026-12-12' };
 const cases: [string, ReactElement, string[]][] = [
-  [
-    'CashFlowSummary',
-    <CashFlowSummary
-      key="c"
-      title="Net"
-      receivedLabel="Received"
-      paidLabel="Paid"
-      currencyLabel={CUR}
-      receivedMinor={500n}
-      paidMinor={300n}
-      netMinor={200n}
-      direction="userOwes"
-      directionLabel="You owe"
-    />,
-    ['2', '5', '3'],
-  ],
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
   [
     'PersonHeroCard',

@@ -56,7 +56,7 @@ export function columnHeight(total: bigint, max: bigint): number {
 }
 
 const BAR_TONES = {
-  dark: { received: '#64748B', paid: '#334155' },
+  dark: { received: '#94A3B8', paid: '#64748B' },
   light: { received: '#475569', paid: '#94A3B8' },
 } as const;
 

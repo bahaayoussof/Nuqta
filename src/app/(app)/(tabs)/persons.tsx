@@ -66,15 +66,20 @@ export default function PersonsScreen() {
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
-  const { filter: filterParam } = useLocalSearchParams<{ filter?: string }>();
+  // `at` changes on every tap from the Home hero, so the same filter applies again after a chip change.
+  const { filter: filterParam, at: filterAt } = useLocalSearchParams<{
+    filter?: string;
+    at?: string;
+  }>();
+  const filterRequest = `${filterParam ?? ''}:${filterAt ?? ''}`;
   const { persons, loading, error, retry } = usePersons();
   const [query, setQuery] = useState('');
-  const [prevFilterParam, setPrevFilterParam] = useState(filterParam);
+  const [prevFilterRequest, setPrevFilterRequest] = useState(filterRequest);
   const [filter, setFilter] = useState<BalanceFilter>(() =>
     isBalanceFilter(filterParam) ? filterParam : 'all',
   );
-  if (filterParam !== prevFilterParam) {
-    setPrevFilterParam(filterParam);
+  if (filterRequest !== prevFilterRequest) {
+    setPrevFilterRequest(filterRequest);
     if (isBalanceFilter(filterParam)) {
       setFilter(filterParam);
     }

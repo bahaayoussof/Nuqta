@@ -104,6 +104,7 @@ export function HomeHeroCard({
   const { t, i18n } = useTranslation('home');
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
+  const glowCx = i18n.dir() === 'rtl' ? 90 : width - 90;
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
@@ -152,7 +153,9 @@ export function HomeHeroCard({
     <View
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
-        setCardSize((prev) => (prev && prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+        setCardSize((prev) =>
+          prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+        );
       }}
       style={[styles.card, { backgroundColor: isDark ? '#111823' : colors.heroEnd }]}
     >
@@ -177,7 +180,7 @@ export function HomeHeroCard({
           </LinearGradient>
           <RadialGradient
             id="homeHeroGlow"
-            cx={width - 90}
+            cx={glowCx}
             cy={insets.top + 35}
             rx={150}
             ry={125}
@@ -196,7 +199,12 @@ export function HomeHeroCard({
         {isDark ? <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" /> : null}
       </Svg>
 
-      <View style={[styles.upperContent, { paddingTop: insets.top + 14, paddingBottom: bothZero ? 16 : 12 }]}>
+      <View
+        style={[
+          styles.upperContent,
+          { paddingTop: insets.top + 14, paddingBottom: bothZero ? 16 : 12 },
+        ]}
+      >
         <View style={styles.topRow}>
           <Text style={[styles.greeting, { color: tone.text }]} numberOfLines={2}>
             {greeting}
