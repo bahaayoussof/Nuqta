@@ -1,8 +1,11 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Animated,
+  Easing,
   Keyboard,
   Modal,
+  PanResponder,
   StyleSheet,
   Text,
   View,
@@ -20,6 +23,11 @@ export interface CoachStep {
   target: RefObject<View | null>;
   title: string;
   body: string;
+  /**
+   * The target's own corner radius (a card's radius, size/2 for a round button; 0 if square).
+   * The cut-out and ring are drawn concentric with it: this radius + the 6 padding.
+   */
+  radius?: number;
   /** Scrolls `scrollRef` before measuring, to bring the target into view. */
   scroll?: 'top' | 'end';
 }
@@ -30,13 +38,19 @@ type Hole = { x: number; y: number; r: number; b: number };
 const BACKDROP = 'rgba(4, 6, 10, 0.78)';
 // The ring sits on the dim overlay in both themes: the dark scheme's primary (light) reads there.
 const RING = colorsDark.primary;
-const HOLE_PAD = 8;
-const HOLE_RADIUS = 20;
+const HOLE_PAD = 6;
 const GAP = 12;
+const DOT = 6;
+const DOT_ON = 16;
+const STEP_MS = 220;
 const EDGE = 16;
 const MAX_WIDTH = 360;
 const RETRY_MS = 50;
 const RETRIES = 20;
+const SWIPE_SLOP = 10;
+const SWIPE_MIN = 40;
+const SLIDE = 32;
+const SLIDE_MS = 200;
 
 /** Where the dialog goes: below the hole, else above; `null` = neither side fits. */
 export function placeDialog(
@@ -50,7 +64,7 @@ export function placeDialog(
 }
 
 /**
- * Coach-mark tour: one dim overlay with the target cut out and ringed (radius 20), and a dialog
+ * Coach-mark tour: one dim overlay with the target cut out and ringed in its own shape, and a dialog
  * anchored below the target (above when there is no room), never over it. When neither side fits
  * the body drops to two lines. A tap on the dim area and Android back do nothing; only the dialog
  * actions move the tour. Mount it to show it.
@@ -75,7 +89,14 @@ export function CoachMark({
   const [heights, setHeights] = useState<{ step: number; full?: number; short?: number } | null>(
     null,
   );
-  const { target: targetRef, scroll, title, body } = steps[Math.min(step, steps.length - 1)];
+  const {
+    target: targetRef,
+    scroll,
+    title,
+    body,
+    radius: targetRadius = 0,
+  } = steps[Math.min(step, steps.length - 1)];
+  const holeRadius = targetRadius + HOLE_PAD;
   const last = step === steps.length - 1;
 
   // Measure on show, on rotation (W/H change) and when the keyboard opens or closes.
@@ -155,7 +176,34 @@ export function CoachMark({
     setHeights({ ...own, step, [key]: h });
   };
 
-  const next = () => (last ? onFinish() : setStep(step + 1));
+  // The card slides in the direction of travel (next = rightwards, previous = leftwards) once it is
+  // placed for the new step; the ring just jumps. 0 = no slide (the first step).
+  const [dir, setDir] = useState<1 | -1 | 0>(0);
+  const [slide] = useState(() => new Animated.Value(0));
+  const shown = top !== null;
+  useEffect(() => {
+    if (!shown) return;
+    slide.setValue(-dir * SLIDE);
+    const animation = Animated.timing(slide, {
+      toValue: 0,
+      duration: SLIDE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [shown, step, dir, slide]);
+  const go = (d: 1 | -1) => {
+    setDir(d);
+    setStep(step + d);
+  };
+
+  const next = () => (last ? onFinish() : go(1));
+  // Swipe moves one step and never finishes the tour: right = next, left = previous.
+  const swipe = (d: 1 | -1) => {
+    const to = step + d;
+    if (to >= 0 && to < steps.length) go(d);
+  };
 
   return (
     <Modal
@@ -170,14 +218,24 @@ export function CoachMark({
       {/* Window coordinates are physical: lay out left-to-right; the dialog sets its own direction. */}
       <View style={[StyleSheet.absoluteFill, { direction: 'ltr' }]}>
         <Svg width={W} height={H} style={StyleSheet.absoluteFill} accessible={false}>
-          <Path fill={BACKDROP} fillRule="evenodd" d={backdropPath(W, H, hole)} />
-          {hole ? <Path fill="none" stroke={RING} strokeWidth={2} d={holePath(hole)} /> : null}
+          <Path fill={BACKDROP} fillRule="evenodd" d={backdropPath(W, H, hole, holeRadius)} />
+          {/* The ring is the cut-out's own outline: same rect, same shape. */}
+          {hole ? (
+            <Path fill="none" stroke={RING} strokeWidth={2} d={holePath(hole, holeRadius)} />
+          ) : null}
         </Svg>
         <SheetScope.Provider value>
           <Dialog
-            style={{ top: top ?? 0, left, width, opacity: top === null ? 0 : 1 }}
+            style={{
+              top: top ?? 0,
+              left,
+              width,
+              opacity: top === null ? 0 : 1,
+              transform: [{ translateX: slide }],
+            }}
             direction={i18n.dir()}
             onHeight={onDialogLayout}
+            onSwipe={swipe}
           >
             <Title text={title} />
             <Body text={body} compact={compact} />
@@ -195,7 +253,7 @@ export function CoachMark({
                   label={t(last ? 'tour.done' : 'tour.next')}
                   size="compact"
                   fullWidth={false}
-                  borderRadius={radius.full}
+                  borderRadius={radius.md}
                   onPress={next}
                 />
               </View>
@@ -212,33 +270,61 @@ function Dialog({
   style,
   direction,
   onHeight,
+  onSwipe,
   children,
 }: {
-  style: { top: number; left: number; width: number; opacity: number };
+  style: {
+    top: number;
+    left: number;
+    width: number;
+    opacity: number;
+    transform: [{ translateX: Animated.Value }];
+  };
   direction: 'ltr' | 'rtl';
   onHeight: (h: number) => void;
+  onSwipe: (dir: 1 | -1) => void;
   children: ReactNode;
 }) {
   const styles = useStyles();
   const colors = useColors();
+  // The card takes a touch that lands on it (buttons, being deeper, still get theirs first), so the
+  // drag reaches it on Android. Horizontal drags are claimed in the capture phase, so a swipe that
+  // starts on a button still counts; a tap never moves past the slop and does nothing on the card.
+  const pan = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponderCapture: (_, g) =>
+      Math.abs(g.dx) > SWIPE_SLOP && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) >= SWIPE_MIN) onSwipe(g.dx > 0 ? 1 : -1);
+    },
+  });
   return (
-    <View
+    <Animated.View
+      {...pan.panHandlers}
       accessibilityViewIsModal
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
       style={[styles.dialog, { backgroundColor: colors.surface, direction }, style]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
 function Title({ text }: { text: string }) {
   const styles = useStyles();
   const colors = useColors();
+  // A row across the content width so the title can flex: 1 along it (the dialog is a column).
   return (
-    <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
-      {text}
-    </Text>
+    <View style={styles.titleRow}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        style={[styles.title, { color: colors.textPrimary }]}
+      >
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -255,22 +341,41 @@ function Body({ text, compact }: { text: string; compact: boolean }) {
   );
 }
 
-/** Progress: one dot per step, the current one filled; no counter text. */
+/**
+ * Progress, no counter text: the current step a 16x6 pill, the others 6x6 dots. The pill's width
+ * moves to the new step over 220ms.
+ */
 function Dots({ count, current }: { count: number; current: number }) {
   const styles = useStyles();
   const colors = useColors();
+  const [widths] = useState(() =>
+    Array.from({ length: count }, (_, i) => new Animated.Value(i === current ? DOT_ON : DOT)),
+  );
+  useEffect(() => {
+    const animation = Animated.parallel(
+      widths.map((w, i) =>
+        Animated.timing(w, {
+          toValue: i === current ? DOT_ON : DOT,
+          duration: STEP_MS,
+          useNativeDriver: false,
+        }),
+      ),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [current, widths]);
   return (
     <View
       style={styles.dots}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {Array.from({ length: count }, (_, i) => (
-        <View
+      {widths.map((width, i) => (
+        <Animated.View
           key={i}
           style={[
             styles.dot,
-            { backgroundColor: i === current ? colors.primary : colors.borderDefault },
+            { width, backgroundColor: i === current ? colors.primary : colors.borderDefault },
           ]}
         />
       ))}
@@ -278,9 +383,9 @@ function Dots({ count, current }: { count: number; current: number }) {
   );
 }
 
-/** The cut-out's rounded rect (radius 20, clamped to half its size). */
-export function holePath({ x, y, r: right, b }: Hole): string {
-  const r = Math.min(HOLE_RADIUS, (right - x) / 2, (b - y) / 2);
+/** The cut-out's rounded rect (radius clamped to half its size: a circle around a round target). */
+export function holePath({ x, y, r: right, b }: Hole, radius: number): string {
+  const r = Math.min(radius, (right - x) / 2, (b - y) / 2);
   return (
     `M${x + r} ${y}H${right - r}A${r} ${r} 0 0 1 ${right} ${y + r}` +
     `V${b - r}A${r} ${r} 0 0 1 ${right - r} ${b}H${x + r}A${r} ${r} 0 0 1 ${x} ${b - r}` +
@@ -289,9 +394,9 @@ export function holePath({ x, y, r: right, b }: Hole): string {
 }
 
 /** Full-screen rect with the cut-out (even-odd fill): one overlay. */
-export function backdropPath(W: number, H: number, hole: Hole | null): string {
+export function backdropPath(W: number, H: number, hole: Hole | null, radius: number): string {
   const outer = `M0 0H${W}V${H}H0Z`;
-  return hole ? outer + holePath(hole) : outer;
+  return hole ? outer + holePath(hole, radius) : outer;
 }
 
 const useStyles = createStyles((t) => ({
@@ -304,13 +409,22 @@ const useStyles = createStyles((t) => ({
     // Start-aligned through the layout direction (right in Arabic), not textAlign (bug-035).
     alignItems: 'flex-start',
   },
+  // Title and body take the full width: a start-aligned Text is sized to its measured width, and
+  // Android measures Tajawal a few px short, so «دوّر وفلتر» broke its last word onto a second
+  // line (as D6-007). Stretched text still starts on the right in Arabic (natural alignment).
+  titleRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+  },
   title: {
+    flex: 1,
     fontFamily: t.fontFamily,
     fontSize: 15,
     lineHeight: 22,
     fontWeight: '700',
   },
   body: {
+    alignSelf: 'stretch',
     fontFamily: t.fontFamily,
     fontSize: 12,
     lineHeight: 12 * 1.7,
@@ -335,8 +449,7 @@ const useStyles = createStyles((t) => ({
     gap: 6,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    height: DOT,
+    borderRadius: DOT / 2,
   },
 }));
