@@ -81,7 +81,6 @@
     }
   },
   "sheetImport": {
-    "title": "Import from a sheet",
     "back": "Back",
     "close": "Close",
     "readFailed": "We couldn't read this file. Make sure it's a CSV file.",

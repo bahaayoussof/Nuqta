@@ -16,14 +16,11 @@
   "chart": {
     "title": "Last 4 months",
     "in": "In",
-    "out": "Out",
-    "empty": "No activity in the last 4 months"
+    "out": "Out"
   },
   "recent": {
     "title": "Recent transactions",
     "seeAll": "See all",
-    "empty": "No transactions yet",
-    "emptyBody": "Record the first one and it shows up here.",
-    "emptyAction": "Add transaction"
+    "empty": "No transactions yet"
   }
 }
