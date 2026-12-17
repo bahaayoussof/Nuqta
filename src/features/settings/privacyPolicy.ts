@@ -20,7 +20,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               'دفترك محفوظ على موبايلك. ليس لدينا أي خوادم، ولا يصلنا دفترك ولا بيانات حسابك على Google. الشيء الوحيد الذي قد يصلنا هو رسالة تختار أنت إرسالها لنا من صفحة التواصل في التطبيق.',
-              'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد مخفي خاص بالتطبيق داخل Google Drive الخاص بك. لا يقرأ هذا المجلد إلا تطبيق نُقْطَة على جهاز مربوط بنفس حساب Google، ولا نستطيع نحن الاطلاع عليه.',
+              'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد اسمه «Nuqta» داخل Google Drive الخاص بك. المجلد ظاهر لك في Drive، ولا يكتب التطبيق في أي مكان غيره. لا نستطيع نحن الاطلاع عليه.',
               'لا يحتوي نُقْطَة على إعلانات، ولا أدوات تحليلات، ولا تقارير أعطال، ولا أي تتبع.',
             ],
           },
@@ -62,8 +62,8 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             headers: ['الصلاحية', 'لماذا يطلبها نُقْطَة'],
             rows: [
               [
-                'drive.appdata',
-                'لحفظ ملفات النسخ الاحتياطية الخاصة بنُقْطَة وعرضها واسترجاعها وحذفها، في مجلد مخفي خاص بالتطبيق في Drive. لا يستطيع نُقْطَة رؤية أو تعديل أي ملف آخر في Drive.',
+                'drive.file',
+                'لإنشاء مجلد «Nuqta» في Drive، وحفظ ملفات النسخ الاحتياطية فيه وعرضها واسترجاعها وحذفها. لا يصل نُقْطَة إلا للملفات التي أنشأها بنفسه، ولا يستطيع رؤية أو تعديل أي ملف آخر في Drive.',
               ],
               ['userinfo.email', 'لعرض حساب Google الذي تُحفظ عليه النسخ.'],
               ['userinfo.profile', 'لعرض اسمك وصورتك من Google في شاشة الحساب والشاشة الرئيسية.'],
@@ -103,7 +103,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
               'على الموبايل: يبقى دفترك حتى تمسحه. عند حذف شخص أو مناسبة أو معاملة، يُمسح من الموبايل ولا يدخل في النسخ الاحتياطية الجديدة. إذا حذفت شخصًا واحتفظت بمعاملاته، يبقى اسمه فقط مع هذه المعاملات. لمسح كل شيء من الموبايل، احذف التطبيق، أو افتح إعدادات أندرويد > التطبيقات > نُقْطَة > مساحة التخزين > محو مساحة التخزين (قد تختلف الأسماء حسب الموبايل).',
               'تسجيل الخروج: من الإعدادات > الحساب > «تسجيل الخروج». يطلب التطبيق من Google إلغاء وصوله إلى Drive، ويزيل بيانات حسابك من التطبيق. يبقى دفترك على الموبايل، وتبقى نسخك في Drive.',
               'النسخ الأقدم: يحتفظ التطبيق بآخر 3 نسخ في Drive، فقد تبقى فيها بيانات حذفتها حتى تحل محلها نسخ أحدث. لإزالتها فورًا، احذف نسخ نُقْطَة من Drive كما في الخطوة التالية.',
-              'النسخ في Drive: افتح Google Drive من المتصفح، ثم الإعدادات > إدارة التطبيقات، وابحث عن نُقْطَة، ثم خيارات > حذف بيانات التطبيق المخفية. هذا يحذف كل نسخ نُقْطَة. تخضع البيانات المحذوفة من Drive لمواعيد الحذف لدى Google.',
+              'النسخ في Drive: احذف مجلد «Nuqta» من Google Drive ثم أفرغ سلة المهملات. النسخ القديمة المحفوظة قبل هذا التحديث موجودة في بيانات التطبيق المخفية: افتح Google Drive من المتصفح، ثم الإعدادات > إدارة التطبيقات، وابحث عن نُقْطَة، ثم خيارات > حذف بيانات التطبيق المخفية. تخضع البيانات المحذوفة من Drive لمواعيد الحذف لدى Google.',
               'يمكنك إلغاء وصول التطبيق في أي وقت من حساب Google عبر [myaccount.google.com/permissions](https://myaccount.google.com/permissions).',
             ],
           },
@@ -177,7 +177,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. The only thing that can reach us is a message you choose to send from the app's contact page.",
-              "If you link Google Drive, the app saves copies of your notebook in a hidden, app-only folder in your own Google Drive. Only Nuqta, on a device linked to the same Google account, can read that folder. We can't see it.",
+              "If you link Google Drive, the app saves copies of your notebook in a folder named \"Nuqta\" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else. We can't see it.",
               'Nuqta has no ads, no analytics, no crash reporting and no tracking.',
             ],
           },
@@ -219,8 +219,8 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             headers: ['Permission (scope)', 'Why Nuqta asks for it'],
             rows: [
               [
-                'drive.appdata',
-                "To save, list, restore and delete Nuqta's own backup files in a hidden, app-only folder in your Drive. Nuqta can't see or change any other file in your Drive.",
+                'drive.file',
+                "To create the \"Nuqta\" folder in your Drive and save, list, restore and delete Nuqta's backup files in it. Nuqta reaches only the files it created itself, and can't see or change any other file in your Drive.",
               ],
               ['userinfo.email', 'To show which Google account your backups go to.'],
               [
@@ -263,7 +263,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
               "On your phone: your notebook stays until you erase it. When you delete a person, occasion or transaction, it's removed from the phone and left out of new backups. If you delete a person but keep their transactions, only that person's name stays with those transactions. To erase everything from the phone, uninstall Nuqta, or open Android Settings > Apps > Nuqta > Storage > Clear storage (names vary by phone).",
               'Signing out: in Nuqta, open Settings > Account > Sign out. The app asks Google to end its access to your Drive and removes your account details from the app. Your notebook stays on the phone and your backups stay in Drive.',
               "Older backups: the app keeps the 3 newest backups in Drive, so data you deleted can stay in them until newer backups replace them. To remove it right away, delete Nuqta's backups from Drive as described next.",
-              "Backups in Drive: open Google Drive in a web browser, go to Settings > Manage apps, find Nuqta, then choose Options > Delete hidden app data. This deletes all of Nuqta's backups. Data deleted from Drive follows Google's own deletion timeline.",
+              "Backups in Drive: delete the \"Nuqta\" folder from Google Drive, then empty the bin. Backups made before this update sit in hidden app data: open Google Drive in a web browser, go to Settings > Manage apps, find Nuqta, then choose Options > Delete hidden app data. Data deleted from Drive follows Google's own deletion timeline.",
               "You can remove the app's access at any time from your Google account at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).",
             ],
           },
