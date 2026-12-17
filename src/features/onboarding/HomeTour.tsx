@@ -10,24 +10,19 @@ import { SectionTour } from './SectionTour';
 type Target = RefObject<View | null>;
 
 /**
- * The Home tour: net balance, recent transactions, monthly chart, add button. The chart step is
- * left out when Home draws no chart (no money in the last months).
+ * The Home tour: the ليك / عليك summary, recent transactions, add button.
  */
 export function HomeTour({
   ready,
-  hasChart,
   scrollRef,
-  netRef,
+  summaryRef,
   recentRef,
-  chartRef,
   addRef,
 }: {
   ready: boolean;
-  hasChart: boolean;
   scrollRef: RefObject<ScrollView | null>;
-  netRef: Target;
+  summaryRef: Target;
   recentRef: Target;
-  chartRef: Target;
   addRef: Target;
 }) {
   const { t } = useTranslation('home');
@@ -37,20 +32,18 @@ export function HomeTour({
       ready={ready}
       scrollRef={scrollRef}
       steps={[
-        { target: netRef, title: t('tour.net.title'), body: t('tour.net.body'), scroll: 'top' },
+        {
+          target: summaryRef,
+          title: t('tour.summary.title'),
+          body: t('tour.summary.body'),
+          scroll: 'top',
+        },
         {
           target: recentRef,
           title: t('tour.recent.title'),
           body: t('tour.recent.body'),
           radius: radius.lg, // GroupedRow card corners
           scroll: 'end',
-        },
-        hasChart && {
-          target: chartRef,
-          title: t('tour.chart.title'),
-          body: t('tour.chart.body'),
-          radius: radius.xl, // MonthlyBars card corners
-          scroll: 'top',
         },
         // Round button: size/2, so the ring is a true circle. Scrolled to the end, where
         // FAB_CLEARANCE leaves nothing under the button (else a list row shows inside the ring).
