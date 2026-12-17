@@ -1,56 +1,35 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, type Href } from 'expo-router';
 
-import { useAuth } from '@/features/auth/useAuth';
-import { resolveRouteGuardDestination } from '@/features/auth/routeGuard';
-import { SessionCheckView } from '@/features/auth/SessionCheckView';
-import { AccountDeletedDialog } from '@/features/sync/AccountDeletedDialog';
-import { BlockedStoreView } from '@/features/sync/BlockedStoreView';
-import { useAccountStore } from '@/features/sync/useAccountStore';
-import { useDeletionCheck } from '@/features/sync/useDeletionCheck';
-import { useSyncEngine } from '@/features/sync/useSyncEngine';
+import { ConflictDialog } from '@/features/backup/ConflictDialog';
+import { useAutoBackup } from '@/features/backup/useBackup';
+import { StoreStatusView } from '@/features/store/StoreStatusView';
+import { useStoreGate } from '@/features/store/useStoreGate';
 
 /**
- * Signed-in route group. No/invalid session → redirect into `(auth)` at `welcome`. With a session,
- * the account's local store must be ready (004 US6) before any screen renders.
+ * The app's screens. The device's store must be open before any of them renders; a first run
+ * goes to the start screen (start fresh, or restore from Google Drive).
  */
 export default function AppLayout() {
-  // `userId`, not `session`: offline or with sync paused the current local account still opens (FR-004).
-  const { userId, profile, loading, error, refresh } = useAuth();
-  const destination = resolveRouteGuardDestination(loading, Boolean(userId), Boolean(error));
-  const account = useAccountStore(destination === 'app' ? userId : null, profile);
-  useSyncEngine(account.state === 'ready' ? account.store : null);
-  useDeletionCheck(account.state === 'ready');
+  const gate = useStoreGate();
+  useAutoBackup(gate.state === 'ready' && gate.started);
 
-  if (destination === 'loading' || destination === 'error') {
-    return <SessionCheckView failed={destination === 'error'} onRetry={() => void refresh()} />;
+  if (gate.state !== 'ready') {
+    return <StoreStatusView state={gate.state} onRetry={gate.retry} />;
+  }
+  if (!gate.started) {
+    return <Redirect href={'/start' as Href} />;
   }
 
-  if (destination === 'auth') {
-    return <Redirect href="/(auth)/welcome" />;
-  }
-
-  // 007: a newer or unreadable store stays unopened; never the 004 recovery actions (FR-025g/k).
-  // (`userId` is set here: the store query only runs for the guard's account.)
-  if (account.state === 'update_required' || account.state === 'unreadable') {
-    return <BlockedStoreView state={account.state} userId={userId ?? ''} onRetry={account.retry} />;
-  }
-
-  if (account.state !== 'ready') {
-    return (
-      <SessionCheckView
-        failed={false}
-        init={account.state}
-        onRetry={account.retry}
-        onRebuild={account.canRebuild ? () => void account.rebuild() : undefined}
-      />
-    );
-  }
-
-  // A stack so Account/Profile's AppHeader back action returns to the previous screen.
+  // A stack so a pushed screen's AppHeader back action returns to the previous screen.
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }} />
-      <AccountDeletedDialog />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="transaction/new"
+          options={{ presentation: 'transparentModal', animation: 'fade' }}
+        />
+      </Stack>
+      <ConflictDialog />
     </>
   );
 }

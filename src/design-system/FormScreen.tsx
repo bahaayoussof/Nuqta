@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
@@ -19,6 +20,7 @@ export interface FormScreenProps {
   identityCaption?: string;
   note?: string;
   saveLabel: string;
+  saveIcon?: IconName | null;
   onSave: () => void;
   pending: boolean;
   errorText: string | null;
@@ -30,6 +32,7 @@ export function FormScreen({
   identityCaption,
   note,
   saveLabel,
+  saveIcon = 'check',
   onSave,
   pending,
   errorText,
@@ -47,7 +50,7 @@ export function FormScreen({
       behavior="padding"
       keyboardVerticalOffset={-insets.bottom}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <AppScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {identityIcon ? (
           <View
             style={styles.identity}
@@ -75,7 +78,7 @@ export function FormScreen({
             </Text>
           </View>
         ) : null}
-      </ScrollView>
+      </AppScrollView>
 
       <View
         style={[
@@ -92,7 +95,7 @@ export function FormScreen({
             {errorText}
           </Text>
         ) : null}
-        <Button label={saveLabel} icon="check" loading={pending} onPress={onSave} />
+        <Button label={saveLabel} icon={saveIcon ?? undefined} loading={pending} onPress={onSave} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -147,5 +150,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
   },
 }));
-
-export default FormScreen;

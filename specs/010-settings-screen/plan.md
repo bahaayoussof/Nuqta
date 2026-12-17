@@ -7,7 +7,7 @@
 ## Summary
 
 Turn the coming-soon Settings tab into a real screen (DESIGN.md §35, export
-`files/design/exports/settings_simplified/`): sync row first, then الحساب (Account), التفضيلات
+`specs/design/exports/settings_simplified/`): sync row first, then الحساب (Account), التفضيلات
 (Appearance Automatic/Light/Dark), عن التطبيق (About, Version), plus a pushed About screen with the
 CC BY 4.0 icon credit. The sync indicator leaves the four built tabs and lives only here, always
 shown.

@@ -12,14 +12,15 @@ import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import { FilterChips } from '@/design-system/FilterChips';
 import * as toastModule from '@/features/persons/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
-import * as useSyncStatusModule from '@/features/sync/useSyncStatus';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: mockBack }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: mockBack }),
+  useLocalSearchParams: () => ({}),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -35,7 +36,6 @@ const tx = (id: string, direction: 'RECEIVED' | 'PAID') => ({
   note: null,
   amountMinor: 150000,
   date: '2026-12-07',
-  syncState: 'synced',
 });
 
 let qc: QueryClient;
@@ -52,7 +52,6 @@ beforeEach(async () => {
   mockPush.mockClear();
   mockBack.mockClear();
   jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
-  jest.spyOn(useSyncStatusModule, 'useSyncStatus').mockReturnValue({ state: 'synced', n: 0 });
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
   jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
   jest
@@ -165,9 +164,9 @@ describe('Language row (011)', () => {
     expect(input().props.value).toBe('Om');
     expect(tree.root.findByType(FilterChips).props.selected).toBe('RECEIVED');
     expect(tree.root.findByType(ScrollView).instance).toBe(list);
-    const chipLabels = tree.root.findByType(FilterChips).props.options.map(
-      (o: { label: string }) => o.label,
-    );
+    const chipLabels = tree.root
+      .findByType(FilterChips)
+      .props.options.map((o: { label: string }) => o.label);
     expect(chipLabels.join(' ')).toMatch(/Received/);
     expect(chipLabels.join(' ')).not.toMatch(/استلمت/);
   });

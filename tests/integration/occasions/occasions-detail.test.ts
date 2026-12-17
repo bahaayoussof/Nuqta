@@ -3,7 +3,6 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { occasionDetailQueryOptions, occasionsErrorKey } from '@/features/occasions/useOccasions';
 import { occasionCountsQueryOptions } from '@/features/transactions/queries';
 
-import { fakeOccasions } from '../../helpers/fakeOccasionsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -11,9 +10,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * local account store: no request is made.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakeOccasionsBackend').fakeOccasions.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -35,13 +31,11 @@ async function loadDetail(id: string) {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakeOccasions.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakeOccasions.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('occasion details (US3)', () => {
@@ -61,9 +55,9 @@ describe('occasion details (US3)', () => {
       archivedAt: null,
     });
     // 005 T049: the count comes from the `occasionCounts()` query (no transactions → 0).
-    const counts = await new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }).fetchQuery(
-      occasionCountsQueryOptions,
-    );
+    const counts = await new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    }).fetchQuery(occasionCountsQueryOptions);
     expect(counts.get(row.id) ?? 0).toBe(0);
   });
 

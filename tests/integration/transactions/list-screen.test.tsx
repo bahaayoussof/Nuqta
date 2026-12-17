@@ -9,11 +9,34 @@ import {
   type FilterState,
 } from '@/features/transactions/search';
 
-
 const items = [
-  { id: '1', direction: 'RECEIVED' as const, personId: 'a', occasionId: 'w', personName: 'Ali', occasionTitle: 'Wedding', note: null },
-  { id: '2', direction: 'PAID' as const, personId: 'b', occasionId: null, personName: 'Sara', occasionTitle: null, note: 'gift' },
-  { id: '3', direction: 'RECEIVED' as const, personId: 'b', occasionId: 'w', personName: 'Sara', occasionTitle: 'Wedding', note: null },
+  {
+    id: '1',
+    direction: 'RECEIVED' as const,
+    personId: 'a',
+    occasionId: 'w',
+    personName: 'Ali',
+    occasionTitle: 'Wedding',
+    note: null,
+  },
+  {
+    id: '2',
+    direction: 'PAID' as const,
+    personId: 'b',
+    occasionId: null,
+    personName: 'Sara',
+    occasionTitle: null,
+    note: 'gift',
+  },
+  {
+    id: '3',
+    direction: 'RECEIVED' as const,
+    personId: 'b',
+    occasionId: 'w',
+    personName: 'Sara',
+    occasionTitle: 'Wedding',
+    note: null,
+  },
 ];
 
 const run = (...actions: FilterAction[]) => actions.reduce(filterReducer, INITIAL_FILTER_STATE);
@@ -25,7 +48,10 @@ test('chip → sheet: opening the sheet starts from the chip direction', () => {
 });
 
 test('sheet → chip: applied direction is the selected chip; draft alone changes nothing', () => {
-  const drafted = run({ type: 'open' }, { type: 'draft', patch: { direction: 'RECEIVED', personId: 'b' } });
+  const drafted = run(
+    { type: 'open' },
+    { type: 'draft', patch: { direction: 'RECEIVED', personId: 'b' } },
+  );
   expect(drafted.filters).toEqual(NO_FILTERS);
   expect(visible(drafted)).toEqual(['1', '2', '3']);
   const applied = filterReducer(drafted, { type: 'apply' });
@@ -40,11 +66,7 @@ test('closing the sheet discards the draft', () => {
 });
 
 test('Clear resets the draft only; Apply then clears the list filters', () => {
-  const s = run(
-    { type: 'chip', direction: 'PAID' },
-    { type: 'open' },
-    { type: 'clearDraft' },
-  );
+  const s = run({ type: 'chip', direction: 'PAID' }, { type: 'open' }, { type: 'clearDraft' });
   expect(s.draft).toEqual(NO_FILTERS);
   expect(s.filters.direction).toBe('PAID');
   expect(filterReducer(s, { type: 'apply' }).filters).toEqual(NO_FILTERS);
@@ -61,5 +83,7 @@ test('no results → one action clears search and filters and restores the full 
 test('search composes with filters (name, occasion, note)', () => {
   expect(visible(run({ type: 'query', query: 'wed' }))).toEqual(['1', '3']);
   expect(visible(run({ type: 'query', query: 'gift' }))).toEqual(['2']);
-  expect(visible(run({ type: 'query', query: 'sara' }, { type: 'chip', direction: 'PAID' }))).toEqual(['2']);
+  expect(
+    visible(run({ type: 'query', query: 'sara' }, { type: 'chip', direction: 'PAID' })),
+  ).toEqual(['2']);
 });

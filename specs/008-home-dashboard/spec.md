@@ -8,7 +8,7 @@
 
 **Input**: User description: "A read-only Dashboard overview that answers 'where do I stand' on one screen, replacing the placeholder. Nothing on it writes, edits or triggers a sync. Every number comes from data that already exists: no new tables, and no new queries invented for this screen, reuse what the app already has."
 
-**Visual reference**: `files/design/exports/home_screen/` (light, Arabic) — the only Home/dashboard design in the repo. Composition rules: `files/design/DESIGN.md` §25 "Home Composition" (approved baseline screen). The summary card shows the cash-flow net with its own labels (FR-004, owner decision 2026-12-08, second entry in Clarifications). The export's green "+6,300" labelled `ليك في المناسبات` for received > paid is the design's own inconsistency (received more means the user owes) and is not copied. DESIGN.md §16 balance wording and colors (approved 2026-12-03, spec 005 Q1/R3) stay unchanged for person balances and everywhere else; the card's labels are the one place Home uses wording other than §16's.
+**Visual reference**: `specs/design/exports/home_screen/` (light, Arabic) — the only Home/dashboard design in the repo. Composition rules: `specs/DESIGN.md` §25 "Home Composition" (approved baseline screen). The summary card shows the cash-flow net with its own labels (FR-004, owner decision 2026-12-08, second entry in Clarifications). The export's green "+6,300" labelled `ليك في المناسبات` for received > paid is the design's own inconsistency (received more means the user owes) and is not copied. DESIGN.md §16 balance wording and colors (approved 2026-12-03, spec 005 Q1/R3) stay unchanged for person balances and everywhere else; the card's labels are the one place Home uses wording other than §16's.
 
 ## Clarifications
 

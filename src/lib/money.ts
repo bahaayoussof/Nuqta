@@ -2,7 +2,7 @@
 const MINOR_PER_MAJOR = 100n;
 
 /** Largest amount of one transaction, in minor units (10,000,000 EGP — spec FR-002). */
-export const MAX_AMOUNT_MINOR = 1_000_000_000;
+const MAX_AMOUNT_MINOR = 1_000_000_000;
 
 // Built once per language: a new Intl.NumberFormat per row cost seconds for 2 000 rows on Hermes
 // (device D5, same as the SC-002 collator fix).
@@ -55,31 +55,39 @@ export function formatAmount(amountMinor: number | bigint, language: 'ar' | 'en'
   return `${whole}${decimal}${minor.toString().padStart(2, '0').replace(/0$/, '')}`;
 }
 
-const THOUSAND_MINOR = 1_000n * MINOR_PER_MAJOR;
-const MILLION_MINOR = 1_000_000n * MINOR_PER_MAJOR;
+/** Formats a typed/pre-filled decimal amount string with thousands commas while preserving `.` and decimals. */
+export function formatAmountInput(text: string): string {
+  const clean = text.replace(/,/g, '');
+  if (!/^\d*(?:\.\d*)?$/.test(clean)) return text;
+  const dot = clean.indexOf('.');
+  if (dot === -1) return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const intPart = clean.slice(0, dot).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${intPart}.${clean.slice(dot + 1)}`;
+}
 
 /**
- * Short chart value (008, plan Decision 2): below 1,000 → `formatAmount`; then thousands (`k`) or
- * millions (`M`) with one decimal, half up, trailing `.0` dropped. Integer `bigint` math only.
- * Latin digits and the same suffixes in both languages; absolute value.
+ * The amount field's next value as the user types (review finding 4, 2026-12-12). The grouping
+ * commas are the field's own, so a comma the user types is a decimal point: some keyboards' decimal
+ * key types `,` (or `٫`), and stripping it turned "12,5" into 125. A pasted "12,5" (a comma and one
+ * or two digits at the end) is read the same way. Deleting never turns a grouping comma into one.
  */
-export function formatCompactAmount(amountMinor: bigint, language: 'ar' | 'en'): string {
-  const absolute = amountMinor < 0n ? -amountMinor : amountMinor;
-  if (absolute < THOUSAND_MINOR) return formatAmount(absolute, language);
-  const scaled = (unit: bigint) => (absolute * 10n + unit / 2n) / unit; // tenths, half up
-  let unit = absolute < MILLION_MINOR ? THOUSAND_MINOR : MILLION_MINOR;
-  let tenths = scaled(unit);
-  // 999,950 rounds to 1000.0k: show it as 1M instead.
-  if (unit === THOUSAND_MINOR && tenths >= 10_000n) {
-    unit = MILLION_MINOR;
-    tenths = scaled(unit);
+export function amountInputChange(previous: string, next: string): string {
+  let text = next.replace(/٫/g, '.');
+  if (text.length >= previous.length && !text.includes('.')) {
+    let i = 0;
+    while (i < previous.length && previous[i] === text[i]) i++;
+    const typedComma =
+      text.length === previous.length + 1 &&
+      text[i] === ',' &&
+      text.slice(i + 1) === previous.slice(i);
+    if (typedComma) {
+      text = `${text.slice(0, i)}.${text.slice(i + 1)}`;
+    } else if (text.length > previous.length + 1 && /,\d{1,2}$/.test(text)) {
+      const last = text.lastIndexOf(',');
+      text = `${text.slice(0, last)}.${text.slice(last + 1)}`;
+    }
   }
-  const whole = formatAmount((tenths / 10n) * MINOR_PER_MAJOR, language);
-  const fraction = tenths % 10n;
-  const suffix = unit === THOUSAND_MINOR ? 'k' : 'M';
-  return fraction === 0n
-    ? `${whole}${suffix}`
-    : `${whole}${separators(language).decimal}${fraction}${suffix}`;
+  return formatAmountInput(text);
 }
 
 export type AmountError = 'required' | 'invalid' | 'tooSmall' | 'tooLarge' | 'decimals';

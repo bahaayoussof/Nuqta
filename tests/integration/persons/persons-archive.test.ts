@@ -11,17 +11,13 @@ import { LocalStoreError } from '@/services/local/db';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { PersonInput } from '@/types/persons';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
- * T052 — Delete (archive) a person (spec.md US5, FR-021, ADR-012). Since 004 (T027) against the
- * local account store: no request is made; the archive is queued for sync.
+ * T052 — Delete a person (spec.md US5). Real deletion: the row goes for good, unless the user keeps
+ * the person's transactions, which then stay under the name alone.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -41,42 +37,107 @@ function newClient() {
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
-describe('delete (archive) a person (US5)', () => {
-  it('sets archivedAt and drops the person from the list; details still resolve (FR-021)', async () => {
-    const row = await local.seedPerson({ name: 'محمد' });
+/** A transaction saved earlier on this device (written straight to its table). */
+async function seedTransaction(personId: string, amount = 50000): Promise<string> {
+  const id = jest.requireActual('node:crypto').randomUUID() as string;
+  await local.db.runAsync(
+    `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date, note, archived_at, created_at, updated_at)
+     VALUES (?, ?, NULL, 'RECEIVED', ?, '2026-11-30', 'نقطة', NULL, '2026-11-30T00:00:00Z', '2026-11-30T00:00:00Z')`,
+    [id, personId, amount],
+  );
+  return id;
+}
+
+const deletedIds = async () =>
+  (await local.db.getAllAsync<{ id: string }>('SELECT id FROM deleted_records ORDER BY id')).map(
+    (r) => r.id,
+  );
+
+describe('delete a person for good (US5)', () => {
+  it('a person with no transactions: the row goes, only a marker stays, and it no longer loads', async () => {
+    const row = await local.seedPerson({ name: 'محمد', phone: '0100', notes: 'جار' });
     await local.seedPerson({ name: 'أحمد' });
     const queryClient = newClient();
     expect(await queryClient.fetchQuery(personsListQueryOptions)).toHaveLength(2);
 
     const observer = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
-    await observer.mutate(row.id);
+    await observer.mutate({ id: row.id, keepTransactions: true });
 
-    expect((await local.store.get('person', row.id))?.archived_at).not.toBeNull();
-    expect((await local.outbox()).map((op) => op.kind)).toEqual(['archive']);
+    expect(await local.store.get('person', row.id)).toBeNull();
+    expect(await deletedIds()).toEqual([row.id]);
+    expect((await local.writes()).map((op) => op.kind)).toEqual(['delete']);
     expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     const list = await queryClient.fetchQuery(personsListQueryOptions);
     expect(list.map((person) => person.name)).toEqual(['أحمد']);
-
-    const archived = await queryClient.fetchQuery(personDetailQueryOptions(row.id));
-    expect(archived.archivedAt).not.toBeNull();
+    const details = await queryClient
+      .fetchQuery(personDetailQueryOptions(row.id))
+      .catch((caught: unknown) => caught);
+    expect(personsErrorKey(details)).toBe('errors.notFound');
   });
 
-  it('archiving again or editing an archived person → not_found', async () => {
+  it('delete with transactions: the person and every transaction of theirs go', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
+    const other = await local.seedPerson({ name: 'أحمد' });
+    const t1 = await seedTransaction(row.id);
+    const t2 = await seedTransaction(row.id);
+    const kept = await seedTransaction(other.id);
+
+    await personsRepository.archivePerson(row.id, { keepTransactions: false });
+
+    expect(await local.store.get('person', row.id)).toBeNull();
+    expect(await local.store.get('transaction', t1)).toBeNull();
+    expect(await local.store.get('transaction', t2)).toBeNull();
+    expect(await local.store.get('transaction', kept)).not.toBeNull();
+    expect(await deletedIds()).toEqual([row.id, t1, t2].sort());
+    expect((await local.store.balances()).get(row.id)).toBeUndefined();
+  });
+
+  it('delete the person only: transactions stay under the name, the rest of the person is wiped', async () => {
+    const row = await local.seedPerson({
+      name: 'محمد',
+      phone: '0100',
+      relationship: 'جار',
+      notes: 'سر',
+    });
+    const t1 = await seedTransaction(row.id, 70000);
+    const before = (await local.store.balances()).get(row.id);
+
+    await personsRepository.archivePerson(row.id, { keepTransactions: true });
+
+    const kept = await local.store.get('person', row.id);
+    expect(kept).toMatchObject({ name: 'محمد', phone: null, relationship: null, notes: null });
+    expect(kept?.archived_at).toEqual(expect.any(String));
+    expect(await local.store.get('transaction', t1)).not.toBeNull();
+    expect((await local.store.balances()).get(row.id)).toEqual(before);
+    const names = await local.store.listTransactionsWithNames();
+    expect(names.map((t) => t.person_name)).toEqual(['محمد']);
+    expect(await deletedIds()).toEqual([]);
+    // Not in the list any more.
+    expect((await personsRepository.listActivePersons()).map((p) => p.id)).not.toContain(row.id);
+
+    // Its last kept transaction deleted: the name goes too.
+    await local.store.remove('transaction', t1);
+    expect(await local.store.get('person', row.id)).toBeNull();
+    expect(await deletedIds()).toEqual([row.id, t1].sort());
+  });
+
+  it('deleting again or editing a deleted person → not_found', async () => {
+    const row = await local.seedPerson({ name: 'محمد' });
+    await seedTransaction(row.id);
     const queryClient = newClient();
     const archive = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
-    await archive.mutate(row.id);
+    await archive.mutate({ id: row.id, keepTransactions: true });
 
-    const again = await archive.mutate(row.id).catch((caught: unknown) => caught);
+    const again = await archive
+      .mutate({ id: row.id, keepTransactions: false })
+      .catch((caught: unknown) => caught);
     expect(personsErrorKey(again)).toBe('errors.notFound');
 
     const save = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
@@ -84,10 +145,10 @@ describe('delete (archive) a person (US5)', () => {
       .mutate({ id: row.id, input: { name: 'جديد', phone: null } as PersonInput })
       .catch((caught: unknown) => caught);
     expect(personsErrorKey(edit)).toBe('errors.notFound');
-    expect(await local.outbox()).toHaveLength(1);
+    expect(await local.writes()).toHaveLength(1);
   });
 
-  it("a person of another account cannot be archived from this account's store", async () => {
+  it("a person of another account cannot be deleted from this account's store", async () => {
     const other = await openLocalHarness('user-b');
     const row = await other.seedPerson({ name: 'غريب' });
     local.activate();
@@ -99,7 +160,7 @@ describe('delete (archive) a person (US5)', () => {
 
   it('a full device maps to errors.storageFull and changes nothing', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
-    jest.spyOn(local.store, 'writeChange').mockRejectedValueOnce(new LocalStoreError('storage_full'));
+    jest.spyOn(local.store, 'remove').mockRejectedValueOnce(new LocalStoreError('storage_full'));
     const error = await personsRepository.archivePerson(row.id).catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.storageFull');
     expect((await local.store.get('person', row.id))?.archived_at).toBeNull();

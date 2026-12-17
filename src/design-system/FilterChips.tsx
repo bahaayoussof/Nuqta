@@ -1,6 +1,14 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { createStyles, elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
+import {
+  createStyles,
+  elevation,
+  hairlineWidth,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from './tokens';
 
 /**
  * Shared FilterChips (DESIGN.md §20, Stitch `persons_list_canonical`): pill-shaped quick filters,
@@ -9,7 +17,7 @@ import { createStyles, elevation, radius, spacing, useColors, useElevationScheme
  */
 // ponytail: wraps instead of the export's horizontal scroll — RN's horizontal ScrollView ignores
 // the app-language RTL direction; switch to a ScrollView if a screen ever needs many chips.
-export interface FilterChipOption<T extends string> {
+interface FilterChipOption<T extends string> {
   value: T;
   label: string;
 }
@@ -27,7 +35,8 @@ export function FilterChips<T extends string>({
 }: FilterChipsProps<T>) {
   const styles = useStyles();
   const colors = useColors();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const scheme = useElevationScheme();
+  const shadow = elevation.elevation1[scheme];
 
   return (
     <View style={styles.row}>
@@ -44,7 +53,13 @@ export function FilterChips<T extends string>({
               styles.chip,
               isSelected
                 ? { backgroundColor: colors.primary }
-                : { backgroundColor: colors.surface, ...shadow },
+                : scheme === 'light'
+                  ? {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderWidth: hairlineWidth,
+                      borderColor: colors.borderDefault,
+                    }
+                  : { backgroundColor: colors.surface, ...shadow },
             ]}
           >
             <Text
@@ -80,5 +95,3 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.isArabic ? t.typography.headline.fontWeight : t.typography.title.fontWeight,
   },
 }));
-
-export default FilterChips;

@@ -1,26 +1,29 @@
 {
   "header": {
-    "title": "Nuqta",
-    "account": "Account"
+    "title": "Nuqta"
   },
   "greeting": {
     "named": "Welcome, {{name}}",
     "plain": "Welcome"
   },
-  "tagline": "A live ledger for your occasion gifts",
   "card": {
-    "title": "Net in occasions",
-    "owedToUser": "You're owed in occasions",
-    "userOwes": "You owe in occasions",
-    "settled": "Nothing owed in occasions"
+    "title": "Net balance",
+    "badgeOwedToMe": "Owed to you",
+    "badgeIOwe": "You owe",
+    "owedToMe": "Owed to you",
+    "iOwe": "You owe"
   },
   "chart": {
     "title": "Last 4 months",
-    "pair": "{{received}} / {{paid}}"
+    "in": "In",
+    "out": "Out",
+    "empty": "No activity in the last 4 months"
   },
   "recent": {
     "title": "Recent transactions",
     "seeAll": "See all",
-    "empty": "No transactions yet"
+    "empty": "No transactions yet",
+    "emptyBody": "Record the first one and it shows up here.",
+    "emptyAction": "Add transaction"
   }
 }

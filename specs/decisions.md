@@ -95,7 +95,7 @@ tab). It never holds or duplicates server data owned by TanStack Query.
 **Decision**: Build a small, purpose-built design system (typed tokens + a focused component set)
 rather than adopting a full third-party component library.
 
-**Consequences**: More upfront component work, but full control over matching `files/design/DESIGN.md`
+**Consequences**: More upfront component work, but full control over matching `specs/DESIGN.md`
 and avoiding "one purpose, many components" drift.
 
 ---

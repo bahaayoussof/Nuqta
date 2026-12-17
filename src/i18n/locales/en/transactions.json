@@ -1,25 +1,11 @@
 {
   "title": "Transactions",
-  "add": "Record",
   "search": {
     "placeholder": "Search by name, occasion or note..."
   },
   "filter": {
-    "action": "Filter",
     "chip": "{{label}} ({{n}})",
-    "all": "All",
-    "title": "Filter transactions",
-    "direction": "Type",
-    "person": "Person",
-    "occasion": "Occasion",
-    "anyPerson": "All people",
-    "anyOccasion": "All occasions",
-    "apply": "Apply",
-    "clear": "Clear all"
-  },
-  "list": {
-    "section": "All transactions",
-    "sort": "Sorted by date"
+    "all": "All"
   },
   "loadFailed": "Couldn't load transactions.",
   "retry": "Try again",
@@ -52,12 +38,11 @@
     "note": "Note",
     "notePlaceholder": "Add a note (optional)",
     "save": "Save",
-    "saveEdit": "Save changes",
     "archivedSuffix": "(deleted)"
   },
   "noPersons": {
     "title": "No people yet",
-    "body": "To record a transaction, add the person first.",
+    "body": "Add someone first, then record what you gave or got.",
     "add": "Add person"
   },
   "validation": {
@@ -74,7 +59,6 @@
     "back": "Back",
     "amount": "Amount",
     "person": "Person",
-    "profile": "Profile",
     "occasion": "Occasion",
     "noOccasion": "No occasion",
     "date": "Date",
@@ -85,7 +69,7 @@
   },
   "delete": {
     "title": "Delete this transaction?",
-    "body": "This transaction will be hidden from lists and balances.",
+    "body": "This transaction will be deleted for good and leave your balances.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },

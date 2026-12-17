@@ -9,19 +9,23 @@ import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import { BottomSheet } from '@/design-system/BottomSheet';
+import { Button } from '@/design-system/Button';
 import { Fab } from '@/design-system/Fab';
 import { SettingsRow } from '@/design-system/SettingsRow';
-import * as authModule from '@/features/auth/useAuth';
+import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as occasionsModule from '@/features/occasions/useOccasions';
 import * as toastModule from '@/features/persons/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
+import * as profileModule from '@/features/profile/useProfile';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useLocalSearchParams: () => ({}),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -32,7 +36,8 @@ const mounted: ReactTestRenderer[] = [];
 beforeEach(() => {
   mockPush.mockClear();
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
-  jest.spyOn(authModule, 'useAuth').mockReturnValue({ profile: null } as never);
+  jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: null } as never);
+  jest.spyOn(backupModule, 'useLinkedAccount').mockReturnValue({ data: null } as never);
   jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
   jest
     .spyOn(transactionsModule, 'useTransactions')
@@ -43,7 +48,9 @@ beforeEach(() => {
   jest.spyOn(dashboardModule, 'useDashboard').mockReturnValue({
     ...list,
     transactions: [],
-    summary: { receivedMinor: 0, paidMinor: 0, netMinor: 0, direction: 'settled' },
+    owedToMe: 0n,
+    iOwe: 0n,
+    net: 0n,
     recent: [],
     months: [],
   } as never);
@@ -67,10 +74,12 @@ test.each([
   ['persons', PersonsScreen, 'person', '/person/new'],
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
   ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
-] as const)('%s: FAB adds straight away; no header add button', (ns, Screen, key, href) => {
+] as const)('%s: FAB adds straight away; no header add button', (_ns, Screen, key, href) => {
   const tree = render(<Screen />);
+  // No compact add button in the header (its old `add` label was removed with it).
   const header = tree.root.findAll(
-    (n) => n.props?.label === i18n.t(`${ns}:add`) && n.props?.size === 'compact',
+    (n) =>
+      n.type === Button && n.props?.size === 'compact' && typeof n.props?.onPress === 'function',
   );
   expect(header).toHaveLength(0);
   const fab = tree.root.findByType(Fab);

@@ -1,7 +1,7 @@
 # Contract: UI Screens and Copy — Transactions Sync (006)
 
 Moved from 005 `contracts/ui-screens.md` (2026-12-03 split). All copy approved (005 clarify and U1,
-2026-12-03), used verbatim. Visual source of truth: `files/design/DESIGN.md` §43, §54.
+2026-12-03), used verbatim. Visual source of truth: `specs/DESIGN.md` §43, §54.
 
 | Screen | Route | Structure (DESIGN.md) | Bottom nav |
 |---|---|---|---|

@@ -1,10 +1,15 @@
 import { Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, type IconName } from './Icon';
-import { elevation, radius, spacing, useColors, useElevationScheme } from './tokens';
+import { Icon } from './Icon';
+import { componentSize, elevation, radius, spacing, useElevationScheme } from './tokens';
 
 const SIZE = 56;
 const OFFSET = spacing.space4;
+const FAB_COLORS = {
+  light: { background: '#101827', plus: '#FFFFFF' },
+  dark: { background: '#F5F7FA', plus: '#101827' },
+} as const;
 
 /**
  * Bottom padding of every scrolling screen that shows the FAB: its offset + size + an 8dp gap, so
@@ -13,22 +18,23 @@ const OFFSET = spacing.space4;
 export const FAB_CLEARANCE = OFFSET + SIZE + spacing.space2;
 
 /**
- * Floating add button of a tab screen (owner, 2026-12-10): 56dp circle, 16dp from the content
- * edge (`end`: left in Arabic) and 16dp above the tab bar. Primary colours, like the header button
- * it replaces (navy with white in light; inverted in dark so it stays visible). The icon and the
- * label say what it will do.
+ * The one floating add button, on every screen that has one (owner, 2026-12-12): 56dp circle, navy
+ * with a white plus in light and inverted in dark, no border, the cards' shadow. It sits 16dp from
+ * the content's end edge (right in English, left in Arabic) and 16dp above the tab bar;
+ * `aboveAction` (details screens, no tab bar) puts it 16dp above the bottom action button instead.
  */
 export function Fab({
-  icon: iconName,
   accessibilityLabel,
   onPress,
+  aboveAction = false,
 }: {
-  icon: IconName;
   accessibilityLabel: string;
   onPress: () => void;
+  aboveAction?: boolean;
 }) {
-  const colors = useColors();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const insets = useSafeAreaInsets();
+  const scheme = useElevationScheme();
+  const { background, plus } = FAB_COLORS[scheme];
   return (
     <Pressable
       onPress={onPress}
@@ -36,11 +42,15 @@ export function Fab({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.fab,
-        shadow,
-        { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
+        elevation.elevation1[scheme],
+        { backgroundColor: background },
+        aboveAction && {
+          bottom: insets.bottom + spacing.space4 + componentSize.buttonHeight + OFFSET,
+        },
+        pressed && styles.pressed,
       ]}
     >
-      <Icon name={iconName} color={colors.primaryText} />
+      <Icon name="plus" color={plus} />
     </Pressable>
   );
 }
@@ -56,6 +66,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.85,
+  },
 });
-
-export default Fab;

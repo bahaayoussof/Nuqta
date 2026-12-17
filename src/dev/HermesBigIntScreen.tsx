@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Text } from 'react-native';
 
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 
 import { runHermesBigIntCheck } from './hermesBigIntCheck';
@@ -25,14 +26,14 @@ export default function HermesBigIntScreen() {
 
   const line = [styles.line, { color: colors.textPrimary }];
   return (
-    <ScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
+    <AppScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
       <Text style={line}>{`${result.pass ? 'PASS' : 'FAIL'} engine=${result.engine}`}</Text>
       {result.cases.map((c) => (
         <Text key={c.name} style={line}>
           {`${c.pass ? 'PASS' : 'FAIL'} ${c.name}: ${c.actual} (expected ${c.expected})`}
         </Text>
       ))}
-    </ScrollView>
+    </AppScrollView>
   );
 }
 

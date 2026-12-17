@@ -18,11 +18,11 @@ functionality."
 `specs/product.md` (journeys "add person", "view person balance/history"),
 `specs/domain-model.md`, `specs/data-model.md` (`persons`), `specs/decisions.md` (ADR-012
 archive, ADR-016 account deletion, ADR-017 non-unique names), `specs/security.md`,
-`specs/localization.md`, `specs/design-system.md`, `files/design/DESIGN.md` §16 PersonRow,
+`specs/localization.md`, `specs/design-system.md`, `specs/DESIGN.md` §16 PersonRow,
 §17 Balance Summary, §19 BottomNavigation, §20 SearchInput, §21 EmptyState, §23 Dialog,
 §24 Toast, §27 Persons List, §28 Person Details, §32 Add/Edit Person, §43 Shared States,
 §45–47, §50. Visual references (Stitch exports, primary for these screens):
-`files/design/exports/persons_list_canonical/`, `person_details_canonical/`, `add_edit_person/`.
+`specs/design/exports/persons_list_canonical/`, `person_details_canonical/`, `add_edit_person/`.
 
 ## Clarifications
 
@@ -40,7 +40,7 @@ archive, ADR-016 account deletion, ADR-017 non-unique names), `specs/security.md
 
 ### Session 2026-10-21 (scope revision — Stitch exports are the approved functional reference)
 
-The product decision changed: `files/design/exports/` is the approved visual **and functional**
+The product decision changed: `specs/design/exports/` is the approved visual **and functional**
 reference for Persons. DA1–DA6 of 2026-10-20 are superseded as follows; DA7 stays.
 
 - DA1 (revised): balance filter chips `الكل (n)` / `عنده (n)` / `عليك (n)` / `خالص (n)` ship on the

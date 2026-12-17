@@ -1,7 +1,7 @@
 # Design Review — 002 Persons
 
 **Date**: 2026-10-21 · **Method**: code review of the built screens against the Stitch exports
-(`files/design/exports/*/screen.png` + `code.html`), `contracts/ui-screens.md` and DESIGN.md.
+(`specs/design/exports/*/screen.png` + `code.html`), `contracts/ui-screens.md` and DESIGN.md.
 **No rendered screen was inspected** — the device walkthroughs are T067/T068 (gated). Items below
 marked "code" are verified from source only.
 

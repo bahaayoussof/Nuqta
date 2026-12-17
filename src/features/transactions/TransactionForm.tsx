@@ -1,21 +1,16 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  ScrollView,
-  Text,
-  TextInput as RNTextInput,
-  View,
-} from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { AppScrollView } from '@/design-system/AppScrollView';
+import { CardSheet } from '@/design-system/CardSheet';
 import { Button } from '@/design-system/Button';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
 import { OptionList, type OptionListItem } from '@/design-system/OptionList';
 import {
+  ReceiptAmountInput,
   ReceiptCard,
   ReceiptRow,
   TransactionDirectionSegment,
@@ -24,11 +19,16 @@ import { SearchInput } from '@/design-system/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { matchesSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
+import { amountInputChange } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
-import { transactionDefaultValues, transactionResolver, type TransactionFormValues } from './schemas';
+import {
+  transactionDefaultValues,
+  transactionResolver,
+  type TransactionFormValues,
+} from './schemas';
 import type { TransactionsErrorKey } from './useTransactions';
 
 /** What the direction changes in the form: only the tone and helper (US1 #2). */
@@ -127,6 +127,7 @@ export function TransactionForm({
   });
 
   const personOptions = personPickerOptions(persons);
+  const foundPersons = personOptions.filter((o) => matchesSearch(o.label, personQuery));
   const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
@@ -139,7 +140,10 @@ export function TransactionForm({
       behavior="padding"
       keyboardVerticalOffset={-insets.bottom}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <AppScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <Controller
           control={control}
           name="direction"
@@ -160,20 +164,24 @@ export function TransactionForm({
             <ReceiptCard
               amountLabel={t('form.amount')}
               currencyLabel={t('form.currency')}
+              currencyColor={amountField.value ? primaryTextColor : placeholderColor}
               amountSlot={
-                <RNTextInput
+                <ReceiptAmountInput
                   value={amountField.value}
-                  onChangeText={amountField.onChange}
-                  keyboardType="decimal-pad"
-                  placeholder="0"
-                  placeholderTextColor={placeholderColor}
+                  onChangeText={(text) =>
+                    amountField.onChange(amountInputChange(amountField.value, text))
+                  }
+                  color={primaryTextColor}
+                  placeholderColor={placeholderColor}
                   accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
-                  style={[styles.amountInput, { color: primaryTextColor }]}
                 />
               }
               amountFooter={
                 amountFieldState.error?.message ? (
-                  <Text accessibilityRole="alert" style={[styles.amountError, { color: colors.error }]}>
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.amountError, { color: colors.error }]}
+                  >
                     {fieldError(amountFieldState.error.message)}
                   </Text>
                 ) : null
@@ -196,30 +204,31 @@ export function TransactionForm({
                       onPress={() => openSheet('person')}
                       errorText={fieldError(fieldState.error?.message)}
                     />
-                    <BottomSheet
+                    <CardSheet
                       visible={sheet === 'person'}
                       title={t('form.person')}
                       icon="user"
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
-                    >
-                      <View style={styles.sheet}>
+                      emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
+                      above={
                         <SearchInput
                           value={personQuery}
                           onChangeText={setPersonQuery}
                           placeholder={t('form.personSearch')}
                           clearAccessibilityLabel={t('form.close')}
                         />
-                        <OptionList
-                          options={personOptions.filter((o) => matchesSearch(o.label, personQuery))}
-                          selected={field.value || null}
-                          onSelect={(id) => {
-                            field.onChange(id);
-                            closeSheet();
-                          }}
-                        />
-                      </View>
-                    </BottomSheet>
+                      }
+                    >
+                      <OptionList
+                        options={foundPersons}
+                        selected={field.value || null}
+                        onSelect={(id) => {
+                          field.onChange(id);
+                          closeSheet();
+                        }}
+                      />
+                    </CardSheet>
                   </>
                 )}
               />
@@ -240,7 +249,7 @@ export function TransactionForm({
                       )}
                       onPress={() => openSheet('occasion')}
                     />
-                    <BottomSheet
+                    <CardSheet
                       visible={sheet === 'occasion'}
                       title={t('form.occasion')}
                       icon="confetti"
@@ -255,7 +264,7 @@ export function TransactionForm({
                           closeSheet();
                         }}
                       />
-                    </BottomSheet>
+                    </CardSheet>
                   </>
                 )}
               />
@@ -320,7 +329,7 @@ export function TransactionForm({
                         {
                           color: primaryTextColor,
                           textAlign: rtl ? 'right' : 'left',
-                          fontWeight: field.value ? '700' : '400',
+                          fontWeight: field.value ? '500' : '400',
                         },
                       ]}
                     />
@@ -330,7 +339,7 @@ export function TransactionForm({
             </ReceiptCard>
           )}
         />
-      </ScrollView>
+      </AppScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {errorKey && !pending ? (
@@ -359,19 +368,6 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
     paddingBottom: spacing.space4,
   },
-  amountInput: {
-    minWidth: 44,
-    flexShrink: 1,
-    paddingVertical: 4,
-    paddingHorizontal: 0,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: 56,
-    fontWeight: '700',
-    lineHeight: 68,
-    letterSpacing: -2,
-    fontVariant: ['tabular-nums'],
-  },
   amountError: {
     marginTop: 8,
     textAlign: 'center',
@@ -386,9 +382,6 @@ const useStyles = createStyles((t) => ({
     fontSize: 14.5,
     lineHeight: 20,
   },
-  sheet: {
-    gap: spacing.space3,
-  },
   footer: {
     paddingHorizontal: 18,
     paddingTop: 8,
@@ -401,5 +394,3 @@ const useStyles = createStyles((t) => ({
     textAlign: 'center',
   },
 }));
-
-export default TransactionForm;

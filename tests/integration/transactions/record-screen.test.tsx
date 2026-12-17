@@ -24,7 +24,6 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -123,7 +122,7 @@ test('double tap on save → one transaction (US1 #10)', async () => {
   guardedMutate(mutation, { input });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(await local.store.list('transaction')).toHaveLength(1);
-  expect((await local.outbox()).filter((o) => o.entity === 'transaction')).toHaveLength(1);
+  expect((await local.writes()).filter((o) => o.entity === 'transaction')).toHaveLength(1);
   local.close();
 });
 

@@ -2,13 +2,11 @@
 // 480 Design (CC BY 4.0), imported per icon from its own subpath. Never import a style barrel or
 // the package root (FR-003); ESLint enforces both rules.
 import { AddIcon } from '@solar-icons/react-native/broken/add';
-import { AddCircleIcon } from '@solar-icons/react-native/broken/add-circle';
 import { AltArrowLeftIcon } from '@solar-icons/react-native/broken/alt-arrow-left';
 import { AltArrowRightIcon } from '@solar-icons/react-native/broken/alt-arrow-right';
 import { ArrowDownIcon } from '@solar-icons/react-native/broken/arrow-down';
 import { ArrowLeftIcon } from '@solar-icons/react-native/broken/arrow-left';
 import { ArrowRightIcon } from '@solar-icons/react-native/broken/arrow-right';
-import { ArchiveDownMinimalisticIcon } from '@solar-icons/react-native/broken/archive-down-minimalistic';
 import { ArchiveUpMinimalisticIcon } from '@solar-icons/react-native/broken/archive-up-minimalistic';
 import { ArrowUpIcon } from '@solar-icons/react-native/broken/arrow-up';
 import { BillListIcon } from '@solar-icons/react-native/broken/bill-list';
@@ -17,17 +15,14 @@ import { CakeIcon } from '@solar-icons/react-native/broken/cake';
 import { CalendarIcon } from '@solar-icons/react-native/broken/calendar';
 import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark';
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
-import { ClockCircleIcon } from '@solar-icons/react-native/broken/clock-circle';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
-import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
-import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
+import { CopyIcon } from '@solar-icons/react-native/broken/copy';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
-import { EyeIcon } from '@solar-icons/react-native/broken/eye';
-import { EyeClosedIcon } from '@solar-icons/react-native/broken/eye-closed';
+import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
@@ -35,18 +30,15 @@ import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
-import { Login2Icon } from '@solar-icons/react-native/broken/login-2';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
 import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
 import { PenIcon } from '@solar-icons/react-native/broken/pen';
 import { PenNewSquareIcon } from '@solar-icons/react-native/broken/pen-new-square';
 import { PhoneIcon } from '@solar-icons/react-native/broken/phone';
-import { RefreshIcon } from '@solar-icons/react-native/broken/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
 import { ShieldIcon } from '@solar-icons/react-native/broken/shield';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
-import { TrashBinTrashIcon } from '@solar-icons/react-native/broken/trash-bin-trash';
 import { Tuning4Icon } from '@solar-icons/react-native/broken/tuning-4';
 import { UserIcon } from '@solar-icons/react-native/broken/user';
 import { UserHeartIcon } from '@solar-icons/react-native/broken/user-heart';
@@ -97,7 +89,6 @@ export type BoldIconName = 'home' | 'users' | 'bill' | 'confetti' | 'settings';
 
 export const iconRegistry = {
   // add-circle, not add: the open Broken plus read as "-|-" next to an Arabic label (owner, 2026-12-09).
-  add: { broken: AddCircleIcon },
   alert: { broken: DangerTriangleIcon },
   arrowDown: { broken: ArrowDownIcon },
   arrowUp: { broken: ArrowUpIcon },
@@ -113,24 +104,17 @@ export const iconRegistry = {
   chevronRight: { broken: AltArrowRightIcon },
   chevronsLeft: { broken: DoubleAltArrowLeftIcon },
   chevronsRight: { broken: DoubleAltArrowRightIcon },
-  clock: { broken: ClockCircleIcon },
-  cloudCheck: { broken: CloudCheckIcon },
-  cloudOff: { broken: CloudOffIcon },
   diamond: { broken: DiamondIcon },
-  eye: { broken: EyeIcon },
-  eyeClosed: { broken: EyeClosedIcon },
   gift: { broken: GiftIcon },
   handShake: { broken: HandShakeIcon },
   home: { broken: HomeIcon, bold: HomeBoldIcon },
   info: { broken: InfoCircleIcon },
-  login: { broken: Login2Icon },
   notebook: { broken: NotebookIcon },
   confetti: { broken: ConfettiIcon, bold: ConfettiBoldIcon },
   palette: { broken: Palette2Icon }, // Solar `palette-2` (owner, 010)
   pen: { broken: PenIcon },
   phone: { broken: PhoneIcon },
   bill: { broken: BillListIcon, bold: BillListBoldIcon },
-  refresh: { broken: RefreshIcon },
   search: { broken: MagnifierIcon },
   settings: { broken: SettingsIcon, bold: SettingsBoldIcon },
   filter: { broken: Tuning4Icon },
@@ -146,10 +130,11 @@ export const iconRegistry = {
   language: { broken: GlobalIcon },
   backup: { broken: ArchiveUpMinimalisticIcon },
   restore: { broken: HistoryIcon },
-  download: { broken: ArchiveDownMinimalisticIcon },
   shield: { broken: ShieldIcon },
-  trash: { broken: TrashBinTrashIcon },
   support: { broken: HeadphonesRoundIcon },
+  // Support form (Dec 12): attach a picture, copy the support email.
+  gallery: { broken: GalleryIcon },
+  copy: { broken: CopyIcon },
   // FAB icons (owner, 2026-12-10): what the button will do.
   plus: { broken: AddIcon },
   userPlus: { broken: UserPlusIcon },

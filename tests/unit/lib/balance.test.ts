@@ -74,14 +74,16 @@ describe('deriveBalance', () => {
 
   it('a generator of 9 007 200 × RECEIVED 10⁹ → 9007200000000000n (beyond 2^53)', () => {
     function* rows(): Generator<BalanceInput> {
-      for (let i = 0; i < 9_007_200; i++) yield { direction: 'RECEIVED', amountMinor: 1_000_000_000 };
+      for (let i = 0; i < 9_007_200; i++)
+        yield { direction: 'RECEIVED', amountMinor: 1_000_000_000 };
     }
     expect(deriveBalance(rows())).toEqual({ balanceMinor: 9007200000000000n, status: 'positive' });
   });
 
   it('near-cancel beyond 2^53 → 1n positive; equal → 0n settled', () => {
     function* rows(extra: number): Generator<BalanceInput> {
-      for (let i = 0; i < 9_007_200; i++) yield { direction: 'RECEIVED', amountMinor: 1_000_000_000 };
+      for (let i = 0; i < 9_007_200; i++)
+        yield { direction: 'RECEIVED', amountMinor: 1_000_000_000 };
       if (extra) yield { direction: 'RECEIVED', amountMinor: extra };
       for (let i = 0; i < 9_007_200; i++) yield { direction: 'PAID', amountMinor: 1_000_000_000 };
     }

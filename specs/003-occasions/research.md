@@ -5,7 +5,7 @@ Decision / Rationale / Alternatives considered. B1 (R5) and B2 (R15) and the R3 
 by the user on 2026-10-22 (`plan.md` §Review decisions).
 
 Inputs: `spec.md` (Q1–Q3 + type-unselected clarification, 2026-10-22), constitution v1.1.0,
-`specs/architecture.md`, `specs/data-model.md` §occasions, ADR-011/015/016, `files/design/DESIGN.md`
+`specs/architecture.md`, `specs/data-model.md` §occasions, ADR-011/015/016, `specs/DESIGN.md`
 §10/§19/§20/§21/§23/§24/§28/§33/§34, Stitch `occasions_list`, `add_edit_occasion_unified_inputs`,
 and the merged Persons code (`src/`, `supabase/migrations/0003–0005`).
 

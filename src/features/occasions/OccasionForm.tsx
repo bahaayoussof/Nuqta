@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { CardSheet } from '@/design-system/CardSheet';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
 import { FormGroup } from '@/design-system/FormGroup';
 import { FormScreen } from '@/design-system/FormScreen';
@@ -91,7 +91,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
                 accessibilityHint={t('form.selectHint')}
                 errorText={fieldState.error?.message && t(fieldState.error.message)}
               />
-              <BottomSheet
+              <CardSheet
                 visible={sheet === 'type'}
                 title={t('form.typeSheetTitle')}
                 icon="tag"
@@ -106,7 +106,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
                     closeSheet();
                   }}
                 />
-              </BottomSheet>
+              </CardSheet>
             </>
           )}
         />
@@ -170,5 +170,3 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
     </FormScreen>
   );
 }
-
-export default OccasionForm;

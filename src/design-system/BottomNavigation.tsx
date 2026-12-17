@@ -109,5 +109,3 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
   },
 }));
-
-export default BottomNavigation;

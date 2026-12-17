@@ -4,19 +4,17 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab } from '@/design-system/Fab';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import i18n from '@/i18n';
-import { syncEngine } from '@/services/sync/syncEngine';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
-jest.mock('@/features/auth/useAuth', () => ({ useAuth: () => ({ profile: { currency: 'EGP' } }) }));
 const mockParams: { id?: string } = {};
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -33,7 +31,6 @@ let tree: ReactTestRenderer | undefined;
 
 beforeEach(async () => {
   local = await openLocalHarness();
-  jest.spyOn(syncEngine, 'trigger').mockImplementation(() => undefined);
   mockRouter.back.mockClear();
   mockRouter.push.mockClear();
   mockRouter.dismissTo.mockClear();
@@ -82,13 +79,9 @@ test('empty occasion: hides stat boxes, shows EmptyState, FAB opens add transact
   expect(texts(screen)).not.toContain(t('details.statsLastTransaction'));
   expect(texts(screen)).toContain(t('history.title'));
 
-  const fab = screen.root.findAll(
-    (n) =>
-      n.props.accessibilityLabel === t('details.addTransaction') &&
-      typeof n.props.onPress === 'function',
-  );
-  expect(fab).toHaveLength(1);
-  await act(async () => fab[0].props.onPress());
+  const fab = screen.root.findByType(Fab);
+  expect(fab.props.accessibilityLabel).toBe(t('details.addTransaction'));
+  await act(async () => fab.props.onPress());
   expect(mockRouter.push).toHaveBeenCalledWith(`/transaction/new?occasionId=${occasion.id}`);
 });
 

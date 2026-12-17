@@ -10,7 +10,7 @@ description: "Task list template for feature implementation"
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md (all present)
 
 **Revision note (2026-09-15)**: Revised per `/speckit-analyze` findings. Added: a Design-System
-Foundation phase (resolves C1 — `files/design/DESIGN.md` is now the approved baseline, no longer
+Foundation phase (resolves C1 — `specs/DESIGN.md` is now the approved baseline, no longer
 a placeholder, but no primitives/tokens existed yet), an RLS isolation test placed immediately
 after RLS setup (resolves G1), an explicit deep-link configuration task plus two verification
 tasks (resolves G2), a reworded first-increment label (fixes I1), inline i18next requirements on
@@ -56,11 +56,11 @@ Single Expo Router mobile app, per `plan.md` §Project Structure:
 
 ## Phase 2: Design-System Foundation
 
-**Purpose**: Resolves analysis finding **C1**. `files/design/DESIGN.md` is now the approved baseline (populated — see its own header: "Status: Approved baseline for implementation"), but no design-system tokens or shared primitives exist anywhere in the repo yet, and every Authentication screen task assumes they do. This phase builds only the minimal primitives this feature needs, straight from the approved DESIGN.md — nothing screen-specific.
+**Purpose**: Resolves analysis finding **C1**. `specs/DESIGN.md` is now the approved baseline (populated — see its own header: "Status: Approved baseline for implementation"), but no design-system tokens or shared primitives exist anywhere in the repo yet, and every Authentication screen task assumes they do. This phase builds only the minimal primitives this feature needs, straight from the approved DESIGN.md — nothing screen-specific.
 
-**⚠️ CRITICAL GATE**: No Authentication screen/UI task (Phase 4 onward) may begin until this phase is complete. If `files/design/DESIGN.md` is ever found reverted to a placeholder before these tasks are done, STOP — do not invent token values or component visuals from memory, per DESIGN.md's own instruction and `specs/design-system.md`.
+**⚠️ CRITICAL GATE**: No Authentication screen/UI task (Phase 4 onward) may begin until this phase is complete. If `specs/DESIGN.md` is ever found reverted to a placeholder before these tasks are done, STOP — do not invent token values or component visuals from memory, per DESIGN.md's own instruction and `specs/design-system.md`.
 
-- [X] T005 Confirm `files/design/DESIGN.md` is present and approved (not a placeholder) before proceeding; treat it, together with the approved Component Showcase, as the visual source of truth for every task in this phase and every screen task after it (per DESIGN.md §2 Source of Truth)
+- [X] T005 Confirm `specs/DESIGN.md` is present and approved (not a placeholder) before proceeding; treat it, together with the approved Component Showcase, as the visual source of truth for every task in this phase and every screen task after it (per DESIGN.md §2 Source of Truth)
 - [X] T006 [P] Define typed design tokens in `src/design-system/tokens.ts`: color roles (§5 — `background`, `surface`, `surfaceSubtle`, `textPrimary/Secondary/Muted`, `divider`, `primary`, `primaryText`, `received`, `receivedSurface`, `paid`, `paidSurface`, `neutral`, `neutralSurface`, `destructive`, `destructiveSurface`, `focus`, `error`, `success`), spacing, typography scale (§8), radius (§7 — including the locked `badge-radius = 4px`), elevation (§6 — e.g. `elevation-1`), motion, icon sizing, component sizing — values taken directly from DESIGN.md and the approved Component Showcase; no invented numbers
 - [X] T007 [P] Implement the shared `Button` primitive in `src/design-system/Button.tsx` per DESIGN.md §11: variants `primary`, `secondary`, `neutral`, `destructive-outline`; token-driven; one implementation reused everywhere (no screen-specific button styles) — depends on T006
 - [X] T008 [P] Implement the shared `TextInput` primitive (base of the one shared input family) in `src/design-system/TextInput.tsx` per DESIGN.md §10: no permanent visible border, neutral surface, subtle elevation, shared radius/padding/label/helper-error style, focus ring/error ring states — this is what every Authentication email/password/display-name field uses; no auth-specific input variant is created — depends on T006

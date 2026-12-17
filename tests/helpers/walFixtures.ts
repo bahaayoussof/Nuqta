@@ -6,12 +6,20 @@
  * `user_version` (the differential oracle of research R1).
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SUFFIXES = ['', '-wal', '-journal', '-shm'] as const;
+const SUFFIXES = ['', '-wal', '-journal', '-shm'] as const;
 export type StoreFiles = {
   main?: Uint8Array | null;
   wal?: Uint8Array | null;
@@ -23,7 +31,11 @@ const WAL_HEADER = 32;
 const FRAME_HEADER = 24;
 
 const read = (p: string) => (existsSync(p) ? new Uint8Array(readFileSync(p)) : null);
-const snapshot = (base: string) => ({ main: read(base)!, wal: read(`${base}-wal`)!, shm: read(`${base}-shm`) });
+const snapshot = (base: string) => ({
+  main: read(base)!,
+  wal: read(`${base}-wal`)!,
+  shm: read(`${base}-shm`),
+});
 
 /** Rows large enough that each commit spans several WAL frames. */
 const commit = (db: DatabaseSync, version: number) =>
@@ -54,7 +66,9 @@ export function buildWalBase(workDir: string) {
     const afterAB = snapshot(base);
     db.exec('PRAGMA wal_checkpoint(RESTART); PRAGMA user_version = 5;');
     const staleTail = snapshot(base);
-    const pageSize = Number((db.prepare('PRAGMA page_size').get() as { page_size: number }).page_size);
+    const pageSize = Number(
+      (db.prepare('PRAGMA page_size').get() as { page_size: number }).page_size,
+    );
     return { afterA, afterAB, staleTail, pageSize };
   } finally {
     db.close();
@@ -81,7 +95,7 @@ export function buildRollbackJournal(workDir: string) {
 }
 
 /** Frames of a WAL: offset, page number, commit flag (database size after commit ≠ 0). */
-export function walFrames(wal: Uint8Array, pageSize: number) {
+function walFrames(wal: Uint8Array, pageSize: number) {
   const size = FRAME_HEADER + pageSize;
   const frames: { offset: number; pgno: number; commit: boolean }[] = [];
   for (let off = WAL_HEADER; off + size <= wal.length; off += size) {
@@ -154,7 +168,9 @@ export function oracleVersion(basePath: string): number {
     if (existsSync(`${basePath}-wal`)) copyFileSync(`${basePath}-wal`, `${copy}-wal`);
     const db = new DatabaseSync(copy);
     try {
-      return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+      return Number(
+        (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+      );
     } finally {
       db.close();
     }

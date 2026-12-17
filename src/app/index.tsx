@@ -1,7 +1,6 @@
 import { Redirect } from 'expo-router';
 
-// Entry point defers to the `(auth)` group's guard (T022), which redirects into `(app)` itself
-// when a valid session already exists — this route never renders UI of its own.
+// The `(app)` group opens the device's store and sends a first run to the start screen.
 export default function Index() {
-  return <Redirect href="/(auth)/welcome" />;
+  return <Redirect href="/(app)/(tabs)" />;
 }

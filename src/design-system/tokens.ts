@@ -1,10 +1,10 @@
 /**
  * Typed design tokens — nuqta design system.
  *
- * Source of truth order (per files/design/DESIGN.md §2 and specs/design-system.md):
+ * Source of truth order (per specs/DESIGN.md §2 and specs/design-system.md):
  *   1. Approved Component Showcase (canonical Stitch project `No2oot-Tracker`,
  *      projects/12012389103018665898 — its designTheme.designMd)
- *   2. files/design/DESIGN.md
+ *   2. specs/DESIGN.md
  *   3. Approved product screens
  *   4. Feature specs
  *
@@ -26,8 +26,9 @@
  * invented numbers).
  */
 
+import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
 
 // `createStyles` reads the live language, so i18next must be started wherever tokens are used.
 import '@/i18n';
@@ -62,7 +63,7 @@ function makeTypography(weight600: '500' | '600') {
   return {
     display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
     displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
-    title: { fontSize: 20, fontWeight: '700', lineHeight: 30 },
+    title: { fontSize: 20, fontWeight: '500', lineHeight: 30 },
     headline: { fontSize: 17, fontWeight: weight600, lineHeight: 24 },
     body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
     bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },
@@ -74,7 +75,7 @@ function makeTypography(weight600: '500' | '600') {
   } as const;
 }
 
-export type Typography = ReturnType<typeof makeTypography>;
+type Typography = ReturnType<typeof makeTypography>;
 
 // ---------------------------------------------------------------------------
 // Per-language styles (011 research R5)
@@ -155,11 +156,11 @@ export const elevation = {
   /** Sticky elements / floating actions / Toast (Component Showcase Level 2). */
   elevation1: {
     light: {
-      shadowColor: 'rgba(15, 23, 42, 0.08)',
+      shadowColor: 'rgba(15, 23, 42, 0.14)',
       shadowOffset: { width: 0, height: 4 },
       shadowRadius: 16,
       shadowOpacity: 1,
-      elevation: 4,
+      elevation: 5,
     },
     dark: {
       shadowColor: 'rgba(0, 0, 0, 0.45)',
@@ -169,7 +170,24 @@ export const elevation = {
       elevation: 4,
     },
   },
-  /** Modal overlays — Dialog / BottomSheet (Component Showcase Level 3). */
+  /** The bottom sheet's own shadow, cast upwards on the scrim. */
+  sheet: {
+    light: {
+      shadowColor: 'rgba(15, 23, 42, 0.18)',
+      shadowOffset: { width: 0, height: -8 },
+      shadowRadius: 24,
+      shadowOpacity: 1,
+      elevation: 8,
+    },
+    dark: {
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowOffset: { width: 0, height: -8 },
+      shadowRadius: 24,
+      shadowOpacity: 1,
+      elevation: 8,
+    },
+  },
+  /** Modal overlays — Dialog (Component Showcase Level 3). */
   elevation2: {
     light: {
       shadowColor: 'rgba(15, 23, 42, 0.12)',
@@ -226,10 +244,109 @@ export const componentSize = {
    * a 390 dp screen. Also the size a later real avatar takes (spec FR-003a).
    */
   avatar: 80,
+  attachmentTile: 64,
+  attachmentRemoveBadge: 22,
+  attachmentRemoveIcon: 12,
+  /** Inside the tile's corner: Android takes no touches outside a parent's bounds. */
+  attachmentRemoveOffset: 4,
+  attachmentDashedWidth: 1.5,
 } as const;
 
 /** 012 profile hero watermark opacity per scheme (spec FR-002: dark 10%, light 7%). */
 export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
+
+/**
+ * Shared hero card tokens used by both HomeHeroCard and PersonHeroCard.
+ * Light mode uses a near-white base with a top-right radial colored bloom, 1px border, and
+ * subtle shadow; dark mode uses the dark gradient + radial glow.
+ */
+export const heroCard = {
+  light: {
+    gradient: {
+      base: '#F5F7FB',
+      x1: '0',
+      y1: '0',
+      x2: '0.6',
+      y2: '1',
+      stops: [
+        { offset: '0', color: '#FFFFFF' },
+        { offset: '1', color: '#F5F7FB' },
+      ],
+    },
+    bloom: {
+      radiusFactor: 0.75,
+      received: { color: '#22965E', opacity: 0.12 },
+      paid: { color: '#E24A42', opacity: 0.12 },
+      neutral: { color: '#334155', opacity: 0.08 },
+    },
+    text: {
+      primary: colorsLight.textPrimary,
+      label: '#64748B',
+      currency: '#94A3B8',
+      icon: '#334155',
+    },
+    stateText: {
+      received: '#2E7D53',
+      paid: '#C2413A',
+      neutral: colorsLight.neutral,
+    },
+    border: {
+      borderWidth: 1,
+      borderColor: 'rgba(15, 23, 42, 0.06)',
+    } satisfies ViewStyle,
+    shadow: {
+      shadowColor: '#0B0F17',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 14,
+      elevation: 2,
+    } satisfies ViewStyle,
+  },
+  dark: {
+    gradient: {
+      base: '#111823',
+      x1: '0.313',
+      y1: '0.036',
+      x2: '0.687',
+      y2: '0.964',
+      stops: [
+        { offset: '0', color: '#1A2534' },
+        { offset: '0.45', color: '#141C28' },
+        { offset: '1', color: '#111823' },
+      ],
+    },
+    glow: {
+      rx: 150,
+      ry: 125,
+      midOffset: '0.68',
+      received: { color: colorsDark.received, opacity: 0.2 },
+      paid: { color: colorsDark.paid, opacity: 0.2 },
+      zero: { color: '#FFFFFF', opacity: 0.06 },
+    },
+    text: {
+      primary: '#FFFFFF',
+      secondary: 'rgba(255, 255, 255, 0.60)',
+      currency: 'rgba(255, 255, 255, 0.45)',
+      icon: 'rgba(255, 255, 255, 0.70)',
+    },
+    stateText: {
+      received: colorsDark.received,
+      paid: colorsDark.paid,
+    },
+    pill: {
+      background: 'rgba(255, 255, 255, 0.08)',
+      border: 'rgba(255, 255, 255, 0.14)',
+    },
+    badge: {
+      background: 'rgba(255, 255, 255, 0.07)',
+      border: 'rgba(255, 255, 255, 0.10)',
+    },
+    statBox: {
+      background: 'rgba(255, 255, 255, 0.035)',
+      border: 'rgba(255, 255, 255, 0.07)',
+    },
+  },
+} as const;
 
 // ---------------------------------------------------------------------------
 // Structural constants
@@ -240,6 +357,21 @@ export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
 
 export const hairlineWidth = 1;
 
+/**
+ * 1px bottom hairline separating a header layer from the page surface below it.
+ * Uses the theme's `divider` colour in both light and dark themes (no shadow).
+ */
+export const headerDivider = {
+  light: {
+    borderBottomWidth: hairlineWidth,
+    borderBottomColor: colorsLight.divider,
+  },
+  dark: {
+    borderBottomWidth: hairlineWidth,
+    borderBottomColor: colorsDark.divider,
+  },
+} as const satisfies Record<'light' | 'dark', ViewStyle>;
+
 // ---------------------------------------------------------------------------
 // Runtime color resolution
 // ---------------------------------------------------------------------------
@@ -248,10 +380,35 @@ export const hairlineWidth = 1;
 // available at runtime) is out of scope here — this hook only implements the "system" default,
 // which is what every primitive needs to render at all before that preference wiring exists.
 
+/** True inside a `BottomSheet`: its contents get the sheet's card colours and card shadow. */
+export const SheetScope = createContext(false);
+
+const onSheet = (colors: Record<ColorRole, string>): Record<ColorRole, string> => ({
+  ...colors,
+  surface: colors.sheetCard,
+  surfaceSubtle: colors.sheetCardSubtle,
+  divider: colors.sheetDivider,
+});
+const sheetColorsLight = onSheet(colorsLight);
+const sheetColorsDark = onSheet(colorsDark);
+
 export function useColors(): Record<ColorRole, string> {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? colorsDark : colorsLight;
+  const dark = useColorScheme() === 'dark';
+  const inSheet = useContext(SheetScope);
+  if (inSheet) return dark ? sheetColorsDark : sheetColorsLight;
+  return dark ? colorsDark : colorsLight;
 }
+
+/** Shadow of a card: `elevation1`, or a stronger one on a light sheet, which is close in tone. */
+export function useCardShadow(): ViewStyle {
+  const scheme = useElevationScheme();
+  const inSheet = useContext(SheetScope);
+  return inSheet && scheme === 'light' ? sheetCardShadowLight : elevation.elevation1[scheme];
+}
+
+const sheetCardShadowLight: ViewStyle = {
+  boxShadow: '0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.10)',
+};
 
 /** Resolves which half of an `elevation.*` shadow pair (light/dark) to use, matching `useColors`. */
 export function useElevationScheme(): 'light' | 'dark' {
@@ -259,15 +416,7 @@ export function useElevationScheme(): 'light' | 'dark' {
   return scheme === 'dark' ? 'dark' : 'light';
 }
 
-export const tokens = {
-  colorsLight,
-  colorsDark,
-  spacing,
-  radius,
-  elevation,
-  icon,
-  componentSize,
-  hairlineWidth,
-} as const;
-
-export default tokens;
+/** Bottom 1px hairline divider for headers, matching `useColors` / `useElevationScheme`. */
+export function useHeaderDivider(): ViewStyle {
+  return headerDivider[useElevationScheme()];
+}

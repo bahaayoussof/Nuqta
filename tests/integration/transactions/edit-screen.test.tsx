@@ -33,7 +33,6 @@ import type { TransactionInput } from '@/types/transactions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
@@ -100,16 +99,17 @@ test('pre-filled values submit unchanged (round trip through the resolver)', asy
   expect(onValid.mock.calls[0][0]).toEqual(input());
 });
 
-test('archived person/occasion stay selected with the suffix, never offered as choices; save keeps them', async () => {
+test('a deleted person kept by name stays selected with the suffix; a deleted occasion leaves the transaction', async () => {
   const { id } = await createTransaction(input());
-  await personsRepository.archivePerson(personId);
+  await personsRepository.archivePerson(personId, { keepTransactions: true });
   await archiveOccasion(occasionId);
   const tx = await getTransaction(id);
   expect(tx).toMatchObject({
     personArchived: true,
-    occasionArchived: true,
+    occasionArchived: false,
     personName: 'محمد',
-    occasionTitle: 'فرح',
+    occasionId: null,
+    occasionTitle: null,
   });
 
   const persons = await personsRepository.listActivePersons();
@@ -120,19 +120,20 @@ test('archived person/occasion stay selected with the suffix, never offered as c
   expect(
     selectorLabel(personId, personOptions, { id: personId, label: tx.personName }, '(محذوف)'),
   ).toBe('محمد (محذوف)');
-  expect(
-    selectorLabel(occasionId, occasionOptions, { id: occasionId, label: 'فرح' }, '(محذوف)'),
-  ).toBe('فرح (محذوف)');
 
-  // Field-scoped: editing only the amount keeps both archived references.
-  await updateTransaction(id, { ...input(), amountMinor: 999 });
-  expect(await getTransaction(id)).toMatchObject({ amountMinor: 999, personId, occasionId });
+  // Field-scoped: editing only the amount keeps the deleted person's reference.
+  await updateTransaction(id, { ...input(), occasionId: null, amountMinor: 999 });
+  expect(await getTransaction(id)).toMatchObject({
+    amountMinor: 999,
+    personId,
+    occasionId: null,
+  });
 });
 
 test('Details → delete → Cancel: dialog shown, then closed; transaction, list and outbox unchanged', async () => {
   const { id } = await createTransaction(input());
   mockParams.id = id;
-  const before = { list: await listActiveTransactions(), outbox: await local.outbox() };
+  const before = { list: await listActiveTransactions(), writes: await local.writes() };
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const t = i18n.getFixedT('ar', 'transactions');
 
@@ -172,7 +173,7 @@ test('Details → delete → Cancel: dialog shown, then closed; transaction, lis
   expect(hasText(t('delete.title'))).toBe(false);
   expect(mockRouter.back).not.toHaveBeenCalled();
 
-  expect({ list: await listActiveTransactions(), outbox: await local.outbox() }).toEqual(before);
+  expect({ list: await listActiveTransactions(), writes: await local.writes() }).toEqual(before);
   expect((await getTransaction(id)).archivedAt).toBeNull();
   await act(async () => tree.unmount());
 });

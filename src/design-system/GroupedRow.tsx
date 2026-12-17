@@ -48,9 +48,7 @@ export function GroupedRow({
           last && styles.last,
         ]}
       >
-        {first ? null : (
-          <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />
-        )}
+        {first ? null : <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />}
         {children}
       </View>
     </View>
@@ -83,5 +81,3 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: radius.lg,
   },
 });
-
-export default GroupedRow;

@@ -1,25 +1,20 @@
 import { randomUUID } from 'expo-crypto';
 
 import {
-  type AccountStore,
+  type LocalStore,
   type LocalRecord,
   requireCurrentStore,
-} from '@/services/local/accountStore';
+} from '@/services/local/localStore';
 import { LocalStoreError } from '@/services/local/db';
 import type { Direction, Transaction, TransactionInput } from '@/types/transactions';
 
 /**
- * Transactions data access (005 plan step 4). Local store only: transaction changes are queued and
- * the sync engine sends them (006). "Delete" is a one-way archive (spec P1); there is no restore
- * and no physical delete.
+ * Transactions data access (005 plan step 4). Local store only. Delete is for good; there is no
+ * restore.
  */
 
 export type TransactionsErrorCategory =
-  | 'not_found'
-  | 'person_archived'
-  | 'occasion_archived'
-  | 'server_error'
-  | 'storage_full';
+  'not_found' | 'person_archived' | 'occasion_archived' | 'server_error' | 'storage_full';
 
 export class TransactionsRepositoryError extends Error {
   readonly category: TransactionsErrorCategory;
@@ -43,7 +38,7 @@ export interface TransactionDetail extends TransactionListItem {
   occasionArchived: boolean;
 }
 
-export function mapTransactionRow(row: LocalRecord): Transaction {
+function mapTransactionRow(row: LocalRecord): Transaction {
   return {
     id: row.id,
     personId: row.person_id as string,
@@ -55,7 +50,6 @@ export function mapTransactionRow(row: LocalRecord): Transaction {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    syncState: row.sync_state,
   };
 }
 
@@ -69,7 +63,7 @@ const toColumns = (input: TransactionInput) => ({
 });
 
 /** Runs `fn` on the current store; local failures map to this repository's categories. */
-async function local<T>(fn: (store: AccountStore) => Promise<T>): Promise<T> {
+async function local<T>(fn: (store: LocalStore) => Promise<T>): Promise<T> {
   try {
     return await fn(requireCurrentStore());
   } catch (e) {
@@ -79,17 +73,19 @@ async function local<T>(fn: (store: AccountStore) => Promise<T>): Promise<T> {
   }
 }
 
-async function activeTransaction(store: AccountStore, id: string): Promise<LocalRecord> {
+async function activeTransaction(store: LocalStore, id: string): Promise<LocalRecord> {
   const rec = await store.get('transaction', id);
   if (!rec || rec.archived_at !== null) throw new TransactionsRepositoryError('not_found');
   return rec;
 }
 
 /** Save-time check of a newly selected reference: it must still be an active own record. */
-async function assertActive(store: AccountStore, entity: 'person' | 'occasion', id: string) {
+async function assertActive(store: LocalStore, entity: 'person' | 'occasion', id: string) {
   const rec = await store.get(entity, id);
   if (!rec || rec.archived_at !== null) {
-    throw new TransactionsRepositoryError(entity === 'person' ? 'person_archived' : 'occasion_archived');
+    throw new TransactionsRepositoryError(
+      entity === 'person' ? 'person_archived' : 'occasion_archived',
+    );
   }
 }
 
@@ -148,15 +144,19 @@ export function updateTransaction(id: string, input: TransactionInput): Promise<
     if (input.occasionId !== null && input.occasionId !== rec.occasion_id) {
       await assertActive(store, 'occasion', input.occasionId);
     }
-    return mapTransactionRow((await store.writeChange('transaction', 'update', id, toColumns(input)))!);
+    return mapTransactionRow(
+      (await store.writeChange('transaction', 'update', id, toColumns(input)))!,
+    );
   });
 }
 
-/** One-way delete (archive). Already deleted or missing → `not_found`. */
+/** Deletes a transaction for good. Already deleted or missing → `not_found`. */
 export function archiveTransaction(id: string): Promise<void> {
   return local(async (store) => {
     await activeTransaction(store, id);
-    await store.writeChange('transaction', 'archive', id, {});
+    if (!(await store.remove('transaction', id))) {
+      throw new TransactionsRepositoryError('not_found');
+    }
   });
 }
 

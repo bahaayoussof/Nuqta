@@ -1,10 +1,11 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { createStyles, icon, spacing, useColors } from './tokens';
+import { createStyles, hairlineWidth, icon, spacing, useColors } from './tokens';
 
 /**
- * Shared OptionList (DESIGN.md §22, research R6): single-choice rows for a `BottomSheet` — optional
+ * Shared OptionList (DESIGN.md §22, research R6): single-choice rows for a `CardSheet`, padded and
+ * divided like the Home add sheet's rows — optional
  * leading icon, label, `Check` on the selected one. Each row is a radio with its selected state;
  * a tap calls `onSelect` (the caller applies and closes).
  */
@@ -27,7 +28,7 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup">
-      {options.map(({ value, label, icon: iconName, caption }) => {
+      {options.map(({ value, label, icon: iconName, caption }, index) => {
         const isSelected = value === selected;
         return (
           <Pressable
@@ -36,8 +37,11 @@ export function OptionList<T extends string>({ options, selected, onSelect }: Op
             accessibilityRole="radio"
             accessibilityLabel={caption ? `${label}, ${caption}` : label}
             accessibilityState={{ selected: isSelected, checked: isSelected }}
-            // Pressed tint = canvas, as the list rows (PersonRow lesson).
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.background }]}
+            style={({ pressed }) => [
+              styles.row,
+              index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
+              pressed && { backgroundColor: colors.surfaceSubtle },
+            ]}
           >
             {iconName ? (
               <Icon
@@ -78,8 +82,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     gap: spacing.space3,
     minHeight: spacing.space10 + spacing.space1,
-    paddingVertical: spacing.space3,
-    paddingHorizontal: spacing.space1,
+    padding: spacing.space4,
   },
   // `flex-start`: Text children keep the language start edge in RTL (bug-035).
   text: {
@@ -100,5 +103,3 @@ const useStyles = createStyles((t) => ({
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
 }));
-
-export default OptionList;

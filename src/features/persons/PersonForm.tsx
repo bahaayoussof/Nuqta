@@ -115,5 +115,3 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
     </FormScreen>
   );
 }
-
-export default PersonForm;

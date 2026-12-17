@@ -35,11 +35,19 @@ test('matches person name (Arabic-aware), occasion title and note', () => {
 });
 
 test('direction / person / occasion filters compose with search; clearing restores all', () => {
-  expect(ids(filterTransactions(items, '', { ...NO_FILTERS, direction: 'RECEIVED' }))).toEqual(['1', '3']);
-  expect(ids(filterTransactions(items, 'فرح', { ...NO_FILTERS, direction: 'RECEIVED' }))).toEqual(['1', '3']);
+  expect(ids(filterTransactions(items, '', { ...NO_FILTERS, direction: 'RECEIVED' }))).toEqual([
+    '1',
+    '3',
+  ]);
+  expect(ids(filterTransactions(items, 'فرح', { ...NO_FILTERS, direction: 'RECEIVED' }))).toEqual([
+    '1',
+    '3',
+  ]);
   expect(ids(filterTransactions(items, 'فرح', { ...NO_FILTERS, direction: 'PAID' }))).toEqual([]);
   expect(ids(filterTransactions(items, '', { ...NO_FILTERS, personId: 'p-سارة' }))).toEqual(['2']);
-  expect(ids(filterTransactions(items, '', { ...NO_FILTERS, occasionId: 'o-فرح إسلام' }))).toEqual(['1']);
+  expect(ids(filterTransactions(items, '', { ...NO_FILTERS, occasionId: 'o-فرح إسلام' }))).toEqual([
+    '1',
+  ]);
   expect(ids(filterTransactions(items, '', NO_FILTERS))).toEqual(['1', '2', '3', '4']);
 });
 

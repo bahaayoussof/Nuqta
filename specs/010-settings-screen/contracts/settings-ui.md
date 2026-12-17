@@ -165,6 +165,10 @@ Nothing else (FR-015): no other text, links, ratings or contact.
 absolute `bottom: space4`, `end: space4` (left in Arabic) inside the screen, so 16dp above the tab
 bar. Role `button`, label as below. Lists under it get `paddingBottom: FAB_CLEARANCE` (56 + 2×16).
 
+*Superseded by owner 2026-12-12: one look everywhere — light: `#101827` fill, white `plus`; dark:
+`#F5F7FA` fill, `#101827` `plus`; no border, no per-screen icon (the Icon column below no longer applies to the FAB). Person and
+Occasion Details use the same component with `aboveAction` (16dp above the bottom action button).*
+
 | Screen | Icon (`Icon` name) | Label key (`common:`) | Tap |
 |---|---|---|---|
 | Home | `plus` (Solar Broken `add`) | `add.any` إضافة / Add | `BottomSheet` (title `add.any`, icon `plus`) with three `SettingsRow`s: `add.transaction` (`billPlus`), `add.person` (`userPlus`), `add.occasion` (`gift`, same as the Occasions FAB) → close the sheet, `router.push` `/transaction/new`, `/person/new`, `/occasion/new` |

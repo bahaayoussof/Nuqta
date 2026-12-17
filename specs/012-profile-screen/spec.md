@@ -218,6 +218,6 @@ Sign out and delete account work exactly as today, from their place pinned at th
 
 - **Settings change inside 012** (owner 2026-12-10): the "saved data from another account" entry moves to Settings next to the sync section in the same PR as the profile screen rewrite (FR-010). This amends 010's Settings layout.
 
-- **Design files** (added 2026-12-10, copied from `files/design/exports/account_profile_simplified/`): `design/profile-dark.jpg`, `design/profile-light.jpg`, `design/nuqta-wordmark.svg` (one path, fill and stroke `currentColor`, viewBox `38 38 294.72 177.17`).
+- **Design files** (added 2026-12-10, copied from `specs/design/exports/account_profile_simplified/`): `design/profile-dark.jpg`, `design/profile-light.jpg`, `design/nuqta-wordmark.svg` (one path, fill and stroke `currentColor`, viewBox `38 38 294.72 177.17`).
 - **The four defects are not in the current code**: today's screen has no avatar and no sign-in method row; the defects presumably come from an earlier mockup. The requirements still forbid them in the new screen.
 - FR-015/FR-016 depend on the Supabase project's "Secure email change" auth setting being on (the hosted default); the plan verifies it on the DEV project before writing the copy.

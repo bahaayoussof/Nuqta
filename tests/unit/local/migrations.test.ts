@@ -1,9 +1,10 @@
 // T008: local schema + migrations (data-model §2, §5).
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { LocalStoreError, OPEN_PRAGMAS } from '@/services/local/db';
+import { createLocalStore } from '@/services/local/localStore';
 import { migrations, runMigrations } from '@/services/local/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
@@ -18,13 +19,11 @@ test('fresh database reaches the latest user_version with every table', async ()
   const tables = await db.getAllAsync<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
   );
-  // 005 T017: migration 2 adds `transactions`.
   expect(tables.map((t) => t.name)).toEqual([
+    'deleted_records',
     'meta',
     'occasions',
-    'outbox',
     'persons',
-    'sync_log',
     'transactions',
   ]);
   await runMigrations(db); // idempotent at latest
@@ -32,11 +31,11 @@ test('fresh database reaches the latest user_version with every table', async ()
   db.close();
 });
 
-test('a failing step rolls back, keeps data and outbox, and reports upgrade_failed', async () => {
+test('a failing step rolls back, keeps data, and reports upgrade_failed', async () => {
   const db = openNodeSqliteDb();
   await runMigrations(db);
   await db.runAsync(
-    "INSERT INTO outbox (op_id, entity, entity_id, kind, payload, state, next_attempt_at, created_at) VALUES ('op1', 'person', 'p1', 'create', '{}', 'pending', 0, 0)",
+    "INSERT INTO persons (id, name, created_at, updated_at) VALUES ('p1', 'Ali', 'c', 'u')",
   );
   const broken = [...migrations, 'ALTER TABLE persons ADD COLUMN extra TEXT; SELECT * FROM nope;'];
 
@@ -47,27 +46,11 @@ test('a failing step rolls back, keeps data and outbox, and reports upgrade_fail
   expect(await userVersion(db)).toBe(migrations.length);
   const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(persons)');
   expect(cols.map((c) => c.name)).not.toContain('extra');
-  expect(await db.getAllAsync('SELECT op_id FROM outbox')).toEqual([{ op_id: 'op1' }]);
+  expect(await db.getAllAsync('SELECT id FROM persons')).toEqual([{ id: 'p1' }]);
   db.close();
 });
 
-test('sync_log keeps only the newest 200 rows', async () => {
-  const db = openNodeSqliteDb();
-  await runMigrations(db);
-  for (let i = 0; i < 205; i++) {
-    await db.runAsync(
-      "INSERT INTO sync_log (at, op_id, entity, kind, outcome, http_status) VALUES (?, 'o', 'person', 'update', 'confirmed', 200)",
-      [i],
-    );
-  }
-  const rows = await db.getAllAsync<{ n: number; first: number }>(
-    'SELECT count(*) AS n, min(at) AS first FROM sync_log',
-  );
-  expect(rows[0]).toEqual({ n: 200, first: 5 });
-  db.close();
-});
-
-// --- 005 T017: schema v2 ------------------------------------------------------------------------
+// --- transactions table -----------------------------------------------------------------------
 
 const insertTx = (db: ReturnType<typeof openNodeSqliteDb>, id: string, amount: unknown) =>
   db.runAsync(
@@ -102,15 +85,16 @@ test('a function step runs in the same exclusive transaction with the same upgra
   ]).catch((e: unknown) => e);
   expect((error as LocalStoreError).category).toBe('upgrade_failed');
   expect(await userVersion(db2)).toBe(1);
-  expect(await db2.getAllAsync("SELECT name FROM sqlite_master WHERE name = 'fn_step'")).toEqual([]);
+  expect(await db2.getAllAsync("SELECT name FROM sqlite_master WHERE name = 'fn_step'")).toEqual(
+    [],
+  );
   db.close();
   db2.close();
 });
 
-test('fresh database reaches user_version 2 with transactions and the v2 outbox', async () => {
+test('fresh database has the transactions indexes', async () => {
   const db = openNodeSqliteDb();
   await runMigrations(db);
-  expect(await userVersion(db)).toBe(2);
   const indexes = await db.getAllAsync<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name",
   );
@@ -119,34 +103,30 @@ test('fresh database reaches user_version 2 with transactions and the v2 outbox'
       'transactions_person_idx',
       'transactions_occasion_idx',
       'transactions_order_idx',
-      'outbox_entity_seq_idx',
     ]),
   );
-  await db.runAsync(
-    "INSERT INTO outbox (op_id, entity, entity_id, kind, payload, state, next_attempt_at, created_at) VALUES ('t1', 'transaction', 'x', 'create', '{}', 'pending', 0, 0)",
-  );
-  await expect(
-    db.runAsync(
-      "INSERT INTO outbox (op_id, entity, entity_id, kind, payload, state, next_attempt_at, created_at) VALUES ('t2', 'other', 'x', 'create', '{}', 'pending', 0, 0)",
-    ),
-  ).rejects.toThrow(/CHECK/);
   db.close();
 });
 
-test.each([0, 1000000001, 1.5, 'abc', '5x'])('local amount CHECK rejects %p, nothing written', async (amount) => {
-  const db = openNodeSqliteDb();
-  await runMigrations(db);
-  await expect(insertTx(db, 'bad', amount)).rejects.toThrow(/CHECK/);
-  expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([]);
-  db.close();
-});
+test.each([0, 1000000001, 1.5, 'abc', '5x'])(
+  'local amount CHECK rejects %p, nothing written',
+  async (amount) => {
+    const db = openNodeSqliteDb();
+    await runMigrations(db);
+    await expect(insertTx(db, 'bad', amount)).rejects.toThrow(/CHECK/);
+    expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([]);
+    db.close();
+  },
+);
 
 test('local amount CHECK accepts 1 and 1000000000', async () => {
   const db = openNodeSqliteDb();
   await runMigrations(db);
   await insertTx(db, 'min', 1);
   await insertTx(db, 'max', 1000000000);
-  expect(await db.getAllAsync('SELECT id, amount_minor FROM transactions ORDER BY amount_minor')).toEqual([
+  expect(
+    await db.getAllAsync('SELECT id, amount_minor FROM transactions ORDER BY amount_minor'),
+  ).toEqual([
     { id: 'min', amount_minor: 1 },
     { id: 'max', amount_minor: 1000000000 },
   ]);
@@ -160,6 +140,69 @@ test('open pragmas: WAL journal and foreign keys on', async () => {
   expect(await db.getAllAsync('PRAGMA journal_mode')).toEqual([{ journal_mode: 'wal' }]);
   expect(await db.getAllAsync('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
   expect(await db.getAllAsync('PRAGMA synchronous')).toEqual([{ synchronous: 2 }]); // FULL
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('migration 2 deletes records the old delete only hid; a hidden person with transactions keeps the name only', async () => {
+  const db = openNodeSqliteDb();
+  await runMigrations(db, migrations.slice(0, 1));
+  const t = '2026-10-01T10:00:00.000Z';
+  await db.execAsync(`
+    INSERT INTO persons (id, name, phone, relationship, notes, archived_at, created_at, updated_at) VALUES
+      ('p-live', 'Live', '010', NULL, NULL, NULL, '${t}', '${t}'),
+      ('p-kept', 'Kept', '011', 'friend', 'secret', '${t}', '${t}', '${t}'),
+      ('p-gone', 'Gone', '012', NULL, 'secret', '${t}', '${t}', '${t}');
+    INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at) VALUES
+      ('o-gone', 'Old wedding', 'wedding', NULL, 'secret', '${t}', '${t}', '${t}');
+    INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date, note, archived_at, created_at, updated_at) VALUES
+      ('t-live', 'p-kept', 'o-gone', 'PAID', 100, '2026-10-01', NULL, NULL, '${t}', '${t}'),
+      ('t-gone', 'p-live', NULL, 'PAID', 100, '2026-10-01', 'secret', '${t}', '${t}', '${t}');
+  `);
+
+  await runMigrations(db);
+
+  expect(await userVersion(db)).toBe(migrations.length);
+  const persons = await db.getAllAsync(
+    'SELECT id, name, phone, relationship, notes FROM persons ORDER BY id',
+  );
+  expect(persons).toEqual([
+    { id: 'p-kept', name: 'Kept', phone: null, relationship: null, notes: null },
+    { id: 'p-live', name: 'Live', phone: '010', relationship: null, notes: null },
+  ]);
+  expect(await db.getAllAsync('SELECT id FROM occasions')).toEqual([]);
+  const txs = await db.getAllAsync<{ id: string; occasion_id: string | null; updated_at: string }>(
+    'SELECT id, occasion_id, updated_at FROM transactions',
+  );
+  expect(txs).toEqual([{ id: 't-live', occasion_id: null, updated_at: expect.any(String) }]);
+  expect(txs[0].updated_at > t).toBe(true); // a merge with an older copy keeps the change
+  const marks = await db.getAllAsync('SELECT id, record_table FROM deleted_records ORDER BY id');
+  expect(marks).toEqual([
+    { id: 'o-gone', record_table: 'occasions' },
+    { id: 'p-gone', record_table: 'persons' },
+    { id: 't-gone', record_table: 'transactions' },
+  ]);
+  db.close();
+});
+
+test('open pragmas: secure_delete on, so deleted text is overwritten in the file', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nuqta-'));
+  const file = join(dir, 'secure.db');
+  const db = openNodeSqliteDb(file);
+  await db.execAsync(OPEN_PRAGMAS);
+  expect(await db.getAllAsync('PRAGMA secure_delete')).toEqual([{ secure_delete: 1 }]);
+  const store = await createLocalStore(db);
+  const secret = 'SECRET-NOTE-' + 'x'.repeat(40);
+  await store.writeChange('person', 'create', 'p1', { name: 'Amal', notes: secret });
+  await store.writeChange('person', 'create', 'p2', { name: 'Basma', notes: null });
+  await db.execAsync('PRAGMA wal_checkpoint(TRUNCATE)');
+  const has = () =>
+    ['', '-wal']
+      .filter((s) => existsSync(file + s))
+      .some((s) => readFileSync(file + s).includes(secret));
+  expect(has()).toBe(true);
+  await store.remove('person', 'p1');
+  expect(has()).toBe(false);
   db.close();
   rmSync(dir, { recursive: true, force: true });
 });

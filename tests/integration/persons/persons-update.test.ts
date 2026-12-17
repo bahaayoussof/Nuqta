@@ -9,7 +9,6 @@ import {
 } from '@/features/persons/usePersons';
 import type { PersonInput } from '@/types/persons';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -17,9 +16,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * no request is made; only the changed fields are queued.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -46,13 +42,11 @@ async function resolveForm(name: string, phone: string, relationship = '', notes
 let local: LocalHarness;
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('edit a person (US4)', () => {
@@ -76,7 +70,7 @@ describe('edit a person (US4)', () => {
     ).toBe(true);
     const details = await queryClient.fetchQuery(personDetailQueryOptions(row.id));
     expect(details.name).toBe('أحمد');
-    expect(JSON.parse((await local.outbox())[0]!.payload)).toEqual({ name: 'أحمد', phone: null });
+    expect(JSON.parse((await local.writes())[0]!.payload)).toEqual({ name: 'أحمد', phone: null });
   });
 
   it('clearing the phone stores null', async () => {
@@ -111,7 +105,7 @@ describe('edit a person (US4)', () => {
   it('an empty name is rejected by the schema before anything is saved', async () => {
     const parsed = await resolveForm('   ', '');
     expect(parsed.errors).toMatchObject({ name: { message: 'form.nameRequired' } });
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 
   it('an archived person → not_found, unchanged', async () => {
@@ -123,7 +117,7 @@ describe('edit a person (US4)', () => {
       .catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.notFound');
     expect((await local.store.get('person', row.id))?.name).toBe('محمد');
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 
   it("another account's person (in its own store) → not_found, unchanged", async () => {
@@ -137,7 +131,7 @@ describe('edit a person (US4)', () => {
       .catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.notFound');
     expect((await other.store.get('person', row.id))?.name).toBe('غريب');
-    expect(await other.outbox()).toEqual([]);
+    expect(await other.writes()).toEqual([]);
     other.db.close();
   });
 });

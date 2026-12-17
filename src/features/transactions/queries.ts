@@ -19,8 +19,7 @@ export const transactionsKeys = {
 /**
  * Options of every local data read. No retry: a failure surfaces at once and retrying is the
  * user's action. Never paused by online detection. Never stale on its own: every local write
- * invalidates what it changed, a sync run that changed data invalidates all of it, and a store
- * that becomes current marks all of it stale. Opening a details screen again then shows the
+ * invalidates what it changed, and a restore or merge of a backup marks all of it stale. Opening a details screen again then shows the
  * cache at once instead of re-reading the record, the balances and every transaction.
  */
 export const LOCAL_READ = { retry: false, networkMode: 'always', staleTime: Infinity } as const;

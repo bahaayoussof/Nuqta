@@ -12,7 +12,6 @@ import type { PersonFormValues } from '@/features/persons/schemas';
 import { LocalStoreError } from '@/services/local/db';
 import type { PersonInput } from '@/types/persons';
 
-import { fakePersons } from '../../helpers/fakePersonsBackend';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
@@ -20,9 +19,6 @@ import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHar
  * account store: no request is made; the change is queued for sync.
  */
 
-jest.mock('@/services/auth/supabaseClient', () => ({
-  supabase: jest.requireActual('../../helpers/fakePersonsBackend').fakePersons.supabase,
-}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -56,13 +52,11 @@ let local: LocalHarness;
 const stored = () => local.store.list('person');
 
 beforeEach(async () => {
-  fakePersons.reset();
   local = await openLocalHarness();
 });
 
 afterEach(() => {
   local.close();
-  expect(fakePersons.supabase.from).not.toHaveBeenCalled();
 });
 
 describe('add a person (US1)', () => {
@@ -75,7 +69,7 @@ describe('add a person (US1)', () => {
 
     expect(person).toMatchObject({ name: 'محمد', phone: null, archivedAt: null });
     expect(await stored()).toHaveLength(1);
-    expect((await local.outbox()).map((op) => op.kind)).toEqual(['create']);
+    expect((await local.writes()).map((op) => op.kind)).toEqual(['create']);
     // onSuccess invalidated ['persons'], so the next read refetches.
     expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(await listNames(queryClient)).toEqual(['محمد']);
@@ -138,7 +132,7 @@ describe('add a person (US1)', () => {
     const badPhone = await resolveForm({ name: 'محمد', phone: '12ab' });
     expect(badPhone.errors).toMatchObject({ phone: { message: 'form.phoneInvalid' } });
 
-    expect(await local.outbox()).toEqual([]);
+    expect(await local.writes()).toEqual([]);
   });
 
   it.each([

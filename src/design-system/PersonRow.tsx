@@ -3,9 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 
-import { SyncStateBadge, type BadgeTone } from './Badge';
+import type { BadgeTone } from './Badge';
 import {
   type ColorRole,
   createStyles,
@@ -41,8 +40,6 @@ export interface PersonRowProps {
   /** Derived balance (005: exact `bigint`, never converted to `number`). */
   balanceMinor: bigint;
   status: BalanceStatus;
-  /** 004 record marker under the name/caption (DESIGN.md §43 Sync state). */
-  syncState?: SyncState;
   onPress?: () => void;
   accessibilityLabel?: string;
 }
@@ -52,7 +49,6 @@ export function PersonRow({
   caption,
   balanceMinor,
   status,
-  syncState,
   onPress,
   accessibilityLabel,
 }: PersonRowProps) {
@@ -63,16 +59,8 @@ export function PersonRow({
   const { t, i18n } = useTranslation('common');
   const amount =
     status === 'settled' ? '-' : formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
+  const currencyLabel = t('currency.EGP');
   const label = t(`balance.row.${status}`);
-  const marker = syncState && syncState !== 'synced' ? t(`sync:marker.${syncState}`) : null;
-  const railColor =
-    status === 'negative'
-      ? colors.received
-      : status === 'positive'
-        ? colors.paid
-        : elevationScheme === 'dark'
-          ? '#2A3444'
-          : colors.borderStrong;
 
   return (
     <Pressable
@@ -81,9 +69,7 @@ export function PersonRow({
       accessibilityRole="button"
       accessibilityLabel={
         accessibilityLabel ??
-        [name, caption, status === 'settled' ? undefined : amount, label, marker]
-          .filter(Boolean)
-          .join(', ')
+        [name, caption, status === 'settled' ? undefined : amount, label].filter(Boolean).join(', ')
       }
       style={({ pressed }) => [
         styles.row,
@@ -106,17 +92,20 @@ export function PersonRow({
             {caption}
           </Text>
         ) : null}
-        <SyncStateBadge state={syncState} />
       </View>
       <View style={styles.balance}>
-        <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
+        <View style={styles.amountLine}>
+          <Text style={[styles.amount, { color: colors[amountRole[status]] }]}>{amount}</Text>
+          {status !== 'settled' ? (
+            <Text style={[styles.currency, { color: colors[amountRole[status]] }]}>
+              {currencyLabel}
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <View pointerEvents="none" style={[styles.rail, { backgroundColor: railColor }]} />
     </Pressable>
   );
 }
-
-const RAIL_WIDTH = 4;
 
 const useStyles = createStyles((t) => ({
   row: {
@@ -128,8 +117,7 @@ const useStyles = createStyles((t) => ({
     borderRadius: radius.md,
     marginBottom: spacing.space2,
     paddingVertical: spacing.space3,
-    paddingStart: spacing.space6,
-    paddingEnd: spacing.space4,
+    paddingHorizontal: spacing.space4,
   },
   // `flex-start`, not stretch: a stretched Text aligns by its first strong character, so a Latin
   // name would jump to the far edge in RTL.
@@ -153,13 +141,10 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  rail: {
-    position: 'absolute',
-    start: spacing.space2,
-    top: spacing.space3,
-    bottom: spacing.space3,
-    width: RAIL_WIDTH,
-    borderRadius: RAIL_WIDTH / 2,
+  amountLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.space1,
   },
   amount: {
     fontFamily: t.fontFamily,
@@ -168,6 +153,10 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.amountSmall.lineHeight,
     fontVariant: ['tabular-nums'],
   },
+  currency: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
 }));
-
-export default PersonRow;

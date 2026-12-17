@@ -1,8 +1,4 @@
 {
-  "passwordToggle": {
-    "show": "اظهر كلمة السر",
-    "hide": "اخفي كلمة السر"
-  },
   "nav": {
     "home": "الرئيسية",
     "persons": "الأشخاص",
@@ -22,7 +18,7 @@
     "EGP": "ج.م"
   },
   "balance": {
-    "summaryTitle": "صافي الحساب",
+    "summaryTitle": "صافي حسابك",
     "row": {
       "positive": "عليك",
       "negative": "عنده",
@@ -35,10 +31,6 @@
     }
   },
   "toast": {
-    "success": "تم بنجاح",
-    "error": "حصل خطأ",
-    "warning": "خد بالك",
-    "info": "ملاحظة",
     "dismiss": "إغلاق"
   }
 }

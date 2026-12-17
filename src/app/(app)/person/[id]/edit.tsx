@@ -32,7 +32,7 @@ export default function EditPersonScreen() {
     body = (
       <View style={[styles.state, styles.error]}>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
+          {t(notFound ? 'errors.notFound' : 'loadFailed')}
         </Text>
         <Button
           label={t(notFound ? 'details.backToList' : 'retry')}

@@ -1,8 +1,4 @@
 {
-  "passwordToggle": {
-    "show": "Show password",
-    "hide": "Hide password"
-  },
   "nav": {
     "home": "Home",
     "persons": "People",
@@ -35,10 +31,6 @@
     }
   },
   "toast": {
-    "success": "Done",
-    "error": "Something went wrong",
-    "warning": "Heads up",
-    "info": "Note",
     "dismiss": "Dismiss"
   }
 }

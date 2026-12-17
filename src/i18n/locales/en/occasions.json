@@ -1,10 +1,7 @@
 {
   "title": "Occasions",
-  "add": "Add occasion",
   "searchPlaceholder": "Search occasions…",
   "searchClear": "Clear search",
-  "total": "Total occasions ({{n}})",
-  "sortedNewest": "Newest first",
   "footnote": "Track gifts and money for every occasion",
   "row": {
     "transactions": "Transactions: {{n}}"
@@ -19,8 +16,7 @@
   },
   "empty": {
     "title": "No occasions yet",
-    "body": "Add your first occasion to keep its transactions in one place.",
-    "action": "Add occasion"
+    "body": "Add your first occasion to keep its transactions in one place."
   },
   "noResults": {
     "title": "No results",
@@ -74,7 +70,6 @@
   },
   "history": {
     "title": "Transactions",
-    "count": "Transactions: {{n}}",
     "sortNewest": "Sorted newest first",
     "sortOldest": "Sorted oldest first",
     "empty": {
@@ -84,7 +79,7 @@
   },
   "delete": {
     "title": "Delete this occasion?",
-    "body": "This occasion will be hidden from your list, but past transactions are kept. This can't be undone.",
+    "body": "This occasion will be deleted for good. Its transactions stay, without an occasion. This can't be undone.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },
@@ -93,7 +88,6 @@
     "deleted": "Occasion deleted"
   },
   "errors": {
-    "network": "No internet. Check your connection and try again.",
     "generic": "Couldn't save the occasion. Try again.",
     "notFound": "This occasion doesn't exist or was deleted.",
     "storageFull": "Device storage is full, so nothing was saved. Free up space and try again."

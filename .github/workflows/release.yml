@@ -1,0 +1,77 @@
+name: Release
+
+# Builds the Android APK on EAS and puts it on the repo's Releases page as a draft.
+#
+# How to cut a release:
+#   1. Set "version" in app.json (for example 1.0.0) and merge it.
+#   2. Push a tag with the same version and a "v" in front:  git tag v1.0.0 && git push origin v1.0.0
+#   3. This workflow builds the APK with the EAS "preview" profile, downloads it and creates a
+#      DRAFT release named after the tag, with the APK attached and notes generated from the merged PRs.
+#   4. Open the draft on GitHub, edit the notes if needed, and press Publish.
+#
+# Needs one repository secret: EXPO_TOKEN (an access token from expo.dev > Account settings >
+# Access tokens). The signing keystore stays on EAS; nothing about signing lives in this repo.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build APK and draft the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches app.json
+        run: |
+          APP_VERSION=$(node -p "require('./app.json').expo.version")
+          if [ "$TAG" != "v$APP_VERSION" ]; then
+            echo "::error::Tag $TAG does not match app.json version $APP_VERSION (expected v$APP_VERSION)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build the APK on EAS
+        run: |
+          eas build --platform android --profile preview --non-interactive --wait --json > build.json
+          URL=$(jq -r '.[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl' build.json)
+          if [ -z "$URL" ] || [ "$URL" = "null" ]; then
+            echo "::error::EAS did not return an APK link."
+            cat build.json
+            exit 1
+          fi
+          curl -fsSL -o "nuqta-$TAG.apk" "$URL"
+          ls -lh "nuqta-$TAG.apk"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "nuqta-$TAG.apk" \
+            --draft \
+            --title "Nuqta $TAG" \
+            --generate-notes \
+            --verify-tag

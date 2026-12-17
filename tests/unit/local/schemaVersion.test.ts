@@ -75,22 +75,62 @@ type Expected = 'absent' | 'unreadable' | number;
 const cases: [string, () => StoreFiles, Expected][] = [
   ['W1 A and B committed', () => ab(), 4],
   ['W2 only A committed', () => fx.afterA, 3],
-  ['W3 B commit frame cut off', () => ({ ...ab(), wal: wal().slice(0, frameAt('b', -1).offset) }), 3],
-  ['W4 truncated mid-frame inside B', () => ({ ...ab(), wal: wal().slice(0, frameAt('b', 1).offset + 100) }), 3],
-  ['W5 checksum mismatch in a non-commit frame of B', () => ({ ...ab(), wal: flipByte(wal(), frameAt('b', -2).offset + 16) }), 3],
-  ['W6 checksum mismatch in a frame of A, B intact', () => ({ ...ab(), wal: flipByte(wal(), frameAt('a', 1).offset + 16) }), 2],
-  ['W7 checksum mismatch in the first frame', () => ({ ...ab(), wal: flipByte(wal(), frameAt('a', 0).offset + 20) }), 2],
-  ['W8 bad first frame of B (page bytes)', () => ({ ...ab(), wal: flipByte(wal(), frameAt('b', 0).offset + 24 + 200) }), 3],
-  ['W9 salt mismatch in a frame of A', () => {
-    const off = frameAt('a', 1).offset + 8;
-    return { ...ab(), wal: setU32(wal(), off, u32(wal(), off) + 1) };
-  }, 2],
+  [
+    'W3 B commit frame cut off',
+    () => ({ ...ab(), wal: wal().slice(0, frameAt('b', -1).offset) }),
+    3,
+  ],
+  [
+    'W4 truncated mid-frame inside B',
+    () => ({ ...ab(), wal: wal().slice(0, frameAt('b', 1).offset + 100) }),
+    3,
+  ],
+  [
+    'W5 checksum mismatch in a non-commit frame of B',
+    () => ({ ...ab(), wal: flipByte(wal(), frameAt('b', -2).offset + 16) }),
+    3,
+  ],
+  [
+    'W6 checksum mismatch in a frame of A, B intact',
+    () => ({ ...ab(), wal: flipByte(wal(), frameAt('a', 1).offset + 16) }),
+    2,
+  ],
+  [
+    'W7 checksum mismatch in the first frame',
+    () => ({ ...ab(), wal: flipByte(wal(), frameAt('a', 0).offset + 20) }),
+    2,
+  ],
+  [
+    'W8 bad first frame of B (page bytes)',
+    () => ({ ...ab(), wal: flipByte(wal(), frameAt('b', 0).offset + 24 + 200) }),
+    3,
+  ],
+  [
+    'W9 salt mismatch in a frame of A',
+    () => {
+      const off = frameAt('a', 1).offset + 8;
+      return { ...ab(), wal: setU32(wal(), off, u32(wal(), off) + 1) };
+    },
+    2,
+  ],
   ['W10 stale-salt tail after RESTART', () => fx.staleTail, 5],
   ['W11 header checksum flipped', () => ({ ...ab(), wal: flipByte(wal(), 24) }), 'unreadable'],
-  ['W11 bad magic', () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 0, 0x12345678)) }), 'unreadable'],
-  ['W11 wrong format version', () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 4, 3007001)) }), 'unreadable'],
+  [
+    'W11 bad magic',
+    () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 0, 0x12345678)) }),
+    'unreadable',
+  ],
+  [
+    'W11 wrong format version',
+    () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 4, 3007001)) }),
+    'unreadable',
+  ],
   ['W11 header shorter than 32 bytes', () => ({ ...ab(), wal: wal().slice(0, 20) }), 'unreadable'],
-  ['W11 page size ≠ main', () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 8, fx.pageSize * 2)) }), 'unreadable'],
+  [
+    'W11 page size ≠ main',
+    () => ({ ...ab(), wal: rechecksumWalHeader(setU32(wal(), 8, fx.pageSize * 2)) }),
+    'unreadable',
+  ],
   ['J1 main + 0-byte -journal', () => ({ main: ab().main, journal: EMPTY }), 'unreadable'],
   ['J2 main + non-empty -journal (real rollback transaction)', () => rollback, 'unreadable'],
   ['J3 main + valid WAL + -journal', () => ({ ...ab(), journal: EMPTY }), 'unreadable'],
@@ -100,18 +140,26 @@ const cases: [string, () => StoreFiles, Expected][] = [
   ['main truncated (50 bytes)', () => ({ main: ab().main.slice(0, 50) }), 'unreadable'],
   ['main partial page', () => ({ main: ab().main.slice(0, fx.pageSize + 100) }), 'unreadable'],
   ['main bad magic', () => ({ main: flipByte(ab().main, 0) }), 'unreadable'],
-  ['main invalid page size', () => {
-    const main = ab().main.slice();
-    main[16] = 0x03; // 1000
-    main[17] = 0xe8;
-    return { main };
-  }, 'unreadable'],
+  [
+    'main invalid page size',
+    () => {
+      const main = ab().main.slice();
+      main[16] = 0x03; // 1000
+      main[17] = 0xe8;
+      return { main };
+    },
+    'unreadable',
+  ],
   ['0-byte main + non-empty -wal', () => ({ main: EMPTY, wal: wal() }), 'unreadable'],
   ['0-byte main alone', () => ({ main: EMPTY }), 0],
   ['0-byte main + 0-byte -wal', () => ({ main: EMPTY, wal: EMPTY }), 0],
   ['valid main alone', () => ({ main: ab().main }), 2],
   ['valid main + 0-byte -wal', () => ({ main: ab().main, wal: EMPTY }), 2],
-  ['main + -shm only (shm ignored)', () => ({ main: ab().main, shm: ab().shm ?? new Uint8Array(32768) }), 2],
+  [
+    'main + -shm only (shm ignored)',
+    () => ({ main: ab().main, shm: ab().shm ?? new Uint8Array(32768) }),
+    2,
+  ],
   ['no file at all', () => ({}), 'absent'],
 ];
 
@@ -154,8 +202,12 @@ test.each([
 
 test('schemaVersionFromBytes never throws on garbage', () => {
   const junk = new Uint8Array(4096 + 32).fill(0xab);
-  expect(schemaVersionFromBytes({ main: ab().main, wal: junk, journal: null, shm: null })).toBe('unreadable');
-  expect(schemaVersionFromBytes({ main: junk, wal: null, journal: null, shm: null })).toBe('unreadable');
+  expect(schemaVersionFromBytes({ main: ab().main, wal: junk, journal: null, shm: null })).toBe(
+    'unreadable',
+  );
+  expect(schemaVersionFromBytes({ main: junk, wal: null, journal: null, shm: null })).toBe(
+    'unreadable',
+  );
 });
 
 test('reads only the 100-byte header of the main file, never its pages', async () => {

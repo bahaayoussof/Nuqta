@@ -67,7 +67,7 @@ describe('language (011)', () => {
     ['en-US', 'en'],
     ['fr-FR', 'ar'],
   ])(
-    '(c2) migration: the removed option\'s stored literal counts as unset → %s phone → %s, saved',
+    "(c2) migration: the removed option's stored literal counts as unset → %s phone → %s, saved",
     async (locale, expected) => {
       setPhoneLocale(locale);
       await AsyncStorage.setItem(LANGUAGE_KEY, 'system');

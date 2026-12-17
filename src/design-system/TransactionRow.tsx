@@ -3,9 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
-import type { SyncState } from '@/services/local/accountStore';
 
-import { SyncStateBadge } from './Badge';
 import { Icon } from './Icon';
 import {
   createStyles,
@@ -32,7 +30,6 @@ export interface TransactionRowProps {
   occasionTitle?: string | null;
   /** `YYYY-MM-DD`. */
   date: string;
-  syncState?: SyncState;
   /** `'card'` renders a standalone card with a start status rail (Transactions list); `'grouped'` sits inside `GroupedRow`. */
   variant?: 'grouped' | 'card';
   onPress?: () => void;
@@ -44,7 +41,6 @@ export function TransactionRow({
   direction,
   occasionTitle,
   date,
-  syncState,
   variant = 'grouped',
   onPress,
 }: TransactionRowProps) {
@@ -55,9 +51,11 @@ export function TransactionRow({
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const amount = amountMinor === 0 ? '-' : formatAmount(amountMinor, language);
+  const currencyLabel = t('common:currency.EGP');
   const isReceived = direction === 'RECEIVED';
   const tone = isReceived ? 'received' : 'paid';
   const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
+  const arrowRotation = i18n.dir() === 'rtl' ? '45deg' : '-45deg';
   const label = t(isReceived ? 'direction.received' : 'direction.paid');
   const meta = [occasionTitle, formatCalendarDate(date, i18n.language)].filter(Boolean).join(' • ');
   const isCard = variant === 'card';
@@ -88,7 +86,7 @@ export function TransactionRow({
       ]}
     >
       <View style={styles.leading}>
-        <View style={styles.well}>
+        <View style={[styles.well, { transform: [{ rotate: arrowRotation }] }]}>
           <Icon name={dirIcon} size={icon.size - spacing.space1} color={colors[tone]} />
         </View>
         <View style={styles.identity}>
@@ -98,11 +96,15 @@ export function TransactionRow({
           <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
             {meta}
           </Text>
-          <SyncStateBadge state={syncState} />
         </View>
       </View>
       <View style={styles.amountBlock}>
-        <Text style={[styles.amount, { color: colors[tone] }]}>{amount}</Text>
+        <View style={styles.amountLine}>
+          <Text style={[styles.amount, { color: colors.textPrimary }]}>{amount}</Text>
+          {amountMinor !== 0 ? (
+            <Text style={[styles.currency, { color: colors.textMuted }]}>{currencyLabel}</Text>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -115,7 +117,7 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'space-between',
     gap: spacing.space3,
     paddingVertical: spacing.space4,
-    paddingHorizontal: spacing.space5,
+    paddingHorizontal: spacing.space4,
   },
   card: {
     minHeight: 66,
@@ -128,16 +130,15 @@ const useStyles = createStyles((t) => ({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.space1,
+    gap: spacing.space2,
     minWidth: 0,
   },
   well: {
-    width: spacing.space10,
-    height: spacing.space10,
+    width: spacing.space6,
+    height: spacing.space6,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    transform: [{ rotate: '45deg' }],
   },
   // `flex-start`: a stretched Text would align by its first strong character in RTL.
   identity: {
@@ -160,6 +161,11 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space1,
     flexShrink: 0,
   },
+  amountLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.space1,
+  },
   amount: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.amountSmall.fontSize,
@@ -167,6 +173,10 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.amountSmall.lineHeight,
     fontVariant: ['tabular-nums'],
   },
+  currency: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
 }));
-
-export default TransactionRow;

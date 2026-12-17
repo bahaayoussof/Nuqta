@@ -1,7 +1,7 @@
 import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { elevation, hairlineWidth, radius, useColors, useElevationScheme } from './tokens';
+import { hairlineWidth, radius, useCardShadow, useColors } from './tokens';
 
 /**
  * Shared grouped surface (DESIGN.md §6, §10 "Grouped form surface"; Stitch `add_edit_person`,
@@ -10,7 +10,7 @@ import { elevation, hairlineWidth, radius, useColors, useElevationScheme } from 
  */
 export function FormGroup({ children }: { children: ReactNode }) {
   const colors = useColors();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const shadow = useCardShadow();
   const items = Children.toArray(children);
 
   return (
@@ -19,11 +19,7 @@ export function FormGroup({ children }: { children: ReactNode }) {
         styles.surface,
         {
           backgroundColor: colors.surface,
-          shadowColor: shadow.shadowColor,
-          shadowOffset: shadow.shadowOffset,
-          shadowOpacity: shadow.shadowOpacity,
-          shadowRadius: shadow.shadowRadius,
-          elevation: shadow.elevation,
+          ...shadow,
         },
       ]}
     >
@@ -45,5 +41,3 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
-
-export default FormGroup;

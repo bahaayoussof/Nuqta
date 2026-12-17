@@ -1,5 +1,18 @@
 <!--
 Sync Impact Report
+Version change: 1.3.0 → 2.0.0 (MAJOR: principles IV, VIII and IX redefined; Supabase removed)
+Modified principles:
+  IV. Security by Default — RLS/Supabase rules replaced by on-device data, drive.appdata-only
+      backup, no persisted Google tokens, and validation before restore/merge.
+  VIII. Clear Responsibility Boundaries — flow ends at the on-device store; only the backup layer
+      talks to Google.
+  IX. Scope Discipline — local-first with an optional Google Drive backup (backup, restore,
+      newest-wins merge); hosted database and server sync out of scope.
+Modified sections: Architecture Layering (sync layer and RLS boundary replaced by the backup layer)
+Removed sections: none
+Source: Drive backup study (2026-12-11), trial branch spike/drive-backup.
+
+Previous report (1.0.0 → 1.1.0):
 Version change: 1.0.0 → 1.1.0
 Modified principles:
   10. Agent Safety and Change Discipline — expanded with an explicit, exhaustive Git write-operation
@@ -41,14 +54,19 @@ independently testable. Money MUST use precision-safe representation (e.g. integ
 a decimal library) — unsafe floating-point arithmetic for money is prohibited.
 
 ### IV. Security by Default
-Supabase Row Level Security (RLS) is mandatory for all user-owned data. Every user-owned record
-MUST be scoped to the authenticated user. Authorization MUST be enforced at the database boundary,
-not only in client code. Privileged/service-role credentials MUST NEVER be exposed in the mobile
-client.
+User data lives on the device by default and MUST NOT leave it except through the user-initiated
+Google Drive backup. The backup MUST request only the `drive.appdata` scope (plus
+`userinfo.email` and `userinfo.profile` to show the linked account's email, name and photo),
+MUST be written only to the hidden
+`appDataFolder`, and MUST never be shared or exposed outside the user's own Google account.
+Google access tokens are held by Google Play Services and MUST NOT be persisted in app storage
+(AsyncStorage, SQLite, logs). The mobile client MUST NOT embed any privileged credential or
+client secret. A restored or merged backup MUST be validated (schema version read from the file
+bytes, integrity check) before it replaces or touches the live store.
 
 ### V. Shared Design System
 One purpose maps to one shared component — duplicate visual/component patterns MUST NOT be
-created. Approved design tokens and shared components are the implementation source of truth, while files/design/DESIGN.md and the approved Component Showcase remain the visual source of truth.
+created. Approved design tokens and shared components are the implementation source of truth, while specs/DESIGN.md and the approved Component Showcase remain the visual source of truth.
 Design-system changes MUST propagate consistently across the app rather than being patched locally.
 
 ### VI. Arabic/RTL as a First-Class Requirement
@@ -62,19 +80,20 @@ implementation details MUST NOT be over-tested (no brittle snapshot/pixel-level 
 
 ### VIII. Clear Responsibility Boundaries
 Business logic MUST NOT live in UI components. Screens MUST NOT contain database logic. Preferred
-flow: UI → feature hooks/use cases → repository/API layer → Supabase. For offline-first entities
-the repository reads and writes the per-account local store, and only the synchronization and
-authentication layers talk to Supabase. TanStack Query owns the query and mutation lifecycle
-(loading, caching, invalidation); Zustand is only for transient UI/client state.
+flow: UI → feature hooks/use cases → repository layer → on-device local store. Only the backup
+layer talks to Google Drive and the Google authorization module; repositories and screens MUST
+NOT call either directly. TanStack Query owns the query and mutation lifecycle (loading, caching,
+invalidation); Zustand is only for transient UI/client state.
 
 ### IX. Scope Discipline
-MVP scope MUST stay focused. The following are out of scope unless explicitly approved in a later
-spec: custom backend, Google Drive as primary storage, AI features, push notifications,
-attachments, shared accounts, advanced analytics. Offline-first local storage and synchronization
-are approved by spec 004-offline-first in exactly that scope: a per-account on-device store, a
-durable outbox, and synchronization over the existing Supabase API under RLS, for one active
-device per account. Multi-device merging, background synchronization, and extending
-synchronization to new entities each require approval in their own spec.
+MVP scope MUST stay focused. The app is local-first: one on-device store per device, usable with
+no account. The following are out of scope unless explicitly approved in a later spec: custom
+backend, any hosted database or server-side sync, Google Drive as primary storage, AI features,
+push notifications, attachments, shared accounts, advanced analytics. Google Drive is approved
+only as an optional, user-linked backup: a full copy of the local store in `appDataFolder`,
+restore of that copy, and a whole-record, newest-`updated_at`-wins merge when another device's
+backup is newer. Background backup scheduling, field-level merging, and backup encryption with a
+user password each require approval in their own spec.
 
 ### X. Agent Safety and Change Discipline
 Agents MUST read the constitution and relevant specs before substantial work. Changes MUST stay
@@ -106,13 +125,12 @@ per-instance user request.
 ## Architecture Layering
 
 Layering MUST follow: UI (screens/components) → feature hooks/use cases → repository layer →
-local store (offline-first entities) or Supabase (other calls); a synchronization layer moves
-local changes to Supabase. TanStack Query is the single owner of the query/mutation lifecycle
-(fetching, caching, invalidation, mutations), whether the source is the local store or Supabase.
-Zustand is reserved for transient, client-only UI state (e.g. modal open state, form
-step) — it MUST NOT hold server data or duplicate what TanStack Query already owns. RLS policies
-are the enforced authorization boundary; application code MUST NOT assume it is the only guard
-against cross-user data access.
+on-device local store (SQLite). A separate backup layer (Google authorization module → Drive
+client → backup, restore and merge services) reads a snapshot of the local store and writes
+validated copies back to it; it is the only layer that talks to Google. TanStack Query is the
+single owner of the query/mutation lifecycle (fetching, caching, invalidation, mutations).
+Zustand is reserved for transient, client-only UI state (e.g. modal open state, form step) — it
+MUST NOT hold persisted data or duplicate what TanStack Query already owns.
 
 ## Development Workflow
 
@@ -177,4 +195,12 @@ Amendment history:
 - 1.3.0 (2026-12-03) — X and Git Branching Convention: allow the agent to create the feature branch when
   the user invokes /speckit-specify; all other Git write operations unchanged.
 
-**Version**: 1.3.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-03
+- 2.0.0 (2026-12-12) — IV, VIII, IX and Architecture Layering redefined: Supabase, authentication
+  and server sync removed; the app is local-first with an optional Google Drive backup
+  (`drive.appdata`, backup / restore / newest-wins merge). Source: Drive backup study
+  (2026-12-11), trial on spike/drive-backup.
+
+- 2.1.0 (2026-12-12) — IV: `userinfo.profile` added beside `userinfo.email`, so the Backup screen
+  shows the linked Google account's name and photo (owner request). Drive access unchanged.
+
+**Version**: 2.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-12

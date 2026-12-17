@@ -19,7 +19,8 @@ const render = async (el: React.ReactElement) => {
 const buttonNode = (tree: ReactTestRenderer) =>
   tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')[0];
 
-const pressableStyle = (tree: ReactTestRenderer) => StyleSheet.flatten(buttonNode(tree).props.style);
+const pressableStyle = (tree: ReactTestRenderer) =>
+  StyleSheet.flatten(buttonNode(tree).props.style);
 
 describe('Button destructive-text (012)', () => {
   it('renders red text with no border and no fill, at the shared button height', async () => {
@@ -42,9 +43,7 @@ describe('Button destructive-text (012)', () => {
 
   it('calls onPress, and not when disabled', async () => {
     const onPress = jest.fn();
-    const tree = await render(
-      <Button label="x" variant="destructive-text" onPress={onPress} />,
-    );
+    const tree = await render(<Button label="x" variant="destructive-text" onPress={onPress} />);
     const pressable = tree.root.find(
       (n) => typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button',
     );

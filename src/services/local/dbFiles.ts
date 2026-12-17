@@ -68,9 +68,14 @@ function versionWithWal(main: Uint8Array, pageSize: number, wal: Uint8Array): nu
 
   let version = u32(main, 60);
   let uncommitted: number | null = null; // page 1's user_version written since the last commit
-  for (let off = WAL_HEADER; off + FRAME_HEADER + pageSize <= wal.length; off += FRAME_HEADER + pageSize) {
+  for (
+    let off = WAL_HEADER;
+    off + FRAME_HEADER + pageSize <= wal.length;
+    off += FRAME_HEADER + pageSize
+  ) {
     const pgno = u32(wal, off);
-    if (pgno === 0 || u32(wal, off + 8) !== u32(wal, 16) || u32(wal, off + 12) !== u32(wal, 20)) break;
+    if (pgno === 0 || u32(wal, off + 8) !== u32(wal, 16) || u32(wal, off + 12) !== u32(wal, 20))
+      break;
     sum = checksum(view, off, off + 8, le, sum);
     sum = checksum(view, off + FRAME_HEADER, off + FRAME_HEADER + pageSize, le, sum);
     if (sum[0] !== u32(wal, off + 16) || sum[1] !== u32(wal, off + 20)) break;
@@ -169,6 +174,34 @@ export async function deleteDbFiles(fileName: string): Promise<void> {
   try {
     for (const f of files) if (f.exists) f.delete();
     if (files.some((f) => f.exists)) throw new Error('a store file survived removal');
+  } catch (e) {
+    throw new LocalStoreError('io', e);
+  }
+}
+
+/** A store file in expo-sqlite's default directory. */
+export function storeFile(fileName: string): File {
+  return new File(new Directory(Paths.document, 'SQLite'), fileName);
+}
+
+/** Path SQLite takes in `VACUUM INTO` / `ATTACH` for a store file. */
+export function sqlitePath(fileName: string): string {
+  return decodeURIComponent(storeFile(fileName).uri.replace(/^file:\/\//, ''));
+}
+
+/** Suffix of a validated restore waiting to replace the store (the swap's commit point). */
+export const NEXT_SUFFIX = '.next';
+
+/**
+ * Finishes a restore that was stopped between its commit point and the reopen: `<file>.next`
+ * holds the validated backup, so the old store files go and it takes their place. No-op otherwise.
+ */
+export async function finishPendingSwap(fileName: string): Promise<void> {
+  const next = storeFile(fileName + NEXT_SUFFIX);
+  if (!next.exists) return;
+  await deleteDbFiles(fileName);
+  try {
+    next.move(storeFile(fileName));
   } catch (e) {
     throw new LocalStoreError('io', e);
   }

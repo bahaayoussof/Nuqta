@@ -1,0 +1,124 @@
+package expo.modules.nuqtagoogleauth
+
+import android.app.Activity
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Scope
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+private const val REQUEST_AUTHORIZE = 47_201
+
+private class GoogleAuthException(code: String, message: String, cause: Throwable? = null) :
+  CodedException(code, message, cause)
+
+/**
+ * Google authorization for Drive backup through Play Services' AuthorizationClient. No sign-in
+ * session and no token storage here: Play Services keeps the grant, the app asks for a short-lived
+ * access token when it needs one.
+ */
+class NuqtaGoogleAuthModule : Module() {
+  private var pending: Promise? = null
+
+  private val context
+    get() = appContext.reactContext ?: throw GoogleAuthException("E_UNAVAILABLE", "No context")
+
+  private fun request(scopes: List<String>) =
+    AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) }).build()
+
+  override fun definition() = ModuleDefinition {
+    Name("NuqtaGoogleAuth")
+
+    AsyncFunction("authorize") { scopes: List<String>, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject(GoogleAuthException("E_NO_ACTIVITY", "No foreground activity"))
+        return@AsyncFunction
+      }
+      if (pending != null) {
+        promise.reject(GoogleAuthException("E_FAILED", "Authorization already in progress"))
+        return@AsyncFunction
+      }
+      Identity.getAuthorizationClient(activity)
+        .authorize(request(scopes))
+        .addOnSuccessListener { result: AuthorizationResult ->
+          val intent = result.pendingIntent
+          if (result.hasResolution() && intent != null) {
+            pending = promise
+            try {
+              activity.startIntentSenderForResult(intent.intentSender, REQUEST_AUTHORIZE, null, 0, 0, 0, null)
+            } catch (e: Exception) {
+              pending = null
+              promise.reject(GoogleAuthException("E_FAILED", "Could not show Google consent", e))
+            }
+          } else {
+            resolveToken(result, promise)
+          }
+        }
+        .addOnFailureListener { e -> promise.reject(toCoded(e)) }
+    }
+
+    AsyncFunction("getAccessToken") { scopes: List<String>, promise: Promise ->
+      Identity.getAuthorizationClient(context)
+        .authorize(request(scopes))
+        .addOnSuccessListener { result: AuthorizationResult ->
+          // A resolution means the user has to be asked again: the caller shows "link again".
+          if (result.hasResolution()) promise.resolve(null) else promise.resolve(result.accessToken)
+        }
+        .addOnFailureListener { e -> promise.reject(toCoded(e)) }
+    }
+
+    AsyncFunction("clearToken") { token: String, promise: Promise ->
+      Identity.getAuthorizationClient(context)
+        .clearToken(ClearTokenRequest.builder().setToken(token).build())
+        .addOnSuccessListener { promise.resolve(null) }
+        .addOnFailureListener { e -> promise.reject(toCoded(e)) }
+    }
+
+    OnActivityResult { activity, payload ->
+      if (payload.requestCode != REQUEST_AUTHORIZE) return@OnActivityResult
+      val promise = pending ?: return@OnActivityResult
+      pending = null
+      if (payload.resultCode != Activity.RESULT_OK || payload.data == null) {
+        promise.reject(GoogleAuthException("E_CANCELLED", "The user cancelled"))
+        return@OnActivityResult
+      }
+      try {
+        val result = Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(payload.data)
+        resolveToken(result, promise)
+      } catch (e: Exception) {
+        promise.reject(toCoded(e))
+      }
+    }
+  }
+
+  private fun resolveToken(result: AuthorizationResult, promise: Promise) {
+    val token = result.accessToken
+    if (token == null) {
+      promise.reject(GoogleAuthException("E_FAILED", "No access token"))
+    } else {
+      promise.resolve(mapOf("accessToken" to token))
+    }
+  }
+
+  private fun toCoded(e: Exception): CodedException {
+    if (e is ApiException) {
+      return when (e.statusCode) {
+        CommonStatusCodes.DEVELOPER_ERROR ->
+          GoogleAuthException("E_SETUP", "OAuth client or SHA-1 not set up", e)
+        CommonStatusCodes.NETWORK_ERROR -> GoogleAuthException("E_NETWORK", "No connection", e)
+        CommonStatusCodes.CANCELED, 12501 -> GoogleAuthException("E_CANCELLED", "The user cancelled", e)
+        CommonStatusCodes.API_NOT_CONNECTED, CommonStatusCodes.SERVICE_DISABLED ->
+          GoogleAuthException("E_UNAVAILABLE", "Google Play services unavailable", e)
+        else -> GoogleAuthException("E_FAILED", e.message ?: "Authorization failed", e)
+      }
+    }
+    return GoogleAuthException("E_FAILED", e.message ?: "Authorization failed", e)
+  }
+}

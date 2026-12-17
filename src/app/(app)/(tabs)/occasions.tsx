@@ -1,8 +1,9 @@
 import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
@@ -10,7 +11,7 @@ import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { filterOccasions } from '@/features/occasions/search';
@@ -51,7 +52,6 @@ const OccasionListRow = memo(function OccasionListRow({
         // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
         countLabel={t('row.transactions', { n: count })}
         icon={occasionTypeIcon[occasion.type]}
-        syncState={occasion.syncState}
         onPress={() => onOpen(occasion.id)}
       />
     </GroupedRow>
@@ -90,21 +90,19 @@ export default function OccasionsScreen() {
   } else if (error) {
     body = (
       <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(error === 'errors.network' ? error : 'loadFailed')}
-        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
         <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
       </View>
     );
   } else if (occasions.length === 0) {
-    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
+    body = <EmptyState icon="confetti" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
+        icon="search"
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
         onAction={() => setQuery('')}
-        centered
       />
     );
   } else {
@@ -135,11 +133,12 @@ export default function OccasionsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
       <View style={styles.body}>
-        <FlatList
+        <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
@@ -162,13 +161,11 @@ export default function OccasionsScreen() {
             ) : null
           }
         />
-        {saved || deleted ? (
-          <View style={styles.toast}>
-            <Toast visible={saved} message={t('toast.saved')} />
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </View>
-        ) : null}
-        <Fab icon="gift" accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
+        <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
       </View>
     </View>
   );
@@ -185,20 +182,9 @@ const useStyles = createStyles((t) => ({
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
   },
-  contentEmpty: {
-    flexGrow: 1,
-  },
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  toast: {
-    position: 'absolute',
-    top: spacing.space2,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
-    zIndex: 10,
   },
   caption: {
     fontFamily: t.fontFamily,

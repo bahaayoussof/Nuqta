@@ -1,0 +1,194 @@
+// Drive backup trial, welcome screen: one "Continue with Google"; a Drive backup is offered for
+// restore before anything is replaced; with none the app opens linked; Google can be skipped.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Text } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+
+import StartScreen from '@/app/start';
+import { setBackupDeps } from '@/services/backup/backupService';
+import { readBackupState } from '@/services/backup/deviceState';
+import type { DriveBackup } from '@/services/backup/driveClient';
+import { BackupError } from '@/services/backup/errors';
+import * as gateModule from '@/features/store/useStoreGate';
+import i18n from '@/i18n';
+
+import { openLocalHarness } from '../../helpers/localStoreHarness';
+
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+
+const backup: DriveBackup = {
+  id: 'f1',
+  name: 'x',
+  md5: null,
+  schema: 1,
+  deviceId: 'other',
+  createdAt: Date.UTC(2026, 11, 10, 9),
+  appVersion: '1.0.0',
+  persons: 4,
+  occasions: 2,
+  transactions: 9,
+  deleted: 0,
+};
+
+let onDrive: DriveBackup[];
+const markStarted = jest.fn(async () => undefined);
+const link = jest.fn(async () => ({ email: 'me@example.com', name: null, photo: null }));
+let tree: ReactTestRenderer | null = null;
+let qc: QueryClient;
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await act(async () => {
+    await i18n.changeLanguage('ar');
+  });
+  onDrive = [];
+  qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+  mockReplace.mockClear();
+  markStarted.mockClear();
+  link.mockClear();
+  jest
+    .spyOn(gateModule, 'useStoreGate')
+    .mockReturnValue({ state: 'ready', started: false, retry: jest.fn() } as never);
+  jest.spyOn(gateModule, 'useMarkStarted').mockReturnValue(markStarted);
+  setBackupDeps({
+    auth: {
+      link,
+      profile: jest.fn(),
+      accessToken: jest.fn(),
+      invalidate: jest.fn(),
+      unlink: jest.fn(),
+    },
+    drive: {
+      list: async () => onDrive,
+      upload: jest.fn(),
+      download: jest.fn(),
+      remove: jest.fn(),
+    },
+    now: () => Date.UTC(2026, 11, 12),
+    appVersion: '1.0.0',
+  });
+});
+
+afterEach(async () => {
+  if (tree) await act(async () => tree?.unmount());
+  tree = null;
+  qc.clear();
+  setBackupDeps(null);
+  jest.restoreAllMocks();
+});
+
+const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+const hasText = (node: ReactTestInstance, text: string) =>
+  node.findAllByType(Text).some((n) => n.props.children === text);
+const press = async (label: string) => {
+  const target = tree!.root.find(
+    (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityRole && hasText(n, label),
+  );
+  await act(async () => target.props.onPress());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
+
+async function render() {
+  await act(async () => {
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <StartScreen />
+      </QueryClientProvider>,
+    );
+  });
+}
+
+test('one Google button and a quiet way to start without an account; no separate Start or Restore', async () => {
+  await render();
+  expect(texts()).toEqual(
+    expect.arrayContaining([
+      i18n.t('backup:start.continueWithGoogle'),
+      i18n.t('backup:start.withoutGoogle'),
+    ]),
+  );
+  expect(texts()).not.toContain('ابدأ');
+  expect(texts()).not.toContain('رجّع نسخة من Google Drive');
+});
+
+test('no backup on Drive: opens the app, linked', async () => {
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(link).toHaveBeenCalledTimes(1);
+  expect(markStarted).toHaveBeenCalledTimes(1);
+  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+  expect((await readBackupState()).linkedEmail).toBe('me@example.com');
+});
+
+test('a backup on Drive is shown with its counts before anything is replaced', async () => {
+  onDrive = [backup];
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts()).toContain(i18n.t('backup:start.foundTitle'));
+  expect(texts().some((s) => s.includes('9'))).toBe(true);
+  expect(markStarted).not.toHaveBeenCalled();
+  await press(i18n.t('backup:start.startEmpty'));
+  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+});
+
+test('use without an account: asks for a name, then opens the app, not linked', async () => {
+  const harness = await openLocalHarness();
+  try {
+    await render();
+    await press(i18n.t('backup:start.withoutGoogle'));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(texts()).toContain(i18n.t('backup:start.nameTitle'));
+    const cont = () =>
+      tree!.root.find(
+        (n) =>
+          typeof n.props?.onPress === 'function' &&
+          n.props.accessibilityRole &&
+          hasText(n, i18n.t('backup:start.nameContinue')),
+      );
+    // Continue waits for a name.
+    expect(cont().props.disabled ?? cont().props.accessibilityState?.disabled).toBe(true);
+    const field = tree!.root.find(
+      (n) => typeof n.props?.onChangeText === 'function' && n.props.value === '',
+    );
+    await act(async () => field.props.onChangeText('  Zaki  '));
+    await press(i18n.t('backup:start.nameContinue'));
+    expect(link).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+    expect((await harness.store.profile()).displayName).toBe('Zaki');
+    expect((await readBackupState()).linkedEmail).toBeNull();
+  } finally {
+    harness.close();
+  }
+});
+
+test('closing the name sheet stays on the welcome screen', async () => {
+  await render();
+  await press(i18n.t('backup:start.withoutGoogle'));
+  const close = tree!.root.find(
+    (n) =>
+      typeof n.props?.onPress === 'function' &&
+      n.props.accessibilityLabel === i18n.t('backup:start.nameClose'),
+  );
+  await act(async () => close.props.onPress());
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(markStarted).not.toHaveBeenCalled();
+});
+
+test('closing Google’s screen shows no error and stays on the welcome screen', async () => {
+  link.mockRejectedValueOnce(new BackupError('cancelled'));
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(tree!.root.findAll((n) => n.props?.accessibilityRole === 'alert')).toHaveLength(0);
+});

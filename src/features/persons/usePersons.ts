@@ -10,14 +10,13 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  balancesQueryOptions,
   invalidateTransactionNames,
   LOCAL_READ,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
+import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import * as personsRepository from '@/services/persons/personsRepository';
-import { syncEngine } from '@/services/sync/syncEngine';
 import type { Person, PersonInput } from '@/types/persons';
 
 /** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
@@ -32,8 +31,7 @@ export const personsMutationKeys = {
   archive: ['persons', 'archive'] as const,
 };
 
-/** Derived balances by person (005 `balances()` query; never stored, never serialized). */
-export type PersonBalances = ReadonlyMap<string, { balanceMinor: bigint; status: BalanceStatus }>;
+export type { PersonBalances };
 
 const NO_BALANCE = deriveBalance([]);
 
@@ -80,25 +78,22 @@ export const personsListQueryOptions = queryOptions({
   ...LOCAL_READ,
 });
 
-export type PersonsErrorKey =
-  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
+export type PersonsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed persons call to its `persons`-namespace copy (contracts/persons-service.md). */
 export function personsErrorKey(error: unknown): PersonsErrorKey {
   const category =
     error instanceof personsRepository.PersonsRepositoryError ? error.category : null;
-  if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
   if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';
 }
 
 /**
- * Saved locally: refresh every persons query and let the engine send the change (004). 005:
- * transaction lists and details show person names, so they refresh too.
+ * Saved locally: refresh every persons query. 005: transaction lists and details show person
+ * names, so they refresh too.
  */
 function afterLocalWrite(queryClient: QueryClient) {
-  syncEngine.trigger();
   void invalidateTransactionNames(queryClient);
   return queryClient.invalidateQueries({ queryKey: personsKeys.all });
 }
@@ -119,12 +114,22 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
-/** One-way archive (ADR-012). Invalidates every persons query, so the list drops the person. */
+export interface DeletePersonVariables {
+  id: string;
+  /** Keep the person's transactions (shown under their name); else they are deleted too. */
+  keepTransactions: boolean;
+}
+
+/**
+ * Deletes a person for good. Refreshes every query: their transactions may be gone too, which
+ * changes lists, balances and occasion totals.
+ */
 export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
-    mutationFn: (id: string) => personsRepository.archivePerson(id),
-    onSuccess: () => afterLocalWrite(queryClient),
+    mutationFn: ({ id, keepTransactions }: DeletePersonVariables) =>
+      personsRepository.archivePerson(id, { keepTransactions }),
+    onSuccess: () => queryClient.invalidateQueries(),
     networkMode: 'always' as const,
   };
 }
@@ -143,21 +148,21 @@ export function guardedMutate<T>(
 export function usePersons() {
   const { i18n } = useTranslation();
   const query = useQuery(personsListQueryOptions);
-  const balances = useQuery(balancesQueryOptions);
+  const balances = useBalances();
   const { refetch, data } = query;
-  const refetchBalances = balances.refetch;
+  const retryBalances = balances.retry;
   const retry = useCallback(() => {
     void refetch();
-    void refetchBalances();
-  }, [refetch, refetchBalances]);
+    retryBalances();
+  }, [refetch, retryBalances]);
   const persons = useMemo(
-    () => (data ? toPersonListItems(data, i18n.language, balances.data) : []),
-    [data, i18n.language, balances.data],
+    () => (data ? toPersonListItems(data, i18n.language, balances.byPerson ?? undefined) : []),
+    [data, i18n.language, balances.byPerson],
   );
-  const failed = query.isError ? query.error : balances.isError ? balances.error : null;
+  const failed = query.isError ? query.error : balances.error;
   return {
     persons,
-    loading: (query.isPending || balances.isPending) && failed === null,
+    loading: (query.isPending || balances.loading) && failed === null,
     error: failed !== null ? personsErrorKey(failed) : null,
     retry,
   };
@@ -169,12 +174,10 @@ export function usePersons() {
  */
 export function usePerson(id: string) {
   const query = useQuery(personDetailQueryOptions(id));
-  const balances = useQuery(balancesQueryOptions);
+  const balances = useBalances();
   const list = useQuery(transactionsListQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const refetchBalances = balances.refetch;
-  const retryBalance = useCallback(() => void refetchBalances(), [refetchBalances]);
   const transactions = useMemo(
     () => (list.data ?? []).filter((t) => t.personId === id),
     [list.data, id],
@@ -183,11 +186,10 @@ export function usePerson(id: string) {
     person: query.data ?? null,
     // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
     // person → a real settled 0 (no transactions).
-    balance: balances.data ? (balances.data.get(id) ?? NO_BALANCE) : null,
-    balanceError: balances.isError ? personsErrorKey(balances.error) : null,
-    retryBalance,
+    balance: balances.byPerson ? (balances.byPerson.get(id) ?? NO_BALANCE) : null,
+    retryBalance: balances.retry,
     transactions,
-    loading: (query.isPending || balances.isPending) && !query.isError,
+    loading: (query.isPending || balances.loading) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };
@@ -198,7 +200,7 @@ export function usePerson(id: string) {
  * `not_found` edit (archived meanwhile) surfaces `errors.notFound`; the screen offers the way
  * back to the list.
  */
-export function useSavePerson(id?: string) {
+export function useSavePerson(id?: string, onSaved?: (person: Person) => void) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const mutation = useMutation(savePersonMutationOptions(queryClient));
@@ -207,10 +209,16 @@ export function useSavePerson(id?: string) {
   const save = useCallback(
     (input: PersonInput) =>
       guardedMutate(
-        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
+        {
+          isPending,
+          mutate: (variables) =>
+            mutate(variables, {
+              onSuccess: (person) => (onSaved ? onSaved(person) : router.back()),
+            }),
+        },
         { id, input },
       ),
-    [id, isPending, mutate, router],
+    [id, isPending, mutate, onSaved, router],
   );
 
   return {
@@ -220,7 +228,10 @@ export function useSavePerson(id?: string) {
   };
 }
 
-/** Delete (archive) a person: on success the list drops them and the user lands on the Persons tab. */
+/**
+ * Delete a person for good: on success the list drops them and the user lands on the Persons tab.
+ * `archive(keepTransactions)`; `keeping` says which of the two choices is running.
+ */
 export function useArchivePerson(id: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -228,14 +239,14 @@ export function useArchivePerson(id: string) {
   const { isPending, mutate, reset } = mutation;
 
   const archive = useCallback(
-    () =>
+    (keepTransactions: boolean) =>
       guardedMutate(
         {
           isPending,
           mutate: (variables) =>
             mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
         },
-        id,
+        { id, keepTransactions },
       ),
     [id, isPending, mutate, router],
   );
@@ -243,6 +254,7 @@ export function useArchivePerson(id: string) {
   return {
     archive,
     archiving: isPending,
+    keeping: isPending ? (mutation.variables?.keepTransactions ?? null) : null,
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
     reset,
   };

@@ -10,7 +10,11 @@ export interface TransactionFilters {
   occasionId: string | null;
 }
 
-export const NO_FILTERS: TransactionFilters = { direction: 'all', personId: null, occasionId: null };
+export const NO_FILTERS: TransactionFilters = {
+  direction: 'all',
+  personId: null,
+  occasionId: null,
+};
 
 interface SearchableItem {
   direction: Direction;

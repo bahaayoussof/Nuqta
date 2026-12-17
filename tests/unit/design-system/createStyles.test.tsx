@@ -9,7 +9,7 @@ import i18n from '@/i18n';
 const base = {
   display: { fontSize: 36, fontWeight: '700', lineHeight: 46, letterSpacing: -0.5 },
   displayMobile: { fontSize: 30, fontWeight: '700', lineHeight: 38, letterSpacing: -0.5 },
-  title: { fontSize: 20, fontWeight: '700', lineHeight: 30 },
+  title: { fontSize: 20, fontWeight: '500', lineHeight: 30 },
   body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
   secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
   caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
@@ -60,14 +60,18 @@ describe('createStyles (011)', () => {
     });
     act(() => root.update(<Probe />));
     expect(seen[1]).toBe(seen[0]);
-    expect(seen[0]).toEqual({ title: { fontFamily: 'Tajawal', fontSize: 17, fontWeight: '500', lineHeight: 24 } });
+    expect(seen[0]).toEqual({
+      title: { fontFamily: 'Tajawal', fontSize: 17, fontWeight: '500', lineHeight: 24 },
+    });
 
     await act(async () => {
       await i18n.changeLanguage('en');
     });
     const en = seen[seen.length - 1];
     expect(en).not.toBe(seen[0]);
-    expect(en).toEqual({ title: { fontFamily: undefined, fontSize: 17, fontWeight: '600', lineHeight: 24 } });
+    expect(en).toEqual({
+      title: { fontFamily: undefined, fontSize: 17, fontWeight: '600', lineHeight: 24 },
+    });
     act(() => root.unmount());
   });
 });

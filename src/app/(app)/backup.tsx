@@ -1,0 +1,268 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppHeader } from '@/design-system/AppHeader';
+import { AppScrollView } from '@/design-system/AppScrollView';
+import { Button } from '@/design-system/Button';
+import { Dialog } from '@/design-system/Dialog';
+import { FormGroup } from '@/design-system/FormGroup';
+import { SettingsRow } from '@/design-system/SettingsRow';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
+import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
+import { GoogleButton } from '@/features/backup/GoogleButton';
+import { NameSheet } from '@/features/profile/NameSheet';
+import { useProfile, useSetDisplayName } from '@/features/profile/useProfile';
+import {
+  backupActionErrorKey,
+  useBackupActions,
+  useBackupState,
+  useConflictSheet,
+  useLatestBackup,
+  useLinkedAccount,
+  useUnsavedChanges,
+} from '@/features/backup/useBackup';
+import { formatDateTime } from '@/lib/dates';
+import type { BackupResult } from '@/services/backup/backupService';
+import type { DriveBackup } from '@/services/backup/driveClient';
+import { backupErrorKey } from '@/services/backup/errors';
+import { useTimedFlag } from '@/lib/useTimedFlag';
+
+/**
+ * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed. The
+ * actions sit at the bottom: "Save a copy" only while this device has unsaved data, "Restore"
+ * only when Drive holds a backup (after a confirmation), and "Sign out" (unlink) always.
+ */
+export default function BackupScreen() {
+  const styles = useStyles();
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const colors = useColors();
+  const { data: state } = useBackupState();
+  const actions = useBackupActions();
+  const showConflict = useConflictSheet((s) => s.setDismissed);
+  const [confirm, setConfirm] = useState<'restore' | 'unlink' | null>(null);
+  const [savedVisible, showSaved] = useTimedFlag();
+  const [restoredVisible, showRestored] = useTimedFlag();
+  const [nameSavedVisible, showNameSaved] = useTimedFlag();
+  const [editingName, setEditingName] = useState(false);
+  const { profile } = useProfile();
+  const setDisplayName = useSetDisplayName();
+  const displayName = profile.displayName?.trim() ?? '';
+  // A backup Drive already held when an empty phone linked: offered before anything else.
+  const [found, setFound] = useState<DriveBackup | null>(null);
+  // Saved → the toast; a conflict → its sheet; an empty notebook saves nothing, and a backup
+  // already on Drive is offered for restore first.
+  const afterBackup = (r: BackupResult) => {
+    if (r.kind === 'backed_up') showSaved();
+    else if (r.kind === 'conflict') showConflict(false);
+    else if (r.found) {
+      setFound(r.found);
+      setConfirm('restore');
+    }
+  };
+  const insets = useSafeAreaInsets();
+  const linked = Boolean(state?.linkedEmail);
+  const latest = useLatestBackup(linked);
+  const account = useLinkedAccount();
+  const unsaved = useUnsavedChanges(linked);
+  const busy =
+    actions.link.isPending ||
+    actions.backupNow.isPending ||
+    actions.restore.isPending ||
+    actions.unlink.isPending;
+  const actionError = busy
+    ? null
+    : backupActionErrorKey(actions.link.error ?? actions.backupNow.error ?? actions.restore.error);
+  // The last failure, also from an automatic backup, until a backup succeeds.
+  const errorKey = actionError ?? (state?.lastError ? backupErrorKey(state.lastError) : null);
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        variant="detail"
+        title={t('backup:screen.title')}
+        onBack={() => router.back()}
+        backAccessibilityLabel={t('backup:screen.back')}
+      />
+      {/* Below the header, so the toast shows at the top like every other screen. */}
+      <View style={styles.content}>
+        <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
+          {linked && state?.linkedEmail ? (
+            <GoogleAccountHero
+              name={account.data?.name ?? state.linkedName}
+              email={state.linkedEmail}
+              photo={account.data?.photo ?? state.linkedPhoto}
+            />
+          ) : null}
+          <View style={styles.body}>
+            {/* The name Home greets with: typed at the start, or Google's on linking; kept after
+              sign-out, and editable here. */}
+            <FormGroup>
+              <SettingsRow
+                icon="user"
+                label={displayName || t('backup:screen.nameEmpty')}
+                accessibilityLabel={`${t('backup:screen.nameRow')}, ${displayName || t('backup:screen.nameEmpty')}`}
+                onPress={() => setEditingName(true)}
+              />
+            </FormGroup>
+            <Text style={[styles.text, { color: colors.textSecondary }]}>
+              {t('backup:screen.intro')}
+            </Text>
+
+            {errorKey ? (
+              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+                {t(errorKey)}
+              </Text>
+            ) : null}
+
+            {state?.conflict ? (
+              <View style={styles.group}>
+                <Text style={[styles.strong, { color: colors.textPrimary }]}>
+                  {t('backup:conflict.title')}
+                </Text>
+                <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
+              </View>
+            ) : null}
+
+            {linked ? (
+              <View style={styles.group}>
+                <Text style={[styles.text, { color: colors.textSecondary }]}>
+                  {state?.lastBackupAt
+                    ? t('backup:screen.lastBackup', {
+                        when: formatDateTime(state.lastBackupAt, i18n.language),
+                      })
+                    : t('backup:screen.noBackupYet')}
+                </Text>
+                <Text style={[styles.text, { color: colors.textMuted }]}>
+                  {t('backup:screen.auto')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </AppScrollView>
+
+        <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
+          {!linked ? (
+            <View style={styles.group}>
+              <GoogleButton
+                label={t('backup:screen.link')}
+                busy={actions.link.isPending}
+                onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
+              />
+              <Text style={[styles.caption, { color: colors.textMuted }]}>
+                {t('backup:screen.linkCaption')}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {unsaved.data ? (
+                <Button
+                  label={t('backup:screen.backupNow')}
+                  loading={actions.backupNow.isPending}
+                  disabled={busy}
+                  onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
+                />
+              ) : null}
+              {latest.data ? (
+                <Button
+                  label={t('backup:screen.restore')}
+                  variant="secondary"
+                  loading={actions.restore.isPending}
+                  disabled={busy}
+                  onPress={() => setConfirm('restore')}
+                />
+              ) : null}
+              <Button
+                label={t('backup:screen.unlink')}
+                variant="destructive-outline"
+                disabled={busy}
+                onPress={() => setConfirm('unlink')}
+              />
+            </>
+          )}
+        </View>
+
+        <ToastOverlay>
+          <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
+          <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
+          <Toast visible={nameSavedVisible} message={t('backup:screen.nameSaved')} />
+        </ToastOverlay>
+      </View>
+
+      <NameSheet
+        visible={editingName}
+        initial={displayName}
+        title={t('backup:screen.nameEditTitle')}
+        subtitle={t('backup:screen.nameEditBody')}
+        buttonLabel={t('backup:screen.nameSave')}
+        onClose={() => setEditingName(false)}
+        onSave={(name) => {
+          setEditingName(false);
+          setDisplayName.mutate(name, { onSuccess: () => showNameSaved() });
+        }}
+      />
+      <Dialog
+        visible={confirm === 'restore'}
+        title={t(found ? 'backup:restoreConfirm.foundTitle' : 'backup:restoreConfirm.title')}
+        description={
+          found
+            ? t('backup:restoreConfirm.foundBody', {
+                date: formatDateTime(found.createdAt, i18n.language),
+              })
+            : latest.data
+              ? [
+                  t('backup:restoreConfirm.body', {
+                    date: formatDateTime(latest.data.createdAt, i18n.language),
+                  }),
+                  // Only when restoring would drop something: data here that Drive does not have.
+                  unsaved.data ? t('backup:restoreConfirm.unsaved') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : undefined
+        }
+        cancelLabel={t('backup:restoreConfirm.cancel')}
+        confirmLabel={found || latest.data ? t('backup:restoreConfirm.confirm') : undefined}
+        // Restoring is the step the user asked for, not a delete: the normal action style.
+        confirmVariant="primary"
+        onCancel={() => {
+          setConfirm(null);
+          setFound(null);
+        }}
+        onConfirm={() => {
+          setConfirm(null);
+          setFound(null);
+          actions.restore.mutate(undefined, { onSuccess: () => showRestored() });
+        }}
+      />
+      <Dialog
+        visible={confirm === 'unlink'}
+        title={t('backup:unlinkConfirm.title')}
+        description={t('backup:unlinkConfirm.body')}
+        cancelLabel={t('backup:unlinkConfirm.cancel')}
+        confirmLabel={t('backup:unlinkConfirm.confirm')}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          actions.unlink.mutate();
+        }}
+      />
+    </View>
+  );
+}
+
+const useStyles = createStyles((t) => ({
+  screen: { flex: 1 },
+  content: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  body: { padding: spacing.space6, gap: spacing.space4 },
+  group: { gap: spacing.space3 },
+  actions: { paddingHorizontal: spacing.space6, gap: spacing.space3 },
+  text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
+  caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
+  strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
+}));

@@ -1,8 +1,9 @@
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
@@ -10,7 +11,7 @@ import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import {
   countByStatus,
@@ -26,6 +27,10 @@ import {
 } from '@/features/persons/usePersons';
 
 const FILTERS: BalanceFilter[] = ['all', 'positive', 'negative', 'settled'];
+
+function isBalanceFilter(value: string | undefined): value is BalanceFilter {
+  return value === 'all' || value === 'positive' || value === 'negative' || value === 'settled';
+}
 
 /**
  * One list row. Memoized with a stable `onOpen`, so a keystroke, chip tap or toast no longer
@@ -45,7 +50,6 @@ const PersonListRow = memo(function PersonListRow({
       caption={person.relationship}
       balanceMinor={person.balanceMinor}
       status={person.status}
-      syncState={person.syncState}
       onPress={() => onOpen(person.id)}
     />
   );
@@ -62,9 +66,24 @@ export default function PersonsScreen() {
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
+  // `at` changes on every tap from the Home hero, so the same filter applies again after a chip change.
+  const { filter: filterParam, at: filterAt } = useLocalSearchParams<{
+    filter?: string;
+    at?: string;
+  }>();
+  const filterRequest = `${filterParam ?? ''}:${filterAt ?? ''}`;
   const { persons, loading, error, retry } = usePersons();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<BalanceFilter>('all');
+  const [prevFilterRequest, setPrevFilterRequest] = useState(filterRequest);
+  const [filter, setFilter] = useState<BalanceFilter>(() =>
+    isBalanceFilter(filterParam) ? filterParam : 'all',
+  );
+  if (filterRequest !== prevFilterRequest) {
+    setPrevFilterRequest(filterRequest);
+    if (isBalanceFilter(filterParam)) {
+      setFilter(filterParam);
+    }
+  }
   const index = useMemo(() => personSearchIndex(persons), [persons]);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
@@ -97,21 +116,19 @@ export default function PersonsScreen() {
   } else if (error) {
     body = (
       <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(error === 'errors.network' ? error : 'loadFailed')}
-        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
         <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
       </View>
     );
   } else if (persons.length === 0) {
-    body = <EmptyState title={t('empty.title')} body={t('empty.body')} centered />;
+    body = <EmptyState icon="users" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
       <EmptyState
+        icon="search"
         title={t('noResults.title')}
         actionLabel={t('noResults.action')}
         onAction={clearAll}
-        centered
       />
     );
   } else {
@@ -129,11 +146,12 @@ export default function PersonsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('title')} />
       <View style={styles.body}>
-        <FlatList
+        <AppFlatList
           data={rows}
           keyExtractor={(person) => person.id}
-          contentContainerStyle={[styles.content, rows.length === 0 && styles.contentEmpty]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
@@ -147,25 +165,21 @@ export default function PersonsScreen() {
               {!loading && !error && persons.length > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
+              {rows.length > 0 ? (
+                <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  {t('balanceFootnote')}
+                </Text>
+              ) : null}
             </View>
           }
           ListEmptyComponent={body}
           renderItem={renderItem}
-          ListFooterComponent={
-            rows.length > 0 ? (
-              <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-                {t('balanceFootnote')}
-              </Text>
-            ) : null
-          }
         />
-        {saved || deleted ? (
-          <View style={styles.toast}>
-            <Toast visible={saved} message={t('toast.saved')} />
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </View>
-        ) : null}
-        <Fab icon="userAdd" accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
+        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} />
       </View>
     </View>
   );
@@ -182,29 +196,14 @@ const useStyles = createStyles((t) => ({
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
   },
-  contentEmpty: {
-    flexGrow: 1,
-  },
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  toast: {
-    position: 'absolute',
-    top: spacing.space2,
-    start: spacing.space4,
-    end: spacing.space4,
-    gap: spacing.space2,
-    zIndex: 10,
   },
   caption: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
-  },
-  footnote: {
-    textAlign: 'center',
-    paddingTop: spacing.space4,
   },
   loading: {
     paddingVertical: spacing.space8,

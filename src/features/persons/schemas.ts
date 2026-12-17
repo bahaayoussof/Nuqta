@@ -1,7 +1,7 @@
 import type { Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
-import { zodFormResolver } from '@/features/auth/schemas';
+import { zodFormResolver } from '@/lib/zodFormResolver';
 import type { PersonInput } from '@/types/persons';
 
 /** research R4 — mirrored by the `persons.name` check constraint. */
@@ -23,7 +23,7 @@ const optionalText = (max: number, message: string) =>
     .transform((value) => (value === '' ? null : value));
 
 /** Arabic-Indic (٠–٩) and Extended Arabic-Indic (۰–۹) digits → ASCII; Arabic keyboards emit them. */
-export function toAsciiDigits(text: string): string {
+function toAsciiDigits(text: string): string {
   return text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
 }
 

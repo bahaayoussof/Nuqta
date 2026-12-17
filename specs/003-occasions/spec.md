@@ -18,10 +18,10 @@ add_edit_occasion_unified_inputs. No Transactions functionality."
 (Occasion entity; optional Transaction–Occasion link), `specs/data-model.md` (`occasions`),
 `specs/decisions.md` (ADR-011 optional link, ADR-015 no "closed" state, ADR-016 account
 deletion), `specs/security.md`, `specs/localization.md`, `specs/design-system.md`,
-`files/design/DESIGN.md` §10 (input family, grouped form surface), §15 TransactionRow (occasion
+`specs/DESIGN.md` §10 (input family, grouped form surface), §15 TransactionRow (occasion
 as metadata), §19 BottomNavigation, §20 SearchInput, §21 EmptyState, §23 Dialog, §24 Toast,
 §33 Occasions List, §34 Add/Edit Occasion, §43 Shared States. Visual references (Stitch exports):
-`files/design/exports/occasions_list/`, `files/design/exports/add_edit_occasion_unified_inputs/`.
+`specs/design/exports/occasions_list/`, `specs/design/exports/add_edit_occasion_unified_inputs/`.
 
 **Depends on**: `001-authentication` (signed-in user, profile) and the shared design system and
 navigation shell delivered with `002-persons` (both merged into `master`). Does **not** depend on

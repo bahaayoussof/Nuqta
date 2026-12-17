@@ -1,7 +1,7 @@
 import type { Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
-import { zodFormResolver } from '@/features/auth/schemas';
+import { zodFormResolver } from '@/lib/zodFormResolver';
 import { parseIsoDate } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput } from '@/types/occasions';
 

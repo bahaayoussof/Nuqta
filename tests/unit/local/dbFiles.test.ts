@@ -16,7 +16,8 @@ jest.mock('expo-file-system', () =>
   jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir),
 );
 
-const faults = () => jest.requireMock('expo-file-system').__faults as Record<string, RegExp | undefined>;
+const faults = () =>
+  jest.requireMock('expo-file-system').__faults as Record<string, RegExp | undefined>;
 const NAME = 'nuqta-x.db';
 const OTHER = 'nuqta-y.db';
 const ALL = ['', '-wal', '-journal', '-shm'];

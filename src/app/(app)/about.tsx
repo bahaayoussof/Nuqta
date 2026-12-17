@@ -1,9 +1,10 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
@@ -27,7 +28,7 @@ export default function AboutScreen() {
         backAccessibilityLabel={t('settings:about.back')}
       />
       {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
-      <ScrollView contentContainerStyle={styles.body}>
+      <AppScrollView contentContainerStyle={styles.body}>
         <Text style={[styles.appName, { color: colors.textPrimary }]}>
           {t('home:header.title')}
         </Text>
@@ -48,7 +49,7 @@ export default function AboutScreen() {
         <Text style={[styles.version, { color: colors.textMuted }]}>
           {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
-      </ScrollView>
+      </AppScrollView>
     </View>
   );
 }

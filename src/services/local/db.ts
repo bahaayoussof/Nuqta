@@ -3,12 +3,7 @@
 import * as SQLite from 'expo-sqlite';
 
 export type LocalStoreErrorCategory =
-  | 'upgrade_failed'
-  | 'owner_mismatch'
-  | 'storage_full'
-  | 'io'
-  | 'newer_schema'
-  | 'unreadable';
+  'upgrade_failed' | 'owner_mismatch' | 'storage_full' | 'io' | 'newer_schema' | 'unreadable';
 
 export class LocalStoreError extends Error {
   constructor(
@@ -22,7 +17,7 @@ export class LocalStoreError extends Error {
 
 export type SqlParam = string | number | null;
 
-export type RunResult = { changes: number; lastInsertRowId: number };
+type RunResult = { changes: number; lastInsertRowId: number };
 
 export type Db = {
   execAsync(sql: string): Promise<void>;
@@ -34,7 +29,7 @@ export type Db = {
 export type OpenDb = Db & { closeAsync(): Promise<void> };
 
 export const OPEN_PRAGMAS =
-  'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;';
+  'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;';
 
 const wrap = (db: SQLite.SQLiteDatabase): Db => ({
   execAsync: (sql) => db.execAsync(sql),

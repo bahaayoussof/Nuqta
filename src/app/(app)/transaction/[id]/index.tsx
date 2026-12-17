@@ -1,14 +1,19 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SyncStateBadge } from '@/design-system/Badge';
+import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
-import { ReceiptCard, ReceiptRow, TransactionHeader } from '@/design-system/ReceiptCard';
-import { Toast } from '@/design-system/Toast';
+import {
+  ReceiptAmount,
+  ReceiptCard,
+  ReceiptRow,
+  TransactionHeader,
+} from '@/design-system/ReceiptCard';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
@@ -72,46 +77,44 @@ export default function TransactionDetailsScreen() {
 
     body = (
       <>
-        <Toast visible={saved} message={t('toast.saved')} />
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <ReceiptCard
-            amountLabel={t('details.amount')}
-            currencyLabel={t('form.currency')}
-            amountSlot={
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.amount, { color: stateColor }]}
-              >
-                {formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
-              </Text>
-            }
-            amountFooter={
-              tx.syncState !== 'synced' ? (
-                <View style={styles.chipWrap}>
-                  <SyncStateBadge state={tx.syncState} />
-                </View>
-              ) : undefined
-            }
+        <View style={styles.scroll}>
+          <AppScrollView
+            contentContainerStyle={styles.scrollContent}
+            onScrollBeginDrag={hideToasts}
           >
-            <ReceiptRow
-              label={t('details.person')}
-              value={tx.personName}
-              onPress={() => router.push(`/person/${tx.personId}` as Href)}
-            />
-            <ReceiptRow
-              label={t('details.occasion')}
-              value={tx.occasionTitle}
-              placeholder={t('details.noOccasion')}
-            />
-            <ReceiptRow
-              label={t('details.date')}
-              value={formatCalendarDate(tx.date, i18n.language)}
-              isLast={!tx.note}
-            />
-            {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
-          </ReceiptCard>
-        </ScrollView>
+            <ReceiptCard
+              amountLabel={t('details.amount')}
+              currencyLabel={t('form.currency')}
+              currencyColor={stateColor}
+              amountSlot={
+                <ReceiptAmount
+                  value={formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
+                  color={stateColor}
+                />
+              }
+            >
+              <ReceiptRow
+                label={t('details.person')}
+                value={tx.personName}
+                onPress={() => router.push(`/person/${tx.personId}` as Href)}
+              />
+              <ReceiptRow
+                label={t('details.occasion')}
+                value={tx.occasionTitle}
+                placeholder={t('details.noOccasion')}
+              />
+              <ReceiptRow
+                label={t('details.date')}
+                value={formatCalendarDate(tx.date, i18n.language)}
+                isLast={!tx.note}
+              />
+              {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
+            </ReceiptCard>
+          </AppScrollView>
+          <ToastOverlay>
+            <Toast visible={saved} message={t('toast.saved')} />
+          </ToastOverlay>
+        </View>
 
         <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.actionSlot}>
@@ -167,26 +170,12 @@ const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
   },
+  scroll: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     paddingBottom: spacing.space4,
-  },
-  amount: {
-    flexShrink: 1,
-    fontFamily: t.fontFamily,
-    fontSize: 56,
-    fontWeight: '700',
-    lineHeight: 68,
-    letterSpacing: -2,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  chipWrap: {
-    marginTop: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.space2,
   },
   actions: {
     flexDirection: 'row',

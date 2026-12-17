@@ -16,7 +16,6 @@ import {
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
-import { syncEngine } from '@/services/sync/syncEngine';
 import type { OccasionInput } from '@/types/occasions';
 
 /** TanStack Query keys for occasions. Every occasions mutation invalidates `all` (persons untouched). */
@@ -47,22 +46,19 @@ export const occasionDetailQueryOptions = (id: string) =>
     ...LOCAL_READ,
   });
 
-export type OccasionsErrorKey =
-  'errors.network' | 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
+export type OccasionsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed occasions call to its `occasions`-namespace copy (contracts/occasions-service.md). */
 export function occasionsErrorKey(error: unknown): OccasionsErrorKey {
   const category =
     error instanceof occasionsRepository.OccasionsRepositoryError ? error.category : null;
-  if (category === 'network') return 'errors.network';
   if (category === 'not_found') return 'errors.notFound';
   if (category === 'storage_full') return 'errors.storageFull';
   return 'errors.generic';
 }
 
-/** Saved locally: refresh every occasions query and let the engine send the change (004). */
+/** Saved locally: refresh every occasions query. */
 function afterLocalWrite(queryClient: QueryClient) {
-  syncEngine.trigger();
   void invalidateTransactionNames(queryClient); // 005: titles in rows and details
   return queryClient.invalidateQueries({ queryKey: occasionsKeys.all });
 }

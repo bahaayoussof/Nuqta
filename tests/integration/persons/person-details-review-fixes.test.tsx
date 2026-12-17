@@ -13,16 +13,13 @@ import { Button } from '@/design-system/Button';
 import { saveOccasionMutationOptions } from '@/features/occasions/useOccasions';
 import { savePersonMutationOptions } from '@/features/persons/usePersons';
 import i18n from '@/i18n';
-import { syncEngine } from '@/services/sync/syncEngine';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-jest.mock('@/services/auth/supabaseClient', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
-jest.mock('@/features/auth/useAuth', () => ({ useAuth: () => ({ profile: { currency: 'EGP' } }) }));
 const mockParams: { id?: string } = {};
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -39,7 +36,6 @@ let tree: ReactTestRenderer | undefined;
 
 beforeEach(async () => {
   local = await openLocalHarness();
-  jest.spyOn(syncEngine, 'trigger').mockImplementation(() => undefined);
 });
 
 afterEach(async () => {

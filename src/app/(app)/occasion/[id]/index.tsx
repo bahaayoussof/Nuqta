@@ -1,27 +1,29 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
 import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
+import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
 import { NotesCard } from '@/design-system/NotesCard';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { Toast } from '@/design-system/Toast';
+import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import {
-  componentSize,
   createStyles,
   icon,
   spacing,
   useColors,
   useElevationScheme,
+  useHeaderDivider,
 } from '@/design-system/tokens';
-import { useAuth } from '@/features/auth/useAuth';
+import { useProfile } from '@/features/profile/useProfile';
 import {
   occasionsMutationKeys,
   useArchiveOccasion,
@@ -80,11 +82,12 @@ export default function OccasionDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile } = useProfile();
   const { occasion, transactions, loading, error, retry } = useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
@@ -141,7 +144,7 @@ export default function OccasionDetailsScreen() {
     body = (
       <View style={[styles.state, styles.error, styles.padded]}>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : error === 'errors.network' ? error : 'loadFailed')}
+          {t(notFound ? 'errors.notFound' : 'loadFailed')}
         </Text>
         <Button
           label={t(notFound ? 'details.backToList' : 'retry')}
@@ -154,14 +157,10 @@ export default function OccasionDetailsScreen() {
   } else {
     body = (
       <>
-        <Toast visible={saved} message={t('toast.saved')} />
-        <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
-        <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         <OccasionHeroCard
           title={occasion.title}
           subtitle={subtitle || undefined}
           type={occasion.type}
-          syncState={occasion.syncState}
           totalMinor={totalMinor}
           currencyLabel={currencyLabel}
           transactionCount={transactions.length}
@@ -201,14 +200,20 @@ export default function OccasionDetailsScreen() {
         </View>
         {transactions.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <EmptyState title={t('history.empty.title')} body={t('history.empty.body')} />
+            <EmptyState
+              icon="bill"
+              title={t('history.empty.title')}
+              body={t('history.empty.body')}
+            />
           </View>
         ) : null}
       </>
     );
     footer = (
       <View style={styles.footer}>
-        {occasion.notes ? <NotesCard title={t('details.notesTitle')} text={occasion.notes} /> : null}
+        {occasion.notes ? (
+          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
+        ) : null}
 
         {occasion.archivedAt ? null : (
           <View style={styles.delete}>
@@ -225,7 +230,17 @@ export default function OccasionDetailsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.space2 }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + spacing.space2,
+            paddingBottom: spacing.space2,
+            backgroundColor: colors.background,
+          },
+          headerDividerStyle,
+        ]}
+      >
         <HeaderCircleButton
           icon={backArrow}
           accessibilityLabel={t('details.back')}
@@ -248,87 +263,77 @@ export default function OccasionDetailsScreen() {
         ) : null}
       </View>
 
-      <FlatList
-        data={rows}
-        keyExtractor={(tx) => tx.id}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.space4 }]}
-        initialNumToRender={12}
-        windowSize={7}
-        ListHeaderComponent={body}
-        renderItem={({ item: tx }) => (
-          <View
-            style={[
-              styles.txCardShell,
-              {
-                boxShadow: isDark
-                  ? '0 10px 24px rgba(0, 0, 0, 0.32)'
-                  : '0 4px 12px rgba(15, 23, 42, 0.06)',
-              },
-            ]}
-          >
+      <View style={styles.list}>
+        <AppFlatList
+          data={rows}
+          keyExtractor={(tx) => tx.id}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + spacing.space4 },
+          ]}
+          initialNumToRender={12}
+          windowSize={7}
+          onScrollBeginDrag={hideToasts}
+          ListHeaderComponent={body}
+          renderItem={({ item: tx }) => (
             <View
               style={[
-                styles.txCard,
+                styles.txCardShell,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.borderDefault,
-                  backgroundColor: isDark ? '#121A24' : colors.surface,
+                  boxShadow: isDark
+                    ? '0 10px 24px rgba(0, 0, 0, 0.32)'
+                    : '0 4px 12px rgba(15, 23, 42, 0.06)',
                 },
               ]}
             >
-              {isDark ? (
-                <Svg style={StyleSheet.absoluteFill} accessible={false}>
-                  <Defs>
-                    <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor="#151E2A" />
-                      <Stop offset="1" stopColor="#121A24" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
-                </Svg>
-              ) : null}
-              <TransactionRow
-                personName={tx.personName}
-                amountMinor={tx.amountMinor}
-                direction={tx.direction}
-                occasionTitle={tx.occasionTitle}
-                date={tx.date}
-                syncState={tx.syncState}
-                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-              />
+              <View
+                style={[
+                  styles.txCard,
+                  {
+                    borderWidth: isDark ? 1 : 0,
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'transparent',
+                    backgroundColor: isDark ? '#121A24' : colors.surface,
+                  },
+                ]}
+              >
+                {isDark ? (
+                  <Svg style={StyleSheet.absoluteFill} accessible={false}>
+                    <Defs>
+                      <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor="#151E2A" />
+                        <Stop offset="1" stopColor="#121A24" />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
+                  </Svg>
+                ) : null}
+                <TransactionRow
+                  personName={tx.personName}
+                  amountMinor={tx.amountMinor}
+                  direction={tx.direction}
+                  occasionTitle={tx.occasionTitle}
+                  date={tx.date}
+                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+                />
+              </View>
             </View>
-          </View>
-        )}
-        ListFooterComponent={footer}
-        ListFooterComponentStyle={styles.grow}
-      />
+          )}
+          ListFooterComponent={footer}
+          ListFooterComponentStyle={styles.grow}
+        />
+        <ToastOverlay>
+          <Toast visible={saved} message={t('toast.saved')} />
+          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
+          <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
+        </ToastOverlay>
+      </View>
 
       {!loading && !error && occasion && !occasion.archivedAt ? (
-        <Pressable
-          onPress={() => router.push(`/transaction/new?occasionId=${id}` as Href)}
-          accessibilityRole="button"
+        <Fab
+          aboveAction
           accessibilityLabel={t('details.addTransaction')}
-          style={({ pressed }) => [
-            styles.fab,
-            {
-              bottom: insets.bottom + spacing.space4 + componentSize.buttonHeight + spacing.space4,
-              opacity: pressed ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.96 : 1 }],
-            },
-          ]}
-        >
-          <View style={styles.fabInner}>
-            <Svg style={StyleSheet.absoluteFill} accessible={false}>
-              <Defs>
-                <LinearGradient id="occasionFabBg" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#FFFFFF" />
-                  <Stop offset="1" stopColor="#E8EEF6" />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#occasionFabBg)" />
-            </Svg>
-            <Icon name="plus" size={icon.size} color="#0B0F17" />
-          </View>
-        </Pressable>
+          onPress={() => router.push(`/transaction/new?occasionId=${id}` as Href)}
+        />
       ) : null}
 
       <Dialog
@@ -348,6 +353,9 @@ export default function OccasionDetailsScreen() {
 
 const useStyles = createStyles((t) => ({
   screen: {
+    flex: 1,
+  },
+  list: {
     flex: 1,
   },
   topBar: {
@@ -380,7 +388,7 @@ const useStyles = createStyles((t) => ({
   sectionTitle: {
     fontFamily: t.fontFamily,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     lineHeight: 22,
   },
   sortButton: {
@@ -416,8 +424,10 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
   },
   // Pinned to the bottom when the content is short; after the history when it is long.
+  // The padding keeps the last row or the notes clear of the FAB, which sits above this button.
   delete: {
     marginTop: 'auto',
+    paddingTop: FAB_CLEARANCE - spacing.space4,
   },
   state: {
     paddingVertical: spacing.space8,
@@ -431,21 +441,5 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     lineHeight: t.typography.body.lineHeight,
     textAlign: 'center',
-  },
-  fab: {
-    position: 'absolute',
-    start: 18,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    boxShadow: '0 12px 26px rgba(0, 0, 0, 0.55)',
-  },
-  fabInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 }));
