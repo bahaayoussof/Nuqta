@@ -116,7 +116,7 @@ export default function HomeScreen() {
           owedToMe={owedToMe}
           iOwe={iOwe}
           summaryRef={summaryRef}
-          onPressProfile={() => router.navigate('/settings' as Href)}
+          onPressProfile={() => router.push('/(app)/backup' as Href)}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />

@@ -220,7 +220,7 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 28,
+    paddingBottom: 8,
   },
   topRow: {
     flexDirection: 'row',
@@ -253,7 +253,7 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
   },
   summary: {
-    marginTop: 36,
+    marginTop: 24,
   },
   side: {
     maxWidth: '100%',
@@ -265,9 +265,10 @@ const useStyles = createStyles((t) => ({
   sideEnd: {
     alignSelf: 'flex-end',
     alignItems: 'flex-end',
+    // marginEnd: 16,
   },
   secondSide: {
-    marginTop: 22,
+    marginTop: 20,
   },
   pressed: {
     opacity: 0.75,
