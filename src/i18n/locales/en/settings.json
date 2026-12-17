@@ -3,8 +3,7 @@
     "data": "Data",
     "preferences": "Preferences",
     "privacy": "Privacy",
-    "about": "About the app",
-    "danger": "Danger zone"
+    "about": "About the app"
   },
   "rows": {
     "import": "Import from a sheet",
@@ -183,8 +182,9 @@
   },
   "deleteAccount": {
     "title": "Delete your account?",
-    "body": "This deletes your account, your backups on Google Drive and all your data on this device, and the app starts over from the beginning. It can't be undone.",
-    "bodyDeviceOnly": "This deletes all your data on this device, and the app starts over from the beginning. It can't be undone.",
+    "body": "This deletes your account, your backups on Google Drive and all your data on this device. The app will start over from the beginning.",
+    "bodyDeviceOnly": "This deletes all your data on this device. The app will start over from the beginning.",
+    "irreversible": "This can't be undone.",
     "hold": "Delete my account",
     "holdHint": "Keep holding the delete button until it fills.",
     "a11yHint": "Deletes your account and all your data for good.",

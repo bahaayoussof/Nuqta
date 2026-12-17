@@ -32,13 +32,15 @@ export interface HoldToConfirmButtonProps {
   onConfirm: () => void;
   loading?: boolean;
   disabled?: boolean;
+  /** Height override (48 in a sheet's two-button row, like Button). */
+  height?: number;
   /** Tests only. */
   holdMs?: number;
 }
 
 /**
- * A destructive confirm that has to be held: the red fill grows from the reading start while the
- * finger stays down, and the action runs only when it is full. Letting go early empties it and
+ * A destructive confirm that has to be held: a light red tint grows from the reading start under
+ * the red label while the finger stays down, and the action runs only when it is full. Letting go early empties it and
  * nothing happens. A screen reader's double tap confirms at once: the button sits in a
  * confirmation sheet that was already opened on purpose, and holding is not possible there.
  */
@@ -48,6 +50,7 @@ export function HoldToConfirmButton({
   onConfirm,
   loading = false,
   disabled = false,
+  height,
   holdMs = HOLD_MS,
 }: HoldToConfirmButtonProps) {
   const styles = useStyles();
@@ -88,11 +91,9 @@ export function HoldToConfirmButton({
     animation.current.start();
   };
 
-  const labelText = (color: string) => (
-    <Text numberOfLines={1} style={[styles.label, { color }]}>
-      {label}
-    </Text>
-  );
+  // A tint of the red, not the solid red: the label stays red and readable on it (owner's
+  // design, Dec 17).
+  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.2 : 0.3 };
 
   return (
     <Pressable
@@ -111,6 +112,7 @@ export function HoldToConfirmButton({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[
         styles.base,
+        height ? { height } : null,
         {
           borderColor: colors.destructive,
           borderWidth: isLight ? 1.5 : hairlineWidth,
@@ -119,31 +121,24 @@ export function HoldToConfirmButton({
       ]}
     >
       {loading ? (
-        <View
-          style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.destructive }]}
-        >
-          <ActivityIndicator color={colors.destructiveText} />
-        </View>
+        <>
+          <View style={[StyleSheet.absoluteFill, tint]} />
+          <ActivityIndicator color={colors.destructive} />
+        </>
       ) : (
         <>
-          {labelText(colors.destructive)}
-          {/* The fill holds the same label in the on-red colour, full width, so the text keeps
-              reading as the red passes under it. */}
           <Animated.View
             testID="hold-to-confirm-fill"
             pointerEvents="none"
             style={[
               styles.fill,
-              {
-                backgroundColor: colors.destructive,
-                width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, width] }),
-              },
+              tint,
+              { width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, width] }) },
             ]}
-          >
-            <View style={[styles.center, { width, height: '100%' }]}>
-              {labelText(colors.destructiveText)}
-            </View>
-          </Animated.View>
+          />
+          <Text numberOfLines={1} style={[styles.label, { color: colors.destructive }]}>
+            {label}
+          </Text>
         </>
       )}
     </Pressable>
@@ -160,9 +155,8 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     width: '100%',
   },
-  center: { alignItems: 'center', justifyContent: 'center' },
   // From the reading start: right in Arabic, left in English.
-  fill: { position: 'absolute', top: 0, bottom: 0, start: 0, overflow: 'hidden' },
+  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,

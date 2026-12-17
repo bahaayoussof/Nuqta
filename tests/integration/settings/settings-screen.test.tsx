@@ -110,7 +110,6 @@ describe('Settings screen', () => {
       k('sections.about'),
       k('rows.about'),
       k('rows.support'),
-      k('sections.danger'),
       k('rows.deleteAccount'),
     ];
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
@@ -239,7 +238,7 @@ describe('Settings backup row', () => {
   });
 });
 
-// 2026-12-17: Delete account sits alone at the very bottom ("Danger zone"); it only opens a sheet,
+// 2026-12-17: Delete account sits alone, in red, at the very bottom; it only opens a sheet,
 // and the sheet's confirm must be held (HoldToConfirmButton has its own test).
 describe('Settings danger zone', () => {
   const sheetTitle = () => i18n.t('settings:deleteAccount.title');
@@ -258,7 +257,11 @@ describe('Settings danger zone', () => {
     );
     await tick();
     expect(texts(tree)).toContain(sheetTitle());
-    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.bodyDeviceOnly'));
+    expect(
+      texts(tree).some((s) => s.includes(i18n.t('settings:deleteAccount.bodyDeviceOnly'))),
+    ).toBe(true);
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.irreversible'));
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.cancel'));
     expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.holdHint'));
     expect(remove).not.toHaveBeenCalled();
   });
@@ -271,7 +274,7 @@ describe('Settings danger zone', () => {
       pressableWith(tree, i18n.t('settings:rows.deleteAccount')).props.onPress(),
     );
     await tick();
-    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.body'));
+    expect(texts(tree).some((s) => s.includes(i18n.t('settings:deleteAccount.body')))).toBe(true);
     const hold = tree.root.find((n) => n.props?.testID === 'hold-to-confirm' && n.props.onPressIn);
     await act(async () =>
       hold.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }),
