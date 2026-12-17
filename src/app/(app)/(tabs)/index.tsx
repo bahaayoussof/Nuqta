@@ -11,7 +11,6 @@ import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
 import type { IconName } from '@/design-system/Icon';
-import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
@@ -20,8 +19,6 @@ import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
-import { formatMonthName } from '@/lib/dates';
-import { formatAmount } from '@/lib/money';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
   { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
@@ -30,30 +27,25 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
 ];
 
 /**
- * Home dashboard (008, DESIGN.md §25): hero card, then the dashboard blocks.
+ * Home dashboard (008, DESIGN.md §25): hero (ليك / عليك, owner 2026-12-17), then the recent
+ * transactions. No net balance and no monthly chart on Home.
  * Reads only: every action is navigation (FR-009).
  */
 export default function HomeScreen() {
   const styles = useStyles();
-  const { t, i18n } = useTranslation('home');
+  const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
-  const { loading, error, retry, owedToMe, iOwe, net, recent, months } = useDashboard();
+  const { loading, error, retry, owedToMe, iOwe, recent } = useDashboard();
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
   const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
-  const language = i18n.language === 'en' ? 'en' : 'ar';
-  const chartIn = t('chart.in');
-  const chartOut = t('chart.out');
-  const currency = t('common:currency.EGP');
   const [adding, setAdding] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
-  const netRef = useRef<View>(null);
-  const chartRef = useRef<View>(null);
-  const hasChart = months.some((m) => m.receivedMinor + m.paidMinor > 0n);
+  const summaryRef = useRef<View>(null);
   const addRef = useRef<View>(null);
   const recentRef = useRef<View>(null);
 
@@ -77,24 +69,6 @@ export default function HomeScreen() {
   } else {
     body = (
       <>
-        {hasChart ? (
-          <View ref={chartRef} collapsable={false}>
-            <MonthlyBars
-              title={t('chart.title')}
-              receivedLabel={chartIn}
-              paidLabel={chartOut}
-              months={months.map(({ year, month, receivedMinor, paidMinor }) => {
-                const label = formatMonthName(year, month, language);
-                return {
-                  label,
-                  accessibilityLabel: `${label}, ${chartIn} ${formatAmount(receivedMinor, language)} ${currency}, ${chartOut} ${formatAmount(paidMinor, language)} ${currency}`,
-                  receivedMinor,
-                  paidMinor,
-                };
-              })}
-            />
-          </View>
-        ) : null}
         <View ref={recentRef} collapsable={false}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
@@ -141,8 +115,8 @@ export default function HomeScreen() {
           greeting={greeting}
           owedToMe={owedToMe}
           iOwe={iOwe}
-          net={net}
-          netRef={netRef}
+          summaryRef={summaryRef}
+          onPressProfile={() => router.push('/(app)/backup' as Href)}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
@@ -154,11 +128,9 @@ export default function HomeScreen() {
       <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       <HomeTour
         ready={!loading && !error}
-        hasChart={hasChart}
         scrollRef={scrollRef}
-        netRef={netRef}
+        summaryRef={summaryRef}
         recentRef={recentRef}
-        chartRef={chartRef}
         addRef={addRef}
       />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}

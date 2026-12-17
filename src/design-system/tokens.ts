@@ -332,6 +332,48 @@ export const heroCard = {
   },
 } as const;
 
+/**
+ * Home hero (owner, 2026-12-17): soft colour blobs with no card. Green sits in the top
+ * start corner, red low on the end side, and the hero fades into the page background. When
+ * everything is settled the blobs turn grey and the hero shows one word.
+ */
+export const homeHero = {
+  light: {
+    blob: {
+      received: { color: '#6FD993', opacity: 0.95 },
+      paid: { color: '#F0B9BF', opacity: 0.9 },
+      warm: { color: '#E9E2BE', opacity: 0.55 },
+      settled: { color: '#C3CBD6', opacity: 0.95 },
+      settledSoft: { color: '#DCE1E8', opacity: 0.6 },
+    },
+    text: { primary: colorsLight.textPrimary, secondary: '#64748B' },
+    amount: { received: '#0E6B3A', paid: '#C2283A', zero: '#64748B', settled: '#334155' },
+    profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
+  },
+  dark: {
+    blob: {
+      received: { color: '#1FA34A', opacity: 0.95 },
+      paid: { color: '#7A1F25', opacity: 0.85 },
+      warm: { color: '#5A5A2E', opacity: 0.45 },
+      settled: { color: '#5B6576', opacity: 0.75 },
+      settledSoft: { color: '#3A4252', opacity: 0.5 },
+    },
+    text: { primary: '#FFFFFF', secondary: '#94A3B8' },
+    amount: {
+      received: '#FFFFFF',
+      paid: '#FFFFFF',
+      zero: 'rgba(255, 255, 255, 0.60)',
+      settled: '#E2E8F0',
+    },
+    profile: {
+      background: 'rgba(255, 255, 255, 0.10)',
+      border: 'rgba(255, 255, 255, 0.22)',
+      icon: '#94A3B8',
+    },
+  },
+  dot: { received: '#22C55E', paid: '#EF4444' },
+} as const;
+
 // ---------------------------------------------------------------------------
 // Structural constants
 // ---------------------------------------------------------------------------

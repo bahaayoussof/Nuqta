@@ -6,17 +6,12 @@
     "named": "Welcome, {{name}}",
     "plain": "Welcome"
   },
-  "card": {
-    "title": "Net balance",
-    "badgeOwedToMe": "Owed to you",
-    "badgeIOwe": "You owe",
+  "hero": {
+    "subtitle": "Your summary",
     "owedToMe": "Owed to you",
-    "iOwe": "You owe"
-  },
-  "chart": {
-    "title": "Last 4 months",
-    "in": "In",
-    "out": "Out"
+    "iOwe": "You owe",
+    "settled": "All settled",
+    "profile": "Account"
   },
   "recent": {
     "title": "Recent transactions",
@@ -27,13 +22,9 @@
     "next": "Next",
     "skip": "Skip",
     "done": "Done",
-    "net": {
-      "title": "Net balance",
-      "body": "This is your net balance with everyone. The number updates on its own."
-    },
-    "chart": {
-      "title": "Monthly chart",
-      "body": "See how your money moved over the months."
+    "summary": {
+      "title": "Your summary",
+      "body": "What people owe you and what you owe them. The numbers update on their own."
     },
     "add": {
       "title": "Add button",

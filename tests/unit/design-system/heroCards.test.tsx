@@ -5,7 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
 import { Icon } from '@/design-system/Icon';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
-import { colorsLight, heroCard } from '@/design-system/tokens';
+import { colorsLight, homeHero } from '@/design-system/tokens';
 import i18n from '@/i18n';
 
 const mockScheme = jest.fn<'light' | 'dark', []>(() => 'light');
@@ -35,63 +35,53 @@ function flatStyle(node: { props: { style?: unknown } }) {
 }
 
 describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
-  test('HomeHeroCard in light mode uses near-white base, top-right positive bloom, 1px border, light shadow, and light text', () => {
+  test('HomeHeroCard in light mode draws the green blob, fades into the page, and colours ليك / عليك', () => {
     mockScheme.mockReturnValue('light');
     act(() => {
-      tree = create(
-        <HomeHeroCard greeting="أهلاً بيك، بهاء" owedToMe={340000n} iOwe={120000n} net={220000n} />,
-      );
+      tree = create(<HomeHeroCard greeting="أهلاً بيك، بهاء" owedToMe={340000n} iOwe={120000n} />);
     });
     const root = tree!.root;
 
-    const lg = root.findByType(LinearGradient);
-    expect(lg.props.x1).toBe('0');
-    expect(lg.props.y1).toBe('0');
-    expect(lg.props.x2).toBe('0.6');
-    expect(lg.props.y2).toBe('1');
-    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(['#FFFFFF', '#F5F7FB']);
+    const blobs = root.findAllByType(RadialGradient);
+    expect(blobs).toHaveLength(3);
+    const mainStops = blobs[0].findAllByType(Stop);
+    expect(mainStops[0].props.stopColor).toBe(homeHero.light.blob.received.color);
+    expect(mainStops[0].props.stopOpacity).toBe(homeHero.light.blob.received.opacity);
+    expect(mainStops[1].props.stopOpacity).toBe(0);
+    expect(blobs[2].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.paid.color);
 
-    const rg = root.findByType(RadialGradient);
-    expect(rg.props.cy).toBe(0);
-    const rgStops = rg.findAllByType(Stop);
-    expect(rgStops[0].props.stopColor).toBe('#22965E');
-    expect(rgStops[0].props.stopOpacity).toBe(0.12);
-    expect(rgStops[1].props.stopOpacity).toBe(0);
-
-    const views = root.findAllByType(View);
-    expect(flatStyle(views[0])).toMatchObject({
-      shadowColor: '#0B0F17',
-      shadowOpacity: 0.06,
-      shadowRadius: 14,
-      elevation: 2,
-    });
-    expect(flatStyle(views[1])).toMatchObject({
-      borderWidth: 1,
-      borderColor: 'rgba(15, 23, 42, 0.06)',
-    });
+    const fade = root.findByType(LinearGradient).findAllByType(Stop);
+    expect(fade.map((st) => st.props.stopColor)).toEqual([
+      colorsLight.background,
+      colorsLight.background,
+    ]);
+    expect(fade.map((st) => st.props.stopOpacity)).toEqual([0, 1]);
 
     const texts = root.findAllByType(Text);
     expect(flatStyle(texts.find((n) => n.props.children === 'أهلاً بيك، بهاء')!).color).toBe(
       colorsLight.textPrimary,
     );
-    expect(flatStyle(texts.find((n) => n.props.children === 'صافي حسابك')!).color).toBe('#64748B');
-    expect(flatStyle(texts.find((n) => n.props.children === '2,200')!).color).toBe('#2E7D53');
-    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe('#94A3B8');
-    expect(root.findByType(Icon).props.color).toBe('#334155');
+    expect(flatStyle(texts.find((n) => n.props.children === 'ملخص حسابك')!).color).toBe('#64748B');
+    const owed = texts.find((n) => n.props.children === '3,400')!;
+    expect(flatStyle(owed).color).toBe(homeHero.light.amount.received);
+    expect(owed.props.adjustsFontSizeToFit).toBe(true);
+    expect(flatStyle(texts.find((n) => n.props.children === '1,200')!).color).toBe(
+      homeHero.light.amount.paid,
+    );
+    expect(root.findByType(Icon).props.color).toBe(homeHero.light.profile.icon);
   });
 
-  test('HomeHeroCard zero state uses neutral bloom and neutral balance color', () => {
+  test('HomeHeroCard settled state is grey, with no red blob', () => {
     mockScheme.mockReturnValue('light');
     act(() => {
-      tree = create(<HomeHeroCard greeting="أهلاً بيك" owedToMe={0n} iOwe={0n} net={0n} />);
+      tree = create(<HomeHeroCard greeting="أهلاً بيك" owedToMe={0n} iOwe={0n} />);
     });
     const root = tree!.root;
-    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
-    expect(rgStops[0].props.stopColor).toBe('#334155');
-    expect(rgStops[0].props.stopOpacity).toBe(0.08);
-
-    const netAmount = root.findAllByType(Text).find((n) => n.props.children === '0')!;
-    expect(flatStyle(netAmount).color).toBe(colorsLight.textPrimary);
+    const blobs = root.findAllByType(RadialGradient);
+    expect(blobs).toHaveLength(2);
+    expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);
+    const word = root.findAllByType(Text).find((n) => n.props.children === 'خالص')!;
+    expect(flatStyle(word).color).toBe(homeHero.light.amount.settled);
   });
 
   test('PersonHeroCard in light mode uses same base, negative red bloom, 1px border, light shadow, content-sized stats, and 20,000,000,000 fit', () => {
@@ -182,14 +172,15 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     expect(flatStyle(amount).color).toBe(colorsLight.neutral);
   });
 
-  test('Dark mode keeps dark hero gradient', () => {
+  test('HomeHeroCard dark mode uses the dark blobs and white amounts', () => {
     mockScheme.mockReturnValue('dark');
     act(() => {
-      tree = create(<HomeHeroCard greeting="أهلاً" owedToMe={100n} iOwe={0n} net={100n} />);
+      tree = create(<HomeHeroCard greeting="أهلاً" owedToMe={100n} iOwe={0n} />);
     });
-    const lg = tree!.root.findByType(LinearGradient);
-    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(
-      heroCard.dark.gradient.stops.map((s) => s.color),
-    );
+    const root = tree!.root;
+    const mainStops = root.findAllByType(RadialGradient)[0].findAllByType(Stop);
+    expect(mainStops[0].props.stopColor).toBe(homeHero.dark.blob.received.color);
+    const owed = root.findAllByType(Text).find((n) => n.props.children === '1')!;
+    expect(flatStyle(owed).color).toBe(homeHero.dark.amount.received);
   });
 });
