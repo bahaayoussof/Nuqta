@@ -48,6 +48,8 @@ export type DriveClient = {
   upload(bytes: Uint8Array, props: BackupProps): Promise<DriveBackup>;
   download(id: string): Promise<Uint8Array>;
   remove(id: string): Promise<void>;
+  /** Deletes every "Nuqta" folder the app made, trashed ones too, with the backups inside. */
+  removeFolder(): Promise<void>;
 };
 
 type DriveFile = {
@@ -255,6 +257,34 @@ export function createDriveClient(
     },
     async remove(id) {
       await call(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    async removeFolder() {
+      // drive.file lists only what the app made. Deleting a folder deletes what is inside it, so
+      // a folder in the bin goes too (its backups would otherwise stay until the bin is emptied).
+      // Every page first, then the deletes, so deleting never shifts what a later page holds.
+      const ids: string[] = [];
+      let pageToken: string | undefined;
+      do {
+        const q = new URLSearchParams({
+          q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}'`,
+          fields: 'nextPageToken,files(id)',
+          pageSize: '100',
+        });
+        if (pageToken) q.set('pageToken', pageToken);
+        const page = await json<{ files?: { id: string }[]; nextPageToken?: string }>(
+          await call(`${API}?${q.toString()}`),
+        );
+        ids.push(...(page.files ?? []).map((f) => f.id));
+        pageToken = page.nextPageToken;
+      } while (pageToken);
+      for (const id of ids) {
+        try {
+          await call(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        } catch (e) {
+          if (!(e instanceof BackupError && e.code === 'not_found')) throw e;
+        }
+      }
+      await folderIds.set(null);
     },
   };
 }

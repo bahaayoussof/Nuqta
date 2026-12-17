@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import {
   autoBackupIfDue,
   backupNow,
+  deleteAccount,
   enableDrive,
   findRestorableBackup,
   getBackupState,
@@ -19,6 +20,7 @@ import {
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { profileKey } from '@/features/profile/useProfile';
+import { storeGateKey } from '@/features/store/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
 
 export const backupStateKey = ['backup', 'state'] as const;
@@ -78,6 +80,16 @@ const refreshState = (qc: QueryClient) =>
 /** After a restore or merge every screen's data changed: read it all again. */
 const refreshAll = (qc: QueryClient) => qc.invalidateQueries();
 
+/**
+ * After "Delete account" the phone holds nothing: every cached read goes, and the store gate opens
+ * the (new, empty) store again, which sends the app to the start screen.
+ */
+const afterErase = async (qc: QueryClient) => {
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== storeGateKey[0] });
+  useConflictSheet.getState().setDismissed(false);
+  await qc.resetQueries({ queryKey: storeGateKey });
+};
+
 /** The error key a failed action shows, or null (a cancelled Google screen shows nothing). */
 export function backupActionErrorKey(error: unknown): string | null {
   if (!error) return null;
@@ -98,6 +110,11 @@ export function useBackupActions() {
     merge: useMutation({ mutationFn: () => mergeWithLatest(), ...settleAll }),
     keepMine: useMutation({ mutationFn: () => keepThisDevice(), ...settle }),
     linkForRestore: useMutation({ mutationFn: () => linkForRestore(), ...settle }),
+    deleteAccount: useMutation({
+      mutationFn: () => deleteAccount(),
+      ...LOCAL,
+      onSuccess: () => afterErase(qc),
+    }),
   };
 }
 

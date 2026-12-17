@@ -100,7 +100,7 @@ export async function markStarted(): Promise<void> {
   await AsyncStorage.setItem(STARTED, '1');
 }
 
-/** Tests only. */
+/** Forgets the cached install id (tests, and erasing the phone's data). */
 export function resetDeviceIdCache(): void {
   deviceId = null;
 }

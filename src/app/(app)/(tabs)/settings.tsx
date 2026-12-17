@@ -1,11 +1,14 @@
 import { useRouter, type Href } from 'expo-router';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
+import { BottomSheet } from '@/design-system/BottomSheet';
+import { Button } from '@/design-system/Button';
 import { FormGroup } from '@/design-system/FormGroup';
+import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
@@ -28,7 +31,8 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
- * then preferences, data (import from a sheet), privacy and about. Language switches the whole app live (011
+ * then preferences, data (import from a sheet), privacy, about, and last, on its own, a red
+ * "Delete account" row (a sheet whose confirm is held for two seconds). Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
  * opens the in-app policy (with a link to its web page); support opens the support form.
  */
@@ -50,6 +54,15 @@ export default function SettingsScreen() {
   // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
   // shows nothing (the row still offers it).
   const enableError = actions.enable.isPending ? null : backupActionErrorKey(actions.enable.error);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteError = actions.deleteAccount.isPending
+    ? null
+    : backupActionErrorKey(actions.deleteAccount.error);
+  const closeDelete = () => {
+    if (actions.deleteAccount.isPending) return;
+    setConfirmDelete(false);
+    actions.deleteAccount.reset();
+  };
 
   const section = (title: string | null, children: ReactNode) => (
     <View>
@@ -174,7 +187,65 @@ export default function SettingsScreen() {
             onPress={() => router.push('/(app)/support' as Href)}
           />,
         ])}
+        {/* Danger zone: one red row on its own at the very bottom, no heading (owner, Dec 17). */}
+        {section(null, [
+          <SettingsRow
+            key="deleteAccount"
+            icon="alert"
+            destructive
+            label={t('settings:rows.deleteAccount')}
+            onPress={() => setConfirmDelete(true)}
+          />,
+        ])}
       </AppScrollView>
+      <BottomSheet
+        visible={confirmDelete}
+        title={t('settings:deleteAccount.title')}
+        closeAccessibilityLabel={t('settings:deleteAccount.cancel')}
+        onClose={closeDelete}
+        errorText={deleteError ? t(deleteError) : null}
+        confirm={
+          <View style={styles.hold}>
+            <Text style={[styles.holdHint, { color: colors.textMuted }]}>
+              {t('settings:deleteAccount.holdHint')}
+            </Text>
+            {/* The hold button at the row start (right in Arabic, owner), Cancel at its end. */}
+            <View style={styles.holdRow}>
+              <View style={styles.holdSlot}>
+                <HoldToConfirmButton
+                  label={t('settings:deleteAccount.hold')}
+                  accessibilityHint={t('settings:deleteAccount.a11yHint')}
+                  height={SHEET_BUTTON_HEIGHT}
+                  loading={actions.deleteAccount.isPending}
+                  onConfirm={() => actions.deleteAccount.mutate()}
+                />
+              </View>
+              <View style={styles.holdSlot}>
+                <Button
+                  label={t('settings:deleteAccount.cancel')}
+                  variant="neutral"
+                  height={SHEET_BUTTON_HEIGHT}
+                  onPress={closeDelete}
+                  disabled={actions.deleteAccount.isPending}
+                />
+              </View>
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.deleteBody}>
+          <Text style={[styles.deleteText, { color: colors.textSecondary }]}>
+            {t(
+              backupState?.linkedEmail
+                ? 'settings:deleteAccount.body'
+                : 'settings:deleteAccount.bodyDeviceOnly',
+            )}{' '}
+            <Text style={[styles.deleteStrong, { color: colors.textPrimary }]}>
+              {t('settings:deleteAccount.irreversible')}
+            </Text>
+          </Text>
+        </View>
+      </BottomSheet>
       <SectionTour
         id="settings"
         ready
@@ -197,6 +268,9 @@ export default function SettingsScreen() {
   );
 }
 
+/** The two buttons side by side in the delete sheet (the sheets' two-button row height). */
+const SHEET_BUTTON_HEIGHT = 48;
+
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { padding: spacing.space4, gap: spacing.space6 },
@@ -210,4 +284,21 @@ const useStyles = createStyles((t) => ({
     marginBottom: spacing.space2,
     paddingHorizontal: spacing.space2,
   },
+  // The sheet's body card, laid out like a sheet `message` (start-aligned, bug-035).
+  deleteBody: { padding: spacing.space4, alignItems: 'flex-start' },
+  deleteText: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.body.fontSize,
+    lineHeight: t.typography.body.lineHeight,
+  },
+  deleteStrong: { fontWeight: t.typography.bodyStrong.fontWeight },
+  hold: { gap: spacing.space3 },
+  holdHint: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    alignSelf: 'flex-start',
+  },
+  holdRow: { flexDirection: 'row', gap: spacing.space3 },
+  holdSlot: { flex: 1 },
 }));

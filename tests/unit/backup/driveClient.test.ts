@@ -176,6 +176,56 @@ test('a remembered folder that still exists is used without a search', async () 
   expect(folderIds.set).not.toHaveBeenCalled();
 });
 
+test('removeFolder deletes every Nuqta folder the app made, the binned one too, and forgets the id', async () => {
+  const ids = { id: 'folder-1' as string | null };
+  const folderIds = { get: async () => ids.id, set: async (v: string | null) => void (ids.id = v) };
+  const { calls, drive } = setupWith(
+    [
+      { status: 200, body: { files: [{ id: 'folder-1' }, { id: 'folder-old' }] } },
+      { status: 204, body: '' },
+      { status: 404, body: '{}' }, // already gone: nothing to do
+    ],
+    folderIds,
+  );
+  await drive.removeFolder();
+  expect(query(calls[0].url)).toContain("name = 'Nuqta'");
+  expect(query(calls[0].url)).not.toContain('trashed');
+  expect(calls.slice(1).map((c) => [c.method, c.url.split('/files/')[1]])).toEqual([
+    ['DELETE', 'folder-1'],
+    ['DELETE', 'folder-old'],
+  ]);
+  expect(ids.id).toBeNull();
+});
+
+test('removeFolder follows every page of folders before deleting', async () => {
+  const { calls, drive } = setup([
+    { status: 200, body: { files: [{ id: 'a' }], nextPageToken: 'p2' } },
+    { status: 200, body: { files: [{ id: 'b' }] } },
+    { status: 204, body: '' },
+    { status: 204, body: '' },
+  ]);
+  await drive.removeFolder();
+  expect(new URL(calls[1].url).searchParams.get('pageToken')).toBe('p2');
+  expect(calls.slice(2).map((c) => [c.method, c.url.split('/files/')[1]])).toEqual([
+    ['DELETE', 'a'],
+    ['DELETE', 'b'],
+  ]);
+});
+
+test('removeFolder with no folder deletes nothing', async () => {
+  const { calls, drive } = setup([NO_FOLDER]);
+  await drive.removeFolder();
+  expect(calls).toHaveLength(1);
+});
+
+test('removeFolder offline → offline, and the folder id is kept', async () => {
+  const ids = { id: 'folder-1' as string | null };
+  const folderIds = { get: async () => ids.id, set: async (v: string | null) => void (ids.id = v) };
+  const { drive } = setupWith([{ status: 200, body: { files: [{ id: 'folder-1' }] } }], folderIds);
+  await expect(drive.removeFolder()).rejects.toMatchObject({ code: 'offline' });
+  expect(ids.id).toBe('folder-1');
+});
+
 test('a 401 drops the token and retries once with a fresh one', async () => {
   const { calls, auth, drive } = setup([{ status: 401 }, NO_FOLDER]);
   await expect(drive.list()).resolves.toEqual([]);

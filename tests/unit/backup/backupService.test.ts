@@ -8,11 +8,14 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { APPEARANCE_KEY } from '@/features/settings/appearance';
+import { LANGUAGE_KEY } from '@/features/settings/language';
 import {
   AUTO_BACKUP_GAP_MS,
   autoBackupIfDue,
   backupNow,
   type BackupDeps,
+  deleteAccount,
   enableDrive,
   keepThisDevice,
   KEEP_BACKUPS,
@@ -36,6 +39,7 @@ import {
 } from '@/services/backup/deviceState';
 import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
+import { KEPT_KEYS } from '@/services/backup/eraseDevice';
 import type { Db } from '@/services/local/db';
 import {
   closeLocalStore,
@@ -108,6 +112,10 @@ const drive: DriveClient = {
   remove: async (id) => {
     files = files.filter((x) => x.id !== id);
   },
+  removeFolder: jest.fn(async () => {
+    requireDrive();
+    files = [];
+  }),
 };
 
 const auth = {
@@ -799,4 +807,66 @@ test('a phone opened long after the failure shows one warning, not one per misse
   expect(dueWarning(await readBackupState(), clock)).toBe('drive');
   await markWarningShown();
   expect(dueWarning(await readBackupState(), clock + DAY)).toBeNull();
+});
+
+// --- Delete account (2026-12-17) ---------------------------------------------------------------
+
+describe('delete account', () => {
+  const kept = { [LANGUAGE_KEY]: 'ar', [APPEARANCE_KEY]: 'dark' };
+
+  async function fillPhone() {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    for (const [key, value] of Object.entries(kept)) await AsyncStorage.setItem(key, value);
+    await AsyncStorage.setItem('nuqta.started', '1');
+    writeFileSync(join(mockDir, 'nuqta-11111111-2222-3333-4444-555555555555.db'), 'old');
+    await getDeviceId();
+  }
+
+  test('keeps exactly the language and the appearance', () => {
+    expect([...KEPT_KEYS].sort()).toEqual([APPEARANCE_KEY, LANGUAGE_KEY].sort());
+  });
+
+  test('deletes the Drive folder, signs out, and wipes the phone but its look', async () => {
+    await fillPhone();
+    const id = await getDeviceId();
+    expect(files).toHaveLength(1);
+
+    await deleteAccount();
+
+    expect(drive.removeFolder).toHaveBeenCalledTimes(1);
+    expect(auth.unlink).toHaveBeenCalledTimes(1);
+    expect(files).toHaveLength(0);
+    expect(readdirSync(mockDir)).toEqual([]);
+    expect([...(await AsyncStorage.getAllKeys())].sort()).toEqual(Object.keys(kept).sort());
+    expect(await readBackupState()).toMatchObject({ linkedEmail: null });
+    await openLocalStore();
+    expect(await names()).toEqual([]);
+    expect(await getDeviceId()).not.toBe(id);
+  });
+
+  test('when Drive fails, nothing on the phone is touched', async () => {
+    await fillPhone();
+    const erase = jest.fn(async () => undefined);
+    driveAllowed = false;
+    (auth.reconsent as jest.Mock).mockRejectedValueOnce(new BackupError('cancelled'));
+
+    await expect(deleteAccount(deps, erase)).rejects.toBeInstanceOf(BackupError);
+
+    expect(erase).not.toHaveBeenCalled();
+    expect(auth.unlink).not.toHaveBeenCalled();
+    expect(await names()).toEqual(['Amal']);
+    expect((await readBackupState()).linkedEmail).toBe('me@example.com');
+  });
+
+  test('without a Google account, only the phone is wiped', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    const erase = jest.fn(async () => undefined);
+
+    await deleteAccount(deps, erase);
+
+    expect(drive.removeFolder).not.toHaveBeenCalled();
+    expect(auth.unlink).not.toHaveBeenCalled();
+    expect(erase).toHaveBeenCalledTimes(1);
+  });
 });

@@ -81,6 +81,7 @@ beforeEach(async () => {
       upload: jest.fn(),
       download: jest.fn(),
       remove: jest.fn(),
+      removeFolder: jest.fn(),
     },
     now: () => Date.UTC(2026, 11, 12),
     appVersion: '1.0.0',
