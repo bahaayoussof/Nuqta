@@ -1589,3 +1589,4 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
+| 10:50 | Repo cleanup: removed 31 unused design exports (files/design/exports/) and uninstalled unused react-dom; verified tsc, expo-doctor, expo export, lint, and 5 screens on device | files/design/exports/*, package.json, package-lock.json | ok | ~4k |
