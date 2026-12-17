@@ -3,7 +3,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  View,
   type GestureResponderEvent,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -13,13 +12,11 @@ import {
   componentSize,
   createStyles,
   hairlineWidth,
-  icon as iconToken,
   radius,
   spacing,
   useColors,
   useElevationScheme,
 } from './tokens';
-import { Icon, type IconName } from './Icon';
 
 /**
  * Shared Button primitive (DESIGN.md §11). One implementation, reused everywhere — no
@@ -31,6 +28,9 @@ import { Icon, type IconName } from './Icon';
  *
  * `destructive-text` (012 FR-029a, research R12): plain red text, no border or fill, same height
  * and touch target — the Account screen's «حذف الحساب نهائياً».
+ *
+ * Labelled buttons are text only: no icon slot. Icon-only actions (close, back, FAB) are their own
+ * components.
  */
 export type ButtonVariant =
   'primary' | 'secondary' | 'neutral' | 'destructive-outline' | 'destructive-text';
@@ -49,8 +49,6 @@ export interface ButtonProps {
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
-  /** Optional leading icon (non-directional), e.g. `'userAdd'`, `'check'`. */
-  icon?: IconName;
   size?: ButtonSize;
   /** Optional corner radius override (e.g. 16dp on receipt screens). */
   borderRadius?: number;
@@ -113,7 +111,6 @@ export function Button({
   loading = false,
   fullWidth = true,
   accessibilityLabel,
-  icon: iconName,
   size = 'default',
   borderRadius,
   gradientColors,
@@ -167,26 +164,7 @@ export function Button({
       ) : null}
       {loading ? (
         <ActivityIndicator color={textColor} />
-      ) : iconName ? (
-        <View style={styles.content}>
-          <Icon
-            name={iconName}
-            size={compact ? iconToken.size - spacing.space2 : iconToken.size - spacing.space1}
-            color={textColor}
-          />
-          {/* Shrink-to-fit next to the icon, so `fill` cannot apply. Android measures a Tajawal line a
-              few px narrower than it draws it and dropped the last word (012: «غيّر كلمة السر» lost
-              «السر»); one line that scales down those few px instead (bug-007). */}
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[styles.label, compact && styles.compactLabel, { color: textColor }]}
-          >
-            {label}
-          </Text>
-        </View>
       ) : (
-        // No icon: the original single-Text rendering every existing button uses.
         <Text
           style={[
             styles.label,
@@ -214,12 +192,6 @@ const useStyles = createStyles((t) => ({
     height: undefined,
     paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space2,
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.space2,
   },
   label: {
     fontFamily: t.fontFamily,

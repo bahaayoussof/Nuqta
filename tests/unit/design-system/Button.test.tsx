@@ -1,4 +1,4 @@
-import { StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/design-system/Button';
@@ -34,11 +34,17 @@ describe('Button destructive-text (012)', () => {
     expect(StyleSheet.flatten(label.props.style).color).toBe(colorsLight.destructive);
   });
 
-  it('keeps an icon label on one line, shrinking instead of wrapping (012: «غيّر كلمة السر» lost «السر»)', async () => {
-    const tree = await render(<Button label="غيّر كلمة السر" icon="check" />);
-    const label = tree.root.findAllByType(Text).find((n) => n.props.children === 'غيّر كلمة السر')!;
-    expect(label.props.numberOfLines).toBe(1);
-    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  it('renders the label alone, and a spinner in its place while loading, at the same height', async () => {
+    const tree = await render(<Button label="احفظ" />);
+    expect(buttonNode(tree).findAllByType(Text).map((n) => n.props.children)).toEqual(['احفظ']);
+    // Full-width label stretches so Android cannot wrap its last word (D6-007, bug-012).
+    expect(StyleSheet.flatten(tree.root.findByType(Text).props.style).alignSelf).toBe('stretch');
+    expect(pressableStyle(tree).height).toBe(componentSize.buttonHeight);
+
+    const loading = await render(<Button label="احفظ" loading />);
+    expect(loading.root.findAllByType(Text)).toHaveLength(0);
+    expect(loading.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(pressableStyle(loading).height).toBe(componentSize.buttonHeight);
   });
 
   it('calls onPress, and not when disabled', async () => {
