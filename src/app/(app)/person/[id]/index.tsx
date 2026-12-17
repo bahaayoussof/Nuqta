@@ -27,6 +27,7 @@ import { callPerson } from '@/features/persons/callPerson';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
@@ -99,7 +100,9 @@ export default function PersonDetailsScreen() {
   const call = async () => {
     if (phone && !(await callPerson(phone))) showCallFailed();
   };
-  const subtitle = [person?.relationship, phone ? ltr(phone) : null].filter(Boolean).join(' • ');
+  const subtitle = [person?.relationship, phone ? ltr(formatPhoneDisplay(phone)) : null]
+    .filter(Boolean)
+    .join(' • ');
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/persons' as Href);

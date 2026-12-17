@@ -16,6 +16,7 @@ import {
 } from '@/features/transactions/queries';
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
+import { invalidStoredPhones } from '@/lib/phone';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { Person, PersonInput } from '@/types/persons';
 
@@ -71,9 +72,28 @@ export const personDetailQueryOptions = (id: string) =>
     ...LOCAL_READ,
   });
 
+let invalidPhonesReported = false;
+
+/**
+ * One-time report (dev builds, once per run): stored phones that fail validation, to fix by hand
+ * on Edit Person. Nothing is rewritten here.
+ */
+function reportInvalidPhones(persons: Person[]): Person[] {
+  if (!__DEV__ || invalidPhonesReported || process.env.NODE_ENV === 'test') return persons;
+  invalidPhonesReported = true;
+  const invalid = invalidStoredPhones(persons);
+  if (invalid.length > 0) {
+    console.warn(
+      `Phone check: ${invalid.length} stored number(s) fail validation:\n` +
+        invalid.map((p) => `- ${p.name}: ${p.phone}`).join('\n'),
+    );
+  }
+  return persons;
+}
+
 export const personsListQueryOptions = queryOptions({
   queryKey: personsKeys.list,
-  queryFn: () => personsRepository.listActivePersons(),
+  queryFn: () => personsRepository.listActivePersons().then(reportInvalidPhones),
   // Failures surface at once; retrying is the user's explicit action (same as the session check).
   ...LOCAL_READ,
 });

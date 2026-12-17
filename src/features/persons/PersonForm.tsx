@@ -1,12 +1,14 @@
+import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { FormGroup } from '@/design-system/FormGroup';
 import { FormScreen } from '@/design-system/FormScreen';
+import { PhoneField } from '@/design-system/PhoneField';
 import { TextInput } from '@/design-system/TextInput';
 import type { PersonInput } from '@/types/persons';
 
-import { personFormOptions, type PersonFormValues } from './schemas';
+import { emptyPersonValues, personFormOptions, type PersonFormValues } from './schemas';
 import type { PersonsErrorKey } from './usePersons';
 
 /**
@@ -23,10 +25,22 @@ export interface PersonFormProps {
 
 export function PersonForm({ initialValues, onSubmit, pending, errorKey }: PersonFormProps) {
   const { t } = useTranslation('persons');
-  const { control, handleSubmit } = useForm<PersonFormValues, unknown, PersonInput>({
+  const { control, handleSubmit, watch, setValue } = useForm<
+    PersonFormValues,
+    unknown,
+    PersonInput
+  >({
     ...personFormOptions,
-    defaultValues: initialValues ?? personFormOptions.defaultValues,
+    defaultValues: initialValues ?? emptyPersonValues(),
   });
+  const phoneCountry = watch('phoneCountry');
+  const phoneSections = useMemo(
+    () => ({
+      device: t('form.phoneCountryDevice'),
+      all: t('form.phoneCountryAll'),
+    }),
+    [t],
+  );
 
   return (
     <FormScreen
@@ -62,19 +76,23 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
           control={control}
           name="phone"
           render={({ field, fieldState }) => (
-            <TextInput
-              presentation="grouped"
-              leadingIcon="phone"
-              ltrDigits
+            <PhoneField
               label={t('form.phone')}
               placeholder={t('form.phonePlaceholder')}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              textContentType="telephoneNumber"
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
+              country={phoneCountry}
+              onCountryChange={(country) =>
+                // Re-check a number already left: it may be valid (or not) for the new country.
+                setValue('phoneCountry', country, { shouldValidate: fieldState.isTouched })
+              }
+              countryTitle={t('form.phoneCountry')}
+              searchPlaceholder={t('form.phoneCountrySearch')}
+              closeAccessibilityLabel={t('form.close')}
+              noResultsText={t('form.phoneCountryNone')}
+              sectionTitles={phoneSections}
             />
           )}
         />

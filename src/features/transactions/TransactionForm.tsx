@@ -20,6 +20,7 @@ import { createStyles, spacing, useColors, useElevationScheme } from '@/design-s
 import { matchesSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
 import { amountInputChange } from '@/lib/money';
+import { formatPhoneDisplay } from '@/lib/phone';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
@@ -47,7 +48,11 @@ export function recordScreenState(persons: readonly Person[]): 'form' | 'noPerso
 export function personPickerOptions(persons: readonly Person[]): OptionListItem<string>[] {
   return persons
     .filter((p) => p.archivedAt === null)
-    .map((p) => ({ value: p.id, label: p.name, caption: p.relationship ?? p.phone }));
+    .map((p) => ({
+      value: p.id,
+      label: p.name,
+      caption: p.relationship ?? (p.phone && formatPhoneDisplay(p.phone)),
+    }));
 }
 
 /** Occasion picker rows: "no occasion" first (value `''`), then active occasions only. */

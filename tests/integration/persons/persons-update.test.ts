@@ -1,6 +1,6 @@
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
 
-import { personFormOptions } from '@/features/persons/schemas';
+import { personFormOptions, personFormValues } from '@/features/persons/schemas';
 import {
   personDetailQueryOptions,
   personsErrorKey,
@@ -33,10 +33,14 @@ function newClient() {
 }
 
 async function resolveForm(name: string, phone: string, relationship = '', notes = '') {
-  return personFormOptions.resolver({ name, phone, relationship, notes }, undefined, {
+  return personFormOptions.resolver(
+    { name, phone, phoneCountry: 'EG', relationship, notes },
+    undefined,
+    {
     fields: {},
-    shouldUseNativeValidation: false,
-  });
+      shouldUseNativeValidation: false,
+    },
+  );
 }
 
 let local: LocalHarness;
@@ -80,6 +84,27 @@ describe('edit a person (US4)', () => {
     const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
     await observer.mutate({ id: row.id, input: parsed.values as PersonInput });
     expect((await local.store.get('person', row.id))?.phone).toBeNull();
+  });
+
+  it('a stored local number stays as it is until the person is saved, then becomes E.164', async () => {
+    const row = await local.seedPerson({ name: 'محمد', phone: '01012345678' });
+    expect(personFormValues({ ...row, relationship: null, notes: null })).toMatchObject({
+      phone: '01012345678',
+    });
+    expect((await local.store.get('person', row.id))?.phone).toBe('01012345678');
+
+    const parsed = await resolveForm('محمد', '01012345678');
+    const queryClient = newClient();
+    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
+    await observer.mutate({ id: row.id, input: parsed.values as PersonInput });
+    expect((await local.store.get('person', row.id))?.phone).toBe('+201012345678');
+  });
+
+  it('a stored +966 number opens with Saudi Arabia selected', () => {
+    expect(
+      personFormValues({ name: 'خالد', phone: '+966501234567', relationship: null, notes: null })
+        .phoneCountry,
+    ).toBe('SA');
   });
 
   it('relationship and notes can be set and cleared (T075)', async () => {
