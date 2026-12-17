@@ -9,7 +9,12 @@
   "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {
     "title": "No people yet",
-    "body": "Add your first person to start recording transactions with them."
+    "body": "Add your first person and start recording what you're owed and what you owe.",
+    "action": "Add person"
+  },
+  "listError": {
+    "title": "Couldn't get your people",
+    "body": "The connection dropped midway.\nTry again."
   },
   "noResults": {
     "title": "No matching people",

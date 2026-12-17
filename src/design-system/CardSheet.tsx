@@ -1,8 +1,6 @@
-import { Text } from 'react-native';
-
 import { BottomSheet, type BottomSheetProps } from './BottomSheet';
 import { GroupRows } from './FormGroup';
-import { createStyles, spacing, useColors } from './tokens';
+import { StateView } from './StateView';
 
 /**
  * The sheet every list of choices opens in (Home add, person, occasion and occasion type pickers;
@@ -16,31 +14,13 @@ export interface CardSheetProps extends BottomSheetProps {
 }
 
 export function CardSheet({ emptyText, children, ...sheet }: CardSheetProps) {
-  const styles = useStyles();
-  const colors = useColors();
   return (
     <BottomSheet {...sheet}>
       {emptyText ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.empty, { color: colors.textSecondary }]}
-        >
-          {emptyText}
-        </Text>
+        <StateView compact icon="search" title={emptyText} />
       ) : (
         <GroupRows>{children}</GroupRows>
       )}
     </BottomSheet>
   );
 }
-
-const useStyles = createStyles((t) => ({
-  empty: {
-    textAlign: 'center',
-    paddingVertical: spacing.space6,
-    paddingHorizontal: spacing.space4,
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-  },
-}));

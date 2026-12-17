@@ -56,7 +56,7 @@ These are expected to exist once implementation begins (created per-feature, not
 - `BottomNavigation`
 - `BottomSheet` — the only overlay primitive: pickers, forms, confirmations and notices all open
   in it (no separate dialog component)
-- `EmptyState`
+- `StateView` — every empty, error and no-results state (DESIGN.md §21)
 - `Toast` / feedback component
 
 This list is a planning reference, not a build order — actual creation happens as features need

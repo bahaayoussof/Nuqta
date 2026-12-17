@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
-import { Button } from '@/design-system/Button';
+import { StateView } from '@/design-system/StateView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { OccasionForm } from '@/features/occasions/OccasionForm';
 import { useOccasion, useSaveOccasion } from '@/features/occasions/useOccasions';
@@ -30,17 +30,14 @@ export default function EditOccasionScreen() {
     body = <ActivityIndicator color={colors.primary} style={styles.state} />;
   } else if (notFound || error || !occasion) {
     body = (
-      <View style={[styles.state, styles.error]}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : 'loadFailed')}
-        </Text>
-        <Button
-          label={t(notFound ? 'details.backToList' : 'retry')}
-          variant="secondary"
-          fullWidth={false}
-          onPress={notFound ? () => router.dismissTo('/occasions' as Href) : retry}
-        />
-      </View>
+      <StateView
+        icon={notFound ? 'calendar' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
+        action={{
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? () => router.dismissTo('/occasions' as Href) : retry,
+        }}
+      />
     );
   } else {
     body = (
@@ -72,22 +69,12 @@ export default function EditOccasionScreen() {
   );
 }
 
-const useStyles = createStyles((t) => ({
+const useStyles = createStyles(() => ({
   screen: {
     flex: 1,
   },
   state: {
     paddingVertical: spacing.space8,
     paddingHorizontal: spacing.space4,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

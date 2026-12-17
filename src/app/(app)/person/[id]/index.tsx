@@ -7,10 +7,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
-import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
+import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import {
@@ -133,17 +133,14 @@ export default function PersonDetailsScreen() {
   } else if (error || !person) {
     const notFound = error === 'errors.notFound';
     body = (
-      <View style={[styles.state, styles.error, styles.padded]}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : 'loadFailed')}
-        </Text>
-        <Button
-          label={t(notFound ? 'details.backToList' : 'retry')}
-          variant="secondary"
-          fullWidth={false}
-          onPress={notFound ? toList : retry}
-        />
-      </View>
+      <StateView
+        icon={notFound ? 'users' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
+        action={{
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? toList : retry,
+        }}
+      />
     );
   } else {
     body = (
@@ -161,17 +158,12 @@ export default function PersonDetailsScreen() {
           />
         ) : (
           // Balance query failed: say so, never show a zero (PR #2 review).
-          <View style={[styles.error, styles.balanceError]}>
-            <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-              {t('details.balanceFailed')}
-            </Text>
-            <Button
-              label={t('retry')}
-              variant="secondary"
-              fullWidth={false}
-              onPress={retryBalance}
-            />
-          </View>
+          <StateView
+            compact
+            icon="alert"
+            title={t('details.balanceFailed')}
+            action={{ label: t('retry'), onPress: retryBalance }}
+          />
         )}
 
         <View style={styles.historyHeader}>
@@ -206,13 +198,7 @@ export default function PersonDetailsScreen() {
           </Pressable>
         </View>
         {transactions.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="bill"
-              title={t('history.empty.title')}
-              body={t('history.empty.body')}
-            />
-          </View>
+          <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
       </>
     );
@@ -400,14 +386,6 @@ const useStyles = createStyles((t) => ({
   content: {
     flexGrow: 1,
   },
-  padded: {
-    paddingHorizontal: spacing.space4,
-  },
-  balanceError: {
-    marginTop: 14,
-    paddingHorizontal: spacing.space4,
-    paddingVertical: spacing.space6,
-  },
   historyHeader: {
     marginTop: 24,
     paddingHorizontal: 20,
@@ -428,10 +406,6 @@ const useStyles = createStyles((t) => ({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyWrap: {
-    marginTop: spacing.space3,
-    paddingHorizontal: spacing.space4,
   },
   txCardShell: {
     marginTop: 12,
@@ -461,15 +435,5 @@ const useStyles = createStyles((t) => ({
   },
   state: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

@@ -16,6 +16,7 @@ import {
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { SearchInput } from './SearchInput';
+import { StateView } from './StateView';
 import { TextInput } from './TextInput';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
@@ -235,14 +236,7 @@ export function PhoneField({
           keyboardShouldPersistTaps="handled"
           accessibilityRole="radiogroup"
           contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[styles.empty, { color: colors.textSecondary }]}
-            >
-              {noResultsText}
-            </Text>
-          }
+          ListEmptyComponent={<StateView compact icon="search" title={noResultsText} />}
         />
       </BottomSheet>
     </>
@@ -320,13 +314,5 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 13,
     lineHeight: t.typography.secondary.lineHeight,
-  },
-  empty: {
-    paddingTop: spacing.space8,
-    paddingHorizontal: MARGIN,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
   },
 }));

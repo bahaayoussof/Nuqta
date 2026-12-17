@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
-import { EmptyState } from '@/design-system/EmptyState';
+import { StateView } from '@/design-system/StateView';
 import { Fab } from '@/design-system/Fab';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
 import { TransactionRow } from '@/design-system/TransactionRow';
@@ -64,7 +64,7 @@ const texts = (t: ReactTestRenderer) =>
   t.root.findAll((n) => n.type === Text).map((n) => String(n.props.children));
 const newClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 
-test('empty occasion: hides stat boxes, shows EmptyState, FAB opens add transaction with occasionId', async () => {
+test('empty occasion: hides stat boxes, shows StateView, FAB opens add transaction with occasionId', async () => {
   const occasion = await local.seedOccasion({
     title: 'فرح سارة',
     occasion_type: 'wedding',
@@ -76,7 +76,7 @@ test('empty occasion: hides stat boxes, shows EmptyState, FAB opens add transact
   const screen = await render(<OccasionDetailsScreen />, newClient());
   await waitFor(() => screen.root.findAllByType(OccasionHeroCard).length === 1);
 
-  expect(screen.root.findAllByType(EmptyState)).toHaveLength(1);
+  expect(screen.root.findAllByType(StateView)).toHaveLength(1);
   expect(texts(screen)).toContain(t('details.totalLabel'));
   expect(texts(screen)).toContain('0');
   expect(texts(screen)).not.toContain(t('details.statsLastTransaction'));
@@ -117,7 +117,7 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
   const screen = await render(<OccasionDetailsScreen />, newClient());
   await waitFor(() => screen.root.findAllByType(TransactionRow).length === 2);
 
-  expect(screen.root.findAllByType(EmptyState)).toHaveLength(0);
+  expect(screen.root.findAllByType(StateView)).toHaveLength(0);
   expect(texts(screen)).toContain('750');
   expect(texts(screen)).toContain(t('details.statsTransactions'));
   expect(texts(screen)).toContain(t('details.statsLastTransaction'));

@@ -1,15 +1,14 @@
 import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useMemo, useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
-import { Button } from '@/design-system/Button';
-import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { SearchInput } from '@/design-system/SearchInput';
+import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
@@ -91,20 +90,23 @@ export default function TransactionsScreen() {
     body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
   } else if (error) {
     body = (
-      <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
-        <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
-      </View>
+      <StateView
+        icon="alert"
+        title={t('loadFailed')}
+        action={{ label: t('retry'), onPress: retry }}
+      />
     );
   } else if (transactions.length === 0) {
-    body = <EmptyState icon="bill" title={t('empty.title')} body={t('empty.body')} />;
+    body = <StateView icon="bill" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
-      <EmptyState
+      <StateView
         icon="search"
         title={t('noResults.title')}
-        actionLabel={t('noResults.clear')}
-        onAction={() => dispatch({ type: 'clearAll' })}
+        action={{
+          label: t('noResults.clear'),
+          onPress: () => dispatch({ type: 'clearAll' }),
+        }}
       />
     );
   } else {
@@ -130,7 +132,7 @@ export default function TransactionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(tx) => tx.id}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -172,6 +174,11 @@ const useStyles = createStyles((t) => ({
   body: {
     flex: 1,
   },
+  // A state (error, empty, no results) fills the space under the search and sits in its middle.
+  centered: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
@@ -182,16 +189,5 @@ const useStyles = createStyles((t) => ({
   },
   loading: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-    paddingVertical: spacing.space8,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

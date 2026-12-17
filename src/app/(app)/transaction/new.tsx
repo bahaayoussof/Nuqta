@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import { BottomSheet } from '@/design-system/BottomSheet';
-import { EmptyState } from '@/design-system/EmptyState';
 import { TransactionHeader } from '@/design-system/ReceiptCard';
+import { StateView } from '@/design-system/StateView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { PersonForm } from '@/features/persons/PersonForm';
@@ -20,7 +20,7 @@ import { useSaveTransaction } from '@/features/transactions/useTransactions';
 
 /**
  * Add transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). With no active person
- * the screen renders as a content-sized bottom sheet with the shared EmptyState; tapping Add
+ * the screen renders as a content-sized bottom sheet with the shared StateView; tapping Add
  * person stacks the add-person sheet on top in the same shell and returns with the new person
  * selected.
  */
@@ -62,12 +62,12 @@ export default function NewTransactionScreen() {
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.state} />
         ) : (
-          <EmptyState
-            icon="user"
+          <StateView
+            compact
+            icon="users"
             title={t('noPersons.title')}
             body={t('noPersons.body')}
-            actionLabel={t('noPersons.add')}
-            onAction={() => setAddingPerson(true)}
+            action={{ label: t('noPersons.add'), onPress: () => setAddingPerson(true) }}
           />
         )}
       </BottomSheet>

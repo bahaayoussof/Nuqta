@@ -5,12 +5,11 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
-import { Button } from '@/design-system/Button';
-import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
+import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
@@ -89,20 +88,20 @@ export default function OccasionsScreen() {
     body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
   } else if (error) {
     body = (
-      <View style={styles.error}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>{t('loadFailed')}</Text>
-        <Button label={t('retry')} variant="secondary" fullWidth={false} onPress={retry} />
-      </View>
+      <StateView
+        icon="alert"
+        title={t('loadFailed')}
+        action={{ label: t('retry'), onPress: retry }}
+      />
     );
   } else if (occasions.length === 0) {
-    body = <EmptyState icon="confetti" title={t('empty.title')} body={t('empty.body')} />;
+    body = <StateView icon="calendar" title={t('empty.title')} body={t('empty.body')} />;
   } else if (visible.length === 0) {
     body = (
-      <EmptyState
+      <StateView
         icon="search"
         title={t('noResults.title')}
-        actionLabel={t('noResults.action')}
-        onAction={() => setQuery('')}
+        action={{ label: t('noResults.action'), onPress: () => setQuery('') }}
       />
     );
   } else {
@@ -136,7 +135,7 @@ export default function OccasionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -178,6 +177,11 @@ const useStyles = createStyles((t) => ({
   body: {
     flex: 1,
   },
+  // A state (error, empty, no results) fills the space under the search and sits in its middle.
+  centered: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   content: {
     padding: spacing.space4,
     paddingBottom: FAB_CLEARANCE,
@@ -197,16 +201,5 @@ const useStyles = createStyles((t) => ({
   },
   loading: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-    paddingVertical: spacing.space8,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

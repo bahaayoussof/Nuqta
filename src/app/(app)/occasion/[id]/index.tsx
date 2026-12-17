@@ -8,11 +8,11 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
 import { BottomSheet } from '@/design-system/BottomSheet';
-import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
 import { NotesCard } from '@/design-system/NotesCard';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
+import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import {
@@ -142,17 +142,14 @@ export default function OccasionDetailsScreen() {
   } else if (error || !occasion) {
     const notFound = error === 'errors.notFound';
     body = (
-      <View style={[styles.state, styles.error, styles.padded]}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t(notFound ? 'errors.notFound' : 'loadFailed')}
-        </Text>
-        <Button
-          label={t(notFound ? 'details.backToList' : 'retry')}
-          variant="secondary"
-          fullWidth={false}
-          onPress={notFound ? toList : retry}
-        />
-      </View>
+      <StateView
+        icon={notFound ? 'calendar' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
+        action={{
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? toList : retry,
+        }}
+      />
     );
   } else {
     body = (
@@ -199,13 +196,7 @@ export default function OccasionDetailsScreen() {
           </Pressable>
         </View>
         {transactions.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="bill"
-              title={t('history.empty.title')}
-              body={t('history.empty.body')}
-            />
-          </View>
+          <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
       </>
     );
@@ -379,9 +370,6 @@ const useStyles = createStyles((t) => ({
   content: {
     flexGrow: 1,
   },
-  padded: {
-    paddingHorizontal: spacing.space4,
-  },
   historyHeader: {
     marginTop: 24,
     paddingHorizontal: 20,
@@ -402,10 +390,6 @@ const useStyles = createStyles((t) => ({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyWrap: {
-    marginTop: spacing.space3,
-    paddingHorizontal: spacing.space4,
   },
   txCardShell: {
     marginTop: 12,
@@ -435,15 +419,5 @@ const useStyles = createStyles((t) => ({
   },
   state: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

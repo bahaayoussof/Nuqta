@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -13,6 +13,7 @@ import {
   ReceiptRow,
   TransactionHeader,
 } from '@/design-system/ReceiptCard';
+import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -58,17 +59,14 @@ export default function TransactionDetailsScreen() {
     // Missing or archived. After this screen's own delete the refetch fails but keeps the old
     // data, so the transaction stays on screen until `back` instead of flashing "not found".
     body = (
-      <View style={[styles.state, styles.error]}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t('errors.notFound')}
-        </Text>
-        <Button
-          label={t('details.backToList')}
-          variant="secondary"
-          fullWidth={false}
-          onPress={() => router.dismissTo('/transactions' as Href)}
-        />
-      </View>
+      <StateView
+        icon="bill"
+        title={t('errors.notFound')}
+        action={{
+          label: t('details.backToList'),
+          onPress: () => router.dismissTo('/transactions' as Href),
+        }}
+      />
     );
   } else {
     const isReceived = tx.direction === 'RECEIVED';
@@ -192,16 +190,5 @@ const useStyles = createStyles((t) => ({
   },
   state: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-    paddingHorizontal: spacing.space4,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

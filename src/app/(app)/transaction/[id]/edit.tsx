@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
-import { Button } from '@/design-system/Button';
 import { TransactionHeader } from '@/design-system/ReceiptCard';
+import { StateView } from '@/design-system/StateView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
@@ -32,17 +32,14 @@ export default function EditTransactionScreen() {
     body = <ActivityIndicator color={colors.primary} style={styles.state} />;
   } else if (!tx) {
     body = (
-      <View style={[styles.state, styles.error]}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          {t('errors.notFound')}
-        </Text>
-        <Button
-          label={t('details.backToList')}
-          variant="secondary"
-          fullWidth={false}
-          onPress={() => router.dismissTo('/transactions' as Href)}
-        />
-      </View>
+      <StateView
+        icon="bill"
+        title={t('errors.notFound')}
+        action={{
+          label: t('details.backToList'),
+          onPress: () => router.dismissTo('/transactions' as Href),
+        }}
+      />
     );
   } else {
     body = (
@@ -77,21 +74,11 @@ export default function EditTransactionScreen() {
   );
 }
 
-const useStyles = createStyles((t) => ({
+const useStyles = createStyles(() => ({
   screen: {
     flex: 1,
   },
   state: {
     paddingVertical: spacing.space8,
-  },
-  error: {
-    alignItems: 'center',
-    gap: spacing.space3,
-  },
-  errorText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
-    lineHeight: t.typography.body.lineHeight,
-    textAlign: 'center',
   },
 }));

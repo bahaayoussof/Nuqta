@@ -13,6 +13,7 @@ import { Button } from '@/design-system/Button';
 import { FormGroup } from '@/design-system/FormGroup';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { SettingsRow } from '@/design-system/SettingsRow';
+import { StateView } from '@/design-system/StateView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
@@ -272,9 +273,7 @@ export default function SheetImportScreen() {
               />
             }
             ListEmptyComponent={
-              <Text style={[styles.text, styles.empty, { color: colors.textSecondary }]}>
-                {t('settings:sheetImport.review.empty')}
-              </Text>
+              <StateView icon="bill" title={t('settings:sheetImport.review.empty')} />
             }
             renderItem={({ item, index }) => (
               <GroupedRow first={index === 0} last={index === shown.length - 1}>
@@ -377,7 +376,6 @@ const useStyles = createStyles((t) => ({
   list: { flexGrow: 1, paddingBottom: spacing.space4 },
   body: { padding: spacing.space4, gap: spacing.space4 },
   summary: { gap: spacing.space2, alignItems: 'flex-start' },
-  empty: { paddingHorizontal: spacing.space4, textAlign: 'center' },
   actions: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },

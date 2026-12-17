@@ -62,7 +62,7 @@ Examples:
 - One `AppHeader`
 - One `BottomNavigation`
 - One `BottomSheet` (the only overlay: pickers, forms, confirmations, notices)
-- One `EmptyState`
+- One `StateView` (empty, error and no-results states)
 
 Screen-specific variants are not allowed unless the semantic purpose is genuinely different.
 
@@ -716,22 +716,25 @@ Quick filters under a SearchInput (reference: `persons_list_canonical`): one row
 
 ---
 
-## 21. EmptyState
+## 21. StateView (empty, error, no results)
 
-Use one shared `EmptyState`.
+Every empty, error and no-results state is the one shared `StateView`
+(`src/design-system/StateView.tsx`). Only content changes.
 
-Only content changes.
+- `icon`: a Solar Broken icon from the shared `Icon` registry, size 64, `borderStrong`, no
+  circle behind it, never a Bold variant. People `users`, transactions `bill`, occasions
+  `calendar`, searches with no match `search`, load errors `alert` (danger triangle).
+- Title 17px semibold, centred. Optional body 12.5px muted, line height 1.65, at most two lines.
+- Optional `action`: always the one filled primary button (full width of the content column,
+  height 46, radius 13). Optional `secondaryAction`: outlined, under it. Outline appears only as
+  a second action.
+- Centred in the space its parent gives it; list screens make their content container grow
+  and centre while a state shows.
+- `compact` (title 15, body 12, buttons 42) for a state inside a card or a short sheet: picker
+  searches, the Add transaction "no persons" sheet, Person Details balance error.
 
-Examples:
-
-- no persons
-- no transactions
-- no occasions
-- no search results
-
-Structure should remain consistent.
-
-Avoid decorative overload.
+Inline errors beside a control (form save errors, a sheet's footer error) are not states and
+stay as alert text.
 
 ---
 
