@@ -115,15 +115,9 @@ export function HomeHeroCard({
       </Svg>
 
       <View style={[styles.content, { paddingTop: insets.top + 14 }]}>
+        {/* The profile button on its own row at the end edge, the greeting under it at full width
+          and on one line (owner, Dec 17: beside the button the name wrapped to a second line). */}
         <View style={styles.topRow}>
-          <View style={styles.greetingBlock}>
-            <Text style={[styles.greeting, { color: tone.text.primary }]} numberOfLines={2}>
-              {greeting}
-            </Text>
-            <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
-              {t('hero.subtitle')}
-            </Text>
-          </View>
           <Pressable
             onPress={onPressProfile}
             disabled={!onPressProfile}
@@ -140,6 +134,20 @@ export function HomeHeroCard({
           >
             <Icon name="user" size={20} color={tone.profile.icon} />
           </Pressable>
+        </View>
+        <View style={styles.greetingBlock}>
+          {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
+          <Text
+            style={[styles.greeting, { color: tone.text.primary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
+            {greeting}
+          </Text>
+          <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
+            {t('hero.subtitle')}
+          </Text>
         </View>
 
         {settled ? (
@@ -223,17 +231,18 @@ const useStyles = createStyles((t) => ({
     paddingBottom: 8,
   },
   topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
+    alignItems: 'flex-end',
   },
   greetingBlock: {
-    flex: 1,
+    marginTop: 12,
     alignItems: 'flex-start',
     gap: 2,
   },
+  // Full width, not sized to its own text: Android measures Tajawal a few px short, which broke
+  // the name onto a second line (as in CoachMark). Stretched text still starts on the right in
+  // Arabic and on the left in English (natural alignment).
   greeting: {
+    alignSelf: 'stretch',
     fontFamily: t.fontFamily,
     fontSize: 24,
     fontWeight: '700',
