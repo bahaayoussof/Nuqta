@@ -13,17 +13,21 @@ import {
   autoBackupIfDue,
   backupNow,
   type BackupDeps,
+  enableDrive,
   keepThisDevice,
   KEEP_BACKUPS,
   findRestorableBackup,
   hasUnsavedChanges,
   linkDrive,
+  linkForRestore,
   linkedAccount,
+  markWarningShown,
   mergeWithLatest,
   restoreLatest,
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
+import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
   readBackupState,
@@ -72,10 +76,21 @@ let nextId: number;
 
 const md5 = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex');
 
+/** Whether the user allowed Drive on Google's consent screen (sign-in can leave it unticked). */
+let driveAllowed: boolean;
+const requireDrive = () => {
+  if (!driveAllowed) throw new BackupError('permission');
+};
+
 const drive: DriveClient = {
-  list: async () =>
-    [...files].sort((a, b) => b.createdAt - a.createdAt).map(({ bytes: _b, ...meta }) => meta),
+  list: async () => {
+    requireDrive();
+    return [...files]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(({ bytes: _b, ...meta }) => meta);
+  },
   upload: async (bytes: Uint8Array, props: BackupProps) => {
+    requireDrive();
     const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), bytes };
     if (corruptNextUpload) {
       corruptNextUpload = false;
@@ -96,7 +111,12 @@ const drive: DriveClient = {
 };
 
 const auth = {
-  link: jest.fn(async () => ({ email: 'me@example.com', name: null, photo: null })),
+  link: jest.fn(async () => ({
+    email: 'me@example.com',
+    name: null as string | null,
+    photo: null,
+    driveGranted: driveAllowed,
+  })),
   profile: jest.fn(async () => ({
     email: 'me@example.com',
     name: 'Zaki',
@@ -104,6 +124,9 @@ const auth = {
   })),
   accessToken: jest.fn(async () => 'token'),
   invalidate: jest.fn(async () => undefined),
+  reconsent: jest.fn(async () => {
+    driveAllowed = true; // the user ticks Drive this time
+  }),
   unlink: jest.fn(async () => undefined),
 };
 
@@ -182,6 +205,7 @@ beforeEach(async () => {
   files = [];
   clock = Date.UTC(2026, 11, 12, 10);
   corruptNextUpload = false;
+  driveAllowed = true;
   nextId = 0;
   jest.clearAllMocks();
   setBackupDeps(deps);
@@ -323,7 +347,8 @@ test('a backup from a newer app version is refused and this device’s data stay
   putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 99), 'dev-other', clock);
   await expect(restoreLatest()).rejects.toMatchObject({ code: 'newer_schema' });
   expect(await names()).toEqual(['Amal']);
-  expect((await readBackupState()).lastError).toBe('newer_schema');
+  // A restore is not a backup run: its failure is the screen's to show, not a failed backup.
+  expect((await readBackupState()).lastError).toBeNull();
 });
 
 test('a damaged backup is refused and this device’s data stays', async () => {
@@ -333,6 +358,53 @@ test('a damaged backup is refused and this device’s data stays', async () => {
   await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
   expect(await names()).toEqual(['Amal']);
   expect(leftovers()).toEqual([]);
+});
+
+test('restore picks the newest backup of several', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 3000);
+  const newest = putOnDrive(await otherDeviceBytes([['c', 'Camal', 1]]), 'dev-other', clock - 1000);
+  putOnDrive(await otherDeviceBytes([['d', 'Dalia', 1]]), 'dev-other', clock - 2000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Camal']);
+  expect((await readBackupState()).lastSyncedFileId).toBe(newest);
+});
+
+// --- Re-consent after the scope change (drive.appdata → drive.file) ------------------------------
+
+test('back up now: a missing scope asks Google once, then the backup runs again', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('reconsent'));
+  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  expect(auth.reconsent).toHaveBeenCalledTimes(1);
+  expect(files).toHaveLength(1);
+});
+
+test('restore: a missing scope asks Google once, then restores', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('reconsent'));
+  await restoreLatest();
+  expect(auth.reconsent).toHaveBeenCalledTimes(1);
+  expect(await names()).toEqual(['Basma']);
+});
+
+test('closing Google’s consent screen leaves the "new permission" line, never silence', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('reconsent'));
+  auth.reconsent.mockRejectedValueOnce(new BackupError('cancelled'));
+  await expect(backupNow()).rejects.toMatchObject({ code: 'reconsent' });
+  expect((await readBackupState()).lastError).toBe('reconsent');
+  expect(files).toHaveLength(0);
+});
+
+test('an automatic backup never opens Google’s screen; it records the line instead', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await writeBackupState({ linkedEmail: 'me@example.com' });
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('reconsent'));
+  await expect(autoBackupIfDue()).resolves.toBeNull();
+  expect(auth.reconsent).not.toHaveBeenCalled();
+  expect((await readBackupState()).lastError).toBe('reconsent');
 });
 
 test('an empty Drive has nothing to restore', async () => {
@@ -496,7 +568,7 @@ test('automatic backup: only when linked, changed, and at least 15 minutes after
   expect(await autoBackupIfDue()).toBeNull(); // nothing changed
 
   await putPerson(db, 'b', 'Basma', 2);
-  clock = (await readBackupState()).lastBackupAt! + AUTO_BACKUP_GAP_MS - 1;
+  clock = (await readBackupState()).lastSuccessAt! + AUTO_BACKUP_GAP_MS - 1;
   expect(await autoBackupIfDue()).toBeNull(); // too soon
 
   clock += 2;
@@ -571,6 +643,7 @@ test('linking saves the Google name as the notebook’s name, and it stays after
     email: 'me@example.com',
     name: ' Zaki Youssef ',
     photo: null,
+    driveGranted: true,
   });
   await linkDrive();
   expect((await store.profile()).displayName).toBe('Zaki Youssef');
@@ -586,4 +659,144 @@ test('an older link fills an empty name from Google, but never replaces an edite
   await store.setProfile({ displayName: 'Edited', currency: 'EGP' });
   await linkedAccount();
   expect((await store.profile()).displayName).toBe('Edited');
+});
+
+// --- Drive permission at sign-in, honest backup state, the warning (2026-12-17) ------------------
+
+const DAY = 24 * 60 * 60 * 1000;
+
+describe('Drive permission left unticked at sign-in', () => {
+  beforeEach(() => {
+    driveAllowed = false;
+  });
+
+  test('sign-in still completes; nothing is uploaded and Google is not asked again', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    expect(await linkDrive()).toEqual({ kind: 'nothing_to_save' });
+    const state = await readBackupState();
+    expect(state).toMatchObject({
+      linkedEmail: 'me@example.com',
+      lastError: 'permission',
+      lastAttemptAt: null, // no backup ran yet
+      failingSince: null,
+    });
+    expect(backupHealth(state)).toEqual({ kind: 'needs_permission' });
+    expect(auth.reconsent).not.toHaveBeenCalled();
+    expect(files).toHaveLength(0);
+  });
+
+  test('the start screen sign-in completes too, with nothing to restore', async () => {
+    expect(await linkForRestore()).toBeNull();
+    expect(await readBackupState()).toMatchObject({
+      linkedEmail: 'me@example.com',
+      lastError: 'permission',
+    });
+  });
+
+  test('an automatic backup records a failed attempt with its reason, never a silent skip', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    clock += 60_000;
+    expect(await autoBackupIfDue()).toBeNull();
+    expect(auth.reconsent).not.toHaveBeenCalled();
+    expect(await readBackupState()).toMatchObject({
+      lastError: 'permission',
+      lastAttemptAt: clock,
+      lastSuccessAt: null,
+      failingSince: clock,
+    });
+  });
+
+  test('turning it on runs Google’s consent once, then the backup succeeds', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    clock += 60_000;
+    await autoBackupIfDue(); // a failed attempt first
+    clock += 60_000;
+    expect(await enableDrive()).toMatchObject({ kind: 'backed_up' });
+    expect(auth.reconsent).toHaveBeenCalledTimes(1);
+    expect(files).toHaveLength(1);
+    const state = await readBackupState();
+    expect(state).toMatchObject({
+      lastError: null,
+      lastSuccessAt: clock,
+      lastAttemptAt: clock,
+      failingSince: null,
+    });
+    expect(backupHealth(state)).toEqual({ kind: 'healthy', at: clock });
+  });
+
+  test('closing the consent screen changes nothing and asks nothing more', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    auth.reconsent.mockRejectedValueOnce(new BackupError('cancelled'));
+    await expect(enableDrive()).rejects.toMatchObject({ code: 'cancelled' });
+    expect(auth.reconsent).toHaveBeenCalledTimes(1);
+    expect(files).toHaveLength(0);
+    expect(backupHealth(await readBackupState())).toEqual({ kind: 'needs_permission' });
+  });
+});
+
+test('a failed attempt never freshens the success date', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const succeededAt = clock;
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
+  expect(await autoBackupIfDue()).toBeNull();
+  const state = await readBackupState();
+  expect(state).toMatchObject({
+    lastSuccessAt: succeededAt,
+    lastAttemptAt: clock,
+    lastError: 'offline',
+  });
+  expect(backupHealth(state)).toEqual({ kind: 'failing', at: clock, reason: 'offline' });
+});
+
+test('the warning shows once, returns on the 7-day boundary, and clears after a success', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(dueWarning(await readBackupState(), clock)).toBeNull(); // healthy
+
+  // Backups start failing.
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  driveAllowed = false;
+  await autoBackupIfDue();
+  const failedAt = clock;
+  expect(dueWarning(await readBackupState(), clock)).toBe('permission');
+  await markWarningShown();
+  // Not on the next launch, nor any day before the 7th.
+  expect(dueWarning(await readBackupState(), clock + 1000)).toBeNull();
+  clock = failedAt + 7 * DAY - 1;
+  await autoBackupIfDue(); // still failing
+  expect(dueWarning(await readBackupState(), clock)).toBeNull();
+  clock = failedAt + 7 * DAY;
+  expect(dueWarning(await readBackupState(), clock)).toBe('permission');
+  await markWarningShown();
+  expect(dueWarning(await readBackupState(), failedAt + 30 * DAY - 1)).toBeNull();
+  expect(dueWarning(await readBackupState(), failedAt + 30 * DAY)).toBe('permission');
+
+  // A backup succeeds: the warning is gone, and its clock with it.
+  clock = failedAt + 8 * DAY;
+  await expect(enableDrive()).resolves.toMatchObject({ kind: 'backed_up' });
+  const state = await readBackupState();
+  expect(state).toMatchObject({ lastError: null, failingSince: null, warningsShown: 0 });
+  expect(dueWarning(state, failedAt + 30 * DAY)).toBeNull();
+});
+
+test('a phone opened long after the failure shows one warning, not one per missed step', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('generic'));
+  await autoBackupIfDue();
+  const failedAt = clock;
+  await markWarningShown(); // day 0
+  clock = failedAt + 40 * DAY;
+  expect(dueWarning(await readBackupState(), clock)).toBe('drive');
+  await markWarningShown();
+  expect(dueWarning(await readBackupState(), clock + DAY)).toBeNull();
 });

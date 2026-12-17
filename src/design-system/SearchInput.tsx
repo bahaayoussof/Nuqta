@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, TextInput as RNTextInput, Text, View } from 'react-native';
+import {
+  Pressable,
+  TextInput as RNTextInput,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { Icon } from './Icon';
 import {
@@ -27,6 +34,8 @@ export interface SearchInputProps {
   clearAccessibilityLabel: string;
   onFilterPress?: () => void;
   filterAccessibilityLabel?: string;
+  /** The field box (the country sheet's fixed 44 height). */
+  style?: StyleProp<ViewStyle>;
 }
 
 export function SearchInput({
@@ -36,6 +45,7 @@ export function SearchInput({
   clearAccessibilityLabel,
   onFilterPress,
   filterAccessibilityLabel,
+  style,
 }: SearchInputProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -58,6 +68,7 @@ export function SearchInput({
           borderWidth: hairlineWidth,
           ...shadow,
         },
+        style,
       ]}
     >
       <Icon name="search" size={icon.size - spacing.space1} color={colors.textMuted} />

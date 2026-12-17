@@ -9,8 +9,10 @@ import {
 } from '@/services/local/localStore';
 import { SCHEMA_VERSION } from '@/services/local/schema';
 
+import { warningsShownAt } from './backupHealth';
 import {
   type BackupState,
+  driveFolderIds,
   getDeviceId,
   readBackupState,
   writeBackupState,
@@ -45,7 +47,7 @@ function defaultDeps(): BackupDeps {
     const auth = googleAuth();
     defaults = {
       auth,
-      drive: createDriveClient(auth),
+      drive: createDriveClient(auth, undefined, driveFolderIds),
       now: Date.now,
       appVersion: Constants.expoConfig?.version ?? '',
     };
@@ -66,14 +68,50 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Records a failure for the backup screen (a cancelled Google screen is not one) and rethrows. */
-async function recorded<T>(fn: () => Promise<T>): Promise<T> {
+/**
+ * A backup run (on demand or automatic): a failure is recorded as a failed attempt with its reason,
+ * never skipped in silence, and starts the warning's clock. `lastSuccessAt` is left as it was. A
+ * cancelled Google screen is not a failure. Rethrows.
+ */
+async function attempt<T>(deps: BackupDeps, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
     const error = toBackupError(e);
-    if (error.code !== 'cancelled') await writeBackupState({ lastError: error.code });
+    if (error.code !== 'cancelled') {
+      const now = deps.now();
+      const { failingSince } = await readBackupState();
+      await writeBackupState({
+        lastError: error.code,
+        lastAttemptAt: now,
+        failingSince: failingSince ?? now,
+      });
+    }
     throw error;
+  }
+}
+
+/** A backup reached Drive (or this device now matches one): the failure and its warning end. */
+const SUCCEEDED = { lastError: null, failingSince: null, warningsShown: 0 } as const;
+
+const needsPermission = (e: unknown) =>
+  e instanceof BackupError && (e.code === 'reconsent' || e.code === 'permission');
+
+/**
+ * An action the user started (the app is on screen): when Drive permission is missing, Google's
+ * consent screen is shown once and the action runs again. Automatic backups never ask; they
+ * record the failed attempt, which Settings and the warning show.
+ */
+async function withConsent<T>(deps: BackupDeps, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!needsPermission(e)) throw e;
+    // Closing Google's screen still leaves the line on the backup screen (never silent).
+    await deps.auth.reconsent().catch((c: unknown) => {
+      throw c instanceof BackupError && c.code === 'cancelled' ? e : c;
+    });
+    return fn();
   }
 }
 
@@ -114,10 +152,11 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
   }
   await writeBackupState({
     lastSyncedFileId: uploaded.id,
-    lastBackupAt: uploaded.createdAt,
+    lastSuccessAt: uploaded.createdAt,
+    lastAttemptAt: uploaded.createdAt,
     lastStamp: stamp,
-    lastError: null,
     conflict: null,
+    ...SUCCEEDED,
   });
   const all = await deps.drive.list().catch(() => [] as DriveBackup[]);
   for (const old of all.slice(KEEP_BACKUPS)) {
@@ -181,26 +220,58 @@ export async function hasUnsavedChanges(): Promise<boolean> {
 }
 
 /**
+ * Google sign-in, asking for the email and Drive together (one consent screen). Keeps the account
+ * whatever the user allowed: without Drive the sign-in still completes and the missing permission
+ * is recorded, for Settings to offer once more. Nothing asks again on its own. True when Drive was
+ * allowed.
+ */
+async function signIn(deps: BackupDeps): Promise<boolean> {
+  const account = await deps.auth.link();
+  await writeBackupState({
+    ...EMPTY_BACKUP_STATE,
+    linkedEmail: account.email,
+    linkedName: account.name,
+    linkedPhoto: account.photo,
+    lastError: account.driveGranted ? null : 'permission',
+  });
+  await keepGoogleName(account.name, true);
+  return account.driveGranted;
+}
+
+/**
  * Links Google Drive (Google's screens), then backs up straight away, or records a conflict when
- * Drive already holds another device's data.
+ * Drive already holds another device's data. Without Drive permission it only signs in.
  */
 export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
-  return exclusive(() =>
-    recorded(async () => {
-      const account = await deps.auth.link();
-      await writeBackupState({
-        ...EMPTY_BACKUP_STATE,
-        linkedEmail: account.email,
-        linkedName: account.name,
-        linkedPhoto: account.photo,
-      });
-      await keepGoogleName(account.name, true);
+  return exclusive(async () => {
+    if (!(await signIn(deps))) return { kind: 'nothing_to_save' };
+    return attempt(deps, async () => {
       const result = await backupUnlessConflict(deps, requireCurrentStore());
       if (result.kind !== 'nothing_to_save') return result;
       // An empty phone uploads nothing; a backup already on Drive is shown to the user first.
       return { kind: 'nothing_to_save', found: newestWithData(await deps.drive.list()) };
-    }),
-  );
+    });
+  });
+}
+
+/**
+ * Settings / backup screen "Turn on Google Drive backup": Google's consent screen once, then a
+ * backup. Closing it (or leaving Drive unticked) changes nothing and asks nothing more.
+ */
+export function enableDrive(deps = defaultDeps()): Promise<BackupResult> {
+  return exclusive(async () => {
+    await deps.auth.reconsent();
+    const { lastError } = await readBackupState();
+    // The permission is there now: that run of failures is over (the backup below may start another).
+    if (lastError === 'permission' || lastError === 'reconsent') await writeBackupState(SUCCEEDED);
+    return attempt(deps, () => backupUnlessConflict(deps, requireCurrentStore()));
+  });
+}
+
+/** The warning was shown: it comes back only at its next step (7, then 30 days). */
+export async function markWarningShown(deps = defaultDeps()): Promise<void> {
+  const state = await readBackupState();
+  await writeBackupState({ warningsShown: warningsShownAt(state, deps.now()) });
 }
 
 /**
@@ -247,20 +318,25 @@ export function unlinkDrive(deps = defaultDeps()): Promise<void> {
 
 /** "Back up now". */
 export function backupNow(deps = defaultDeps()): Promise<BackupResult> {
-  return exclusive(() => recorded(() => backupUnlessConflict(deps, requireCurrentStore())));
+  return exclusive(() =>
+    attempt(deps, () => withConsent(deps, () => backupUnlessConflict(deps, requireCurrentStore()))),
+  );
 }
 
-/** On leaving the app: only when linked, changed since the last backup and not too soon. */
+/**
+ * On leaving the app: only when linked, changed since the last backup and not too soon. Without
+ * Drive permission it still runs, and records the failed attempt ("needs permission").
+ */
 export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | null> {
   return exclusive(async () => {
     const store = currentStoreOrNull();
     const state = await readBackupState();
     if (!store || !state.linkedEmail || state.conflict) return null;
-    if (state.lastBackupAt !== null && deps.now() - state.lastBackupAt < AUTO_BACKUP_GAP_MS) {
+    if (state.lastSuccessAt !== null && deps.now() - state.lastSuccessAt < AUTO_BACKUP_GAP_MS) {
       return null;
     }
     if ((await store.changeStamp()) === state.lastStamp) return null;
-    return recorded(() => backupUnlessConflict(deps, store)).catch(() => null);
+    return attempt(deps, () => backupUnlessConflict(deps, store)).catch(() => null);
   });
 }
 
@@ -271,14 +347,16 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
  */
 export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null> {
   return exclusive(() =>
-    recorded(async () => {
-      const store = requireCurrentStore();
-      if (await isEmpty(store)) {
-        await writeBackupState({ conflict: null, lastError: null });
-        return null;
-      }
-      return upload(deps, store);
-    }),
+    attempt(deps, () =>
+      withConsent(deps, async () => {
+        const store = requireCurrentStore();
+        if (await isEmpty(store)) {
+          await writeBackupState({ conflict: null, lastError: null });
+          return null;
+        }
+        return upload(deps, store);
+      }),
+    ),
   );
 }
 
@@ -312,54 +390,64 @@ export async function findRestorableBackup(deps = defaultDeps()): Promise<DriveB
   return latest && latest.id !== state.lastSyncedFileId ? latest : null;
 }
 
-/** Replaces this device's data with Drive's newest backup that holds data. Returns the store. */
+/**
+ * Replaces this device's data with Drive's newest backup that holds data. Returns the store. Not a
+ * backup run: a failure is shown by the screen that asked and leaves the backup state alone; a
+ * success means this device matches a backup on Drive.
+ */
 export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
-  return exclusive(() =>
-    recorded(async () => {
-      const latest = await latestBackup(deps);
-      await stageIncoming(await deps.drive.download(latest.id));
+  return exclusive(async () => {
+    try {
+      // Only the Drive reads may ask for consent; replacing the store runs once.
+      const { latest, bytes } = await withConsent(deps, async () => {
+        const found = await latestBackup(deps);
+        return { latest: found, bytes: await deps.drive.download(found.id) };
+      });
+      await stageIncoming(bytes);
       const store = await replaceWithIncoming().catch(async (e) => {
         await discardIncoming();
         throw e;
       });
       await writeBackupState({
         lastSyncedFileId: latest.id,
-        lastBackupAt: latest.createdAt,
+        lastSuccessAt: latest.createdAt,
         lastStamp: await store.changeStamp(),
-        lastError: null,
         conflict: null,
+        ...SUCCEEDED,
       });
       return store;
-    }),
-  );
+    } catch (e) {
+      throw toBackupError(e);
+    }
+  });
 }
 
 /** Merges Drive's newest backup that holds data into this device's, then backs up the result. */
 export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
   return exclusive(() =>
-    recorded(async () => {
+    attempt(deps, async () => {
       const store = requireCurrentStore();
-      const latest = await latestBackup(deps);
-      await stageIncoming(await deps.drive.download(latest.id));
+      const bytes = await withConsent(deps, async () =>
+        deps.drive.download((await latestBackup(deps)).id),
+      );
+      await stageIncoming(bytes);
       await mergeIncoming(store);
       return upload(deps, store);
     }),
   );
 }
 
-/** Start screen: links Google only to read the newest backup that holds data (no upload). */
+/**
+ * Start screen: signs in to Google, then reads the newest backup that holds data (no upload).
+ * Without Drive permission the sign-in stands and there is nothing to read: null.
+ */
 export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null> {
-  return exclusive(() =>
-    recorded(async () => {
-      const account = await deps.auth.link();
-      await writeBackupState({
-        ...EMPTY_BACKUP_STATE,
-        linkedEmail: account.email,
-        linkedName: account.name,
-        linkedPhoto: account.photo,
-      });
-      await keepGoogleName(account.name, true);
+  return exclusive(async () => {
+    try {
+      if (!(await signIn(deps))) return null;
       return newestWithData(await deps.drive.list());
-    }),
-  );
+    } catch (e) {
+      throw toBackupError(e);
+    }
+  });
 }

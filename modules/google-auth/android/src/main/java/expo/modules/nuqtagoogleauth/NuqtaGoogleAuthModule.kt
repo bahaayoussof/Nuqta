@@ -103,7 +103,8 @@ class NuqtaGoogleAuthModule : Module() {
     if (token == null) {
       promise.reject(GoogleAuthException("E_FAILED", "No access token"))
     } else {
-      promise.resolve(mapOf("accessToken" to token))
+      // Granular consent: the user may allow the email and untick Drive.
+      promise.resolve(mapOf("accessToken" to token, "grantedScopes" to result.grantedScopes))
     }
   }
 

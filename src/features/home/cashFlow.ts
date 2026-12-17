@@ -1,34 +1,5 @@
 import type { Direction } from '@/lib/balance';
 
-/**
- * Home cash flow (008, research R11). Not a person balance: it says who owes whom across all
- * occasions. Received more than paid → the user owes it back ('userOwes'); paid more → people owe
- * the user ('owedToUser'). Exact `bigint` minor units, never converted to `number`.
- */
-export type CashFlowDirection = 'userOwes' | 'owedToUser' | 'settled';
-
-export interface CashFlowSummary {
-  receivedMinor: bigint;
-  paidMinor: bigint;
-  netMinor: bigint;
-  direction: CashFlowDirection;
-}
-
-export function summarizeCashFlow(
-  items: Iterable<{ direction: Direction; amountMinor: number }>,
-): CashFlowSummary {
-  let receivedMinor = 0n;
-  let paidMinor = 0n;
-  for (const { direction, amountMinor } of items) {
-    if (direction === 'RECEIVED') receivedMinor += BigInt(amountMinor);
-    else paidMinor += BigInt(amountMinor);
-  }
-  const netMinor = receivedMinor - paidMinor;
-  const direction: CashFlowDirection =
-    netMinor > 0n ? 'userOwes' : netMinor < 0n ? 'owedToUser' : 'settled';
-  return { receivedMinor, paidMinor, netMinor, direction };
-}
-
 export interface MonthTotals {
   year: number;
   month: number;

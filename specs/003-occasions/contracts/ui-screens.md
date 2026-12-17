@@ -1,7 +1,7 @@
 # Contract: Occasions screens and shared components
 
-Visual sources: Stitch `files/design/exports/occasions_list/`,
-`files/design/exports/add_edit_occasion_unified_inputs/`; layout pattern for Details:
+Visual sources: Stitch `specs/design/exports/occasions_list/`,
+`specs/design/exports/add_edit_occasion_unified_inputs/`; layout pattern for Details:
 `person_details_canonical` + `src/app/(app)/person/[id]/index.tsx` (Q3). Export values map to typed
 tokens (`src/design-system/tokens.ts`), which win (font Tajawal for Arabic — DESIGN.md §8; shadows;
 radii). Semantic tokens only, light/dark/system. Arabic RTL first; English LTR via `i18n.dir()`.

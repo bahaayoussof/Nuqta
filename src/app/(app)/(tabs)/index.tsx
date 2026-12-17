@@ -15,6 +15,7 @@ import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BackupWarning } from '@/features/backup/BackupWarning';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
@@ -38,14 +39,14 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
-  const { loading, error, retry, summary, recent, months } = useDashboard();
+  const { loading, error, retry, owedToMe, iOwe, net, recent, months } = useDashboard();
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
   const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const received = t('transactions:direction.received');
-  const paid = t('transactions:direction.paid');
+  const chartIn = t('chart.in');
+  const chartOut = t('chart.out');
   const currency = t('common:currency.EGP');
   const [adding, setAdding] = useState(false);
 
@@ -72,13 +73,13 @@ export default function HomeScreen() {
         {months.some((m) => m.receivedMinor + m.paidMinor > 0n) ? (
           <MonthlyBars
             title={t('chart.title')}
-            receivedLabel={received}
-            paidLabel={paid}
+            receivedLabel={chartIn}
+            paidLabel={chartOut}
             months={months.map(({ year, month, receivedMinor, paidMinor }) => {
               const label = formatMonthName(year, month, language);
               return {
                 label,
-                accessibilityLabel: `${label}, ${received} ${formatAmount(receivedMinor, language)} ${currency}, ${paid} ${formatAmount(paidMinor, language)} ${currency}`,
+                accessibilityLabel: `${label}, ${chartIn} ${formatAmount(receivedMinor, language)} ${currency}, ${chartOut} ${formatAmount(paidMinor, language)} ${currency}`,
                 receivedMinor,
                 paidMinor,
               };
@@ -129,11 +130,16 @@ export default function HomeScreen() {
       <AppScrollView contentContainerStyle={styles.content}>
         <HomeHeroCard
           greeting={greeting}
-          net={summary.netMinor}
-          received={summary.receivedMinor}
-          paid={summary.paidMinor}
+          owedToMe={owedToMe}
+          iOwe={iOwe}
+          net={net}
+          onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
+          onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
-        <View style={styles.lowerContent}>{body}</View>
+        <View style={styles.lowerContent}>
+          <BackupWarning />
+          {body}
+        </View>
       </AppScrollView>
       <Fab accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}

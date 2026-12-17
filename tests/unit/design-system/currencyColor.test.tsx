@@ -3,11 +3,8 @@ import type { ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { CashFlowSummary } from '@/design-system/CashFlowSummary';
 import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { PersonRow } from '@/design-system/PersonRow';
-import { TransactionRow } from '@/design-system/TransactionRow';
 import i18n from '@/i18n';
 
 const mockScheme = jest.fn();
@@ -19,52 +16,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 const CUR = 'EGP';
 const person = { currencyLabel: CUR, transactionCount: 1, lastTransactionDate: '2026-12-12' };
 const cases: [string, ReactElement, string[]][] = [
-  [
-    'CashFlowSummary',
-    <CashFlowSummary
-      key="c"
-      title="Net"
-      receivedLabel="Received"
-      paidLabel="Paid"
-      currencyLabel={CUR}
-      receivedMinor={500n}
-      paidMinor={300n}
-      netMinor={200n}
-      direction="userOwes"
-      directionLabel="You owe"
-    />,
-    ['2', '5', '3'],
-  ],
-  [
-    'TransactionRow received',
-    <TransactionRow
-      key="r"
-      personName="A"
-      amountMinor={700}
-      direction="RECEIVED"
-      date="2026-12-12"
-      occasionTitle={null}
-    />,
-    ['7'],
-  ],
-  [
-    'TransactionRow paid',
-    <TransactionRow
-      key="p"
-      personName="A"
-      amountMinor={700}
-      direction="PAID"
-      date="2026-12-12"
-      occasionTitle={null}
-    />,
-    ['7'],
-  ],
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
-  [
-    'PersonHeroCard',
-    <PersonHeroCard key="ph" name="A" balanceMinor={700n} status="positive" {...person} />,
-    ['7'],
-  ],
   [
     'OccasionHeroCard',
     <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} {...person} />,

@@ -21,6 +21,8 @@ export interface SettingsRowProps {
   icon: IconName;
   /** Up to 2 lines, then wraps. */
   label: string;
+  /** A second, smaller line under the label (backup status); in `warning` colour with `warning`. */
+  caption?: string | null;
   /** Present → button + direction-aware chevron. */
   onPress?: () => void;
   /** Read-only end text (Version), LTR. */
@@ -44,6 +46,7 @@ export interface SettingsRowProps {
 export function SettingsRow({
   icon: iconName,
   label,
+  caption,
   onPress,
   value,
   trailing,
@@ -90,7 +93,7 @@ export function SettingsRow({
     <Pressable
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)}
+      accessibilityLabel={accessibilityLabel ?? [label, caption, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [
         styles.row,
         // Read-only rows have no `disabled` (TalkBack would say "disabled") and no pressed style.
@@ -116,6 +119,13 @@ export function SettingsRow({
           {/* `flex-start`, not stretch: RTL start alignment follows the app language (bug-035). */}
           <View style={styles.labelSlot} onLayout={onContentLayout}>
             {labelText}
+            {caption ? (
+              <Text
+                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
+              >
+                {caption}
+              </Text>
+            ) : null}
           </View>
           {onPress ? (
             <View style={lift}>
@@ -174,6 +184,11 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.bodyStrong.lineHeight,
     fontWeight: '500',
     flexShrink: 1,
+  },
+  caption: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   value: {
     fontFamily: t.fontFamily,

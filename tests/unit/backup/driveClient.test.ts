@@ -1,11 +1,27 @@
-// Drive backup trial: the Drive REST client over a fake fetch. Only the hidden appDataFolder, a
-// 401 retried once with a fresh token, and Drive's errors mapped to the codes the screens show.
-import { createDriveClient, type FetchLike } from '@/services/backup/driveClient';
+// Drive backup trial: the Drive REST client over a fake fetch. Only the "Nuqta" folder (drive.file),
+// created when missing; a 401 or a missing scope retried once with a fresh token; Drive's errors
+// mapped to the codes the screens show.
+import { createDriveClient, type FetchLike, type FolderIdStore } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };
 
+const props = (createdAt: number) => ({
+  schema: 1,
+  deviceId: 'dev-a',
+  createdAt,
+  appVersion: '1.0.0',
+  persons: 1,
+  occasions: 0,
+  transactions: 0,
+  deleted: 0,
+});
+
 function setup(responses: { status: number; body?: unknown }[]) {
+  return setupWith(responses);
+}
+
+function setupWith(responses: { status: number; body?: unknown }[], folderIds?: FolderIdStore) {
   const calls: Call[] = [];
   const fetchImpl: FetchLike = async (url, init = {}) => {
     calls.push({ url, method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body });
@@ -25,7 +41,7 @@ function setup(responses: { status: number; body?: unknown }[]) {
     accessToken: jest.fn(async () => `token-${++n}`),
     invalidate: jest.fn(async () => undefined),
   };
-  return { calls, auth, drive: createDriveClient(auth, fetchImpl) };
+  return { calls, auth, drive: createDriveClient(auth, fetchImpl, folderIds) };
 }
 
 const file = (id: string, createdAt: number, extra: Record<string, string> = {}) => ({
@@ -44,12 +60,20 @@ const file = (id: string, createdAt: number, extra: Record<string, string> = {})
   },
 });
 
-test('list reads only appDataFolder, newest first, with the backup properties as numbers', async () => {
+const FOLDER_FOUND = { status: 200, body: { files: [{ id: 'folder-1' }] } };
+const NO_FOLDER = { status: 200, body: { files: [] } };
+const query = (url: string) => new URL(url).searchParams.get('q') ?? '';
+
+test('list reads the Nuqta folder, newest first, with the backup properties as numbers', async () => {
   const { calls, drive } = setup([
+    FOLDER_FOUND,
     { status: 200, body: { files: [file('a', 100), file('b', 300)] } },
   ]);
   const list = await drive.list();
-  expect(calls[0].url).toContain('spaces=appDataFolder');
+  expect(query(calls[0].url)).toContain("name = 'Nuqta'");
+  expect(query(calls[0].url)).toContain("mimeType = 'application/vnd.google-apps.folder'");
+  expect(query(calls[1].url)).toContain("'folder-1' in parents");
+  expect(calls.some((c) => c.url.includes('appDataFolder'))).toBe(false);
   expect(calls[0].headers.Authorization).toBe('Bearer token-1');
   expect(list.map((b) => b.id)).toEqual(['b', 'a']);
   expect(list[0]).toMatchObject({
@@ -63,8 +87,15 @@ test('list reads only appDataFolder, newest first, with the backup properties as
   });
 });
 
-test('upload sends one multipart request into appDataFolder with the properties as strings', async () => {
-  const { calls, drive } = setup([{ status: 200, body: file('new', 500) }]);
+test('list: no Nuqta folder → no backups, and no folder is created', async () => {
+  const { calls, drive } = setup([NO_FOLDER]);
+  await expect(drive.list()).resolves.toEqual([]);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].method).toBe('GET');
+});
+
+test('upload sends one multipart request into the Nuqta folder with the properties as strings', async () => {
+  const { calls: all, drive } = setup([FOLDER_FOUND, { status: 200, body: file('new', 500) }]);
   const bytes = new Uint8Array([83, 81, 76]);
   const out = await drive.upload(bytes, {
     schema: 1,
@@ -76,12 +107,14 @@ test('upload sends one multipart request into appDataFolder with the properties 
     transactions: 5,
   });
   expect(out.id).toBe('new');
+  const calls = all.slice(1); // after the folder lookup
   expect(calls[0].method).toBe('POST');
   expect(calls[0].url).toContain('uploadType=multipart');
   expect(calls[0].headers['Content-Type']).toMatch(/^multipart\/related; boundary=/);
   const body = new TextDecoder().decode(calls[0].body as Uint8Array);
   const metadata = JSON.parse(body.split('\r\n')[3]);
-  expect(metadata.parents).toEqual(['appDataFolder']);
+  expect(metadata.parents).toEqual(['folder-1']);
+  expect(metadata.name).toBe('nuqta-500.db');
   expect(metadata.appProperties).toMatchObject({
     deviceId: 'dev-a',
     createdAt: '500',
@@ -90,8 +123,57 @@ test('upload sends one multipart request into appDataFolder with the properties 
   expect(body).toContain('SQL');
 });
 
+test('a missing folder is created in My Drive, remembered, and used for the upload', async () => {
+  const ids = { id: null as string | null };
+  const folderIds = { get: async () => ids.id, set: async (v: string | null) => void (ids.id = v) };
+  const { calls, drive } = setupWith(
+    [NO_FOLDER, { status: 200, body: { id: 'folder-new' } }, { status: 200, body: file('n', 1) }],
+    folderIds,
+  );
+  await drive.upload(new Uint8Array([1]), props(1));
+  expect(calls[1].method).toBe('POST');
+  expect(JSON.parse(calls[1].body as string)).toEqual({
+    name: 'Nuqta',
+    mimeType: 'application/vnd.google-apps.folder',
+  });
+  expect(ids.id).toBe('folder-new');
+  const body = new TextDecoder().decode(calls[2].body as Uint8Array);
+  expect(JSON.parse(body.split('\r\n')[3]).parents).toEqual(['folder-new']);
+});
+
+test('a remembered folder id that 404s is looked up by name, and recreated when gone', async () => {
+  const ids = { id: 'folder-deleted' as string | null };
+  const folderIds = { get: async () => ids.id, set: async (v: string | null) => void (ids.id = v) };
+  const { calls, drive } = setupWith(
+    [
+      { status: 404, body: '{}' }, // GET the remembered id
+      NO_FOLDER, // search by name
+      { status: 200, body: { id: 'folder-2' } }, // create
+      { status: 200, body: file('n', 1) }, // upload
+    ],
+    folderIds,
+  );
+  await drive.upload(new Uint8Array([1]), props(1));
+  expect(calls[0].url).toContain('/files/folder-deleted?fields=id,trashed');
+  expect(ids.id).toBe('folder-2');
+});
+
+test('a remembered folder that still exists is used without a search', async () => {
+  const folderIds = { get: async () => 'folder-1', set: jest.fn(async () => undefined) };
+  const { calls, drive } = setupWith(
+    [
+      { status: 200, body: { id: 'folder-1', trashed: false } },
+      { status: 200, body: { files: [file('a', 1)] } },
+    ],
+    folderIds,
+  );
+  await drive.list();
+  expect(query(calls[1].url)).toContain("'folder-1' in parents");
+  expect(folderIds.set).not.toHaveBeenCalled();
+});
+
 test('a 401 drops the token and retries once with a fresh one', async () => {
-  const { calls, auth, drive } = setup([{ status: 401 }, { status: 200, body: { files: [] } }]);
+  const { calls, auth, drive } = setup([{ status: 401 }, NO_FOLDER]);
   await expect(drive.list()).resolves.toEqual([]);
   expect(auth.invalidate).toHaveBeenCalledWith('token-1');
   expect(calls.map((c) => c.headers.Authorization)).toEqual(['Bearer token-1', 'Bearer token-2']);
@@ -102,9 +184,37 @@ test('a second 401 is a permission error (link again)', async () => {
   await expect(drive.list()).rejects.toMatchObject({ code: 'permission' });
 });
 
+const SCOPE_403 = {
+  status: 403,
+  body: '{"error":{"errors":[{"reason":"insufficientPermissions"}],"status":"PERMISSION_DENIED"}}',
+};
+
+test('a 403 for a missing scope drops the token once and retries the call', async () => {
+  const { calls, auth, drive } = setup([SCOPE_403, NO_FOLDER]);
+  await expect(drive.list()).resolves.toEqual([]);
+  expect(auth.invalidate).toHaveBeenCalledTimes(1);
+  expect(calls.map((c) => c.headers.Authorization)).toEqual(['Bearer token-1', 'Bearer token-2']);
+});
+
+test('the missing scope again after the retry → reconsent (never silent)', async () => {
+  const { auth, drive } = setup([SCOPE_403, SCOPE_403]);
+  await expect(drive.list()).rejects.toMatchObject({ code: 'reconsent' });
+  expect(auth.invalidate).toHaveBeenCalledTimes(1);
+});
+
+test('no silent token for the new scope after the retry → reconsent', async () => {
+  const { auth, drive } = setup([SCOPE_403]);
+  auth.accessToken
+    .mockImplementationOnce(async () => 'token-old')
+    .mockImplementationOnce(async () => {
+      throw new BackupError('permission');
+    });
+  await expect(drive.list()).rejects.toMatchObject({ code: 'reconsent' });
+});
+
 test.each([
   [403, 'drive_full', '{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}'],
-  [403, 'permission', '{"error":{"errors":[{"reason":"insufficientPermissions"}]}}'],
+  [403, 'permission', '{"error":{"errors":[{"reason":"forbidden"}]}}'],
   [404, 'not_found', '{}'],
   [500, 'generic', '{}'],
 ])('status %i → %s', async (status, code, body) => {

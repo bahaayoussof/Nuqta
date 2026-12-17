@@ -7,13 +7,16 @@
     "plain": "Welcome"
   },
   "card": {
-    "title": "Net in occasions",
-    "owedToUser": "You're owed in occasions",
-    "userOwes": "You owe in occasions",
-    "settled": "Nothing owed in occasions"
+    "title": "Net balance",
+    "badgeOwedToMe": "Owed to you",
+    "badgeIOwe": "You owe",
+    "owedToMe": "Owed to you",
+    "iOwe": "You owe"
   },
   "chart": {
     "title": "Last 4 months",
+    "in": "In",
+    "out": "Out",
     "empty": "No activity in the last 4 months"
   },
   "recent": {

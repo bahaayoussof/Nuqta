@@ -9,7 +9,15 @@ import { FormGroup } from '@/design-system/FormGroup';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { backupStatusText } from '@/features/backup/backupStatusText';
+import {
+  backupActionErrorKey,
+  useBackupActions,
+  useBackupState,
+  useConflictSheet,
+} from '@/features/backup/useBackup';
 import type { AppearanceChoice } from '@/features/settings/appearance';
+import { backupHealth } from '@/services/backup/backupHealth';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
 import { useSetLanguage } from '@/features/settings/useLanguage';
@@ -31,6 +39,13 @@ export default function SettingsScreen() {
   const appearance = useAppearance();
   const setAppearance = useSetAppearance();
   const setLanguage = useSetLanguage();
+  const { data: backupState } = useBackupState();
+  const actions = useBackupActions();
+  const showConflict = useConflictSheet((s) => s.setDismissed);
+  const health = backupState ? backupHealth(backupState).kind : 'unlinked';
+  // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
+  // shows nothing (the row still offers it).
+  const enableError = actions.enable.isPending ? null : backupActionErrorKey(actions.enable.error);
 
   const section = (title: string | null, children: ReactNode) => (
     <View>
@@ -48,13 +63,30 @@ export default function SettingsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <AppScrollView contentContainerStyle={styles.content}>
-        {/* The Google account (backup) entry leads the page; its row says what the group is. */}
+        {/* The Google account (backup) entry leads the page; its row says what the group is, and
+          its second line the backup's state. Missing Drive permission: a tap opens Google's
+          consent once instead of the screen. The backup warning lands here. */}
         {section(null, [
           <SettingsRow
             key="account"
             icon="account"
             label={t('settings:rows.account')}
-            onPress={() => router.push('/(app)/backup' as Href)}
+            caption={
+              enableError
+                ? t(enableError)
+                : backupState
+                  ? backupStatusText(t, backupState, i18n.language)
+                  : null
+            }
+            warning={health === 'needs_permission' || health === 'failing'}
+            onPress={() =>
+              health === 'needs_permission'
+                ? !actions.enable.isPending &&
+                  actions.enable.mutate(undefined, {
+                    onSuccess: (r) => r.kind === 'conflict' && showConflict(false),
+                  })
+                : router.push('/(app)/backup' as Href)
+            }
           />,
         ])}
         {section(t('settings:sections.preferences'), [

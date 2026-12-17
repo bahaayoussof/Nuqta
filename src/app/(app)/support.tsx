@@ -159,7 +159,6 @@ export default function SupportScreen() {
           identityCaption={t('settings:support.identityCaption')}
           note={t('settings:support.note')}
           saveLabel={t('settings:support.send')}
-          saveIcon={null}
           onSave={() => void send()}
           pending={sending}
           errorText={null}

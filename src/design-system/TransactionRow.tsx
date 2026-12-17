@@ -55,6 +55,7 @@ export function TransactionRow({
   const isReceived = direction === 'RECEIVED';
   const tone = isReceived ? 'received' : 'paid';
   const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
+  const arrowRotation = i18n.dir() === 'rtl' ? '45deg' : '-45deg';
   const label = t(isReceived ? 'direction.received' : 'direction.paid');
   const meta = [occasionTitle, formatCalendarDate(date, i18n.language)].filter(Boolean).join(' • ');
   const isCard = variant === 'card';
@@ -85,7 +86,7 @@ export function TransactionRow({
       ]}
     >
       <View style={styles.leading}>
-        <View style={styles.well}>
+        <View style={[styles.well, { transform: [{ rotate: arrowRotation }] }]}>
           <Icon name={dirIcon} size={icon.size - spacing.space1} color={colors[tone]} />
         </View>
         <View style={styles.identity}>
@@ -99,9 +100,9 @@ export function TransactionRow({
       </View>
       <View style={styles.amountBlock}>
         <View style={styles.amountLine}>
-          <Text style={[styles.amount, { color: colors[tone] }]}>{amount}</Text>
+          <Text style={[styles.amount, { color: colors.textPrimary }]}>{amount}</Text>
           {amountMinor !== 0 ? (
-            <Text style={[styles.currency, { color: colors[tone] }]}>{currencyLabel}</Text>
+            <Text style={[styles.currency, { color: colors.textMuted }]}>{currencyLabel}</Text>
           ) : null}
         </View>
       </View>
@@ -116,7 +117,7 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'space-between',
     gap: spacing.space3,
     paddingVertical: spacing.space4,
-    paddingHorizontal: spacing.space5,
+    paddingHorizontal: spacing.space4,
   },
   card: {
     minHeight: 66,
@@ -129,16 +130,15 @@ const useStyles = createStyles((t) => ({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.space1,
+    gap: spacing.space2,
     minWidth: 0,
   },
   well: {
-    width: spacing.space10,
-    height: spacing.space10,
+    width: spacing.space6,
+    height: spacing.space6,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    transform: [{ rotate: '45deg' }],
   },
   // `flex-start`: a stretched Text would align by its first strong character in RTL.
   identity: {

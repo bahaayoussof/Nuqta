@@ -54,7 +54,12 @@ beforeEach(async () => {
   });
   setBackupDeps({
     auth: {
-      link: jest.fn(async () => ({ email: 'me@example.com', name: 'Zaki', photo: null })),
+      link: jest.fn(async () => ({
+        email: 'me@example.com',
+        name: 'Zaki',
+        photo: null,
+        driveGranted: true,
+      })),
       profile: jest.fn(async () => {
         throw new Error('offline');
       }),
@@ -144,21 +149,31 @@ test('data that is already on Drive hides Save a copy', async () => {
   await writeBackupState({
     linkedEmail: 'me@example.com',
     lastStamp: await harness.store.changeStamp(),
-    lastBackupAt: Date.UTC(2026, 11, 12),
+    lastSuccessAt: Date.UTC(2026, 11, 12),
   });
   await render();
   expect(texts()).not.toContain(label('backupNow'));
   expect(texts()).toContain(label('unlink'));
 });
 
-test('the actions sit below the scrolling content', async () => {
+test('the actions end the scrolling content, after a spacer that only fills spare height', async () => {
   await linked();
   await harness.seedPerson({ name: 'Amal' });
   await render();
   const scroll = tree!.root.find((n) => n.props?.contentContainerStyle !== undefined);
-  const inScroll = scroll.findAllByType(Text).map((n) => String(n.props.children));
-  expect(inScroll).not.toContain(label('backupNow'));
-  expect(inScroll).not.toContain(label('unlink'));
+  const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+  expect(flat(scroll.props.contentContainerStyle)).toMatchObject({ flexGrow: 1 });
+  const actions = scroll.find((n) => n.props?.testID === 'account-actions');
+  const inActions = actions.findAllByType(Text).map((n) => String(n.props.children));
+  expect(inActions).toContain(label('backupNow'));
+  expect(inActions).toContain(label('unlink'));
+  const siblings = (actions.parent!.props.children as unknown[]).flat() as {
+    props?: { style?: unknown; testID?: string };
+  }[];
+  const spacerAt = siblings.findIndex((c) => flat(c?.props?.style).flexGrow === 1);
+  const actionsAt = siblings.findIndex((c) => c?.props?.testID === 'account-actions');
+  expect(spacerAt).toBeGreaterThan(-1);
+  expect(spacerAt).toBe(actionsAt - 1);
 });
 
 test('linked: the Google account sits on top with its name, email and photo', async () => {

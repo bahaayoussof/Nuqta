@@ -10,8 +10,8 @@ import {
  * digits; relationship ≤ 50 and notes ≤ 500, optional, trimmed).
  */
 
-function parse(name: string, phone = '', relationship = '', notes = '') {
-  return personSchema.safeParse({ name, phone, relationship, notes });
+function parse(name: string, phone = '', relationship = '', notes = '', phoneCountry = 'EG') {
+  return personSchema.safeParse({ name, phone, phoneCountry, relationship, notes });
 }
 
 function firstMessage(name: string, phone = '', relationship = '', notes = '') {
@@ -65,23 +65,28 @@ describe('personSchema phone', () => {
     expect(parse('محمد', '  ')).toMatchObject({ success: true, data: { phone: null } });
   });
 
-  it('converts Arabic-Indic digits to ASCII', () => {
-    expect(parse('محمد', '٠١٠١٢٣٤٥٦٧٨')).toMatchObject({ data: { phone: '01012345678' } });
-    expect(parse('محمد', '۰۱۰۱۲۳۴۵۶۷۸')).toMatchObject({ data: { phone: '01012345678' } });
+  it('converts Arabic-Indic digits and stores E.164', () => {
+    expect(parse('محمد', '٠١٠١٢٣٤٥٦٧٨')).toMatchObject({ data: { phone: '+201012345678' } });
+    expect(parse('محمد', '۰۱۰۱۲۳۴۵۶۷۸')).toMatchObject({ data: { phone: '+201012345678' } });
   });
 
-  it('removes spaces, dashes and parentheses, keeps a leading +', () => {
-    expect(parse('محمد', '+20 (10) 123-4567')).toMatchObject({ data: { phone: '+20101234567' } });
+  it('reads the number with the chosen country; a + number keeps its own', () => {
+    expect(parse('خالد', '050 123 4567', '', '', 'SA')).toMatchObject({
+      data: { phone: '+966501234567' },
+    });
+    expect(parse('خالد', '+966 50 123 4567', '', '', 'EG')).toMatchObject({
+      data: { phone: '+966501234567' },
+    });
   });
 
-  it('rejects letters, too short (6) and too long (16)', () => {
+  it('rejects an invalid number for the country (blocks the save)', () => {
     expect(firstMessage('محمد', '12ab')).toBe('form.phoneInvalid');
-    expect(firstMessage('محمد', '123456')).toBe('form.phoneInvalid');
+    expect(firstMessage('محمد', '0101234')).toBe('form.phoneInvalid');
     expect(firstMessage('محمد', '1'.repeat(16))).toBe('form.phoneInvalid');
   });
 
-  it('accepts 7 and 15 digits', () => {
-    expect(parse('محمد', '1234567').success).toBe(true);
-    expect(parse('محمد', '1'.repeat(15)).success).toBe(true);
+  it('drops the country from the output', () => {
+    const result = parse('محمد', '01012345678');
+    expect(result.success && 'phoneCountry' in result.data).toBe(false);
   });
 });

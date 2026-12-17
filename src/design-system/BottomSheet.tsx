@@ -39,6 +39,11 @@ export interface BottomSheetProps {
   closeAccessibilityLabel: string;
   onClose: () => void;
   children: ReactNode;
+  /**
+   * The sheet takes its full 90% height and the content its own scrolling (a virtualized list;
+   * inside the default scroll view it would render every row).
+   */
+  fill?: boolean;
 }
 
 export function BottomSheet({
@@ -49,6 +54,7 @@ export function BottomSheet({
   closeAccessibilityLabel,
   onClose,
   children,
+  fill = false,
 }: BottomSheetProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -73,6 +79,7 @@ export function BottomSheet({
         <View
           style={[
             styles.sheet,
+            fill && styles.fill,
             {
               backgroundColor: colors.sheetSurface,
               ...shadow,
@@ -115,16 +122,22 @@ export function BottomSheet({
           </View>
           {/* 005 D5: a 430-person picker grew past the screen and pushed the header (close,
               search) off it — the sheet is capped and its content scrolls under the header. */}
-          <AppScrollView
-            style={styles.body}
-            contentContainerStyle={[
-              styles.bodyContent,
-              { paddingBottom: insets.bottom + spacing.space6 },
-            ]}
-            keyboardShouldPersistTaps="handled"
-          >
-            <SheetScope.Provider value>{children}</SheetScope.Provider>
-          </AppScrollView>
+          {fill ? (
+            <View style={[styles.fillBody, { paddingBottom: insets.bottom }]}>
+              <SheetScope.Provider value>{children}</SheetScope.Provider>
+            </View>
+          ) : (
+            <AppScrollView
+              style={styles.body}
+              contentContainerStyle={[
+                styles.bodyContent,
+                { paddingBottom: insets.bottom + spacing.space6 },
+              ]}
+              keyboardShouldPersistTaps="handled"
+            >
+              <SheetScope.Provider value>{children}</SheetScope.Provider>
+            </AppScrollView>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -145,6 +158,12 @@ const useStyles = createStyles((t) => ({
   },
   body: {
     flexShrink: 1,
+  },
+  fill: {
+    height: '90%',
+  },
+  fillBody: {
+    flex: 1,
   },
   // The side and bottom padding is inside the scroll view, which would otherwise clip the shadow
   // of a card in it.

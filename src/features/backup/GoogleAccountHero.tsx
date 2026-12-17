@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
@@ -5,6 +6,7 @@ import { Icon } from '@/design-system/Icon';
 import {
   componentSize,
   createStyles,
+  heroCard,
   heroWordmarkOpacity,
   spacing,
   useColors,
@@ -42,7 +44,11 @@ export function GoogleAccountHero({
   const wordmarkHeight = wordmarkWidth * WORDMARK_ASPECT;
   const avatar = componentSize.avatar;
   const avatarTop = wordmarkHeight * AVATAR_CENTRE - avatar / 2;
+  const { i18n } = useTranslation();
+  // Light: the Home hero's bloom in the top end corner (neutral: no money state here).
+  const bloom = heroCard.light.bloom.neutral;
 
+  // One tree in both schemes: only the paint below changes with it.
   return (
     <View style={styles.hero}>
       <Svg style={StyleSheet.absoluteFill} accessible={false}>
@@ -58,31 +64,41 @@ export function GoogleAccountHero({
               <Stop offset="1" stopColor={colors.heroEnd} />
             </LinearGradient>
           )}
+          <RadialGradient
+            id="heroBloom"
+            cx={i18n.dir() === 'rtl' ? 0 : width}
+            cy={0}
+            r={width * heroCard.light.bloom.radiusFactor}
+            gradientUnits="userSpaceOnUse"
+          >
+            <Stop
+              offset="0"
+              stopColor={bloom.color}
+              stopOpacity={scheme === 'dark' ? 0 : bloom.opacity}
+            />
+            <Stop offset="1" stopColor={bloom.color} stopOpacity={0} />
+          </RadialGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#hero)" />
+        <Rect width="100%" height="100%" fill="url(#heroBloom)" />
       </Svg>
 
       <View
-        style={{
-          width: wordmarkWidth,
-          height: scheme === 'dark' ? avatarTop + avatar : avatar,
-        }}
+        style={{ width: wordmarkWidth, height: avatarTop + avatar }}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
       >
-        {scheme === 'dark' ? (
-          <Wordmark
-            width={wordmarkWidth}
-            color={colors.wordmark}
-            opacity={heroWordmarkOpacity[scheme]}
-          />
-        ) : null}
+        <Wordmark
+          width={wordmarkWidth}
+          color={colors.wordmark}
+          opacity={heroWordmarkOpacity[scheme]}
+        />
         <View
           testID="google-account-avatar"
           style={[
             styles.avatar,
             {
-              top: scheme === 'dark' ? avatarTop : 0,
+              top: avatarTop,
               start: (wordmarkWidth - avatar) / 2,
               width: avatar,
               height: avatar,

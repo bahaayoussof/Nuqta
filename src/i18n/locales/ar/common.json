@@ -18,7 +18,7 @@
     "EGP": "ج.م"
   },
   "balance": {
-    "summaryTitle": "صافي الحساب",
+    "summaryTitle": "صافي حسابك",
     "row": {
       "positive": "عليك",
       "negative": "عنده",

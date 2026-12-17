@@ -1,0 +1,195 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient, RadialGradient, Stop } from 'react-native-svg';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { HomeHeroCard } from '@/design-system/HomeHeroCard';
+import { Icon } from '@/design-system/Icon';
+import { PersonHeroCard } from '@/design-system/PersonHeroCard';
+import { colorsLight, heroCard } from '@/design-system/tokens';
+import i18n from '@/i18n';
+
+const mockScheme = jest.fn<'light' | 'dark', []>(() => 'light');
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockScheme(),
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+let tree: ReactTestRenderer | null = null;
+
+beforeAll(async () => {
+  await i18n.changeLanguage('ar');
+});
+
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = null;
+  mockScheme.mockReturnValue('light');
+});
+
+function flatStyle(node: { props: { style?: unknown } }) {
+  return StyleSheet.flatten(node.props.style) as Record<string, unknown>;
+}
+
+describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
+  test('HomeHeroCard in light mode uses near-white base, top-right positive bloom, 1px border, light shadow, and light text', () => {
+    mockScheme.mockReturnValue('light');
+    act(() => {
+      tree = create(
+        <HomeHeroCard greeting="أهلاً بيك، بهاء" owedToMe={340000n} iOwe={120000n} net={220000n} />,
+      );
+    });
+    const root = tree!.root;
+
+    const lg = root.findByType(LinearGradient);
+    expect(lg.props.x1).toBe('0');
+    expect(lg.props.y1).toBe('0');
+    expect(lg.props.x2).toBe('0.6');
+    expect(lg.props.y2).toBe('1');
+    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(['#FFFFFF', '#F5F7FB']);
+
+    const rg = root.findByType(RadialGradient);
+    expect(rg.props.cy).toBe(0);
+    const rgStops = rg.findAllByType(Stop);
+    expect(rgStops[0].props.stopColor).toBe('#22965E');
+    expect(rgStops[0].props.stopOpacity).toBe(0.12);
+    expect(rgStops[1].props.stopOpacity).toBe(0);
+
+    const views = root.findAllByType(View);
+    expect(flatStyle(views[0])).toMatchObject({
+      shadowColor: '#0B0F17',
+      shadowOpacity: 0.06,
+      shadowRadius: 14,
+      elevation: 2,
+    });
+    expect(flatStyle(views[1])).toMatchObject({
+      borderWidth: 1,
+      borderColor: 'rgba(15, 23, 42, 0.06)',
+    });
+
+    const texts = root.findAllByType(Text);
+    expect(flatStyle(texts.find((n) => n.props.children === 'أهلاً بيك، بهاء')!).color).toBe(
+      colorsLight.textPrimary,
+    );
+    expect(flatStyle(texts.find((n) => n.props.children === 'صافي حسابك')!).color).toBe('#64748B');
+    expect(flatStyle(texts.find((n) => n.props.children === '2,200')!).color).toBe('#2E7D53');
+    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe('#94A3B8');
+    expect(root.findByType(Icon).props.color).toBe('#334155');
+  });
+
+  test('HomeHeroCard zero state uses neutral bloom and neutral balance color', () => {
+    mockScheme.mockReturnValue('light');
+    act(() => {
+      tree = create(<HomeHeroCard greeting="أهلاً بيك" owedToMe={0n} iOwe={0n} net={0n} />);
+    });
+    const root = tree!.root;
+    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
+    expect(rgStops[0].props.stopColor).toBe('#334155');
+    expect(rgStops[0].props.stopOpacity).toBe(0.08);
+
+    const netAmount = root.findAllByType(Text).find((n) => n.props.children === '0')!;
+    expect(flatStyle(netAmount).color).toBe(colorsLight.textPrimary);
+  });
+
+  test('PersonHeroCard in light mode uses same base, negative red bloom, 1px border, light shadow, content-sized stats, and 20,000,000,000 fit', () => {
+    mockScheme.mockReturnValue('light');
+    act(() => {
+      tree = create(
+        <PersonHeroCard
+          name="أحمد علي"
+          subtitle="صديق"
+          notes="ملاحظة"
+          balanceMinor={2000000000000n}
+          status="positive"
+          currencyLabel="ج.م"
+          transactionCount={5}
+          lastTransactionDate="2026-12-10"
+        />,
+      );
+    });
+    const root = tree!.root;
+
+    const lg = root.findByType(LinearGradient);
+    expect(lg.props.x1).toBe('0');
+    expect(lg.props.y1).toBe('0');
+    expect(lg.props.x2).toBe('0.6');
+    expect(lg.props.y2).toBe('1');
+    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(['#FFFFFF', '#F5F7FB']);
+
+    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
+    expect(rgStops[0].props.stopColor).toBe('#E24A42');
+    expect(rgStops[0].props.stopOpacity).toBe(0.12);
+
+    const views = root.findAllByType(View);
+    expect(flatStyle(views[0])).toMatchObject({
+      shadowColor: '#0B0F17',
+      shadowOpacity: 0.06,
+      shadowRadius: 14,
+      elevation: 2,
+    });
+    expect(flatStyle(views[1])).toMatchObject({
+      borderWidth: 1,
+      borderColor: 'rgba(15, 23, 42, 0.06)',
+    });
+
+    const texts = root.findAllByType(Text);
+    expect(flatStyle(texts.find((n) => n.props.children === 'أحمد علي')!).color).toBe(
+      colorsLight.textPrimary,
+    );
+    expect(flatStyle(texts.find((n) => n.props.children === 'صديق')!).color).toBe('#64748B');
+    expect(flatStyle(texts.find((n) => n.props.children === 'ملاحظة')!).color).toBe('#64748B');
+    const amount = texts.find((n) => n.props.children === '20,000,000,000')!;
+    expect(flatStyle(amount).color).toBe('#C2413A');
+    expect(amount.props.adjustsFontSizeToFit).toBe(true);
+    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe('#94A3B8');
+
+    for (const ic of root.findAllByType(Icon)) {
+      expect(ic.props.color).toBe('#334155');
+    }
+
+    const statBoxes = views.filter(
+      (v) =>
+        flatStyle(v)?.backgroundColor === colorsLight.surfaceSubtle &&
+        flatStyle(v)?.borderRadius === 10,
+    );
+    expect(statBoxes).toHaveLength(2);
+    for (const box of statBoxes) {
+      expect(flatStyle(box).height).toBeUndefined();
+    }
+  });
+
+  test('PersonHeroCard settled state uses neutral bloom', () => {
+    mockScheme.mockReturnValue('light');
+    act(() => {
+      tree = create(
+        <PersonHeroCard
+          name="سارة"
+          balanceMinor={0n}
+          status="settled"
+          currencyLabel="ج.م"
+          transactionCount={0}
+        />,
+      );
+    });
+    const root = tree!.root;
+    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
+    expect(rgStops[0].props.stopColor).toBe('#334155');
+    expect(rgStops[0].props.stopOpacity).toBe(0.08);
+    const amount = root.findAllByType(Text).find((n) => n.props.children === '0')!;
+    expect(flatStyle(amount).color).toBe(colorsLight.neutral);
+  });
+
+  test('Dark mode keeps dark hero gradient', () => {
+    mockScheme.mockReturnValue('dark');
+    act(() => {
+      tree = create(<HomeHeroCard greeting="أهلاً" owedToMe={100n} iOwe={0n} net={100n} />);
+    });
+    const lg = tree!.root.findByType(LinearGradient);
+    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(
+      heroCard.dark.gradient.stops.map((s) => s.color),
+    );
+  });
+});

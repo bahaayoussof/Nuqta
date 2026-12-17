@@ -6,6 +6,7 @@ import { AppHeader } from '@/design-system/AppHeader';
 import { Button } from '@/design-system/Button';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
+import { personFormValues } from '@/features/persons/schemas';
 import { usePerson, useSavePerson } from '@/features/persons/usePersons';
 
 /**
@@ -45,12 +46,7 @@ export default function EditPersonScreen() {
   } else {
     body = (
       <PersonForm
-        initialValues={{
-          name: person.name,
-          phone: person.phone ?? '',
-          relationship: person.relationship ?? '',
-          notes: person.notes ?? '',
-        }}
+        initialValues={personFormValues(person)}
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}

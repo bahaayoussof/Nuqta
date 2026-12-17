@@ -1,5 +1,9 @@
 <!--
-Sync Impact Report
+Sync Impact Report (2.2.0, 2026-12-17): IV + IX — backup moves from drive.appdata /
+appDataFolder to drive.file / a visible "Nuqta" folder in My Drive; old appdata backups not
+migrated. Follow-up: privacy policy text updated in src/features/settings/privacyPolicy.ts.
+
+Previous report:
 Version change: 1.3.0 → 2.0.0 (MAJOR: principles IV, VIII and IX redefined; Supabase removed)
 Modified principles:
   IV. Security by Default — RLS/Supabase rules replaced by on-device data, drive.appdata-only
@@ -55,10 +59,11 @@ a decimal library) — unsafe floating-point arithmetic for money is prohibited.
 
 ### IV. Security by Default
 User data lives on the device by default and MUST NOT leave it except through the user-initiated
-Google Drive backup. The backup MUST request only the `drive.appdata` scope (plus
+Google Drive backup. The backup MUST request only the `drive.file` scope (plus
 `userinfo.email` and `userinfo.profile` to show the linked account's email, name and photo),
-MUST be written only to the hidden
-`appDataFolder`, and MUST never be shared or exposed outside the user's own Google account.
+so the app reaches only the files it created. Backups MUST be written only to one folder named
+`Nuqta` in the user's My Drive (visible to the user), and MUST never be shared or exposed by the
+app outside the user's own Google account.
 Google access tokens are held by Google Play Services and MUST NOT be persisted in app storage
 (AsyncStorage, SQLite, logs). The mobile client MUST NOT embed any privileged credential or
 client secret. A restored or merged backup MUST be validated (schema version read from the file
@@ -66,7 +71,7 @@ bytes, integrity check) before it replaces or touches the live store.
 
 ### V. Shared Design System
 One purpose maps to one shared component — duplicate visual/component patterns MUST NOT be
-created. Approved design tokens and shared components are the implementation source of truth, while files/design/DESIGN.md and the approved Component Showcase remain the visual source of truth.
+created. Approved design tokens and shared components are the implementation source of truth, while specs/DESIGN.md and the approved Component Showcase remain the visual source of truth.
 Design-system changes MUST propagate consistently across the app rather than being patched locally.
 
 ### VI. Arabic/RTL as a First-Class Requirement
@@ -90,7 +95,7 @@ MVP scope MUST stay focused. The app is local-first: one on-device store per dev
 no account. The following are out of scope unless explicitly approved in a later spec: custom
 backend, any hosted database or server-side sync, Google Drive as primary storage, AI features,
 push notifications, attachments, shared accounts, advanced analytics. Google Drive is approved
-only as an optional, user-linked backup: a full copy of the local store in `appDataFolder`,
+only as an optional, user-linked backup: a full copy of the local store in the `Nuqta` folder,
 restore of that copy, and a whole-record, newest-`updated_at`-wins merge when another device's
 backup is newer. Background backup scheduling, field-level merging, and backup encryption with a
 user password each require approval in their own spec.
@@ -203,4 +208,8 @@ Amendment history:
 - 2.1.0 (2026-12-12) — IV: `userinfo.profile` added beside `userinfo.email`, so the Backup screen
   shows the linked Google account's name and photo (owner request). Drive access unchanged.
 
-**Version**: 2.1.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-12
+- 2.2.0 (2026-12-17) — IV and IX: `drive.appdata` / hidden `appDataFolder` replaced by
+  `drive.file` and a visible `Nuqta` folder in the user's My Drive (owner request). Backups already
+  in `appDataFolder` are not migrated (owner decision: the app can no longer read them).
+
+**Version**: 2.2.0 | **Ratified**: 2026-09-15 | **Last Amended**: 2026-12-17

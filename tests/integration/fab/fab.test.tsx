@@ -22,7 +22,10 @@ import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useLocalSearchParams: () => ({}),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -45,7 +48,9 @@ beforeEach(() => {
   jest.spyOn(dashboardModule, 'useDashboard').mockReturnValue({
     ...list,
     transactions: [],
-    summary: { receivedMinor: 0, paidMinor: 0, netMinor: 0, direction: 'settled' },
+    owedToMe: 0n,
+    iOwe: 0n,
+    net: 0n,
     recent: [],
     months: [],
   } as never);

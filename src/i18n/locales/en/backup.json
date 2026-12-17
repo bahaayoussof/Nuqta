@@ -33,7 +33,7 @@
     "nameSave": "Save",
     "nameSaved": "Name saved",
     "back": "Back",
-    "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a hidden app-only space in your account, so you can restore it on a new phone.",
+    "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a folder named Nuqta in your Drive, so you can restore it on a new phone.",
     "link": "Link Google Account",
     "linkCaption": "Backs up to your Google",
     "lastBackup": "Last backup: {{when}}",
@@ -71,16 +71,35 @@
     "keepMineHint": "This device's copy becomes the latest on Drive. Things only in the Drive backup won't show here.",
     "later": "Later"
   },
+  "status": {
+    "healthy": "Last successful backup: {{date}}",
+    "failing": "Last attempt failed: {{date}} — {{reason}}",
+    "enable": "Turn on Google Drive backup"
+  },
+  "reasons": {
+    "permission": "Google permission needed",
+    "offline": "No internet",
+    "driveFull": "Google Drive is full",
+    "storageFull": "Device is full",
+    "drive": "Google Drive error"
+  },
+  "warning": {
+    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on.",
+    "offline": "Backup will run as soon as you're back online.",
+    "drive": "Backup failed — last successful backup {{date}}.",
+    "driveNever": "Backup failed — no successful backup yet."
+  },
   "errors": {
     "cancelled": "You cancelled linking. You can try again.",
     "offline": "No internet. Check your connection and try again.",
     "driveFull": "Your Google Drive is full, so the backup wasn't saved.",
     "permission": "The app no longer has access to Google Drive. Link it again.",
+    "reconsent": "Drive needs your permission again",
     "setup": "Google linking isn't set up in this version of the app.",
     "unavailable": "Google services aren't available on this device.",
     "newerSchema": "This backup was made by a newer version of the app. Update the app first.",
     "corrupt": "This backup is damaged and can't be restored.",
-    "notFound": "There are no backups on Google Drive for this account.",
+    "notFound": "There are no backups in the Nuqta folder on Google Drive for this account.",
     "generic": "Something went wrong. Try again."
   }
 }

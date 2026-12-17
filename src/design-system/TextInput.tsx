@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   TextInput as RNTextInput,
@@ -47,6 +47,8 @@ export interface TextInputPrimitiveProps extends Pick<
   presentation?: TextInputPresentation;
   /** Non-directional icon at the start of the value line (grouped presentation). */
   leadingIcon?: IconName;
+  /** Replaces `leadingIcon` (grouped presentation): the phone field's country button. */
+  leading?: ReactNode;
   ltrDigits?: boolean;
 }
 
@@ -59,6 +61,7 @@ export function TextInput({
   onBlur,
   presentation = 'default',
   leadingIcon,
+  leading,
   ltrDigits = false,
   placeholder,
   value,
@@ -132,9 +135,10 @@ export function TextInput({
       <View style={[styles.groupedRow, { borderColor, borderWidth: hairlineWidth }]}>
         <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{label}</Text>
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
-          {leadingIcon ? (
-            <Icon name={leadingIcon} size={icon.size - spacing.space1} color={colors.textMuted} />
-          ) : null}
+          {leading ??
+            (leadingIcon ? (
+              <Icon name={leadingIcon} size={icon.size - spacing.space1} color={colors.textMuted} />
+            ) : null)}
           <View style={[styles.valueField, ltrDigits && styles.ltr]}>{input}</View>
         </View>
         {hasError ? (

@@ -463,7 +463,7 @@ _Upgrade of an existing on-device store (P4)_
 Chip / segment order stays by status (`all, positive, negative, settled`), so it now reads
 `الكل / عليك / عنده / خالص` (R1); no reordering in code is needed.
 
-**Applied in this revision (2026-12-03)** — `files/design/DESIGN.md`: §5 Financial semantics
+**Applied in this revision (2026-12-03)** — `specs/DESIGN.md`: §5 Financial semantics
 (direction colors vs balance-status colors split; `warning` stays sync-only), §12 Badge variants
 (tone mapping), §16 PersonRow amount color + badge semantics, §17 Balance Summary amount color +
 status labels, §27 filter sheet segments/dots and chip order.

@@ -18,7 +18,7 @@ import {
  *
  * No amounts are drawn over the columns (owner, 2026-12-12); screen readers get the exact ones.
  *
- * Sizes are the export's (`files/design/exports/home_screen/code.html`, chart section): plot row
+ * Sizes are the export's (`specs/design/exports/home_screen/code.html`, chart section): plot row
  * with `gap-3 px-1 pb-2` (baseline removed, owner 2026-12-08), tallest column `h-28`, column `w-3` / `rounded-t-md`,
  * month `text-xs font-bold mt-2`, card `rounded-3xl p-4 space-y-3`.
  * Bars and legend dots use the export hex; text colors are the nearest semantic tokens.
@@ -55,16 +55,19 @@ export function columnHeight(total: bigint, max: bigint): number {
   return Math.max(MIN_BAR, (Number((total * 1000n) / max) / 1000) * BAR_AREA);
 }
 
-/** Export bar and legend colors (owner, 2026-12-08: exact export hex, not the received/paid tokens). */
-const RECEIVED_BAR = '#10b981';
-const PAID_BAR = '#ef4444';
+const BAR_TONES = {
+  dark: { received: '#94A3B8', paid: '#64748B' },
+  light: { received: '#475569', paid: '#94A3B8' },
+} as const;
 
 const total = (m: MonthlyBarsMonth) => m.receivedMinor + m.paidMinor;
 
 export function MonthlyBars({ title, receivedLabel, paidLabel, months }: MonthlyBarsProps) {
   const styles = useStyles();
   const colors = useColors();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const scheme = useElevationScheme();
+  const shadow = elevation.elevation1[scheme];
+  const barTone = BAR_TONES[scheme];
   const max = months.reduce((top, m) => (total(m) > top ? total(m) : top), 0n);
   if (max === 0n) return null;
 
@@ -85,14 +88,14 @@ export function MonthlyBars({ title, receivedLabel, paidLabel, months }: Monthly
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         <View style={styles.legend}>
-          <LegendItem label={receivedLabel} color={RECEIVED_BAR} />
-          <LegendItem label={paidLabel} color={PAID_BAR} />
+          <LegendItem label={receivedLabel} color={barTone.received} />
+          <LegendItem label={paidLabel} color={barTone.paid} />
         </View>
       </View>
       <View style={styles.plot}>
         {months.map((month) => {
-          // Export: the peak month's label is slate-900, the others slate-700.
-          const peak = max > 0n && total(month) === max;
+          const monthTotal = total(month);
+          const peak = max > 0n && monthTotal === max;
           return (
             <View
               key={month.label}
@@ -100,13 +103,15 @@ export function MonthlyBars({ title, receivedLabel, paidLabel, months }: Monthly
               accessibilityLabel={month.accessibilityLabel}
               style={styles.column}
             >
-              {/* One column, paid stacked on received, no gap; a zero series takes no space. */}
-              <View style={[styles.bar, { height: columnHeight(total(month), max) }]}>
-                <View style={{ flex: Number(month.paidMinor), backgroundColor: PAID_BAR }} />
-                <View
-                  style={{ flex: Number(month.receivedMinor), backgroundColor: RECEIVED_BAR }}
-                />
-              </View>
+              {/* One column, paid stacked on received, no gap; empty month renders an empty slot. */}
+              {monthTotal > 0n ? (
+                <View style={[styles.bar, { height: columnHeight(monthTotal, max) }]}>
+                  <View style={{ flex: Number(month.paidMinor), backgroundColor: barTone.paid }} />
+                  <View
+                    style={{ flex: Number(month.receivedMinor), backgroundColor: barTone.received }}
+                  />
+                </View>
+              ) : null}
               <Text
                 style={[styles.month, { color: peak ? colors.textPrimary : colors.textSecondary }]}
                 numberOfLines={1}

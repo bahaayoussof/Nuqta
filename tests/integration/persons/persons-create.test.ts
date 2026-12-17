@@ -1,6 +1,6 @@
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
 
-import { personFormOptions } from '@/features/persons/schemas';
+import { emptyPersonValues, personFormOptions } from '@/features/persons/schemas';
 import {
   guardedMutate,
   personsErrorKey,
@@ -37,7 +37,7 @@ function newClient() {
 }
 
 async function resolveForm(values: Partial<PersonFormValues>) {
-  return personFormOptions.resolver({ ...personFormOptions.defaultValues, ...values }, undefined, {
+  return personFormOptions.resolver({ ...emptyPersonValues(), ...values }, undefined, {
     fields: {},
     shouldUseNativeValidation: false,
   });
@@ -107,6 +107,14 @@ describe('add a person (US1)', () => {
     expect((await stored())[0]?.phone).toBeNull();
   });
 
+  it('a local number is stored in E.164', async () => {
+    const parsed = await resolveForm({ name: 'محمد', phone: '010 1234-5678', phoneCountry: 'EG' });
+    const queryClient = newClient();
+    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
+    await observer.mutate({ input: parsed.values as PersonInput });
+    expect((await stored())[0]?.phone).toBe('+201012345678');
+  });
+
   it('relationship and notes are stored trimmed, notes keep their line breaks (T075)', async () => {
     const parsed = await resolveForm({
       name: 'سارة',
@@ -131,6 +139,9 @@ describe('add a person (US1)', () => {
 
     const badPhone = await resolveForm({ name: 'محمد', phone: '12ab' });
     expect(badPhone.errors).toMatchObject({ phone: { message: 'form.phoneInvalid' } });
+
+    const shortPhone = await resolveForm({ name: 'محمد', phone: '010123', phoneCountry: 'EG' });
+    expect(shortPhone.errors).toMatchObject({ phone: { message: 'form.phoneInvalid' } });
 
     expect(await local.writes()).toEqual([]);
   });

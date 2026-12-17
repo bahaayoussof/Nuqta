@@ -281,7 +281,7 @@ owner asked for the pending-email unit test (R6).
 ## Phase 8: Polish & Cross-Cutting
 
 - [ ] T045 [P] Documentation:
-  - `files/design/DESIGN.md` §36: one note that identity is editable per 012 (name always, email for email-only accounts, password via تغيير) and that actions stay pinned at the bottom.
+  - `specs/DESIGN.md` §36: one note that identity is editable per 012 (name always, email for email-only accounts, password via تغيير) and that actions stay pinned at the bottom.
   - `specs/001-authentication/spec.md` FR-023: append "name/email editing superseded by 012-profile-screen".
 - [ ] T046 [P] Grep `src/` and `tests/` for leftovers: `OtherAccountData` is imported only by Settings (`src/app/(app)/(tabs)/settings.tsx`) and the sync feature, and nothing imports it from the account screen; no `camera` / `avatar_path` / `storage` references added by 012; no hardcoded Arabic or English strings in the new files.
 - [ ] T047 Gates: `npx tsc --noEmit`, `npx eslint .`, `npx jest` (count ≥ the T003 baseline plus the new tests, 0 failures), plus a scratch tsconfig typecheck of the new tests (cerebrum). Record in Evidence.

@@ -7,8 +7,11 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
  * E_NO_ACTIVITY, E_UNAVAILABLE, E_FAILED.
  */
 export type NuqtaGoogleAuthNative = {
-  /** Interactive: shows Google's account and consent screens when needed. */
-  authorize(scopes: string[]): Promise<{ accessToken: string }>;
+  /**
+   * Interactive: shows Google's account and consent screens when needed. `grantedScopes` is what
+   * the user allowed (Google's consent lets them untick Drive); missing from an older build.
+   */
+  authorize(scopes: string[]): Promise<{ accessToken: string; grantedScopes?: string[] }>;
   /** Silent: null when the user must be asked again (consent removed, account gone). */
   getAccessToken(scopes: string[]): Promise<string | null>;
   /** Drops a cached token so the next request gets a fresh one. */

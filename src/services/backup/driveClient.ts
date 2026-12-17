@@ -1,5 +1,5 @@
-// Google Drive REST v3 over fetch, limited to the app's hidden appDataFolder (drive.appdata):
-// the app can see and touch only the backups it made, nothing else in the user's Drive.
+// Google Drive REST v3 over fetch, in one "Nuqta" folder in the user's My Drive (drive.file):
+// the app can see and touch only the folder and backups it made, nothing else in the user's Drive.
 import { fetch as expoFetch } from 'expo/fetch';
 
 import { BackupError } from './errors';
@@ -8,6 +8,25 @@ import type { GoogleAuth } from './googleAuth';
 const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
+
+export const FOLDER_NAME = 'Nuqta';
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+/** Where the folder's id is remembered between runs (device state in the app). */
+export type FolderIdStore = {
+  get(): Promise<string | null>;
+  set(id: string | null): Promise<void>;
+};
+
+const memoryFolderIds = (): FolderIdStore => {
+  let id: string | null = null;
+  return {
+    get: async () => id,
+    set: async (next) => {
+      id = next;
+    },
+  };
+};
 
 /** `deleted`: records deleted for good. A backup where everything was deleted still counts. */
 type BackupCounts = { persons: number; occasions: number; transactions: number; deleted: number };
@@ -23,8 +42,9 @@ export type BackupProps = {
 export type DriveBackup = BackupProps & { id: string; name: string; md5: string | null };
 
 export type DriveClient = {
-  /** This app's backups, newest first. */
+  /** This app's backups in the Nuqta folder, newest first; none when the folder is missing. */
   list(): Promise<DriveBackup[]>;
+  /** Into the Nuqta folder, created first when missing. */
   upload(bytes: Uint8Array, props: BackupProps): Promise<DriveBackup>;
   download(id: string): Promise<Uint8Array>;
   remove(id: string): Promise<void>;
@@ -70,15 +90,18 @@ function toBackup(f: DriveFile): DriveBackup {
   };
 }
 
-async function failure(res: FetchResponse): Promise<BackupError> {
-  if (res.status === 401) return new BackupError('permission');
-  if (res.status === 404) return new BackupError('not_found');
-  const body = await res.text().catch(() => '');
-  if (res.status === 403 && /storageQuotaExceeded|quotaExceeded/.test(body)) {
+/** A token granted before the scope change (drive.appdata): Drive refuses it for drive.file. */
+const SCOPE_MISSING = /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.?scope/i;
+
+function failure(status: number, body: string): BackupError {
+  if (status === 401) return new BackupError('permission');
+  if (status === 404) return new BackupError('not_found');
+  if (status === 403 && /storageQuotaExceeded|quotaExceeded/.test(body)) {
     return new BackupError('drive_full');
   }
-  if (res.status === 403) return new BackupError('permission');
-  return new BackupError('generic', new Error(`Drive ${res.status}`));
+  if (status === 403 && SCOPE_MISSING.test(body)) return new BackupError('reconsent');
+  if (status === 403) return new BackupError('permission');
+  return new BackupError('generic', new Error(`Drive ${status}`));
 }
 
 const encoder = new TextEncoder();
@@ -100,14 +123,30 @@ function multipart(metadata: object, bytes: Uint8Array): { body: Uint8Array; typ
 export function createDriveClient(
   auth: Pick<GoogleAuth, 'accessToken' | 'invalidate'>,
   fetchImpl: FetchLike = expoFetch as unknown as FetchLike,
+  folderIds: FolderIdStore = memoryFolderIds(),
 ): DriveClient {
-  /** One request; a 401 drops the token and tries once more with a fresh one. */
+  /**
+   * One request. A 401 drops the token and tries once more with a fresh one. A 403 for a missing
+   * scope does the same once (a new silent token carries the new scope when the user granted it);
+   * when that still fails it is `reconsent`, never a silent failure.
+   */
   const call = async (
     url: string,
     init: { method?: string; headers?: Record<string, string>; body?: Uint8Array | string } = {},
   ): Promise<FetchResponse> => {
-    for (let attempt = 0; ; attempt++) {
-      const token = await auth.accessToken();
+    let retried401 = false;
+    let retriedScope = false;
+    for (;;) {
+      let token: string;
+      try {
+        token = await auth.accessToken();
+      } catch (e) {
+        // No silent token for the new scope: Google has to ask the user.
+        if (retriedScope && e instanceof BackupError && e.code === 'permission') {
+          throw new BackupError('reconsent', e);
+        }
+        throw e;
+      }
       let res: FetchResponse;
       try {
         res = await fetchImpl(url, {
@@ -117,31 +156,85 @@ export function createDriveClient(
       } catch (e) {
         throw new BackupError('offline', e);
       }
-      if (res.status === 401 && attempt === 0) {
+      if (res.ok) return res;
+      if (res.status === 401 && !retried401) {
+        retried401 = true;
         await auth.invalidate(token);
         continue;
       }
-      if (!res.ok) throw await failure(res);
-      return res;
+      const error = failure(res.status, await res.text().catch(() => ''));
+      if (error.code === 'reconsent' && !retriedScope) {
+        retriedScope = true;
+        await auth.invalidate(token);
+        continue;
+      }
+      throw error;
     }
+  };
+
+  const json = async <T>(res: FetchResponse) => (await res.json()) as T;
+
+  /**
+   * The Nuqta folder's id: the remembered one while it still exists (not deleted or in the bin),
+   * else the app's folder found by name, else null.
+   */
+  const findFolder = async (): Promise<string | null> => {
+    const cached = await folderIds.get();
+    if (cached) {
+      try {
+        const res = await call(`${API}/${encodeURIComponent(cached)}?fields=id,trashed`);
+        if (!(await json<{ trashed?: boolean }>(res)).trashed) return cached;
+      } catch (e) {
+        if (!(e instanceof BackupError && e.code === 'not_found')) throw e;
+      }
+    }
+    const q = new URLSearchParams({
+      q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`,
+      fields: 'files(id)',
+      orderBy: 'createdTime',
+      pageSize: '1',
+    });
+    const { files = [] } = await json<{ files?: { id: string }[] }>(
+      await call(`${API}?${q.toString()}`),
+    );
+    const id = files[0]?.id ?? null;
+    await folderIds.set(id);
+    return id;
+  };
+
+  /** The Nuqta folder's id, creating the folder in My Drive when it is missing. */
+  const folder = async (): Promise<string> => {
+    const found = await findFolder();
+    if (found) return found;
+    const res = await call(`${API}?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: FOLDER_MIME }),
+    });
+    const { id } = await json<{ id: string }>(res);
+    await folderIds.set(id);
+    return id;
   };
 
   return {
     async list() {
+      const parent = await findFolder();
+      if (!parent) return [];
       const q = new URLSearchParams({
-        spaces: 'appDataFolder',
+        q: `'${parent}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
         fields: `files(${FIELDS})`,
         orderBy: 'createdTime desc',
         pageSize: '100',
       });
-      const res = await call(`${API}?${q.toString()}`);
-      const { files = [] } = (await res.json()) as { files?: DriveFile[] };
+      const { files = [] } = await json<{ files?: DriveFile[] }>(
+        await call(`${API}?${q.toString()}`),
+      );
       return files.map(toBackup).sort((a, b) => b.createdAt - a.createdAt);
     },
     async upload(bytes, props) {
       const metadata = {
         name: `nuqta-${props.createdAt}.db`,
-        parents: ['appDataFolder'],
+        parents: [await folder()],
         mimeType: 'application/x-sqlite3',
         appProperties: Object.fromEntries(
           Object.entries(props).map(([k, v]) => [k, String(v)]),

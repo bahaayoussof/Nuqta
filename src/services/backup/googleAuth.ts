@@ -4,9 +4,12 @@ import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/go
 
 import { BackupError } from './errors';
 
-/** What backup needs on every silent request: the app's hidden Drive folder and the email. */
+/**
+ * What backup needs on every silent request: the files the app created in Drive (its "Nuqta"
+ * folder and the backups in it) and the email.
+ */
 export const DRIVE_SCOPES = [
-  'https://www.googleapis.com/auth/drive.appdata',
+  'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/userinfo.email',
 ];
 
@@ -17,21 +20,31 @@ export const DRIVE_SCOPES = [
  */
 export const LINK_SCOPES = [...DRIVE_SCOPES, 'https://www.googleapis.com/auth/userinfo.profile'];
 
+const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file';
+
 /** The linked Google account as shown in the app. */
 export type GoogleAccount = { email: string; name: string | null; photo: string | null };
+
+/** Sign-in's answer: the account, and whether the user allowed Drive on Google's consent screen. */
+export type LinkedAccount = GoogleAccount & { driveGranted: boolean };
 
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
 export type GoogleAuth = {
-  /** Interactive linking: Google's account and consent screens, then the account's email. */
-  link(): Promise<GoogleAccount>;
+  /**
+   * Sign-in: Google's account and consent screens, asking for the email and Drive together. A user
+   * who unticks Drive is still signed in (`driveGranted: false`).
+   */
+  link(): Promise<LinkedAccount>;
   /** The linked account's email, name and photo, read without asking the user. */
   profile(): Promise<GoogleAccount>;
   /** A valid token without asking the user; `permission` when they must link again. */
   accessToken(): Promise<string>;
   /** After a 401: drops the token so `accessToken` fetches a fresh one. */
   invalidate(token: string): Promise<void>;
+  /** Google's consent screen again; `cancelled` when Drive is still not allowed. */
+  reconsent(): Promise<void>;
   /** Unlink: revokes the app's grant at Google and drops the token. */
   unlink(): Promise<void>;
 };
@@ -96,16 +109,29 @@ export function createGoogleAuth(
     };
   };
 
+  /**
+   * Google's account and consent screens for every scope the app uses. The token is kept for
+   * backup only when Drive was allowed; an older native build reports no scopes: all granted.
+   */
+  const authorize = async () => {
+    let result: { accessToken: string; grantedScopes?: string[] };
+    try {
+      result = await requireNative().authorize(LINK_SCOPES);
+    } catch (e) {
+      throw e instanceof BackupError ? e : fromNative(e);
+    }
+    const driveGranted = result.grantedScopes?.includes(DRIVE_FILE) ?? true;
+    token = driveGranted ? result.accessToken : null;
+    return { bearer: result.accessToken, driveGranted };
+  };
+
   return {
     async link() {
-      let granted: string;
-      try {
-        granted = (await requireNative().authorize(LINK_SCOPES)).accessToken;
-      } catch (e) {
-        throw e instanceof BackupError ? e : fromNative(e);
-      }
-      token = granted;
-      return readAccount(granted);
+      const { bearer, driveGranted } = await authorize();
+      return { ...(await readAccount(bearer)), driveGranted };
+    },
+    async reconsent() {
+      if (!(await authorize()).driveGranted) throw new BackupError('cancelled');
     },
     async profile() {
       // Its own silent request with the profile scope: null when the grant lacks it (an older
