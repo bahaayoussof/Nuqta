@@ -52,6 +52,24 @@ const SWIPE_MIN = 40;
 const SLIDE = 32;
 const SLIDE_MS = 200;
 
+/**
+ * The step a horizontal swipe moves to, from the finger's screen direction (`1` = rightwards).
+ * Arabic reads right to left, so a right swipe is next; English mirrors it: a left swipe is next.
+ */
+export function swipeStep(finger: 1 | -1, layout: 'ltr' | 'rtl'): 1 | -1 {
+  return layout === 'rtl' ? finger : finger === 1 ? -1 : 1;
+}
+
+/**
+ * Where the card starts its slide for a step change (`step` 1 = next, -1 = previous, 0 = none), in
+ * px along x: it travels the way the swipe goes, so next comes in from the left in Arabic (moving
+ * rightwards) and from the right in English (moving leftwards).
+ */
+export function slideFrom(step: 1 | -1 | 0, layout: 'ltr' | 'rtl'): number {
+  if (step === 0) return 0;
+  return -swipeStep(step, layout) * SLIDE;
+}
+
 /** Where the dialog goes: below the hole, else above; `null` = neither side fits. */
 export function placeDialog(
   hole: Hole,
@@ -176,14 +194,15 @@ export function CoachMark({
     setHeights({ ...own, step, [key]: h });
   };
 
-  // The card slides in the direction of travel (next = rightwards, previous = leftwards) once it is
-  // placed for the new step; the ring just jumps. 0 = no slide (the first step).
+  // The card slides in the direction of travel (next = rightwards in Arabic, leftwards in English)
+  // once it is placed for the new step; the ring just jumps. 0 = no slide (the first step).
+  const layout = i18n.dir();
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [slide] = useState(() => new Animated.Value(0));
   const shown = top !== null;
   useEffect(() => {
     if (!shown) return;
-    slide.setValue(-dir * SLIDE);
+    slide.setValue(slideFrom(dir, layout));
     const animation = Animated.timing(slide, {
       toValue: 0,
       duration: SLIDE_MS,
@@ -192,15 +211,17 @@ export function CoachMark({
     });
     animation.start();
     return () => animation.stop();
-  }, [shown, step, dir, slide]);
+  }, [shown, step, dir, slide, layout]);
   const go = (d: 1 | -1) => {
     setDir(d);
     setStep(step + d);
   };
 
   const next = () => (last ? onFinish() : go(1));
-  // Swipe moves one step and never finishes the tour: right = next, left = previous.
-  const swipe = (d: 1 | -1) => {
+  // Swipe moves one step and never finishes the tour: toward the reading direction's start is
+  // next (right in Arabic, left in English).
+  const swipe = (finger: 1 | -1) => {
+    const d = swipeStep(finger, layout);
     const to = step + d;
     if (to >= 0 && to < steps.length) go(d);
   };
@@ -233,7 +254,7 @@ export function CoachMark({
               opacity: top === null ? 0 : 1,
               transform: [{ translateX: slide }],
             }}
-            direction={i18n.dir()}
+            direction={layout}
             onHeight={onDialogLayout}
             onSwipe={swipe}
           >
