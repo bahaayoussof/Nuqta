@@ -16,6 +16,7 @@ import {
   useBackupState,
   useConflictSheet,
 } from '@/features/backup/useBackup';
+import { useSetHomeTourDone } from '@/features/onboarding/HomeTour';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import { backupHealth } from '@/services/backup/backupHealth';
 import type { AppLanguage } from '@/features/settings/language';
@@ -42,6 +43,7 @@ export default function SettingsScreen() {
   const { data: backupState } = useBackupState();
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
+  const setHomeTourDone = useSetHomeTourDone();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
   // shows nothing (the row still offers it).
@@ -87,6 +89,15 @@ export default function SettingsScreen() {
                   })
                 : router.push('/(app)/backup' as Href)
             }
+          />,
+          <SettingsRow
+            key="homeTour"
+            icon="info"
+            label={t('settings:rows.homeTour')}
+            onPress={() => {
+              setHomeTourDone(false);
+              router.navigate('/(app)/(tabs)' as Href);
+            }}
           />,
         ])}
         {section(t('settings:sections.preferences'), [

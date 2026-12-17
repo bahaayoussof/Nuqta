@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type ScrollView } from 'react-native';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { CardSheet } from '@/design-system/CardSheet';
@@ -19,6 +19,7 @@ import { BackupWarning } from '@/features/backup/BackupWarning';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
+import { HomeTour } from '@/features/onboarding/HomeTour';
 import { formatMonthName } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
@@ -49,6 +50,12 @@ export default function HomeScreen() {
   const chartOut = t('chart.out');
   const currency = t('common:currency.EGP');
   const [adding, setAdding] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const netRef = useRef<View>(null);
+  const chartRef = useRef<View>(null);
+  const hasChart = months.some((m) => m.receivedMinor + m.paidMinor > 0n);
+  const addRef = useRef<View>(null);
+  const recentRef = useRef<View>(null);
 
   let body;
   if (loading) {
@@ -70,23 +77,25 @@ export default function HomeScreen() {
   } else {
     body = (
       <>
-        {months.some((m) => m.receivedMinor + m.paidMinor > 0n) ? (
-          <MonthlyBars
-            title={t('chart.title')}
-            receivedLabel={chartIn}
-            paidLabel={chartOut}
-            months={months.map(({ year, month, receivedMinor, paidMinor }) => {
-              const label = formatMonthName(year, month, language);
-              return {
-                label,
-                accessibilityLabel: `${label}, ${chartIn} ${formatAmount(receivedMinor, language)} ${currency}, ${chartOut} ${formatAmount(paidMinor, language)} ${currency}`,
-                receivedMinor,
-                paidMinor,
-              };
-            })}
-          />
+        {hasChart ? (
+          <View ref={chartRef} collapsable={false}>
+            <MonthlyBars
+              title={t('chart.title')}
+              receivedLabel={chartIn}
+              paidLabel={chartOut}
+              months={months.map(({ year, month, receivedMinor, paidMinor }) => {
+                const label = formatMonthName(year, month, language);
+                return {
+                  label,
+                  accessibilityLabel: `${label}, ${chartIn} ${formatAmount(receivedMinor, language)} ${currency}, ${chartOut} ${formatAmount(paidMinor, language)} ${currency}`,
+                  receivedMinor,
+                  paidMinor,
+                };
+              })}
+            />
+          </View>
         ) : null}
-        <View>
+        <View ref={recentRef} collapsable={false}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('recent.title')}
@@ -127,12 +136,13 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppScrollView contentContainerStyle={styles.content}>
+      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <HomeHeroCard
           greeting={greeting}
           owedToMe={owedToMe}
           iOwe={iOwe}
           net={net}
+          netRef={netRef}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
@@ -141,7 +151,16 @@ export default function HomeScreen() {
           {body}
         </View>
       </AppScrollView>
-      <Fab accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <HomeTour
+        ready={!loading && !error}
+        hasChart={hasChart}
+        scrollRef={scrollRef}
+        netRef={netRef}
+        recentRef={recentRef}
+        chartRef={chartRef}
+        addRef={addRef}
+      />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
       <CardSheet
         visible={adding}

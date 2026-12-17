@@ -22,5 +22,26 @@
     "title": "Recent transactions",
     "seeAll": "See all",
     "empty": "No transactions yet"
+  },
+  "tour": {
+    "next": "Next",
+    "skip": "Skip",
+    "done": "Done",
+    "net": {
+      "title": "Net balance",
+      "body": "This is your net balance with everyone. The number updates on its own."
+    },
+    "chart": {
+      "title": "Monthly chart",
+      "body": "See how your money moved over the months."
+    },
+    "add": {
+      "title": "Add button",
+      "body": "Add a transaction, a person or an occasion from here."
+    },
+    "recent": {
+      "title": "Recent transactions",
+      "body": "Tap any transaction to see its details."
+    }
   }
 }
