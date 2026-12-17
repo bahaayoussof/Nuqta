@@ -88,6 +88,6 @@
     },
     "withTransactionsHint": "هيتشالوا من الحساب نهائيًا",
     "personOnly": "احذف {{name}} بس",
-    "personOnlyHint": "المعاملات هتفضل بدون اسم"
+    "personOnlyHint": "المعاملات هتفضل باسمه والأرصدة زي ما هي"
   }
 }

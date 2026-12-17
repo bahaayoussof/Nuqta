@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { TextInput as RNTextInput, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/design-system/BottomSheet';
-import { Button } from '@/design-system/Button';
 import { DatePickerSheet } from '@/design-system/DatePickerSheet';
 import {
   ReceiptAmountInput,
@@ -117,9 +116,11 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
       <BottomSheet
         visible={item !== null && draft !== null && !picking}
         title={t('settings:sheetImport.edit.title')}
-        icon="pen"
         closeAccessibilityLabel={t('settings:sheetImport.close')}
         onClose={onClose}
+        primaryAction={
+          draft ? { label: t('settings:sheetImport.edit.save'), onPress: save } : undefined
+        }
       >
         {draft ? (
           <View style={styles.body}>
@@ -183,13 +184,6 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
                 />
               </ReceiptRow>
             </ReceiptCard>
-            <Button
-              label={t('settings:sheetImport.edit.save')}
-              onPress={save}
-              borderRadius={16}
-              gradientColors={isDark ? ['#FFFFFF', '#E8EEF6'] : undefined}
-              textColor={isDark ? '#0B0F17' : undefined}
-            />
           </View>
         ) : null}
       </BottomSheet>
@@ -222,7 +216,8 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
 }
 
 const useStyles = createStyles((t) => ({
-  body: { gap: spacing.space4 },
+  // The sheet's card adds no padding.
+  body: { padding: spacing.space4, gap: spacing.space4 },
   error: {
     marginTop: 8,
     textAlign: 'center',
