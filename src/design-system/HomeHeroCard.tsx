@@ -265,7 +265,6 @@ const useStyles = createStyles((t) => ({
   sideEnd: {
     alignSelf: 'flex-end',
     alignItems: 'flex-end',
-    // marginEnd: 16,
   },
   secondSide: {
     marginTop: 20,
