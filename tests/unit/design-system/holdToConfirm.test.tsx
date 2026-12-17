@@ -64,3 +64,20 @@ test('a screen reader activate confirms; not while loading or disabled', async (
   await advance(HOLD_MS * 2);
   expect(onConfirm).toHaveBeenCalledTimes(1);
 });
+
+test('the fill carries a white copy of the label over the red one', async () => {
+  const tree = await render(<HoldToConfirmButton label="احذف حسابي" onConfirm={jest.fn()} />);
+  const colorOf = (n: { props: { style?: unknown } }) => {
+    let color: string | undefined;
+    for (const s of [n.props.style].flat(Infinity)) {
+      if (s && typeof s === 'object' && 'color' in s) color = (s as { color: string }).color;
+    }
+    return color;
+  };
+  const colors = (root: typeof tree.root) =>
+    new Set(root.findAll((n) => n.props?.children === 'احذف حسابي').map(colorOf));
+  const fill = tree.root.find((n) => n.props?.testID === 'hold-to-confirm-fill');
+  expect(colors(fill)).toEqual(new Set(['#FFFFFF']));
+  // The red label underneath, plus the white copy in the fill.
+  expect(colors(tree.root).size).toBe(2);
+});

@@ -39,10 +39,11 @@ export interface HoldToConfirmButtonProps {
 }
 
 /**
- * A destructive confirm that has to be held: a light red tint grows from the reading start under
- * the red label while the finger stays down, and the action runs only when it is full. Letting go early empties it and
- * nothing happens. A screen reader's double tap confirms at once: the button sits in a
- * confirmation sheet that was already opened on purpose, and holding is not possible there.
+ * A destructive confirm that has to be held: solid red grows from the reading start while the
+ * finger stays down, and the part of the label it covers turns white, letter by letter. The action
+ * runs only when it is full. Letting go early empties it and nothing happens. A screen reader's
+ * double tap confirms at once: the button sits in a confirmation sheet that was already opened on
+ * purpose, and holding is not possible there.
  */
 export function HoldToConfirmButton({
   label,
@@ -57,7 +58,8 @@ export function HoldToConfirmButton({
   const colors = useColors();
   const isLight = useElevationScheme() === 'light';
   const [progress] = useState(() => new Animated.Value(0));
-  const [width, setWidth] = useState(0);
+  // The inside of the border: the fill grows to it, and the white label is laid out on it.
+  const [inner, setInner] = useState({ width: 0, height: 0 });
   const animation = useRef<Animated.CompositeAnimation | null>(null);
   const isDisabled = disabled || loading;
 
@@ -91,9 +93,13 @@ export function HoldToConfirmButton({
     animation.current.start();
   };
 
-  // A tint of the red, not the solid red: the label stays red and readable on it (owner's
-  // design, Dec 17).
-  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.27 : 0.4 };
+  // Solid red, the same as the label and border; the covered letters turn white (owner, Dec 17).
+  const red = { backgroundColor: colors.destructive };
+  const labelText = (color: string) => (
+    <Text numberOfLines={1} style={[styles.label, { color }]}>
+      {label}
+    </Text>
+  );
 
   return (
     <Pressable
@@ -109,7 +115,6 @@ export function HoldToConfirmButton({
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === 'activate' && !isDisabled) onConfirm();
       }}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[
         styles.base,
         height ? { height } : null,
@@ -120,25 +125,39 @@ export function HoldToConfirmButton({
         },
       ]}
     >
+      <View
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        onLayout={(e) =>
+          setInner({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
+        }
+      />
       {loading ? (
         <>
-          <View style={[StyleSheet.absoluteFill, tint]} />
-          <ActivityIndicator color={colors.destructive} />
+          <View style={[StyleSheet.absoluteFill, red]} />
+          <ActivityIndicator color={colors.destructiveText} />
         </>
       ) : (
         <>
+          {labelText(colors.destructive)}
+          {/* The fill clips a white copy of the label laid out exactly over the red one. */}
           <Animated.View
             testID="hold-to-confirm-fill"
             pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
             style={[
               styles.fill,
-              tint,
-              { width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, width] }) },
+              red,
+              {
+                width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, inner.width] }),
+              },
             ]}
-          />
-          <Text numberOfLines={1} style={[styles.label, { color: colors.destructive }]}>
-            {label}
-          </Text>
+          >
+            <View style={[styles.cover, { width: inner.width, height: inner.height }]}>
+              {labelText(colors.destructiveText)}
+            </View>
+          </Animated.View>
         </>
       )}
     </Pressable>
@@ -156,7 +175,16 @@ const useStyles = createStyles((t) => ({
     width: '100%',
   },
   // From the reading start: right in Arabic, left in English.
-  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+  fill: { position: 'absolute', top: 0, bottom: 0, start: 0, overflow: 'hidden' },
+  // Same box and centring as the button itself, so the white letters sit on the red ones.
+  cover: {
+    position: 'absolute',
+    top: 0,
+    start: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.space4,
+  },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,
