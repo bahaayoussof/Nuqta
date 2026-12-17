@@ -26,7 +26,8 @@ export function defaultCountry(): CountryCode {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { getLocales } = require('expo-localization') as typeof import('expo-localization');
-    const region = getLocales()[0]?.regionCode;    return region && isSupportedCountry(region) ? region : 'EG';
+    const region = getLocales()[0]?.regionCode;
+    return region && isSupportedCountry(region) ? region : 'EG';
   } catch {
     return 'EG';
   }

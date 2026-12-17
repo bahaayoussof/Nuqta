@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { FormGroup } from '@/design-system/FormGroup';
@@ -25,15 +25,12 @@ export interface PersonFormProps {
 
 export function PersonForm({ initialValues, onSubmit, pending, errorKey }: PersonFormProps) {
   const { t } = useTranslation('persons');
-  const { control, handleSubmit, watch, setValue } = useForm<
-    PersonFormValues,
-    unknown,
-    PersonInput
-  >({
+  const { control, handleSubmit, setValue } = useForm<PersonFormValues, unknown, PersonInput>({
     ...personFormOptions,
     defaultValues: initialValues ?? emptyPersonValues(),
   });
-  const phoneCountry = watch('phoneCountry');
+  // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).
+  const phoneCountry = useWatch({ control, name: 'phoneCountry' });
   const phoneSections = useMemo(
     () => ({
       device: t('form.phoneCountryDevice'),

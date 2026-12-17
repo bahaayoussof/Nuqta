@@ -41,23 +41,27 @@ Previous Sync Impact Report (1.0.0, initial ratification) retained below for his
 ## Core Principles
 
 ### I. Spec-Driven Development
+
 Every feature MUST follow the flow: Spec → Clarify → Plan → Tasks → Analyze → Implement →
 Verify/Converge. Implementation MUST NOT begin before spec, plan, and tasks are approved.
 Requirements MUST NOT be invented during implementation — new needs discovered mid-build go back
 through Clarify/Spec, not straight into code.
 
 ### II. Simplicity / YAGNI
+
 Prefer the smallest architecture that safely satisfies approved requirements. Speculative
 abstractions, premature optimization, and unnecessary dependencies MUST be avoided. Architecture
 stays practical and feature-oriented rather than generalized for hypothetical future needs.
 
 ### III. Domain Correctness First
+
 Transactions are the financial source of truth; balances MUST always be derived from transactions,
 never stored as an independently-editable value. Financial calculations MUST be deterministic and
 independently testable. Money MUST use precision-safe representation (e.g. integer minor units or
 a decimal library) — unsafe floating-point arithmetic for money is prohibited.
 
 ### IV. Security by Default
+
 User data lives on the device by default and MUST NOT leave it except through the user-initiated
 Google Drive backup. The backup MUST request only the `drive.file` scope (plus
 `userinfo.email` and `userinfo.profile` to show the linked account's email, name and photo),
@@ -70,20 +74,24 @@ client secret. A restored or merged backup MUST be validated (schema version rea
 bytes, integrity check) before it replaces or touches the live store.
 
 ### V. Shared Design System
+
 One purpose maps to one shared component — duplicate visual/component patterns MUST NOT be
 created. Approved design tokens and shared components are the implementation source of truth, while specs/DESIGN.md and the approved Component Showcase remain the visual source of truth.
 Design-system changes MUST propagate consistently across the app rather than being patched locally.
 
 ### VI. Arabic/RTL as a First-Class Requirement
+
 The app is Arabic-first and RTL-first, English-ready from the beginning. Screens MUST NOT contain
 hardcoded user-facing text. Dates, numbers, and currency MUST be locale-aware.
 
 ### VII. Test Critical Behavior
+
 Tests are mandatory for financial calculations, transaction direction semantics, domain rules, and
 validation. Important forms and mutation flows require component/integration tests. Visual
 implementation details MUST NOT be over-tested (no brittle snapshot/pixel-level tests of styling).
 
 ### VIII. Clear Responsibility Boundaries
+
 Business logic MUST NOT live in UI components. Screens MUST NOT contain database logic. Preferred
 flow: UI → feature hooks/use cases → repository layer → on-device local store. Only the backup
 layer talks to Google Drive and the Google authorization module; repositories and screens MUST
@@ -91,6 +99,7 @@ NOT call either directly. TanStack Query owns the query and mutation lifecycle (
 invalidation); Zustand is only for transient UI/client state.
 
 ### IX. Scope Discipline
+
 MVP scope MUST stay focused. The app is local-first: one on-device store per device, usable with
 no account. The following are out of scope unless explicitly approved in a later spec: custom
 backend, any hosted database or server-side sync, Google Drive as primary storage, AI features,
@@ -101,6 +110,7 @@ backup is newer. Background backup scheduling, field-level merging, and backup e
 user password each require approval in their own spec.
 
 ### X. Agent Safety and Change Discipline
+
 Agents MUST read the constitution and relevant specs before substantial work. Changes MUST stay
 scoped to the task; existing shared components MUST be reused rather than re-created; unrelated
 refactors MUST be avoided.
@@ -155,17 +165,17 @@ no vague names (`new`, `changes`, `update`, `test-branch`, `temp`). A branch nam
 actual purpose. One purpose per branch — unrelated work MUST NOT be mixed into the same branch, and
 prefixes MUST NOT be nested (e.g. `feature/auth/fix/login` is not allowed).
 
-| Prefix | Use | Example |
-|---|---|---|
-| `feature/<NNN>-<name>` | Spec Kit feature work; `<NNN>-<name>` MUST match the feature's `specs/<NNN>-<name>/` directory | `feature/001-authentication` |
-| `fix/<short-description>` | Normal bug fixes found during development or after integration (not production emergencies) | `fix/auth-session-expiry` |
-| `hotfix/<short-description>` | Urgent production-critical fixes only — MUST NOT be used for ordinary development bugs | `hotfix/auth-login-crash` |
-| `chore/<short-description>` | Tooling/dependency/config/repo maintenance with no product behavior change | `chore/update-dependencies` |
-| `refactor/<short-description>` | Restructuring code with no intended behavior change | `refactor/auth-repository` |
-| `docs/<short-description>` | Documentation-only changes | `docs/update-architecture` |
-| `test/<short-description>` | Branches whose primary purpose is adding/improving tests | `test/auth-rls-coverage` |
-| `spike/<short-description>` | Temporary investigation/experiment — MUST NOT be treated as production-ready unless explicitly converted into planned work | `spike/offline-storage` |
-| `release/<version>` | Release branches — created only when explicitly requested, never proactively | `release/1.0.0` |
+| Prefix                         | Use                                                                                                                        | Example                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `feature/<NNN>-<name>`         | Spec Kit feature work; `<NNN>-<name>` MUST match the feature's `specs/<NNN>-<name>/` directory                             | `feature/001-authentication` |
+| `fix/<short-description>`      | Normal bug fixes found during development or after integration (not production emergencies)                                | `fix/auth-session-expiry`    |
+| `hotfix/<short-description>`   | Urgent production-critical fixes only — MUST NOT be used for ordinary development bugs                                     | `hotfix/auth-login-crash`    |
+| `chore/<short-description>`    | Tooling/dependency/config/repo maintenance with no product behavior change                                                 | `chore/update-dependencies`  |
+| `refactor/<short-description>` | Restructuring code with no intended behavior change                                                                        | `refactor/auth-repository`   |
+| `docs/<short-description>`     | Documentation-only changes                                                                                                 | `docs/update-architecture`   |
+| `test/<short-description>`     | Branches whose primary purpose is adding/improving tests                                                                   | `test/auth-rls-coverage`     |
+| `spike/<short-description>`    | Temporary investigation/experiment — MUST NOT be treated as production-ready unless explicitly converted into planned work | `spike/offline-storage`      |
+| `release/<version>`            | Release branches — created only when explicitly requested, never proactively                                               | `release/1.0.0`              |
 
 **Branch lifecycle**: `master` is the stable integration baseline; new work starts from the latest
 appropriate `master` state unless explicitly decided otherwise. Every Spec Kit feature gets its own
