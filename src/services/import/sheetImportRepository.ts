@@ -1,0 +1,80 @@
+import { randomUUID } from 'expo-crypto';
+
+import { foldLabel, type ImportItem } from '@/features/sheetImport/plan';
+import { LocalStoreError } from '@/services/local/db';
+import { type Change, requireCurrentStore } from '@/services/local/localStore';
+
+export type SheetImportErrorCategory = 'storage_full' | 'failed';
+
+export class SheetImportError extends Error {
+  readonly category: SheetImportErrorCategory;
+
+  constructor(category: SheetImportErrorCategory, cause?: unknown) {
+    super(category, { cause });
+    this.name = 'SheetImportError';
+    this.category = category;
+  }
+}
+
+export interface SheetImportResult {
+  persons: number;
+  transactions: number;
+}
+
+/**
+ * The writes for the items the user chose: one new person per distinct name (folded, so "أحمد"
+ * and "احمد" are one person) and one transaction per item, with its own date and note and no
+ * occasion. People already in Nuqta are never changed; whether their names are skipped or made
+ * again was settled on the review screen. Every item must already be valid.
+ */
+export function planChanges(
+  items: readonly ImportItem[],
+  newId: () => string = randomUUID,
+): { changes: Change[]; result: SheetImportResult } {
+  const changes: Change[] = [];
+  const people = new Map<string, string>();
+
+  for (const item of items) {
+    const name = item.name.trim();
+    const key = foldLabel(name);
+    let personId = people.get(key);
+    if (!personId) {
+      personId = newId();
+      people.set(key, personId);
+      changes.push({
+        entity: 'person',
+        kind: 'create',
+        id: personId,
+        values: { name, phone: null, relationship: null, notes: null },
+      });
+    }
+    const note = item.note.trim();
+    changes.push({
+      entity: 'transaction',
+      kind: 'create',
+      id: newId(),
+      values: {
+        person_id: personId,
+        occasion_id: null,
+        direction: item.direction,
+        amount_minor: item.amountMinor!,
+        transaction_date: item.date,
+        note: note === '' ? null : note,
+      },
+    });
+  }
+
+  return { changes, result: { persons: people.size, transactions: items.length } };
+}
+
+/** Saves the items in one transaction: all of them or, when any write fails, none. */
+export async function importSheet(items: readonly ImportItem[]): Promise<SheetImportResult> {
+  const { changes, result } = planChanges(items);
+  try {
+    await requireCurrentStore().writeMany(changes);
+  } catch (e) {
+    const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    throw new SheetImportError(full ? 'storage_full' : 'failed', e);
+  }
+  return result;
+}

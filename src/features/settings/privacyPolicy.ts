@@ -177,7 +177,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. The only thing that can reach us is a message you choose to send from the app's contact page.",
-              "If you link Google Drive, the app saves copies of your notebook in a folder named \"Nuqta\" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else. We can't see it.",
+              'If you link Google Drive, the app saves copies of your notebook in a folder named "Nuqta" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else. We can\'t see it.',
               'Nuqta has no ads, no analytics, no crash reporting and no tracking.',
             ],
           },
@@ -220,7 +220,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             rows: [
               [
                 'drive.file',
-                "To create the \"Nuqta\" folder in your Drive and save, list, restore and delete Nuqta's backup files in it. Nuqta reaches only the files it created itself, and can't see or change any other file in your Drive.",
+                'To create the "Nuqta" folder in your Drive and save, list, restore and delete Nuqta\'s backup files in it. Nuqta reaches only the files it created itself, and can\'t see or change any other file in your Drive.',
               ],
               ['userinfo.email', 'To show which Google account your backups go to.'],
               [
@@ -263,7 +263,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
               "On your phone: your notebook stays until you erase it. When you delete a person, occasion or transaction, it's removed from the phone and left out of new backups. If you delete a person but keep their transactions, only that person's name stays with those transactions. To erase everything from the phone, uninstall Nuqta, or open Android Settings > Apps > Nuqta > Storage > Clear storage (names vary by phone).",
               'Signing out: in Nuqta, open Settings > Account > Sign out. The app asks Google to end its access to your Drive and removes your account details from the app. Your notebook stays on the phone and your backups stay in Drive.',
               "Older backups: the app keeps the 3 newest backups in Drive, so data you deleted can stay in them until newer backups replace them. To remove it right away, delete Nuqta's backups from Drive as described next.",
-              "Backups in Drive: delete the \"Nuqta\" folder from Google Drive, then empty the bin. Backups made before this update sit in hidden app data: open Google Drive in a web browser, go to Settings > Manage apps, find Nuqta, then choose Options > Delete hidden app data. Data deleted from Drive follows Google's own deletion timeline.",
+              'Backups in Drive: delete the "Nuqta" folder from Google Drive, then empty the bin. Backups made before this update sit in hidden app data: open Google Drive in a web browser, go to Settings > Manage apps, find Nuqta, then choose Options > Delete hidden app data. Data deleted from Drive follows Google\'s own deletion timeline.',
               "You can remove the app's access at any time from your Google account at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).",
             ],
           },

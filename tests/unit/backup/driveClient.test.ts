@@ -1,7 +1,11 @@
 // Drive backup trial: the Drive REST client over a fake fetch. Only the "Nuqta" folder (drive.file),
 // created when missing; a 401 or a missing scope retried once with a fresh token; Drive's errors
 // mapped to the codes the screens show.
-import { createDriveClient, type FetchLike, type FolderIdStore } from '@/services/backup/driveClient';
+import {
+  createDriveClient,
+  type FetchLike,
+  type FolderIdStore,
+} from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };

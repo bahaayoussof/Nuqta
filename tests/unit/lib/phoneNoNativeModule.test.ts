@@ -1,10 +1,10 @@
 // A binary built before expo-localization: importing the module throws. The phone helpers must
-// still load and never throw (crash 2026-12-17).
+// still load and never throw (crash 2026-12-17). jest hoists the mock above the import.
+import { defaultCountry, formatPhoneDisplay } from '@/lib/phone';
+
 jest.mock('expo-localization', () => {
   throw new Error("Cannot find native module 'ExpoLocalization'");
 });
-
-import { defaultCountry, formatPhoneDisplay } from '@/lib/phone';
 
 test('defaultCountry falls back to Egypt', () => {
   expect(defaultCountry()).toBe('EG');

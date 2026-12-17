@@ -159,6 +159,36 @@ async function getRecord(db: Db, entity: Entity, id: string): Promise<LocalRecor
   return rows[0] ?? null;
 }
 
+/** One create or edit of a record (`writeChange`, `writeMany`). */
+export type Change = { entity: Entity; kind: OpKind; id: string; values: Record<string, Value> };
+
+/** Writes one change inside a running transaction; an edit that changes nothing writes nothing. */
+async function applyChange(tx: Db, { entity, kind, id, values }: Change) {
+  const { table, fields } = ENTITIES[entity];
+  if (kind === 'create') {
+    const now = nextStamp(null);
+    const row = pick(values, fields);
+    await tx.runAsync(
+      `INSERT INTO ${table} (id, ${fields.join(', ')}, created_at, updated_at)
+       VALUES (?, ${fields.map(() => '?').join(', ')}, ?, ?)`,
+      [id, ...fields.map((f) => row[f]), now, now],
+    );
+    return getRecord(tx, entity, id);
+  }
+
+  const rec = await getRecord(tx, entity, id);
+  if (!rec) return null;
+  const stamp = nextStamp(rec.updated_at);
+
+  const diff = fields.filter((f) => values[f] !== undefined && !same(values[f], rec[f]));
+  if (diff.length === 0) return rec;
+  await tx.runAsync(
+    `UPDATE ${table} SET ${diff.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
+    [...diff.map((f) => values[f] ?? null), stamp, id],
+  );
+  return getRecord(tx, entity, id);
+}
+
 export type LocalStore = Awaited<ReturnType<typeof createLocalStore>>;
 
 export async function createLocalStore(db: Db) {
@@ -227,30 +257,15 @@ export async function createLocalStore(db: Db) {
      * merge of two devices' backups relies on. An edit that changes nothing writes nothing.
      */
     writeChange: (entity: Entity, kind: OpKind, id: string, values: Record<string, Value>) =>
+      inTx(db, (tx) => applyChange(tx, { entity, kind, id, values })),
+
+    /**
+     * Several creates/edits in one transaction: all of them are saved, or none (sheet import).
+     * Each is stamped as `writeChange` stamps it.
+     */
+    writeMany: (changes: readonly Change[]) =>
       inTx(db, async (tx) => {
-        const { table, fields } = ENTITIES[entity];
-        if (kind === 'create') {
-          const now = nextStamp(null);
-          const row = pick(values, fields);
-          await tx.runAsync(
-            `INSERT INTO ${table} (id, ${fields.join(', ')}, created_at, updated_at)
-             VALUES (?, ${fields.map(() => '?').join(', ')}, ?, ?)`,
-            [id, ...fields.map((f) => row[f]), now, now],
-          );
-          return getRecord(tx, entity, id);
-        }
-
-        const rec = await getRecord(tx, entity, id);
-        if (!rec) return null;
-        const stamp = nextStamp(rec.updated_at);
-
-        const diff = fields.filter((f) => values[f] !== undefined && !same(values[f], rec[f]));
-        if (diff.length === 0) return rec;
-        await tx.runAsync(
-          `UPDATE ${table} SET ${diff.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
-          [...diff.map((f) => values[f] ?? null), stamp, id],
-        );
-        return getRecord(tx, entity, id);
+        for (const change of changes) await applyChange(tx, change);
       }),
 
     /**

@@ -1,10 +1,12 @@
 {
   "sections": {
+    "data": "Data",
     "preferences": "Preferences",
     "privacy": "Privacy",
     "about": "About the app"
   },
   "rows": {
+    "import": "Import from a sheet",
     "account": "Account",
     "appearance": "Appearance",
     "language": "Language",
@@ -76,6 +78,105 @@
       "kind": "Type: {{kind}}",
       "app": "App version: {{version}}",
       "device": "Phone: {{os}} {{version}}"
+    }
+  },
+  "sheetImport": {
+    "title": "Import from a sheet",
+    "back": "Back",
+    "close": "Close",
+    "readFailed": "We couldn't read this file. Make sure it's a CSV file.",
+    "empty": "The file is empty.",
+    "noRows": "The file only has a header row, with no rows under it.",
+    "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
+    "retry": "Try again",
+    "failed": "We couldn't add them, and nothing was saved. Try again.",
+    "storageFull": "Your device storage is full, and nothing was saved.",
+    "step": "Step {{n}} of 3",
+    "pick": {
+      "title": "Choose the file",
+      "intro": "Download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV), then pick it here. Nothing is saved until you tap Add.",
+      "hint": "Usual columns: Name, Paid, Received, Notes.",
+      "button": "Choose a CSV file",
+      "another": "Choose another file",
+      "rows": "{{n}} rows",
+      "next": "Continue"
+    },
+    "columns": {
+      "title": "Match the columns",
+      "hint": "Pick what each column means, and drag ⠿ to reorder the columns.",
+      "mapped": "Matched: {{n}}",
+      "ignored": "Ignored: {{n}}",
+      "next": "Continue to review",
+      "needed": "Pick the name column, and the Paid or Received column.",
+      "taken": "Used",
+      "custom": "Type another column name…",
+      "customTitle": "Column name",
+      "customHint": "Type the column's name as it is in the sheet. Its value goes into each row's note.",
+      "customPlaceholder": "For example: Occasion",
+      "customTaken": "This name is already used by another column",
+      "customConfirm": "Done",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "drag": "Drag to reorder the column"
+    },
+    "targets": {
+      "name": "Name",
+      "paid": "Paid",
+      "received": "Received",
+      "notes": "Notes",
+      "date": "Date",
+      "ignore": "Ignore"
+    },
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date"
+    },
+    "review": {
+      "title": "Review the import",
+      "total": "To add: paid {{paid}} · received {{received}}",
+      "totalsMatch": "Matches the sheet's totals row.",
+      "totalsMismatch": "Differs from the sheet's totals row.",
+      "columns": "Columns",
+      "columnsValue": "Matched",
+      "all": "All ({{n}})",
+      "paid": "Paid ({{n}})",
+      "received": "Received ({{n}})",
+      "existing": "Names you already have: {{names}} ({{rows}} rows)",
+      "skipExisting": "Skip them",
+      "createExisting": "New person",
+      "willSkip": "Already there, will be skipped",
+      "flagged": "Rows to fix before they can be added: {{n}}",
+      "empty": "This sheet has no amounts.",
+      "noName": "No name",
+      "include": "Add",
+      "edit": "Edit",
+      "add": "Add",
+      "nothing": "No rows will be added."
+    },
+    "issues": {
+      "noName": "No name",
+      "nameTooLong": "Name longer than 100 characters",
+      "badAmount": "The amount isn't a valid number",
+      "negativeAmount": "The amount is negative",
+      "noteTooLong": "Note longer than 500 characters"
+    },
+    "edit": {
+      "title": "Edit row",
+      "personPlaceholder": "Type the name",
+      "nameRequired": "Type the name.",
+      "nameTooLong": "The name is longer than 100 characters.",
+      "save": "Save"
+    },
+    "done": {
+      "title": "Import finished",
+      "added": "Added: {{n}}",
+      "people": "New people: {{n}}",
+      "skipped": "Skipped: {{n}}",
+      "failed": "Failed: {{n}}",
+      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "finish": "Done",
+      "again": "Import another file"
     }
   }
 }
