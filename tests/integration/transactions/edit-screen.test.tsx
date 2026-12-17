@@ -1,6 +1,6 @@
 // 005 T075 (US4): Edit / Details — pre-fill with every field, archived references kept with
 // `form.archivedSuffix` and never offered as new choices (US4 #3), delete Cancel changes nothing
-// (US4 #4: rendered Transaction Details, real Dialog, real local store).
+// (US4 #4: rendered Transaction Details, real BottomSheet, real local store).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createFormControl } from 'react-hook-form';
 import { Text } from 'react-native';
@@ -8,7 +8,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import TransactionDetailsScreen from '@/app/(app)/transaction/[id]/index';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import i18n from '@/i18n';
 
 import {
@@ -32,6 +32,9 @@ import {
 import type { TransactionInput } from '@/types/transactions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+// Rendered screens over a real local store: 5 s timed out under full-suite load.
+jest.setTimeout(15_000);
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -152,7 +155,7 @@ test('Details → delete → Cancel: dialog shown, then closed; transaction, lis
   for (let i = 0; i < 300 && buttonByLabel(t('details.delete')).length === 0; i++) {
     await act(() => new Promise((r) => setTimeout(r, 10)));
   }
-  const dialog = () => tree.root.findByType(Dialog);
+  const dialog = () => tree.root.findByType(BottomSheet);
   const hasText = (text: string) =>
     tree.root.findAll((n) => n.type === Text && n.props.children === text).length > 0;
 
@@ -170,6 +173,10 @@ test('Details → delete → Cancel: dialog shown, then closed; transaction, lis
 
   await act(async () => buttonByLabel(t('delete.cancel'))[0].props.onPress());
   expect(dialog().props.visible).toBe(false);
+  // The sheet slides out before it unmounts.
+  for (let i = 0; i < 100 && hasText(t('delete.title')); i++) {
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+  }
   expect(hasText(t('delete.title'))).toBe(false);
   expect(mockRouter.back).not.toHaveBeenCalled();
 

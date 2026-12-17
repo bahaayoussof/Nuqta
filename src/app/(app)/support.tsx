@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { FormGroup } from '@/design-system/FormGroup';
 import { FormScreen } from '@/design-system/FormScreen';
 import { Icon } from '@/design-system/Icon';
@@ -244,19 +244,17 @@ export default function SupportScreen() {
           </FormGroup>
         </FormScreen>
 
-        <Dialog
+        <BottomSheet
           visible={noMailApp}
           title={t('settings:support.noMailTitle')}
-          description={t('settings:support.noMailBody', { email: SUPPORT_EMAIL })}
+          message={t('settings:support.noMailBody', { email: SUPPORT_EMAIL })}
+          closeAccessibilityLabel={t('settings:support.ok')}
           cancelLabel={t('settings:support.ok')}
-          onCancel={() => setNoMailApp(false)}
-          extraActions={[
-            {
-              label: t('settings:support.copyEmail'),
-              onPress: () => void copyEmail(),
-              variant: 'primary',
-            },
-          ]}
+          onClose={() => setNoMailApp(false)}
+          primaryAction={{
+            label: t('settings:support.copyEmail'),
+            onPress: () => void copyEmail(),
+          }}
         />
 
         <ToastOverlay>

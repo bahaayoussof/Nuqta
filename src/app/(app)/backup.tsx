@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { FormGroup } from '@/design-system/FormGroup';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
@@ -231,10 +231,10 @@ export default function BackupScreen() {
           setDisplayName.mutate(name, { onSuccess: () => showNameSaved() });
         }}
       />
-      <Dialog
+      <BottomSheet
         visible={confirm === 'restore'}
         title={t(found ? 'backup:restoreConfirm.foundTitle' : 'backup:restoreConfirm.title')}
-        description={
+        message={
           found
             ? t('backup:restoreConfirm.foundBody', {
                 date: formatDateTime(found.createdAt, i18n.language),
@@ -251,30 +251,40 @@ export default function BackupScreen() {
                   .join(' ')
               : undefined
         }
+        closeAccessibilityLabel={t('backup:restoreConfirm.cancel')}
         cancelLabel={t('backup:restoreConfirm.cancel')}
-        confirmLabel={found || latest.data ? t('backup:restoreConfirm.confirm') : undefined}
+        onClose={() => {
+          setConfirm(null);
+          setFound(null);
+        }}
         // Restoring is the step the user asked for, not a delete: the normal action style.
-        confirmVariant="primary"
-        onCancel={() => {
-          setConfirm(null);
-          setFound(null);
-        }}
-        onConfirm={() => {
-          setConfirm(null);
-          setFound(null);
-          actions.restore.mutate(undefined, { onSuccess: () => showRestored() });
-        }}
+        primaryAction={
+          found || latest.data
+            ? {
+                label: t('backup:restoreConfirm.confirm'),
+                onPress: () => {
+                  setConfirm(null);
+                  setFound(null);
+                  actions.restore.mutate(undefined, { onSuccess: () => showRestored() });
+                },
+              }
+            : undefined
+        }
       />
-      <Dialog
+      <BottomSheet
         visible={confirm === 'unlink'}
         title={t('backup:unlinkConfirm.title')}
-        description={t('backup:unlinkConfirm.body')}
+        message={t('backup:unlinkConfirm.body')}
+        closeAccessibilityLabel={t('backup:unlinkConfirm.cancel')}
         cancelLabel={t('backup:unlinkConfirm.cancel')}
-        confirmLabel={t('backup:unlinkConfirm.confirm')}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          setConfirm(null);
-          actions.unlink.mutate();
+        onClose={() => setConfirm(null)}
+        primaryAction={{
+          label: t('backup:unlinkConfirm.confirm'),
+          tone: 'destructive',
+          onPress: () => {
+            setConfirm(null);
+            actions.unlink.mutate();
+          },
         }}
       />
     </View>

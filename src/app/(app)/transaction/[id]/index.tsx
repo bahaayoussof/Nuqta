@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import {
   ReceiptAmount,
   ReceiptCard,
@@ -27,7 +27,7 @@ import { formatAmount } from '@/lib/money';
 /**
  * Transaction Details (spec US4, DESIGN.md §31, Receipt redesign): detail header, shared ReceiptCard
  * (state-colored amount + status chip, person / occasion / date / optional note / profile link),
- * edit + delete (archive, shared Dialog). Missing or archived → `errors.notFound`.
+ * edit + delete (archive, shared BottomSheet). Missing or archived → `errors.notFound`.
  */
 export default function TransactionDetailsScreen() {
   const styles = useStyles();
@@ -151,15 +151,19 @@ export default function TransactionDetailsScreen() {
       />
       {body}
 
-      <Dialog
+      <BottomSheet
         visible={confirming}
         title={t('delete.title')}
-        description={t('delete.body')}
+        message={t('delete.body')}
+        closeAccessibilityLabel={t('delete.cancel')}
+        onClose={closeDialog}
+        primaryAction={{
+          label: t('delete.confirm'),
+          onPress: archive,
+          loading: archiving,
+          tone: 'destructive',
+        }}
         cancelLabel={t('delete.cancel')}
-        confirmLabel={t('delete.confirm')}
-        onCancel={closeDialog}
-        onConfirm={archive}
-        confirmLoading={archiving}
         errorText={archiveError && !archiving ? t(archiveError) : null}
       />
     </View>

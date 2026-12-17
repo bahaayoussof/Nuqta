@@ -197,7 +197,7 @@ test('linked without a name or photo: the email alone and the placeholder avatar
   expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-photo')).toHaveLength(0);
 });
 
-test('the restore dialog uses the normal action style, cancel left and restore right', async () => {
+test('the restore sheet: outlined cancel at the row start, filled restore at its end', async () => {
   await linked();
   await harness.seedPerson({ name: 'Amal' });
   onDrive = [backup];
@@ -215,16 +215,18 @@ test('the restore dialog uses the normal action style, cancel left and restore r
   expect(confirm.props.variant).toBe('primary');
   // Unsaved data here: the dialog says it would be lost.
   expect(texts().join(' ')).toContain(i18n.t('backup:restoreConfirm.unsaved'));
-  // The actions row keeps cancel then restore, left to right, even in Arabic.
+  // One row: cancel, then restore (start to end).
   const flat = (n: { props: { style?: unknown } }) =>
     Object.assign({}, ...[n.props.style].flat(Infinity).filter(Boolean));
   let row = confirm.parent!;
   while (flat(row).flexDirection !== 'row') row = row.parent!;
-  expect(flat(row)).toMatchObject({ direction: 'ltr', flexDirection: 'row' });
-  const labels = row.findAll((n) => typeof n.props?.label === 'string' && n.props.variant);
-  expect(labels.map((n) => n.props.label)).toEqual([
-    i18n.t('backup:restoreConfirm.cancel'),
-    i18n.t('backup:restoreConfirm.confirm'),
+  const buttons = row.findAll(
+    (n) => typeof n.props?.label === 'string' && typeof n.props.variant === 'string',
+    { deep: false },
+  );
+  expect(buttons.map((n) => [n.props.label, n.props.variant])).toEqual([
+    [i18n.t('backup:restoreConfirm.cancel'), 'outline'],
+    [i18n.t('backup:restoreConfirm.confirm'), 'primary'],
   ]);
 });
 

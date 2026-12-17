@@ -7,7 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
@@ -336,15 +336,19 @@ export default function OccasionDetailsScreen() {
         />
       ) : null}
 
-      <Dialog
+      <BottomSheet
         visible={confirming}
         title={t('delete.title')}
-        description={t('delete.body')}
+        message={t('delete.body')}
+        closeAccessibilityLabel={t('delete.cancel')}
+        onClose={closeDialog}
+        primaryAction={{
+          label: t('delete.confirm'),
+          onPress: archive,
+          loading: archiving,
+          tone: 'destructive',
+        }}
         cancelLabel={t('delete.cancel')}
-        confirmLabel={t('delete.confirm')}
-        onCancel={closeDialog}
-        onConfirm={archive}
-        confirmLoading={archiving}
         errorText={archiveError && !archiving ? t(archiveError) : null}
       />
     </View>

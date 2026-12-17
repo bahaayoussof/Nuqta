@@ -8,7 +8,7 @@ import { Image, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import SupportScreen from '@/app/(app)/support';
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { TextInput } from '@/design-system/TextInput';
 import i18n from '@/i18n';
 import { sendSupportMessage } from '@/services/support/supportSender';
@@ -222,12 +222,12 @@ test('no mail app: the address is shown and can be copied', async () => {
   const tree = await render();
   await type(tree, s('message'), 'سؤال');
   await press(tree, s('send'));
-  const dialog = tree.root.findByType(Dialog);
-  expect(dialog.props.visible).toBe(true);
-  expect(dialog.props.description).toBe(s('noMailBody', { email: 'baha2.youssef@gmail.com' }));
-  await act(async () => dialog.props.extraActions[0].onPress());
+  const sheet = tree.root.findByType(BottomSheet);
+  expect(sheet.props.visible).toBe(true);
+  expect(sheet.props.message).toBe(s('noMailBody', { email: 'baha2.youssef@gmail.com' }));
+  await act(async () => sheet.props.primaryAction.onPress());
   expect(copy).toHaveBeenCalledWith('baha2.youssef@gmail.com');
-  expect(tree.root.findByType(Dialog).props.visible).toBe(false);
+  expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
   expect(texts(tree.root)).toContain(s('copied'));
 });
 

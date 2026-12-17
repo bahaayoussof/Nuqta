@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { Dialog } from '@/design-system/Dialog';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { formatDateTime } from '@/lib/dates';
 
 import {
@@ -26,34 +26,32 @@ export function ConflictDialog() {
   const errorKey = busy ? null : backupActionErrorKey(failed);
 
   return (
-    <Dialog
+    <BottomSheet
       visible={Boolean(conflict) && !dismissed}
       title={t('backup:conflict.title')}
-      description={t('backup:conflict.body', {
+      message={t('backup:conflict.body', {
         date: conflict ? formatDateTime(conflict.createdAt, i18n.language) : '',
       })}
+      closeAccessibilityLabel={t('backup:conflict.later')}
       cancelLabel={t('backup:conflict.later')}
-      onCancel={() => setDismissed(true)}
+      onClose={() => setDismissed(true)}
       errorText={errorKey ? t(errorKey) : null}
       extraActions={[
         {
           label: t('backup:conflict.merge'),
           hint: t('backup:conflict.mergeHint'),
-          variant: 'primary',
           loading: actions.merge.isPending,
           onPress: () => !busy && actions.merge.mutate(),
         },
         {
           label: t('backup:conflict.restore'),
           hint: t('backup:conflict.restoreHint'),
-          variant: 'secondary',
           loading: actions.restore.isPending,
           onPress: () => !busy && actions.restore.mutate(),
         },
         {
           label: t('backup:conflict.keepMine'),
           hint: t('backup:conflict.keepMineHint'),
-          variant: 'secondary',
           loading: actions.keepMine.isPending,
           onPress: () => !busy && actions.keepMine.mutate(),
         },
