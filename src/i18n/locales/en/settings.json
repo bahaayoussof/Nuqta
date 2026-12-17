@@ -186,7 +186,7 @@
     "body": "This deletes your account, your backups on Google Drive and all your data on this device, and the app starts over from the beginning. It can't be undone.",
     "bodyDeviceOnly": "This deletes all your data on this device, and the app starts over from the beginning. It can't be undone.",
     "hold": "Delete my account",
-    "holdHint": "Keep holding the button for 5 seconds until it fills.",
+    "holdHint": "Keep holding the delete button until it fills.",
     "a11yHint": "Deletes your account and all your data for good.",
     "cancel": "Cancel"
   }

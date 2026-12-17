@@ -1,4 +1,4 @@
-// 2026-12-17: Delete account's confirm. It runs only after a full hold (five seconds by default);
+// 2026-12-17: Delete account's confirm. It runs only after a full hold (three seconds by default);
 // letting go early runs nothing; a screen reader's activate confirms, since it cannot hold.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -24,8 +24,8 @@ const advance = (ms: number) =>
     jest.advanceTimersByTime(ms);
   });
 
-test('the default hold is five seconds', () => {
-  expect(HOLD_MS).toBe(5000);
+test('the default hold is three seconds', () => {
+  expect(HOLD_MS).toBe(3000);
 });
 
 test('holding to the end confirms once', async () => {

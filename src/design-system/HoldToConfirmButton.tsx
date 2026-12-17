@@ -19,8 +19,8 @@ import {
   useElevationScheme,
 } from './tokens';
 
-/** How long the button must be held before it confirms (owner, Dec 17: five seconds). */
-export const HOLD_MS = 5000;
+/** How long the button must be held before it confirms (owner, Dec 17: three seconds). */
+export const HOLD_MS = 3000;
 /** Letting go early empties the bar this fast. */
 const RELEASE_MS = 200;
 

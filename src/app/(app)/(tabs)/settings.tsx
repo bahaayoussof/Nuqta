@@ -31,7 +31,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
  * then preferences, data (import from a sheet), privacy, about, and last a danger zone with
- * "Delete account" (a sheet whose confirm is held for five seconds). Language switches the whole app live (011
+ * "Delete account" (a sheet whose confirm is held for three seconds). Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
  * opens the in-app policy (with a link to its web page); support opens the support form.
  */
