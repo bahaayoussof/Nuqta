@@ -15,6 +15,9 @@ import i18n from '@/i18n';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
+// Rendered screens over a real local store: 5 s timed out under full-suite load.
+jest.setTimeout(15_000);
+
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

@@ -106,7 +106,7 @@ export default function PersonDetailsScreen() {
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/persons' as Href);
-  const closeDialog = () => {
+  const closeSheet = () => {
     setConfirming(false);
     reset();
   };
@@ -363,7 +363,7 @@ export default function PersonDetailsScreen() {
           count={transactions.length}
           deleting={archiving}
           errorText={archiveError && !archiving ? t(archiveError) : null}
-          onCancel={closeDialog}
+          onCancel={closeSheet}
           onDelete={archive}
         />
       ) : null}

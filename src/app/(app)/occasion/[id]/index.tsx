@@ -107,7 +107,7 @@ export default function OccasionDetailsScreen() {
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/occasions' as Href);
-  const closeDialog = () => {
+  const closeSheet = () => {
     setConfirming(false);
     reset();
   };
@@ -341,7 +341,7 @@ export default function OccasionDetailsScreen() {
         title={t('delete.title')}
         message={t('delete.body')}
         closeAccessibilityLabel={t('delete.cancel')}
-        onClose={closeDialog}
+        onClose={closeSheet}
         primaryAction={{
           label: t('delete.confirm'),
           onPress: archive,

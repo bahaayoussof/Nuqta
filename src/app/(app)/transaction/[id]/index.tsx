@@ -46,7 +46,7 @@ export default function TransactionDetailsScreen() {
   } = useArchiveTransaction(id, () => router.back());
   const [confirming, setConfirming] = useState(false);
   const saved = useMutationToast(transactionsMutationKeys.save);
-  const closeDialog = () => {
+  const closeSheet = () => {
     setConfirming(false);
     reset();
   };
@@ -156,7 +156,7 @@ export default function TransactionDetailsScreen() {
         title={t('delete.title')}
         message={t('delete.body')}
         closeAccessibilityLabel={t('delete.cancel')}
-        onClose={closeDialog}
+        onClose={closeSheet}
         primaryAction={{
           label: t('delete.confirm'),
           onPress: archive,

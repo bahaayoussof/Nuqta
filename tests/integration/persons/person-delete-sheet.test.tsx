@@ -1,4 +1,4 @@
-// Real deletion: Person Details' delete dialog. With transactions it offers two choices (delete
+// Real deletion: Person Details' delete sheet. With transactions it offers two choices (delete
 // them too, or keep them under the name); without any, one plain delete.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';

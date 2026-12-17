@@ -14,7 +14,7 @@ import {
  * The one warning when Drive's newest copy came from another device and was never seen here:
  * merge both (recommended), restore Drive's copy, or keep this device's. Shown over any screen.
  */
-export function ConflictDialog() {
+export function ConflictSheet() {
   const { t, i18n } = useTranslation();
   const { data: state } = useBackupState();
   const actions = useBackupActions();

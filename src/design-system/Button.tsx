@@ -235,7 +235,7 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
-    // A label that wraps (e.g. a long English label in a half-width Dialog button) stays centered.
+    // A label that wraps (e.g. a long English label in a half-width sheet footer button) stays centered.
     textAlign: 'center',
   },
   // Android can measure a Tajawal Bold line a few px narrower than it draws it, so the last word

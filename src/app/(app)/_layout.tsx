@@ -1,6 +1,6 @@
 import { Redirect, Stack, type Href } from 'expo-router';
 
-import { ConflictDialog } from '@/features/backup/ConflictDialog';
+import { ConflictSheet } from '@/features/backup/ConflictSheet';
 import { useAutoBackup } from '@/features/backup/useBackup';
 import { StoreStatusView } from '@/features/store/StoreStatusView';
 import { useStoreGate } from '@/features/store/useStoreGate';
@@ -29,7 +29,7 @@ export default function AppLayout() {
           options={{ presentation: 'transparentModal', animation: 'fade' }}
         />
       </Stack>
-      <ConflictDialog />
+      <ConflictSheet />
     </>
   );
 }

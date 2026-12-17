@@ -146,8 +146,8 @@ export const radius = {
 // Shadow values from the Component Showcase's Elevation & Depth section. Level 0/1 (base canvas,
 // grouped/repeated-row surfaces) intentionally carry no shadow — Level 1's shadow-less flat
 // treatment is used together with subtle dividers per DESIGN.md §6, not this phase's concern
-// (no row/card component is built in Phase 2). elevation1/elevation2 below are what Dialog/Toast/
-// AppHeader (Phase 2 primitives) actually need.
+// (no row/card component is built in Phase 2). elevation1 is the shadow of standalone surfaces
+// (Toast, AppHeader, cards); `sheet` is the BottomSheet's own.
 
 export const elevation = {
   none: {
@@ -182,23 +182,6 @@ export const elevation = {
     },
     dark: {
       shadowColor: 'rgba(0, 0, 0, 0.5)',
-      shadowOffset: { width: 0, height: -8 },
-      shadowRadius: 24,
-      shadowOpacity: 1,
-      elevation: 8,
-    },
-  },
-  /** Modal overlays — Dialog (Component Showcase Level 3). */
-  elevation2: {
-    light: {
-      shadowColor: 'rgba(15, 23, 42, 0.12)',
-      shadowOffset: { width: 0, height: -8 },
-      shadowRadius: 24,
-      shadowOpacity: 1,
-      elevation: 8,
-    },
-    dark: {
-      shadowColor: 'rgba(15, 23, 42, 0.12)',
       shadowOffset: { width: 0, height: -8 },
       shadowRadius: 24,
       shadowOpacity: 1,
