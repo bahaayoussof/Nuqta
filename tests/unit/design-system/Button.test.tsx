@@ -36,7 +36,11 @@ describe('Button destructive-text (012)', () => {
 
   it('renders the label alone, and a spinner in its place while loading, at the same height', async () => {
     const tree = await render(<Button label="احفظ" />);
-    expect(buttonNode(tree).findAllByType(Text).map((n) => n.props.children)).toEqual(['احفظ']);
+    expect(
+      buttonNode(tree)
+        .findAllByType(Text)
+        .map((n) => n.props.children),
+    ).toEqual(['احفظ']);
     // Full-width label stretches so Android cannot wrap its last word (D6-007, bug-012).
     expect(StyleSheet.flatten(tree.root.findByType(Text).props.style).alignSelf).toBe('stretch');
     expect(pressableStyle(tree).height).toBe(componentSize.buttonHeight);

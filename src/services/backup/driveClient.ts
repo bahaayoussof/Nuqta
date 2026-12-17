@@ -91,7 +91,8 @@ function toBackup(f: DriveFile): DriveBackup {
 }
 
 /** A token granted before the scope change (drive.appdata): Drive refuses it for drive.file. */
-const SCOPE_MISSING = /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.?scope/i;
+const SCOPE_MISSING =
+  /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.?scope/i;
 
 function failure(status: number, body: string): BackupError {
   if (status === 401) return new BackupError('permission');

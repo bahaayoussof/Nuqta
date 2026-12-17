@@ -54,19 +54,23 @@ test.each([
   ['unparseable', 'abc', /abc/],
   ['empty', '', null],
   ['null', null, null],
-] as const)('renders with a %s phone (%p)', async (_case, phone, shown) => {
-  const person = await local.seedPerson({ name: 'محمد', phone });
-  mockParams.id = person.id;
-  const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+] as const)(
+  'renders with a %s phone (%p)',
+  async (_case, phone, shown) => {
+    const person = await local.seedPerson({ name: 'محمد', phone });
+    mockParams.id = person.id;
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 
-  await act(async () => {
-    tree = create(
-      <QueryClientProvider client={qc}>
-        <PersonDetailsScreen />
-      </QueryClientProvider>,
-    );
-  });
-  await waitForName(tree!, 'محمد');
+    await act(async () => {
+      tree = create(
+        <QueryClientProvider client={qc}>
+          <PersonDetailsScreen />
+        </QueryClientProvider>,
+      );
+    });
+    await waitForName(tree!, 'محمد');
 
-  if (shown) expect(allText(tree!)).toMatch(shown);
-}, 15_000); // the first render loads the screen's modules: ~3.5 s alone, more under full-suite load
+    if (shown) expect(allText(tree!)).toMatch(shown);
+  },
+  15_000,
+); // the first render loads the screen's modules: ~3.5 s alone, more under full-suite load

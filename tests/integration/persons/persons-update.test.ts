@@ -37,7 +37,7 @@ async function resolveForm(name: string, phone: string, relationship = '', notes
     { name, phone, phoneCountry: 'EG', relationship, notes },
     undefined,
     {
-    fields: {},
+      fields: {},
       shouldUseNativeValidation: false,
     },
   );
