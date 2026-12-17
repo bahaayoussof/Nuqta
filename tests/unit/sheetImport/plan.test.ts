@@ -1,0 +1,203 @@
+import { parseCsv } from '@/features/sheetImport/csv';
+import {
+  amountInputText,
+  assignTarget,
+  buildReview,
+  columnCounts,
+  columnsReady,
+  customNameTaken,
+  detectColumns,
+  existingNameSet,
+  type ImportColumn,
+  itemIssue,
+  moveColumn,
+  parseSheetDate,
+  readAmount,
+  summarize,
+  takenTargets,
+  toTable,
+} from '@/features/sheetImport/plan';
+
+const TODAY = '2026-12-14';
+const table = (csv: string) => toTable(parseCsv(csv))!;
+const review = (csv: string, edit?: (cols: ImportColumn[]) => ImportColumn[]) => {
+  const t = table(csv);
+  const cols = detectColumns(t);
+  return buildReview(t, edit ? edit(cols) : cols, TODAY);
+};
+
+describe('detectColumns', () => {
+  it('keeps the file order, matches the default headers and ignores the rest', () => {
+    const cols = detectColumns(
+      table('ملاحظات,استلمت,الاسم,دفعت,عمود\nفرح,100,سامي,50,x\nالاجمالي,100,,50,'),
+    );
+    expect(cols.map((c) => [c.header, c.target])).toEqual([
+      ['ملاحظات', 'notes'],
+      ['استلمت', 'received'],
+      ['الاسم', 'name'],
+      ['دفعت', 'paid'],
+      ['عمود', 'ignore'],
+    ]);
+    expect(cols.map((c) => c.type)).toEqual(['text', 'number', 'text', 'number', 'text']);
+  });
+
+  it('detects date columns and gives a meaning to the first matching column only', () => {
+    const cols = detectColumns(table('الاسم,التاريخ,اسم\nسامي,05/11/2026,x'));
+    expect(cols.map((c) => [c.target, c.type])).toEqual([
+      ['name', 'text'],
+      ['date', 'date'],
+      ['ignore', 'text'],
+    ]);
+  });
+});
+
+describe('column choices', () => {
+  const cols = detectColumns(table('الاسم,دفعت,س,ص\nسامي,1,a,b'));
+
+  it('greys out meanings another column has', () => {
+    expect([...takenTargets(cols, 2)].sort()).toEqual(['name', 'paid']);
+    expect(takenTargets(cols, 0).has('name')).toBe(false);
+  });
+
+  it('moves a meaning to the new column and frees the old one', () => {
+    const next = assignTarget(cols, 2, 'paid');
+    expect(next.map((c) => c.target)).toEqual(['name', 'ignore', 'paid', 'ignore']);
+  });
+
+  it('blocks a typed name another column already uses', () => {
+    expect(customNameTaken(cols, 2, 'دفعت')).toBe(true);
+    expect(customNameTaken(cols, 2, ' ص ')).toBe(true);
+    expect(customNameTaken(cols, 2, 'س')).toBe(false);
+    const typed = assignTarget(cols, 2, 'custom', 'المناسبة');
+    expect(customNameTaken(typed, 3, 'المناسبه')).toBe(true);
+  });
+
+  it('needs a name column and at least one money column', () => {
+    expect(columnsReady(cols)).toBe(true);
+    expect(columnsReady(assignTarget(cols, 1, 'ignore'))).toBe(false);
+    expect(columnsReady(assignTarget(cols, 0, 'ignore'))).toBe(false);
+    expect(columnCounts(cols)).toEqual({ mapped: 2, ignored: 2 });
+  });
+
+  it('reorders the columns', () => {
+    expect(moveColumn(cols, 3, 0).map((c) => c.index)).toEqual([3, 0, 1, 2]);
+    expect(moveColumn(cols, 0, 2).map((c) => c.index)).toEqual([1, 2, 0, 3]);
+  });
+});
+
+describe('readAmount', () => {
+  it.each([
+    ['', 0],
+    ['0', 0],
+    ['1,500', 150000],
+    ['١٢٠٠', 120000],
+    ['250 ج.م', 25000],
+    ['EGP 1 000', 100000],
+    ['12.5', 1250],
+  ])('%s → %d', (cell, minor) => {
+    expect(readAmount(cell)).toEqual({ ok: true, minor });
+  });
+
+  it('refuses text and negative amounts', () => {
+    expect(readAmount('abc')).toEqual({ ok: false, negative: false });
+    expect(readAmount('-100')).toEqual({ ok: false, negative: true });
+    expect(readAmount('(100)')).toEqual({ ok: false, negative: true });
+  });
+});
+
+describe('parseSheetDate', () => {
+  it.each([
+    ['05/11/2026', '2026-11-05'],
+    ['5-1-2026', '2026-01-05'],
+    ['2026-11-05', '2026-11-05'],
+    ['٠٥/١١/٢٠٢٦', '2026-11-05'],
+  ])('%s → %s', (cell, iso) => {
+    expect(parseSheetDate(cell)).toBe(iso);
+  });
+
+  it.each(['31/02/2026', 'yesterday', '11/2026', ''])('refuses %s', (cell) => {
+    expect(parseSheetDate(cell)).toBeNull();
+  });
+});
+
+describe('buildReview', () => {
+  it('gives one item per amount and leaves blank, zero and totals rows out', () => {
+    const r = review('الاسم,دفعت,استلمت,ملاحظات\nسامي,500,250,فرح\nهدى,,0,\nالاجمالي,500,250,');
+    expect(r.items.map((i) => [i.name, i.direction, i.amountMinor, i.note, i.date])).toEqual([
+      ['سامي', 'PAID', 50000, 'فرح', TODAY],
+      ['سامي', 'RECEIVED', 25000, 'فرح', TODAY],
+    ]);
+    expect(r.totals).toEqual({ paidMinor: 50000n, receivedMinor: 25000n });
+  });
+
+  it('follows the column order for the amounts and the notes', () => {
+    const r = review('الاسم,دفعت,س,استلمت,ملاحظات\nسامي,1,x,2,y', (cols) =>
+      moveColumn(assignTarget(cols, 2, 'custom', 'المناسبة'), 3, 1),
+    );
+    expect(r.items.map((i) => i.direction)).toEqual(['RECEIVED', 'PAID']);
+    expect(r.items[0].note).toBe('المناسبة: x\ny');
+  });
+
+  it('takes the row date from the date column, or today', () => {
+    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,بكرة');
+    expect(r.items.map((i) => i.date)).toEqual(['2026-03-04', TODAY]);
+  });
+
+  it('flags negative or unreadable amounts and leaves them unchecked', () => {
+    const r = review('الاسم,دفعت,استلمت\nسامي,-100,abc\n,50,');
+    expect(r.items.map((i) => [itemIssue(i), i.included])).toEqual([
+      ['negativeAmount', false],
+      ['badAmount', false],
+      ['noName', false],
+    ]);
+  });
+});
+
+describe('summarize', () => {
+  const csv = 'الاسم,دفعت,استلمت\nسامي,500,\nهدى,,1000\nهدى,200,\nليلى,x,\nالاجمالي,700,1000';
+
+  it('skips existing names by default and counts them', () => {
+    const s = summarize(review(csv), existingNameSet([{ name: 'هدي' }]), 'skip');
+    expect(s.toAdd.map((i) => i.name)).toEqual(['سامي']);
+    expect(s).toMatchObject({
+      paidMinor: 50000n,
+      receivedMinor: 0n,
+      counts: { all: 4, PAID: 3, RECEIVED: 1 },
+      existingNames: 1,
+      existingItems: 2,
+      skipped: 2,
+      flagged: 1,
+      totals: 'mismatch',
+    });
+  });
+
+  it('adds existing names when asked and checks the totals row', () => {
+    const s = summarize(review(csv), existingNameSet([{ name: 'هدى' }]), 'create');
+    expect(s.toAdd).toHaveLength(3);
+    expect(s.totals).toBe('match');
+  });
+
+  it('does not call an unreadable total a match, and reads totals past the row limit', () => {
+    const bad = review('الاسم,دفعت,استلمت\nسامي,500,\nالاجمالي,500,كتير');
+    expect(bad.totals).toEqual({ paidMinor: 50000n, receivedMinor: 'unreadable' });
+    expect(summarize(bad, new Set(), 'skip').totals).toBe('mismatch');
+
+    const big = review('الاسم,دفعت\nسامي,"9,000,000"\nهدى,"9,000,000"\nالاجمالي,"18,000,000"');
+    expect(big.totals?.paidMinor).toBe(1_800_000_000n);
+    expect(summarize(big, new Set(), 'skip').totals).toBe('match');
+  });
+
+  it('leaves unchecked items out of the totals', () => {
+    const r = review(csv);
+    r.items[0].included = false;
+    const s = summarize(r, new Set(), 'skip');
+    expect(s.paidMinor).toBe(20000n);
+    expect(s.skipped).toBe(1);
+  });
+});
+
+it('writes minor units back as the amount field text', () => {
+  expect(amountInputText(12550)).toBe('125.50');
+  expect(amountInputText(100)).toBe('1');
+  expect(amountInputText(null)).toBe('');
+});

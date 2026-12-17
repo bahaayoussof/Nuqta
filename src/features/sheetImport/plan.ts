@@ -1,0 +1,450 @@
+import { normalizeForSearch } from '@/features/persons/search';
+import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
+import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
+import { parseIsoDate, toIsoDate } from '@/lib/dates';
+import { parseAmount } from '@/lib/money';
+
+/**
+ * Sheet import, pure part (owner spec, 2026-12-14). The sheet's columns are given a meaning
+ * (الاسم، دفعت، استلمت، ملاحظات، التاريخ، تجاهل, or a name the user types); every row then gives
+ * one review item per amount: what you paid (دفعت → PAID) and what you received (استلمت →
+ * RECEIVED). The user can leave any item out or edit it before anything is saved. A totals row is
+ * left out and checked against the sums of the items being added.
+ */
+
+/** What a column means. `custom` keeps the column under a name the user typed. */
+export type ColumnTarget = 'name' | 'paid' | 'received' | 'notes' | 'date' | 'ignore' | 'custom';
+/** The fixed choices, in menu order (`custom` is the last menu item, typed separately). */
+export const COLUMN_TARGETS = ['name', 'paid', 'received', 'notes', 'date', 'ignore'] as const;
+/** Targets one column at most can take. */
+const SINGLE_TARGETS: ReadonlySet<ColumnTarget> = new Set([
+  'name',
+  'paid',
+  'received',
+  'notes',
+  'date',
+]);
+
+export type ColumnType = 'text' | 'number' | 'date';
+export const COLUMN_TYPES: readonly ColumnType[] = ['text', 'number', 'date'];
+
+export interface ImportColumn {
+  /** Position in the file (0-based). */
+  index: number;
+  /** The header exactly as in the sheet, trimmed. */
+  header: string;
+  type: ColumnType;
+  target: ColumnTarget;
+  /** The typed name when `target` is `custom`. */
+  customName: string | null;
+}
+
+/** Header names matched on load (trimmed, Arabic letter forms and case folded). */
+const HEADER_ALIASES: Record<'name' | 'paid' | 'received' | 'notes' | 'date', readonly string[]> = {
+  name: ['الاسم', 'اسم', 'الاسماء', 'اسماء', 'name', 'names', 'person'],
+  paid: ['دفعت', 'المدفوع', 'مدفوع', 'نقطة برة', 'نقطة برا', 'paid', 'given', 'gave'],
+  received: ['استلمت', 'المستلم', 'مستلم', 'دين علينا', 'received', 'got'],
+  notes: ['ملاحظات', 'ملاحظة', 'ملحوظة', 'ملحوظات', 'notes', 'note', 'comments'],
+  date: ['التاريخ', 'تاريخ', 'date'],
+};
+
+const TOTAL_LABELS = [
+  'الاجمالي',
+  'اجمالي',
+  'الاجماليات',
+  'المجموع',
+  'مجموع',
+  'total',
+  'totals',
+  'grand total',
+  'sum',
+];
+
+/** Header or name folded for comparing: Arabic letter forms, case, spaces and punctuation. */
+export function foldLabel(text: string): string {
+  return normalizeForSearch(text).replace(/[\s._\-:()/\\*#]+/g, '');
+}
+
+const ALIAS_INDEX = new Map<string, ColumnTarget>(
+  (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).flatMap((target) =>
+    HEADER_ALIASES[target].map((a) => [foldLabel(a), target] as const),
+  ),
+);
+const TOTALS = new Set(TOTAL_LABELS.map(foldLabel));
+
+export interface SheetTable {
+  headers: string[];
+  /** Data rows, each with its line number in the file (1 = header line). */
+  rows: { line: number; cells: string[] }[];
+}
+
+/** First non-empty row = headers; empty rows are dropped. `null` when nothing is left. */
+export function toTable(cells: string[][]): SheetTable | null {
+  const lines = cells
+    .map((row, i) => ({ line: i + 1, cells: row }))
+    .filter((r) => r.cells.some((c) => c.trim() !== ''));
+  if (lines.length === 0) return null;
+  const [head, ...rows] = lines;
+  return { headers: head.cells.map((h) => h.trim()), rows };
+}
+
+const DIGITS = /[٠-٩۰-۹]/g;
+const toLatin = (text: string) => text.replace(DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+
+/** `dd/mm/yyyy` (also `-` or `.`) or `yyyy-mm-dd` (also `/`) → `YYYY-MM-DD`; else `null`. */
+export function parseSheetDate(cell: string): string | null {
+  const s = toLatin(cell.trim());
+  let parts: [number, number, number] | null = null;
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (m) parts = [Number(m[1]), Number(m[2]), Number(m[3])];
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s);
+  if (m) parts = [Number(m[3]), Number(m[2]), Number(m[1])];
+  if (!parts) return null;
+  const iso = toIsoDate({ year: parts[0], month: parts[1], day: parts[2] });
+  return parseIsoDate(iso) ? iso : null;
+}
+
+type Amount = { ok: true; minor: number } | { ok: false; negative: boolean };
+
+/** A cell as an amount: blank and zero are 0; spaces, separators and currency are ignored. */
+export function readAmount(cell: string): Amount {
+  let s = cell
+    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|£|\$/gi, '')
+    .replace(/[\s ‎‏⁦-⁩]/g, '');
+  if (s === '' || s === '-') return { ok: true, minor: 0 };
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1);
+  }
+  if (s.startsWith('-') || s.startsWith('−')) {
+    negative = true;
+    s = s.slice(1);
+  }
+  if (/^[0٠۰]+([.,٫][0٠۰]*)?$/.test(s)) return { ok: true, minor: 0 };
+  if (negative) return { ok: false, negative: true };
+  const parsed = parseAmount(s);
+  return parsed.ok ? { ok: true, minor: parsed.minor } : { ok: false, negative: false };
+}
+
+const isTotalsRow = (cells: readonly string[], nameIndex: number | null) =>
+  nameIndex !== null && TOTALS.has(foldLabel(cells[nameIndex] ?? ''));
+
+/** A column's type from its values: all dates, all numbers, else text. */
+function detectType(values: readonly string[]): ColumnType {
+  const filled = values.map((v) => v.trim()).filter((v) => v !== '');
+  if (filled.length === 0) return 'text';
+  if (filled.every((v) => parseSheetDate(v) !== null)) return 'date';
+  if (filled.every((v) => readAmount(v).ok || /^-?[\d٠-٩.,٫٬\s]+$/.test(toLatin(v))))
+    return 'number';
+  return 'text';
+}
+
+/**
+ * The sheet's columns in file order, each with its type and a meaning when its header is an
+ * obvious name (الاسم، دفعت، استلمت، ملاحظات، التاريخ, or English). Everything else starts as
+ * تجاهل. A meaning is given to the first matching column only.
+ */
+export function detectColumns(table: SheetTable): ImportColumn[] {
+  const taken = new Set<ColumnTarget>();
+  const nameGuess = table.headers.findIndex((h) => ALIAS_INDEX.get(foldLabel(h)) === 'name');
+  const dataRows = table.rows.filter(
+    (r) => !isTotalsRow(r.cells, nameGuess === -1 ? null : nameGuess),
+  );
+  return table.headers.map((header, index) => {
+    let target = ALIAS_INDEX.get(foldLabel(header)) ?? 'ignore';
+    if (target !== 'ignore' && taken.has(target)) target = 'ignore';
+    taken.add(target);
+    return {
+      index,
+      header,
+      type: detectType(dataRows.map((r) => r.cells[index] ?? '')),
+      target,
+      customName: null,
+    };
+  });
+}
+
+/** Meanings another column already has (they can't be picked for this one). */
+export function takenTargets(columns: readonly ImportColumn[], except: number): Set<ColumnTarget> {
+  return new Set(
+    columns.filter((c) => c.index !== except && SINGLE_TARGETS.has(c.target)).map((c) => c.target),
+  );
+}
+
+/** A typed column name that another column already uses, as its header or typed name. */
+export function customNameTaken(
+  columns: readonly ImportColumn[],
+  except: number,
+  name: string,
+): boolean {
+  const folded = foldLabel(name);
+  if (folded === '') return false;
+  return columns.some(
+    (c) =>
+      c.index !== except &&
+      (foldLabel(c.header) === folded ||
+        (c.target === 'custom' && foldLabel(c.customName ?? '') === folded)),
+  );
+}
+
+/** Gives `target` to the column at `index`; any other column holding it goes back to تجاهل. */
+export function assignTarget(
+  columns: readonly ImportColumn[],
+  index: number,
+  target: ColumnTarget,
+  customName: string | null = null,
+): ImportColumn[] {
+  return columns.map((c) => {
+    if (c.index === index)
+      return { ...c, target, customName: target === 'custom' ? customName : null };
+    if (SINGLE_TARGETS.has(target) && c.target === target)
+      return { ...c, target: 'ignore', customName: null };
+    return c;
+  });
+}
+
+/** Moves the column at list position `from` to `to` (the review uses this order). */
+export function moveColumn(columns: readonly ImportColumn[], from: number, to: number) {
+  const next = [...columns];
+  const [moved] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(to, next.length)), 0, moved);
+  return next;
+}
+
+/** Ready for review: a name column and at least one money column. */
+export function columnsReady(columns: readonly ImportColumn[]): boolean {
+  const targets = new Set(columns.map((c) => c.target));
+  return targets.has('name') && (targets.has('paid') || targets.has('received'));
+}
+
+export function columnCounts(columns: readonly ImportColumn[]) {
+  const ignored = columns.filter((c) => c.target === 'ignore').length;
+  return { mapped: columns.length - ignored, ignored };
+}
+
+export type Direction = 'RECEIVED' | 'PAID';
+export type ItemIssue = 'noName' | 'nameTooLong' | 'badAmount' | 'negativeAmount' | 'noteTooLong';
+export const ITEM_ISSUES: readonly ItemIssue[] = [
+  'noName',
+  'nameTooLong',
+  'badAmount',
+  'negativeAmount',
+  'noteTooLong',
+];
+
+/** One transaction to add: a sheet row gives one per amount. */
+export interface ImportItem {
+  id: string;
+  line: number;
+  name: string;
+  direction: Direction;
+  /** `null` until the amount is readable and positive. */
+  amountMinor: number | null;
+  /** Why `amountMinor` is `null`; cleared once the amount is edited. */
+  amountProblem: 'badAmount' | 'negativeAmount' | null;
+  /** The cell as written, shown while the amount can't be read. */
+  amountText: string;
+  date: string;
+  note: string;
+  /** The checkbox: will be added. */
+  included: boolean;
+}
+
+/** What keeps an item out until it is edited; `null` when it can be added. */
+export function itemIssue(item: ImportItem): ItemIssue | null {
+  const name = item.name.trim();
+  if (name === '') return 'noName';
+  if (name.length > PERSON_NAME_MAX_LENGTH) return 'nameTooLong';
+  if (item.amountMinor === null) return item.amountProblem ?? 'badAmount';
+  if (item.note.trim().length > TRANSACTION_NOTE_MAX_LENGTH) return 'noteTooLong';
+  return null;
+}
+
+/**
+ * The sheet's own totals row, when it has one: per amount, `null` when the cell is blank or the
+ * column isn't mapped, `'unreadable'` when it holds something that isn't an amount.
+ */
+export type SheetTotal = bigint | null | 'unreadable';
+export interface SheetTotals {
+  paidMinor: SheetTotal;
+  receivedMinor: SheetTotal;
+}
+
+/**
+ * A totals cell. Like `readAmount`, but with no per-transaction limit, since a total can pass it.
+ */
+export function readTotal(cell: string): SheetTotal {
+  if (cell.trim() === '') return null;
+  const amount = readAmount(cell);
+  if (amount.ok) return BigInt(amount.minor);
+  if (amount.negative) return 'unreadable';
+  const s = toLatin(cell)
+    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|£|\$/gi, '')
+    .replace(/[\s\u00a0\u200e\u200f\u2066-\u2069,٬]/g, '')
+    .replace(/٫/g, '.');
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+  return m ? BigInt(m[1]) * 100n + BigInt((m[2] ?? '').padEnd(2, '0')) : 'unreadable';
+}
+
+export interface ReviewData {
+  items: ImportItem[];
+  totals: SheetTotals | null;
+}
+
+/**
+ * Review items from the sheet: one per amount, in the row order, amounts in column order. Blank
+ * and zero amounts give no item; a negative or unreadable one gives a flagged item that starts
+ * unchecked. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`), else `today`. The
+ * notes column and every named column (in column order) make the note.
+ */
+export function buildReview(
+  table: SheetTable,
+  columns: readonly ImportColumn[],
+  today: string,
+): ReviewData {
+  const find = (target: ColumnTarget) => columns.find((c) => c.target === target)?.index ?? null;
+  const nameIndex = find('name');
+  const dateIndex = find('date');
+  const money = columns.filter((c) => c.target === 'paid' || c.target === 'received');
+  const noteColumns = columns.filter((c) => c.target === 'notes' || c.target === 'custom');
+  const cell = (cells: readonly string[], index: number | null) =>
+    index === null ? '' : (cells[index] ?? '').trim();
+
+  const items: ImportItem[] = [];
+  let totals: SheetTotals | null = null;
+
+  for (const { line, cells } of table.rows) {
+    if (isTotalsRow(cells, nameIndex)) {
+      const total = (target: 'paid' | 'received') => {
+        const col = find(target);
+        if (col === null) return null;
+        return readTotal(cell(cells, col));
+      };
+      totals = { paidMinor: total('paid'), receivedMinor: total('received') };
+      continue;
+    }
+    const name = cell(cells, nameIndex).replace(/\s+/g, ' ');
+    const note = noteColumns
+      .map((c) => {
+        const value = cell(cells, c.index);
+        if (value === '') return null;
+        return c.target === 'custom' ? `${c.customName ?? c.header}: ${value}` : value;
+      })
+      .filter((v): v is string => v !== null)
+      .join('\n');
+    const date = parseSheetDate(cell(cells, dateIndex)) ?? today;
+
+    for (const column of money) {
+      const text = cell(cells, column.index);
+      const amount = readAmount(text);
+      if (amount.ok && amount.minor === 0) continue;
+      const item: ImportItem = {
+        id: `${line}:${column.target}`,
+        line,
+        name,
+        direction: column.target === 'paid' ? 'PAID' : 'RECEIVED',
+        amountMinor: amount.ok ? amount.minor : null,
+        amountProblem: amount.ok ? null : amount.negative ? 'negativeAmount' : 'badAmount',
+        amountText: text,
+        date,
+        note,
+        included: true,
+      };
+      item.included = itemIssue(item) === null;
+      items.push(item);
+    }
+  }
+  return { items, totals };
+}
+
+/** What to do with names that already exist in Nuqta (owner: ask, default skip). */
+export type DuplicateMode = 'skip' | 'create';
+
+export interface ReviewSummary {
+  /** Items that will be added. */
+  toAdd: ImportItem[];
+  paidMinor: bigint;
+  receivedMinor: bigint;
+  /** Items per type, for the filter chips. */
+  counts: { all: number; PAID: number; RECEIVED: number };
+  /** Distinct sheet names that already exist, and the items they hold. */
+  existingNames: number;
+  existingItems: number;
+  /** Left out by the checkbox or the duplicate choice. */
+  skipped: number;
+  /** Still flagged, so they can't be added. */
+  flagged: number;
+  totals: 'match' | 'mismatch' | 'none';
+}
+
+export function summarize(
+  review: ReviewData,
+  existingNames: ReadonlySet<string>,
+  mode: DuplicateMode,
+): ReviewSummary {
+  const toAdd: ImportItem[] = [];
+  let paidMinor = 0n;
+  let receivedMinor = 0n;
+  let skipped = 0;
+  let flagged = 0;
+  let existingItems = 0;
+  const matchedNames = new Set<string>();
+  const counts = { all: review.items.length, PAID: 0, RECEIVED: 0 };
+
+  for (const item of review.items) {
+    counts[item.direction]++;
+    const key = foldLabel(item.name);
+    const exists = key !== '' && existingNames.has(key);
+    if (exists) {
+      matchedNames.add(key);
+      existingItems++;
+    }
+    if (itemIssue(item)) {
+      flagged++;
+      continue;
+    }
+    if (!item.included || (exists && mode === 'skip')) {
+      skipped++;
+      continue;
+    }
+    toAdd.push(item);
+    if (item.direction === 'PAID') paidMinor += BigInt(item.amountMinor!);
+    else receivedMinor += BigInt(item.amountMinor!);
+  }
+
+  let totals: ReviewSummary['totals'] = 'none';
+  if (review.totals) {
+    // A blank cell isn't checked; one that can't be read doesn't count as a match.
+    const fits = (sheet: SheetTotal, sum: bigint) => sheet === null || sheet === sum;
+    totals =
+      fits(review.totals.paidMinor, paidMinor) && fits(review.totals.receivedMinor, receivedMinor)
+        ? 'match'
+        : 'mismatch';
+  }
+
+  return {
+    toAdd,
+    paidMinor,
+    receivedMinor,
+    counts,
+    existingNames: matchedNames.size,
+    existingItems,
+    skipped,
+    flagged,
+    totals,
+  };
+}
+
+/** The folded names of the people already in Nuqta. */
+export function existingNameSet(people: readonly { name: string }[]): Set<string> {
+  return new Set(people.map((p) => foldLabel(p.name)).filter((k) => k !== ''));
+}
+
+/** `12550` → `"125.50"`, the text the amount field starts with. */
+export function amountInputText(minor: number | null): string {
+  if (minor === null) return '';
+  const major = Math.floor(minor / 100);
+  const cents = minor % 100;
+  return cents === 0 ? String(major) : `${major}.${String(cents).padStart(2, '0')}`;
+}

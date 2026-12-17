@@ -27,7 +27,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
- * then preferences, data, privacy and about. Language switches the whole app live (011
+ * then preferences, data (import from a sheet), privacy and about. Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
  * opens the in-app policy (with a link to its web page); support opens the support form.
  */
@@ -126,6 +126,14 @@ export default function SettingsScreen() {
                 accessibilityLabel={t('settings:rows.language')}
               />
             }
+          />,
+        ])}
+        {section(t('settings:sections.data'), [
+          <SettingsRow
+            key="sheetImport"
+            icon="notebook"
+            label={t('settings:rows.import')}
+            onPress={() => router.push('/(app)/sheet-import' as Href)}
           />,
         ])}
         {section(t('settings:sections.privacy'), [
