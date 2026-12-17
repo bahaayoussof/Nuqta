@@ -93,7 +93,7 @@ export function HoldToConfirmButton({
 
   // A tint of the red, not the solid red: the label stays red and readable on it (owner's
   // design, Dec 17).
-  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.2 : 0.3 };
+  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.35 : 0.5 };
 
   return (
     <Pressable

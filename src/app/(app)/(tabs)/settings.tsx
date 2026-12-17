@@ -209,17 +209,8 @@ export default function SettingsScreen() {
             <Text style={[styles.holdHint, { color: colors.textMuted }]}>
               {t('settings:deleteAccount.holdHint')}
             </Text>
-            {/* Cancel at the row start (right in Arabic), the hold button at its end. */}
+            {/* The hold button at the row start (right in Arabic, owner), Cancel at its end. */}
             <View style={styles.holdRow}>
-              <View style={styles.holdSlot}>
-                <Button
-                  label={t('settings:deleteAccount.cancel')}
-                  variant="neutral"
-                  height={SHEET_BUTTON_HEIGHT}
-                  onPress={closeDelete}
-                  disabled={actions.deleteAccount.isPending}
-                />
-              </View>
               <View style={styles.holdSlot}>
                 <HoldToConfirmButton
                   label={t('settings:deleteAccount.hold')}
@@ -227,6 +218,15 @@ export default function SettingsScreen() {
                   height={SHEET_BUTTON_HEIGHT}
                   loading={actions.deleteAccount.isPending}
                   onConfirm={() => actions.deleteAccount.mutate()}
+                />
+              </View>
+              <View style={styles.holdSlot}>
+                <Button
+                  label={t('settings:deleteAccount.cancel')}
+                  variant="neutral"
+                  height={SHEET_BUTTON_HEIGHT}
+                  onPress={closeDelete}
+                  disabled={actions.deleteAccount.isPending}
                 />
               </View>
             </View>
