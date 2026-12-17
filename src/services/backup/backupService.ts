@@ -19,6 +19,7 @@ import {
   EMPTY_BACKUP_STATE,
 } from './deviceState';
 import { createDriveClient, type DriveBackup, type DriveClient } from './driveClient';
+import { eraseDevice } from './eraseDevice';
 import { BackupError, toBackupError } from './errors';
 import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
@@ -313,6 +314,27 @@ export function unlinkDrive(deps = defaultDeps()): Promise<void> {
   return exclusive(async () => {
     await deps.auth.unlink();
     await writeBackupState(EMPTY_BACKUP_STATE);
+  });
+}
+
+/**
+ * "Delete account": Drive goes first, the "Nuqta" folder with every backup in it, then Google's
+ * access ends and this phone's notebook and account are erased, so the app opens on the start
+ * screen like a first run. When Drive can't be reached nothing changes on the phone and the error
+ * shows: erasing here while the backups stay on Drive is not what the user asked for. Not linked:
+ * only the phone is erased.
+ */
+export function deleteAccount(deps = defaultDeps(), erase: () => Promise<void> = eraseDevice) {
+  return exclusive(async () => {
+    try {
+      if ((await readBackupState()).linkedEmail) {
+        await withConsent(deps, () => deps.drive.removeFolder());
+        await deps.auth.unlink();
+      }
+      await erase();
+    } catch (e) {
+      throw toBackupError(e);
+    }
   });
 }
 

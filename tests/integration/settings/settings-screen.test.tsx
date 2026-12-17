@@ -110,9 +110,10 @@ describe('Settings screen', () => {
       k('sections.about'),
       k('rows.about'),
       k('rows.support'),
+      k('sections.danger'),
+      k('rows.deleteAccount'),
     ];
     expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
-    expect(texts(tree)).not.toContain('حذف الحساب');
     expect(texts(tree)).not.toContain('تصدير البيانات');
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
@@ -235,6 +236,48 @@ describe('Settings backup row', () => {
     await tick();
     expect(enable).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+// 2026-12-17: Delete account sits alone at the very bottom ("Danger zone"); it only opens a sheet,
+// and the sheet's confirm must be held (HoldToConfirmButton has its own test).
+describe('Settings danger zone', () => {
+  const sheetTitle = () => i18n.t('settings:deleteAccount.title');
+
+  test('the last row is Delete account, and it opens the confirmation, deleting nothing', async () => {
+    const remove = jest.spyOn(backupService, 'deleteAccount');
+    const tree = await render(<SettingsScreen />);
+    const rows = texts(tree);
+    expect(rows.indexOf(i18n.t('settings:rows.deleteAccount'))).toBeGreaterThan(
+      rows.indexOf(i18n.t('settings:rows.support')),
+    );
+    expect(texts(tree)).not.toContain(sheetTitle());
+
+    await act(async () =>
+      pressableWith(tree, i18n.t('settings:rows.deleteAccount')).props.onPress(),
+    );
+    await tick();
+    expect(texts(tree)).toContain(sheetTitle());
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.bodyDeviceOnly'));
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.holdHint'));
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  test('signed in: the sheet says the Drive backups go too; confirming deletes once', async () => {
+    await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ linkedEmail: 'me@example.com' }));
+    const remove = jest.spyOn(backupService, 'deleteAccount').mockResolvedValue(undefined);
+    const tree = await render(<SettingsScreen />);
+    await act(async () =>
+      pressableWith(tree, i18n.t('settings:rows.deleteAccount')).props.onPress(),
+    );
+    await tick();
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.body'));
+    const hold = tree.root.find((n) => n.props?.testID === 'hold-to-confirm' && n.props.onPressIn);
+    await act(async () =>
+      hold.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }),
+    );
+    await tick();
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -17,22 +17,26 @@ const LEGACY_ACTIVE_KEY = 'nuqta.activeLocalAccount';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
 
+/** The old build's notebooks on this phone (`nuqta-<user id>.db`); none when unreadable. */
+export function legacyStoreFiles(): string[] {
+  try {
+    const dir = new Directory(Paths.document, 'SQLite');
+    if (!dir.exists) return [];
+    return dir
+      .list()
+      .map((entry) => entry.name)
+      .filter((name) => LEGACY_FILE_RE.test(name));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The old notebook to bring over: the account that was open in the old build, or else the only
  * old notebook on the phone. Several old notebooks with none open → none (we can't tell whose).
  */
 export async function findLegacyStoreFile(): Promise<string | null> {
-  let names: string[];
-  try {
-    const dir = new Directory(Paths.document, 'SQLite');
-    if (!dir.exists) return null;
-    names = dir
-      .list()
-      .map((entry) => entry.name)
-      .filter((name) => LEGACY_FILE_RE.test(name));
-  } catch {
-    return null;
-  }
+  const names = legacyStoreFiles();
   if (names.length === 0) return null;
   const active = await AsyncStorage.getItem(LEGACY_ACTIVE_KEY).catch(() => null);
   if (active !== null && names.includes(`nuqta-${active}.db`)) return `nuqta-${active}.db`;

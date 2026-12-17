@@ -68,6 +68,8 @@ export interface BottomSheetProps {
   secondaryAction?: SheetAction;
   /** More than two choices: stacked outlined rows above cancel, each with an optional hint. */
   extraActions?: (SheetAction & { hint?: string; tone?: 'default' | 'destructive' })[];
+  /** A confirm of its own in place of `primaryAction` (delete account's hold button). */
+  confirm?: ReactNode;
   /** Plain text button, the lightest action; calls `onClose`. */
   cancelLabel?: string;
   cancelDisabled?: boolean;
@@ -91,6 +93,7 @@ export function BottomSheet({
   primaryAction,
   secondaryAction,
   extraActions,
+  confirm,
   cancelLabel,
   cancelDisabled = false,
   errorText,
@@ -122,12 +125,14 @@ export function BottomSheet({
   }, [visible, rendered, backdrop, slide]);
 
   const hasFooter = Boolean(
-    primaryAction || secondaryAction || extraActions?.length || cancelLabel || errorText,
+    primaryAction || secondaryAction || extraActions?.length || confirm || cancelLabel || errorText,
   );
   const bottomPadding = insets.bottom + spacing.space6;
   const hasBody = Boolean(children || message);
   // One action and cancel: side by side. Three or more actions stack, cancel plain at the bottom.
-  const pair = Boolean(primaryAction && cancelLabel && !secondaryAction && !extraActions?.length);
+  const pair = Boolean(
+    primaryAction && cancelLabel && !secondaryAction && !extraActions?.length && !confirm,
+  );
   const primaryButton = (buttonHeight?: number) =>
     primaryAction ? (
       <Button
@@ -170,6 +175,7 @@ export function BottomSheet({
       ) : primaryAction ? (
         primaryButton()
       ) : null}
+      {confirm}
       {secondaryAction ? (
         <Button
           label={secondaryAction.label}

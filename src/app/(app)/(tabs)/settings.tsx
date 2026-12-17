@@ -1,11 +1,13 @@
 import { useRouter, type Href } from 'expo-router';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { FormGroup } from '@/design-system/FormGroup';
+import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
@@ -28,7 +30,8 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
- * then preferences, data (import from a sheet), privacy and about. Language switches the whole app live (011
+ * then preferences, data (import from a sheet), privacy, about, and last a danger zone with
+ * "Delete account" (a sheet whose confirm is held for five seconds). Language switches the whole app live (011
  * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
  * opens the in-app policy (with a link to its web page); support opens the support form.
  */
@@ -50,6 +53,15 @@ export default function SettingsScreen() {
   // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
   // shows nothing (the row still offers it).
   const enableError = actions.enable.isPending ? null : backupActionErrorKey(actions.enable.error);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteError = actions.deleteAccount.isPending
+    ? null
+    : backupActionErrorKey(actions.deleteAccount.error);
+  const closeDelete = () => {
+    if (actions.deleteAccount.isPending) return;
+    setConfirmDelete(false);
+    actions.deleteAccount.reset();
+  };
 
   const section = (title: string | null, children: ReactNode) => (
     <View>
@@ -174,7 +186,43 @@ export default function SettingsScreen() {
             onPress={() => router.push('/(app)/support' as Href)}
           />,
         ])}
+        {section(t('settings:sections.danger'), [
+          <SettingsRow
+            key="deleteAccount"
+            icon="alert"
+            destructive
+            label={t('settings:rows.deleteAccount')}
+            onPress={() => setConfirmDelete(true)}
+          />,
+        ])}
       </AppScrollView>
+      <BottomSheet
+        visible={confirmDelete}
+        title={t('settings:deleteAccount.title')}
+        message={t(
+          backupState?.linkedEmail
+            ? 'settings:deleteAccount.body'
+            : 'settings:deleteAccount.bodyDeviceOnly',
+        )}
+        closeAccessibilityLabel={t('settings:deleteAccount.cancel')}
+        onClose={closeDelete}
+        cancelLabel={t('settings:deleteAccount.cancel')}
+        cancelDisabled={actions.deleteAccount.isPending}
+        errorText={deleteError ? t(deleteError) : null}
+        confirm={
+          <View style={styles.hold}>
+            <HoldToConfirmButton
+              label={t('settings:deleteAccount.hold')}
+              accessibilityHint={t('settings:deleteAccount.a11yHint')}
+              loading={actions.deleteAccount.isPending}
+              onConfirm={() => actions.deleteAccount.mutate()}
+            />
+            <Text style={[styles.holdHint, { color: colors.textMuted }]}>
+              {t('settings:deleteAccount.holdHint')}
+            </Text>
+          </View>
+        }
+      />
       <SectionTour
         id="settings"
         ready
@@ -209,5 +257,12 @@ const useStyles = createStyles((t) => ({
     fontWeight: '500',
     marginBottom: spacing.space2,
     paddingHorizontal: spacing.space2,
+  },
+  hold: { gap: spacing.space2 },
+  holdHint: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    textAlign: 'center',
   },
 }));
