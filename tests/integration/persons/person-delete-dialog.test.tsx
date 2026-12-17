@@ -6,11 +6,14 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
+import { countForm, DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import i18n from '@/i18n';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+// Rendered screens over a real local store: 5 s timed out under full-suite load.
+jest.setTimeout(15_000);
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -68,10 +71,32 @@ async function openDelete(personId: string) {
   await waitFor(() => texts(screen).includes(t('details.delete')));
   const del = screen.root.find((n) => n.type === Button && n.props.label === t('details.delete'));
   await act(async () => del.props.onPress());
-  const dialog = () => screen.root.findByType(Dialog);
-  await waitFor(() => dialog().props.visible === true);
-  return dialog;
+  await waitFor(() => screen.root.findAllByType(DeletePersonSheet).length === 1);
+  const sheet = screen.root.findByType(DeletePersonSheet);
+  // Footer row: cancel at the start, the filled «حذف» at the end.
+  const buttons = () => sheet.findAllByType(Button);
+  const confirm = () => buttons().find((b) => b.props.variant === 'destructive')!;
+  const radios = () =>
+    // Outermost match only: Pressable's wrapper layers each carry the same props.
+    sheet.findAll(
+      (n) => n.props.accessibilityRole === 'radio' && n.parent?.props.accessibilityRole !== 'radio',
+    );
+  return { sheet, buttons, confirm, radios };
 }
+
+const vars = (name: string, n: number) => ({ name: `⁨${name}⁩`, n });
+
+test('Arabic count forms: 1, 2, 3–10, 11+', () => {
+  const label = (n: number) => t(`delete.withTransactions.${countForm(n)}`, { name: 'محمد', n });
+  expect([1, 2, 3, 10, 11, 25].map(label)).toEqual([
+    'احذف محمد ومعاملة واحدة',
+    'احذف محمد ومعاملتين',
+    'احذف محمد و3 معاملات',
+    'احذف محمد و10 معاملات',
+    'احذف محمد و11 معاملة',
+    'احذف محمد و25 معاملة',
+  ]);
+});
 
 async function seedTransaction(personId: string) {
   return transactionsRepository.createTransaction({
@@ -88,14 +113,31 @@ test('with transactions: two choices; "delete the person only" keeps them under 
   const person = await local.seedPerson({ name: 'محمد', phone: '0100' });
   const a = await seedTransaction(person.id);
   await seedTransaction(person.id);
-  const dialog = await openDelete(person.id);
+  const { sheet, buttons, confirm, radios } = await openDelete(person.id);
+  const v = vars('محمد', 2);
 
-  expect(dialog().props.description).toBe(t('delete.bodyWithTransactions'));
-  expect(dialog().props.confirmLabel).toBeUndefined();
-  const labels = dialog().props.extraActions.map((x: { label: string }) => x.label);
-  expect(labels).toEqual([t('delete.withTransactions', { count: 2 }), t('delete.personOnly')]);
+  const shown = sheet.findAllByType(Text).map((n) => String(n.props.children));
+  expect(shown).toEqual(
+    expect.arrayContaining([
+      t('delete.title', v),
+      t('delete.body'),
+      'احذف ⁨محمد⁩ ومعاملتين',
+      t('delete.personOnly', v),
+    ]),
+  );
+  expect(t('delete.title', v)).toBe('حذف ⁨محمد⁩');
+  // First row selected by default; one filled red «حذف», whatever the choice.
+  expect(radios().map((r) => r.props.accessibilityState.checked)).toEqual([true, false]);
+  expect(buttons().map((b) => [b.props.label, b.props.variant])).toEqual([
+    [t('delete.cancel'), 'outline'],
+    ['حذف', 'destructive'],
+  ]);
 
-  await act(async () => dialog().props.extraActions[1].onPress());
+  await act(async () => radios()[1].props.onPress());
+  expect(radios().map((r) => r.props.accessibilityState.checked)).toEqual([false, true]);
+  expect(confirm().props.label).toBe('حذف');
+
+  await act(async () => confirm().props.onPress());
   await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
   expect(await local.store.get('person', person.id)).toMatchObject({ name: 'محمد', phone: null });
   expect(await local.store.get('transaction', a.id)).not.toBeNull();
@@ -104,9 +146,9 @@ test('with transactions: two choices; "delete the person only" keeps them under 
 test('with transactions: "delete with transactions" removes the person and all of them', async () => {
   const person = await local.seedPerson({ name: 'محمد' });
   const a = await seedTransaction(person.id);
-  const dialog = await openDelete(person.id);
+  const { confirm } = await openDelete(person.id);
 
-  await act(async () => dialog().props.extraActions[0].onPress());
+  await act(async () => confirm().props.onPress());
   await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
   expect(await local.store.get('person', person.id)).toBeNull();
   expect(await local.store.get('transaction', a.id)).toBeNull();
@@ -114,12 +156,11 @@ test('with transactions: "delete with transactions" removes the person and all o
 
 test('without transactions: one plain delete', async () => {
   const person = await local.seedPerson({ name: 'محمد' });
-  const dialog = await openDelete(person.id);
+  const { confirm, radios } = await openDelete(person.id);
 
-  expect(dialog().props.description).toBe(t('delete.body'));
-  expect(dialog().props.extraActions).toBeUndefined();
-  expect(dialog().props.confirmLabel).toBe(t('delete.confirm'));
-  await act(async () => dialog().props.onConfirm());
+  expect(radios()).toHaveLength(0);
+  expect(confirm().props.label).toBe(t('delete.confirm'));
+  await act(async () => confirm().props.onPress());
   await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
   expect(await local.store.get('person', person.id)).toBeNull();
 });

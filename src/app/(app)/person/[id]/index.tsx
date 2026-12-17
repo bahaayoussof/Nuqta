@@ -7,7 +7,6 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { Button } from '@/design-system/Button';
-import { Dialog } from '@/design-system/Dialog';
 import { EmptyState } from '@/design-system/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
 import { Icon, type IconName } from '@/design-system/Icon';
@@ -24,6 +23,7 @@ import {
 } from '@/design-system/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
+import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
@@ -89,7 +89,7 @@ export default function PersonDetailsScreen() {
   const router = useRouter();
   const { profile } = useProfile();
   const { person, balance, retryBalance, transactions, loading, error, retry } = usePerson(id);
-  const { archive, archiving, keeping, errorKey: archiveError, reset } = useArchivePerson(id);
+  const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const saved = useMutationToast(personsMutationKeys.save);
@@ -357,35 +357,16 @@ export default function PersonDetailsScreen() {
 
       {/* With transactions there are two ways to delete: with them, or keeping them under the
           name (balances unchanged). Without any, one plain delete. */}
-      <Dialog
-        visible={confirming}
-        title={t('delete.title')}
-        description={t(transactions.length > 0 ? 'delete.bodyWithTransactions' : 'delete.body')}
-        cancelLabel={t('delete.cancel')}
-        confirmLabel={transactions.length > 0 ? undefined : t('delete.confirm')}
-        onCancel={closeDialog}
-        onConfirm={() => archive(false)}
-        confirmLoading={archiving}
-        extraActions={
-          transactions.length > 0
-            ? [
-                {
-                  label: t('delete.withTransactions', { count: transactions.length }),
-                  variant: 'destructive-outline',
-                  onPress: () => archive(false),
-                  loading: keeping === false,
-                },
-                {
-                  label: t('delete.personOnly'),
-                  variant: 'destructive-outline',
-                  onPress: () => archive(true),
-                  loading: keeping === true,
-                },
-              ]
-            : undefined
-        }
-        errorText={archiveError && !archiving ? t(archiveError) : null}
-      />
+      {confirming && person ? (
+        <DeletePersonSheet
+          name={person.name}
+          count={transactions.length}
+          deleting={archiving}
+          errorText={archiveError && !archiving ? t(archiveError) : null}
+          onCancel={closeDialog}
+          onDelete={archive}
+        />
+      ) : null}
     </View>
   );
 }

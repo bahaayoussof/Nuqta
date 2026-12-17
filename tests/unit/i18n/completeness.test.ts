@@ -86,6 +86,7 @@ const values = (...v: readonly string[]) => [...v];
 const TEMPLATES: Record<string, string[]> = {
   'common:add.*': values('transaction', 'person', 'occasion'), // Home ADDS
   'occasions:types.*': values(...OCCASION_TYPES),
+  'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
