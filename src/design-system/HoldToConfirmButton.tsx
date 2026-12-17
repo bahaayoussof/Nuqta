@@ -19,8 +19,8 @@ import {
   useElevationScheme,
 } from './tokens';
 
-/** How long the button must be held before it confirms (owner, Dec 17: three seconds). */
-export const HOLD_MS = 3000;
+/** How long the button must be held before it confirms (owner, Dec 17: two seconds). */
+export const HOLD_MS = 2000;
 /** Letting go early empties the bar this fast. */
 const RELEASE_MS = 200;
 
@@ -93,7 +93,7 @@ export function HoldToConfirmButton({
 
   // A tint of the red, not the solid red: the label stays red and readable on it (owner's
   // design, Dec 17).
-  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.35 : 0.5 };
+  const tint = { backgroundColor: colors.destructive, opacity: isLight ? 0.27 : 0.4 };
 
   return (
     <Pressable
