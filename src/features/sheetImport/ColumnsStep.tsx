@@ -11,8 +11,6 @@ import {
 
 import { Badge } from '@/design-system/Badge';
 import { BottomSheet } from '@/design-system/BottomSheet';
-import { Button } from '@/design-system/Button';
-import { FormGroup } from '@/design-system/FormGroup';
 import { Icon } from '@/design-system/Icon';
 import { OptionList } from '@/design-system/OptionList';
 import { TextInput } from '@/design-system/TextInput';
@@ -230,9 +228,17 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
         visible={column !== null}
         title={typing ? t('settings:sheetImport.columns.customTitle') : (column?.header ?? '')}
         subtitle={column ? t(`settings:sheetImport.types.${column.type}`) : undefined}
-        icon="tag"
         closeAccessibilityLabel={t('settings:sheetImport.close')}
         onClose={closeMenu}
+        primaryAction={
+          typing
+            ? {
+                label: t('settings:sheetImport.columns.customConfirm'),
+                disabled: customName.trim() === '' || nameTaken,
+                onPress: () => choose('custom', customName.trim()),
+              }
+            : undefined
+        }
       >
         {typing ? (
           <View style={styles.custom}>
@@ -246,32 +252,25 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
               onChangeText={setCustomName}
               errorText={nameTaken ? t('settings:sheetImport.columns.customTaken') : undefined}
             />
-            <Button
-              label={t('settings:sheetImport.columns.customConfirm')}
-              disabled={customName.trim() === '' || nameTaken}
-              onPress={() => choose('custom', customName.trim())}
-            />
           </View>
         ) : (
-          <FormGroup>
-            <OptionList
-              options={[
-                ...COLUMN_TARGETS.map((target) => ({
-                  value: target as ColumnTarget,
-                  label: t(`settings:sheetImport.targets.${target}`),
-                  disabled: taken.has(target),
-                  tag: taken.has(target) ? t('settings:sheetImport.columns.taken') : null,
-                })),
-                {
-                  value: CUSTOM as ColumnTarget,
-                  label: t('settings:sheetImport.columns.custom'),
-                  caption: column?.target === 'custom' ? column.customName : null,
-                },
-              ]}
-              selected={column?.target ?? null}
-              onSelect={(value) => (value === CUSTOM ? setTyping(true) : choose(value))}
-            />
-          </FormGroup>
+          <OptionList
+            options={[
+              ...COLUMN_TARGETS.map((target) => ({
+                value: target as ColumnTarget,
+                label: t(`settings:sheetImport.targets.${target}`),
+                disabled: taken.has(target),
+                tag: taken.has(target) ? t('settings:sheetImport.columns.taken') : null,
+              })),
+              {
+                value: CUSTOM as ColumnTarget,
+                label: t('settings:sheetImport.columns.custom'),
+                caption: column?.target === 'custom' ? column.customName : null,
+              },
+            ]}
+            selected={column?.target ?? null}
+            onSelect={(value) => (value === CUSTOM ? setTyping(true) : choose(value))}
+          />
         )}
       </BottomSheet>
     </View>
@@ -371,7 +370,8 @@ const useStyles = createStyles((t) => ({
     ...t.typography.secondary,
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
-  custom: { gap: spacing.space4 },
+  // The sheet's card adds no padding.
+  custom: { padding: spacing.space4, gap: spacing.space4 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },

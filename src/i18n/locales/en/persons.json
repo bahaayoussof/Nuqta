@@ -88,6 +88,6 @@
     },
     "withTransactionsHint": "They'll be removed for good",
     "personOnly": "Delete {{name}} only",
-    "personOnlyHint": "Transactions will stay without a name"
+    "personOnlyHint": "Transactions stay under this name, balances unchanged"
   }
 }
