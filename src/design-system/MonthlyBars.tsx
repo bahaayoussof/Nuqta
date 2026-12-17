@@ -18,7 +18,7 @@ import {
  *
  * No amounts are drawn over the columns (owner, 2026-12-12); screen readers get the exact ones.
  *
- * Sizes are the export's (`files/design/exports/home_screen/code.html`, chart section): plot row
+ * Sizes are the export's (`specs/design/exports/home_screen/code.html`, chart section): plot row
  * with `gap-3 px-1 pb-2` (baseline removed, owner 2026-12-08), tallest column `h-28`, column `w-3` / `rounded-t-md`,
  * month `text-xs font-bold mt-2`, card `rounded-3xl p-4 space-y-3`.
  * Bars and legend dots use the export hex; text colors are the nearest semantic tokens.

@@ -66,7 +66,7 @@ bytes, integrity check) before it replaces or touches the live store.
 
 ### V. Shared Design System
 One purpose maps to one shared component — duplicate visual/component patterns MUST NOT be
-created. Approved design tokens and shared components are the implementation source of truth, while files/design/DESIGN.md and the approved Component Showcase remain the visual source of truth.
+created. Approved design tokens and shared components are the implementation source of truth, while specs/DESIGN.md and the approved Component Showcase remain the visual source of truth.
 Design-system changes MUST propagate consistently across the app rather than being patched locally.
 
 ### VI. Arabic/RTL as a First-Class Requirement

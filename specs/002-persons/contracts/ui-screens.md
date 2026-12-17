@@ -1,8 +1,8 @@
 # Contract: Persons screens, shared components, copy
 
-Visual sources, in order (DESIGN.md §2): typed tokens / Component Showcase → `files/design/DESIGN.md`
+Visual sources, in order (DESIGN.md §2): typed tokens / Component Showcase → `specs/DESIGN.md`
 (§10 grouped form surface, §16, §17, §19, §20, §27, §28, §32, updated 2026-10-20 from the exports) →
-Stitch exports `files/design/exports/{persons_list_canonical,person_details_canonical,add_edit_person,filter_bottom_sheet_canonical}/`.
+Stitch exports `specs/design/exports/{persons_list_canonical,person_details_canonical,add_edit_person,filter_bottom_sheet_canonical}/`.
 Every value comes from `src/design-system/tokens.ts`; export Tailwind values are mapped to the nearest
 token, never copied as raw numbers. **DA#** references are the design decisions approved
 2026-10-20 and **revised 2026-10-21** (spec.md §Clarifications, Session 2026-10-21) — DA1–DA6 now

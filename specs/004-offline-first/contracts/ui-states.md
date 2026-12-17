@@ -1,6 +1,6 @@
 # Contract: UI States and Copy (004)
 
-Visual design follows `files/design/DESIGN.md` and existing shared components; new visuals are
+Visual design follows `specs/DESIGN.md` and existing shared components; new visuals are
 added to DESIGN.md in a documentation task first (003 T001a pattern). No Stitch export exists for
 these states → the user approves the layout at review.
 

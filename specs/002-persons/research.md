@@ -1,7 +1,7 @@
 # Research: Persons (002)
 
 Phase 0 output for `plan.md`. Every decision below is grounded in `spec.md`, the constitution,
-`specs/*.md`, ADRs, `files/design/DESIGN.md`, or the code already shipped by `001-authentication`.
+`specs/*.md`, ADRs, `specs/DESIGN.md`, or the code already shipped by `001-authentication`.
 No new runtime dependency is introduced.
 
 ---

@@ -18,7 +18,7 @@ task text says "no notes / no relationship / no filter / only Home + Persons", P
 it; those completed tasks are not rewritten so the history stays readable.
 
 **Regeneration note (2026-10-20)**: regenerated after the Stitch export alignment
-(`files/design/exports/{persons_list_canonical,person_details_canonical,add_edit_person}`) and the
+(`specs/design/exports/{persons_list_canonical,person_details_canonical,add_edit_person}`) and the
 approved DA1–DA7 decisions. Replaces the earlier 61-task version entirely; IDs are renumbered and
 no old numbering remains. Main differences: shared-component extensions (AppHeader variants,
 Button icon/compact, TextInput grouped + LTR digits + leading icon, new FormGroup) move into

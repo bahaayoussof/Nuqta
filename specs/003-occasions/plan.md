@@ -75,7 +75,7 @@ and B1/B2 are approved (§Review decisions).
    `src/app/(app)/person/[id]/index.tsx` switch to the extracted `FormScreen` / `NotesCard` with
    no visual, behavioral, navigation or accessibility change (verified by existing Persons tests +
    emulator re-check).
-5. `files/design/DESIGN.md` — documentation only (task T001a): Occasions screens, Occasion
+5. `specs/DESIGN.md` — documentation only (task T001a): Occasions screens, Occasion
    Details, and the new shared components, from `contracts/ui-screens.md`; Persons' documented
    appearance unchanged.
 

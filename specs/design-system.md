@@ -5,13 +5,13 @@ This document is a bridge between **approved visual design** and **implementatio
 
 ## Sources of truth
 
-- `files/design/DESIGN.md` — the visual source of truth (colors, spacing, typography, etc.).
+- `specs/DESIGN.md` — the visual source of truth (colors, spacing, typography, etc.).
 - The approved **Component Showcase** — also a visual source of truth for how components should
   look/behave.
 - **This file** — defines implementation *mapping* only: how approved design becomes typed
   tokens and shared components in code. It does not invent values.
 
-If `files/design/DESIGN.md` is still a placeholder (see that file), no token values or visual
+If `specs/DESIGN.md` is still a placeholder (see that file), no token values or visual
 specifics are assumed here — they are filled in once the approved spec is copied in.
 
 ## Ratified implementation rules (Constitution Principle V + related decisions)
@@ -65,5 +65,5 @@ them, following the "one purpose = one shared component" rule.
 ## What this document does not do
 
 - It does not set concrete token values (colors, spacing scale, type scale) — those come from
-  `files/design/DESIGN.md`.
+  `specs/DESIGN.md`.
 - It does not create any component code — that happens during feature implementation.

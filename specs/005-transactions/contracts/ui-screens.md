@@ -1,6 +1,6 @@
 # Contract: UI Screens and Copy — Transactions (005)
 
-Visual source of truth: `files/design/DESIGN.md` §5, §12, §14–17, §20, §22, §23, §26–31, §43, §54
+Visual source of truth: `specs/DESIGN.md` §5, §12, §14–17, §20, §22, §23, §26–31, §43, §54
 and the exports `add_transaction`, `edit_transaction`, `transactions_list_canonical`,
 `transaction_details` (typed tokens win; extras follow P7 — not built: share action, "this month"
 chip, relative dates, footer quote, "registration date" wording; built: `الملف` link).

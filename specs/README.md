@@ -3,9 +3,9 @@
 This directory holds the approved, shared product/business/architecture knowledge for **nuqta**.
 Everything here is durable project truth, not scratch notes.
 
-`/files` (sibling directory) holds reference material only — visual design source (`files/design/DESIGN.md`),
+`/files` (sibling directory) holds reference material only — visual design source (`specs/DESIGN.md`),
 screenshots, prototypes, exports, external references, and research notes. Nothing in `/files` is
-authoritative on its own except where a spec explicitly points to it (e.g. `files/design/DESIGN.md`
+authoritative on its own except where a spec explicitly points to it (e.g. `specs/DESIGN.md`
 as the visual source of truth, per `specs/design-system.md`).
 
 ## The constitution governs everything

@@ -1,10 +1,10 @@
 /**
  * Typed design tokens — nuqta design system.
  *
- * Source of truth order (per files/design/DESIGN.md §2 and specs/design-system.md):
+ * Source of truth order (per specs/DESIGN.md §2 and specs/design-system.md):
  *   1. Approved Component Showcase (canonical Stitch project `No2oot-Tracker`,
  *      projects/12012389103018665898 — its designTheme.designMd)
- *   2. files/design/DESIGN.md
+ *   2. specs/DESIGN.md
  *   3. Approved product screens
  *   4. Feature specs
  *

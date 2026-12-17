@@ -103,7 +103,7 @@
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
 | 2026-10-13 | Read-only SDD alignment review of uncommitted T019/T020 fixes | specs/001-authentication/*, src/services/auth, src/features/auth | report only; gaps G1-G9 | ~80k |
-| 2026-10-13 | Applied approved decisions: contract/spec/research/plan/DESIGN/tasks clarified; 401 -> refresh once before invalidating; auth 5xx = server_error; shared SessionCheckView; neutral session.checkFailed copy; 10 new mocked tests | specs/001-authentication/{spec,plan,research,tasks}.md, contracts/auth-service.md, files/design/DESIGN.md, src/services/auth/authRepository.ts, src/features/auth/SessionCheckView.tsx, src/app/{(auth),(app)}/_layout.tsx, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/authSession.test.ts | jest 31 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; not committed; no device run | ~90k |
+| 2026-10-13 | Applied approved decisions: contract/spec/research/plan/DESIGN/tasks clarified; 401 -> refresh once before invalidating; auth 5xx = server_error; shared SessionCheckView; neutral session.checkFailed copy; 10 new mocked tests | specs/001-authentication/{spec,plan,research,tasks}.md, contracts/auth-service.md, specs/DESIGN.md, src/services/auth/authRepository.ts, src/features/auth/SessionCheckView.tsx, src/app/{(auth),(app)}/_layout.tsx, src/i18n/locales/{ar,en}/auth.json, tests/unit/auth/authSession.test.ts | jest 31 passed/4 skipped/0 failed, tsc 0, eslint 0, android export OK; not committed; no device run | ~90k |
 
 ## Session: 2026-10-13 13:57
 
@@ -311,8 +311,8 @@
 | 16:14 | Persons spec: resolved Q1-Q3 per user (balance/history derived+zero states, optional phone, one-way archive); checklist all pass | specs/002-persons/spec.md, checklists/requirements.md, .wolf/STATUS.md | ready for review | ~8k |
 | 16:45 | /speckit-plan 002 Persons: plan, research R1-R15, data-model, 3 contracts, quickstart | specs/002-persons/* | awaiting review | ~30k |
 | 16:54 | /speckit-tasks 002 Persons: 61 tasks, 8 phases; D1 wording recorded as deferred in plan/research/data-model | specs/002-persons/tasks.md, plan.md, research.md, data-model.md, contracts/persons-service.md | awaiting approval | ~20k |
-| 17:17 | Persons design alignment with Stitch exports: DESIGN.md Persons sections + §10 grouped form; spec/plan/research/ui-screens/quickstart/checklist updated; DA1-DA7 raised; tasks.md stale | files/design/DESIGN.md, specs/002-persons/* | awaiting user decisions | ~45k |
-| 17:30 | Applied DA1-DA7 + component/title approvals to DESIGN.md + 002 docs; regenerated tasks.md (68 tasks) | files/design/DESIGN.md, specs/002-persons/* | awaiting implementation approval | ~40k |
+| 17:17 | Persons design alignment with Stitch exports: DESIGN.md Persons sections + §10 grouped form; spec/plan/research/ui-screens/quickstart/checklist updated; DA1-DA7 raised; tasks.md stale | specs/DESIGN.md, specs/002-persons/* | awaiting user decisions | ~45k |
+| 17:30 | Applied DA1-DA7 + component/title approvals to DESIGN.md + 002 docs; regenerated tasks.md (68 tasks) | specs/DESIGN.md, specs/002-persons/* | awaiting implementation approval | ~40k |
 
 ## Session: 2026-10-20 17:38
 
@@ -444,7 +444,7 @@
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
 | 16:00 | Created branch feature/003-occasions (user request) | git | ok, uncommitted work kept | ~0.1k |
-| 16:10 | T001a DESIGN.md Occasions docs | files/design/DESIGN.md | ok | ~3k |
+| 16:10 | T001a DESIGN.md Occasions docs | specs/DESIGN.md | ok | ~3k |
 | 16:20 | T001–T006 migrations (not applied), types, i18n, integration testMatch | supabase/migrations/0006,0007; src/types/occasions.ts; src/i18n/** ; jest.integration.config.js | ok | ~4k |
 | 16:40 | T007–T017 dates, schema, types icons, search, repository, fake backend, hooks base + unit tests | src/lib/dates.ts; src/features/occasions/*; src/services/occasions/*; tests/** | ok (bug-031 en-GB, bug-032 lucide mock) | ~8k |
 | 17:00 | T018–T024 FormScreen/NotesCard extracted (Persons swapped), FormSelector, OptionList, DatePickerSheet, OccasionRow | src/design-system/*; PersonForm.tsx; person/[id]/index.tsx | tsc/eslint 0, jest 282 passed/15 skipped | ~8k |
@@ -461,7 +461,7 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
-| 10:45 | FormSelector export variant (icon well + stacked label/value), RTL align fix (bug-035), docs DESIGN §10/ui-screens/R6/design-review/ADR-004 lost-response note, T050 [X] | src/design-system/FormSelector.tsx; files/design/DESIGN.md; specs/003-occasions/*; specs/decisions.md | device ar light/dark + en OK; tsc/eslint 0, jest 310 passed/26 skipped | ~25k |
+| 10:45 | FormSelector export variant (icon well + stacked label/value), RTL align fix (bug-035), docs DESIGN §10/ui-screens/R6/design-review/ADR-004 lost-response note, T050 [X] | src/design-system/FormSelector.tsx; specs/DESIGN.md; specs/003-occasions/*; specs/decisions.md | device ar light/dark + en OK; tsc/eslint 0, jest 310 passed/26 skipped | ~25k |
 | 14:17 | 004 T018–T029 (US6 init guard + US1 offline MVP) + in-flight sync guards | src/services/{sync,local,auth,persons,occasions}, src/features/{sync,auth,persons,occasions}, tests | jest 61/3 skipped, 419 passed; tsc pre-existing only; eslint clean | ~250k |
 | 15:36 | 004 US2 T030–T034 + session/local-access and account-switch boundary tests | src/services/sync/syncEngine.ts, src/features/sync/useSyncEngine.ts, src/features/auth/{useAuth,useDeleteAccount}.ts, tests/integration/sync/* | jest 68/3 skipped, 440 passed; tsc pre-existing only; eslint clean | ~120k |
 | 2026-10-29 | 004 US4 T035–T039: safe re-auth resume, deletion stays deletion_pending on ambiguous failure, pause escalation, useSyncIssues; 478 tests pass | src/features/{auth,sync}, src/services/{local,sync}, 5 new test files | done, nothing staged | ~150k |
@@ -833,7 +833,7 @@
 | 17:08 | Edited specs/004-offline-first/contracts/ui-states.md | modified Note() | ~122 |
 | 17:08 | Edited specs/008-home-dashboard/spec.md | modified Note() | ~105 |
 | 17:08 | Edited specs/008-home-dashboard/contracts/home-ui.md | modified Note() | ~55 |
-| 17:08 | Edited files/design/DESIGN.md | modified Note() | ~130 |
+| 17:08 | Edited specs/DESIGN.md | modified Note() | ~130 |
 | 17:08 | Edited specs/010-settings-screen/checklists/requirements.md | inline fix | ~22 |
 | 17:08 | Edited specs/010-settings-screen/checklists/requirements.md | 1→2 lines | ~87 |
 | 17:21 | Edited specs/010-settings-screen/spec.md | "s text (" → "s text, " | ~43 |
@@ -1589,4 +1589,4 @@
 
 | Time | Action | File(s) | Outcome | ~Tokens |
 |------|--------|---------|---------|--------|
-| 10:50 | Repo cleanup: removed 31 unused design exports (files/design/exports/) and uninstalled unused react-dom; verified tsc, expo-doctor, expo export, lint, and 5 screens on device | files/design/exports/*, package.json, package-lock.json | ok | ~4k |
+| 10:50 | Repo cleanup: removed 31 unused design exports (specs/design/exports/) and uninstalled unused react-dom; verified tsc, expo-doctor, expo export, lint, and 5 screens on device | specs/design/exports/*, package.json, package-lock.json | ok | ~4k |
