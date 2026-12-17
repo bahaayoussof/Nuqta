@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, StyleSheet, type View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './Icon';
@@ -27,16 +28,20 @@ export function Fab({
   accessibilityLabel,
   onPress,
   aboveAction = false,
+  ref,
 }: {
   accessibilityLabel: string;
   onPress: () => void;
   aboveAction?: boolean;
+  /** Coach-mark target (Home tour). */
+  ref?: Ref<View>;
 }) {
   const insets = useSafeAreaInsets();
   const scheme = useElevationScheme();
   const { background, plus } = FAB_COLORS[scheme];
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

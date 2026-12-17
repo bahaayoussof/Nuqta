@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,8 @@ export interface HomeHeroCardProps {
   net: bigint | number;
   onPressOwedToMe?: () => void;
   onPressIOwe?: () => void;
+  /** Coach-mark target: the net balance block. */
+  netRef?: Ref<View>;
 }
 
 type NetStateTheme = {
@@ -98,6 +100,7 @@ export function HomeHeroCard({
   net,
   onPressOwedToMe,
   onPressIOwe,
+  netRef,
 }: HomeHeroCardProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -278,7 +281,11 @@ export function HomeHeroCard({
               </Pressable>
             ) : null}
 
-            <View style={[styles.balanceBlock, { marginTop: badgeLabel ? 10 : 18 }]}>
+            <View
+              ref={netRef}
+              collapsable={false}
+              style={[styles.balanceBlock, { marginTop: badgeLabel ? 10 : 18 }]}
+            >
               <Text style={[styles.balanceLabel, { color: upperTone.label }]}>
                 {t('card.title')}
               </Text>
