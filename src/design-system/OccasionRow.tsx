@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
@@ -16,6 +17,8 @@ export interface OccasionRowProps {
   countLabel: string;
   icon: IconName;
   onPress: () => void;
+  /** Coach-mark target: the count badge. */
+  countRef?: Ref<View>;
 }
 
 export function OccasionRow({
@@ -24,6 +27,7 @@ export function OccasionRow({
   countLabel,
   icon: iconName,
   onPress,
+  countRef,
 }: OccasionRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -52,7 +56,9 @@ export function OccasionRow({
         </View>
       </View>
       <View style={styles.end}>
-        <Badge label={countLabel} tone="info" />
+        <View ref={countRef} collapsable={false}>
+          <Badge label={countLabel} tone="info" />
+        </View>
         <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
       </View>
     </Pressable>

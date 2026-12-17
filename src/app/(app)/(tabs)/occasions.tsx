@@ -1,18 +1,27 @@
 import { useRouter, type Href } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
+import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { OccasionRow } from '@/design-system/OccasionRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
+import { SectionTour } from '@/features/onboarding/SectionTour';
 import { filterOccasions } from '@/features/occasions/search';
 import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
@@ -30,15 +39,20 @@ const OccasionListRow = memo(function OccasionListRow({
   first,
   last,
   onOpen,
+  cardRef,
+  countRef,
 }: {
   occasion: Occasion;
   count: number;
   first: boolean;
   last: boolean;
   onOpen: (id: string) => void;
+  /** Tour targets, on the first row only: the card and its count badge. */
+  cardRef?: RefObject<View | null>;
+  countRef?: RefObject<View | null>;
 }) {
   const { t, i18n } = useTranslation('occasions');
-  return (
+  const row = (
     <GroupedRow first={first} last={last}>
       <OccasionRow
         title={occasion.title}
@@ -52,8 +66,16 @@ const OccasionListRow = memo(function OccasionListRow({
         countLabel={t('row.transactions', { n: count })}
         icon={occasionTypeIcon[occasion.type]}
         onPress={() => onOpen(occasion.id)}
+        countRef={countRef}
       />
     </GroupedRow>
+  );
+  return cardRef ? (
+    <View ref={cardRef} collapsable={false}>
+      {row}
+    </View>
+  ) : (
+    row
   );
 });
 
@@ -82,6 +104,9 @@ export default function OccasionsScreen() {
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
   const addOccasion = () => router.push('/occasion/new' as Href);
+  const addRef = useRef<View>(null);
+  const cardRef = useRef<View>(null);
+  const countRef = useRef<View>(null);
 
   let body;
   if (loading) {
@@ -123,6 +148,8 @@ export default function OccasionsScreen() {
         first={index === 0}
         last={index === lastIndex}
         onOpen={openOccasion}
+        cardRef={index === 0 ? cardRef : undefined}
+        countRef={index === 0 ? countRef : undefined}
       />
     ),
     [lastIndex, openOccasion, transactionCounts],
@@ -164,8 +191,32 @@ export default function OccasionsScreen() {
           <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+        <Fab ref={addRef} accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
       </View>
+      <SectionTour
+        id="occasions"
+        ready={!loading && !error}
+        steps={[
+          {
+            target: addRef,
+            title: t('common:tour.occasions.add.title'),
+            body: t('common:tour.occasions.add.body'),
+            radius: FAB_SIZE / 2,
+          },
+          rows.length > 0 && {
+            target: cardRef,
+            title: t('common:tour.occasions.card.title'),
+            body: t('common:tour.occasions.card.body'),
+            radius: radius.lg, // GroupedRow card corners
+          },
+          rows.length > 0 && {
+            target: countRef,
+            title: t('common:tour.occasions.count.title'),
+            body: t('common:tour.occasions.count.body'),
+            radius: radius.badge,
+          },
+        ]}
+      />
     </View>
   );
 }

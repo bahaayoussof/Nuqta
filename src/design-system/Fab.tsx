@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { componentSize, elevation, radius, spacing, useElevationScheme } from './tokens';
 
-const SIZE = 56;
+export const FAB_SIZE = 56;
+const SIZE = FAB_SIZE;
 const OFFSET = spacing.space4;
 const FAB_COLORS = {
   light: { background: '#101827', plus: '#FFFFFF' },

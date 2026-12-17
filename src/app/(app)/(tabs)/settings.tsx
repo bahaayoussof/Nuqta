@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { AppScrollView } from '@/design-system/AppScrollView';
 import { FormGroup } from '@/design-system/FormGroup';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { backupStatusText } from '@/features/backup/backupStatusText';
 import {
   backupActionErrorKey,
@@ -16,7 +16,7 @@ import {
   useBackupState,
   useConflictSheet,
 } from '@/features/backup/useBackup';
-import { useSetHomeTourDone } from '@/features/onboarding/HomeTour';
+import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import { backupHealth } from '@/services/backup/backupHealth';
 import type { AppLanguage } from '@/features/settings/language';
@@ -43,7 +43,9 @@ export default function SettingsScreen() {
   const { data: backupState } = useBackupState();
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
-  const setHomeTourDone = useSetHomeTourDone();
+  const resetTours = useResetTours();
+  const themeRef = useRef<View>(null);
+  const replayRef = useRef<View>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
   // shows nothing (the row still offers it).
@@ -90,35 +92,38 @@ export default function SettingsScreen() {
                 : router.push('/(app)/backup' as Href)
             }
           />,
-          <SettingsRow
-            key="homeTour"
-            icon="info"
-            label={t('settings:rows.homeTour')}
-            onPress={() => {
-              setHomeTourDone(false);
-              router.navigate('/(app)/(tabs)' as Href);
-            }}
-          />,
+          <View key="homeTour" ref={replayRef} collapsable={false}>
+            <SettingsRow
+              icon="info"
+              label={t('settings:rows.homeTour')}
+              onPress={() => {
+                // Every section's tour shows again; Home's runs first.
+                resetTours();
+                router.navigate('/(app)/(tabs)' as Href);
+              }}
+            />
+          </View>,
         ])}
         {section(t('settings:sections.preferences'), [
-          <SettingsRow
-            key="appearance"
-            icon="palette"
-            designSizeText
-            label={t('settings:rows.appearance')}
-            trailing={
-              <SegmentedControl<AppearanceChoice>
-                size="compact"
-                options={APPEARANCE_CHOICES.map((value) => ({
-                  value,
-                  label: t(`settings:appearance.${value}`),
-                }))}
-                selected={appearance.data ?? 'system'}
-                onSelect={(choice) => setAppearance.mutate(choice)}
-                accessibilityLabel={t('settings:rows.appearance')}
-              />
-            }
-          />,
+          <View key="appearance" ref={themeRef} collapsable={false}>
+            <SettingsRow
+              icon="palette"
+              designSizeText
+              label={t('settings:rows.appearance')}
+              trailing={
+                <SegmentedControl<AppearanceChoice>
+                  size="compact"
+                  options={APPEARANCE_CHOICES.map((value) => ({
+                    value,
+                    label: t(`settings:appearance.${value}`),
+                  }))}
+                  selected={appearance.data ?? 'system'}
+                  onSelect={(choice) => setAppearance.mutate(choice)}
+                  accessibilityLabel={t('settings:rows.appearance')}
+                />
+              }
+            />
+          </View>,
           <SettingsRow
             key="language"
             icon="language"
@@ -170,6 +175,24 @@ export default function SettingsScreen() {
           />,
         ])}
       </AppScrollView>
+      <SectionTour
+        id="settings"
+        ready
+        steps={[
+          {
+            target: themeRef,
+            title: t('common:tour.settings.theme.title'),
+            body: t('common:tour.settings.theme.body'),
+            radius: radius.lg, // FormGroup card corners
+          },
+          {
+            target: replayRef,
+            title: t('common:tour.settings.replay.title'),
+            body: t('common:tour.settings.replay.body'),
+            radius: radius.lg,
+          },
+        ]}
+      />
     </View>
   );
 }

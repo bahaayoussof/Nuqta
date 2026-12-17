@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
@@ -33,6 +34,8 @@ export interface TransactionRowProps {
   /** `'card'` renders a standalone card with a start status rail (Transactions list); `'grouped'` sits inside `GroupedRow`. */
   variant?: 'grouped' | 'card';
   onPress?: () => void;
+  /** The row itself (its margin excluded), e.g. a coach-mark target. */
+  ref?: Ref<View>;
 }
 
 export function TransactionRow({
@@ -43,6 +46,7 @@ export function TransactionRow({
   date,
   variant = 'grouped',
   onPress,
+  ref,
 }: TransactionRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -62,6 +66,7 @@ export function TransactionRow({
 
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"

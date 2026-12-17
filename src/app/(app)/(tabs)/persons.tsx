@@ -1,17 +1,26 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
+import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { PersonRow } from '@/design-system/PersonRow';
 import { SearchInput } from '@/design-system/SearchInput';
 import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { SectionTour } from '@/features/onboarding/SectionTour';
 import {
   countByStatus,
   filterPersons,
@@ -39,12 +48,16 @@ function isBalanceFilter(value: string | undefined): value is BalanceFilter {
 const PersonListRow = memo(function PersonListRow({
   person,
   onOpen,
+  cardRef,
 }: {
   person: PersonListItem;
   onOpen: (id: string) => void;
+  /** Tour target, on the first row only. */
+  cardRef?: RefObject<View | null>;
 }) {
   return (
     <PersonRow
+      ref={cardRef}
       name={person.name}
       caption={person.relationship}
       balanceMinor={person.balanceMinor}
@@ -108,6 +121,9 @@ export default function PersonsScreen() {
   const deleted = useMutationToast(personsMutationKeys.archive);
 
   const addPerson = () => router.push('/person/new' as Href);
+  const addRef = useRef<View>(null);
+  const searchRef = useRef<View>(null);
+  const cardRef = useRef<View>(null);
 
   let body;
   if (loading) {
@@ -144,8 +160,15 @@ export default function PersonsScreen() {
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && visible.length > 0 ? visible : [];
   const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
+  // The first row carries the tour's person-card target.
   const renderItem = useCallback(
-    ({ item }: { item: PersonListItem }) => <PersonListRow person={item} onOpen={openPerson} />,
+    ({ item, index }: { item: PersonListItem; index: number }) => (
+      <PersonListRow
+        person={item}
+        onOpen={openPerson}
+        cardRef={index === 0 ? cardRef : undefined}
+      />
+    ),
     [openPerson],
   );
 
@@ -163,12 +186,14 @@ export default function PersonsScreen() {
           windowSize={7}
           ListHeaderComponent={
             <View style={styles.header}>
-              <SearchInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('searchPlaceholder')}
-                clearAccessibilityLabel={t('searchClear')}
-              />
+              <View ref={searchRef} collapsable={false}>
+                <SearchInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder={t('searchPlaceholder')}
+                  clearAccessibilityLabel={t('searchClear')}
+                />
+              </View>
               {!loading && !error && persons.length > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
@@ -186,8 +211,32 @@ export default function PersonsScreen() {
           <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+        <Fab ref={addRef} accessibilityLabel={t('common:add.person')} onPress={addPerson} />
       </View>
+      <SectionTour
+        id="persons"
+        ready={!loading && !error}
+        steps={[
+          {
+            target: addRef,
+            title: t('common:tour.persons.add.title'),
+            body: t('common:tour.persons.add.body'),
+            radius: FAB_SIZE / 2,
+          },
+          {
+            target: searchRef,
+            title: t('common:tour.persons.search.title'),
+            body: t('common:tour.persons.search.body'),
+            radius: radius.md, // SearchInput corners
+          },
+          rows.length > 0 && {
+            target: cardRef,
+            title: t('common:tour.persons.card.title'),
+            body: t('common:tour.persons.card.body'),
+            radius: radius.md, // PersonRow corners
+          },
+        ]}
+      />
     </View>
   );
 }

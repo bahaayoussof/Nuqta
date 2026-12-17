@@ -17,6 +17,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
+  useFocusEffect: () => {},
 }));
 // jest-expo's expo-constants mock has no expoConfig.version.
 jest.mock('expo-constants', () => ({

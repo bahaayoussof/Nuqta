@@ -32,5 +32,35 @@
   },
   "toast": {
     "dismiss": "Dismiss"
+  },
+  "tour": {
+    "persons": {
+      "add": { "title": "Add a person", "body": "Add someone new to your book from here." },
+      "search": { "title": "Find anyone", "body": "Type a name or relationship to find them." },
+      "card": { "title": "Person card", "body": "Tap it to see their transactions and balance." }
+    },
+    "transactions": {
+      "add": { "title": "Record a transaction", "body": "Record money that came in or went out." },
+      "search": {
+        "title": "Search and filter",
+        "body": "Search by person, occasion or note, and pick received or paid."
+      },
+      "row": { "title": "A transaction", "body": "Tap any transaction to see or edit it." }
+    },
+    "occasions": {
+      "add": {
+        "title": "Add an occasion",
+        "body": "A wedding, a dinner invitation, a new baby: add it here."
+      },
+      "card": { "title": "Occasion card", "body": "Tap it to see everything paid at it." },
+      "count": {
+        "title": "The badge",
+        "body": "How many transactions this occasion has; open it to see the total."
+      }
+    },
+    "settings": {
+      "theme": { "title": "Appearance", "body": "Pick light or dark, or follow your phone." },
+      "replay": { "title": "Show the tour again", "body": "See these tips again in every section." }
+    }
   }
 }
