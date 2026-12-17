@@ -54,8 +54,8 @@ These are expected to exist once implementation begins (created per-feature, not
 - `PersonRow`
 - `AppHeader`
 - `BottomNavigation`
-- `BottomSheet`
-- `Dialog`
+- `BottomSheet` — the only overlay primitive: pickers, forms, confirmations and notices all open
+  in it (no separate dialog component)
 - `EmptyState`
 - `Toast` / feedback component
 

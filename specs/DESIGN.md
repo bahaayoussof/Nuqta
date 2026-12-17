@@ -61,8 +61,7 @@ Examples:
 - One `PersonRow`
 - One `AppHeader`
 - One `BottomNavigation`
-- One `Dialog`
-- One `BottomSheet`
+- One `BottomSheet` (the only overlay: pickers, forms, confirmations, notices)
 - One `EmptyState`
 
 Screen-specific variants are not allowed unless the semantic purpose is genuinely different.
@@ -670,8 +669,7 @@ Do NOT show it on:
 - Sign In
 - Create Account
 - Forgot Password
-- filter bottom sheet
-- dialogs
+- any bottom sheet
 
 The same exact component must be used everywhere.
 
@@ -739,16 +737,18 @@ Avoid decorative overload.
 
 ## 22. BottomSheet
 
-One shared `BottomSheet`.
+One shared `BottomSheet`. It is the app's only overlay primitive: every picker, form,
+confirmation and notice opens in it. There is no separate dialog component.
 
-Primary known use:
+Known uses:
 
 - transaction filters
 - Persons balance filter (approved 2026-10-21)
-- Occasion type picker (approved 2026-10-22): title `نوع المناسبة` with `Tag`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no actions row
+- Occasion type picker (approved 2026-10-22): title `نوع المناسبة`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no footer
 - date picker (`DatePickerSheet`, §10): same sheet, calendar content
+- confirmations and notices (§23): delete person / occasion / transaction, restore, unlink, backup conflict
 
-Visual (reference: the `filter_bottom_sheet_canonical` export): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
+Visual: `overlay` scrim (fades in); sheet anchored to the bottom and sliding up, `sheetSurface`, top corners `radius.xl`, its own upward shadow (`elevation.sheet`); decorative drag handle centered at the top (hidden from accessibility); header: title (start) and a round close `X` at the end with an accessible label, optional subtitle under the whole row; body in one shared `Card` under the header (a paragraph-only body uses `message`, 16px inner padding; a picker's search sits above the card); footer: one filled primary (`destructive` tone fills it red), an outlined secondary, outlined extra choices each with an optional hint, and a plain cancel. One primary + cancel sit side by side (cancel at the row start); three or more actions stack. A failure shows above the footer and the sheet stays open. Bottom safe-area inset. Dismissal: close button, cancel, Android back, or tap on the scrim — all call the same close and discard unapplied changes. It is its own native root and sets the app direction itself.
 
 Rules:
 
@@ -761,20 +761,23 @@ Rules:
 
 ---
 
-## 23. Dialog
+## 23. Confirmations and notices
 
-One shared `Dialog`.
+Confirmations and notices use the shared `BottomSheet` (§22). There is no separate dialog
+component.
 
 Known use:
 
 - delete confirmation
+- restore / unlink / backup conflict
 
-For destructive dialogs:
+For destructive confirmations:
 
 - clearly explain consequence
 - cancel action
 - destructive action
-- destructive action uses approved destructive style
+- destructive action uses the sheet's `destructive` primary tone (or a destructive extra choice
+  when there are more than two choices)
 
 Do not create a new modal visual pattern per feature.
 
@@ -892,7 +895,7 @@ Structure (top to bottom):
   - rows: canonical `TransactionRow` in one grouped surface (Transactions feature)
   - with no transactions: shared `EmptyState` in place of the rows (not in the export)
 - notes card (only when the person has notes): one `surface` card, radius `lg`, padding `space4`, subtle elevation; header line = muted `NotebookText` icon + `ملاحظات التواصل` (caption bold); notes text below (secondary size, `textSecondary`, line breaks kept). This is the shared `NotesCard` (title prop), also used on Occasion Details (§33)
-- delete action at the bottom of the screen, after the history: full-width shared `Button`, `destructive-outline` variant, label `حذف الشخص`; opens the shared delete-confirmation `Dialog` (§23). Not in the export — placement decided (Persons design decisions, 2026-10-20, DA7)
+- delete action at the bottom of the screen, after the history: full-width shared `Button`, `destructive-outline` variant, label `حذف الشخص`; opens the shared delete-confirmation `BottomSheet` (§23). Not in the export — placement decided (Persons design decisions, 2026-10-20, DA7)
 
 No BottomNavigation.
 
@@ -977,7 +980,7 @@ Visual reference: the `transaction_details` export (light, Arabic). Structure:
 Actions:
 
 - primary: `تعديل المعاملة`
-- destructive-outline: `حذف المعاملة` → shared delete `Dialog` (§23)
+- destructive-outline: `حذف المعاملة` → shared delete `BottomSheet` (§23)
 
 No BottomNavigation.
 
@@ -1049,7 +1052,7 @@ Pushed from an `OccasionRow`; same pattern as Person Details (§28, `person_deta
 - AppHeader, detail variant: back (mirrored); title = occasion title; subtitle `type • date` (date omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
 - section title `المعاملات المرتبطة` (caption bold) + shared `EmptyState` `لا توجد معاملات بعد` while there are none (always, until Transactions)
 - shared `NotesCard` titled `ملاحظات`, only when notes exist
-- delete at the bottom: full-width `destructive-outline` `Button` `حذف المناسبة` (hidden when archived) → shared `Dialog` `حذف المناسبة؟`
+- delete at the bottom: full-width `destructive-outline` `Button` `حذف المناسبة` (hidden when archived) → shared `BottomSheet` `حذف المناسبة؟` (§23)
 - states: loading; error + retry; not found + `العودة إلى المناسبات`
 
 Not shown: Balance Summary, money totals, record-transaction action, BottomNavigation.
@@ -1311,7 +1314,7 @@ Existing tokens and components only — no new visual pattern, no illustration, 
 
 ### Delete confirmation
 
-- shared Dialog
+- shared `BottomSheet` (§23)
 - cancel
 - destructive confirm
 
@@ -1342,9 +1345,9 @@ Copy and states: `specs/004-offline-first/contracts/ui-states.md` (`sync` namesp
   attention `AlertTriangle` in `warning`, sign_in_required `LogIn`, deletion_pending `Clock`,
   account_deleted `CloudOff`
 - whole strip one pressable target (min height 44) when it has an action; tap targets:
-  pending → `status.foregroundOnlyInfo` in the shared `Dialog` (one OK button);
-  attention → Needs Attention; sign_in_required → `signInRequiredHelp` Dialog with "Sign in";
-  deletion_pending → Retry; account_deleted → keep/remove Dialog
+  pending → `status.foregroundOnlyInfo` in the shared `BottomSheet` (one OK button);
+  attention → Needs Attention; sign_in_required → `signInRequiredHelp` sheet with "Sign in";
+  deletion_pending → Retry; account_deleted → keep/remove sheet
 - `accessibilityLiveRegion="polite"`, accessibility label = visible text
 
 Record markers (`marker.pending`, `marker.blocked`):
@@ -1363,7 +1366,7 @@ Needs Attention screen (`(app)/sync-issues.tsx`):
 - `AppHeader` with back + title; grouped list surface, one card per blocked record
 - card: record name/title (body strong) · reason copy (caption, `textSecondary`) · actions as
   shared `Button`s in one row (secondary; Discard = destructive variant, always via the shared
-  `Dialog` destructive confirmation)
+  `BottomSheet` destructive confirmation)
 - conflict (edit): a two-column field list "Your change" / "Saved version", one row per field;
   fields you changed in body strong with a `warning` start border; `conflict.keepMineHint` caption
   under it
@@ -1371,8 +1374,8 @@ Needs Attention screen (`(app)/sync-issues.tsx`):
   actions (same pattern as Save error)
 - empty list → shared `EmptyState`
 
-Sign-out with unsynchronized changes (D2) and deletion keep/remove: shared `Dialog` only; 3–4
-actions stacked vertically, full width, destructive last; no new dialog layout.
+Sign-out with unsynchronized changes (D2) and deletion keep/remove: shared `BottomSheet` only;
+3–4 actions stacked vertically, full width, destructive last; no new overlay layout.
 
 ---
 
@@ -1543,7 +1546,6 @@ src/design-system/
     ├── AppHeader/
     ├── BottomNavigation/
     ├── BottomSheet/
-    ├── Dialog/
     ├── EmptyState/
     └── Toast/
 ```
