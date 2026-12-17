@@ -8,7 +8,7 @@ import { formatMonthDay } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 
 import { Icon } from './Icon';
-import { createStyles, useColors, useElevationScheme } from './tokens';
+import { createStyles, heroCard, useColors, useElevationScheme } from './tokens';
 
 export interface PersonHeroCardProps {
   name: string;
@@ -33,69 +33,69 @@ type StateTheme = {
 
 function getStateTheme(
   status: BalanceStatus,
-  scheme: 'light' | 'dark',
+  isDark: boolean,
   colors: ReturnType<typeof useColors>,
 ): StateTheme {
-  if (scheme === 'dark') {
+  if (!isDark) {
     if (status === 'negative') {
       return {
-        glowColor: '#2FD26B',
-        glowOpacity: 0.24,
-        amountColor: '#2FD26B',
-        textShadowColor: 'rgba(47, 210, 107, 0.32)',
-        chipBg: 'rgba(47, 210, 107, 0.13)',
-        chipText: '#2FD26B',
-        chipBorder: 'rgba(47, 210, 107, 0.24)',
+        glowColor: heroCard.light.bloom.received.color,
+        glowOpacity: heroCard.light.bloom.received.opacity,
+        amountColor: heroCard.light.stateText.received,
+        chipBg: colors.receivedSurface,
+        chipText: heroCard.light.stateText.received,
+        chipBorder: 'rgba(46, 125, 83, 0.22)',
       };
     }
     if (status === 'positive') {
       return {
-        glowColor: '#F26D6D',
-        glowOpacity: 0.24,
-        amountColor: '#F26D6D',
-        textShadowColor: 'rgba(242, 109, 109, 0.32)',
-        chipBg: 'rgba(242, 109, 109, 0.13)',
-        chipText: '#F26D6D',
-        chipBorder: 'rgba(242, 109, 109, 0.24)',
+        glowColor: heroCard.light.bloom.paid.color,
+        glowOpacity: heroCard.light.bloom.paid.opacity,
+        amountColor: heroCard.light.stateText.paid,
+        chipBg: colors.paidSurface,
+        chipText: heroCard.light.stateText.paid,
+        chipBorder: 'rgba(194, 65, 58, 0.22)',
       };
     }
     return {
-      glowColor: '#93A2B4',
-      glowOpacity: 0.16,
-      amountColor: '#A7B3C4',
-      chipBg: 'rgba(255, 255, 255, 0.06)',
-      chipText: '#93A0B4',
-      chipBorder: 'rgba(255, 255, 255, 0.09)',
+      glowColor: heroCard.light.bloom.neutral.color,
+      glowOpacity: heroCard.light.bloom.neutral.opacity,
+      amountColor: heroCard.light.stateText.neutral,
+      chipBg: colors.neutralSurface,
+      chipText: colors.neutral,
+      chipBorder: colors.borderDefault,
     };
   }
 
   if (status === 'negative') {
     return {
-      glowColor: colors.received,
-      glowOpacity: 0.12,
-      amountColor: colors.received,
-      chipBg: colors.receivedSurface,
-      chipText: colors.received,
-      chipBorder: 'rgba(22, 163, 74, 0.2)',
+      glowColor: heroCard.dark.glow.received.color,
+      glowOpacity: heroCard.dark.glow.received.opacity,
+      amountColor: heroCard.dark.stateText.received,
+      textShadowColor: 'rgba(34, 197, 94, 0.28)',
+      chipBg: heroCard.dark.pill.background,
+      chipText: heroCard.dark.stateText.received,
+      chipBorder: heroCard.dark.pill.border,
     };
   }
   if (status === 'positive') {
     return {
-      glowColor: colors.paid,
-      glowOpacity: 0.12,
-      amountColor: colors.paid,
-      chipBg: colors.paidSurface,
-      chipText: colors.paid,
-      chipBorder: 'rgba(220, 38, 38, 0.2)',
+      glowColor: heroCard.dark.glow.paid.color,
+      glowOpacity: heroCard.dark.glow.paid.opacity,
+      amountColor: heroCard.dark.stateText.paid,
+      textShadowColor: 'rgba(239, 68, 68, 0.28)',
+      chipBg: heroCard.dark.pill.background,
+      chipText: heroCard.dark.stateText.paid,
+      chipBorder: heroCard.dark.pill.border,
     };
   }
   return {
-    glowColor: colors.neutral,
-    glowOpacity: 0.08,
-    amountColor: colors.neutral,
-    chipBg: colors.neutralSurface,
-    chipText: colors.neutral,
-    chipBorder: colors.borderDefault,
+    glowColor: heroCard.dark.glow.zero.color,
+    glowOpacity: heroCard.dark.glow.zero.opacity,
+    amountColor: heroCard.dark.text.primary,
+    chipBg: heroCard.dark.pill.background,
+    chipText: heroCard.dark.text.secondary,
+    chipBorder: heroCard.dark.pill.border,
   };
 }
 
@@ -115,8 +115,7 @@ export function PersonHeroCard({
 }: PersonHeroCardProps) {
   const styles = useStyles();
   const colors = useColors();
-  const scheme = useElevationScheme();
-  const isDark = scheme === 'dark';
+  const isDark = useElevationScheme() === 'dark';
   const { t, i18n } = useTranslation('persons');
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
@@ -125,24 +124,39 @@ export function PersonHeroCard({
 
   const amount = formatAmount(balanceMinor, language);
   const statusLabel = t(`common:balance.summary.${status}`);
-  const stateTheme = getStateTheme(status, scheme, colors);
+  const stateTheme = getStateTheme(status, isDark, colors);
 
-  const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const mutedColor = isDark ? '#78859A' : colors.textSecondary;
-  const statLabelColor = isDark ? '#6E7A8C' : colors.textSecondary;
-  const statValueColor = isDark ? '#F1F5F9' : colors.textPrimary;
   const trimmedNotes = notes?.trim();
   const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
+  const heroWidth = cardSize?.width ?? width;
+  const gradient = isDark ? heroCard.dark.gradient : heroCard.light.gradient;
+  const tone = isDark
+    ? {
+        primary: heroCard.dark.text.primary,
+        label: heroCard.dark.text.secondary,
+        currency: heroCard.dark.text.currency,
+        icon: heroCard.dark.text.icon,
+        badgeBg: heroCard.dark.badge.background,
+        badgeBorder: heroCard.dark.badge.border,
+        statBg: heroCard.dark.statBox.background,
+        statBorder: heroCard.dark.statBox.border,
+      }
+    : {
+        primary: heroCard.light.text.primary,
+        label: heroCard.light.text.label,
+        currency: heroCard.light.text.currency,
+        icon: heroCard.light.text.icon,
+        badgeBg: colors.surfaceSubtle,
+        badgeBorder: colors.borderDefault,
+        statBg: colors.surfaceSubtle,
+        statBorder: colors.borderDefault,
+      };
 
   return (
     <View
       style={[
         styles.shadowShell,
-        {
-          boxShadow: isDark
-            ? '0 22px 44px rgba(0, 0, 0, 0.5)'
-            : '0 12px 28px rgba(15, 23, 42, 0.08)',
-        },
+        isDark ? { boxShadow: '0 22px 44px rgba(0, 0, 0, 0.5)' } : heroCard.light.shadow,
       ]}
     >
       <View
@@ -154,11 +168,10 @@ export function PersonHeroCard({
         }}
         style={[
           styles.card,
-          {
-            backgroundColor: isDark ? '#121A24' : colors.heroEnd,
-            borderTopWidth: isDark ? 1 : 0,
-            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
-          },
+          { backgroundColor: gradient.base },
+          isDark
+            ? { borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.06)' }
+            : heroCard.light.border,
         ]}
       >
         <Svg
@@ -168,26 +181,24 @@ export function PersonHeroCard({
           accessible={false}
         >
           <Defs>
-            {/* 158deg CSS linear-gradient: (0.313, 0.036) -> (0.687, 0.964) */}
-            <LinearGradient id="personHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
-              {isDark
-                ? [
-                    <Stop key="0" offset="0" stopColor="#1E2A3C" />,
-                    <Stop key="0.45" offset="0.45" stopColor="#17212E" />,
-                    <Stop key="1" offset="1" stopColor="#121A24" />,
-                  ]
-                : [
-                    <Stop key="0" offset="0" stopColor={colors.heroStart} />,
-                    <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
-                  ]}
+            <LinearGradient
+              id="personHeroBg"
+              x1={gradient.x1}
+              y1={gradient.y1}
+              x2={gradient.x2}
+              y2={gradient.y2}
+            >
+              {gradient.stops.map((stop) => (
+                <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+              ))}
             </LinearGradient>
             {isDark ? (
               <RadialGradient
                 id="personHeroGlow"
                 cx={glowCx}
                 cy={35}
-                rx={150}
-                ry={125}
+                rx={heroCard.dark.glow.rx}
+                ry={heroCard.dark.glow.ry}
                 gradientUnits="userSpaceOnUse"
               >
                 <Stop
@@ -195,32 +206,51 @@ export function PersonHeroCard({
                   stopColor={stateTheme.glowColor}
                   stopOpacity={stateTheme.glowOpacity}
                 />
-                <Stop offset="0.68" stopColor={stateTheme.glowColor} stopOpacity={0} />
+                <Stop
+                  offset={heroCard.dark.glow.midOffset}
+                  stopColor={stateTheme.glowColor}
+                  stopOpacity={0}
+                />
                 <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
               </RadialGradient>
-            ) : null}
+            ) : (
+              <RadialGradient
+                id="personHeroGlow"
+                cx={heroWidth}
+                cy={0}
+                r={heroWidth * heroCard.light.bloom.radiusFactor}
+                gradientUnits="userSpaceOnUse"
+              >
+                <Stop
+                  offset="0"
+                  stopColor={stateTheme.glowColor}
+                  stopOpacity={stateTheme.glowOpacity}
+                />
+                <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
+              </RadialGradient>
+            )}
           </Defs>
           <Rect width="100%" height="100%" fill="url(#personHeroBg)" />
-          {isDark ? <Rect width="100%" height="100%" fill="url(#personHeroGlow)" /> : null}
+          <Rect width="100%" height="100%" fill="url(#personHeroGlow)" />
         </Svg>
 
         <View style={styles.topRow}>
           <View style={styles.identity}>
-            <Text style={[styles.name, { color: nameColor }]} numberOfLines={2}>
+            <Text style={[styles.name, { color: tone.primary }]} numberOfLines={2}>
               {name}
             </Text>
             {subtitle ? (
-              <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
+              <Text style={[styles.subtitle, { color: tone.label }]} numberOfLines={1}>
                 {subtitle}
               </Text>
             ) : null}
             {trimmedNotes ? (
               <View style={styles.notesRow}>
                 <View style={styles.notesIcon}>
-                  <Icon name="note" size={14} color={statLabelColor} />
+                  <Icon name="note" size={14} color={tone.icon} />
                 </View>
                 <Text
-                  style={[styles.notesText, { color: statLabelColor }]}
+                  style={[styles.notesText, { color: tone.label }]}
                   numberOfLines={2}
                   ellipsizeMode="tail"
                 >
@@ -233,12 +263,12 @@ export function PersonHeroCard({
             style={[
               styles.walletBadge,
               {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.surfaceSubtle,
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : colors.borderDefault,
+                backgroundColor: tone.badgeBg,
+                borderColor: tone.badgeBorder,
               },
             ]}
           >
-            <Icon name="wallet" size={22} color={nameColor} />
+            <Icon name="wallet" size={22} color={tone.icon} />
           </View>
         </View>
 
@@ -255,7 +285,7 @@ export function PersonHeroCard({
           <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
         </View>
 
-        <Text style={[styles.balanceLabel, { color: mutedColor }]}>
+        <Text style={[styles.balanceLabel, { color: tone.label }]}>
           {t('common:balance.summaryTitle')}
         </Text>
 
@@ -268,7 +298,7 @@ export function PersonHeroCard({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.5}
+              minimumFontScale={0.4}
               style={[
                 styles.amount,
                 { color: stateTheme.amountColor },
@@ -283,7 +313,7 @@ export function PersonHeroCard({
             >
               {amount}
             </Text>
-            <Text style={[styles.currency, { color: mutedColor }]}>EGP</Text>
+            <Text style={[styles.currency, { color: tone.currency }]}>EGP</Text>
           </View>
         </View>
 
@@ -293,20 +323,20 @@ export function PersonHeroCard({
               style={[
                 styles.statBox,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault,
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                  borderColor: tone.statBorder,
+                  backgroundColor: tone.statBg,
                 },
               ]}
             >
               <Text
-                style={[styles.statLabel, { color: statLabelColor }]}
+                style={[styles.statLabel, { color: tone.label }]}
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
                 {t('details.statsTransactions')}
               </Text>
               <Text
-                style={[styles.statValue, { color: statValueColor }]}
+                style={[styles.statValue, { color: tone.primary }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
@@ -319,20 +349,20 @@ export function PersonHeroCard({
               style={[
                 styles.statBox,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault,
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                  borderColor: tone.statBorder,
+                  backgroundColor: tone.statBg,
                 },
               ]}
             >
               <Text
-                style={[styles.statLabel, { color: statLabelColor }]}
+                style={[styles.statLabel, { color: tone.label }]}
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
                 {t('details.statsLastTransaction')}
               </Text>
               <Text
-                style={[styles.statValue, { color: statValueColor }]}
+                style={[styles.statValue, { color: tone.primary }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
@@ -480,10 +510,10 @@ const useStyles = createStyles((t) => ({
   statBox: {
     flex: 1,
     minWidth: 0,
-    height: 28,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 10,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -492,12 +522,14 @@ const useStyles = createStyles((t) => ({
   },
   statLabel: {
     flexShrink: 1,
+    minWidth: 0,
     fontFamily: t.fontFamily,
     fontSize: 11,
     lineHeight: 15,
   },
   statValue: {
     flexShrink: 1,
+    minWidth: 0,
     fontFamily: t.fontFamily,
     fontSize: 11,
     fontWeight: '500',

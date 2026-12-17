@@ -7,7 +7,7 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { formatAmount } from '@/lib/money';
 
 import { Icon } from './Icon';
-import { createStyles, useColors, useElevationScheme } from './tokens';
+import { createStyles, heroCard, useColors, useElevationScheme } from './tokens';
 
 export interface HomeHeroCardProps {
   greeting: string;
@@ -35,55 +35,55 @@ function getNetStateTheme(
   if (!isDark) {
     if (netMinor > 0n) {
       return {
-        glowColor: colors.received,
-        glowOpacity: 0,
-        amountColor: colors.received,
+        glowColor: heroCard.light.bloom.received.color,
+        glowOpacity: heroCard.light.bloom.received.opacity,
+        amountColor: heroCard.light.stateText.received,
         badgeBg: colors.receivedSurface,
-        badgeBorder: 'rgba(22, 163, 74, 0.25)',
-        badgeText: colors.received,
+        badgeBorder: 'rgba(46, 125, 83, 0.22)',
+        badgeText: heroCard.light.stateText.received,
       };
     }
     if (netMinor < 0n) {
       return {
-        glowColor: colors.paid,
-        glowOpacity: 0,
-        amountColor: colors.paid,
+        glowColor: heroCard.light.bloom.paid.color,
+        glowOpacity: heroCard.light.bloom.paid.opacity,
+        amountColor: heroCard.light.stateText.paid,
         badgeBg: colors.paidSurface,
-        badgeBorder: 'rgba(220, 38, 38, 0.25)',
-        badgeText: colors.paid,
+        badgeBorder: 'rgba(194, 65, 58, 0.22)',
+        badgeText: heroCard.light.stateText.paid,
       };
     }
     return {
-      glowColor: colors.textPrimary,
-      glowOpacity: 0,
-      amountColor: colors.textPrimary,
+      glowColor: heroCard.light.bloom.neutral.color,
+      glowOpacity: heroCard.light.bloom.neutral.opacity,
+      amountColor: heroCard.light.text.primary,
     };
   }
 
   if (netMinor > 0n) {
     return {
-      glowColor: '#22C55E',
-      glowOpacity: 0.2,
-      amountColor: '#22C55E',
-      badgeBg: 'rgba(34, 197, 94, 0.14)',
-      badgeBorder: 'rgba(34, 197, 94, 0.28)',
-      badgeText: '#22C55E',
+      glowColor: heroCard.dark.glow.received.color,
+      glowOpacity: heroCard.dark.glow.received.opacity,
+      amountColor: heroCard.dark.stateText.received,
+      badgeBg: heroCard.dark.pill.background,
+      badgeBorder: heroCard.dark.pill.border,
+      badgeText: heroCard.dark.stateText.received,
     };
   }
   if (netMinor < 0n) {
     return {
-      glowColor: '#EF4444',
-      glowOpacity: 0.2,
-      amountColor: '#EF4444',
-      badgeBg: 'rgba(239, 68, 68, 0.14)',
-      badgeBorder: 'rgba(239, 68, 68, 0.28)',
-      badgeText: '#EF4444',
+      glowColor: heroCard.dark.glow.paid.color,
+      glowOpacity: heroCard.dark.glow.paid.opacity,
+      amountColor: heroCard.dark.stateText.paid,
+      badgeBg: heroCard.dark.pill.background,
+      badgeBorder: heroCard.dark.pill.border,
+      badgeText: heroCard.dark.stateText.paid,
     };
   }
   return {
-    glowColor: '#FFFFFF',
-    glowOpacity: 0.06,
-    amountColor: '#F1F5F9',
+    glowColor: heroCard.dark.glow.zero.color,
+    glowOpacity: heroCard.dark.glow.zero.opacity,
+    amountColor: heroCard.dark.text.primary,
   };
 }
 
@@ -114,14 +114,29 @@ export function HomeHeroCard({
   const netMinor = BigInt(net);
   const bothZero = owedToMeMinor === 0n && iOweMinor === 0n;
   const stateTheme = getNetStateTheme(netMinor, isDark, colors);
-
-  const tone = isDark
+  const heroWidth = cardSize?.width ?? width;
+  const gradient = isDark ? heroCard.dark.gradient : heroCard.light.gradient;
+  const upperTone = isDark
     ? {
+        text: heroCard.dark.text.primary,
+        label: heroCard.dark.text.secondary,
+        currency: heroCard.dark.text.currency,
+        icon: heroCard.dark.text.icon,
+        walletBg: heroCard.dark.badge.background,
+      }
+    : {
+        text: heroCard.light.text.primary,
+        label: heroCard.light.text.label,
+        currency: heroCard.light.text.currency,
+        icon: heroCard.light.text.icon,
+        walletBg: colors.surfaceSubtle,
+      };
+
+  const panelsTone = isDark
+    ? {
+        rowBg: heroCard.dark.gradient.base,
         text: '#F1F5F9',
-        muted: '#6E7A8C',
-        faint: 'rgba(241, 245, 249, 0.38)',
         panelLabel: 'rgba(241, 245, 249, 0.55)',
-        walletBg: '#1B2532',
         panelDivider: 'rgba(255, 255, 255, 0.08)',
         owedPanelBg: 'rgba(34, 197, 94, 0.08)',
         iOwePanelBg: 'rgba(239, 68, 68, 0.08)',
@@ -129,11 +144,9 @@ export function HomeHeroCard({
         paid: '#EF4444',
       }
     : {
+        rowBg: colors.surface,
         text: colors.textPrimary,
-        muted: colors.textSecondary,
-        faint: colors.textMuted,
         panelLabel: colors.textSecondary,
-        walletBg: colors.surfaceSubtle,
         panelDivider: colors.divider,
         owedPanelBg: 'rgba(22, 163, 74, 0.08)',
         iOwePanelBg: 'rgba(220, 38, 38, 0.08)',
@@ -150,176 +163,228 @@ export function HomeHeroCard({
   const onPressBadge = netMinor > 0n ? onPressOwedToMe : netMinor < 0n ? onPressIOwe : undefined;
 
   return (
-    <View
-      onLayout={(e) => {
-        const { width: w, height: h } = e.nativeEvent.layout;
-        setCardSize((prev) =>
-          prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
-        );
-      }}
-      style={[styles.card, { backgroundColor: isDark ? '#111823' : colors.heroEnd }]}
-    >
-      <Svg
-        style={StyleSheet.absoluteFill}
-        width={cardSize?.width}
-        height={cardSize?.height}
-        accessible={false}
-      >
-        <Defs>
-          <LinearGradient id="homeHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
-            {isDark
-              ? [
-                  <Stop key="0" offset="0" stopColor="#1A2534" />,
-                  <Stop key="0.45" offset="0.45" stopColor="#141C28" />,
-                  <Stop key="1" offset="1" stopColor="#111823" />,
-                ]
-              : [
-                  <Stop key="0" offset="0" stopColor={colors.heroStart} />,
-                  <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
-                ]}
-          </LinearGradient>
-          <RadialGradient
-            id="homeHeroGlow"
-            cx={glowCx}
-            cy={insets.top + 35}
-            rx={150}
-            ry={125}
-            gradientUnits="userSpaceOnUse"
-          >
-            <Stop
-              offset="0"
-              stopColor={stateTheme.glowColor}
-              stopOpacity={stateTheme.glowOpacity}
-            />
-            <Stop offset="0.68" stopColor={stateTheme.glowColor} stopOpacity={0} />
-            <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#homeHeroBg)" />
-        {isDark ? <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" /> : null}
-      </Svg>
-
+    <View style={[styles.shadowShell, !isDark ? heroCard.light.shadow : undefined]}>
       <View
         style={[
-          styles.upperContent,
-          { paddingTop: insets.top + 14, paddingBottom: bothZero ? 16 : 12 },
+          styles.card,
+          { backgroundColor: gradient.base },
+          !isDark ? heroCard.light.border : undefined,
         ]}
       >
-        <View style={styles.topRow}>
-          <Text style={[styles.greeting, { color: tone.text }]} numberOfLines={2}>
-            {greeting}
-          </Text>
-          <View style={[styles.walletBadge, { backgroundColor: tone.walletBg }]}>
-            <Icon name="wallet" size={18} color={tone.text} />
-          </View>
-        </View>
-
-        {badgeLabel ? (
-          <Pressable
-            onPress={onPressBadge}
-            disabled={!onPressBadge}
-            accessibilityRole="button"
-            accessibilityLabel={badgeLabel}
-            style={({ pressed }) => [
-              styles.pillBadge,
-              {
-                backgroundColor: stateTheme.badgeBg,
-                borderColor: stateTheme.badgeBorder,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
+        <View
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            setCardSize((prev) =>
+              prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+            );
+          }}
+          style={[styles.heroUpper, { backgroundColor: gradient.base }]}
+        >
+          <Svg
+            style={StyleSheet.absoluteFill}
+            width={cardSize?.width}
+            height={cardSize?.height}
+            accessible={false}
           >
-            <View style={[styles.pillDot, { backgroundColor: stateTheme.badgeText }]} />
-            <Text style={[styles.pillBadgeText, { color: stateTheme.badgeText }]}>
-              {badgeLabel}
-            </Text>
-          </Pressable>
-        ) : null}
-
-        <View style={[styles.balanceBlock, { marginTop: badgeLabel ? 10 : 18 }]}>
-          <Text style={[styles.balanceLabel, { color: tone.muted }]}>{t('card.title')}</Text>
+            <Defs>
+              <LinearGradient
+                id="homeHeroBg"
+                x1={gradient.x1}
+                y1={gradient.y1}
+                x2={gradient.x2}
+                y2={gradient.y2}
+              >
+                {gradient.stops.map((stop) => (
+                  <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+                ))}
+              </LinearGradient>
+              {isDark ? (
+                <RadialGradient
+                  id="homeHeroGlow"
+                  cx={glowCx}
+                  cy={insets.top + 35}
+                  rx={heroCard.dark.glow.rx}
+                  ry={heroCard.dark.glow.ry}
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <Stop
+                    offset="0"
+                    stopColor={stateTheme.glowColor}
+                    stopOpacity={stateTheme.glowOpacity}
+                  />
+                  <Stop
+                    offset={heroCard.dark.glow.midOffset}
+                    stopColor={stateTheme.glowColor}
+                    stopOpacity={0}
+                  />
+                  <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
+                </RadialGradient>
+              ) : (
+                <RadialGradient
+                  id="homeHeroGlow"
+                  cx={heroWidth}
+                  cy={0}
+                  r={heroWidth * heroCard.light.bloom.radiusFactor}
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <Stop
+                    offset="0"
+                    stopColor={stateTheme.glowColor}
+                    stopOpacity={stateTheme.glowOpacity}
+                  />
+                  <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
+                </RadialGradient>
+              )}
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#homeHeroBg)" />
+            <Rect width="100%" height="100%" fill="url(#homeHeroGlow)" />
+          </Svg>
 
           <View
-            accessible
-            accessibilityLabel={`${t('card.title')}, ${netAmount} EGP`}
-            style={styles.amountRow}
+            style={[
+              styles.upperContent,
+              { paddingTop: insets.top + 14, paddingBottom: bothZero ? 16 : 12 },
+            ]}
           >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.5}
-              style={[styles.amount, { color: stateTheme.amountColor }]}
-            >
-              {netAmount}
-            </Text>
-            <Text style={[styles.currency, { color: tone.muted }]}>EGP</Text>
+            <View style={styles.topRow}>
+              <Text style={[styles.greeting, { color: upperTone.text }]} numberOfLines={2}>
+                {greeting}
+              </Text>
+              <View style={[styles.walletBadge, { backgroundColor: upperTone.walletBg }]}>
+                <Icon name="wallet" size={18} color={upperTone.icon} />
+              </View>
+            </View>
+
+            {badgeLabel ? (
+              <Pressable
+                onPress={onPressBadge}
+                disabled={!onPressBadge}
+                accessibilityRole="button"
+                accessibilityLabel={badgeLabel}
+                style={({ pressed }) => [
+                  styles.pillBadge,
+                  {
+                    backgroundColor: stateTheme.badgeBg,
+                    borderColor: stateTheme.badgeBorder,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.pillDot, { backgroundColor: stateTheme.badgeText }]} />
+                <Text style={[styles.pillBadgeText, { color: stateTheme.badgeText }]}>
+                  {badgeLabel}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <View style={[styles.balanceBlock, { marginTop: badgeLabel ? 10 : 18 }]}>
+              <Text style={[styles.balanceLabel, { color: upperTone.label }]}>
+                {t('card.title')}
+              </Text>
+
+              <View
+                accessible
+                accessibilityLabel={`${t('card.title')}, ${netAmount} EGP`}
+                style={styles.amountRow}
+              >
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
+                  style={[styles.amount, { color: stateTheme.amountColor }]}
+                >
+                  {netAmount}
+                </Text>
+                <Text style={[styles.currency, { color: upperTone.currency }]}>EGP</Text>
+              </View>
+            </View>
           </View>
         </View>
-      </View>
 
-      {!bothZero ? (
-        <View style={[styles.panelsRow, { borderTopColor: tone.panelDivider }]}>
-          <Pressable
-            onPress={onPressOwedToMe}
-            disabled={!onPressOwedToMe}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('card.owedToMe')}, ${owedToMeAmount} EGP`}
-            style={({ pressed }) => [
-              styles.panel,
-              { backgroundColor: tone.owedPanelBg, opacity: pressed ? 0.8 : 1 },
+        {!bothZero ? (
+          <View
+            style={[
+              styles.panelsRow,
+              { backgroundColor: panelsTone.rowBg, borderTopColor: panelsTone.panelDivider },
             ]}
           >
-            <Text style={[styles.panelLabel, { color: tone.panelLabel }]}>
-              {t('card.owedToMe')}
-            </Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.5}
-              style={[
-                styles.panelAmount,
-                { color: owedToMeMinor > 0n ? tone.received : tone.text },
+            <Pressable
+              onPress={onPressOwedToMe}
+              disabled={!onPressOwedToMe}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('card.owedToMe')}, ${owedToMeAmount} EGP`}
+              style={({ pressed }) => [
+                styles.panel,
+                { backgroundColor: panelsTone.owedPanelBg, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              {owedToMeAmount}
-            </Text>
-          </Pressable>
+              <Text style={[styles.panelLabel, { color: panelsTone.panelLabel }]}>
+                {t('card.owedToMe')}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.5}
+                style={[
+                  styles.panelAmount,
+                  { color: owedToMeMinor > 0n ? panelsTone.received : panelsTone.text },
+                ]}
+              >
+                {owedToMeAmount}
+              </Text>
+            </Pressable>
 
-          <View style={[styles.panelDivider, { backgroundColor: tone.panelDivider }]} />
+            <View style={[styles.panelDivider, { backgroundColor: panelsTone.panelDivider }]} />
 
-          <Pressable
-            onPress={onPressIOwe}
-            disabled={!onPressIOwe}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('card.iOwe')}, ${iOweAmount} EGP`}
-            style={({ pressed }) => [
-              styles.panel,
-              { backgroundColor: tone.iOwePanelBg, opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Text style={[styles.panelLabel, { color: tone.panelLabel }]}>{t('card.iOwe')}</Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.5}
-              style={[styles.panelAmount, { color: iOweMinor > 0n ? tone.paid : tone.text }]}
+            <Pressable
+              onPress={onPressIOwe}
+              disabled={!onPressIOwe}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('card.iOwe')}, ${iOweAmount} EGP`}
+              style={({ pressed }) => [
+                styles.panel,
+                { backgroundColor: panelsTone.iOwePanelBg, opacity: pressed ? 0.8 : 1 },
+              ]}
             >
-              {iOweAmount}
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+              <Text style={[styles.panelLabel, { color: panelsTone.panelLabel }]}>
+                {t('card.iOwe')}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.5}
+                style={[
+                  styles.panelAmount,
+                  { color: iOweMinor > 0n ? panelsTone.paid : panelsTone.text },
+                ]}
+              >
+                {iOweAmount}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const useStyles = createStyles((t) => ({
+  shadowShell: {
+    width: '100%',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+  },
   card: {
     width: '100%',
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
+    overflow: 'hidden',
+  },
+  heroUpper: {
     overflow: 'hidden',
   },
   upperContent: {

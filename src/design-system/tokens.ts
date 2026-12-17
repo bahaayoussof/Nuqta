@@ -35,7 +35,7 @@ import '@/i18n';
 
 import { colorsDark, colorsLight, type ColorRole } from './palette';
 
-export { colorsLight, type ColorRole };
+export { colorsDark, colorsLight, type ColorRole };
 
 // ---------------------------------------------------------------------------
 // Spacing (Component Showcase designMd §spacing — exact values, base-4 rhythm per DESIGN.md §6)
@@ -254,6 +254,99 @@ export const componentSize = {
 
 /** 012 profile hero watermark opacity per scheme (spec FR-002: dark 10%, light 7%). */
 export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
+
+/**
+ * Shared hero card tokens used by both HomeHeroCard and PersonHeroCard.
+ * Light mode uses a near-white base with a top-right radial colored bloom, 1px border, and
+ * subtle shadow; dark mode uses the dark gradient + radial glow.
+ */
+export const heroCard = {
+  light: {
+    gradient: {
+      base: '#F5F7FB',
+      x1: '0',
+      y1: '0',
+      x2: '0.6',
+      y2: '1',
+      stops: [
+        { offset: '0', color: '#FFFFFF' },
+        { offset: '1', color: '#F5F7FB' },
+      ],
+    },
+    bloom: {
+      radiusFactor: 0.75,
+      received: { color: '#22965E', opacity: 0.12 },
+      paid: { color: '#E24A42', opacity: 0.12 },
+      neutral: { color: '#334155', opacity: 0.08 },
+    },
+    text: {
+      primary: colorsLight.textPrimary,
+      label: '#64748B',
+      currency: '#94A3B8',
+      icon: '#334155',
+    },
+    stateText: {
+      received: '#2E7D53',
+      paid: '#C2413A',
+      neutral: colorsLight.neutral,
+    },
+    border: {
+      borderWidth: 1,
+      borderColor: 'rgba(15, 23, 42, 0.06)',
+    } satisfies ViewStyle,
+    shadow: {
+      shadowColor: '#0B0F17',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 14,
+      elevation: 2,
+    } satisfies ViewStyle,
+  },
+  dark: {
+    gradient: {
+      base: '#111823',
+      x1: '0.313',
+      y1: '0.036',
+      x2: '0.687',
+      y2: '0.964',
+      stops: [
+        { offset: '0', color: '#1A2534' },
+        { offset: '0.45', color: '#141C28' },
+        { offset: '1', color: '#111823' },
+      ],
+    },
+    glow: {
+      rx: 150,
+      ry: 125,
+      midOffset: '0.68',
+      received: { color: colorsDark.received, opacity: 0.2 },
+      paid: { color: colorsDark.paid, opacity: 0.2 },
+      zero: { color: '#FFFFFF', opacity: 0.06 },
+    },
+    text: {
+      primary: '#FFFFFF',
+      secondary: 'rgba(255, 255, 255, 0.60)',
+      currency: 'rgba(255, 255, 255, 0.45)',
+      icon: 'rgba(255, 255, 255, 0.70)',
+    },
+    stateText: {
+      received: colorsDark.received,
+      paid: colorsDark.paid,
+    },
+    pill: {
+      background: 'rgba(255, 255, 255, 0.08)',
+      border: 'rgba(255, 255, 255, 0.14)',
+    },
+    badge: {
+      background: 'rgba(255, 255, 255, 0.07)',
+      border: 'rgba(255, 255, 255, 0.10)',
+    },
+    statBox: {
+      background: 'rgba(255, 255, 255, 0.035)',
+      border: 'rgba(255, 255, 255, 0.07)',
+    },
+  },
+} as const;
 
 // ---------------------------------------------------------------------------
 // Structural constants
