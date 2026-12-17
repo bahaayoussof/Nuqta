@@ -216,7 +216,7 @@ export function PersonHeroCard({
             ) : (
               <RadialGradient
                 id="personHeroGlow"
-                cx={heroWidth}
+                cx={isRtl ? 0 : heroWidth}
                 cy={0}
                 r={heroWidth * heroCard.light.bloom.radiusFactor}
                 gradientUnits="userSpaceOnUse"

@@ -35,9 +35,12 @@ Core principles:
 When implementation decisions conflict, use this order:
 
 1. Approved Component Showcase
-2. `files/design/DESIGN.md`
+2. `specs/DESIGN.md` (this file)
 3. Approved product screens
 4. Feature specs
+
+The design exports named below (`files/design/exports/`) were removed on 2026-12-17; they are in
+the git history before commit 9ae7259.
 
 Do not invent a new visual treatment for a feature when an approved component already serves the same purpose.
 
@@ -314,7 +317,7 @@ Selectors must visually belong to the same family as text fields.
 
 Do not create outlined selector cards.
 
-Shared `FormSelector` row (approved for Occasions 2026-10-22; reused by Transactions §26/§30), reference `files/design/exports/add_edit_occasion_unified_inputs/`:
+Shared `FormSelector` row (approved for Occasions 2026-10-22; reused by Transactions §26/§30), reference the `add_edit_occasion_unified_inputs` export:
 
 - a row of the grouped form surface below, same padding (`space4`) and focus/error ring treatment as a grouped `TextInput`
 - layout (Stitch export variant, approved 2026-10-25): one horizontal row — at the start a rounded icon well (36 dp, radius `md`, `surfaceSubtle`, non-directional Lucide icon in `textSecondary`) · beside it a text column with the label stacked over the value · direction-aware chevron at the end (mirrors with the app language). Selector rows differ from text-field rows on purpose: the well marks the row as a picker, not a typing field
@@ -329,7 +332,7 @@ Date selector = `FormSelector` opening the shared `DatePickerSheet`: a month cal
 
 ### Grouped form surface
 
-Visual reference: `files/design/exports/add_edit_person/`, `files/design/exports/add_edit_occasion_unified_inputs/` (same pattern in both, so it is a shared input-family presentation, not a per-screen style).
+Visual reference: the `add_edit_person` export, the `add_edit_occasion_unified_inputs` export (same pattern in both, so it is a shared input-family presentation, not a per-screen style).
 
 - all fields of a form sit in ONE grouped surface (`surface`, radius `lg`, subtle elevation), separated by subtle dividers — no card per field, no border per field
 - each field row: padding `space4`; caption-size label in muted secondary text above the value (required marker `*` after the label; optional fields say `(اختياري)` in the label)
@@ -413,7 +416,7 @@ Rules:
 - must work correctly in RTL
 - avoid recreating segmented controls per screen
 
-Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): one `surfaceSubtle` track, radius `md`, inner padding `space1`, equal-width segments; selected segment `surface` with subtle elevation, `textPrimary`, bold; unselected `textSecondary`. A segment may carry a small leading status dot (`received` / `paid` / `neutral`) — the label always carries the meaning, never the dot alone. Second known use: the Persons balance filter (`الكل` / `عنده` / `عليك` / `خالص`, approved 2026-10-21).
+Visual (reference: the `filter_bottom_sheet_canonical` export): one `surfaceSubtle` track, radius `md`, inner padding `space1`, equal-width segments; selected segment `surface` with subtle elevation, `textPrimary`, bold; unselected `textSecondary`. A segment may carry a small leading status dot (`received` / `paid` / `neutral`) — the label always carries the meaning, never the dot alone. Second known use: the Persons balance filter (`الكل` / `عنده` / `عليك` / `خالص`, approved 2026-10-21).
 
 ---
 
@@ -522,7 +525,7 @@ end: amount over the badge.
 
 `PersonRow` is a distinct semantic component from `TransactionRow`, but both belong to the same visual row family.
 
-Visual reference: `files/design/exports/persons_list_canonical/`.
+Visual reference: the `persons_list_canonical` export.
 
 Content:
 
@@ -563,7 +566,7 @@ Financial wording must stay consistent with approved domain semantics.
 
 ### OccasionRow
 
-`OccasionRow` is the occasion member of the same row family (one purpose = one component; no balance). Visual reference: `files/design/exports/occasions_list/`.
+`OccasionRow` is the occasion member of the same row family (one purpose = one component; no balance). Visual reference: the `occasions_list` export.
 
 Layout (RTL shown; mirrors in LTR):
 
@@ -579,7 +582,7 @@ Layout (RTL shown; mirrors in LTR):
 
 Canonical Person Details balance summary:
 
-Visual reference: `files/design/exports/person_details_canonical/`.
+Visual reference: the `person_details_canonical` export.
 
 - top-right label: `صافي الحساب` (start edge; caption/secondary text)
 - large centered amount (amount large, colored by status (§5): positive `paid`, negative `received`, zero `textMuted`)
@@ -672,7 +675,7 @@ Do NOT show it on:
 
 The same exact component must be used everywhere.
 
-Visual (reference: `files/design/exports/persons_list_canonical/`):
+Visual (reference: the `persons_list_canonical` export):
 
 - `surface` background with a top hairline `divider`, bottom safe-area inset
 - each tab: icon above a caption-size label
@@ -705,7 +708,7 @@ Rules:
 
 Do not create separate search styles for Persons, Transactions, or Occasions.
 
-Visual (reference: `files/design/exports/persons_list_canonical/`): `surface` background, radius `md`, subtle elevation, no border; search icon at the start (not mirrored); placeholder in muted text; focus shows the family's subtle focus ring.
+Visual (reference: the `persons_list_canonical` export): `surface` background, radius `md`, subtle elevation, no border; search icon at the start (not mirrored); placeholder in muted text; focus shows the family's subtle focus ring.
 
 Optional filter action (export `tune`): a non-directional Lucide `SlidersHorizontal` icon button at the end of the field (after the clear action when both show), muted, with an accessible label, ≥ 44px hit area. It opens the screen's filter `BottomSheet` (§22). Approved for Persons 2026-10-21 (DA1); Transactions reuses it.
 
@@ -745,7 +748,7 @@ Primary known use:
 - Occasion type picker (approved 2026-10-22): title `نوع المناسبة` with `Tag`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no actions row
 - date picker (`DatePickerSheet`, §10): same sheet, calendar content
 
-Visual (reference: `files/design/exports/filter_bottom_sheet_canonical/`): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
+Visual (reference: the `filter_bottom_sheet_canonical` export): `overlay` scrim; sheet anchored to the bottom, `surfaceElevated`, top corners `radius.xl`, Level 3 elevation; decorative drag handle centered at the top (`borderDefault`, hidden from accessibility); header row: start = leading icon + title (headline, bold), end = circular close button (`surfaceSubtle`, `X`, accessible label); content sections with a bold caption label above each control; actions row at the bottom: primary `Button` (flex) + `neutral` `Button` (e.g. `تطبيق` / `مسح الكل`); bottom safe-area inset. Dismissal: close button, Android back, or tap on the scrim — all discard unapplied changes. Like `Dialog`, it is its own native root and sets the app direction itself.
 
 Rules:
 
@@ -841,7 +844,7 @@ This screen is an approved baseline screen.
 
 ## 27. Persons List
 
-Visual reference: `files/design/exports/persons_list_canonical/` (light, Arabic).
+Visual reference: the `persons_list_canonical` export (light, Arabic).
 
 Structure (top to bottom):
 
@@ -874,7 +877,7 @@ Do not add:
 
 ## 28. Person Details
 
-Visual reference: `files/design/exports/person_details_canonical/` (light, Arabic).
+Visual reference: the `person_details_canonical` export (light, Arabic).
 
 Structure (top to bottom):
 
@@ -907,7 +910,7 @@ Structure:
 - grouped canonical TransactionRows
 - canonical BottomNavigation
 
-Visual reference: `files/design/exports/transactions_list_canonical/` (light, Arabic). Detail
+Visual reference: the `transactions_list_canonical` export (light, Arabic). Detail
 (filled 2026-12-06, spec 005):
 
 - AppHeader root: circular `primary` icon badge (Lucide `ReceiptText`), title `المعاملات`, caption
@@ -957,7 +960,7 @@ Do not create a separate form system for filters.
 
 Use approved detail layout.
 
-Visual reference: `files/design/exports/transaction_details/` (light, Arabic). Structure:
+Visual reference: the `transaction_details` export (light, Arabic). Structure:
 
 - AppHeader detail: back action, title `تفاصيل المعاملة` (no share action — P7)
 - amount card: `surface`, radius `lg`, subtle decorative circle in the direction tone (as §14);
@@ -992,7 +995,7 @@ No BottomNavigation.
 
 Keep the form minimal.
 
-Visual reference: `files/design/exports/add_edit_person/` (add mode, light, Arabic).
+Visual reference: the `add_edit_person` export (add mode, light, Arabic).
 
 Structure (top to bottom):
 
@@ -1024,7 +1027,7 @@ Use:
 - occasion rows/cards from shared system
 - canonical BottomNavigation
 
-Visual reference: `files/design/exports/occasions_list/` (light, Arabic).
+Visual reference: the `occasions_list` export (light, Arabic).
 
 Structure (top to bottom):
 
@@ -1064,7 +1067,7 @@ Use:
 
 No BottomNavigation.
 
-Visual reference: `files/design/exports/add_edit_occasion_unified_inputs/` (add mode, light, Arabic). Layout = `FormScreen` (§10).
+Visual reference: the `add_edit_occasion_unified_inputs` export (add mode, light, Arabic). Layout = `FormScreen` (§10).
 
 Structure (top to bottom):
 

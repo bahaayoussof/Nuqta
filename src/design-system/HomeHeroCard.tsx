@@ -104,7 +104,8 @@ export function HomeHeroCard({
   const { t, i18n } = useTranslation('home');
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const glowCx = i18n.dir() === 'rtl' ? 90 : width - 90;
+  const isRtl = i18n.dir() === 'rtl';
+  const glowCx = isRtl ? 90 : width - 90;
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
@@ -222,7 +223,7 @@ export function HomeHeroCard({
               ) : (
                 <RadialGradient
                   id="homeHeroGlow"
-                  cx={heroWidth}
+                  cx={isRtl ? 0 : heroWidth}
                   cy={0}
                   r={heroWidth * heroCard.light.bloom.radiusFactor}
                   gradientUnits="userSpaceOnUse"

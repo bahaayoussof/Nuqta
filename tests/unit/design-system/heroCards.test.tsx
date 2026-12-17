@@ -39,12 +39,7 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     mockScheme.mockReturnValue('light');
     act(() => {
       tree = create(
-        <HomeHeroCard
-          greeting="أهلاً بيك، بهاء"
-          owedToMe={340000n}
-          iOwe={120000n}
-          net={220000n}
-        />,
+        <HomeHeroCard greeting="أهلاً بيك، بهاء" owedToMe={340000n} iOwe={120000n} net={220000n} />,
       );
     });
     const root = tree!.root;
