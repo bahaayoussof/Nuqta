@@ -33,8 +33,9 @@ import { useTimedFlag } from '@/lib/useTimedFlag';
 
 /**
  * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed. The
- * actions sit at the bottom: "Save a copy" only while this device has unsaved data, "Restore"
- * only when Drive holds a backup (after a confirmation), and "Sign out" (unlink) always.
+ * actions end the scrolling content, kept at the bottom by a spacer when it is short: "Save a
+ * copy" only while this device has unsaved data, "Restore" only when Drive holds a backup (after
+ * a confirmation), and "Sign out" (unlink) always.
  */
 export default function BackupScreen() {
   const styles = useStyles();
@@ -88,9 +89,14 @@ export default function BackupScreen() {
         onBack={() => router.back()}
         backAccessibilityLabel={t('backup:screen.back')}
       />
-      {/* Below the header, so the toast shows at the top like every other screen. */}
+      {/* Below the header, so the toast shows at the top like every other screen. The actions end
+        the scrolling content; the spacer before them only opens a gap when the content is shorter
+        than the screen. */}
       <View style={styles.content}>
-        <AppScrollView contentContainerStyle={styles.scroll} onScrollBeginDrag={hideToasts}>
+        <AppScrollView
+          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.space6 }]}
+          onScrollBeginDrag={hideToasts}
+        >
           {linked && state?.linkedEmail ? (
             <GoogleAccountHero
               name={account.data?.name ?? state.linkedName}
@@ -143,48 +149,50 @@ export default function BackupScreen() {
               </View>
             ) : null}
           </View>
-        </AppScrollView>
 
-        <View style={[styles.actions, { paddingBottom: insets.bottom + spacing.space6 }]}>
-          {!linked ? (
-            <View style={styles.group}>
-              <GoogleButton
-                label={t('backup:screen.link')}
-                busy={actions.link.isPending}
-                onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
-              />
-              <Text style={[styles.caption, { color: colors.textMuted }]}>
-                {t('backup:screen.linkCaption')}
-              </Text>
-            </View>
-          ) : (
-            <>
-              {unsaved.data ? (
-                <Button
-                  label={t('backup:screen.backupNow')}
-                  loading={actions.backupNow.isPending}
-                  disabled={busy}
-                  onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
+          <View style={styles.spacer} />
+
+          <View testID="account-actions" style={styles.actions}>
+            {!linked ? (
+              <View style={styles.group}>
+                <GoogleButton
+                  label={t('backup:screen.link')}
+                  busy={actions.link.isPending}
+                  onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
                 />
-              ) : null}
-              {latest.data ? (
+                <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  {t('backup:screen.linkCaption')}
+                </Text>
+              </View>
+            ) : (
+              <>
+                {unsaved.data ? (
+                  <Button
+                    label={t('backup:screen.backupNow')}
+                    loading={actions.backupNow.isPending}
+                    disabled={busy}
+                    onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
+                  />
+                ) : null}
+                {latest.data ? (
+                  <Button
+                    label={t('backup:screen.restore')}
+                    variant="secondary"
+                    loading={actions.restore.isPending}
+                    disabled={busy}
+                    onPress={() => setConfirm('restore')}
+                  />
+                ) : null}
                 <Button
-                  label={t('backup:screen.restore')}
-                  variant="secondary"
-                  loading={actions.restore.isPending}
+                  label={t('backup:screen.unlink')}
+                  variant="destructive-outline"
                   disabled={busy}
-                  onPress={() => setConfirm('restore')}
+                  onPress={() => setConfirm('unlink')}
                 />
-              ) : null}
-              <Button
-                label={t('backup:screen.unlink')}
-                variant="destructive-outline"
-                disabled={busy}
-                onPress={() => setConfirm('unlink')}
-              />
-            </>
-          )}
-        </View>
+              </>
+            )}
+          </View>
+        </AppScrollView>
 
         <ToastOverlay>
           <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
@@ -261,6 +269,7 @@ const useStyles = createStyles((t) => ({
   scroll: { flexGrow: 1 },
   body: { padding: spacing.space6, gap: spacing.space4 },
   group: { gap: spacing.space3 },
+  spacer: { flexGrow: 1 },
   actions: { paddingHorizontal: spacing.space6, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
