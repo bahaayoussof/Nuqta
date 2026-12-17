@@ -69,7 +69,7 @@ test('the profile, ليك and عليك buttons call their handlers', () => {
 
   const byLabel = (label: string) =>
     findButtons(r).find((b) => String(b.props.accessibilityLabel).startsWith(label))!;
-  act(() => byLabel('الإعدادات').props.onPress());
+  act(() => byLabel('الحساب').props.onPress());
   act(() => byLabel('ليك فلوس').props.onPress());
   act(() => byLabel('عليك فلوس').props.onPress());
   expect(onPressProfile).toHaveBeenCalledTimes(1);
