@@ -109,6 +109,8 @@ describe('Settings screen', () => {
       k('rows.privacy'),
       k('sections.about'),
       k('rows.about'),
+      // The app tour again sits under About, not in the first card (owner, Dec 17).
+      k('rows.homeTour'),
       k('rows.support'),
       k('rows.deleteAccount'),
     ];

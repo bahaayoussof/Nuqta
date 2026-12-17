@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
@@ -91,4 +91,15 @@ test('both zero shows only خالص, with no ليك / عليك', () => {
   expect(all).not.toContain('ليك فلوس');
   expect(all).not.toContain('عليك فلوس');
   expect(all).not.toContain('0');
+});
+
+// Owner, Dec 17: beside the profile button the name wrapped onto a second line. The greeting now
+// sits under the button on one line, stretched to the full width (Android measures Tajawal short).
+test('the greeting is one full-width line', () => {
+  const r = renderHero({ owedToMe: 340000n, iOwe: 120000n });
+  const greeting = r.root
+    .findAllByType(Text)
+    .find((n) => String(n.props.children) === 'أهلاً بيك، بهاء')!;
+  expect(greeting.props.numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(greeting.props.style).alignSelf).toBe('stretch');
 });
