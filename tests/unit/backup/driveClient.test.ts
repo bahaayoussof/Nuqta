@@ -197,6 +197,21 @@ test('removeFolder deletes every Nuqta folder the app made, the binned one too, 
   expect(ids.id).toBeNull();
 });
 
+test('removeFolder follows every page of folders before deleting', async () => {
+  const { calls, drive } = setup([
+    { status: 200, body: { files: [{ id: 'a' }], nextPageToken: 'p2' } },
+    { status: 200, body: { files: [{ id: 'b' }] } },
+    { status: 204, body: '' },
+    { status: 204, body: '' },
+  ]);
+  await drive.removeFolder();
+  expect(new URL(calls[1].url).searchParams.get('pageToken')).toBe('p2');
+  expect(calls.slice(2).map((c) => [c.method, c.url.split('/files/')[1]])).toEqual([
+    ['DELETE', 'a'],
+    ['DELETE', 'b'],
+  ]);
+});
+
 test('removeFolder with no folder deletes nothing', async () => {
   const { calls, drive } = setup([NO_FOLDER]);
   await drive.removeFolder();
