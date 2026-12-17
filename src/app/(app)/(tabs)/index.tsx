@@ -146,7 +146,6 @@ export default function HomeScreen() {
       <CardSheet
         visible={adding}
         title={t('common:add.any')}
-        icon="plus"
         closeAccessibilityLabel={t('transactions:form.close')}
         onClose={() => setAdding(false)}
       >

@@ -94,7 +94,6 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
               <CardSheet
                 visible={sheet === 'type'}
                 title={t('form.typeSheetTitle')}
-                icon="tag"
                 closeAccessibilityLabel={t('form.close')}
                 onClose={closeSheet}
               >

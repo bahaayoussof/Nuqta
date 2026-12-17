@@ -16,7 +16,8 @@
  *     `rounded` YAML block, not the conflicting "Shapes" prose.
  *   - Button variants are DESIGN.md's `primary | secondary | neutral | destructive-outline`
  *     (§11), not Stitch's prose set (`primary | secondary | ghost | destructive`). `ghost` is not
- *     reused as `neutral`, and the filled `destructive` treatment is not used for delete actions.
+ *     reused as `neutral`. The filled `destructive` variant is used only by the Person Details
+ *     delete sheet (owner request, 2026-12-17), its single confirm button.
  *   - TextInput has no permanent visible border by default (DESIGN.md §6/§10); Stitch's prose
  *     description of MoneyInput/FormSelector as "bordered by border-default" is not applied to the
  *     shared TextInput primitive.

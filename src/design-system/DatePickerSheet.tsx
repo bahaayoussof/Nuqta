@@ -14,7 +14,6 @@ import {
 } from '@/lib/dates';
 
 import { BottomSheet } from './BottomSheet';
-import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
@@ -201,12 +200,12 @@ export function DatePickerSheet({
     <BottomSheet
       visible={visible}
       title={title}
-      icon="calendar"
       closeAccessibilityLabel={closeAccessibilityLabel}
       onClose={onClose}
+      secondaryAction={opened && selected ? { label: clearLabel, onPress: onClear } : undefined}
     >
       {opened ? (
-        <>
+        <View style={styles.calendar}>
           <View style={styles.header}>
             <NavButton
               icon={prevYear}
@@ -263,15 +262,18 @@ export function DatePickerSheet({
               onSelect={select}
             />
           </View>
-
-          {selected ? <Button label={clearLabel} variant="neutral" onPress={onClear} /> : null}
-        </>
+        </View>
       ) : null}
     </BottomSheet>
   );
 }
 
 const useStyles = createStyles((t) => ({
+  // The card adds no padding: the calendar keeps the spacing the sheet body used to give it.
+  calendar: {
+    padding: spacing.space3,
+    gap: spacing.space5,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

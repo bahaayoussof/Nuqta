@@ -212,7 +212,6 @@ export function TransactionForm({
                     <CardSheet
                       visible={sheet === 'person'}
                       title={t('form.person')}
-                      icon="user"
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
                       emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
@@ -257,7 +256,6 @@ export function TransactionForm({
                     <CardSheet
                       visible={sheet === 'occasion'}
                       title={t('form.occasion')}
-                      icon="confetti"
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
                     >

@@ -156,9 +156,7 @@ export function PhoneField({
         ]}
       >
         {/* Between rows of one card only: nothing above a card's first row or below its last. */}
-        {item.first ? null : (
-          <View style={[styles.divider, { backgroundColor: colors.divider }]} />
-        )}
+        {item.first ? null : <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
         <Text style={styles.flag}>{countryFlag(code)}</Text>
         <Text
           numberOfLines={1}
@@ -207,12 +205,10 @@ export function PhoneField({
         fill
         visible={open}
         title={countryTitle}
-        icon="phone"
         closeAccessibilityLabel={closeAccessibilityLabel}
         onClose={() => setOpen(false)}
-      >
-        {/* Outside the list: stays put while the rows scroll. */}
-        <View style={styles.search}>
+        // Outside the card: stays put while the rows scroll.
+        above={
           <SearchInput
             value={query}
             onChangeText={(text) => {
@@ -223,7 +219,8 @@ export function PhoneField({
             clearAccessibilityLabel={closeAccessibilityLabel}
             style={styles.searchField}
           />
-        </View>
+        }
+      >
         <FlatList
           ref={list}
           data={items}
@@ -258,9 +255,6 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.body.fontSize,
     lineHeight: t.typography.body.lineHeight,
     fontWeight: t.typography.bodyStrong.fontWeight,
-  },
-  search: {
-    paddingHorizontal: MARGIN,
   },
   searchField: {
     height: SEARCH_HEIGHT,

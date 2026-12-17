@@ -29,11 +29,23 @@ import {
  * `destructive-text` (012 FR-029a, research R12): plain red text, no border or fill, same height
  * and touch target — the Account screen's «حذف الحساب نهائياً».
  *
+ * `destructive`: filled red, the one confirm button of a destructive sheet (Person Details delete).
+ * `plain`: muted text, no border or fill — the lightest action, e.g. that sheet's cancel.
+ * `outline`: muted text in a 1px `borderDefault` outline, no fill — a sheet's cancel beside its
+ * one action.
+ *
  * Labelled buttons are text only: no icon slot. Icon-only actions (close, back, FAB) are their own
  * components.
  */
 export type ButtonVariant =
-  'primary' | 'secondary' | 'neutral' | 'destructive-outline' | 'destructive-text';
+  | 'primary'
+  | 'secondary'
+  | 'neutral'
+  | 'destructive'
+  | 'destructive-outline'
+  | 'destructive-text'
+  | 'plain'
+  | 'outline';
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
@@ -52,6 +64,8 @@ export interface ButtonProps {
   size?: ButtonSize;
   /** Optional corner radius override (e.g. 16dp on receipt screens). */
   borderRadius?: number;
+  /** Optional height override (48 in a sheet's two-button footer row). */
+  height?: number;
   /** Optional vertical linear gradient fill (e.g. `#FFFFFF` → `#E8EEF6`). */
   gradientColors?: readonly [string, string];
   /** Optional border color override (e.g. `rgba(242,109,109,0.55)`). */
@@ -93,12 +107,33 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>,
         borderWidth: isLight ? 1.5 : hairlineWidth,
         textColor: colors.destructive,
       };
+    case 'destructive':
+      return {
+        backgroundColor: colors.destructive,
+        borderColor: 'transparent',
+        borderWidth: 0,
+        textColor: colors.destructiveText,
+      };
     case 'destructive-text':
       return {
         backgroundColor: 'transparent',
         borderColor: 'transparent',
         borderWidth: 0,
         textColor: colors.destructive,
+      };
+    case 'plain':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        borderWidth: 0,
+        textColor: colors.textSecondary,
+      };
+    case 'outline':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: colors.borderDefault,
+        borderWidth: 1,
+        textColor: colors.textSecondary,
       };
   }
 }
@@ -113,6 +148,7 @@ export function Button({
   accessibilityLabel,
   size = 'default',
   borderRadius,
+  height,
   gradientColors,
   borderColor: borderColorOverride,
   textColor: textColorOverride,
@@ -144,6 +180,7 @@ export function Button({
           borderColor,
           borderWidth,
           borderRadius: borderRadius ?? radius.md,
+          ...(height ? { height } : null),
           overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
           opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,

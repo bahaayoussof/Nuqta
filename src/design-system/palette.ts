@@ -18,7 +18,8 @@ export const colorsLight = {
   surface: '#FCFDFF',
   surfaceSubtle: '#E4E9F0',
   surfaceElevated: '#FCFDFF',
-  overlay: 'rgba(16, 24, 40, 0.20)',
+  // The BottomSheet scrim, the same in both themes (owner, 2026-12-17).
+  overlay: 'rgba(0, 0, 0, 0.5)',
   // Bottom sheets: the card is lighter than the sheet in both themes. Inside a sheet `useColors`
   // serves `sheetCard*` / `sheetDivider` as `surface`, `surfaceSubtle` and `divider`.
   sheetSurface: '#EDF1F6',
@@ -53,6 +54,8 @@ export const colorsLight = {
   // Showcase defines no separate "destructive-subtle" token, and DESIGN.md does not ask for one.
   destructive: '#B91C1C',
   destructiveSurface: '#FEE2E2',
+  // Label on a filled destructive button.
+  destructiveText: '#FFFFFF',
 
   // No explicit "focus" color exists in the Component Showcase or DESIGN.md; the nearest defined
   // semantic role is feedback-info, which is what is reused here rather than inventing a new hue.
@@ -82,7 +85,7 @@ export const colorsDark = {
   surface: '#131B26',
   surfaceSubtle: '#1C2634',
   surfaceElevated: '#222F40',
-  overlay: 'rgba(0, 0, 0, 0.75)',
+  overlay: 'rgba(0, 0, 0, 0.5)',
   sheetSurface: '#0F1722',
   sheetHandle: '#3A4A61',
   sheetCard: '#1A2434',
@@ -113,6 +116,7 @@ export const colorsDark = {
 
   destructive: '#EF4444',
   destructiveSurface: '#450A0A',
+  destructiveText: '#FFFFFF',
 
   focus: '#38BDF8',
   error: '#EF4444',
