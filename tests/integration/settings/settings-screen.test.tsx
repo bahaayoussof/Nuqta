@@ -10,6 +10,8 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import i18n from '@/i18n';
+import { formatDateTime } from '@/lib/dates';
+import * as backupService from '@/services/backup/backupService';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -186,6 +188,52 @@ describe('Settings screen', () => {
     expect(setColorScheme).toHaveBeenLastCalledWith('dark');
     expect(setItem).toHaveBeenCalledWith('nuqta.appearance', 'dark');
     expect(radio(tree, 'داكن').props.accessibilityState.checked).toBe(true);
+  });
+});
+
+// 2026-12-17: the backup row's second line, and the one-tap "turn on" when Drive permission is
+// missing. Exact Arabic copy on purpose: the owner wrote it.
+describe('Settings backup row', () => {
+  const SUCCESS = Date.UTC(2026, 11, 10, 9, 30);
+  const ATTEMPT = Date.UTC(2026, 11, 16, 20, 5);
+  const putState = (state: object) =>
+    AsyncStorage.setItem(
+      'nuqta.backup',
+      JSON.stringify({ linkedEmail: 'me@example.com', ...state }),
+    );
+
+  test('healthy: the last successful backup', async () => {
+    await putState({ lastSuccessAt: SUCCESS, lastAttemptAt: SUCCESS });
+    const all = texts(await render(<SettingsScreen />));
+    expect(all).toContain(`آخر نسخة ناجحة: ${formatDateTime(SUCCESS, 'ar')}`);
+  });
+
+  test('failing: the failed attempt and its reason, never the success date', async () => {
+    await putState({ lastSuccessAt: SUCCESS, lastAttemptAt: ATTEMPT, lastError: 'offline' });
+    const all = texts(await render(<SettingsScreen />));
+    expect(all).toContain(`آخر محاولة فشلت: ${formatDateTime(ATTEMPT, 'ar')} — مفيش نت`);
+    expect(all.some((s) => s.includes('آخر نسخة ناجحة'))).toBe(false);
+  });
+
+  test('a backup stored before the split keeps its date as the last success', async () => {
+    await AsyncStorage.setItem(
+      'nuqta.backup',
+      JSON.stringify({ linkedEmail: 'me@example.com', lastBackupAt: SUCCESS }),
+    );
+    const all = texts(await render(<SettingsScreen />));
+    expect(all).toContain(`آخر نسخة ناجحة: ${formatDateTime(SUCCESS, 'ar')}`);
+  });
+
+  test('permission missing: one tap opens Google’s consent once, never the screen', async () => {
+    await putState({ lastError: 'permission' });
+    const enable = jest
+      .spyOn(backupService, 'enableDrive')
+      .mockResolvedValue({ kind: 'backed_up' } as never);
+    const tree = await render(<SettingsScreen />);
+    await act(async () => pressableWith(tree, 'فعّل النسخ على Google Drive').props.onPress());
+    await tick();
+    expect(enable).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
 

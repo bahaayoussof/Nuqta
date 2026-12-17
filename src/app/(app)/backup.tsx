@@ -28,6 +28,7 @@ import {
 import { formatDateTime } from '@/lib/dates';
 import type { BackupResult } from '@/services/backup/backupService';
 import type { DriveBackup } from '@/services/backup/driveClient';
+import { backupHealth } from '@/services/backup/backupHealth';
 import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/lib/useTimedFlag';
 
@@ -73,13 +74,22 @@ export default function BackupScreen() {
   const busy =
     actions.link.isPending ||
     actions.backupNow.isPending ||
+    actions.enable.isPending ||
     actions.restore.isPending ||
     actions.unlink.isPending;
   const actionError = busy
     ? null
-    : backupActionErrorKey(actions.link.error ?? actions.backupNow.error ?? actions.restore.error);
+    : backupActionErrorKey(
+        actions.link.error ??
+          actions.backupNow.error ??
+          actions.enable.error ??
+          actions.restore.error,
+      );
+  // Drive permission missing (declined at sign-in, or taken back): the "turn on" button says it.
+  const needsPermission = state ? backupHealth(state).kind === 'needs_permission' : false;
   // The last failure, also from an automatic backup, until a backup succeeds.
-  const errorKey = actionError ?? (state?.lastError ? backupErrorKey(state.lastError) : null);
+  const errorKey =
+    actionError ?? (state?.lastError && !needsPermission ? backupErrorKey(state.lastError) : null);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -137,9 +147,9 @@ export default function BackupScreen() {
             {linked ? (
               <View style={styles.group}>
                 <Text style={[styles.text, { color: colors.textSecondary }]}>
-                  {state?.lastBackupAt
+                  {state?.lastSuccessAt
                     ? t('backup:screen.lastBackup', {
-                        when: formatDateTime(state.lastBackupAt, i18n.language),
+                        when: formatDateTime(state.lastSuccessAt, i18n.language),
                       })
                     : t('backup:screen.noBackupYet')}
                 </Text>
@@ -166,7 +176,15 @@ export default function BackupScreen() {
               </View>
             ) : (
               <>
-                {unsaved.data ? (
+                {needsPermission ? (
+                  <Button
+                    label={t('backup:status.enable')}
+                    loading={actions.enable.isPending}
+                    disabled={busy}
+                    onPress={() => actions.enable.mutate(undefined, { onSuccess: afterBackup })}
+                  />
+                ) : null}
+                {unsaved.data && !needsPermission ? (
                   <Button
                     label={t('backup:screen.backupNow')}
                     loading={actions.backupNow.isPending}

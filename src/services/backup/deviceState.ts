@@ -17,12 +17,22 @@ export type BackupState = {
   linkedPhoto: string | null;
   /** The Drive backup this device's data last matched (uploaded, restored or merged). */
   lastSyncedFileId: string | null;
-  lastBackupAt: number | null;
+  /** When this device's data last matched a backup that reached Drive (upload, restore, merge). */
+  lastSuccessAt: number | null;
+  /** When a backup last ran, whatever its outcome; a failed one never touches `lastSuccessAt`. */
+  lastAttemptAt: number | null;
   /** `changeStamp()` of the store when it last matched Drive. */
   lastStamp: string | null;
+  /** Why the last backup failed (or that Drive permission is missing); null once one succeeds. */
   lastError: BackupErrorCode | null;
+  /** The first failed backup since the last success: the warning's 0 / 7 / 30 days count from it. */
+  failingSince: number | null;
+  /** How many of those warnings were shown for this run of failures. */
+  warningsShown: number;
   /** Drive holds another device's newer copy: the user chooses merge / restore / keep mine. */
   conflict: DriveConflict | null;
+  /** The Drive id of the "Nuqta" backup folder; looked up again when it no longer exists. */
+  driveFolderId: string | null;
 };
 
 type DriveConflict = { fileId: string; createdAt: number };
@@ -32,10 +42,22 @@ export const EMPTY_BACKUP_STATE: BackupState = {
   linkedName: null,
   linkedPhoto: null,
   lastSyncedFileId: null,
-  lastBackupAt: null,
+  lastSuccessAt: null,
+  lastAttemptAt: null,
   lastStamp: null,
   lastError: null,
+  failingSince: null,
+  warningsShown: 0,
   conflict: null,
+  driveFolderId: null,
+};
+
+/** The Nuqta folder id, kept in this device's backup state. */
+export const driveFolderIds = {
+  get: async () => (await readBackupState()).driveFolderId,
+  set: async (driveFolderId: string | null) => {
+    await writeBackupState({ driveFolderId });
+  },
 };
 
 let deviceId: string | null = null;
@@ -53,7 +75,11 @@ export async function readBackupState(): Promise<BackupState> {
   const raw = await AsyncStorage.getItem(BACKUP);
   if (!raw) return EMPTY_BACKUP_STATE;
   try {
-    return { ...EMPTY_BACKUP_STATE, ...(JSON.parse(raw) as Partial<BackupState>) };
+    // `lastBackupAt` was the name of `lastSuccessAt` before the two timestamps were split.
+    const { lastBackupAt, ...stored } = JSON.parse(raw) as Partial<BackupState> & {
+      lastBackupAt?: number | null;
+    };
+    return { ...EMPTY_BACKUP_STATE, lastSuccessAt: lastBackupAt ?? null, ...stored };
   } catch {
     return EMPTY_BACKUP_STATE;
   }

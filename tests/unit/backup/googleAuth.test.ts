@@ -50,8 +50,52 @@ test('linking asks for the profile and returns the name and photo', async () => 
     email: 'me@example.com',
     name: 'Zaki',
     photo: 'https://lh3.example/p.jpg',
+    driveGranted: true, // an older native build reports no scopes: all granted
   });
   expect(native.asked).toEqual([LINK_SCOPES]);
+});
+
+// --- Drive permission asked at sign-in (2026-12-17) ----------------------------------------------
+
+const EMAIL = 'https://www.googleapis.com/auth/userinfo.email';
+const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file';
+
+/** Google's consent screen where the user allows the email and leaves Drive unticked. */
+function driveUnticked(): NuqtaGoogleAuthNative {
+  return {
+    authorize: jest.fn(async (scopes: string[]) => ({
+      accessToken: 'email-only',
+      grantedScopes: scopes.filter((s) => s !== DRIVE_FILE),
+    })),
+    getAccessToken: jest.fn(async () => null), // Drive would need the consent screen
+    clearToken: jest.fn(async () => undefined),
+  };
+}
+
+test('sign-in asks for the email and Drive together, in one consent screen', async () => {
+  const native = olderGrant();
+  await createGoogleAuth(native, userinfo({ email: 'me@example.com' })).link();
+  expect(native.authorize).toHaveBeenCalledTimes(1);
+  expect(native.asked[0]).toEqual(expect.arrayContaining([EMAIL, DRIVE_FILE]));
+});
+
+test('Drive left unticked: sign-in still completes, and no Drive token is kept', async () => {
+  const native = driveUnticked();
+  const auth = createGoogleAuth(native, userinfo({ email: 'me@example.com' }));
+  await expect(auth.link()).resolves.toMatchObject({
+    email: 'me@example.com',
+    driveGranted: false,
+  });
+  // Backup asks Play Services silently and gets nothing: "needs permission", no screen.
+  await expect(auth.accessToken()).rejects.toMatchObject({ code: 'permission' });
+  expect(native.authorize).toHaveBeenCalledTimes(1);
+});
+
+test('turning it on while Drive stays unticked counts as closing the screen', async () => {
+  const native = driveUnticked();
+  const auth = createGoogleAuth(native, userinfo({ email: 'me@example.com' }));
+  await expect(auth.reconsent()).rejects.toMatchObject({ code: 'cancelled' });
+  expect(native.authorize).toHaveBeenCalledTimes(1);
 });
 
 test('reading the profile of an older link fails quietly as permission, the Drive token untouched', async () => {

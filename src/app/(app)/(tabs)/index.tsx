@@ -15,6 +15,7 @@ import { MonthlyBars } from '@/design-system/MonthlyBars';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BackupWarning } from '@/features/backup/BackupWarning';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
@@ -135,7 +136,10 @@ export default function HomeScreen() {
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
-        <View style={styles.lowerContent}>{body}</View>
+        <View style={styles.lowerContent}>
+          <BackupWarning />
+          {body}
+        </View>
       </AppScrollView>
       <Fab accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}

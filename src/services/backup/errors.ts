@@ -4,6 +4,8 @@ export type BackupErrorCode =
   | 'offline'
   | 'drive_full'
   | 'permission'
+  /** The grant predates a scope the app now needs (drive.file): Google must ask again. */
+  | 'reconsent'
   | 'setup'
   | 'unavailable'
   | 'newer_schema'
@@ -27,6 +29,7 @@ const ERROR_KEYS: Record<BackupErrorCode, string> = {
   offline: 'backup:errors.offline',
   drive_full: 'backup:errors.driveFull',
   permission: 'backup:errors.permission',
+  reconsent: 'backup:errors.reconsent',
   setup: 'backup:errors.setup',
   unavailable: 'backup:errors.unavailable',
   newer_schema: 'backup:errors.newerSchema',

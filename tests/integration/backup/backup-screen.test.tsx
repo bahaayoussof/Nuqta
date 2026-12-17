@@ -54,7 +54,12 @@ beforeEach(async () => {
   });
   setBackupDeps({
     auth: {
-      link: jest.fn(async () => ({ email: 'me@example.com', name: 'Zaki', photo: null })),
+      link: jest.fn(async () => ({
+        email: 'me@example.com',
+        name: 'Zaki',
+        photo: null,
+        driveGranted: true,
+      })),
       profile: jest.fn(async () => {
         throw new Error('offline');
       }),
@@ -144,7 +149,7 @@ test('data that is already on Drive hides Save a copy', async () => {
   await writeBackupState({
     linkedEmail: 'me@example.com',
     lastStamp: await harness.store.changeStamp(),
-    lastBackupAt: Date.UTC(2026, 11, 12),
+    lastSuccessAt: Date.UTC(2026, 11, 12),
   });
   await render();
   expect(texts()).not.toContain(label('backupNow'));

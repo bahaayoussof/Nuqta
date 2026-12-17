@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import {
   autoBackupIfDue,
   backupNow,
+  enableDrive,
   findRestorableBackup,
   getBackupState,
   hasUnsavedChanges,
@@ -91,6 +92,7 @@ export function useBackupActions() {
   return {
     link: useMutation({ mutationFn: () => linkDrive(), ...settle }),
     backupNow: useMutation({ mutationFn: () => backupNow(), ...settle }),
+    enable: useMutation({ mutationFn: () => enableDrive(), ...settle }),
     unlink: useMutation({ mutationFn: () => unlinkDrive(), ...settle }),
     restore: useMutation({ mutationFn: () => restoreLatest(), ...settleAll }),
     merge: useMutation({ mutationFn: () => mergeWithLatest(), ...settleAll }),
