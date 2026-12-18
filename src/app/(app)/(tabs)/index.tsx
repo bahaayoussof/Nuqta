@@ -15,7 +15,8 @@ import { SettingsRow } from '@/design-system/SettingsRow';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
-import { useLinkedAccount } from '@/features/backup/useBackup';
+import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
+import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
@@ -43,6 +44,8 @@ export default function HomeScreen() {
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
   const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
+  const { data: backupState } = useBackupState();
+  const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const summaryRef = useRef<View>(null);
@@ -113,6 +116,9 @@ export default function HomeScreen() {
       <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <HomeHeroCard
           greeting={greeting}
+          name={name}
+          photo={account?.photo}
+          alert={health === 'needs_permission' || health === 'failing'}
           owedToMe={owedToMe}
           iOwe={iOwe}
           summaryRef={summaryRef}
