@@ -5,13 +5,13 @@ import { create } from 'zustand';
  * In-app updates (EAS Update, Dec 18). Nothing downloads by itself: app.config.ts sets
  * `checkAutomatically: 'NEVER'`, the app only asks whether an update exists, Home shows a banner,
  * and the download starts when the user taps Update. It runs while they keep using the app; when
- * it is done the banner offers a restart, and if they don't restart the new version opens the
- * next time the app starts.
+ * it is done the app restarts on the new version by itself (owner, 2026-12-18), unless a form is
+ * open: then it waits until they are back on a tab (see UpdateBanner).
  *
  * - `idle`: nothing to show (no update, still checking, or a failed check: a check is quiet).
  * - `available`: an update exists and has not been downloaded.
  * - `downloading`: the user tapped Update.
- * - `ready`: downloaded; restart to use it.
+ * - `ready`: downloaded; the app restarts on it.
  * - `failed`: the download failed; the banner offers to try again.
  */
 export type AppUpdatePhase = 'idle' | 'available' | 'downloading' | 'ready' | 'failed';
@@ -73,8 +73,27 @@ export async function downloadAppUpdate(): Promise<void> {
   }
 }
 
-/** Restarts the app on the downloaded update. */
+let restarting = false;
+
+/**
+ * Restarts the app on the downloaded update. If the restart fails, the update still opens the
+ * next time the app starts.
+ */
 export async function restartForAppUpdate(): Promise<void> {
-  if (useAppUpdate.getState().phase !== 'ready') return;
-  await Updates.reloadAsync();
+  if (useAppUpdate.getState().phase !== 'ready' || restarting) return;
+  restarting = true;
+  try {
+    await Updates.reloadAsync();
+  } catch {
+    // Nothing to tell the user: the downloaded update launches on the next start.
+  } finally {
+    restarting = false;
+  }
+}
+
+/** The tab screens, where nothing unsaved can be lost by a restart. Forms are pushed above them. */
+const TAB_PATHS = new Set(['/', '/persons', '/occasions', '/transactions', '/settings']);
+
+export function isSafeToRestart(pathname: string): boolean {
+  return TAB_PATHS.has(pathname);
 }

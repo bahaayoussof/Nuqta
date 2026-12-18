@@ -1,6 +1,6 @@
 // Home's update banner (EAS Update, Dec 18): nothing downloads until the user taps Update; the
-// download then runs in the background, and a restart applies it. A failed check stays quiet; a
-// failed download offers Try again.
+// download then runs in the background, and the app restarts on it by itself (owner, Dec 18),
+// waiting while a form is open. A failed check stays quiet; a failed download offers Try again.
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -12,6 +12,8 @@ import i18n from '@/i18n';
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
 const mockReload = jest.fn();
+let mockPathname = '/';
+jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
 jest.mock('expo-updates', () => ({
   isEnabled: true,
   checkForUpdateAsync: () => mockCheck(),
@@ -21,7 +23,7 @@ jest.mock('expo-updates', () => ({
 
 const AVAILABLE = 'فيه نسخة جديدة من نقطة.';
 const DOWNLOADING = 'بنحمّل التحديث، تقدر تكمّل شغلك عادي.';
-const READY = 'التحديث جاهز. أعد تشغيل التطبيق عشان يشتغل.';
+const READY = 'التحديث جاهز، التطبيق هيعيد التشغيل دلوقتي.';
 const FAILED = 'التحديث ماتحمّلش. اتأكد من النت وجرّب تاني.';
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
@@ -59,6 +61,7 @@ beforeEach(async () => {
   mockCheck.mockReset();
   mockFetch.mockReset();
   mockReload.mockReset();
+  mockPathname = '/';
 });
 
 afterEach(async () => {
@@ -79,7 +82,7 @@ test('a failed check stays quiet', async () => {
   expect(texts()).toEqual([]);
 });
 
-test('an update is only downloaded after the tap, then a restart applies it', async () => {
+test('an update is only downloaded after the tap, then the app restarts on it', async () => {
   mockCheck.mockResolvedValue({ isAvailable: true });
   let finish!: (v: unknown) => void;
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
@@ -90,13 +93,32 @@ test('an update is only downloaded after the tap, then a restart applies it', as
   await act(async () => button().props.onPress());
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(texts()).toEqual([DOWNLOADING]);
+  expect(mockReload).not.toHaveBeenCalled();
 
   await act(async () => finish({ isNew: true, isRollBackToEmbedded: false }));
   await flush();
-  expect(texts()).toEqual([READY, 'إعادة التشغيل']);
+  expect(texts()).toEqual([READY]);
+  expect(tree!.root.findAllByType(Button)).toEqual([]);
+  expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
+test('waits for the user to leave an open form before restarting', async () => {
+  mockCheck.mockResolvedValue({ isAvailable: true });
+  let finish!: (v: unknown) => void;
+  mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
+  await show();
+  await act(async () => button().props.onPress());
+
+  // They opened the new-transaction form while it downloaded.
+  mockPathname = '/transaction/new';
+  await act(async () => tree!.update(<UpdateBanner />));
+  await act(async () => finish({ isNew: true, isRollBackToEmbedded: false }));
+  await flush();
   expect(mockReload).not.toHaveBeenCalled();
 
-  await act(async () => button().props.onPress());
+  mockPathname = '/persons';
+  await act(async () => tree!.update(<UpdateBanner />));
+  await flush();
   expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
@@ -111,7 +133,8 @@ test('a failed download offers Try again', async () => {
   mockFetch.mockResolvedValueOnce({ isNew: true, isRollBackToEmbedded: false });
   await act(async () => button().props.onPress());
   await flush();
-  expect(texts()).toEqual([READY, 'إعادة التشغيل']);
+  expect(texts()).toEqual([READY]);
+  expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
 test('English copy', async () => {

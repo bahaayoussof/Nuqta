@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState, Text, View } from 'react-native';
@@ -9,6 +10,7 @@ import { createStyles, radius, spacing, useColors } from '@/design-system/tokens
 import {
   checkForAppUpdate,
   downloadAppUpdate,
+  isSafeToRestart,
   restartForAppUpdate,
   updatesEnabled,
   useAppUpdate,
@@ -16,9 +18,11 @@ import {
 
 /**
  * Home's update banner (EAS Update, Dec 18). Shown only when a newer update exists: the user taps
- * «تحديث» / Update, the download runs while they keep using the app, then the banner offers a
- * restart. Nothing downloads without the tap (owner, 2026-12-18). Checks when Home first shows,
- * and when the app comes back to the front (at most hourly).
+ * «تحديث» / Update, the download runs while they keep using the app, and when it is done the app
+ * restarts on the new version by itself (owner, 2026-12-18). Nothing downloads without the tap.
+ * A restart while a form or a pushed screen is open would lose what they typed, so it waits until
+ * they are back on one of the tabs (Home stays mounted under pushed screens, so this still runs).
+ * Checks when Home first shows, and when the app comes back to the front (at most hourly).
  */
 export function UpdateBanner() {
   const styles = useStyles();
@@ -46,7 +50,6 @@ export function UpdateBanner() {
     message = t('update.downloading');
   } else if (phase === 'ready') {
     message = t('update.ready');
-    label = t('update.restart');
   } else {
     message = t('update.failed');
     label = t('update.retry');
@@ -61,7 +64,7 @@ export function UpdateBanner() {
         label={label}
         size="compact"
         fullWidth={false}
-        onPress={() => void (phase === 'ready' ? restartForAppUpdate() : downloadAppUpdate())}
+        onPress={() => void downloadAppUpdate()}
       />
     );
   }
@@ -84,8 +87,21 @@ export function UpdateBanner() {
         <Text style={[styles.text, { color: colors.textPrimary }]}>{message}</Text>
       </View>
       {action}
+      {phase === 'ready' ? <RestartWhenSafe /> : null}
     </View>
   );
+}
+
+/**
+ * Restarts on the downloaded update as soon as the user is on one of the tabs. Mounted only once
+ * the download is done, so the banner reads the route only then.
+ */
+function RestartWhenSafe() {
+  const safe = isSafeToRestart(usePathname());
+  useEffect(() => {
+    if (safe) void restartForAppUpdate();
+  }, [safe]);
+  return null;
 }
 
 const useStyles = createStyles((t) => ({
