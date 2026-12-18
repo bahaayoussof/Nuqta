@@ -9,7 +9,10 @@ name: Release
 #      is skipped, so other edits to app.json never release twice.
 #      Pushing a tag by hand (git tag v1.0.1 && git push origin v1.0.1) still works as before.
 #   3. It builds the APK with the EAS "preview" profile, downloads it and creates a DRAFT release
-#      named after the tag, with the APK attached and notes generated from the merged PRs.
+#      named after the tag, with the APK attached and the notes from release-notes/<tag>.md.
+#      Write that file in the same PR as the version change: what the app does, what it solves
+#      and what's new, in plain words, with no PR links or PR lists (owner, Dec 18). Without the
+#      file the run stops before it tags or builds anything.
 #   4. Open the draft on GitHub, edit the notes if needed, and press Publish.
 #
 # A tag this workflow pushes with the built-in token does not start the workflow a second time
@@ -60,6 +63,10 @@ jobs:
             fi
           else
             TAG="v$APP_VERSION"
+          fi
+          if [ ! -s "release-notes/$TAG.md" ]; then
+            echo "::error::release-notes/$TAG.md is missing or empty. Add the notes for $TAG in the PR that sets the version."
+            exit 1
           fi
           # The release for this tag, drafts included: "<id> <draft> <number of APKs>", or empty.
           export TAG
@@ -132,5 +139,5 @@ jobs:
           gh release create "$TAG" "nuqta-$TAG.apk" \
             --draft \
             --title "Nuqta $TAG" \
-            --generate-notes \
+            --notes-file "release-notes/$TAG.md" \
             --verify-tag
