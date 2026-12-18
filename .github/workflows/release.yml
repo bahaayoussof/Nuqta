@@ -3,11 +3,17 @@ name: Release
 # Builds the Android APK on EAS and puts it on the repo's Releases page as a draft.
 #
 # How to cut a release:
-#   1. Set "version" in app.json (for example 1.0.0) and merge it.
-#   2. Push a tag with the same version and a "v" in front:  git tag v1.0.0 && git push origin v1.0.0
-#   3. This workflow builds the APK with the EAS "preview" profile, downloads it and creates a
-#      DRAFT release named after the tag, with the APK attached and notes generated from the merged PRs.
+#   1. Set "version" in app.json (for example 1.0.1) in a PR and merge it into master.
+#   2. That's all. When a push to master changes app.json and there is no tag v<version> yet, this
+#      workflow creates and pushes the tag itself, then builds. A version that already has a tag
+#      is skipped, so other edits to app.json never release twice.
+#      Pushing a tag by hand (git tag v1.0.1 && git push origin v1.0.1) still works as before.
+#   3. It builds the APK with the EAS "preview" profile, downloads it and creates a DRAFT release
+#      named after the tag, with the APK attached and notes generated from the merged PRs.
 #   4. Open the draft on GitHub, edit the notes if needed, and press Publish.
+#
+# A tag this workflow pushes with the built-in token does not start the workflow a second time
+# (GitHub doesn't run workflows for pushes made with GITHUB_TOKEN), so each version builds once.
 #
 # Needs one repository secret: EXPO_TOKEN (an access token from expo.dev > Account settings >
 # Access tokens). The signing keystore stays on EAS; nothing about signing lives in this repo.
@@ -15,12 +21,17 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: [master]
+    paths: ['app.json']
 
 permissions:
   contents: write
 
+# One group per commit: GitHub keeps only one pending run per group, so a shared group could
+# drop a version bump that landed while another release was building. Runs for different
+# versions go side by side; a re-run of the same commit waits for the first.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -28,33 +39,80 @@ jobs:
     name: Build APK and draft the release
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the tag matches app.json
+      # A tag push releases that tag, which must match app.json. A push to master releases
+      # v<app.json version> if that tag doesn't exist yet. If the tag is already on this very
+      # commit but has no finished release (an earlier run failed after tagging), a re-run
+      # carries on. A draft without the APK (its upload failed) is removed and made again.
+      - name: Work out the tag
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           APP_VERSION=$(node -p "require('./app.json').expo.version")
-          if [ "$TAG" != "v$APP_VERSION" ]; then
-            echo "::error::Tag $TAG does not match app.json version $APP_VERSION (expected v$APP_VERSION)."
-            exit 1
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            if [ "$TAG" != "v$APP_VERSION" ]; then
+              echo "::error::Tag $TAG does not match app.json version $APP_VERSION (expected v$APP_VERSION)."
+              exit 1
+            fi
+          else
+            TAG="v$APP_VERSION"
           fi
+          # The release for this tag, drafts included: "<id> <draft> <number of APKs>", or empty.
+          export TAG
+          RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.tag_name == env.TAG)] | first // empty
+              | "\(.id) \(.draft) \([.assets[].name | select(endswith(".apk"))] | length)"')
+          read -r RELEASE_ID RELEASE_DRAFT RELEASE_APKS <<< "$RELEASE"
+          INCOMPLETE=false
+          if [ "$RELEASE_DRAFT" = "true" ] && [ "$RELEASE_APKS" = "0" ]; then INCOMPLETE=true; fi
+
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            TAG_SHA=$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f1)
+            if [ -z "$TAG_SHA" ]; then
+              echo "create=true" >> "$GITHUB_OUTPUT"
+            elif [ "$TAG_SHA" = "$GITHUB_SHA" ] && { [ -z "$RELEASE_ID" ] || [ "$INCOMPLETE" = "true" ]; }; then
+              echo "$TAG is on this commit but has no finished release yet, so this run finishes it."
+            else
+              echo "$TAG already exists, so there is nothing to release."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          if [ "$INCOMPLETE" = "true" ]; then
+            echo "Removing the draft for $TAG that has no APK, so it is made again."
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create the tag
+        if: steps.plan.outputs.create == 'true'
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
       - uses: actions/setup-node@v4
+        if: steps.plan.outputs.go == 'true'
         with:
           node-version: 22
           cache: npm
 
       - name: Install
+        if: steps.plan.outputs.go == 'true'
         run: npm ci --no-audit --no-fund
 
       - uses: expo/expo-github-action@v8
+        if: steps.plan.outputs.go == 'true'
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build the APK on EAS
+        if: steps.plan.outputs.go == 'true'
         run: |
           eas build --platform android --profile preview --non-interactive --wait --json > build.json
           URL=$(jq -r '.[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl' build.json)
@@ -67,6 +125,7 @@ jobs:
           ls -lh "nuqta-$TAG.apk"
 
       - name: Create the draft release
+        if: steps.plan.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
