@@ -54,18 +54,27 @@ function render(account: { email: string; name: string | null; photo: string | n
   });
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+// The greeting nests the name in its own <Text>; read a node's text the way it draws.
+const plain = (c: unknown): string =>
+  Array.isArray(c)
+    ? c.map(plain).join('')
+    : c && typeof c === 'object'
+      ? plain((c as { props: { children: unknown } }).props.children)
+      : c == null || c === false
+        ? ''
+        : String(c);
+const texts = () => tree!.root.findAllByType(Text).map((n) => plain(n.props.children));
 const images = () => tree!.root.findAllByType(Image);
 const localName = (displayName: string | null) =>
   jest
     .spyOn(profileModule, 'useProfile')
     .mockReturnValue({ profile: { displayName, currency: 'EGP' } } as never);
 
-test('linked: the saved name leads (linking saves Google’s, an edit replaces it); no photo', () => {
+test('linked: the saved name leads (linking saves Google’s, an edit replaces it); Google photo in the avatar', () => {
   localName('Zaki');
   render({ email: 'me@example.com', name: 'Zaki Youssef', photo: 'https://lh3.example/p.jpg' });
   expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki' }));
-  expect(images()).toHaveLength(0);
+  expect(images().map((img) => img.props.source)).toEqual([{ uri: 'https://lh3.example/p.jpg' }]);
 });
 
 test('linked before the name was saved: the Google name fills in', () => {

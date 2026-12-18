@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
@@ -11,6 +11,12 @@ import { createStyles, homeHero, useColors, useElevationScheme } from './tokens'
 
 export interface HomeHeroCardProps {
   greeting: string;
+  /** The name inside `greeting`, drawn darker and heavier than the words before it. */
+  name?: string;
+  /** The linked Google account's photo URL; without one (or when it fails) the person icon. */
+  photo?: string | null;
+  /** Sync needs attention: an amber dot over the avatar. */
+  alert?: boolean;
   owedToMe: bigint | number;
   iOwe: bigint | number;
   onPressOwedToMe?: () => void;
@@ -26,12 +32,16 @@ const DESIGN_WIDTH = 390;
 type Blob = { color: string; opacity: number };
 
 /**
- * Home hero (owner, 2026-12-17): greeting with "ملخص حسابك", then what people owe you (ليك) at the
- * start edge and what you owe (عليك) below it at the end edge, over soft colour blobs that fade
- * into the page. No net balance and no card. When both are zero it shows only "خالص" over grey.
+ * Home hero (owner, 2026-12-17/18): greeting and avatar on one row, "ملخص حسابك", then what
+ * people owe you (ليك) at the start edge and what you owe (عليك) below it at the end edge, over
+ * soft colour blobs that fade into the page. No net balance and no card. When both are zero it
+ * shows only "خالص" over grey.
  */
 export function HomeHeroCard({
   greeting,
+  name,
+  photo,
+  alert,
   owedToMe,
   iOwe,
   onPressOwedToMe,
@@ -46,9 +56,13 @@ export function HomeHeroCard({
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const tone = isDark ? homeHero.dark : homeHero.light;
+  const nameAt = name ? greeting.lastIndexOf(name) : -1;
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const isRtl = i18n.dir() === 'rtl';
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  // A photo that failed to load shows the icon instead of a broken frame (a new URL tries again).
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const showPhoto = !!photo && photo !== failedPhoto;
 
   const owedToMeMinor = BigInt(owedToMe);
   const iOweMinor = BigInt(iOwe);
@@ -114,16 +128,25 @@ export function HomeHeroCard({
         <Rect y={fadeFrom} width={w} height={h - fadeFrom} fill="url(#homeHeroFade)" />
       </Svg>
 
-      <View style={[styles.content, { paddingTop: insets.top + 14 }]}>
-        <View style={styles.topRow}>
-          <View style={styles.greetingBlock}>
-            <Text style={[styles.greeting, { color: tone.text.primary }]} numberOfLines={2}>
-              {greeting}
-            </Text>
-            <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
-              {t('hero.subtitle')}
-            </Text>
-          </View>
+      <View style={[styles.content, { paddingTop: insets.top + 18 }]}>
+        {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
+        <View style={styles.headerRow}>
+          {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
+          <Text
+            style={[styles.greeting, { color: tone.greeting.lead }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
+            {nameAt >= 0
+              ? [
+                  greeting.slice(0, nameAt),
+                  <Text key="name" style={[styles.greetingName, { color: tone.greeting.name }]}>
+                    {greeting.slice(nameAt)}
+                  </Text>,
+                ]
+              : greeting}
+          </Text>
           <Pressable
             onPress={onPressProfile}
             disabled={!onPressProfile}
@@ -138,9 +161,29 @@ export function HomeHeroCard({
               },
             ]}
           >
-            <Icon name="user" size={20} color={tone.profile.icon} />
+            {showPhoto ? (
+              <Image
+                source={{ uri: photo }}
+                resizeMode="cover"
+                onError={() => setFailedPhoto(photo)}
+                style={styles.photo}
+                accessible={false}
+              />
+            ) : (
+              <Icon name="user" size={24} color={tone.profile.icon} />
+            )}
+            {alert ? (
+              <View
+                testID="home-avatar-alert"
+                style={[
+                  styles.alert,
+                  { backgroundColor: colors.warning, borderColor: colors.background },
+                ]}
+              />
+            ) : null}
           </Pressable>
         </View>
+        <Text style={[styles.subtitle, { color: tone.text.secondary }]}>{t('hero.subtitle')}</Text>
 
         {settled ? (
           <View ref={summaryRef} collapsable={false} style={styles.settledBlock}>
@@ -222,38 +265,57 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  topRow: {
+  headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
   },
-  greetingBlock: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: 2,
-  },
+  // flex 1, not sized to its own text: Android measures Tajawal a few px short, which broke the
+  // name onto a second line (as in CoachMark). Natural alignment keeps it on the start edge.
   greeting: {
+    flex: 1,
     fontFamily: t.fontFamily,
-    fontSize: 24,
+    fontSize: 19,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
+  greetingName: {
+    fontWeight: '800',
+  },
   subtitle: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
     fontFamily: t.fontFamily,
     fontSize: 14,
   },
+  // 52px circle: white ring + hairline border, the photo (or icon) inside.
   profile: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     borderWidth: 1,
+    padding: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
+  photo: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
+  },
+  // Amber dot on the top end corner, ringed in the hero background so it reads over a photo.
+  alert: {
+    position: 'absolute',
+    top: -2,
+    end: -2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2.5,
+  },
   summary: {
-    marginTop: 24,
+    marginTop: 12,
   },
   side: {
     maxWidth: '100%',
@@ -267,7 +329,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'flex-end',
   },
   secondSide: {
-    marginTop: 20,
+    marginTop: 12,
   },
   pressed: {
     opacity: 0.75,

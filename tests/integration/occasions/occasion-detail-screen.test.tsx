@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
@@ -142,4 +142,62 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
         typeof n.props.onPress === 'function',
     ),
   ).toHaveLength(1);
+});
+
+test('history search: filters by person or note, keeps the sort, shows no results, closes back', async () => {
+  const ahmed = await local.seedPerson({ name: 'أحمد' });
+  const sara = await local.seedPerson({ name: 'سارة' });
+  const occasion = await local.seedOccasion({ title: 'فرح كريم', occasion_type: 'wedding' });
+  const add = (personId: string, date: string, note: string | null) =>
+    transactionsRepository.createTransaction({
+      direction: 'RECEIVED',
+      amountMinor: 10000,
+      personId,
+      occasionId: occasion.id,
+      date,
+      note,
+    });
+  await add(ahmed.id, '2026-09-01', null);
+  await add(sara.id, '2026-09-02', 'هدية من احمد');
+  await add(sara.id, '2026-09-03', null);
+
+  mockParams.id = occasion.id;
+  const t = i18n.getFixedT('ar', 'occasions');
+  const screen = await render(<OccasionDetailsScreen />, newClient());
+  await waitFor(() => screen.root.findAllByType(TransactionRow).length === 3);
+
+  const button = (label: string) =>
+    screen.root.findAll(
+      (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+    );
+  const input = () =>
+    screen.root
+      .findAllByType(TextInput)
+      .filter((n) => n.props.accessibilityLabel === t('history.search'));
+  const dates = () => screen.root.findAllByType(TransactionRow).map((r) => r.props.date);
+
+  expect(input()).toHaveLength(0);
+  await act(async () => button(t('history.search'))[0].props.onPress());
+  expect(input()).toHaveLength(1);
+  // The sort button stays.
+  expect(button(t('history.sortNewest'))).toHaveLength(1);
+
+  // أحمد by name, and by note («احمد» without its hamza).
+  await act(async () => input()[0].props.onChangeText('أحمد'));
+  expect(dates()).toEqual(['2026-09-02', '2026-09-01']);
+  await act(async () => button(t('history.sortNewest'))[0].props.onPress());
+  expect(dates()).toEqual(['2026-09-01', '2026-09-02']);
+
+  await act(async () => input()[0].props.onChangeText('خطوبة'));
+  expect(dates()).toEqual([]);
+  expect(texts(screen)).toContain(t('history.noResults.title'));
+  expect(texts(screen)).toContain(t('history.noResults.body'));
+
+  await act(async () => button(t('history.closeSearch'))[0].props.onPress());
+  expect(input()).toHaveLength(0);
+  // The query clears once the field has slid shut.
+  await waitFor(() => dates().length === 3);
+  expect(dates()).toEqual(['2026-09-01', '2026-09-02', '2026-09-03']);
+  expect(texts(screen)).not.toContain(t('history.noResults.title'));
+  expect(button(t('history.search'))).toHaveLength(1);
 });

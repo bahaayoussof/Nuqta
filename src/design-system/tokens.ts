@@ -347,6 +347,7 @@ export const homeHero = {
       settledSoft: { color: '#DCE1E8', opacity: 0.6 },
     },
     text: { primary: colorsLight.textPrimary, secondary: '#64748B' },
+    greeting: { lead: '#9AA6B4', name: '#38455A' },
     amount: { received: '#0E6B3A', paid: '#C2283A', zero: '#64748B', settled: '#334155' },
     profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
   },
@@ -359,6 +360,7 @@ export const homeHero = {
       settledSoft: { color: '#3A4252', opacity: 0.5 },
     },
     text: { primary: '#FFFFFF', secondary: '#94A3B8' },
+    greeting: { lead: '#6F7D8C', name: '#B9C6D4' },
     amount: {
       received: '#FFFFFF',
       paid: '#FFFFFF',

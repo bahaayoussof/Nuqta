@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, View, type ScrollView } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -31,10 +31,11 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
- * then preferences, data (import from a sheet), privacy, about, and last, on its own, a red
- * "Delete account" row (a sheet whose confirm is held for two seconds). Language switches the whole app live (011
- * contracts/language-ui.md §1). Backup opens the Google Drive backup screen; the privacy policy
- * opens the in-app policy (with a link to its web page); support opens the support form.
+ * then preferences, data (import from a sheet), privacy, about (with the app tour again), and
+ * last, on its own, a red "Delete account" row (a sheet whose confirm is held for two seconds).
+ * Language switches the whole app live (011 contracts/language-ui.md §1). Backup opens the Google
+ * Drive backup screen; the privacy policy opens the in-app policy (with a link to its web page);
+ * support opens the support form.
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -50,6 +51,7 @@ export default function SettingsScreen() {
   const resetTours = useResetTours();
   const themeRef = useRef<View>(null);
   const replayRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
   // shows nothing (the row still offers it).
@@ -79,7 +81,7 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView contentContainerStyle={styles.content}>
+      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         {/* The Google account (backup) entry leads the page; its row says what the group is, and
           its second line the backup's state. Missing Drive permission: a tap opens Google's
           consent once instead of the screen. The backup warning lands here. */}
@@ -105,17 +107,6 @@ export default function SettingsScreen() {
                 : router.push('/(app)/backup' as Href)
             }
           />,
-          <View key="homeTour" ref={replayRef} collapsable={false}>
-            <SettingsRow
-              icon="info"
-              label={t('settings:rows.homeTour')}
-              onPress={() => {
-                // Every section's tour shows again; Home's runs first.
-                resetTours();
-                router.navigate('/(app)/(tabs)' as Href);
-              }}
-            />
-          </View>,
         ])}
         {section(t('settings:sections.preferences'), [
           <View key="appearance" ref={themeRef} collapsable={false}>
@@ -180,6 +171,18 @@ export default function SettingsScreen() {
             label={t('settings:rows.about')}
             onPress={() => router.push('/(app)/about' as Href)}
           />,
+          // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
+          <View key="homeTour" ref={replayRef} collapsable={false}>
+            <SettingsRow
+              icon="info"
+              label={t('settings:rows.homeTour')}
+              onPress={() => {
+                // Every section's tour shows again; Home's runs first.
+                resetTours();
+                router.navigate('/(app)/(tabs)' as Href);
+              }}
+            />
+          </View>,
           <SettingsRow
             key="support"
             icon="support"
@@ -249,18 +252,21 @@ export default function SettingsScreen() {
       <SectionTour
         id="settings"
         ready
+        scrollRef={scrollRef}
         steps={[
           {
             target: themeRef,
             title: t('common:tour.settings.theme.title'),
             body: t('common:tour.settings.theme.body'),
             radius: radius.lg, // FormGroup card corners
+            scroll: 'top',
           },
           {
             target: replayRef,
             title: t('common:tour.settings.replay.title'),
             body: t('common:tour.settings.replay.body'),
             radius: radius.lg,
+            scroll: 'end', // the row sits under About, near the bottom
           },
         ]}
       />

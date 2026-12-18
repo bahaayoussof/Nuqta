@@ -34,6 +34,35 @@ function flatStyle(node: { props: { style?: unknown } }) {
   return StyleSheet.flatten(node.props.style) as Record<string, unknown>;
 }
 
+// Owner, Dec 18: «أهلاً بيك،» grey 700, the name darker 800, 19px on one line, both themes.
+test.each(['light', 'dark'] as const)(
+  '%s: the greeting name is darker and heavier than the words before it',
+  (scheme) => {
+    mockScheme.mockReturnValue(scheme);
+    act(() => {
+      tree = create(
+        <HomeHeroCard greeting="أهلاً بيك، بهاء" name="بهاء" owedToMe={1n} iOwe={0n} />,
+      );
+    });
+    const outer = tree!.root
+      .findAllByType(Text)
+      .find((n) => n.props.numberOfLines === 1 && Array.isArray(n.props.children))!;
+    const inner = outer.findAllByType(Text)[1];
+    expect(outer.props.children[0]).toBe('أهلاً بيك، ');
+    expect(inner.props.children).toBe('بهاء');
+    expect(flatStyle(outer)).toMatchObject({
+      color: homeHero[scheme].greeting.lead,
+      fontWeight: '700',
+      fontSize: 19,
+    });
+    expect(outer.props.adjustsFontSizeToFit).toBe(true);
+    expect(flatStyle(inner)).toMatchObject({
+      color: homeHero[scheme].greeting.name,
+      fontWeight: '800',
+    });
+  },
+);
+
 describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
   test('HomeHeroCard in light mode draws the green blob, fades into the page, and colours ليك / عليك', () => {
     mockScheme.mockReturnValue('light');
@@ -59,7 +88,7 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
 
     const texts = root.findAllByType(Text);
     expect(flatStyle(texts.find((n) => n.props.children === 'أهلاً بيك، بهاء')!).color).toBe(
-      colorsLight.textPrimary,
+      homeHero.light.greeting.lead,
     );
     expect(flatStyle(texts.find((n) => n.props.children === 'ملخص حسابك')!).color).toBe('#64748B');
     const owed = texts.find((n) => n.props.children === '3,400')!;

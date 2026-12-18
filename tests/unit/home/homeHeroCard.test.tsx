@@ -1,7 +1,8 @@
-import { Text } from 'react-native';
+import { Image, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
+import { Icon } from '@/design-system/Icon';
 import i18n from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -91,4 +92,40 @@ test('both zero shows only خالص, with no ليك / عليك', () => {
   expect(all).not.toContain('ليك فلوس');
   expect(all).not.toContain('عليك فلوس');
   expect(all).not.toContain('0');
+});
+
+// Owner, Dec 18: greeting and avatar share one row; the greeting takes the rest (flex 1, Android
+// measures Tajawal short) on one line.
+test('the greeting is one line beside the avatar', () => {
+  const r = renderHero({ owedToMe: 340000n, iOwe: 120000n });
+  const greeting = r.root
+    .findAllByType(Text)
+    .find((n) => String(n.props.children) === 'أهلاً بيك، بهاء')!;
+  expect(greeting.props.numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(greeting.props.style).flex).toBe(1);
+  expect(StyleSheet.flatten(greeting.parent!.props.style).flexDirection).toBe('row');
+});
+
+test('avatar: the photo when there is one, the icon when it fails or is missing', () => {
+  act(() => {
+    tree = create(
+      <HomeHeroCard greeting="أهلاً" photo="https://lh3.example/p.jpg" owedToMe={1n} iOwe={0n} />,
+    );
+  });
+  const image = tree!.root.findByType(Image);
+  expect(image.props.source).toEqual({ uri: 'https://lh3.example/p.jpg' });
+  expect(image.props.resizeMode).toBe('cover');
+  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(0);
+  act(() => image.props.onError());
+  expect(tree!.root.findAllByType(Image)).toHaveLength(0);
+  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(1);
+});
+
+test('the amber alert sits on the avatar only when sync needs attention', () => {
+  const r = renderHero({ owedToMe: 1n, iOwe: 0n });
+  expect(r.root.findAllByProps({ testID: 'home-avatar-alert' })).toHaveLength(0);
+  act(() => {
+    tree = create(<HomeHeroCard greeting="أهلاً" alert owedToMe={1n} iOwe={0n} />);
+  });
+  expect(tree!.root.findAllByProps({ testID: 'home-avatar-alert' }).length).toBeGreaterThan(0);
 });
