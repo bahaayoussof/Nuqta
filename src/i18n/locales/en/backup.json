@@ -76,6 +76,15 @@
     "failing": "Last attempt failed: {{date}} — {{reason}}",
     "enable": "Turn on Google Drive backup"
   },
+  "note": {
+    "today": "Last backup: today, {{time}}",
+    "yesterday": "Last backup: yesterday, {{time}}",
+    "twoDays": "Last backup: 2 days ago",
+    "days": "Last backup: {{days}} days ago",
+    "date": "Last backup: {{date}}",
+    "failed": "Backup failed. Tap to retry",
+    "retryA11y": "Try the backup again"
+  },
   "reasons": {
     "permission": "Google permission needed",
     "offline": "No internet",

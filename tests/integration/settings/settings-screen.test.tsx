@@ -10,7 +10,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import i18n from '@/i18n';
-import { formatDateTime } from '@/lib/dates';
+import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
 
 const mockPush = jest.fn();
@@ -194,48 +194,83 @@ describe('Settings screen', () => {
   });
 });
 
-// 2026-12-17: the backup row's second line, and the one-tap "turn on" when Drive permission is
-// missing. Exact Arabic copy on purpose: the owner wrote it.
-describe('Settings backup row', () => {
-  const SUCCESS = Date.UTC(2026, 11, 10, 9, 30);
+// 2026-12-18: the Account row is its title only; a one-line note above the card says when the
+// last backup was (green / amber) or that it failed (red, tap to retry). Exact Arabic copy.
+describe('Settings backup note', () => {
   const ATTEMPT = Date.UTC(2026, 11, 16, 20, 5);
+  /** Noon, `daysAgo` calendar days before today (no flake around midnight). */
+  const noon = (daysAgo: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    d.setHours(12, 0, 0, 0);
+    return d.getTime();
+  };
   const putState = (state: object) =>
     AsyncStorage.setItem(
       'nuqta.backup',
       JSON.stringify({ linkedEmail: 'me@example.com', ...state }),
     );
+  const noteOf = (tree: ReactTestRenderer) =>
+    tree.root.findAll((n) => n.props?.testID === 'backup-note' && n.props.accessibilityRole);
+  const iconTone = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll((n) => String(n.props?.testID ?? '').startsWith('backup-note-icon-'))
+      .map((n) => n.props.testID)[0];
 
-  test('healthy: the last successful backup', async () => {
-    await putState({ lastSuccessAt: SUCCESS, lastAttemptAt: SUCCESS });
-    const all = texts(await render(<SettingsScreen />));
-    expect(all).toContain(`آخر نسخة ناجحة: ${formatDateTime(SUCCESS, 'ar')}`);
+  test('no Google account: no note, and the row shows its title only', async () => {
+    const tree = await render(<SettingsScreen />);
+    expect(noteOf(tree)).toHaveLength(0);
+    const row = pressableWith(tree, i18n.t('settings:rows.account'));
+    expect(row.findAllByType(Text)).toHaveLength(1);
   });
 
-  test('failing: the failed attempt and its reason, never the success date', async () => {
-    await putState({ lastSuccessAt: SUCCESS, lastAttemptAt: ATTEMPT, lastError: 'offline' });
-    const all = texts(await render(<SettingsScreen />));
-    expect(all).toContain(`آخر محاولة فشلت: ${formatDateTime(ATTEMPT, 'ar')} — مفيش نت`);
-    expect(all.some((s) => s.includes('آخر نسخة ناجحة'))).toBe(false);
+  test('backed up today: green, with the time, and not tappable', async () => {
+    const today = noon(0);
+    await putState({ lastSuccessAt: today, lastAttemptAt: today });
+    const tree = await render(<SettingsScreen />);
+    expect(texts(tree)).toContain(`آخر نسخة: النهارده، ${formatTime(today, 'ar')}`);
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+    expect(noteOf(tree)[0].props.accessibilityRole).toBe('text');
+    // The row keeps its title only.
+    const row = pressableWith(tree, i18n.t('settings:rows.account'));
+    expect(row.findAllByType(Text)).toHaveLength(1);
   });
 
-  test('a backup stored before the split keeps its date as the last success', async () => {
-    await AsyncStorage.setItem(
-      'nuqta.backup',
-      JSON.stringify({ linkedEmail: 'me@example.com', lastBackupAt: SUCCESS }),
-    );
-    const all = texts(await render(<SettingsScreen />));
-    expect(all).toContain(`آخر نسخة ناجحة: ${formatDateTime(SUCCESS, 'ar')}`);
+  test('older than 3 days: amber', async () => {
+    const old = noon(4);
+    await putState({ lastSuccessAt: old, lastAttemptAt: old });
+    const tree = await render(<SettingsScreen />);
+    expect(texts(tree)).toContain('آخر نسخة: من 4 أيام');
+    expect(iconTone(tree)).toBe('backup-note-icon-stale');
   });
 
-  test('permission missing: one tap opens Google’s consent once, never the screen', async () => {
+  test('failed: red, and a tap backs up again', async () => {
+    await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError: 'offline' });
+    const backupNow = jest
+      .spyOn(backupService, 'backupNow')
+      .mockResolvedValue({ kind: 'backed_up' } as never);
+    const tree = await render(<SettingsScreen />);
+    expect(texts(tree)).toContain('النسخة ما اتحفظتش. دوس عشان تحاول تاني');
+    expect(iconTone(tree)).toBe('backup-note-icon-failed');
+    await act(async () => noteOf(tree)[0].props.onPress());
+    await tick();
+    expect(backupNow).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  test('permission missing: the row and the retry open Google’s consent, never the screen', async () => {
     await putState({ lastError: 'permission' });
     const enable = jest
       .spyOn(backupService, 'enableDrive')
       .mockResolvedValue({ kind: 'backed_up' } as never);
     const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, 'فعّل النسخ على Google Drive').props.onPress());
+    expect(iconTone(tree)).toBe('backup-note-icon-failed');
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
     await tick();
     expect(enable).toHaveBeenCalledTimes(1);
+    await act(async () => noteOf(tree)[0].props.onPress());
+    await tick();
+    expect(enable).toHaveBeenCalledTimes(2);
     expect(mockPush).not.toHaveBeenCalled();
   });
 });

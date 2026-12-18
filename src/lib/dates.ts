@@ -173,3 +173,47 @@ export function formatDateTime(ms: number, language: string): string {
   }
   return format.format(ms);
 }
+
+const timeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A clock time in the phone's time zone, e.g. `8:11 pm` (en) / `8:11 م` (ar), Latin digits. */
+export function formatTime(ms: number, language: string): string {
+  let format = timeFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      numberingSystem: 'latn',
+    });
+    timeFormats.set(language, format);
+  }
+  return format.format(ms);
+}
+
+const localDateFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A day in the phone's time zone, e.g. `12 December 2026` (backup note past 7 days). */
+export function formatLocalDate(ms: number, language: string): string {
+  let format = localDateFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      numberingSystem: 'latn',
+    });
+    localDateFormats.set(language, format);
+  }
+  return format.format(ms);
+}
+
+/** Whole calendar days from `at` to `now` in the phone's time zone (0 = same day, never < 0). */
+export function calendarDaysBetween(at: number, now: number): number {
+  const startOf = (ms: number) => {
+    const d = new Date(ms);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  // Rounded: a daylight-saving day is 23 or 25 hours long.
+  return Math.max(0, Math.round((startOf(now) - startOf(at)) / (24 * 60 * 60 * 1000)));
+}

@@ -1,5 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View, type ScrollView } from 'react-native';
 
@@ -12,7 +12,8 @@ import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
-import { backupStatusText } from '@/features/backup/backupStatusText';
+import { BackupNoteLine } from '@/features/backup/BackupNoteLine';
+import { backupNote } from '@/features/backup/backupNote';
 import {
   backupActionErrorKey,
   useBackupActions,
@@ -31,8 +32,9 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
- * then preferences, data (import from a sheet), privacy, about (with the app tour again), and
- * last, on its own, a red "Delete account" row (a sheet whose confirm is held for two seconds).
+ * the backup note and the Account card (owner, Dec 18), then preferences, data (import from a
+ * sheet), privacy, about (with the app tour again), and last, on its own, a red "Delete account"
+ * row (a sheet whose confirm is held for two seconds).
  * Language switches the whole app live (011 contracts/language-ui.md §1). Backup opens the Google
  * Drive backup screen; the privacy policy opens the in-app policy (with a link to its web page);
  * support opens the support form.
@@ -53,9 +55,24 @@ export default function SettingsScreen() {
   const replayRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
-  // Google's screen could not open (offline, setup): said on the row, never silent. Closing it
+  // Google's screen could not open (offline, setup): said in the note, never silent. Closing it
   // shows nothing (the row still offers it).
   const enableError = actions.enable.isPending ? null : backupActionErrorKey(actions.enable.error);
+  const enable = () =>
+    !actions.enable.isPending &&
+    actions.enable.mutate(undefined, {
+      onSuccess: (r) => r.kind === 'conflict' && showConflict(false),
+    });
+  // Retry: Google's consent when the permission is missing, otherwise a backup now.
+  const retry = () => {
+    if (health === 'needs_permission') enable();
+    else if (!actions.backupNow.isPending) actions.backupNow.mutate();
+  };
+  // "today" / "N days ago" are read again each time the tab comes into view.
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => setNow(Date.now()), []));
+  const stateNote = backupState ? backupNote(t, backupState, now, i18n.language) : null;
+  const note = enableError ? { tone: 'failed' as const, text: t(enableError) } : stateNote;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteError = actions.deleteAccount.isPending
     ? null
@@ -82,32 +99,33 @@ export default function SettingsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        {/* The Google account (backup) entry leads the page; its row says what the group is, and
-          its second line the backup's state. Missing Drive permission: a tap opens Google's
-          consent once instead of the screen. The backup warning lands here. */}
-        {section(null, [
-          <SettingsRow
-            key="account"
-            icon="account"
-            label={t('settings:rows.account')}
-            caption={
-              enableError
-                ? t(enableError)
-                : backupState
-                  ? backupStatusText(t, backupState, i18n.language)
-                  : null
-            }
-            warning={health === 'needs_permission' || health === 'failing'}
-            onPress={() =>
-              health === 'needs_permission'
-                ? !actions.enable.isPending &&
-                  actions.enable.mutate(undefined, {
-                    onSuccess: (r) => r.kind === 'conflict' && showConflict(false),
-                  })
-                : router.push('/(app)/backup' as Href)
-            }
-          />,
-        ])}
+        {/* The Google account (backup) entry leads the page: a one-line note above the card says
+          when the last backup was, or that it failed (tap to retry); the row keeps its title only
+          (owner, Dec 18). Missing Drive permission: the row and the retry open Google's consent
+          once instead of the screen. */}
+        <View>
+          {note ? (
+            <BackupNoteLine
+              note={note}
+              onRetry={retry}
+              retryAccessibilityLabel={t('backup:note.retryA11y')}
+            />
+          ) : null}
+          <FormGroup>
+            {[
+              <SettingsRow
+                key="account"
+                icon="account"
+                label={t('settings:rows.account')}
+                singleLine
+                height={ACCOUNT_ROW_HEIGHT}
+                onPress={() =>
+                  health === 'needs_permission' ? enable() : router.push('/(app)/backup' as Href)
+                }
+              />,
+            ]}
+          </FormGroup>
+        </View>
         {section(t('settings:sections.preferences'), [
           <View key="appearance" ref={themeRef} collapsable={false}>
             <SettingsRow
@@ -273,6 +291,9 @@ export default function SettingsScreen() {
     </View>
   );
 }
+
+/** The Account row's fixed height (owner, Dec 18). */
+const ACCOUNT_ROW_HEIGHT = 78;
 
 /** The two buttons side by side in the delete sheet (the sheets' two-button row height). */
 const SHEET_BUTTON_HEIGHT = 48;

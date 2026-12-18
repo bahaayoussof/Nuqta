@@ -1,0 +1,87 @@
+// The Settings backup note (owner, Dec 18): relative wording, the 3-day amber step, the full date
+// past 7 days, and failed (permission included) in red.
+import i18n from '@/i18n';
+import { backupNote } from '@/features/backup/backupNote';
+import { calendarDaysBetween, formatLocalDate, formatTime } from '@/lib/dates';
+import { EMPTY_BACKUP_STATE, type BackupState } from '@/services/backup/deviceState';
+
+const at = (y: number, m: number, d: number, h = 0, min = 0) =>
+  new Date(y, m - 1, d, h, min).getTime();
+const NOW = at(2026, 12, 18, 10, 0);
+const state = (patch: Partial<BackupState>): BackupState => ({
+  ...EMPTY_BACKUP_STATE,
+  linkedEmail: 'me@example.com',
+  ...patch,
+});
+
+const note = (patch: Partial<BackupState>, language = 'en') =>
+  backupNote(i18n.getFixedT(language), state(patch), NOW, language);
+
+// English copy loads on first use (src/i18n/index.ts); the app starts in Arabic.
+beforeAll(async () => {
+  await i18n.loadLanguages('en');
+});
+
+describe('calendarDaysBetween', () => {
+  test('counts calendar days, not 24-hour spans', () => {
+    expect(calendarDaysBetween(at(2026, 12, 17, 23, 50), at(2026, 12, 18, 0, 5))).toBe(1);
+    expect(calendarDaysBetween(at(2026, 12, 18, 0, 5), at(2026, 12, 18, 23, 50))).toBe(0);
+    expect(calendarDaysBetween(NOW + 60_000, NOW)).toBe(0);
+  });
+});
+
+describe('backupNote', () => {
+  test('no account, or linked with nothing backed up: no note', () => {
+    expect(note({ linkedEmail: null })).toBeNull();
+    expect(note({})).toBeNull();
+  });
+
+  test('today and yesterday: green, with the time', () => {
+    const today = at(2026, 12, 18, 8, 11);
+    expect(note({ lastSuccessAt: today })).toEqual({
+      tone: 'ok',
+      text: `Last backup: today, ${formatTime(today, 'en')}`,
+    });
+    const yesterday = at(2026, 12, 17, 20, 11);
+    expect(note({ lastSuccessAt: yesterday })).toEqual({
+      tone: 'ok',
+      text: `Last backup: yesterday, ${formatTime(yesterday, 'en')}`,
+    });
+  });
+
+  test('2 days still green; 3 days and more amber', () => {
+    expect(note({ lastSuccessAt: at(2026, 12, 16, 9) })).toEqual({
+      tone: 'ok',
+      text: 'Last backup: 2 days ago',
+    });
+    expect(note({ lastSuccessAt: at(2026, 12, 15, 9) })).toEqual({
+      tone: 'stale',
+      text: 'Last backup: 3 days ago',
+    });
+    expect(note({ lastSuccessAt: at(2026, 12, 11, 9) })?.text).toBe('Last backup: 7 days ago');
+  });
+
+  test('past 7 days: the full date', () => {
+    const old = at(2026, 12, 10, 9);
+    expect(note({ lastSuccessAt: old })).toEqual({
+      tone: 'stale',
+      text: `Last backup: ${formatLocalDate(old, 'en')}`,
+    });
+  });
+
+  test('failed or permission missing: red, tap to retry', () => {
+    const failed = { tone: 'failed', text: 'Backup failed. Tap to retry' };
+    expect(
+      note({ lastSuccessAt: at(2026, 12, 18, 8), lastAttemptAt: NOW, lastError: 'offline' }),
+    ).toEqual(failed);
+    expect(note({ lastError: 'permission' })).toEqual(failed);
+  });
+
+  test('Arabic wording', () => {
+    expect(note({ lastSuccessAt: at(2026, 12, 16, 9) }, 'ar')?.text).toBe('آخر نسخة: من يومين');
+    expect(note({ lastSuccessAt: at(2026, 12, 13, 9) }, 'ar')?.text).toBe('آخر نسخة: من 5 أيام');
+    expect(note({ lastError: 'unavailable', lastAttemptAt: NOW }, 'ar')?.text).toBe(
+      'النسخة ما اتحفظتش. دوس عشان تحاول تاني',
+    );
+  });
+});
