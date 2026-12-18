@@ -41,6 +41,10 @@ export interface SettingsRowProps {
   accessibilityLabel?: string;
   /** Label stays at design size at every phone font size (appearance row: stays on one line, owner). */
   designSizeText?: boolean;
+  /** Fixed row height instead of the 44 px minimum (Account row: 78, owner Dec 18). */
+  height?: number;
+  /** Label on one line with an ellipsis instead of wrapping to two. */
+  singleLine?: boolean;
 }
 
 export function SettingsRow({
@@ -55,6 +59,8 @@ export function SettingsRow({
   progress,
   accessibilityLabel,
   designSizeText = false,
+  height,
+  singleLine = false,
 }: SettingsRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -82,7 +88,7 @@ export function SettingsRow({
   const labelText = (
     <Text
       style={[styles.label, { color: destructive ? colors.destructive : colors.textPrimary }]}
-      numberOfLines={2}
+      numberOfLines={singleLine ? 1 : 2}
       allowFontScaling={!designSizeText}
     >
       {label}
@@ -96,6 +102,7 @@ export function SettingsRow({
       accessibilityLabel={accessibilityLabel ?? [label, caption, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [
         styles.row,
+        height !== undefined ? { height, paddingVertical: 0 } : null,
         // Read-only rows have no `disabled` (TalkBack would say "disabled") and no pressed style.
         pressed && onPress ? { backgroundColor: colors.surfaceSubtle } : null,
       ]}
