@@ -1,7 +1,16 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -23,6 +32,7 @@ import {
   useElevationScheme,
   useHeaderDivider,
 } from '@/design-system/tokens';
+import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
 import {
   occasionsMutationKeys,
@@ -72,6 +82,180 @@ function HeaderCircleButton({
   );
 }
 
+const HISTORY_BUTTON = 44;
+const HISTORY_GAP = 8;
+const SEARCH_ANIMATION_MS = 180;
+
+/**
+ * The «المعاملات» header: title, search and sort buttons. Search opens a field on the same row:
+ * the title fades out, the field grows over its place and the sort button stays at the end edge.
+ * Its × clears the query and closes it; so does Android back, before leaving the screen.
+ */
+function HistoryHeader({
+  title,
+  sortOrder,
+  onToggleSort,
+  query,
+  onQueryChange,
+  searchable,
+}: {
+  title: string;
+  sortOrder: 'newest' | 'oldest';
+  onToggleSort: () => void;
+  query: string;
+  onQueryChange: (query: string) => void;
+  searchable: boolean;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
+  const { t, i18n } = useTranslation('occasions');
+  const [open, setOpen] = useState(false);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [progress] = useState(() => new Animated.Value(0));
+  const inputRef = useRef<TextInput>(null);
+
+  const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
+  const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
+  const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
+  const mutedColor = isDark ? '#748094' : colors.textMuted;
+
+  const animateTo = (toValue: 0 | 1) =>
+    Animated.timing(progress, {
+      toValue,
+      duration: SEARCH_ANIMATION_MS,
+      useNativeDriver: false,
+    }).start();
+
+  const openSearch = () => {
+    setOpen(true);
+    animateTo(1);
+  };
+  const closeSearch = () => {
+    inputRef.current?.blur();
+    onQueryChange('');
+    setOpen(false);
+    animateTo(0);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeSearch();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  const openWidth = Math.max(HISTORY_BUTTON, rowWidth - HISTORY_BUTTON - HISTORY_GAP);
+  const fieldWidth = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [HISTORY_BUTTON, openWidth],
+  });
+  const titleOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+
+  const sortButton = (
+    <Pressable
+      onPress={onToggleSort}
+      accessibilityRole="button"
+      accessibilityLabel={t(sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest')}
+      style={({ pressed }) => [
+        styles.historyButton,
+        {
+          backgroundColor: buttonBg,
+          borderColor: buttonBorder,
+          opacity: pressed ? 0.75 : 1,
+          transform: [{ scale: pressed ? 0.95 : 1 }],
+        },
+      ]}
+    >
+      <Icon name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'} size={16} color={iconColor} />
+    </Pressable>
+  );
+
+  return (
+    <View style={styles.historyHeader} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+      <Animated.View
+        style={[styles.historyTitleWrap, { opacity: titleOpacity }]}
+        pointerEvents={open ? 'none' : 'auto'}
+        accessibilityElementsHidden={open}
+        importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+      >
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[styles.sectionTitle, { color: iconColor }]}
+        >
+          {title}
+        </Text>
+      </Animated.View>
+      {searchable ? (
+        <Animated.View
+          style={[
+            styles.searchBox,
+            { width: fieldWidth, backgroundColor: buttonBg, borderColor: buttonBorder },
+          ]}
+        >
+          {open ? (
+            <>
+              <Icon name="search" size={16} color={mutedColor} />
+              <View style={styles.searchInputWrap}>
+                <TextInput
+                  ref={inputRef}
+                  autoFocus
+                  value={query}
+                  onChangeText={onQueryChange}
+                  accessibilityLabel={t('history.search')}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  style={[
+                    styles.searchInput,
+                    { color: iconColor, textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' },
+                  ]}
+                />
+                {query ? null : (
+                  <View pointerEvents="none" style={styles.searchPlaceholder}>
+                    <Text numberOfLines={1} style={[styles.searchText, { color: mutedColor }]}>
+                      {t('history.search')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Pressable
+                onPress={closeSearch}
+                accessibilityRole="button"
+                accessibilityLabel={t('history.closeSearch')}
+                hitSlop={spacing.space2}
+                style={[
+                  styles.searchClose,
+                  {
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.surfaceSubtle,
+                  },
+                ]}
+              >
+                <Icon name="close" size={11} color={mutedColor} />
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              onPress={openSearch}
+              accessibilityRole="button"
+              accessibilityLabel={t('history.search')}
+              style={({ pressed }) => [
+                styles.searchOpen,
+                { opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
+              ]}
+            >
+              <Icon name="search" size={16} color={iconColor} />
+            </Pressable>
+          )}
+        </Animated.View>
+      ) : null}
+      {sortButton}
+    </View>
+  );
+}
+
 /**
  * Occasion Details: minimal circle-action header, full-width hero card with total amount and stats,
  * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
@@ -92,6 +276,7 @@ export default function OccasionDetailsScreen() {
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [query, setQuery] = useState('');
   const saved = useMutationToast(occasionsMutationKeys.save);
   const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
@@ -127,8 +312,12 @@ export default function OccasionDetailsScreen() {
     () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
     [transactions, sortOrder],
   );
+  const foundTransactions = useMemo(
+    () => filterOccasionTransactions(sortedTransactions, query),
+    [sortedTransactions, query],
+  );
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
-  const rows = !loading && !error && occasion ? sortedTransactions : [];
+  const rows = !loading && !error && occasion ? foundTransactions : [];
 
   const circleBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
   const circleBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
@@ -164,39 +353,22 @@ export default function OccasionDetailsScreen() {
           lastTransactionDate={transactions[0]?.date}
         />
 
-        <View style={styles.historyHeader}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.sectionTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
-          >
-            {t('history.title')}
-          </Text>
-          <Pressable
-            onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-            accessibilityRole="button"
-            accessibilityLabel={t(
-              sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest',
-            )}
-            hitSlop={spacing.space1}
-            style={({ pressed }) => [
-              styles.sortButton,
-              {
-                backgroundColor: circleBg,
-                borderColor: circleBorder,
-                opacity: pressed ? 0.75 : 1,
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-              },
-            ]}
-          >
-            <Icon
-              name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'}
-              size={16}
-              color={headerIconColor}
-            />
-          </Pressable>
-        </View>
+        <HistoryHeader
+          title={t('history.title')}
+          sortOrder={sortOrder}
+          onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+          query={query}
+          onQueryChange={setQuery}
+          searchable={transactions.length > 0}
+        />
         {transactions.length === 0 ? (
           <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
+        ) : foundTransactions.length === 0 ? (
+          <StateView
+            icon="search"
+            title={t('history.noResults.title')}
+            body={t('history.noResults.body')}
+          />
         ) : null}
       </>
     );
@@ -265,6 +437,7 @@ export default function OccasionDetailsScreen() {
           initialNumToRender={12}
           windowSize={7}
           onScrollBeginDrag={hideToasts}
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
           renderItem={({ item: tx }) => (
             <View
@@ -370,12 +543,23 @@ const useStyles = createStyles((t) => ({
   content: {
     flexGrow: 1,
   },
+  // The buttons sit at the end edge; the title lies under the row, so the field can take all of it.
   historyHeader: {
     marginTop: 24,
-    paddingHorizontal: 20,
+    marginHorizontal: 20,
+    minHeight: HISTORY_BUTTON,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
+    gap: HISTORY_GAP,
+  },
+  historyTitleWrap: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    start: 0,
+    end: 2 * (HISTORY_BUTTON + HISTORY_GAP),
+    justifyContent: 'center',
   },
   sectionTitle: {
     fontFamily: t.fontFamily,
@@ -383,11 +567,52 @@ const useStyles = createStyles((t) => ({
     fontWeight: '500',
     lineHeight: 22,
   },
-  sortButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+  historyButton: {
+    width: HISTORY_BUTTON,
+    height: HISTORY_BUTTON,
+    borderRadius: 14,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // The search button, and the field it grows into: glyph at the start, × at the end.
+  searchBox: {
+    height: HISTORY_BUTTON,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 13,
+    overflow: 'hidden',
+  },
+  searchOpen: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchInputWrap: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  searchInput: {
+    padding: 0,
+    fontFamily: t.fontFamily,
+    fontSize: 14,
+  },
+  searchText: {
+    fontFamily: t.fontFamily,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  searchPlaceholder: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'center',
+  },
+  searchClose: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
