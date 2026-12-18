@@ -32,6 +32,7 @@
     "expo-splash-screen": "~57.0.12",
     "expo-sqlite": "~57.0.4",
     "expo-status-bar": "~57.0.1",
+    "expo-updates": "~57.0.26",
     "i18next": "^26.3.6",
     "libphonenumber-js": "^1.13.19",
     "react": "19.2.3",
