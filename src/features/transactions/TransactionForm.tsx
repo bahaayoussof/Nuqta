@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,8 +12,9 @@ import { OptionList, type OptionListItem } from '@/design-system/OptionList';
 import {
   ReceiptAmountInput,
   ReceiptCard,
+  ReceiptDirectionTab,
   ReceiptRow,
-  TransactionDirectionSegment,
+  useDirectionColor,
 } from '@/design-system/ReceiptCard';
 import { SearchInput } from '@/design-system/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
@@ -94,10 +95,11 @@ export interface TransactionFormProps {
 }
 
 /**
- * The one Record/Edit Transaction form on the shared ReceiptCard: direction segmented control
- * (`استلمت` default), editable amount in the receipt header, person / occasion / date / note rows,
- * and pinned save button. Every sheet first dismisses the keyboard. A failed save keeps every
- * value (SC-009); errors show inline under their field.
+ * The one Record/Edit Transaction form on the shared ReceiptCard: editable amount in the receipt
+ * header, in the direction's colour, with the direction tab under it (`استلمت` default; the card
+ * washes red or green with it), person / occasion / date / note rows, and pinned save button.
+ * Every sheet first dismisses the keyboard. A failed save keeps every value (SC-009); errors show
+ * inline under their field.
  */
 export function TransactionForm({
   initialValues,
@@ -138,6 +140,8 @@ export function TransactionForm({
 
   const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+  const direction = useWatch({ control, name: 'direction' });
+  const directionColor = useDirectionColor(direction);
 
   return (
     <KeyboardAvoidingView
@@ -151,32 +155,19 @@ export function TransactionForm({
       >
         <Controller
           control={control}
-          name="direction"
-          render={({ field }) => (
-            <TransactionDirectionSegment
-              value={field.value}
-              onChange={field.onChange}
-              receivedLabel={t('direction.received')}
-              paidLabel={t('direction.paid')}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
           name="amount"
           render={({ field: amountField, fieldState: amountFieldState }) => (
             <ReceiptCard
               amountLabel={t('form.amount')}
               currencyLabel={t('form.currency')}
-              currencyColor={amountField.value ? primaryTextColor : placeholderColor}
+              tone={directionView(direction).tone}
               amountSlot={
                 <ReceiptAmountInput
                   value={amountField.value}
                   onChangeText={(text) =>
                     amountField.onChange(amountInputChange(amountField.value, text))
                   }
-                  color={primaryTextColor}
+                  color={directionColor}
                   placeholderColor={placeholderColor}
                   accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
                 />
@@ -190,6 +181,20 @@ export function TransactionForm({
                     {fieldError(amountFieldState.error.message)}
                   </Text>
                 ) : null
+              }
+              directionTab={
+                <Controller
+                  control={control}
+                  name="direction"
+                  render={({ field }) => (
+                    <ReceiptDirectionTab
+                      value={field.value}
+                      onChange={field.onChange}
+                      receivedLabel={t('direction.received')}
+                      paidLabel={t('direction.paid')}
+                    />
+                  )}
+                />
               }
             >
               <Controller

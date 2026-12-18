@@ -83,7 +83,6 @@ export default function TransactionDetailsScreen() {
             <ReceiptCard
               amountLabel={t('details.amount')}
               currencyLabel={t('form.currency')}
-              currencyColor={stateColor}
               amountSlot={
                 <ReceiptAmount
                   value={formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
