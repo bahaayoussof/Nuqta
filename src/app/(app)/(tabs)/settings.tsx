@@ -118,7 +118,6 @@ export default function SettingsScreen() {
                 icon="account"
                 label={t('settings:rows.account')}
                 singleLine
-                height={ACCOUNT_ROW_HEIGHT}
                 onPress={() =>
                   health === 'needs_permission' ? enable() : router.push('/(app)/backup' as Href)
                 }
@@ -291,9 +290,6 @@ export default function SettingsScreen() {
     </View>
   );
 }
-
-/** The Account row's fixed height (owner, Dec 18). */
-const ACCOUNT_ROW_HEIGHT = 78;
 
 /** The two buttons side by side in the delete sheet (the sheets' two-button row height). */
 const SHEET_BUTTON_HEIGHT = 48;
