@@ -27,8 +27,11 @@ on:
 permissions:
   contents: write
 
+# One group per commit: GitHub keeps only one pending run per group, so a shared group could
+# drop a version bump that landed while another release was building. Runs for different
+# versions go side by side; a re-run of the same commit waits for the first.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
