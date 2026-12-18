@@ -1,6 +1,6 @@
-import { Pressable, Text } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { Pressable, Text, View } from 'react-native';
 
+import { Icon, type IconName } from '@/design-system/Icon';
 import { createStyles, spacing } from '@/design-system/tokens';
 
 import type { BackupNote, BackupNoteTone } from './backupNote';
@@ -14,30 +14,19 @@ export const BACKUP_NOTE_COLORS: Record<BackupNoteTone, string> = {
 const TEXT_COLOR = '#7C8A9B';
 const ICON_SIZE = 16;
 
-// A cloud outline on a 16-unit box; the mark inside says the state.
-const CLOUD = 'M4.5 12.5H11.5A3 3 0 0 0 12.1 6.56A4.5 4.5 0 0 0 3.6 7.9A2.35 2.35 0 0 0 4.5 12.5Z';
+/** Solar clouds (the app's only icon set): with a check, plain, and crossed out. */
+const ICONS: Record<BackupNoteTone, IconName> = {
+  ok: 'cloudCheck',
+  stale: 'cloud',
+  failed: 'cloudOff',
+};
 
-/** Cloud with a check (ok), a dot (stale) or a slash (failed). */
+/** The note's cloud, in its state's colour. */
 export function BackupCloudIcon({ tone }: { tone: BackupNoteTone }) {
-  const color = BACKUP_NOTE_COLORS[tone];
-  const stroke = {
-    stroke: color,
-    strokeWidth: 1.4,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  } as const;
   return (
-    <Svg
-      width={ICON_SIZE}
-      height={ICON_SIZE}
-      viewBox="0 0 16 16"
-      testID={`backup-note-icon-${tone}`}
-    >
-      <Path d={CLOUD} fill="none" {...stroke} />
-      {tone === 'ok' ? <Path d="M6.2 9.8L7.5 11L9.8 8.7" fill="none" {...stroke} /> : null}
-      {tone === 'stale' ? <Circle cx={8} cy={9.9} r={1.25} fill={color} /> : null}
-      {tone === 'failed' ? <Line x1={2.5} y1={2.5} x2={13.5} y2={13.5} {...stroke} /> : null}
-    </Svg>
+    <View testID={`backup-note-icon-${tone}`}>
+      <Icon name={ICONS[tone]} size={ICON_SIZE} color={BACKUP_NOTE_COLORS[tone]} />
+    </View>
   );
 }
 
