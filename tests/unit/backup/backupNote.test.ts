@@ -17,6 +17,11 @@ const state = (patch: Partial<BackupState>): BackupState => ({
 const note = (patch: Partial<BackupState>, language = 'en') =>
   backupNote(i18n.getFixedT(language), state(patch), NOW, language);
 
+// English copy loads on first use (src/i18n/index.ts); the app starts in Arabic.
+beforeAll(async () => {
+  await i18n.loadLanguages('en');
+});
+
 describe('calendarDaysBetween', () => {
   test('counts calendar days, not 24-hour spans', () => {
     expect(calendarDaysBetween(at(2026, 12, 17, 23, 50), at(2026, 12, 18, 0, 5))).toBe(1);
