@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Animated,
   BackHandler,
+  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -84,7 +85,7 @@ function HeaderCircleButton({
 
 const HISTORY_BUTTON = 44;
 const HISTORY_GAP = 8;
-const SEARCH_ANIMATION_MS = 180;
+const SEARCH_ANIMATION_MS = 240;
 
 /**
  * The «المعاملات» header: title, search and sort buttons. Search opens a field on the same row:
@@ -120,22 +121,24 @@ function HistoryHeader({
   const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const mutedColor = isDark ? '#748094' : colors.textMuted;
 
-  const animateTo = (toValue: 0 | 1) =>
+  // Width can't use the native driver, so nothing else heavy runs during the slide: the keyboard
+  // comes up once the field is open, and closing clears the query (re-filtering the list) after.
+  const animateTo = (toValue: 0 | 1, onDone: () => void) =>
     Animated.timing(progress, {
       toValue,
       duration: SEARCH_ANIMATION_MS,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
-    }).start();
+    }).start(({ finished }) => finished && onDone());
 
   const openSearch = () => {
     setOpen(true);
-    animateTo(1);
+    animateTo(1, () => inputRef.current?.focus());
   };
   const closeSearch = () => {
     inputRef.current?.blur();
-    onQueryChange('');
     setOpen(false);
-    animateTo(0);
+    animateTo(0, () => onQueryChange(''));
   };
 
   useEffect(() => {
@@ -153,6 +156,8 @@ function HistoryHeader({
     outputRange: [HISTORY_BUTTON, openWidth],
   });
   const titleOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  // The field's contents wait until it is mostly open, so they never show squeezed.
+  const contentOpacity = progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
 
   const sortButton = (
     <Pressable
@@ -197,12 +202,11 @@ function HistoryHeader({
           ]}
         >
           {open ? (
-            <>
+            <Animated.View style={[styles.searchRow, { opacity: contentOpacity }]}>
               <Icon name="search" size={16} color={mutedColor} />
               <View style={styles.searchInputWrap}>
                 <TextInput
                   ref={inputRef}
-                  autoFocus
                   value={query}
                   onChangeText={onQueryChange}
                   accessibilityLabel={t('history.search')}
@@ -235,7 +239,7 @@ function HistoryHeader({
               >
                 <Icon name="close" size={11} color={mutedColor} />
               </Pressable>
-            </>
+            </Animated.View>
           ) : (
             <Pressable
               onPress={openSearch}
@@ -585,6 +589,12 @@ const useStyles = createStyles((t) => ({
     gap: 8,
     paddingHorizontal: 13,
     overflow: 'hidden',
+  },
+  searchRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   searchOpen: {
     ...StyleSheet.absoluteFill,

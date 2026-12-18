@@ -179,7 +179,6 @@ test('history search: filters by person or note, keeps the sort, shows no result
   expect(input()).toHaveLength(0);
   await act(async () => button(t('history.search'))[0].props.onPress());
   expect(input()).toHaveLength(1);
-  expect(input()[0].props.autoFocus).toBe(true);
   // The sort button stays.
   expect(button(t('history.sortNewest'))).toHaveLength(1);
 
@@ -196,6 +195,8 @@ test('history search: filters by person or note, keeps the sort, shows no result
 
   await act(async () => button(t('history.closeSearch'))[0].props.onPress());
   expect(input()).toHaveLength(0);
+  // The query clears once the field has slid shut.
+  await waitFor(() => dates().length === 3);
   expect(dates()).toEqual(['2026-09-01', '2026-09-02', '2026-09-03']);
   expect(texts(screen)).not.toContain(t('history.noResults.title'));
   expect(button(t('history.search'))).toHaveLength(1);
