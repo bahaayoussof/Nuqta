@@ -16,6 +16,9 @@ import { CalendarIcon } from '@solar-icons/react-native/broken/calendar';
 import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark';
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
+import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
+import { CloudIcon } from '@solar-icons/react-native/broken/cloud';
+import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
 import { CopyIcon } from '@solar-icons/react-native/broken/copy';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
@@ -126,6 +129,10 @@ export const iconRegistry = {
   users: { broken: UsersGroupRoundedIcon, bold: UsersGroupRoundedBoldIcon },
   wallet: { broken: WalletIcon },
   close: { broken: CloseIcon },
+  // Settings backup note (owner, Dec 18): backed up, old, failed.
+  cloudCheck: { broken: CloudCheckIcon },
+  cloud: { broken: CloudIcon },
+  cloudOff: { broken: CloudOffIcon },
   // 010 Settings rows (export order): language, backup, restore, export, privacy, delete, support.
   language: { broken: GlobalIcon },
   backup: { broken: ArchiveUpMinimalisticIcon },
