@@ -133,7 +133,6 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
             <ReceiptCard
               amountLabel={t('transactions:form.amount')}
               currencyLabel={t('transactions:form.currency')}
-              currencyColor={draft.amount ? primaryTextColor : placeholderColor}
               amountSlot={
                 <ReceiptAmountInput
                   value={draft.amount}

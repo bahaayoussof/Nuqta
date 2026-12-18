@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Animated,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -213,11 +214,22 @@ export function TransactionDirectionSegment({
 
 const AMOUNT_FONT_SIZE = 44;
 const AMOUNT_MIN_FONT_SIZE = 22;
+const AMOUNT_LINE_HEIGHT = 54;
 const AMOUNT_INPUT_HEIGHT = 62;
 /** Caps the OS font scale so the largest valid amount still fits a narrow phone at the 22 floor. */
 const AMOUNT_MAX_FONT_SCALE = 1.5;
 /** Room the native input keeps for its caret. */
 const CARET_ROOM = 8;
+const CURRENCY_FONT_SIZE = 14;
+/** Gap between the number and its currency. */
+const CURRENCY_GAP = 8;
+// Tajawal's Android line box: the text sits `ASCENT + DESCENT` font sizes tall, its baseline
+// `DESCENT` font sizes above the bottom (font padding included).
+const FONT_ASCENT = 1.065;
+const FONT_DESCENT = 0.411;
+
+/** The currency the card's amount shows beside its number; set by `ReceiptCard`. */
+const ReceiptCurrencyContext = createContext<{ label: string; color: string } | null>(null);
 
 /** Font size that fits a text `naturalWidth` wide at 44 into `availableWidth`, from 44 down to 22. */
 export function fitAmountFontSize(naturalWidth: number, availableWidth: number): number {
@@ -226,19 +238,160 @@ export function fitAmountFontSize(naturalWidth: number, availableWidth: number):
   return Math.max(AMOUNT_MIN_FONT_SIZE, Math.min(AMOUNT_FONT_SIZE, fitted));
 }
 
-/** Read-only amount of the receipt: one line, shrinks to fit. */
-export function ReceiptAmount({ value, color }: { value: string; color: string }) {
+/** Baseline of the read-only amount above its box's bottom, for a scaled font size `size`. */
+function textBaseline(size: number, fontScale: number): number {
+  const lineHeight = AMOUNT_LINE_HEIGHT * fontScale;
+  const natural = (FONT_ASCENT + FONT_DESCENT) * size;
+  // A line height under the natural one cuts the ascent and keeps the descent; a taller one adds
+  // the extra evenly above and below.
+  return natural >= lineHeight
+    ? FONT_DESCENT * size
+    : FONT_DESCENT * size + (lineHeight - natural) / 2;
+}
+
+/** Baseline of the amount input above its box's bottom: the text is centred in the fixed height. */
+function inputBaseline(size: number, fontScale: number): number {
+  const height = AMOUNT_INPUT_HEIGHT * fontScale;
+  const natural = (FONT_ASCENT + FONT_DESCENT) * size;
+  return height - (height - natural) / 2 - FONT_ASCENT * size;
+}
+
+/**
+ * The fitted size of an amount and the place of its currency. A hidden copy of the text at full
+ * size gives its width; the currency's own width is kept free on both sides, so the number stays
+ * centred with its currency beside it.
+ */
+function useAmountFit(text: string) {
+  const currency = useContext(ReceiptCurrencyContext);
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [naturalWidth, setNaturalWidth] = useState(0);
+  const [currencyWidth, setCurrencyWidth] = useState(0);
+  const fontScale = Math.min(useWindowDimensions().fontScale, AMOUNT_MAX_FONT_SCALE);
+  const reserved = currency ? 2 * (currencyWidth + CURRENCY_GAP) : 0;
+  return {
+    currency,
+    fontScale,
+    onBoxLayout: (e: LayoutChangeEvent) => setBoxWidth(e.nativeEvent.layout.width),
+    fontSize: (extraRoom: number) =>
+      fitAmountFontSize(naturalWidth, boxWidth - extraRoom - reserved),
+    /** Width left beside a number drawn at `fontSize`, on its trailing side. */
+    sideWidth: (fontSize: number) =>
+      Math.max(0, (boxWidth - (naturalWidth * fontSize) / AMOUNT_FONT_SIZE) / 2 - CURRENCY_GAP),
+    measure: (
+      <AmountMeasure
+        text={text}
+        currency={currency?.label ?? null}
+        onText={setNaturalWidth}
+        onCurrency={setCurrencyWidth}
+      />
+    ),
+  };
+}
+
+function AmountMeasure({
+  text,
+  currency,
+  onText,
+  onCurrency,
+}: {
+  text: string;
+  currency: string | null;
+  onText: (width: number) => void;
+  onCurrency: (width: number) => void;
+}) {
   const styles = useStyles();
   return (
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={AMOUNT_MIN_FONT_SIZE / AMOUNT_FONT_SIZE}
-      maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
-      style={[styles.amount, { color }]}
+    <View
+      style={styles.amountMeasure}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
     >
-      {value}
-    </Text>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
+        onLayout={(e) => onText(e.nativeEvent.layout.width)}
+        style={styles.amount}
+      >
+        {text}
+      </Text>
+      {currency ? (
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
+          onLayout={(e) => onCurrency(e.nativeEvent.layout.width)}
+          style={styles.currency}
+        >
+          {currency}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** The card's currency on the number's trailing side, its baseline `baseline` above the bottom. */
+function AmountCurrency({
+  label,
+  color,
+  width,
+  baseline,
+  fontScale,
+  hidden,
+}: {
+  label: string;
+  color: string;
+  width: number;
+  baseline: number;
+  fontScale: number;
+  hidden?: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      style={[
+        styles.currencyBox,
+        { width, bottom: baseline - FONT_DESCENT * CURRENCY_FONT_SIZE * fontScale },
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
+        style={[styles.currency, { color }]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Read-only amount of the receipt: one line, shrinks to fit, the currency beside it. */
+export function ReceiptAmount({ value, color }: { value: string; color: string }) {
+  const styles = useStyles();
+  const fit = useAmountFit(value);
+  const fontSize = fit.fontSize(0);
+  return (
+    <View onLayout={fit.onBoxLayout}>
+      {fit.measure}
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
+        style={[styles.amount, { color, fontSize }]}
+      >
+        {value}
+      </Text>
+      {fit.currency ? (
+        <AmountCurrency
+          label={fit.currency.label}
+          color={fit.currency.color}
+          width={fit.sideWidth(fontSize)}
+          baseline={textBaseline(fontSize * fit.fontScale, fit.fontScale)}
+          fontScale={fit.fontScale}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -266,28 +419,13 @@ export function ReceiptAmountInput({
   accessibilityLabel,
 }: ReceiptAmountInputProps) {
   const styles = useStyles();
-  const [availableWidth, setAvailableWidth] = useState(0);
-  const [naturalWidth, setNaturalWidth] = useState(0);
+  const fit = useAmountFit(value || '0');
   const inputRef = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
-  const fontScale = Math.min(useWindowDimensions().fontScale, AMOUNT_MAX_FONT_SCALE);
+  const fontSize = fit.fontSize(CARET_ROOM);
   return (
-    <View onLayout={(e) => setAvailableWidth(e.nativeEvent.layout.width - CARET_ROOM)}>
-      <View
-        style={styles.amountMeasure}
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={AMOUNT_MAX_FONT_SCALE}
-          onLayout={(e) => setNaturalWidth(e.nativeEvent.layout.width)}
-          style={styles.amount}
-        >
-          {value || '0'}
-        </Text>
-      </View>
+    <View onLayout={fit.onBoxLayout}>
+      {fit.measure}
       {value || focused ? null : (
         <View
           style={styles.amountPlaceholder}
@@ -320,30 +458,189 @@ export function ReceiptAmountInput({
           styles.amountInput,
           {
             color,
-            fontSize: fitAmountFontSize(naturalWidth, availableWidth),
-            height: AMOUNT_INPUT_HEIGHT * fontScale,
+            fontSize,
+            height: AMOUNT_INPUT_HEIGHT * fit.fontScale,
           },
         ]}
       />
+      {fit.currency ? (
+        <AmountCurrency
+          label={fit.currency.label}
+          color={fit.currency.color}
+          width={fit.sideWidth(fontSize)}
+          baseline={inputBaseline(fontSize * fit.fontScale, fit.fontScale)}
+          fontScale={fit.fontScale}
+          hidden
+        />
+      ) : null}
     </View>
+  );
+}
+
+export interface ReceiptDirectionTabProps {
+  value: 'RECEIVED' | 'PAID';
+  onChange: (value: 'RECEIVED' | 'PAID') => void;
+  receivedLabel: string;
+  paidLabel: string;
+  accessibilityLabel?: string;
+}
+
+/** The colour of a direction: red for paid, green for received. */
+export function useDirectionColor(direction: 'RECEIVED' | 'PAID'): string {
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
+  if (direction === 'RECEIVED') return isDark ? '#35D07F' : colors.received;
+  return isDark ? '#F26D6D' : colors.paid;
+}
+
+/** `#RRGGBB` at `alpha`. */
+function withAlpha(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+const TAB_HEIGHT = 44;
+const TAB_RADIUS = 12;
+
+/**
+ * Paid / received tab inside the amount block. Its dashed outline has no bottom: it sits on the
+ * receipt's perforation, which reads as its baseline. Paid comes first (the right side in Arabic).
+ */
+export function ReceiptDirectionTab({
+  value,
+  onChange,
+  receivedLabel,
+  paidLabel,
+  accessibilityLabel,
+}: ReceiptDirectionTabProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
+  const [width, setWidth] = useState(0);
+  const paidColor = useDirectionColor('PAID');
+  const receivedColor = useDirectionColor('RECEIVED');
+  const mutedColor = isDark ? '#748094' : colors.textMuted;
+  const r = TAB_RADIUS;
+  const outline =
+    width > 2 * r
+      ? `M 0.5 ${TAB_HEIGHT} L 0.5 ${r + 0.5} A ${r} ${r} 0 0 1 ${r + 0.5} 0.5` +
+        ` L ${width - r - 0.5} 0.5 A ${r} ${r} 0 0 1 ${width - 0.5} ${r + 0.5}` +
+        ` L ${width - 0.5} ${TAB_HEIGHT}`
+      : '';
+
+  const options = [
+    { key: 'PAID' as const, label: paidLabel, color: paidColor },
+    { key: 'RECEIVED' as const, label: receivedLabel, color: receivedColor },
+  ];
+
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={styles.tab}
+    >
+      {outline ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Svg width={width} height={TAB_HEIGHT} accessible={false}>
+            <Path
+              d={outline}
+              fill="none"
+              stroke={perforationColor(isDark, colors.textMuted)}
+              strokeWidth={1}
+              strokeDasharray="5 6"
+            />
+          </Svg>
+        </View>
+      ) : null}
+      {options.map((option, index) => {
+        const isSelected = value === option.key;
+        const tint = isSelected ? option.color : mutedColor;
+        return (
+          <Pressable
+            key={option.key}
+            onPress={() => onChange(option.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isSelected }}
+            style={[
+              styles.tabItem,
+              index === 0 ? styles.tabItemFirst : styles.tabItemLast,
+              isSelected && {
+                backgroundColor: withAlpha(option.color, 0.12),
+                borderColor: option.color,
+              },
+            ]}
+          >
+            <View style={[styles.segmentDot, { backgroundColor: tint }]} />
+            <Text numberOfLines={1} style={[styles.tabLabel, { color: tint }]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function perforationColor(isDark: boolean, muted: string): string {
+  return isDark ? 'rgba(255, 255, 255, 0.17)' : muted;
+}
+
+/** Faint wash of `color` over the receipt, fading down the card. */
+function ReceiptTint({
+  id,
+  path,
+  color,
+  strength,
+  opacity,
+  size,
+}: {
+  id: string;
+  path: string;
+  color: string;
+  strength: number;
+  opacity: Animated.AnimatedInterpolation<number> | Animated.Value;
+  size: { width: number; height: number };
+}) {
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity }]} pointerEvents="none">
+      <Svg width={size.width} height={size.height} accessible={false}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={strength} />
+            <Stop offset="1" stopColor={color} stopOpacity={strength / 5} />
+          </LinearGradient>
+        </Defs>
+        <G transform={`translate(${SHADOW_PAD}, ${SHADOW_PAD})`}>
+          <Path d={path} fill={`url(#${id})`} />
+        </G>
+      </Svg>
+    </Animated.View>
   );
 }
 
 export interface ReceiptCardProps {
   amountLabel: string;
+  /** Shown beside the amount's number, at its baseline. */
   currencyLabel: string;
-  currencyColor?: string;
   amountSlot: ReactNode;
   amountFooter?: ReactNode;
+  /** Tab under the amount, sitting on the perforation (see `ReceiptDirectionTab`). */
+  directionTab?: ReactNode;
+  /** Washes the card red (paid) or green (received), cross-fading on change. */
+  tone?: 'received' | 'paid';
   children: ReactNode;
 }
+
+const TONE_FADE_MS = 150;
 
 export function ReceiptCard({
   amountLabel,
   currencyLabel,
-  currencyColor: currencyColorProp,
   amountSlot,
   amountFooter,
+  directionTab,
+  tone,
   children,
 }: ReceiptCardProps) {
   const styles = useStyles();
@@ -355,6 +652,16 @@ export function ReceiptCard({
     height: 0,
   });
   const [notchY, setNotchY] = useState(140);
+  const [paidShown] = useState(() => new Animated.Value(tone === 'paid' ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(paidShown, {
+      toValue: tone === 'paid' ? 1 : 0,
+      duration: TONE_FADE_MS,
+      useNativeDriver: true,
+    }).start();
+  }, [tone, paidShown]);
+  const paidTint = useDirectionColor('PAID');
+  const receivedTint = useDirectionColor('RECEIVED');
 
   const onCardLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -377,8 +684,13 @@ export function ReceiptCard({
   const gradientStart = isDark ? '#151E2A' : colors.surface;
   const gradientEnd = isDark ? '#111925' : colors.surface;
   const labelColor = isDark ? '#748094' : colors.textMuted;
-  const currencyColor = currencyColorProp ?? (isDark ? '#F4F7FB' : colors.textPrimary);
-  const perforationStroke = isDark ? 'rgba(255, 255, 255, 0.17)' : colors.textMuted;
+  const currencyColor = isDark ? '#748094' : colors.textMuted;
+  const perforationStroke = perforationColor(isDark, colors.textMuted);
+  const tintStrength = isDark ? 0.1 : 0.07;
+  const shadowedSize = {
+    width: cardSize.width + SHADOW_PAD * 2,
+    height: cardSize.height + SHADOW_PAD * 2,
+  };
   const receiptPath = buildReceiptPath(cardSize.width, cardSize.height, notchY);
 
   return (
@@ -416,15 +728,37 @@ export function ReceiptCard({
                 <Path d={receiptPath} fill="url(#receiptCardBg)" />
               </G>
             </Svg>
+            {tone ? (
+              <>
+                <ReceiptTint
+                  id="receiptTintReceived"
+                  path={receiptPath}
+                  color={receivedTint}
+                  strength={tintStrength}
+                  opacity={paidShown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })}
+                  size={shadowedSize}
+                />
+                <ReceiptTint
+                  id="receiptTintPaid"
+                  path={receiptPath}
+                  color={paidTint}
+                  strength={tintStrength}
+                  opacity={paidShown}
+                  size={shadowedSize}
+                />
+              </>
+            ) : null}
           </View>
         ) : null}
 
         {/* Amount block */}
-        <View style={styles.amountBlock}>
+        <View style={[styles.amountBlock, directionTab ? styles.amountBlockWithTab : null]}>
           <Text style={[styles.amountLabel, { color: labelColor }]}>{amountLabel}</Text>
-          <View style={styles.amountLine}>{amountSlot}</View>
-          <Text style={[styles.currency, { color: currencyColor }]}>{currencyLabel}</Text>
+          <ReceiptCurrencyContext.Provider value={{ label: currencyLabel, color: currencyColor }}>
+            <View style={styles.amountLine}>{amountSlot}</View>
+          </ReceiptCurrencyContext.Provider>
           {amountFooter}
+          {directionTab ? <View style={styles.tabWrap}>{directionTab}</View> : null}
         </View>
 
         {/* Perforation divider (notches are punched directly into the receipt SVG path) */}
@@ -604,6 +938,38 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: 22,
     paddingBottom: 38,
   },
+  // The tab's bottom edge is the block's bottom, where the perforation line runs.
+  amountBlockWithTab: {
+    paddingBottom: 0,
+  },
+  tabWrap: {
+    marginTop: 22,
+  },
+  tab: {
+    height: TAB_HEIGHT,
+    flexDirection: 'row',
+  },
+  tabItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  tabItemFirst: {
+    borderTopStartRadius: TAB_RADIUS,
+  },
+  tabItemLast: {
+    borderTopEndRadius: TAB_RADIUS,
+  },
+  tabLabel: {
+    fontFamily: t.fontFamily,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
   amountLabel: {
     fontFamily: t.fontFamily,
     fontSize: 11.5,
@@ -618,7 +984,7 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: AMOUNT_FONT_SIZE,
     fontWeight: '700',
-    lineHeight: 54,
+    lineHeight: AMOUNT_LINE_HEIGHT,
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
@@ -641,14 +1007,17 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     opacity: 0,
   },
-  // Trailing edge, opposite the label: right in English, left in Arabic.
+  // Natural line height, so its baseline sits `FONT_DESCENT` font sizes above its bottom.
   currency: {
-    alignSelf: 'flex-end',
-    marginTop: 4,
     fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    fontWeight: t.typography.bodyStrong.fontWeight,
-    lineHeight: t.typography.secondary.lineHeight,
+    fontSize: CURRENCY_FONT_SIZE,
+    fontWeight: '500',
+  },
+  // On the number's trailing side (left in Arabic), from the card's edge to 8 short of the number.
+  currencyBox: {
+    position: 'absolute',
+    end: 0,
+    alignItems: 'flex-start',
   },
   perforationWrap: {
     position: 'relative',
