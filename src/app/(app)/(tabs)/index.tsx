@@ -20,6 +20,7 @@ import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
+import { UpdateBanner } from '@/features/updates/UpdateBanner';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
   { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
@@ -127,6 +128,7 @@ export default function HomeScreen() {
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
         <View style={styles.lowerContent}>
+          <UpdateBanner />
           <BackupWarning />
           {body}
         </View>

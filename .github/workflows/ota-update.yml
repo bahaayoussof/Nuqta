@@ -1,0 +1,66 @@
+name: OTA update
+
+# Publishes an over-the-air update (EAS Update) that installed APKs can download from inside the
+# app, with no new APK. Run it by hand: Actions tab > "OTA update" > "Run workflow", pick the branch
+# (normally master) and write a short note on what changed. It runs the typecheck and the tests
+# first, then publishes to the "preview" channel, the channel of the APKs that release.yml builds.
+#
+# On the phone nothing downloads by itself: Home shows a banner, the user taps Update, the update
+# downloads in the background, and a restart applies it (src/features/updates).
+#
+# What an update can carry: JavaScript and assets (screens, text, translations, images bundled by
+# the JS code). What it cannot: anything native (a new native package, a config plugin, a
+# permission, the app icon or splash, app.config.ts settings). Those change the runtime
+# fingerprint, and the update then reaches no installed APK until a new APK with the same native
+# side is built and installed (bump the version in app.json as usual).
+#
+# Needs the same EXPO_TOKEN repository secret as release.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed in this update (shown on expo.dev)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Publish an EAS Update
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # An update goes straight to people's phones, so it ships only what passes the checks.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test -- --ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish the update
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          eas update --channel preview --environment preview --platform android \
+            --message "$MESSAGE" --non-interactive

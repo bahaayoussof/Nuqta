@@ -36,6 +36,7 @@ import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
 import { PenIcon } from '@solar-icons/react-native/broken/pen';
 import { PenNewSquareIcon } from '@solar-icons/react-native/broken/pen-new-square';
 import { PhoneIcon } from '@solar-icons/react-native/broken/phone';
+import { RefreshIcon } from '@solar-icons/react-native/broken/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
 import { ShieldIcon } from '@solar-icons/react-native/broken/shield';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
@@ -139,6 +140,8 @@ export const iconRegistry = {
   plus: { broken: AddIcon },
   userPlus: { broken: UserPlusIcon },
   billPlus: { broken: BillPlusIcon },
+  // Home's update banner (Dec 18).
+  refresh: { broken: RefreshIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;
