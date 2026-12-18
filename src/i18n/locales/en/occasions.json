@@ -72,6 +72,12 @@
     "title": "Transactions",
     "sortNewest": "Sorted newest first",
     "sortOldest": "Sorted oldest first",
+    "search": "Search transactions",
+    "closeSearch": "Close search",
+    "noResults": {
+      "title": "No results",
+      "body": "Try another word"
+    },
     "empty": {
       "title": "No transactions yet",
       "body": "Transactions you record for this occasion will appear here."
