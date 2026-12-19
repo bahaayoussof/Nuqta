@@ -15,6 +15,7 @@ test('warning: each cause says its own thing', () => {
     'النسخ مش شغال — محتاج إذن جوجل. اضغط للتفعيل.',
   );
   expect(backupWarningText(ar, 'offline', failing, 'ar')).toBe('النسخ هيشتغل أول ما النت يرجع.');
+  expect(backupWarningText(ar, 'error', failing, 'ar')).toBe('حصل خطأ. حاول تاني.');
   expect(backupWarningText(ar, 'drive', failing, 'ar')).toBe(
     `النسخ فشل — آخر نسخة ناجحة ${formatDateTime(SUCCESS, 'ar')}.`,
   );
@@ -34,6 +35,13 @@ test('row: healthy, failing and missing permission never merge', () => {
       'ar',
     ),
   ).toBe(`آخر محاولة فشلت: ${formatDateTime(ATTEMPT, 'ar')} — مساحة Google Drive خلصت`);
+  expect(
+    backupStatusText(
+      ar,
+      { ...linked, lastSuccessAt: SUCCESS, lastAttemptAt: ATTEMPT, lastError: 'generic' },
+      'ar',
+    ),
+  ).toBe(`آخر محاولة فشلت: ${formatDateTime(ATTEMPT, 'ar')} — حصل خطأ`);
   expect(backupStatusText(ar, { ...linked, lastError: 'permission' }, 'ar')).toBe(
     'فعّل النسخ على Google Drive',
   );
