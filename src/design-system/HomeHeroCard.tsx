@@ -397,14 +397,14 @@ const useStyles = createStyles((t) => ({
   // The lettering starts right under the header (its own viewBox carries the top margin), and the
   // line under it is centred with it.
   settledBlock: {
-    marginTop: 0,
+    marginTop: -12,
     marginBottom: 12,
     alignItems: 'center',
   },
   // English has no Thuluth to draw with, so the word itself is the lettering: a serif italic, big
   // and faint, sitting lower than the Arabic drawing (owner's mockup, 2026-12-19).
   settledWord: {
-    marginTop: 48,
+    marginTop: 38,
     fontFamily: 'serif',
     fontStyle: 'italic',
     fontSize: 76,
@@ -412,7 +412,7 @@ const useStyles = createStyles((t) => ({
     includeFontPadding: false,
   },
   settledSubtitle: {
-    marginTop: 34,
+    marginTop: 16,
     fontFamily: t.fontFamily,
     fontSize: 14,
     textAlign: 'center',
