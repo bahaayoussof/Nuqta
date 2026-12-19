@@ -1,8 +1,14 @@
-// L8: the Sentry scrubber never lets ledger data through, and init is a no-op without a DSN.
+// L8: the Sentry scrubber never lets ledger data through, and init uses the configured DSN
+// unless the environment overrides it.
 import * as Sentry from '@sentry/react-native';
 import type { Event } from '@sentry/react-native';
 
-import { initSentry, reportError, scrubSentryEvent } from '@/services/diagnostics/sentry';
+import {
+  DEFAULT_SENTRY_DSN,
+  initSentry,
+  reportError,
+  scrubSentryEvent,
+} from '@/services/diagnostics/sentry';
 
 const event = (): Event => ({
   message: 'store failed for Amal +201012345678 (150000) — me@example.com',
@@ -53,23 +59,26 @@ describe('Sentry init', () => {
     delete process.env.EXPO_PUBLIC_SENTRY_DSN;
   });
 
-  test('without a DSN, Sentry is never initialised', () => {
-    initSentry();
-    expect(init).not.toHaveBeenCalled();
-  });
-
-  test('with a DSN, init enables error monitoring only (no tracing, replay or PII)', () => {
-    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@o0.ingest.sentry.io/0';
+  test('without an env var, init uses the configured default DSN', () => {
     initSentry();
     expect(init).toHaveBeenCalledTimes(1);
     const options = init.mock.calls[0][0] as Record<string, unknown>;
-    expect(options.dsn).toBe('https://public@o0.ingest.sentry.io/0');
+    expect(options.dsn).toBe(DEFAULT_SENTRY_DSN);
     expect(options.sendDefaultPii).toBe(false);
     expect(options.beforeSend).toBe(scrubSentryEvent);
     expect(options).not.toHaveProperty('tracesSampleRate');
     expect(options).not.toHaveProperty('profilesSampleRate');
     expect(options).not.toHaveProperty('replaysSessionSampleRate');
     expect(options).not.toHaveProperty('enableLogs');
+  });
+
+  test('EXPO_PUBLIC_SENTRY_DSN overrides the default DSN', () => {
+    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://other@o0.ingest.sentry.io/0';
+    initSentry();
+    expect(init).toHaveBeenCalledTimes(1);
+    expect((init.mock.calls[0][0] as Record<string, unknown>).dsn).toBe(
+      'https://other@o0.ingest.sentry.io/0',
+    );
   });
 
   test('reportError captures with the scope as a tag', () => {

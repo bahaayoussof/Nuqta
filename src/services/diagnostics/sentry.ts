@@ -1,9 +1,9 @@
-// Crash and error reporting (audit L8) via Sentry — error monitoring only, and only when the user
-// has configured a DSN. The DSN comes from `EXPO_PUBLIC_SENTRY_DSN` (an EAS environment variable
-// or `.env`, see `.env.example`): it is a public client key, not a secret, and it is inlined into
-// the JS bundle at build/publish time. With no DSN configured `initSentry` is a no-op — the app
-// behaves exactly as without Sentry — so nothing is ever sent before the user creates a Sentry
-// account and project and sets the DSN. Never invent or hardcode a DSN here.
+// Crash and error reporting (audit L8) via Sentry — error monitoring only.
+//
+// The DSN is configured below as the default (the Nuqta Sentry project); `EXPO_PUBLIC_SENTRY_DSN`
+// (an EAS environment variable or `.env`, see `.env.example`) overrides it when set, e.g. for a
+// staging project. A DSN is a public client key, not a secret — it is meant to be embedded in the
+// app — but it lives only here, never in a log, a commit message or anywhere else.
 //
 // Deliberately error monitoring ONLY: no tracing, profiling, session replay, feedback widget or
 // logs. Replay would record the screen (names, amounts); tracing spans carry route params; log
@@ -18,12 +18,17 @@
 // first line (never put data in errors) is the one that matters; do not add record contents to an
 // error, a breadcrumb or `extra` and expect this to save it.
 //
-// What still needs the user: a Sentry project exists only after they create it. Then, for native
-// crashes and automatic source-map upload, run `npx sentry wizard reactNative` (it adds the
-// `@sentry/react-native/expo` config plugin and the Metro serializer). Until a new APK is built,
-// an OTA update only starts JS error reporting — the Sentry native module is not in the current APK.
+// What still needs the user: for native crashes and automatic source-map upload, run
+// `npx sentry wizard reactNative` (it adds the `@sentry/react-native/expo` config plugin and the
+// Metro serializer). Until a new APK is built, an OTA update only starts JS error reporting — the
+// Sentry native module is not in the current APK. And before shipping a Sentry build, the privacy
+// policy (bundled + published page) and the Play Data Safety form must be updated — see the PR.
 import * as Sentry from '@sentry/react-native';
 import type { Event } from '@sentry/react-native';
+
+/** The Nuqta Sentry project's DSN (public client key). Overridden by `EXPO_PUBLIC_SENTRY_DSN`. */
+export const DEFAULT_SENTRY_DSN =
+  'https://55f474fca146b9bfbf0834c0cc3f3674@o4507870991351808.ingest.de.sentry.io/4512629321564240';
 
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 const PHONE_RE = /\+\d{7,15}|01[0-9]\d{8}/g;
@@ -61,12 +66,10 @@ export function scrubSentryEvent(event: Event): Event | null {
   return event;
 }
 
-/** Starts Sentry error reporting; a no-op until `EXPO_PUBLIC_SENTRY_DSN` is set. */
+/** Starts Sentry error reporting with the configured DSN (`EXPO_PUBLIC_SENTRY_DSN` wins). */
 export function initSentry(): void {
-  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
-  if (!dsn) return;
   Sentry.init({
-    dsn,
+    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
   });
