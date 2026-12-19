@@ -41,5 +41,10 @@
     "failed": "The update didn't download. Check your connection and try again.",
     "download": "Download",
     "retry": "Try again"
+  },
+  "apk": {
+    "available": "Nuqta {{version}} is available",
+    "download": "Download",
+    "failedOpen": "The Nuqta download link didn't open. Try again."
   }
 }
