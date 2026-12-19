@@ -3,11 +3,15 @@ import { z } from 'zod';
 
 import { zodFormResolver } from '@/lib/zodFormResolver';
 import { parseIsoDate } from '@/lib/dates';
-import { OCCASION_TYPES, type OccasionInput } from '@/types/occasions';
+import {
+  OCCASION_NOTES_MAX_LENGTH,
+  OCCASION_TITLE_MAX_LENGTH,
+  OCCASION_TYPES,
+  type OccasionInput,
+} from '@/types/occasions';
 
-/** research R10 — mirrored by the `occasions.title` / `occasions.notes` check constraints. */
-export const OCCASION_TITLE_MAX_LENGTH = 100;
-export const OCCASION_NOTES_MAX_LENGTH = 500;
+/** The form limits, one source: the types own them, the schema re-exports them. */
+export { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH };
 
 /**
  * Add/Edit Occasion (data-model.md §Validation). Messages are i18next keys in the `occasions`

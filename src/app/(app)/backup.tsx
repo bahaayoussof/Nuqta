@@ -128,10 +128,21 @@ export default function BackupScreen() {
             <Text style={[styles.text, { color: colors.textSecondary }]}>
               {t('backup:screen.intro')}
             </Text>
+            {/* The ledger on this device is not encrypted (M1); only the Drive copy is. */}
+            <Text style={[styles.text, { color: colors.textMuted }]}>
+              {t('backup:screen.localNote')}
+            </Text>
 
             {errorKey ? (
               <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
                 {t(errorKey)}
+              </Text>
+            ) : null}
+
+            {/* More than one "Nuqta" folder on Drive (L6): backups may land in the wrong one. */}
+            {state?.driveFolderDuplicate ? (
+              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+                {t('backup:screen.folderDuplicate')}
               </Text>
             ) : null}
 
