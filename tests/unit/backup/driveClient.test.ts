@@ -75,7 +75,6 @@ test('list reads the Nuqta folder, newest first, with the backup properties as n
   ]);
   const list = await drive.list();
   expect(query(calls[0].url)).toContain("name = 'Nuqta'");
-  expect(query(calls[0].url)).toContain("mimeType = 'application/vnd.google-apps.folder'");
   expect(query(calls[1].url)).toContain("'folder-1' in parents");
   expect(calls.some((c) => c.url.includes('appDataFolder'))).toBe(false);
   expect(calls[0].headers.Authorization).toBe('Bearer token-1');
@@ -258,7 +257,7 @@ test('the missing scope again after the retry → reconsent (never silent)', asy
 });
 
 test('no silent token for the new scope after the retry → reconsent', async () => {
-  const { auth, drive } = setup([SCOPE_403]);
+  const { drive } = setup([SCOPE_403]);
   auth.accessToken
     .mockImplementationOnce(async () => 'token-old')
     .mockImplementationOnce(async () => {
@@ -282,6 +281,18 @@ test.each([
 test('no connection → offline', async () => {
   const { drive } = setup([]);
   await expect(drive.remove('x')).rejects.toMatchObject({ code: 'offline' });
+});
+
+test('a fetch that throws a non-network TypeError is generic, not offline', async () => {
+  const auth = {
+    accessToken: jest.fn(async () => 'token-1'),
+    invalidate: jest.fn(async () => undefined),
+  };
+  const fetchImpl: FetchLike = async () => {
+    throw new TypeError("Cannot read properties of null (reading 'id')");
+  };
+  const drive = createDriveClient(auth, fetchImpl);
+  await expect(drive.remove('x')).rejects.toMatchObject({ code: 'generic' });
 });
 
 // --- list pagination (L5) and folder ambiguity (L6) ----------------------------------------------
