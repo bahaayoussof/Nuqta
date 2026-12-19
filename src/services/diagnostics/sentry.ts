@@ -46,7 +46,7 @@ function redact(text: string | undefined): string | undefined {
 const SAFE_CONTEXTS = new Set(['os', 'device', 'app', 'runtime', 'culture']);
 
 /** Removes or redacts anything that could carry ledger data from a Sentry event. Exported for tests. */
-export function scrubSentryEvent(event: Event): Event | null {
+export function scrubSentryEvent<T extends Event>(event: T): T {
   event.user = undefined;
   event.extra = undefined;
   event.request = undefined;

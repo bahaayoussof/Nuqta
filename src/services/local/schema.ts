@@ -27,8 +27,6 @@ import { TRANSACTION_AMOUNT_MAX_MINOR, TRANSACTION_AMOUNT_MIN_MINOR, TRANSACTION
  *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
  *   instead of losing data.
  */
-export const SCHEMA_VERSION = migrations.length;
-
 export const migrations: MigrationStep[] = [
   `
   create table meta (
@@ -196,6 +194,8 @@ export const migrations: MigrationStep[] = [
     if (violations.length > 0) throw new LocalStoreError('orphaned_references');
   },
 ];
+
+export const SCHEMA_VERSION = migrations.length;
 
 export const RECORD_TABLES = ['persons', 'occasions', 'transactions'] as const;
 

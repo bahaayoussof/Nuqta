@@ -10,7 +10,7 @@
 import { getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { gcm } from '@noble/ciphers/aes';
-import { base64ToBytes, bytesToBase64 } from '@noble/ciphers/utils';
+import { bytesToHex, hexToBytes } from '@noble/ciphers/utils';
 
 import { BackupError } from './errors';
 
@@ -23,14 +23,14 @@ async function getOrCreateBackupKey(): Promise<Uint8Array> {
   const stored = await SecureStore.getItemAsync(BACKUP_KEY).catch(() => null);
   if (stored) {
     try {
-      const key = base64ToBytes(stored);
+      const key = hexToBytes(stored);
       if (key.length === KEY_BYTES) return key;
     } catch {
       // A damaged stored key is replaced below; the old backups it made are already lost.
     }
   }
   const key = await getRandomBytesAsync(KEY_BYTES);
-  await SecureStore.setItemAsync(BACKUP_KEY, bytesToBase64(key));
+  await SecureStore.setItemAsync(BACKUP_KEY, bytesToHex(key));
   return key;
 }
 
@@ -38,7 +38,7 @@ async function getBackupKey(): Promise<Uint8Array | null> {
   const stored = await SecureStore.getItemAsync(BACKUP_KEY).catch(() => null);
   if (!stored) return null;
   try {
-    const key = base64ToBytes(stored);
+    const key = hexToBytes(stored);
     return key.length === KEY_BYTES ? key : null;
   } catch {
     return null;
