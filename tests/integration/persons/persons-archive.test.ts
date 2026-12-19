@@ -130,6 +130,21 @@ describe('delete a person for good (US5)', () => {
     expect(await deletedIds()).toEqual([row.id, t1].sort());
   });
 
+  it('refreshes only persons and transactions, and does not wait for the refresh', async () => {
+    const row = await local.seedPerson({ name: 'محمد' });
+    await seedTransaction(row.id);
+    const queryClient = newClient();
+    await queryClient.fetchQuery(personsListQueryOptions);
+    // Another feature's cached query: the delete leaves it alone.
+    queryClient.setQueryData(['backup', 'state'], 'linked');
+    const observer = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
+    await observer.mutate({ id: row.id });
+
+    expect(queryClient.getQueryData(personsListQueryOptions.queryKey)).toEqual([]);
+    expect(queryClient.getQueryState(['backup', 'state'])?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
+  });
+
   it('deleting again or editing a deleted person → not_found', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
     await seedTransaction(row.id);

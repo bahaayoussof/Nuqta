@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import {
   invalidateTransactionNames,
   LOCAL_READ,
+  transactionsKeys,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
@@ -139,14 +140,23 @@ export interface DeletePersonVariables {
 }
 
 /**
- * Deletes a person for good, with their transactions. Refreshes every query: the transactions
- * are gone too, which changes lists, balances and occasion totals.
+ * Deletes a person for good, with their transactions. The person leaves the cached Persons list
+ * at once (the screen the user lands on), then the persons and transactions queries (lists,
+ * balances, occasion totals) refresh in the background: the sheet closes as soon as the delete is
+ * saved, instead of waiting for every query of the app (backup, profile, settings…) to load again.
  */
 export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
     mutationFn: ({ id }: DeletePersonVariables) => personsRepository.archivePerson(id),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: (_: void, { id }: DeletePersonVariables) => {
+      queryClient.setQueryData<Person[]>(personsKeys.list, (list) =>
+        list?.filter((person) => person.id !== id),
+      );
+      // Not returned: the caller's onSuccess (leaving the screen) doesn't wait for the refetch.
+      void queryClient.invalidateQueries({ queryKey: personsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+    },
     networkMode: 'always' as const,
   };
 }
