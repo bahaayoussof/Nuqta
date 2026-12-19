@@ -18,10 +18,11 @@ const SETTINGS = {
 };
 
 // R8 rules added to android/app/proguard-rules.pro.
-// - Sentry Android 8.69.0 (pulled in by @sentry/react-native) refers to android.app.AnrWarningResult,
+// - Sentry Android 8.69.0 (in @sentry/react-native 8.40.0+) refers to android.app.AnrWarningResult,
 //   which exists only from Android 17 (API 37). With compileSdk 36 R8 stops on the missing class
-//   (minifyReleaseWithR8). That code runs only on API 37+, so telling R8 not to warn is safe. Drop
-//   this line once compileSdk is 37 or higher.
+//   (minifyReleaseWithR8). package.json pins @sentry/react-native to 8.39.0 (Sentry Android 8.67.0)
+//   for now; this rule keeps a later upgrade building. That code runs only on API 37+, so telling R8
+//   not to warn is safe. Drop it once compileSdk is 37 or higher.
 const PROGUARD_RULES = ['-dontwarn android.app.AnrWarningResult'];
 
 function withProguardRules(config) {
