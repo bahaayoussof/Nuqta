@@ -50,9 +50,23 @@ const ERROR_KEYS: Record<BackupErrorCode, string> = {
 
 export const backupErrorKey = (code: BackupErrorCode): string => ERROR_KEYS[code];
 
+/**
+ * A fetch that never reached the server throws `TypeError: Network request failed` on React
+ * Native. Any other TypeError is a bug in our code (reading a property of undefined, calling
+ * something that is not a function, ...), not a failed connection — it must never be reported
+ * as "no internet", or the bug hides behind the offline banner.
+ */
+const NETWORK_FAILURE = /network request failed/i;
+
+/** True when an error is a network failure, not a programming error. */
+export const isNetworkFailure = (e: unknown): boolean =>
+  e instanceof TypeError && NETWORK_FAILURE.test(e.message);
+
 export function toBackupError(e: unknown): BackupError {
   if (e instanceof BackupError) return e;
-  if (e instanceof TypeError) return new BackupError('offline', e); // fetch: no connection
+  if (e instanceof TypeError) {
+    return new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
+  }
   const category = (e as { category?: string } | null)?.category;
   if (category === 'storage_full') return new BackupError('storage_full', e);
   if (category === 'newer_schema') return new BackupError('newer_schema', e);
