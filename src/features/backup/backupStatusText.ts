@@ -38,6 +38,8 @@ export function backupWarningText(
 ): string {
   if (warning === 'permission') return t('backup:warning.permission');
   if (warning === 'offline') return t('backup:warning.offline');
+  // An unexpected failure: the generic error text, not a "no internet" or Drive message.
+  if (warning === 'error') return t('backup:errors.generic');
   if (state.lastSuccessAt === null) return t('backup:warning.driveNever');
   return t('backup:warning.drive', { date: formatDateTime(state.lastSuccessAt, language) });
 }
