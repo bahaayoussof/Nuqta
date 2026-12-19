@@ -1,7 +1,7 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { Icon } from '@/design-system/Icon';
@@ -23,9 +23,10 @@ function megabytes(bytes: number): string {
 
 /**
  * Home's update banner (EAS Update). Updates carry hot fixes (owner, 2026-12-19): one of up to
- * 10 MB downloads by itself and the banner says so; a bigger one shows its size and a Download
- * button. Once downloaded, the app restarts on it when the user leaves the app from one of the
- * tabs: leaving from a form or a pushed screen would lose what they typed, so it waits for the
+ * 10 MB downloads by itself with nothing on screen; a bigger one shows its size and a Download
+ * button. The banner otherwise shows only when a download failed, with Try again (owner,
+ * 2026-12-19: no banner while it downloads or once it's ready). Once downloaded, the app restarts
+ * on it when the user leaves the app from one of the tabs: leaving from a form or a pushed screen would lose what they typed, so it waits for the
  * next time (Home stays mounted under pushed screens, so this still runs).
  * Checks when Home first shows, and when the app comes back to the front (at most hourly).
  */
@@ -44,7 +45,8 @@ export function UpdateBanner() {
     return () => sub.remove();
   }, []);
 
-  if (phase === 'idle') return null;
+  if (phase === 'idle' || phase === 'downloading') return null;
+  if (phase === 'ready') return <RestartOnLeave />;
 
   let message: string;
   let label: string | null = null;
@@ -53,22 +55,16 @@ export function UpdateBanner() {
     message = t('update.large', { size: megabytes(sizeBytes ?? 0) });
     label = t('update.download');
     onPress = () => void downloadLargeUpdate();
-  } else if (phase === 'downloading') {
-    message = t('update.downloading');
-  } else if (phase === 'ready') {
-    message = t('update.ready');
   } else {
     message = t('update.failed');
     label = t('update.retry');
     onPress = () => void retryAppUpdate();
   }
 
-  let action = null;
-  if (phase === 'downloading') {
-    action = <ActivityIndicator color={colors.primary} accessibilityLabel={message} />;
-  } else if (label !== null) {
-    action = <Button label={label} size="compact" fullWidth={false} onPress={onPress} />;
-  }
+  const action =
+    label !== null ? (
+      <Button label={label} size="compact" fullWidth={false} onPress={onPress} />
+    ) : null;
 
   return (
     <View
@@ -88,7 +84,6 @@ export function UpdateBanner() {
         <Text style={[styles.text, { color: colors.textPrimary }]}>{message}</Text>
       </View>
       {action}
-      {phase === 'ready' ? <RestartOnLeave /> : null}
     </View>
   );
 }

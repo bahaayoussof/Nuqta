@@ -38,8 +38,6 @@
   },
   "update": {
     "large": "A new version of Nuqta is available ({{size}} MB).",
-    "downloading": "A new version of Nuqta is downloading. It applies when you leave the app.",
-    "ready": "The update is ready. It applies when you leave the app.",
     "failed": "The update didn't download. Check your connection and try again.",
     "download": "Download",
     "retry": "Try again"
