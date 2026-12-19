@@ -1,0 +1,29 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
+
+/**
+ * Nuqta's own APK updates (Android PackageInstaller), plus the installed version and the kind of
+ * network. `installApk` rejections carry a `code`: E_CANCELLED (the user declined), E_BUSY,
+ * E_INSTALL, E_UNAVAILABLE.
+ */
+export type NuqtaAppUpdaterNative = {
+  /** The installed APK's version (versionName), e.g. "1.0.1". An OTA update does not change it. */
+  versionName(): string | null;
+  /** The app that installed Nuqta: "com.android.vending" for Google Play. */
+  installerPackageName(): string | null;
+  /** Wi-Fi or another network that is not metered. */
+  isUnmeteredNetwork(): boolean;
+  /** The user has allowed Nuqta to install apps (Settings > Install unknown apps). */
+  canRequestPackageInstalls(): boolean;
+  /** Android 12+ and allowed: an update installs with no confirmation screen. */
+  canInstallSilently(): boolean;
+  /** Opens Settings > Install unknown apps for Nuqta. */
+  openInstallPermissionSettings(): void;
+  /** Shows a confirmation screen kept while the app was in the background; false if none. */
+  showPendingInstall(): boolean;
+  /** Installs the APK at this file:// path. Android stops the app while it replaces it. */
+  installApk(path: string): Promise<'success' | 'pending_user_action'>;
+};
+
+/** Null in Expo Go, in Jest, and in APKs built before this module (1.0.0). */
+export const NuqtaAppUpdater =
+  requireOptionalNativeModule<NuqtaAppUpdaterNative>('NuqtaAppUpdater');
