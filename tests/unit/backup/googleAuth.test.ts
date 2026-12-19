@@ -55,6 +55,15 @@ test('linking asks for the profile and returns the name and photo', async () => 
   expect(native.asked).toEqual([LINK_SCOPES]);
 });
 
+test('link: a userinfo fetch that throws a non-network TypeError is generic, not offline', async () => {
+  const native = olderGrant();
+  const fetchImpl = jest.fn(async () => {
+    throw new TypeError("Cannot read properties of undefined (reading 'email')");
+  });
+  const auth = createGoogleAuth(native, fetchImpl);
+  await expect(auth.link()).rejects.toMatchObject({ code: 'generic' });
+});
+
 // --- Drive permission asked at sign-in (2026-12-17) ----------------------------------------------
 
 const EMAIL = 'https://www.googleapis.com/auth/userinfo.email';
