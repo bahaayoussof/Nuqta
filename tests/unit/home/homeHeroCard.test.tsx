@@ -2,6 +2,7 @@ import { Image, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
+import { KhalisLettering } from '@/design-system/KhalisLettering';
 import { Icon } from '@/design-system/Icon';
 import i18n from '@/i18n';
 
@@ -86,12 +87,28 @@ test('one side at zero still shows both sides', () => {
   expect(all).toContain('0');
 });
 
-test('both zero shows only خالص, with no ليك / عليك', () => {
-  const all = texts(renderHero({ owedToMe: 0n, iOwe: 0n }));
-  expect(all).toContain('خالص');
+// Owner, Dec 19: settled is the faint خالص calligraphy with one line under it, no amounts.
+test('both zero shows the settled line and the خالص lettering, with no ليك / عليك', () => {
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  const all = texts(r);
+  expect(all).toContain('مفيش فلوس بينك وبين حد');
   expect(all).not.toContain('ليك فلوس');
   expect(all).not.toContain('عليك فلوس');
   expect(all).not.toContain('0');
+  const lettering = r.root.findAllByType(KhalisLettering);
+  expect(lettering).toHaveLength(1);
+  expect(lettering[0].props.accessibilityLabel).toBe('خالص');
+});
+
+// English has no Thuluth: the word itself is the faint lettering, and there is no drawing.
+test('English settled sets the word in serif italic and the line under it', async () => {
+  await i18n.changeLanguage('en');
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  const all = texts(r);
+  expect(all).toContain('Settled');
+  expect(all).toContain('Nothing owed between you and anyone');
+  expect(r.root.findAllByType(KhalisLettering)).toHaveLength(0);
+  await i18n.changeLanguage('ar');
 });
 
 // Owner, Dec 18: greeting and avatar share one row; the greeting takes the rest (flex 1, Android

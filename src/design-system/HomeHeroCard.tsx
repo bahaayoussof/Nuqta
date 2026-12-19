@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { formatAmount } from '@/lib/money';
 
 import { Icon } from './Icon';
+import { KhalisLettering } from './KhalisLettering';
 import { createStyles, homeHero, useColors, useElevationScheme } from './tokens';
 
 export interface HomeHeroCardProps {
@@ -28,6 +29,12 @@ export interface HomeHeroCardProps {
 
 /** Width the blob geometry was drawn at (owner's approved mockup, 2026-12-17). */
 const DESIGN_WIDTH = 390;
+
+/**
+ * Width the settled خالص lettering is drawn at on that 390dp design (owner's mockup,
+ * 2026-12-19: ink 253dp wide, 164dp tall). Capped so a wide screen does not stretch it.
+ */
+const LETTERING_WIDTH = 298;
 
 type Blob = { color: string; opacity: number };
 
@@ -76,6 +83,10 @@ export function HomeHeroCard({
   const h = size?.height ?? 320;
   const k = w / DESIGN_WIDTH;
   const startX = (x: number) => (isRtl ? w - x * k : x * k);
+  const letteringWidth = Math.min(
+    LETTERING_WIDTH,
+    Math.round(w * (LETTERING_WIDTH / DESIGN_WIDTH)),
+  );
   const main: Blob = settled ? tone.blob.settled : tone.blob.received;
   const soft: Blob = settled ? tone.blob.settledSoft : tone.blob.warm;
   const fadeFrom = h * 0.62;
@@ -186,9 +197,32 @@ export function HomeHeroCard({
         <Text style={[styles.subtitle, { color: tone.text.secondary }]}>{t('hero.subtitle')}</Text>
 
         {settled ? (
+          // Settled (owner, 2026-12-19): the word itself, big and faint, then one line under it.
+          // Arabic uses his own خالص calligraphy; English has no Thuluth, so a serif italic.
           <View ref={summaryRef} collapsable={false} style={styles.settledBlock}>
-            <Text style={[styles.settled, { color: tone.amount.settled }]}>
-              {t('hero.settled')}
+            {language === 'ar' ? (
+              <KhalisLettering
+                width={letteringWidth}
+                color={tone.settled.lettering}
+                accessibilityLabel={t('hero.settled')}
+              />
+            ) : (
+              <Text
+                numberOfLines={1}
+                allowFontScaling={false}
+                style={[styles.settledWord, { color: tone.settled.lettering }]}
+              >
+                {t('hero.settled')}
+              </Text>
+            )}
+            <Text
+              style={[
+                styles.settledSubtitle,
+                language === 'en' && styles.settledSubtitleEn,
+                { color: tone.settled.subtitle },
+              ]}
+            >
+              {t('hero.settledSubtitle')}
             </Text>
           </View>
         ) : (
@@ -360,16 +394,30 @@ const useStyles = createStyles((t) => ({
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
+  // The lettering starts right under the header (its own viewBox carries the top margin), and the
+  // line under it is centred with it.
   settledBlock: {
-    marginTop: 44,
+    marginTop: 0,
     marginBottom: 12,
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
-  settled: {
-    fontFamily: t.fontFamily,
-    fontSize: 38,
-    fontWeight: '700',
-    lineHeight: 46,
+  // English has no Thuluth to draw with, so the word itself is the lettering: a serif italic, big
+  // and faint, sitting lower than the Arabic drawing (owner's mockup, 2026-12-19).
+  settledWord: {
+    marginTop: 48,
+    fontFamily: 'serif',
+    fontStyle: 'italic',
+    fontSize: 76,
+    lineHeight: 84,
     includeFontPadding: false,
+  },
+  settledSubtitle: {
+    marginTop: 34,
+    fontFamily: t.fontFamily,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  settledSubtitleEn: {
+    marginTop: 25,
   },
 }));

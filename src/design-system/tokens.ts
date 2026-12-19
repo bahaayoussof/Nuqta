@@ -349,6 +349,8 @@ export const homeHero = {
     text: { primary: colorsLight.textPrimary, secondary: '#64748B' },
     greeting: { lead: '#9AA6B4', name: '#38455A' },
     amount: { received: '#0E6B3A', paid: '#C2283A', zero: '#64748B', settled: '#334155' },
+    // Settled hero (owner, 2026-12-19): the faint خالص lettering, and the line under it.
+    settled: { lettering: '#B9BEC6', subtitle: '#9DA7B7' },
     profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
   },
   dark: {
@@ -367,6 +369,7 @@ export const homeHero = {
       zero: 'rgba(255, 255, 255, 0.60)',
       settled: '#E2E8F0',
     },
+    settled: { lettering: '#383C42', subtitle: '#777A7D' },
     profile: {
       background: 'rgba(255, 255, 255, 0.10)',
       border: 'rgba(255, 255, 255, 0.22)',
