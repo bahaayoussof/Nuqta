@@ -1,0 +1,81 @@
+// L8: the Sentry scrubber never lets ledger data through, and init is a no-op without a DSN.
+import * as Sentry from '@sentry/react-native';
+import type { Event } from '@sentry/react-native';
+
+import { initSentry, reportError, scrubSentryEvent } from '@/services/diagnostics/sentry';
+
+const event = (): Event => ({
+  message: 'store failed for Amal +201012345678 (150000) — me@example.com',
+  user: { id: 'device-1', email: 'me@example.com' },
+  extra: { record: 'Amal' },
+  request: { url: 'https://drive.example/files/abc?token=x' },
+  contexts: {
+    os: { name: 'Android', version: '15' },
+    device: { model: 'CPH2649' },
+    custom: { record: 'Amal' },
+  },
+  exception: { values: [{ type: 'Error', value: 'bad amount 150000 for +201012345678' }] },
+  breadcrumbs: [{ message: 'opening Amal 150000', data: { name: 'Amal' } }],
+});
+
+describe('Sentry PII scrubbing (L8)', () => {
+  test('redacts phones, emails and long numbers from messages, and strips user/extra/request', () => {
+    const scrubbed = scrubSentryEvent(event())!;
+    expect(scrubbed.message).toBe('store failed for Amal [phone] ([number]) — [email]');
+    expect(scrubbed.user).toBeUndefined();
+    expect(scrubbed.extra).toBeUndefined();
+    expect(scrubbed.request).toBeUndefined();
+    expect(scrubbed.exception!.values![0].value).toBe('bad amount [number] for [phone]');
+    expect(scrubbed.breadcrumbs![0].message).toBe('opening Amal [number]');
+    expect(scrubbed.breadcrumbs![0].data).toBeUndefined();
+  });
+
+  test('keeps device/app context, drops custom contexts', () => {
+    const scrubbed = scrubSentryEvent(event())!;
+    expect(scrubbed.contexts?.os).toEqual({ name: 'Android', version: '15' });
+    expect(scrubbed.contexts?.device).toEqual({ model: 'CPH2649' });
+    expect(scrubbed.contexts?.custom).toBeUndefined();
+  });
+
+  test('a clean event passes through unchanged', () => {
+    const clean: Event = { message: 'database is locked' };
+    expect(scrubSentryEvent(clean)).toEqual(clean);
+  });
+});
+
+describe('Sentry init', () => {
+  const init = Sentry.init as jest.Mock;
+  const capture = Sentry.captureException as jest.Mock;
+
+  beforeEach(() => {
+    init.mockClear();
+    capture.mockClear();
+    delete process.env.EXPO_PUBLIC_SENTRY_DSN;
+  });
+
+  test('without a DSN, Sentry is never initialised', () => {
+    initSentry();
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  test('with a DSN, init enables error monitoring only (no tracing, replay or PII)', () => {
+    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@o0.ingest.sentry.io/0';
+    initSentry();
+    expect(init).toHaveBeenCalledTimes(1);
+    const options = init.mock.calls[0][0] as Record<string, unknown>;
+    expect(options.dsn).toBe('https://public@o0.ingest.sentry.io/0');
+    expect(options.sendDefaultPii).toBe(false);
+    expect(options.beforeSend).toBe(scrubSentryEvent);
+    expect(options).not.toHaveProperty('tracesSampleRate');
+    expect(options).not.toHaveProperty('profilesSampleRate');
+    expect(options).not.toHaveProperty('replaysSessionSampleRate');
+    expect(options).not.toHaveProperty('enableLogs');
+  });
+
+  test('reportError captures with the scope as a tag', () => {
+    reportError('store', new Error('boom'));
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(capture.mock.calls[0][1]).toEqual({ tags: { scope: 'store' } });
+  });
+});
