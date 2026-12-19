@@ -153,7 +153,9 @@ test('without transactions: one plain delete, no card about transactions', async
   expect(await local.store.get('person', person.id)).toBeNull();
 });
 
-test('English: the card names how many transactions go', () => {
+test('English: the card names how many transactions go', async () => {
+  // English loads on demand; a test that reads it without switching must load it first.
+  await i18n.loadLanguages('en');
   const en = i18n.getFixedT('en', 'persons');
   const label = (n: number) => en(`delete.withTransactions.${countForm(n)}`, { name: 'Ali', n });
   expect([1, 2, 5].map(label)).toEqual([
