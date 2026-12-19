@@ -174,6 +174,7 @@ test('a remembered folder that still exists is used without a search', async () 
   await drive.list();
   expect(query(calls[1].url)).toContain("'folder-1' in parents");
   expect(folderIds.set).not.toHaveBeenCalled();
+  expect(drive.wasFolderAmbiguous?.()).toBe(false);
 });
 
 test('removeFolder deletes every Nuqta folder the app made, the binned one too, and forgets the id', async () => {
@@ -281,4 +282,43 @@ test.each([
 test('no connection → offline', async () => {
   const { drive } = setup([]);
   await expect(drive.remove('x')).rejects.toMatchObject({ code: 'offline' });
+});
+
+// --- list pagination (L5) and folder ambiguity (L6) ----------------------------------------------
+
+test('list follows nextPageToken across pages (L5)', async () => {
+  const { calls, drive } = setup([
+    FOLDER_FOUND,
+    { status: 200, body: { files: [file('a', 100)], nextPageToken: 'p2' } },
+    { status: 200, body: { files: [file('b', 300)] } },
+  ]);
+  const list = await drive.list();
+  expect(list.map((b) => b.id)).toEqual(['b', 'a']);
+  expect(calls).toHaveLength(3);
+  expect(new URL(calls[2].url).searchParams.get('pageToken')).toBe('p2');
+});
+
+test('a name search that finds two Nuqta folders marks the folder ambiguous and uses the oldest (L6)', async () => {
+  const { calls, drive } = setup([
+    { status: 200, body: { files: [{ id: 'folder-old' }, { id: 'folder-new' }] } },
+    { status: 200, body: { files: [file('a', 100)] } },
+  ]);
+  const list = await drive.list();
+  expect(list.map((b) => b.id)).toEqual(['a']);
+  expect(query(calls[1].url)).toContain("'folder-old' in parents");
+  expect(drive.wasFolderAmbiguous?.()).toBe(true);
+});
+
+test('wasFolderAmbiguous is false after removeFolder (L6)', async () => {
+  const { drive } = setup([
+    { status: 200, body: { files: [{ id: 'folder-old' }, { id: 'folder-new' }] } },
+    { status: 200, body: { files: [] } },
+    { status: 200, body: { files: [{ id: 'folder-old' }, { id: 'folder-new' }] } },
+    { status: 204, body: '' },
+    { status: 204, body: '' },
+  ]);
+  await drive.list();
+  expect(drive.wasFolderAmbiguous?.()).toBe(true);
+  await drive.removeFolder();
+  expect(drive.wasFolderAmbiguous?.()).toBe(false);
 });
