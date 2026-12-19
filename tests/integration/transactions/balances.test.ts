@@ -54,11 +54,11 @@ const save = (over: Partial<TransactionInput>, id?: string) =>
 
 /** Runs a mutation the way useMutation does: fn, then its onSuccess invalidation. */
 async function run<T>(
-  opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: () => unknown },
+  opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: (data: undefined, v: T) => unknown },
   v: T,
 ) {
   await opts.mutationFn(v);
-  await opts.onSuccess();
+  await opts.onSuccess(undefined, v);
 }
 
 /** What every screen reads, from the (possibly cached) queries. */
@@ -161,9 +161,9 @@ test('FR-030: positive → paid, negative → received, settled neutral, never w
   ]);
 });
 
-test('a deleted person whose transactions were kept keeps name and balance', async () => {
+test('a person an older build hid by name only keeps name and balance', async () => {
   await save({ direction: 'PAID', amountMinor: 2500 });
-  await run(archivePersonMutationOptions(qc), { id: personId, keepTransactions: true });
+  await local.store.remove('person', personId, { keepTransactions: true });
   const [balances, list] = await Promise.all([
     qc.fetchQuery(balancesQueryOptions),
     qc.fetchQuery(transactionsListQueryOptions),
@@ -174,7 +174,7 @@ test('a deleted person whose transactions were kept keeps name and balance', asy
 
 test('a person deleted with their transactions leaves the balances and the list', async () => {
   await save({ direction: 'PAID', amountMinor: 2500 });
-  await run(archivePersonMutationOptions(qc), { id: personId, keepTransactions: false });
+  await run(archivePersonMutationOptions(qc), { id: personId });
   const [balances, list] = await Promise.all([
     qc.fetchQuery(balancesQueryOptions),
     qc.fetchQuery(transactionsListQueryOptions),

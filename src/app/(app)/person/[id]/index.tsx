@@ -341,8 +341,7 @@ export default function PersonDetailsScreen() {
         />
       ) : null}
 
-      {/* With transactions there are two ways to delete: with them, or keeping them under the
-          name (balances unchanged). Without any, one plain delete. */}
+      {/* One delete: the person goes with all their transactions; the sheet says how many. */}
       {confirming && person ? (
         <DeletePersonSheet
           name={person.name}

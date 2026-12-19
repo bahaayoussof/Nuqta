@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import {
   invalidateTransactionNames,
   LOCAL_READ,
+  transactionsKeys,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
@@ -136,20 +137,26 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
 
 export interface DeletePersonVariables {
   id: string;
-  /** Keep the person's transactions (shown under their name); else they are deleted too. */
-  keepTransactions: boolean;
 }
 
 /**
- * Deletes a person for good. Refreshes every query: their transactions may be gone too, which
- * changes lists, balances and occasion totals.
+ * Deletes a person for good, with their transactions. The person leaves the cached Persons list
+ * at once (the screen the user lands on), then the persons and transactions queries (lists,
+ * balances, occasion totals) refresh in the background: the sheet closes as soon as the delete is
+ * saved, instead of waiting for every query of the app (backup, profile, settings…) to load again.
  */
 export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
-    mutationFn: ({ id, keepTransactions }: DeletePersonVariables) =>
-      personsRepository.archivePerson(id, { keepTransactions }),
-    onSuccess: () => queryClient.invalidateQueries(),
+    mutationFn: ({ id }: DeletePersonVariables) => personsRepository.archivePerson(id),
+    onSuccess: (_: void, { id }: DeletePersonVariables) => {
+      queryClient.setQueryData<Person[]>(personsKeys.list, (list) =>
+        list?.filter((person) => person.id !== id),
+      );
+      // Not returned: the caller's onSuccess (leaving the screen) doesn't wait for the refetch.
+      void queryClient.invalidateQueries({ queryKey: personsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+    },
     networkMode: 'always' as const,
   };
 }
@@ -249,8 +256,8 @@ export function useSavePerson(id?: string, onSaved?: (person: Person) => void) {
 }
 
 /**
- * Delete a person for good: on success the list drops them and the user lands on the Persons tab.
- * `archive(keepTransactions)`; `keeping` says which of the two choices is running.
+ * Delete a person for good, with their transactions: on success the list drops them and the user
+ * lands on the Persons tab.
  */
 export function useArchivePerson(id: string) {
   const queryClient = useQueryClient();
@@ -259,14 +266,14 @@ export function useArchivePerson(id: string) {
   const { isPending, mutate, reset } = mutation;
 
   const archive = useCallback(
-    (keepTransactions: boolean) =>
+    () =>
       guardedMutate(
         {
           isPending,
           mutate: (variables) =>
             mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
         },
-        { id, keepTransactions },
+        { id },
       ),
     [id, isPending, mutate, router],
   );
@@ -274,7 +281,6 @@ export function useArchivePerson(id: string) {
   return {
     archive,
     archiving: isPending,
-    keeping: isPending ? (mutation.variables?.keepTransactions ?? null) : null,
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
     reset,
   };

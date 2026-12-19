@@ -102,9 +102,10 @@ test('pre-filled values submit unchanged (round trip through the resolver)', asy
   expect(onValid.mock.calls[0][0]).toEqual(input());
 });
 
-test('a deleted person kept by name stays selected with the suffix; a deleted occasion leaves the transaction', async () => {
+test('a person an older build hid by name only stays selected with the suffix; a deleted occasion leaves the transaction', async () => {
   const { id } = await createTransaction(input());
-  await personsRepository.archivePerson(personId, { keepTransactions: true });
+  // The state an older build's «delete the person only» left; the app no longer offers it.
+  await local.store.remove('person', personId, { keepTransactions: true });
   await archiveOccasion(occasionId);
   const tx = await getTransaction(id);
   expect(tx).toMatchObject({
