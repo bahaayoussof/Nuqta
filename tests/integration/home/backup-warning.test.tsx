@@ -25,7 +25,7 @@ jest.mock('@/services/backup/backupService', () => ({
 
 const PERMISSION = 'النسخ مش شغال — محتاج إذن جوجل. اضغط للتفعيل.';
 const OFFLINE = 'النسخ هيشتغل أول ما النت يرجع.';
-const DRIVE_NEVER = 'النسخ فشل — لسه مفيش نسخة ناجحة.';
+const ERROR = 'حصل خطأ. حاول تاني.';
 let tree: ReactTestRenderer | null = null;
 let client: QueryClient;
 
@@ -127,7 +127,8 @@ test('while it shows, its text follows the latest failure', async () => {
     await client.invalidateQueries();
   });
   await flush();
-  expect(texts()).toEqual([DRIVE_NEVER]);
+  // An unexpected failure is neither "no internet" nor a Drive error.
+  expect(texts()).toEqual([ERROR]);
 });
 
 test('nothing waiting to be uploaded: no warning, whatever the last attempt said', async () => {
