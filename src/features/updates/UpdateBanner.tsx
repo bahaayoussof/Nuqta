@@ -22,9 +22,9 @@ function megabytes(bytes: number): string {
 }
 
 /**
- * Home's update banner (EAS Update). Updates carry hot fixes (owner, 2026-12-19): one of up to
- * 10 MB downloads by itself and the banner says so; a bigger one shows its size and a Download
- * button. Once downloaded, the app restarts on it when the user leaves the app from one of the
+ * Home's update banner (EAS Update). Updates carry hot fixes (owner, 2026-12-19): on Wi-Fi (or,
+ * in 1.0.0, up to 10 MB) one downloads by itself and the banner says so; otherwise it shows its
+ * size and a Download button (see appUpdate.ts). Once downloaded, the app restarts on it when the user leaves the app from one of the
  * tabs: leaving from a form or a pushed screen would lose what they typed, so it waits for the
  * next time (Home stays mounted under pushed screens, so this still runs).
  * Checks when Home first shows, and when the app comes back to the front (at most hourly).
@@ -50,7 +50,10 @@ export function UpdateBanner() {
   let label: string | null = null;
   let onPress: () => void = () => undefined;
   if (phase === 'large') {
-    message = t('update.large', { size: megabytes(sizeBytes ?? 0) });
+    message =
+      sizeBytes !== null && sizeBytes > 0
+        ? t('update.large', { size: megabytes(sizeBytes) })
+        : t('update.available');
     label = t('update.download');
     onPress = () => void downloadLargeUpdate();
   } else if (phase === 'downloading') {

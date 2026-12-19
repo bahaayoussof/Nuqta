@@ -4,11 +4,15 @@ import { create } from 'zustand';
 
 import { colorsDark, colorsLight } from '@/design-system/palette';
 
+import { NuqtaAppUpdater } from '../../../modules/app-updater';
+
 /**
  * In-app updates (EAS Update). Updates carry hot fixes, so the app keeps itself on the newest
  * published version (owner, 2026-12-19):
- * - An update of up to `AUTO_DOWNLOAD_LIMIT_BYTES` (10 MB) downloads in the background with no
- *   tap. A bigger one waits on Home's card, which shows its size and a Download button.
+ * - APKs from 1.0.1 (native updater module): on Wi-Fi an update downloads in the background with
+ *   no tap; on mobile data it waits on Home's card, which shows its size and a Download button.
+ *   1.0.0 can't tell the network: an update of up to `AUTO_DOWNLOAD_LIMIT_BYTES` (10 MB)
+ *   downloads by itself there and a bigger one waits on the card.
  * - Once downloaded, the app restarts on it when the user leaves the app (goes to the background)
  *   from one of the tabs. Leaving from a form or a pushed screen does not restart, so nothing they
  *   typed is lost; the next time they leave from a tab it does (see UpdateBanner). If the app is
@@ -22,7 +26,7 @@ import { colorsDark, colorsLight } from '@/design-system/palette';
  * (`runStartupUpdate`, used by StartupUpdateGate). A big update is not fetched there either.
  *
  * - `idle`: nothing to show (no update, still checking, or a failed check: a check is quiet).
- * - `large`: an update bigger than the limit was found; it waits for the user's Download tap.
+ * - `large`: an update that waits for the user's Download tap (mobile data, or over the limit).
  * - `downloading`: an update is downloading.
  * - `ready`: downloaded; the app restarts on it when the user leaves the app from a tab.
  * - `failed`: the download failed; the banner offers to try again.
@@ -121,6 +125,28 @@ async function download(): Promise<void> {
   }
 }
 
+/**
+ * Whether an available update waits for the user's Download tap (and shows the card if so).
+ * APKs with the native updater (1.0.1+) know the network: on Wi-Fi (unmetered) every update
+ * downloads by itself, on mobile data every update asks first (owner, 2026-12-19). Older APKs
+ * can't tell, so there an update over `AUTO_DOWNLOAD_LIMIT_BYTES` asks and a smaller one doesn't.
+ */
+async function needsApproval(manifest: unknown): Promise<boolean> {
+  let unmetered: boolean | null = null;
+  try {
+    unmetered = NuqtaAppUpdater ? NuqtaAppUpdater.isUnmeteredNetwork() : null;
+  } catch {
+    unmetered = null;
+  }
+  if (unmetered === true) return false;
+  const size = await updateDownloadSize(manifest);
+  if (unmetered === false || (size !== null && size > AUTO_DOWNLOAD_LIMIT_BYTES)) {
+    useAppUpdate.setState({ phase: 'large', sizeBytes: size });
+    return true;
+  }
+  return false;
+}
+
 let running: Promise<void> | null = null;
 
 async function checkAndDownload(now: number): Promise<void> {
@@ -132,13 +158,7 @@ async function checkAndDownload(now: number): Promise<void> {
   }
   useAppUpdate.setState({ lastCheckAt: now });
   if (!check?.isAvailable) return;
-  if (!useAppUpdate.getState().approved) {
-    const size = await updateDownloadSize(check.manifest);
-    if (size !== null && size > AUTO_DOWNLOAD_LIMIT_BYTES) {
-      useAppUpdate.setState({ phase: 'large', sizeBytes: size });
-      return;
-    }
-  }
+  if (!useAppUpdate.getState().approved && (await needsApproval(check.manifest))) return;
   await download();
 }
 

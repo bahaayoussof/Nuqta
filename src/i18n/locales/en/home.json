@@ -37,11 +37,18 @@
     }
   },
   "update": {
+    "available": "A new version of Nuqta is available.",
     "large": "A new version of Nuqta is available ({{size}} MB).",
     "downloading": "A new version of Nuqta is downloading. It applies when you leave the app.",
     "ready": "The update is ready. It applies when you leave the app.",
     "failed": "The update didn't download. Check your connection and try again.",
     "download": "Download",
     "retry": "Try again"
+  },
+  "apk": {
+    "available": "Nuqta {{version}} is available",
+    "download": "Download",
+    "failedDownload": "The Nuqta update didn't download. Check your connection and try again.",
+    "failedInstall": "The Nuqta update wasn't installed. Try again."
   }
 }

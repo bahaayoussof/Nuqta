@@ -5,8 +5,9 @@ name: OTA update
 # (normally master) and write a short note on what changed. It runs the typecheck and the tests
 # first, then publishes to the "preview" channel, the channel of the APKs that release.yml builds.
 #
-# On the phone the app finds an update by itself. One of up to 10 MB downloads by itself; a bigger
-# one waits on Home's card for a Download tap. Once downloaded, the app restarts on it when the
+# On the phone the app finds an update by itself. From APK 1.0.1 it downloads by itself on Wi-Fi
+# and waits on Home's card for a Download tap on mobile data; 1.0.0 can't tell the network, so
+# there one of up to 10 MB downloads by itself and a bigger one waits for the tap. Once downloaded, the app restarts on it when the
 # user leaves the app from a tab (never from an open form). After a fresh install or "Clear data"
 # the splash waits up to 5 s for the newest update (src/features/updates).
 #
