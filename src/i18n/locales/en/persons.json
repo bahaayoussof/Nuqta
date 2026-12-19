@@ -91,8 +91,6 @@
       "few": "Delete {{name}} and {{n}} transactions",
       "many": "Delete {{name}} and {{n}} transactions"
     },
-    "withTransactionsHint": "They'll be removed for good",
-    "personOnly": "Delete {{name}} only",
-    "personOnlyHint": "Transactions stay under this name, balances unchanged"
+    "withTransactionsHint": "They'll be removed for good"
   }
 }
