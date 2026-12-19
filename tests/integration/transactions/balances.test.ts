@@ -54,11 +54,11 @@ const save = (over: Partial<TransactionInput>, id?: string) =>
 
 /** Runs a mutation the way useMutation does: fn, then its onSuccess invalidation. */
 async function run<T>(
-  opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: () => unknown },
+  opts: { mutationFn: (v: T) => Promise<unknown>; onSuccess: (data: undefined, v: T) => unknown },
   v: T,
 ) {
   await opts.mutationFn(v);
-  await opts.onSuccess();
+  await opts.onSuccess(undefined, v);
 }
 
 /** What every screen reads, from the (possibly cached) queries. */
