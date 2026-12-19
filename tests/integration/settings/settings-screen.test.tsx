@@ -12,6 +12,7 @@ import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -37,6 +38,8 @@ let setColorScheme: jest.SpyInstance;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   // 011: Settings loads the language choice; Jest's "phone" is en-US, so pin Arabic.
   await AsyncStorage.setItem('nuqta.language', 'ar');
   qc = new QueryClient({

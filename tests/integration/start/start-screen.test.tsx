@@ -14,6 +14,7 @@ import * as gateModule from '@/features/store/useStoreGate';
 import i18n from '@/i18n';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 // Rendered screens over a real local store: 5 s timed out under full-suite load.
 jest.setTimeout(15_000);
@@ -25,6 +26,9 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+  // Backup encryption (M1) draws its key and nonce from here.
+  getRandomBytesAsync: async (n: number) =>
+    new Uint8Array(jest.requireActual('node:crypto').randomBytes(n)),
 }));
 
 const backup: DriveBackup = {
@@ -54,6 +58,8 @@ let qc: QueryClient;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   await act(async () => {
     await i18n.changeLanguage('ar');
   });

@@ -53,6 +53,7 @@ import {
 } from '@/services/local/localStore';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-'));
 const otherDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-other-'));
@@ -70,6 +71,9 @@ jest.mock('expo-file-system', () =>
 );
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+  // Backup encryption (M1) draws its key and nonce from here.
+  getRandomBytesAsync: async (n: number) =>
+    new Uint8Array(jest.requireActual('node:crypto').randomBytes(n)),
 }));
 
 // --- Fake Google and Drive ---------------------------------------------------------------------
@@ -215,6 +219,8 @@ beforeEach(async () => {
   await closeLocalStore();
   for (const f of readdirSync(mockDir)) rmSync(join(mockDir, f), { force: true });
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   resetDeviceIdCache();
   files = [];
   clock = Date.UTC(2026, 11, 12, 10);
@@ -241,7 +247,12 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   const result = await linkDrive();
   expect(result.kind).toBe('backed_up');
   expect(files).toHaveLength(1);
-  expect(files[0]).toMatchObject({ deviceId: await getDeviceId(), schema: 3, persons: 1, encrypted: 1 });
+  expect(files[0]).toMatchObject({
+    deviceId: await getDeviceId(),
+    schema: 3,
+    persons: 1,
+    encrypted: 1,
+  });
   // The bytes on Drive are encrypted (M1), not the plaintext store.
   expect(isEncryptedBackup(files[0].bytes)).toBe(true);
   const state = await readBackupState();

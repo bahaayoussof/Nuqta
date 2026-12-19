@@ -122,6 +122,8 @@ test.each([0, 1000000001, 1.5, 'abc', '5x'])(
 test('local amount CHECK accepts 1 and 1000000000', async () => {
   const db = openNodeSqliteDb();
   await runMigrations(db);
+  // Schema 3 (M5): a transaction needs its person.
+  await insertPerson(db, 'p1', 'Ali');
   await insertTx(db, 'min', 1);
   await insertTx(db, 'max', 1000000000);
   expect(
