@@ -41,13 +41,18 @@ export function reasonKey(code: BackupErrorCode): string {
 
 export type BackupWarning = 'permission' | 'offline' | 'drive';
 
+/** Which warning a failure shows. */
+export function warningFor(code: BackupErrorCode): BackupWarning {
+  if (isPermission(code)) return 'permission';
+  return code === 'offline' ? 'offline' : 'drive';
+}
+
 /** The warning due now, or null: only while backups fail, and once per 0 / 7 / 30-day step. */
 export function dueWarning(state: BackupState, now: number): BackupWarning | null {
   if (!state.linkedEmail || !state.lastError || state.failingSince === null) return null;
   const step = WARNING_AFTER_DAYS[state.warningsShown];
   if (step === undefined || now - state.failingSince < step * DAY_MS) return null;
-  if (isPermission(state.lastError)) return 'permission';
-  return state.lastError === 'offline' ? 'offline' : 'drive';
+  return warningFor(state.lastError);
 }
 
 /**

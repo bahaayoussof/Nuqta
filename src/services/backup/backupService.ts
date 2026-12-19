@@ -20,7 +20,7 @@ import {
 } from './deviceState';
 import { createDriveClient, type DriveBackup, type DriveClient } from './driveClient';
 import { eraseDevice } from './eraseDevice';
-import { BackupError, toBackupError } from './errors';
+import { BackupError, type BackupErrorCode, toBackupError } from './errors';
 import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
@@ -56,9 +56,11 @@ function defaultDeps(): BackupDeps {
   return defaults;
 }
 
-/** Tests only: swap Google and Drive for fakes. */
+/** Tests only: swap Google and Drive for fakes (and forget the last retry on return). */
 export function setBackupDeps(deps: BackupDeps | null): void {
   defaults = deps;
+  retrying = null;
+  lastRetryAt = -Infinity;
 }
 
 /** One backup operation at a time: an automatic backup never runs inside a restore or merge. */
@@ -360,6 +362,49 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
     if ((await store.changeStamp()) === state.lastStamp) return null;
     return attempt(deps, () => backupUnlessConflict(deps, store)).catch(() => null);
   });
+}
+
+/**
+ * Failures that clear up by themselves: no connection, or Drive or Play Services answering badly
+ * for a moment. The others wait for the user (permission, a full Drive, a full phone).
+ */
+const RETRY_ON_RETURN: ReadonlySet<BackupErrorCode> = new Set(['offline', 'generic', 'unavailable']);
+export const clearsByItself = (code: BackupErrorCode | null): boolean =>
+  code !== null && RETRY_ON_RETURN.has(code);
+/** One retry per return to the app, however many screens ask for it. */
+export const RETRY_GAP_MS = 30 * 1000;
+let retrying: Promise<BackupResult | null> | null = null;
+let lastRetryAt = -Infinity;
+
+/**
+ * The app is on screen again (or just opened) after a backup failed for a reason that clears by
+ * itself: tries once more, before Home decides on its warning. An automatic backup runs as the app
+ * leaves the screen, where Android may already have cut its network (battery saver, background
+ * data off, the app frozen), so its "no internet" is often stale by the time the user is back.
+ * With nothing left to upload the failure is simply cleared. Resolves null when nothing was
+ * uploaded (nothing to try, nothing to upload, or the retry failed, recorded as a failed attempt).
+ */
+export function retryFailedBackup(deps = defaultDeps()): Promise<BackupResult | null> {
+  if (retrying) return retrying;
+  if (deps.now() - lastRetryAt < RETRY_GAP_MS) return Promise.resolve(null);
+  lastRetryAt = deps.now();
+  const run = exclusive(async () => {
+    const store = currentStoreOrNull();
+    const state = await readBackupState();
+    if (!store || !state.linkedEmail || state.conflict) return null;
+    if (!clearsByItself(state.lastError)) return null;
+    // Drive already has everything (nothing changed since the last backup, or the notebook is
+    // empty): there is nothing to upload, so that failure no longer matters.
+    if (!(await hasUnsavedChanges())) {
+      await writeBackupState(SUCCEEDED);
+      return null;
+    }
+    return attempt(deps, () => backupUnlessConflict(deps, store)).catch(() => null);
+  }).finally(() => {
+    if (retrying === run) retrying = null;
+  });
+  retrying = run;
+  return run;
 }
 
 /**
