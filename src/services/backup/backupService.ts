@@ -2,6 +2,7 @@
 // newest-`updated_at` merge). The store stays the only source of truth; Drive holds copies.
 import Constants from 'expo-constants';
 
+import { reportError } from '@/services/diagnostics/sentry';
 import {
   currentStoreOrNull,
   type LocalStore,
@@ -74,6 +75,15 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * An unexpected backup failure is a bug, not a condition the screens explain: report the
+ * original error so it reaches the developer instead of hiding behind the banner. Expected
+ * failures (offline, permission, drive_full, ...) are not reported.
+ */
+function reportUnexpected(error: BackupError): void {
+  if (error.code === 'generic') reportError('backup', error.cause ?? error);
+}
+
+/**
  * A backup run (on demand or automatic): a failure is recorded as a failed attempt with its reason,
  * never skipped in silence, and starts the warning's clock. `lastSuccessAt` is left as it was. A
  * cancelled Google screen is not a failure. Rethrows.
@@ -83,6 +93,7 @@ async function attempt<T>(deps: BackupDeps, fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (e) {
     const error = toBackupError(e);
+    reportUnexpected(error);
     if (error.code !== 'cancelled') {
       const now = deps.now();
       const { failingSince } = await readBackupState();
@@ -348,7 +359,9 @@ export function deleteAccount(deps = defaultDeps(), erase: () => Promise<void> =
       }
       await erase();
     } catch (e) {
-      throw toBackupError(e);
+      const error = toBackupError(e);
+      reportUnexpected(error);
+      throw error;
     }
   });
 }
@@ -497,7 +510,9 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
       });
       return store;
     } catch (e) {
-      throw toBackupError(e);
+      const error = toBackupError(e);
+      reportUnexpected(error);
+      throw error;
     }
   });
 }
@@ -527,7 +542,9 @@ export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null
       if (!(await signIn(deps))) return null;
       return newestWithData(await deps.drive.list());
     } catch (e) {
-      throw toBackupError(e);
+      const error = toBackupError(e);
+      reportUnexpected(error);
+      throw error;
     }
   });
 }
