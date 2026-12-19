@@ -20,6 +20,7 @@ import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
+import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
 import { UpdateBanner } from '@/features/updates/UpdateBanner';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
@@ -129,6 +130,7 @@ export default function HomeScreen() {
         />
         <View style={styles.lowerContent}>
           <UpdateBanner />
+          <ApkUpdateCard />
           <BackupWarning />
           {body}
         </View>
