@@ -32,6 +32,7 @@ import {
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
+import { isEncryptedBackup } from '@/services/backup/backupCrypto';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
@@ -52,6 +53,7 @@ import {
 } from '@/services/local/localStore';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-'));
 const otherDir = mkdtempSync(join(tmpdir(), 'nuqta-backup-other-'));
@@ -69,6 +71,9 @@ jest.mock('expo-file-system', () =>
 );
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+  // Backup encryption (M1) draws its key and nonce from here.
+  getRandomBytesAsync: async (n: number) =>
+    new Uint8Array(jest.requireActual('node:crypto').randomBytes(n)),
 }));
 
 // --- Fake Google and Drive ---------------------------------------------------------------------
@@ -84,6 +89,8 @@ const md5 = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex')
 
 /** Whether the user allowed Drive on Google's consent screen (sign-in can leave it unticked). */
 let driveAllowed: boolean;
+/** Whether the last folder lookup found more than one "Nuqta" folder (L6). */
+let folderAmbiguous: boolean;
 const requireDrive = () => {
   if (!driveAllowed) throw new BackupError('permission');
 };
@@ -118,6 +125,7 @@ const drive: DriveClient = {
     requireDrive();
     files = [];
   }),
+  wasFolderAmbiguous: () => folderAmbiguous,
 };
 
 const auth = {
@@ -211,11 +219,14 @@ beforeEach(async () => {
   await closeLocalStore();
   for (const f of readdirSync(mockDir)) rmSync(join(mockDir, f), { force: true });
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   resetDeviceIdCache();
   files = [];
   clock = Date.UTC(2026, 11, 12, 10);
   corruptNextUpload = false;
   driveAllowed = true;
+  folderAmbiguous = false;
   nextId = 0;
   jest.clearAllMocks();
   setBackupDeps(deps);
@@ -236,7 +247,14 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   const result = await linkDrive();
   expect(result.kind).toBe('backed_up');
   expect(files).toHaveLength(1);
-  expect(files[0]).toMatchObject({ deviceId: await getDeviceId(), schema: 2, persons: 1 });
+  expect(files[0]).toMatchObject({
+    deviceId: await getDeviceId(),
+    schema: 3,
+    persons: 1,
+    encrypted: 1,
+  });
+  // The bytes on Drive are encrypted (M1), not the plaintext store.
+  expect(isEncryptedBackup(files[0].bytes)).toBe(true);
   const state = await readBackupState();
   expect(state).toMatchObject({
     linkedEmail: 'me@example.com',
@@ -245,6 +263,25 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
     conflict: null,
   });
   expect(leftovers()).toEqual([]);
+});
+
+// --- a Drive folder lookup that finds more than one "Nuqta" folder (L6) ------------------------
+
+test('two Nuqta folders on Drive are remembered on the device until the extras are gone', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  folderAmbiguous = true;
+  await linkDrive();
+  expect((await readBackupState()).driveFolderDuplicate).toBe(true);
+
+  folderAmbiguous = false;
+  await backupNow();
+  expect((await readBackupState()).driveFolderDuplicate).toBe(false);
+});
+
+test('one Nuqta folder: no duplicate is recorded', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect((await readBackupState()).driveFolderDuplicate).toBe(false);
 });
 
 test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, async () => {

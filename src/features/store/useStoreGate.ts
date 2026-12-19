@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { isStarted, markStarted } from '@/services/backup/deviceState';
+import { reportError } from '@/services/diagnostics/sentry';
 import { LocalStoreError } from '@/services/local/db';
 import { openLocalStore } from '@/services/local/localStore';
 
@@ -12,11 +13,16 @@ export type StoreGateState =
   | 'upgrade_failed'
   | 'storage_full'
   | 'update_required'
-  | 'unreadable';
+  | 'unreadable'
+  /** The old notebook could not be moved over: its file is intact and the next start retries. */
+  | 'legacy_import_failed';
 
 export const storeGateKey = ['store', 'gate'] as const;
 
-function stateOf(error: unknown): Exclude<StoreGateState, 'opening' | 'ready'> {
+/** The screen state for a store-open failure. Exported for the store-gate tests. */
+export function storeGateStateOf(
+  error: unknown,
+): Exclude<StoreGateState, 'opening' | 'ready'> {
   if (!(error instanceof LocalStoreError)) return 'failed';
   switch (error.category) {
     case 'newer_schema':
@@ -27,6 +33,8 @@ function stateOf(error: unknown): Exclude<StoreGateState, 'opening' | 'ready'> {
       return 'upgrade_failed';
     case 'storage_full':
       return 'storage_full';
+    case 'legacy_import_failed':
+      return 'legacy_import_failed';
     default:
       return 'failed';
   }
@@ -37,12 +45,18 @@ function stateOf(error: unknown): Exclude<StoreGateState, 'opening' | 'ready'> {
  * records (brought over from the account-based build) has nothing to start: it opens to Home.
  */
 export async function openStoreGate(): Promise<{ started: boolean }> {
-  const store = await openLocalStore();
-  if (await isStarted()) return { started: true };
-  const c = await store.counts();
-  if (c.persons + c.occasions + c.transactions === 0) return { started: false };
-  await markStarted();
-  return { started: true };
+  try {
+    const store = await openLocalStore();
+    if (await isStarted()) return { started: true };
+    const c = await store.counts();
+    if (c.persons + c.occasions + c.transactions === 0) return { started: false };
+    await markStarted();
+    return { started: true };
+  } catch (error) {
+    // A store failure the screens explain is expected; anything else is a bug worth reporting.
+    if (!(error instanceof LocalStoreError)) reportError('store-gate', error);
+    throw error;
+  }
 }
 
 /**
@@ -61,7 +75,7 @@ export function useStoreGate() {
   const state: StoreGateState = query.isPending
     ? 'opening'
     : query.isError
-      ? stateOf(query.error)
+      ? storeGateStateOf(query.error)
       : 'ready';
   return {
     state,

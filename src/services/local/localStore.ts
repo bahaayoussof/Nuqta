@@ -4,16 +4,11 @@
 //
 // `createLocalStore(db)` binds the store API to an open `Db`; `openLocalStore()` opens the
 // device's file after proving from its bytes that this build supports it (007 store safety).
-import {
-  type BalanceInput,
-  type BalanceStatus,
-  deriveBalance,
-  type Direction,
-} from '@/lib/balance';
+import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
 
 import { type Db, LocalStoreError, openDb, type OpenDb, type SqlParam } from './db';
 import { finishPendingSwap, readSchemaVersion } from './dbFiles';
-import { importLegacyStore } from './legacyStore';
+import { findLegacyStoreFile, importLegacyStore } from './legacyStore';
 import { RECORD_TABLES, runMigrations, SCHEMA_VERSION } from './schema';
 
 export type Entity = 'person' | 'occasion' | 'transaction';
@@ -85,7 +80,11 @@ async function forget(tx: Db, table: string, where: string, params: SqlParam[] =
 /**
  * Keeps references whole after a delete or a merge: a transaction whose person is gone goes too,
  * a transaction whose occasion is gone loses the occasion, and a deleted person kept only for
- * their transactions (name only) goes once none is left.
+ * their transactions (name only) goes once none is left. This is the merge's delete-wins
+ * cascade (M5): when the other copy deleted a person, the transactions this device added for
+ * them go too. A transaction whose person or occasion exists in NEITHER copy and was deleted in
+ * neither is a true orphan: the merge refuses it before this runs (storeFiles.mergeIncoming),
+ * so this never deletes one.
  */
 export async function tidyReferences(tx: Db): Promise<void> {
   await forget(tx, 'transactions', 'person_id NOT IN (SELECT id FROM persons)');
@@ -202,10 +201,21 @@ export async function createLocalStore(db: Db) {
     /** Runs `fn` after every queued write of this store, and before any later one. */
     serial: <T>(fn: () => Promise<T>) => serial(db, fn),
 
-    list: (entity: Entity) =>
-      db.getAllAsync<LocalRecord>(
-        `SELECT * FROM ${ENTITIES[entity].table} WHERE archived_at IS NULL`,
-      ),
+    // Pagination is opt-in (L2): the screens need full lists, so a hard cap would break them.
+    // Callers that only need a page pass { limit, offset }.
+    list: (entity: Entity, page: { limit?: number; offset?: number } = {}) => {
+      const params: SqlParam[] = [];
+      let sql = `SELECT * FROM ${ENTITIES[entity].table} WHERE archived_at IS NULL`;
+      if (page.limit !== undefined) {
+        sql += ' LIMIT ?';
+        params.push(Math.max(0, Math.floor(page.limit)));
+      }
+      if (page.offset !== undefined) {
+        sql += ' OFFSET ?';
+        params.push(Math.max(0, Math.floor(page.offset)));
+      }
+      return db.getAllAsync<LocalRecord>(sql, params);
+    },
 
     get: (entity: Entity, id: string) => getRecord(db, entity, id),
 
@@ -214,33 +224,50 @@ export async function createLocalStore(db: Db) {
      * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
      * resolve (FR-012): the joins do not filter on `archived_at`.
      */
-    listTransactionsWithNames: () =>
-      db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
-        `SELECT t.*, p.name AS person_name, o.title AS occasion_title
+    listTransactionsWithNames: (page: { limit?: number; offset?: number } = {}) => {
+      const params: SqlParam[] = [];
+      let sql = `SELECT t.*, p.name AS person_name, o.title AS occasion_title
          FROM transactions t
          LEFT JOIN persons p ON p.id = t.person_id
          LEFT JOIN occasions o ON o.id = t.occasion_id
          WHERE t.archived_at IS NULL
-         ORDER BY t.transaction_date DESC, t.created_at DESC`,
-      ),
+         ORDER BY t.transaction_date DESC, t.created_at DESC`;
+      if (page.limit !== undefined) {
+        sql += ' LIMIT ?';
+        params.push(Math.max(0, Math.floor(page.limit)));
+      }
+      if (page.offset !== undefined) {
+        sql += ' OFFSET ?';
+        params.push(Math.max(0, Math.floor(page.offset)));
+      }
+      return db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
+        sql,
+        params,
+      );
+    },
 
     /**
-     * 005 (research R9): each person's balance over its active transactions. Rows are read, never
-     * summed in SQL; `deriveBalance` accumulates in `BigInt`, so the result is exact.
+     * 005 (research R9): each person's balance over its active transactions, from a SQL
+     * aggregate (L2). The sums are cast to text, so the result is exact for any number of
+     * transactions — `deriveBalanceFromTotals` accumulates in `BigInt`, never in a float.
      */
     balances: async (): Promise<Map<string, { balanceMinor: bigint; status: BalanceStatus }>> => {
       const rows = await db.getAllAsync<{
         person_id: string;
-        direction: Direction;
-        amount_minor: number;
-      }>('SELECT person_id, direction, amount_minor FROM transactions WHERE archived_at IS NULL');
-      const byPerson = new Map<string, BalanceInput[]>();
-      for (const row of rows) {
-        const items = byPerson.get(row.person_id) ?? [];
-        items.push({ direction: row.direction, amountMinor: row.amount_minor });
-        byPerson.set(row.person_id, items);
-      }
-      return new Map([...byPerson].map(([id, items]) => [id, deriveBalance(items)]));
+        received: string;
+        paid: string;
+      }>(
+        `SELECT person_id,
+                CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+           FROM transactions WHERE archived_at IS NULL GROUP BY person_id`,
+      );
+      return new Map(
+        rows.map((r) => [
+          r.person_id,
+          deriveBalanceFromTotals(BigInt(r.received), BigInt(r.paid)),
+        ]),
+      );
     },
 
     /** 005: active transactions per occasion (a count, not money). */
@@ -406,9 +433,17 @@ export async function openLocalStore(): Promise<LocalStore> {
   }
   try {
     const store = await createLocalStore(db);
-    // A notebook from the account-based build moves over once; a failed copy leaves the store
-    // empty and is tried again on the next start.
-    await importLegacyStore(store).catch(() => false);
+    // A notebook from the account-based build moves over once. A failed copy is a user-visible,
+    // retryable error (M4): the old file stays untouched and the next start tries again, instead
+    // of silently opening an empty ledger.
+    const legacy = await findLegacyStoreFile();
+    if (legacy !== null) {
+      try {
+        await importLegacyStore(store, legacy);
+      } catch (e) {
+        throw new LocalStoreError('legacy_import_failed', e);
+      }
+    }
     handle = db;
     current = store;
     return store;

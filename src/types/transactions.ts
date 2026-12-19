@@ -1,6 +1,13 @@
 import type { Direction } from '@/lib/balance';
 export type { Direction };
 
+/** One transaction is 1 … 1 000 000 000 minor units (10,000,000 EGP — spec FR-002). */
+export const TRANSACTION_AMOUNT_MIN_MINOR = 1;
+export const TRANSACTION_AMOUNT_MAX_MINOR = 1_000_000_000;
+
+/** Mirrored by the `transactions.note` check constraint. */
+export const TRANSACTION_NOTE_MAX_LENGTH = 500;
+
 /** Mirrors the local `transactions` table (005 data-model §2). "Deleted" = archived (one-way). */
 export interface Transaction {
   id: string;

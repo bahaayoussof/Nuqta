@@ -12,6 +12,12 @@ export type BackupErrorCode =
   | 'corrupt'
   | 'not_found'
   | 'storage_full'
+  /** A backup encrypted with a key this device does not have (M1). */
+  | 'key_missing'
+  /** A backup or store whose records point at missing people or occasions (M5). */
+  | 'orphaned_references'
+  /** A backup or store row that breaks the app's limits (M5/L9). */
+  | 'invalid_data'
   | 'generic';
 
 export class BackupError extends Error {
@@ -36,6 +42,9 @@ const ERROR_KEYS: Record<BackupErrorCode, string> = {
   corrupt: 'backup:errors.corrupt',
   not_found: 'backup:errors.notFound',
   storage_full: 'backup:store.storageFull',
+  key_missing: 'backup:errors.keyMissing',
+  orphaned_references: 'backup:errors.orphanedReferences',
+  invalid_data: 'backup:errors.invalidData',
   generic: 'backup:errors.generic',
 };
 
@@ -47,6 +56,8 @@ export function toBackupError(e: unknown): BackupError {
   const category = (e as { category?: string } | null)?.category;
   if (category === 'storage_full') return new BackupError('storage_full', e);
   if (category === 'newer_schema') return new BackupError('newer_schema', e);
+  if (category === 'orphaned_references') return new BackupError('orphaned_references', e);
+  if (category === 'invalid_data') return new BackupError('invalid_data', e);
   if (category === 'unreadable' || category === 'upgrade_failed')
     return new BackupError('corrupt', e);
   return new BackupError('generic', e);

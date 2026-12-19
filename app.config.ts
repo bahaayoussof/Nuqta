@@ -16,6 +16,10 @@ import { colorsDark, colorsLight } from './src/design-system/palette.ts';
  * - checkAutomatically `NEVER`: the app does not download anything on its own at launch. Home
  *   checks, shows a banner, and downloads only when the user taps Update
  *   (src/features/updates).
+ * - Code signing (audit M3) is off for now (owner, 2026-12-19): EAS Update code signing needs a
+ *   Production or Enterprise Expo plan, and an APK that embeds the certificate rejects every
+ *   unsigned update. The public certificate stays at `certs/code-signing-certificate.pem` (the
+ *   private key is the EXPO_UPDATES_PRIVATE_KEY repo secret) for when the plan allows it.
  */
 const projectId = (config: Partial<ExpoConfig>): string =>
   (config.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? '';
@@ -31,6 +35,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     plugins: [
       ...(config.plugins ?? []),
+      // Sentry (audit L8): native crash reporting and source-map upload in EAS builds. The upload
+      // needs SENTRY_AUTH_TOKEN in the EAS environment; the org and project are not secrets.
+      [
+        '@sentry/react-native/expo',
+        { url: 'https://de.sentry.io/', organization: '0a087956f70f', project: 'nuqta' },
+      ],
       [
         'expo-font',
         {

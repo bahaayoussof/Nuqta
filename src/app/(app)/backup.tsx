@@ -128,10 +128,16 @@ export default function BackupScreen() {
             <Text style={[styles.text, { color: colors.textSecondary }]}>
               {t('backup:screen.intro')}
             </Text>
-
             {errorKey ? (
               <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
                 {t(errorKey)}
+              </Text>
+            ) : null}
+
+            {/* More than one "Nuqta" folder on Drive (L6): backups may land in the wrong one. */}
+            {state?.driveFolderDuplicate ? (
+              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
+                {t('backup:screen.folderDuplicate')}
               </Text>
             ) : null}
 

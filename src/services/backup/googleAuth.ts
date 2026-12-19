@@ -154,10 +154,12 @@ export function createGoogleAuth(
       const current = token ?? (await native?.getAccessToken(DRIVE_SCOPES).catch(() => null));
       token = null;
       if (!current) return;
-      // Best effort: unlinking always succeeds on the device even offline.
-      await fetchImpl(`${REVOKE_URL}?token=${encodeURIComponent(current)}`, {
+      // Best effort: unlinking always succeeds on the device even offline. The token goes in
+      // the POST body (M2), never in the URL: a URL is logged by proxies and server logs.
+      await fetchImpl(REVOKE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `token=${encodeURIComponent(current)}`,
       }).catch(() => undefined);
       await native?.clearToken(current).catch(() => undefined);
     },

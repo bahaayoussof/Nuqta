@@ -36,6 +36,9 @@ export function reasonKey(code: BackupErrorCode): string {
   if (code === 'offline') return 'backup:reasons.offline';
   if (code === 'drive_full') return 'backup:reasons.driveFull';
   if (code === 'storage_full') return 'backup:reasons.storageFull';
+  if (code === 'key_missing') return 'backup:reasons.keyMissing';
+  if (code === 'orphaned_references') return 'backup:reasons.orphanedReferences';
+  if (code === 'invalid_data') return 'backup:reasons.invalidData';
   return 'backup:reasons.drive';
 }
 
