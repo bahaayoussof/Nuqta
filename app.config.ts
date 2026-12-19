@@ -16,6 +16,11 @@ import { colorsDark, colorsLight } from './src/design-system/palette.ts';
  * - checkAutomatically `NEVER`: the app does not download anything on its own at launch. Home
  *   checks, shows a banner, and downloads only when the user taps Update
  *   (src/features/updates).
+ * - Code signing (audit M3): `codeSigningCertificate` is the public certificate committed at
+ *   `certs/code-signing-certificate.pem`; the private key is never in the repo — `eas update`
+ *   signs with `--private-key-path` (see .github/workflows/ota-update.yml). Signing takes effect
+ *   only after a new APK build embeds the certificate; until then updates are still accepted
+ *   unsigned. Requires a Production/Enterprise Expo plan.
  */
 const projectId = (config: Partial<ExpoConfig>): string =>
   (config.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? '';
@@ -28,6 +33,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       url: `https://u.expo.dev/${projectId(config)}`,
       checkAutomatically: 'NEVER',
       fallbackToCacheTimeout: 0,
+      codeSigningCertificate: './certs/code-signing-certificate.pem',
+      codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
     },
     plugins: [
       ...(config.plugins ?? []),
