@@ -4,7 +4,7 @@
 // leaves the app from a tab (Android 12+, one-time OK given), or Android asks right away. OTA
 // updates always go first: the two cards never show together. Also the OTA Wi-Fi rule: on Wi-Fi an
 // update downloads by itself, on mobile data it waits for a tap.
-import { AppState, type AppStateStatus, Text } from 'react-native';
+import { AppState, type AppStateStatus, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/design-system/Button';
@@ -120,13 +120,19 @@ const press = async () => {
   await flush();
 };
 
+const realOS = Platform.OS;
+const setOS = (os: string) =>
+  Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
+
 beforeAll(() => {
   (globalThis as { __DEV__: boolean }).__DEV__ = false;
+  setOS('android');
   globalThis.fetch = mockHttp as unknown as typeof fetch;
 });
 
 afterAll(() => {
   (globalThis as { __DEV__: boolean }).__DEV__ = dev;
+  setOS(realOS);
   globalThis.fetch = realFetch;
 });
 

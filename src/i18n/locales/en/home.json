@@ -47,6 +47,7 @@
     "available": "Nuqta {{version}} is available",
     "download": "Download",
     "failedDownload": "The Nuqta update didn't download. Check your connection and try again.",
-    "failedInstall": "The Nuqta update wasn't installed. Try again."
+    "failedInstall": "The Nuqta update wasn't installed. Try again.",
+    "failedOpen": "The Nuqta download link didn't open. Try again."
   }
 }

@@ -1,4 +1,6 @@
+import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
@@ -17,8 +19,11 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
- * - Off when Google Play installed the app (Play updates it) and in APKs without the native module
- *   (1.0.0, Expo Go, Jest).
+ * - APKs with no native module (1.0.0, sent this code by OTA): the card's Download opens the APK's
+ *   GitHub link in the browser, which downloads it, and the card goes away for the rest of that
+ *   launch; if the link can't open, the banner offers Try again. Their version is the app
+ *   config's: an OTA keeps the APK's version, because the bump lands only with native changes.
+ * - Off in development, outside Android, and when Google Play installed the app (Play updates it).
  *
  * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or busy in the
  *   background: downloading, downloaded, installing).
@@ -46,7 +51,9 @@ interface ApkUpdateState {
   release: ApkRelease | null;
   fileUri: string | null;
   lastCheckAt: number | null;
-  failedStep: 'download' | 'install' | null;
+  failedStep: 'download' | 'install' | 'open' | null;
+  /** No native module: the version whose link was opened this launch isn't offered again. */
+  openedVersion: string | null;
   /** Settings was opened for the one-time OK; the install goes on when the app is back. */
   awaitingPermission: boolean;
   /** Android kept its confirmation screen while the app was in the background. */
@@ -59,6 +66,7 @@ const initial: ApkUpdateState = {
   fileUri: null,
   lastCheckAt: null,
   failedStep: null,
+  openedVersion: null,
   awaitingPermission: false,
   confirmPending: false,
 };
@@ -69,9 +77,10 @@ export function resetApkUpdate(): void {
   useApkUpdate.setState({ ...initial });
 }
 
-/** APK updates run only in release APKs that have the native module and weren't installed by Play. */
+/** APK updates run only in release builds on Android that Google Play didn't install. */
 export function apkUpdatesEnabled(): boolean {
-  if (__DEV__ || !NuqtaAppUpdater) return false;
+  if (__DEV__ || Platform.OS !== 'android') return false;
+  if (!NuqtaAppUpdater) return true; // 1.0.0: the browser fallback.
   try {
     return NuqtaAppUpdater.installerPackageName() !== PLAY_STORE;
   } catch {
@@ -125,6 +134,17 @@ export function pickRelease(releases: unknown): ApkRelease | null {
   return best;
 }
 
+/** The installed version: the APK's own, or the app config's in APKs without the module. */
+export function installedVersion(): string | null {
+  try {
+    if (NuqtaAppUpdater) return NuqtaAppUpdater.versionName();
+  } catch {
+    return null;
+  }
+  const v = Constants.expoConfig?.version;
+  return typeof v === 'string' && parseVersion(v) ? v : null;
+}
+
 function apkPath(version: string): string {
   return `${FileSystem.cacheDirectory ?? ''}nuqta-${version}.apk`;
 }
@@ -149,8 +169,13 @@ async function check(now: number): Promise<void> {
   } catch {
     return; // Offline or rate-limited: say nothing, try again on a later check.
   }
-  const installed = NuqtaAppUpdater?.versionName() ?? null;
+  const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) return;
+  if (!NuqtaAppUpdater) {
+    if (useApkUpdate.getState().openedVersion === release.version) return;
+    useApkUpdate.setState({ phase: 'available', release, failedStep: null });
+    return;
+  }
   const known = useApkUpdate.getState().release;
   // The same version is already on its way or downloaded: leave it.
   if (known?.version === release.version && useApkUpdate.getState().phase !== 'idle') return;
@@ -196,12 +221,24 @@ async function download(): Promise<void> {
   await afterDownload();
 }
 
+/** No native module: open the APK's link in the browser, which downloads it. */
+async function openInBrowser(): Promise<void> {
+  const { release } = useApkUpdate.getState();
+  if (!release) return;
+  useApkUpdate.setState({ phase: 'idle', openedVersion: release.version, failedStep: null });
+  try {
+    await Linking.openURL(release.url);
+  } catch {
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'open', openedVersion: null });
+  }
+}
+
 /** Home card's Download: the card goes away and the APK downloads in the background. */
 export function downloadApkUpdate(): Promise<void> {
   if (!apkUpdatesEnabled() || useApkUpdate.getState().phase !== 'available') {
     return Promise.resolve();
   }
-  return run(download);
+  return run(NuqtaAppUpdater ? download : openInBrowser);
 }
 
 /**
@@ -272,6 +309,7 @@ export function resumeApkUpdate(): Promise<void> {
 export function retryApkUpdate(): Promise<void> {
   const { phase, failedStep, fileUri } = useApkUpdate.getState();
   if (phase !== 'failed') return Promise.resolve();
+  if (failedStep === 'open') return run(openInBrowser);
   if (failedStep === 'install' && fileUri) {
     useApkUpdate.setState({ phase: 'downloaded', failedStep: null });
     return run(afterDownload);

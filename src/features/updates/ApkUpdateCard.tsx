@@ -54,7 +54,14 @@ export function ApkUpdateCard() {
 
   const failed = phase === 'failed';
   let message = t('apk.available', { version });
-  if (failed) message = failedStep === 'install' ? t('apk.failedInstall') : t('apk.failedDownload');
+  if (failed) {
+    message =
+      failedStep === 'install'
+        ? t('apk.failedInstall')
+        : failedStep === 'open'
+          ? t('apk.failedOpen')
+          : t('apk.failedDownload');
+  }
 
   return (
     <View
