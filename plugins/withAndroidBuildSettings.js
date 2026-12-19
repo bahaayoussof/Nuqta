@@ -1,6 +1,8 @@
-// APK size settings. `android/` is generated (gitignored), so they live here to survive prebuild and
+// APK size and R8 settings. `android/` is generated (gitignored), so they live here to survive prebuild and
 // reach EAS builds. Do not set these keys by hand in android/gradle.properties.
-const { withGradleProperties } = require('expo/config-plugins');
+const fs = require('fs');
+const path = require('path');
+const { withDangerousMod, withGradleProperties } = require('expo/config-plugins');
 
 const SETTINGS = {
   // R8 and resource shrinking, release builds only (read in android/app/build.gradle).
@@ -15,7 +17,31 @@ const SETTINGS = {
   'expo.webp.enabled': 'false',
 };
 
+// R8 rules added to android/app/proguard-rules.pro.
+// - Sentry Android 8.69.0 (pulled in by @sentry/react-native) refers to android.app.AnrWarningResult,
+//   which exists only from Android 17 (API 37). With compileSdk 36 R8 stops on the missing class
+//   (minifyReleaseWithR8). That code runs only on API 37+, so telling R8 not to warn is safe. Drop
+//   this line once compileSdk is 37 or higher.
+const PROGUARD_RULES = ['-dontwarn android.app.AnrWarningResult'];
+
+function withProguardRules(config) {
+  return withDangerousMod(config, [
+    'android',
+    async (next) => {
+      const file = path.join(next.modRequest.platformProjectRoot, 'app', 'proguard-rules.pro');
+      const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      const missing = PROGUARD_RULES.filter((rule) => !current.includes(rule));
+      if (missing.length > 0) {
+        const lead = current === '' || current.endsWith('\n') ? '' : '\n';
+        fs.writeFileSync(file, `${current}${lead}${missing.join('\n')}\n`);
+      }
+      return next;
+    },
+  ]);
+}
+
 module.exports = function withAndroidBuildSettings(config) {
+  config = withProguardRules(config);
   return withGradleProperties(config, (next) => {
     for (const [key, value] of Object.entries(SETTINGS)) {
       const existing = next.modResults.filter((p) => p.type === 'property' && p.key === key);
