@@ -104,17 +104,13 @@ export function updatePerson(id: string, input: PersonInput): Promise<Person> {
 }
 
 /**
- * Deletes a person for good. Their transactions go with them, unless `keepTransactions`: then the
- * person stays hidden with the name only, so those transactions keep showing who they were with.
- * Already deleted or missing → `not_found`.
+ * Deletes a person for good, and their transactions with them (each one is marked deleted, so a
+ * backup merge can't bring it back). Already deleted or missing → `not_found`.
  */
-export function archivePerson(
-  id: string,
-  { keepTransactions = false }: { keepTransactions?: boolean } = {},
-): Promise<void> {
+export function archivePerson(id: string): Promise<void> {
   return local(async (store) => {
     await activeRecord(store, id);
-    if (!(await store.remove('person', id, { keepTransactions }))) {
+    if (!(await store.remove('person', id))) {
       throw new PersonsRepositoryError('not_found');
     }
   });

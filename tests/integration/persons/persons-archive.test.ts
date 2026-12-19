@@ -14,8 +14,9 @@ import type { PersonInput } from '@/types/persons';
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
 /**
- * T052 — Delete a person (spec.md US5). Real deletion: the row goes for good, unless the user keeps
- * the person's transactions, which then stay under the name alone.
+ * T052 — Delete a person (spec.md US5). Real deletion: the row goes for good, and the person's
+ * transactions always go with it. There is no "person only" delete any more; persons that an
+ * older build hid that way (name only) still resolve, and go once their last transaction does.
  */
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -68,7 +69,7 @@ describe('delete a person for good (US5)', () => {
     expect(await queryClient.fetchQuery(personsListQueryOptions)).toHaveLength(2);
 
     const observer = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
-    await observer.mutate({ id: row.id, keepTransactions: true });
+    await observer.mutate({ id: row.id });
 
     expect(await local.store.get('person', row.id)).toBeNull();
     expect(await deletedIds()).toEqual([row.id]);
@@ -89,7 +90,7 @@ describe('delete a person for good (US5)', () => {
     const t2 = await seedTransaction(row.id);
     const kept = await seedTransaction(other.id);
 
-    await personsRepository.archivePerson(row.id, { keepTransactions: false });
+    await personsRepository.archivePerson(row.id);
 
     expect(await local.store.get('person', row.id)).toBeNull();
     expect(await local.store.get('transaction', t1)).toBeNull();
@@ -99,7 +100,7 @@ describe('delete a person for good (US5)', () => {
     expect((await local.store.balances()).get(row.id)).toBeUndefined();
   });
 
-  it('delete the person only: transactions stay under the name, the rest of the person is wiped', async () => {
+  it('a person an older build hid by name only: transactions stay under the name until the last one goes', async () => {
     const row = await local.seedPerson({
       name: 'محمد',
       phone: '0100',
@@ -109,7 +110,8 @@ describe('delete a person for good (US5)', () => {
     const t1 = await seedTransaction(row.id, 70000);
     const before = (await local.store.balances()).get(row.id);
 
-    await personsRepository.archivePerson(row.id, { keepTransactions: true });
+    // The state an older build's «delete the person only» left; the app no longer offers it.
+    await local.store.remove('person', row.id, { keepTransactions: true });
 
     const kept = await local.store.get('person', row.id);
     expect(kept).toMatchObject({ name: 'محمد', phone: null, relationship: null, notes: null });
@@ -128,16 +130,29 @@ describe('delete a person for good (US5)', () => {
     expect(await deletedIds()).toEqual([row.id, t1].sort());
   });
 
+  it('refreshes only persons and transactions, and does not wait for the refresh', async () => {
+    const row = await local.seedPerson({ name: 'محمد' });
+    await seedTransaction(row.id);
+    const queryClient = newClient();
+    await queryClient.fetchQuery(personsListQueryOptions);
+    // Another feature's cached query: the delete leaves it alone.
+    queryClient.setQueryData(['backup', 'state'], 'linked');
+    const observer = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
+    await observer.mutate({ id: row.id });
+
+    expect(queryClient.getQueryData(personsListQueryOptions.queryKey)).toEqual([]);
+    expect(queryClient.getQueryState(['backup', 'state'])?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(personsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
+  });
+
   it('deleting again or editing a deleted person → not_found', async () => {
     const row = await local.seedPerson({ name: 'محمد' });
     await seedTransaction(row.id);
     const queryClient = newClient();
     const archive = new MutationObserver(queryClient, archivePersonMutationOptions(queryClient));
-    await archive.mutate({ id: row.id, keepTransactions: true });
+    await archive.mutate({ id: row.id });
 
-    const again = await archive
-      .mutate({ id: row.id, keepTransactions: false })
-      .catch((caught: unknown) => caught);
+    const again = await archive.mutate({ id: row.id }).catch((caught: unknown) => caught);
     expect(personsErrorKey(again)).toBe('errors.notFound');
 
     const save = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
@@ -164,6 +179,18 @@ describe('delete a person for good (US5)', () => {
     const error = await personsRepository.archivePerson(row.id).catch((caught: unknown) => caught);
     expect(personsErrorKey(error)).toBe('errors.storageFull');
     expect((await local.store.get('person', row.id))?.archived_at).toBeNull();
+  });
+
+  it('the repository delete has no "keep the transactions" option', async () => {
+    const row = await local.seedPerson({ name: 'محمد' });
+    const t1 = await seedTransaction(row.id);
+    // An old caller passing the removed option still deletes the transactions.
+    await (personsRepository.archivePerson as (id: string, o?: unknown) => Promise<void>)(row.id, {
+      keepTransactions: true,
+    });
+    expect(await local.store.get('person', row.id)).toBeNull();
+    expect(await local.store.get('transaction', t1)).toBeNull();
+    expect(await deletedIds()).toEqual([row.id, t1].sort());
   });
 
   it('the repository exports no delete or restore function', () => {
