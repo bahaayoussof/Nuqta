@@ -2,7 +2,14 @@ import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, {
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 
 import { formatAmount } from '@/lib/money';
 
@@ -35,6 +42,9 @@ const DESIGN_WIDTH = 390;
  * 2026-12-19: ink 253dp wide, 164dp tall). Capped so a wide screen does not stretch it.
  */
 const LETTERING_WIDTH = 298;
+
+/** The English settled word: 76dp serif italic on an 84dp line, as in the owner's mockup. */
+const SETTLED_WORD = { fontSize: 76, height: 84, baseline: 70 } as const;
 
 type Blob = { color: string; opacity: number };
 
@@ -207,13 +217,30 @@ export function HomeHeroCard({
                 accessibilityLabel={t('hero.settled')}
               />
             ) : (
-              <Text
-                numberOfLines={1}
-                allowFontScaling={false}
-                style={[styles.settledWord, { color: tone.settled.lettering }]}
+              // Drawn as SVG text, not a Text: Android sized the italic Text by a measure narrower
+              // than what it drew, and on some renders cut off the final "d" ("Settlea", owner's
+              // screenshots, 2026-12-19). SVG measures and draws the word with the same paint and
+              // centres it in the hero's full width, so nothing depends on that measure.
+              <Svg
+                width="100%"
+                height={SETTLED_WORD.height}
+                style={styles.settledWord}
+                accessible
+                accessibilityRole="text"
+                accessibilityLabel={t('hero.settled')}
               >
-                {t('hero.settled')}
-              </Text>
+                <SvgText
+                  x="50%"
+                  y={SETTLED_WORD.baseline}
+                  textAnchor="middle"
+                  fontFamily="serif"
+                  fontStyle="italic"
+                  fontSize={SETTLED_WORD.fontSize}
+                  fill={tone.settled.lettering}
+                >
+                  {t('hero.settled')}
+                </SvgText>
+              </Svg>
             )}
             <Text
               style={[
@@ -401,21 +428,10 @@ const useStyles = createStyles((t) => ({
     marginBottom: 12,
     alignItems: 'center',
   },
-  // English has no Thuluth to draw with, so the word itself is the lettering: a serif italic, big
-  // and faint, sitting lower than the Arabic drawing (owner's mockup, 2026-12-19).
+  // English has no Thuluth to draw with, so the word itself is the lettering, sitting lower than
+  // the Arabic drawing. Its font and size are on the SVG text (SETTLED_WORD).
   settledWord: {
     marginTop: 38,
-    // On the owner's phone the drawn italic word is wider than the width Android measures for it,
-    // so a box sized to the word cut off the whole final "d" ("Settlea"), and 16dp of side padding
-    // was not enough (screenshots, 2026-12-19). The box now spans the hero's full width and the
-    // word is centred inside it, so whatever the font draws past the measure still has room.
-    alignSelf: 'stretch',
-    textAlign: 'center',
-    fontFamily: 'serif',
-    fontStyle: 'italic',
-    fontSize: 76,
-    lineHeight: 84,
-    includeFontPadding: false,
   },
   settledSubtitle: {
     marginTop: 16,

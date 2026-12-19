@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text } from 'react-native';
+import { Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
@@ -100,13 +101,21 @@ test('both zero shows the settled line and the خالص lettering, with no لي�
   expect(lettering[0].props.accessibilityLabel).toBe('خالص');
 });
 
-// English has no Thuluth: the word itself is the faint lettering, and there is no drawing.
+// English has no Thuluth: the word itself is the faint lettering, and there is no drawing. It is
+// SVG text centred in the full width, so Android can't cut off its italic "d" (Dec 19).
 test('English settled sets the word in serif italic and the line under it', async () => {
   await i18n.changeLanguage('en');
   const r = renderHero({ owedToMe: 0n, iOwe: 0n });
-  const all = texts(r);
-  expect(all).toContain('Settled');
-  expect(all).toContain('Nothing owed between you and anyone');
+  const word = r.root.findAllByType(SvgText);
+  expect(word).toHaveLength(1);
+  expect(word[0].props.children).toBe('Settled');
+  expect(word[0].props).toMatchObject({
+    textAnchor: 'middle',
+    x: '50%',
+    fontFamily: 'serif',
+    fontStyle: 'italic',
+  });
+  expect(texts(r)).toContain('Nothing owed between you and anyone');
   expect(r.root.findAllByType(KhalisLettering)).toHaveLength(0);
   await i18n.changeLanguage('ar');
 });
