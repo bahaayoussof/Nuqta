@@ -257,7 +257,7 @@ test('the missing scope again after the retry → reconsent (never silent)', asy
 });
 
 test('no silent token for the new scope after the retry → reconsent', async () => {
-  const { drive } = setup([SCOPE_403]);
+  const { auth, drive } = setup([SCOPE_403]);
   auth.accessToken
     .mockImplementationOnce(async () => 'token-old')
     .mockImplementationOnce(async () => {
