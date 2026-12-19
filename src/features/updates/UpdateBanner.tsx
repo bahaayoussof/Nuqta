@@ -8,18 +8,17 @@ import { Icon } from '@/design-system/Icon';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 
 import {
-  checkForAppUpdate,
-  downloadAppUpdate,
   isSafeToRestart,
   restartForAppUpdate,
+  retryAppUpdate,
+  updateInBackground,
   updatesEnabled,
   useAppUpdate,
 } from './appUpdate';
 
 /**
- * Home's update banner (EAS Update, Dec 18). Shown only when a newer update exists: the user taps
- * «تحديث» / Update, the download runs while they keep using the app, and when it is done the app
- * restarts on the new version by itself (owner, 2026-12-18). Nothing downloads without the tap.
+ * Home's update banner (EAS Update). The app checks and downloads a new version by itself
+ * (owner, 2026-12-19): the banner says it is downloading, and once it has, the app restarts on it.
  * A restart while a form or a pushed screen is open would lose what they typed, so it waits until
  * they are back on one of the tabs (Home stays mounted under pushed screens, so this still runs).
  * Checks when Home first shows, and when the app comes back to the front (at most hourly).
@@ -32,9 +31,9 @@ export function UpdateBanner() {
 
   useEffect(() => {
     if (!updatesEnabled()) return;
-    void checkForAppUpdate();
+    void updateInBackground();
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void checkForAppUpdate();
+      if (next === 'active') void updateInBackground();
     });
     return () => sub.remove();
   }, []);
@@ -43,10 +42,7 @@ export function UpdateBanner() {
 
   let message: string;
   let label: string | null = null;
-  if (phase === 'available') {
-    message = t('update.available');
-    label = t('update.update');
-  } else if (phase === 'downloading') {
+  if (phase === 'downloading') {
     message = t('update.downloading');
   } else if (phase === 'ready') {
     message = t('update.ready');
@@ -64,7 +60,7 @@ export function UpdateBanner() {
         label={label}
         size="compact"
         fullWidth={false}
-        onPress={() => void downloadAppUpdate()}
+        onPress={() => void retryAppUpdate()}
       />
     );
   }
