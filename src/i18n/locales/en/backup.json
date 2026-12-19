@@ -64,7 +64,6 @@
     "lastBackup": "Last backup: {{when}}",
     "link": "Link Google Account",
     "linkCaption": "Backs up to your Google",
-    "localNote": "The data on this device isn't encrypted; the Drive copy is encrypted with a key only this device holds.",
     "nameEditBody": "It shows in the greeting on Home.",
     "nameEditTitle": "Edit your name",
     "nameEmpty": "Add your name",
