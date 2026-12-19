@@ -2,7 +2,7 @@
 // the app can see and touch only the folder and backups it made, nothing else in the user's Drive.
 import { fetch as expoFetch } from 'expo/fetch';
 
-import { BackupError } from './errors';
+import { BackupError, isNetworkFailure } from './errors';
 import type { GoogleAuth } from './googleAuth';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -169,7 +169,8 @@ export function createDriveClient(
           headers: { ...init.headers, Authorization: `Bearer ${token}` },
         });
       } catch (e) {
-        throw new BackupError('offline', e);
+        // Only a failed connection is 'offline': a bug in the request is 'generic'.
+        throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
       }
       if (res.ok) return res;
       if (res.status === 401 && !retried401) {
