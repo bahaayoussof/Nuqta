@@ -27,6 +27,8 @@ import {
   markWarningShown,
   mergeWithLatest,
   restoreLatest,
+  RETRY_GAP_MS,
+  retryFailedBackup,
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
@@ -807,6 +809,114 @@ test('a phone opened long after the failure shows one warning, not one per misse
   expect(dueWarning(await readBackupState(), clock)).toBe('drive');
   await markWarningShown();
   expect(dueWarning(await readBackupState(), clock + DAY)).toBeNull();
+});
+
+// --- Retry on return (2026-12-19) ---------------------------------------------------------------
+
+/** Linked with one good backup, then an automatic backup on leaving the app fails with `error`. */
+async function failedOnLeaving(error: BackupError) {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  jest.spyOn(drive, 'list').mockRejectedValueOnce(error);
+  await autoBackupIfDue();
+  clock += 1000; // the user is back
+}
+
+describe('a failed backup is tried again when the app is back on screen', () => {
+  afterEach(() => {
+    if (jest.isMockFunction(drive.list)) (drive.list as jest.Mock).mockRestore();
+  });
+
+  test('"no internet" from leaving the app: the retry backs up and the warning never comes', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    expect(dueWarning(await readBackupState(), clock)).toBe('offline');
+
+    await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
+    const state = await readBackupState();
+    expect(state).toMatchObject({ lastError: null, failingSince: null, lastSuccessAt: clock });
+    expect(dueWarning(state, clock)).toBeNull();
+    expect(files).toHaveLength(2);
+  });
+
+  test('still offline: the failure is recorded again and the warning stays due', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const { failingSince } = await readBackupState();
+    jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    const state = await readBackupState();
+    expect(state).toMatchObject({ lastError: 'offline', lastAttemptAt: clock, failingSince });
+    expect(dueWarning(state, clock)).toBe('offline');
+  });
+
+  test('a short drop: offline on leaving, still offline on return, then back: the next retry saves', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
+    await retryFailedBackup(); // back in the app, connection not back yet
+    expect((await readBackupState()).lastError).toBe('offline');
+    clock += RETRY_GAP_MS; // a minute later the connection is back
+    await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
+    expect(await readBackupState()).toMatchObject({ lastError: null, failingSince: null });
+    expect(await hasUnsavedChanges()).toBe(false);
+  });
+
+  test('nothing left to upload (Drive has it all): the failure is cleared, nothing uploaded', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    // "Back up now" with nothing new, and the connection drops.
+    jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
+    await expect(backupNow()).rejects.toMatchObject({ code: 'offline' });
+    expect(dueWarning(await readBackupState(), clock)).toBe('offline');
+    expect(await hasUnsavedChanges()).toBe(false);
+
+    const upload = jest.spyOn(drive, 'upload');
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(upload).not.toHaveBeenCalled();
+    const state = await readBackupState();
+    expect(state).toMatchObject({ lastError: null, failingSince: null, warningsShown: 0 });
+    expect(dueWarning(state, clock)).toBeNull();
+    upload.mockRestore();
+  });
+
+  test('one retry per return, however many screens ask', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('offline'));
+    list.mockClear();
+    await Promise.all([retryFailedBackup(), retryFailedBackup()]);
+    clock += RETRY_GAP_MS - 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(1);
+    clock += 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  test('a failure only the user can fix is not retried: missing permission, a full Drive', async () => {
+    await failedOnLeaving(new BackupError('drive_full'));
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect((await readBackupState()).lastError).toBe('drive_full');
+
+    await writeBackupState({ lastError: 'permission' });
+    clock += RETRY_GAP_MS;
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  test('nothing to retry while backups work, or while a conflict waits for the user', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    await writeBackupState({ lastError: 'offline', conflict: { fileId: 'f9', createdAt: clock } });
+    clock += RETRY_GAP_MS;
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+  });
 });
 
 // --- Delete account (2026-12-17) ---------------------------------------------------------------

@@ -17,6 +17,7 @@ import {
   linkedAccount,
   mergeWithLatest,
   restoreLatest,
+  retryFailedBackup,
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { profileKey } from '@/features/profile/useProfile';
@@ -118,7 +119,10 @@ export function useBackupActions() {
   };
 }
 
-/** Backs up on leaving the app when linked and something changed (backupService rules). */
+/**
+ * Backs up on leaving the app when linked and something changed (backupService rules), and on
+ * coming back tries again a backup that failed for a reason that clears by itself (no internet).
+ */
 export function useAutoBackup(enabled: boolean) {
   const qc = useQueryClient();
   useEffect(() => {
@@ -126,6 +130,8 @@ export function useAutoBackup(enabled: boolean) {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
         void autoBackupIfDue().then(() => refreshState(qc));
+      } else if (next === 'active') {
+        void retryFailedBackup().then(() => refreshState(qc));
       }
     });
     return () => sub.remove();
