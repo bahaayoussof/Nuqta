@@ -1,8 +1,20 @@
 import { LocalStoreError, type Db } from './db';
 
-import { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH, OCCASION_TYPES } from '@/types/occasions';
-import { PERSON_NAME_MAX_LENGTH, PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
-import { TRANSACTION_AMOUNT_MAX_MINOR, TRANSACTION_AMOUNT_MIN_MINOR, TRANSACTION_NOTE_MAX_LENGTH } from '@/types/transactions';
+import {
+  OCCASION_NOTES_MAX_LENGTH,
+  OCCASION_TITLE_MAX_LENGTH,
+  OCCASION_TYPES,
+} from '@/types/occasions';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+} from '@/types/persons';
+import {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+} from '@/types/transactions';
 
 /**
  * Migrations are the contract between what is on disk and what the app understands. Every step
@@ -252,7 +264,9 @@ export type MigrationStep = string | ((tx: Db) => Promise<void>);
 /** Runs every step after the database's `user_version`, one exclusive transaction each. */
 export async function runMigrations(db: Db, steps: readonly MigrationStep[] = migrations) {
   for (let i = 0; i < steps.length; i++) {
-    const [{ version }] = await db.getAllAsync<{ version: number }>('PRAGMA user_version');
+    const [{ user_version: version }] = await db.getAllAsync<{ user_version: number }>(
+      'PRAGMA user_version',
+    );
     if (version >= i + 1) continue;
     const step = steps[i];
     try {
