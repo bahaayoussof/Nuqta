@@ -136,19 +136,16 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
 
 export interface DeletePersonVariables {
   id: string;
-  /** Keep the person's transactions (shown under their name); else they are deleted too. */
-  keepTransactions: boolean;
 }
 
 /**
- * Deletes a person for good. Refreshes every query: their transactions may be gone too, which
- * changes lists, balances and occasion totals.
+ * Deletes a person for good, with their transactions. Refreshes every query: the transactions
+ * are gone too, which changes lists, balances and occasion totals.
  */
 export function archivePersonMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: personsMutationKeys.archive,
-    mutationFn: ({ id, keepTransactions }: DeletePersonVariables) =>
-      personsRepository.archivePerson(id, { keepTransactions }),
+    mutationFn: ({ id }: DeletePersonVariables) => personsRepository.archivePerson(id),
     onSuccess: () => queryClient.invalidateQueries(),
     networkMode: 'always' as const,
   };
@@ -249,8 +246,8 @@ export function useSavePerson(id?: string, onSaved?: (person: Person) => void) {
 }
 
 /**
- * Delete a person for good: on success the list drops them and the user lands on the Persons tab.
- * `archive(keepTransactions)`; `keeping` says which of the two choices is running.
+ * Delete a person for good, with their transactions: on success the list drops them and the user
+ * lands on the Persons tab.
  */
 export function useArchivePerson(id: string) {
   const queryClient = useQueryClient();
@@ -259,14 +256,14 @@ export function useArchivePerson(id: string) {
   const { isPending, mutate, reset } = mutation;
 
   const archive = useCallback(
-    (keepTransactions: boolean) =>
+    () =>
       guardedMutate(
         {
           isPending,
           mutate: (variables) =>
             mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
         },
-        { id, keepTransactions },
+        { id },
       ),
     [id, isPending, mutate, router],
   );
@@ -274,7 +271,6 @@ export function useArchivePerson(id: string) {
   return {
     archive,
     archiving: isPending,
-    keeping: isPending ? (mutation.variables?.keepTransactions ?? null) : null,
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
     reset,
   };

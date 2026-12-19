@@ -1,5 +1,5 @@
-// Real deletion: Person Details' delete sheet. With transactions it offers two choices (delete
-// them too, or keep them under the name); without any, one plain delete.
+// Real deletion: Person Details' delete sheet. One delete, always with the person's transactions;
+// a card (no radio) says how many go. There is no "delete the person only" choice.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -76,12 +76,9 @@ async function openDelete(personId: string) {
   // Footer row: cancel at the start, the filled «حذف» at the end.
   const buttons = () => sheet.findAllByType(Button);
   const confirm = () => buttons().find((b) => b.props.variant === 'destructive')!;
-  const radios = () =>
-    // Outermost match only: Pressable's wrapper layers each carry the same props.
-    sheet.findAll(
-      (n) => n.props.accessibilityRole === 'radio' && n.parent?.props.accessibilityRole !== 'radio',
-    );
-  return { sheet, buttons, confirm, radios };
+  const radios = () => sheet.findAll((n) => n.props.accessibilityRole === 'radio');
+  const shown = () => sheet.findAllByType(Text).map((n) => String(n.props.children));
+  return { sheet, buttons, confirm, radios, shown };
 }
 
 const vars = (name: string, n: number) => ({ name: `⁨${name}⁩`, n });
@@ -109,58 +106,60 @@ async function seedTransaction(personId: string) {
   });
 }
 
-test('with transactions: two choices; "delete the person only" keeps them under the name', async () => {
+test('with transactions: no choice; a card says they go too, and the delete removes all of them', async () => {
   const person = await local.seedPerson({ name: 'محمد', phone: '0100' });
   const a = await seedTransaction(person.id);
-  await seedTransaction(person.id);
-  const { sheet, buttons, confirm, radios } = await openDelete(person.id);
+  const b = await seedTransaction(person.id);
+  const { buttons, confirm, radios, shown } = await openDelete(person.id);
   const v = vars('محمد', 2);
 
-  const shown = sheet.findAllByType(Text).map((n) => String(n.props.children));
-  expect(shown).toEqual(
+  expect(radios()).toHaveLength(0);
+  expect(shown()).toEqual(
     expect.arrayContaining([
       t('delete.title', v),
       t('delete.body'),
       'احذف ⁨محمد⁩ ومعاملتين',
-      t('delete.personOnly', v),
+      t('delete.withTransactionsHint'),
     ]),
   );
+  // The removed choice is gone from the copy too.
+  expect(i18n.exists('persons:delete.personOnly')).toBe(false);
+  expect(shown()).not.toEqual(expect.arrayContaining([expect.stringContaining('المعاملات هتفضل')]));
   expect(t('delete.title', v)).toBe('حذف ⁨محمد⁩');
-  // First row selected by default; one filled red «حذف», whatever the choice.
-  expect(radios().map((r) => r.props.accessibilityState.checked)).toEqual([true, false]);
-  expect(buttons().map((b) => [b.props.label, b.props.variant])).toEqual([
+  expect(buttons().map((btn) => [btn.props.label, btn.props.variant])).toEqual([
     [t('delete.cancel'), 'outline'],
     ['حذف', 'destructive'],
   ]);
-
-  await act(async () => radios()[1].props.onPress());
-  expect(radios().map((r) => r.props.accessibilityState.checked)).toEqual([false, true]);
-  expect(confirm().props.label).toBe('حذف');
-
-  await act(async () => confirm().props.onPress());
-  await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
-  expect(await local.store.get('person', person.id)).toMatchObject({ name: 'محمد', phone: null });
-  expect(await local.store.get('transaction', a.id)).not.toBeNull();
-});
-
-test('with transactions: "delete with transactions" removes the person and all of them', async () => {
-  const person = await local.seedPerson({ name: 'محمد' });
-  const a = await seedTransaction(person.id);
-  const { confirm } = await openDelete(person.id);
 
   await act(async () => confirm().props.onPress());
   await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
   expect(await local.store.get('person', person.id)).toBeNull();
   expect(await local.store.get('transaction', a.id)).toBeNull();
+  expect(await local.store.get('transaction', b.id)).toBeNull();
+  const deleted = await local.db.getAllAsync<{ id: string }>('SELECT id FROM deleted_records');
+  expect(deleted.map((r) => r.id).sort()).toEqual([person.id, a.id, b.id].sort());
 });
 
-test('without transactions: one plain delete', async () => {
+test('without transactions: one plain delete, no card about transactions', async () => {
   const person = await local.seedPerson({ name: 'محمد' });
-  const { confirm, radios } = await openDelete(person.id);
+  const { confirm, radios, shown } = await openDelete(person.id);
 
   expect(radios()).toHaveLength(0);
+  expect(shown()).not.toContain(t('delete.withTransactionsHint'));
+  expect(shown().some((s) => s.includes('معامل'))).toBe(false);
   expect(confirm().props.label).toBe(t('delete.confirm'));
   await act(async () => confirm().props.onPress());
   await waitFor(() => mockRouter.dismissTo.mock.calls.length > 0);
   expect(await local.store.get('person', person.id)).toBeNull();
+});
+
+test('English: the card names how many transactions go', () => {
+  const en = i18n.getFixedT('en', 'persons');
+  const label = (n: number) => en(`delete.withTransactions.${countForm(n)}`, { name: 'Ali', n });
+  expect([1, 2, 5].map(label)).toEqual([
+    'Delete Ali and 1 transaction',
+    'Delete Ali and 2 transactions',
+    'Delete Ali and 5 transactions',
+  ]);
+  expect(en('delete.withTransactionsHint')).toBe("They'll be removed for good");
 });
