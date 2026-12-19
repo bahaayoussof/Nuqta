@@ -37,9 +37,7 @@
     }
   },
   "update": {
-    "available": "A new version of Nuqta is ready to download.",
-    "update": "Update",
-    "downloading": "Downloading the update. You can keep using the app.",
+    "downloading": "A new version of Nuqta is downloading. The app updates itself when it is done.",
     "ready": "The update is ready. The app is restarting.",
     "failed": "The update didn't download. Check your connection and try again.",
     "retry": "Try again"
