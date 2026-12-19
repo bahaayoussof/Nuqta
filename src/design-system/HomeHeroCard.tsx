@@ -405,6 +405,10 @@ const useStyles = createStyles((t) => ({
   // and faint, sitting lower than the Arabic drawing (owner's mockup, 2026-12-19).
   settledWord: {
     marginTop: 38,
+    // Android measures an italic line by its upright advance widths, so the slant of the last
+    // letter (the "d" of Settled) runs past the text's box and gets cut off. Equal room on both
+    // sides keeps the whole word visible and still centred (owner's screenshot, 2026-12-19).
+    paddingHorizontal: 16,
     fontFamily: 'serif',
     fontStyle: 'italic',
     fontSize: 76,
