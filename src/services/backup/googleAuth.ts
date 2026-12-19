@@ -2,7 +2,7 @@
 // Services for a short-lived access token; it is held in memory only, never stored.
 import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/google-auth';
 
-import { BackupError } from './errors';
+import { BackupError, isNetworkFailure } from './errors';
 
 /**
  * What backup needs on every silent request: the files the app created in Drive (its "Nuqta"
@@ -97,7 +97,8 @@ export function createGoogleAuth(
     try {
       res = await fetchImpl(USERINFO_URL, { headers: { Authorization: `Bearer ${bearer}` } });
     } catch (e) {
-      throw new BackupError('offline', e);
+      // Only a failed connection is 'offline': a bug in the request is 'generic'.
+      throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
     }
     if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
     const info = (await res.json()) as { email?: string; name?: string; picture?: string };
