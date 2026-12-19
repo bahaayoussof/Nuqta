@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
 import { Icon } from '@/design-system/Icon';
+import { KhalisLettering } from '@/design-system/KhalisLettering';
 import { PersonHeroCard } from '@/design-system/PersonHeroCard';
 import { colorsLight, homeHero } from '@/design-system/tokens';
 import i18n from '@/i18n';
@@ -109,8 +110,9 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     const blobs = root.findAllByType(RadialGradient);
     expect(blobs).toHaveLength(2);
     expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);
-    const word = root.findAllByType(Text).find((n) => n.props.children === 'خالص')!;
-    expect(flatStyle(word).color).toBe(homeHero.light.amount.settled);
+    // Owner, Dec 19: the settled word is his own خالص calligraphy, faint - not Tajawal text.
+    const lettering = root.findByType(KhalisLettering);
+    expect(lettering.props.color).toBe(homeHero.light.settled.lettering);
   });
 
   test('PersonHeroCard in light mode uses same base, negative red bloom, 1px border, light shadow, content-sized stats, and 20,000,000,000 fit', () => {

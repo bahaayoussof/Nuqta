@@ -10,7 +10,8 @@
     "subtitle": "Your summary",
     "owedToMe": "Owed to you",
     "iOwe": "You owe",
-    "settled": "All settled",
+    "settled": "Settled",
+    "settledSubtitle": "Nothing owed between you and anyone",
     "profile": "Account"
   },
   "recent": {
