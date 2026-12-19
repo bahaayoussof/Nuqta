@@ -7,7 +7,6 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
-import { StartupUpdateGate } from '@/features/updates/StartupUpdateGate';
 
 import '@/i18n';
 
@@ -31,15 +30,12 @@ export default function RootLayout() {
       <SafeAreaProvider>
         {/* Status bar icons follow the theme: dark on light, light on dark. */}
         <StatusBar style="auto" />
-        {/* After a fresh install or "Clear data", the splash waits for the newest update. */}
-        <StartupUpdateGate>
-          <PreferencesGate>
-            {/* Rendered only after the gate; its first layout hides the splash. */}
-            <View style={{ flex: 1, direction: i18n.dir() }} onLayout={hideSplash}>
-              <Slot />
-            </View>
-          </PreferencesGate>
-        </StartupUpdateGate>
+        <PreferencesGate>
+          {/* Rendered only after the gate; its first layout hides the splash. */}
+          <View style={{ flex: 1, direction: i18n.dir() }} onLayout={hideSplash}>
+            <Slot />
+          </View>
+        </PreferencesGate>
       </SafeAreaProvider>
     </QueryClientProvider>
   );
