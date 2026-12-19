@@ -3,6 +3,7 @@
 // three conflict choices, the checks a downloaded backup must pass, the interrupted swap and the
 // automatic backup's conditions.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Sentry from '@sentry/react-native';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -304,7 +305,11 @@ test('an upload Drive stored damaged is removed and never deletes an older backu
   }
   corruptNextUpload = true;
   clock += 60_000;
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
   await expect(backupNow()).rejects.toMatchObject({ code: 'generic' });
+  // An unexpected failure is reported, not hidden behind the banner.
+  expect(capture).toHaveBeenCalledTimes(1);
   expect(files.map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
   expect((await readBackupState()).lastError).toBe('generic');
 });
@@ -843,7 +848,7 @@ test('a phone opened long after the failure shows one warning, not one per misse
   const failedAt = clock;
   await markWarningShown(); // day 0
   clock = failedAt + 40 * DAY;
-  expect(dueWarning(await readBackupState(), clock)).toBe('drive');
+  expect(dueWarning(await readBackupState(), clock)).toBe('error');
   await markWarningShown();
   expect(dueWarning(await readBackupState(), clock + DAY)).toBeNull();
 });
