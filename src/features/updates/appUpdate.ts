@@ -16,10 +16,9 @@ import { colorsDark, colorsLight } from '@/design-system/palette';
  * `checkAutomatically: 'NEVER'` in app.config.ts only means the native side does not do this by
  * itself; the JS here does it.
  *
- * A downloaded update lives in the app's data, so "Clear data" removes it and the app falls back
- * to the version inside the APK. On such a launch (an "embedded launch") the splash stays up while
- * the app fetches the newest update and restarts on it, so the user still opens the new version
- * (`runStartupUpdate`, used by StartupUpdateGate). A big update is not fetched there either.
+ * The app never holds the splash for an update (owner, 2026-12-19: a long splash reads as a
+ * fault). After a fresh install or "Clear data" (an "embedded launch", on the version inside the
+ * APK) it opens at once like any other launch, and the newest update follows the same rules.
  *
  * - `idle`: nothing to show (no update, still checking, or a failed check: a check is quiet).
  * - `large`: an update bigger than the limit was found; it waits for the user's Download tap.
@@ -31,9 +30,6 @@ export type AppUpdatePhase = 'idle' | 'large' | 'downloading' | 'ready' | 'faile
 
 /** Checks again when the app comes back to the front, at most this often. */
 export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-
-/** How long the splash waits for the newest update on an embedded launch. */
-export const STARTUP_WAIT_MS = 5000;
 
 /** Updates up to this size download by themselves; bigger ones wait for a tap (owner, Dec 19). */
 export const AUTO_DOWNLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
@@ -225,25 +221,4 @@ export function isSafeToRestart(pathname: string): boolean {
 export function restartOnLeave(pathname: string): Promise<void> {
   if (!isSafeToRestart(pathname)) return Promise.resolve();
   return restartForAppUpdate();
-}
-
-/**
- * True when the app runs the version inside the APK: a fresh install, or the first open after
- * "Clear data" removed the downloaded update. Only then does the splash wait for the newest one.
- */
-export function needsStartupUpdate(): boolean {
-  return updatesEnabled() && Updates.isEmbeddedLaunch;
-}
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * On an embedded launch, while the splash is up: fetch the newest update and restart on it. Gives
- * up waiting after `waitMs` (slow or no network); the download then carries on in the background
- * and the banner takes over. Resolves when the app should go on showing its screens.
- */
-export async function runStartupUpdate(waitMs: number = STARTUP_WAIT_MS): Promise<void> {
-  if (!needsStartupUpdate()) return;
-  await Promise.race([updateInBackground(), sleep(waitMs)]);
-  if (useAppUpdate.getState().phase === 'ready') await restartForAppUpdate();
 }
