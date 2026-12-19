@@ -1,5 +1,5 @@
 import { usePathname } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState, Text, View } from 'react-native';
 
@@ -8,19 +8,25 @@ import { Icon } from '@/design-system/Icon';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 
 import {
-  isSafeToRestart,
-  restartForAppUpdate,
+  downloadLargeUpdate,
+  restartOnLeave,
   retryAppUpdate,
   updateInBackground,
   updatesEnabled,
   useAppUpdate,
 } from './appUpdate';
 
+/** Megabytes for the big-update card, rounded up so it never reads smaller than it is. */
+function megabytes(bytes: number): string {
+  return String(Math.ceil(bytes / (1024 * 1024)));
+}
+
 /**
- * Home's update banner (EAS Update). The app checks and downloads a new version by itself
- * (owner, 2026-12-19): the banner says it is downloading, and once it has, the app restarts on it.
- * A restart while a form or a pushed screen is open would lose what they typed, so it waits until
- * they are back on one of the tabs (Home stays mounted under pushed screens, so this still runs).
+ * Home's update banner (EAS Update). Updates carry hot fixes (owner, 2026-12-19): one of up to
+ * 10 MB downloads by itself and the banner says so; a bigger one shows its size and a Download
+ * button. Once downloaded, the app restarts on it when the user leaves the app from one of the
+ * tabs: leaving from a form or a pushed screen would lose what they typed, so it waits for the
+ * next time (Home stays mounted under pushed screens, so this still runs).
  * Checks when Home first shows, and when the app comes back to the front (at most hourly).
  */
 export function UpdateBanner() {
@@ -28,7 +34,7 @@ export function UpdateBanner() {
   const colors = useColors();
   const { t } = useTranslation('home');
   const phase = useAppUpdate((s) => s.phase);
-
+  const sizeBytes = useAppUpdate((s) => s.sizeBytes);
   useEffect(() => {
     if (!updatesEnabled()) return;
     void updateInBackground();
@@ -42,27 +48,26 @@ export function UpdateBanner() {
 
   let message: string;
   let label: string | null = null;
-  if (phase === 'downloading') {
+  let onPress: () => void = () => undefined;
+  if (phase === 'large') {
+    message = t('update.large', { size: megabytes(sizeBytes ?? 0) });
+    label = t('update.download');
+    onPress = () => void downloadLargeUpdate();
+  } else if (phase === 'downloading') {
     message = t('update.downloading');
   } else if (phase === 'ready') {
     message = t('update.ready');
   } else {
     message = t('update.failed');
     label = t('update.retry');
+    onPress = () => void retryAppUpdate();
   }
 
   let action = null;
-  if (label === null) {
+  if (phase === 'downloading') {
     action = <ActivityIndicator color={colors.primary} accessibilityLabel={message} />;
-  } else {
-    action = (
-      <Button
-        label={label}
-        size="compact"
-        fullWidth={false}
-        onPress={() => void retryAppUpdate()}
-      />
-    );
+  } else if (label !== null) {
+    action = <Button label={label} size="compact" fullWidth={false} onPress={onPress} />;
   }
 
   return (
@@ -83,20 +88,27 @@ export function UpdateBanner() {
         <Text style={[styles.text, { color: colors.textPrimary }]}>{message}</Text>
       </View>
       {action}
-      {phase === 'ready' ? <RestartWhenSafe /> : null}
+      {phase === 'ready' ? <RestartOnLeave /> : null}
     </View>
   );
 }
 
 /**
- * Restarts on the downloaded update as soon as the user is on one of the tabs. Mounted only once
- * the download is done, so the banner reads the route only then.
+ * Restarts on the downloaded update when the user leaves the app from one of the tabs. Mounted
+ * only once the download is done, so the banner reads the route only then.
  */
-function RestartWhenSafe() {
-  const safe = isSafeToRestart(usePathname());
+function RestartOnLeave() {
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
   useEffect(() => {
-    if (safe) void restartForAppUpdate();
-  }, [safe]);
+    pathnameRef.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background') void restartOnLeave(pathnameRef.current);
+    });
+    return () => sub.remove();
+  }, []);
   return null;
 }
 

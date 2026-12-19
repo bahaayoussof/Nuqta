@@ -1,14 +1,17 @@
-// In-app updates (EAS Update, Dec 19): the app checks and downloads a new version by itself, Home's
-// banner says so, and the app restarts on it once downloaded, waiting while a form is open. After
-// a fresh install or "Clear data" (an embedded launch) the splash waits for the newest update.
-// A failed check stays quiet; a failed download offers Try again.
-import { Text } from 'react-native';
+// In-app updates (EAS Update, Dec 19): updates carry hot fixes. One of up to 10 MB downloads by
+// itself and Home's banner says so; a bigger one shows its size and a Download button. Once
+// downloaded, the app restarts on it when the user leaves the app from a tab (never from a form).
+// After a fresh install or "Clear data" (an embedded launch) the splash waits for the newest
+// update. A failed check stays quiet; a failed download offers Try again.
+import { AppState, type AppStateStatus, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/design-system/Button';
 import {
+  AUTO_DOWNLOAD_LIMIT_BYTES,
   CHECK_INTERVAL_MS,
   runStartupUpdate,
+  updateDownloadSize,
   updateInBackground,
   useAppUpdate,
 } from '@/features/updates/appUpdate';
@@ -20,10 +23,14 @@ const mockCheck = jest.fn();
 const mockFetch = jest.fn();
 const mockReload = jest.fn();
 let mockEmbedded = false;
+let mockRunning: unknown = undefined;
 jest.mock('expo-updates', () => ({
   isEnabled: true,
   get isEmbeddedLaunch() {
     return mockEmbedded;
+  },
+  get manifest() {
+    return mockRunning;
   },
   checkForUpdateAsync: () => mockCheck(),
   fetchUpdateAsync: () => mockFetch(),
@@ -32,13 +39,32 @@ jest.mock('expo-updates', () => ({
 let mockPathname = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
 
-const DOWNLOADING = 'فيه نسخة جديدة من نقطة بتتحمّل، والتطبيق هيتحدّث لوحده لما تخلص.';
-const READY = 'التحديث جاهز، التطبيق هيعيد التشغيل دلوقتي.';
+const DOWNLOADING = 'فيه نسخة جديدة من نقطة بتتحمّل، وهتتطبّق لما تخرج من التطبيق.';
+const READY = 'التحديث جاهز، وهيتطبّق أول ما تخرج من التطبيق.';
 const FAILED = 'التحديث ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const NEW = { isNew: true, isRollBackToEmbedded: false };
+const MB = 1024 * 1024;
+
+const UPDATE = {
+  launchAsset: { url: 'https://assets.test/bundle' },
+  assets: [{ url: 'https://assets.test/font' }, { url: 'https://assets.test/icon' }],
+};
+const AVAILABLE = { isAvailable: true, manifest: UPDATE };
+
+/** HEAD sizes by url; a missing url answers 404. */
+let sizes: Record<string, number> = {};
+const mockHttp = jest.fn(async (url: string) => {
+  const size = sizes[url];
+  return {
+    ok: size !== undefined,
+    headers: { get: (h: string) => (h === 'content-length' ? String(size) : null) },
+  };
+});
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
+const realFetch = globalThis.fetch;
 let tree: ReactTestRenderer | null = null;
+let appStateHandlers: ((s: AppStateStatus) => void)[] = [];
 
 const flush = () =>
   act(async () => {
@@ -52,33 +78,62 @@ async function show(el: React.ReactElement = <UpdateBanner />) {
   await flush();
 }
 
+async function goTo(pathname: string) {
+  mockPathname = pathname;
+  await act(async () => tree!.update(<UpdateBanner />));
+}
+
+async function appGoes(state: AppStateStatus) {
+  await act(async () => appStateHandlers.forEach((h) => h(state)));
+  await flush();
+}
+
 const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
 const button = () => tree!.root.findByType(Button);
 
 beforeAll(() => {
   // Updates run only in release builds; Jest runs as a dev build.
   (globalThis as { __DEV__: boolean }).__DEV__ = false;
+  globalThis.fetch = mockHttp as unknown as typeof fetch;
 });
 
 afterAll(() => {
   (globalThis as { __DEV__: boolean }).__DEV__ = dev;
+  globalThis.fetch = realFetch;
 });
 
 beforeEach(async () => {
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
-  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null });
+  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null, sizeBytes: null, approved: false });
   mockCheck.mockReset();
   mockFetch.mockReset();
   mockReload.mockReset();
+  mockHttp.mockClear();
   mockPathname = '/';
   mockEmbedded = false;
+  mockRunning = undefined;
+  sizes = {
+    'https://assets.test/bundle': 3 * MB,
+    'https://assets.test/font': 60_000,
+    'https://assets.test/icon': 40_000,
+  };
+  appStateHandlers = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    appStateHandlers.push(handler as (s: AppStateStatus) => void);
+    return {
+      remove: () => {
+        appStateHandlers = appStateHandlers.filter((h) => h !== handler);
+      },
+    };
+  });
 });
 
 afterEach(async () => {
   await act(async () => tree?.unmount());
   tree = null;
+  jest.restoreAllMocks();
 });
 
 test('nothing shows when there is no update', async () => {
@@ -95,45 +150,99 @@ test('a failed check stays quiet', async () => {
   expect(texts()).toEqual([]);
 });
 
-test('a new version downloads by itself, then the app restarts on it', async () => {
-  mockCheck.mockResolvedValue({ isAvailable: true });
+test('a small update downloads by itself and applies when the user leaves the app', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
   let finish!: (v: unknown) => void;
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
   await show();
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(texts()).toEqual([DOWNLOADING]);
   expect(tree!.root.findAllByType(Button)).toEqual([]);
-  expect(mockReload).not.toHaveBeenCalled();
 
   await act(async () => finish(NEW));
   await flush();
   expect(texts()).toEqual([READY]);
+  // Downloaded, but the app does not restart while they are using it.
+  expect(mockReload).not.toHaveBeenCalled();
+
+  await appGoes('background');
   expect(mockReload).toHaveBeenCalledTimes(1);
   // The reload screen looks like the splash.
   expect(mockReload.mock.calls[0][0].reloadScreenOptions.backgroundColor).toBeTruthy();
 });
 
-test('waits for the user to leave an open form before restarting', async () => {
-  mockCheck.mockResolvedValue({ isAvailable: true });
-  let finish!: (v: unknown) => void;
-  mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
+test('leaving from a form does not restart; the next time they leave from a tab does', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
   await show();
+  expect(texts()).toEqual([READY]);
 
-  // They opened the new-transaction form while it downloaded.
-  mockPathname = '/transaction/new';
-  await act(async () => tree!.update(<UpdateBanner />));
-  await act(async () => finish(NEW));
-  await flush();
+  // They opened the new-transaction form, then switched to another app (or picked a photo).
+  await goTo('/transaction/new');
+  await appGoes('background');
   expect(mockReload).not.toHaveBeenCalled();
 
-  mockPathname = '/persons';
-  await act(async () => tree!.update(<UpdateBanner />));
-  await flush();
+  await appGoes('active');
+  await goTo('/persons');
+  await appGoes('background');
   expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
+test('an update over 10 MB waits for Download, with its size', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(mockFetch).not.toHaveBeenCalled();
+  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة حجمها 13 ميجا.', 'نزّل']);
+
+  // A later check (back to the front) leaves the card as it is.
+  await appGoes('active');
+  expect(mockCheck).toHaveBeenCalledTimes(1);
+
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([READY]);
+  await appGoes('background');
+  expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
+test('Try again after a failed big download does not ask again', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockRejectedValueOnce(new Error('offline'));
+  await show();
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+
+  mockFetch.mockResolvedValueOnce(NEW);
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+  expect(texts()).toEqual([READY]);
+});
+
+test('the size counts only files the running version does not have', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  // The running update already has the big file (the same url is the same content).
+  mockRunning = { launchAsset: { url: 'https://assets.test/bundle' }, assets: [] };
+  await expect(updateDownloadSize(UPDATE)).resolves.toBe(100_000);
+});
+
+test('an update whose size cannot be read downloads by itself (hot fixes first)', async () => {
+  delete sizes['https://assets.test/icon'];
+  await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(AUTO_DOWNLOAD_LIMIT_BYTES).toBe(10 * MB);
+});
+
 test('a failed download offers Try again', async () => {
-  mockCheck.mockResolvedValue({ isAvailable: true });
+  mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockRejectedValueOnce(new Error('offline'));
   await show();
   expect(texts()).toEqual([FAILED, 'حاول تاني']);
@@ -142,22 +251,28 @@ test('a failed download offers Try again', async () => {
   await act(async () => button().props.onPress());
   await flush();
   expect(mockCheck).toHaveBeenCalledTimes(2);
-  expect(mockReload).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([READY]);
 });
 
 test('English copy', async () => {
   await act(async () => {
     await i18n.changeLanguage('en');
   });
-  mockCheck.mockResolvedValue({ isAvailable: true });
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show();
+  expect(texts()).toEqual(['A new version of Nuqta is available (13 MB).', 'Download']);
+
   let finish!: (v: unknown) => void;
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
-  await show();
-  expect(texts()).toEqual([
-    'A new version of Nuqta is downloading. The app updates itself when it is done.',
-  ]);
-  await act(async () => finish({ isNew: false, isRollBackToEmbedded: false }));
+  await act(async () => button().props.onPress());
   await flush();
+  expect(texts()).toEqual([
+    'A new version of Nuqta is downloading. It applies when you leave the app.',
+  ]);
+  await act(async () => finish(NEW));
+  await flush();
+  expect(texts()).toEqual(['The update is ready. It applies when you leave the app.']);
 });
 
 test('checks at most once an hour', async () => {
@@ -184,10 +299,20 @@ describe('after a fresh install or Clear data', () => {
 
   test('the splash waits, the newest update downloads, and the app restarts on it', async () => {
     mockEmbedded = true;
-    mockCheck.mockResolvedValue({ isAvailable: true });
+    mockCheck.mockResolvedValue(AVAILABLE);
     mockFetch.mockResolvedValue(NEW);
     await show(<StartupUpdateGate>{screen}</StartupUpdateGate>);
     expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('an update over 10 MB is not fetched behind the splash', async () => {
+    mockEmbedded = true;
+    sizes['https://assets.test/bundle'] = 12 * MB;
+    mockCheck.mockResolvedValue(AVAILABLE);
+    await show(<StartupUpdateGate>{screen}</StartupUpdateGate>);
+    expect(texts()).toEqual(['app']);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(useAppUpdate.getState().phase).toBe('large');
   });
 
   test('with no newer update the app opens after the check', async () => {
@@ -204,7 +329,7 @@ describe('after a fresh install or Clear data', () => {
 
   test('a slow download stops holding the splash and carries on in the background', async () => {
     mockEmbedded = true;
-    mockCheck.mockResolvedValue({ isAvailable: true });
+    mockCheck.mockResolvedValue(AVAILABLE);
     let finish!: (v: unknown) => void;
     mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
     await act(async () => runStartupUpdate(10));
@@ -213,6 +338,8 @@ describe('after a fresh install or Clear data', () => {
 
     await act(async () => finish(NEW));
     await show();
+    expect(texts()).toEqual([READY]);
+    await appGoes('background');
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
