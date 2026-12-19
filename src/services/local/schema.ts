@@ -1,15 +1,44 @@
-// On-device schema (Drive backup trial, constitution 2.0.0) and its migrations. `migrations[i]`
-// upgrades `user_version` i → i+1 in one exclusive transaction. Record tables are never dropped;
-// new columns get defaults. One store per device (`nuqta.db`): no sync columns, no outbox.
-//
-// The schema version doubles as the backup format version: a backup's `user_version` is read
-// from its bytes (`dbFiles.schemaVersionFromBytes`) before it is restored or merged, and a backup
-// newer than `SCHEMA_VERSION` is refused.
-import { type Db, LocalStoreError } from './db';
+import { LocalStoreError, type Db } from './db';
 
-/** A migration step: SQL text, or a function for steps that verify as they go. */
-export type MigrationStep = string | ((tx: Db) => Promise<void>);
+import {
+  OCCASION_NOTES_MAX_LENGTH,
+  OCCASION_TITLE_MAX_LENGTH,
+  OCCASION_TYPES,
+} from '@/types/occasions';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+} from '@/types/persons';
+import {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+} from '@/types/transactions';
 
+/**
+ * Migrations are the contract between what is on disk and what the app understands. Every step
+ * runs inside its own exclusive transaction: a step that throws leaves the database exactly as it
+ * was, and `runMigrations` only advances `user_version` once the step has committed.
+ *
+ * Tables added by a migration are never dropped, and `syncMetadata` may only move forward. Record
+ * tables are never dropped; new columns get defaults. Migration 3 is the one exception: it
+ * rebuilds the record tables to add foreign keys and CHECKs, which SQLite cannot add to an
+ * existing table — the data is copied into the new tables, not lost.
+ *
+ * `SCHEMA_VERSION` doubles as the backup format version: `backupService` stamps every backup
+ * with it and `stageIncoming` refuses a backup from a newer one, so an old build can never read a
+ * backup it doesn't understand.
+ *
+ * 1 — the offline-first ledger (people, occasions, transactions) and the `meta` table.
+ * 2 — the offline backup protocol: `deleted_records` for the exchange of deletions, and
+ *   `purgeHidden` (used when the user clears a device — only what was explicitly deleted goes
+ *   away, not the whole ledger).
+ * 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9). The old store
+ *   had no foreign keys and no length/type checks, so two pre-checks run first: a store that
+ *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
+ *   instead of losing data.
+ */
 export const migrations: MigrationStep[] = [
   // 1 — persons, occasions, transactions and the device's own settings row.
   `
@@ -77,49 +106,116 @@ export const migrations: MigrationStep[] = [
     `);
     await purgeHidden(tx);
   },
+  // 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9).
+  async (tx) => {
+    const bad = async (sql: string) => {
+      const [{ n }] = await tx.getAllAsync<{ n: number }>(sql);
+      return n > 0;
+    };
+    if (
+      await bad(
+        `SELECT count(*) AS n FROM transactions t
+          WHERE t.person_id NOT IN (SELECT id FROM persons)
+             OR (t.occasion_id IS NOT NULL AND t.occasion_id NOT IN (SELECT id FROM occasions))`,
+      )
+    ) {
+      throw new LocalStoreError('orphaned_references');
+    }
+    if (
+      await bad(
+        `SELECT count(*) AS n FROM persons
+          WHERE length(name) NOT BETWEEN 1 AND ${PERSON_NAME_MAX_LENGTH}
+             OR (relationship IS NOT NULL AND length(relationship) > ${PERSON_RELATIONSHIP_MAX_LENGTH})
+             OR (notes IS NOT NULL AND length(notes) > ${PERSON_NOTES_MAX_LENGTH})`,
+      )
+    ) {
+      throw new LocalStoreError('invalid_data');
+    }
+    if (
+      await bad(
+        `SELECT count(*) AS n FROM occasions
+          WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
+             OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
+             OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
+      )
+    ) {
+      throw new LocalStoreError('invalid_data');
+    }
+    if (
+      await bad(
+        `SELECT count(*) AS n FROM transactions
+          WHERE direction NOT IN ('RECEIVED', 'PAID')
+             OR typeof(amount_minor) <> 'integer'
+             OR amount_minor NOT BETWEEN ${TRANSACTION_AMOUNT_MIN_MINOR} AND ${TRANSACTION_AMOUNT_MAX_MINOR}
+             OR (note IS NOT NULL AND length(note) > ${TRANSACTION_NOTE_MAX_LENGTH})`,
+      )
+    ) {
+      throw new LocalStoreError('invalid_data');
+    }
+    // The keys are DEFERRABLE INITIALLY DEFERRED: the merge deletes a person before the
+    // transactions that point at it (they are deleted right after, in the same transaction), so
+    // the keys are checked at commit, not at each statement — a real orphan still fails the
+    // commit. The same applies to an occasion whose transactions are nulled after it.
+    await tx.execAsync(`
+      create table persons_new (
+        id text primary key,
+        name text not null check (length(name) between 1 and ${PERSON_NAME_MAX_LENGTH}),
+        phone text null,
+        relationship text null check (relationship is null or length(relationship) <= ${PERSON_RELATIONSHIP_MAX_LENGTH}),
+        notes text null check (notes is null or length(notes) <= ${PERSON_NOTES_MAX_LENGTH}),
+        archived_at text null,
+        created_at text not null,
+        updated_at text not null
+      );
+      insert into persons_new select id, name, phone, relationship, notes, archived_at, created_at, updated_at from persons;
+      drop table persons;
+      alter table persons_new rename to persons;
+      create table occasions_new (
+        id text primary key,
+        title text not null check (length(title) between 1 and ${OCCASION_TITLE_MAX_LENGTH}),
+        type text not null check (type in (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})),
+        occasion_date text null,
+        notes text null check (notes is null or length(notes) <= ${OCCASION_NOTES_MAX_LENGTH}),
+        archived_at text null,
+        created_at text not null,
+        updated_at text not null
+      );
+      insert into occasions_new select id, title, type, occasion_date, notes, archived_at, created_at, updated_at from occasions;
+      drop table occasions;
+      alter table occasions_new rename to occasions;
+      create table transactions_new (
+        id text primary key,
+        person_id text not null references persons(id) deferrable initially deferred,
+        occasion_id text null references occasions(id) deferrable initially deferred,
+        direction text not null check (direction in ('RECEIVED', 'PAID')),
+        amount_minor integer not null check (typeof(amount_minor) = 'integer' and amount_minor between ${TRANSACTION_AMOUNT_MIN_MINOR} and ${TRANSACTION_AMOUNT_MAX_MINOR}),
+        transaction_date text not null,
+        note text null check (note is null or length(note) <= ${TRANSACTION_NOTE_MAX_LENGTH}),
+        archived_at text null,
+        created_at text not null,
+        updated_at text not null
+      );
+      insert into transactions_new select id, person_id, occasion_id, direction, amount_minor, transaction_date, note, archived_at, created_at, updated_at from transactions;
+      drop table transactions;
+      alter table transactions_new rename to transactions;
+      create index persons_archived_at_idx on persons(archived_at) where archived_at is not null;
+      create index occasions_archived_at_idx on occasions(archived_at) where archived_at is not null;
+      create index occasions_order_idx on occasions(occasion_date desc, created_at desc, id asc);
+      create index transactions_person_idx on transactions(person_id) where archived_at is null;
+      create index transactions_occasion_idx on transactions(occasion_id) where archived_at is null;
+      create index transactions_order_idx on transactions(transaction_date desc, created_at desc, id asc);
+    `);
+    const violations = await tx.getAllAsync(`PRAGMA foreign_key_check`);
+    if (violations.length > 0) throw new LocalStoreError('orphaned_references');
+  },
 ];
 
-/**
- * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
- * leaving a `deleted_records` marker, and a deleted occasion leaves its transactions. A hidden
- * person with transactions keeps the name only, so no balance changes. Run by migration 2 and
- * after the one-time import of the account-based notebook.
- */
-export async function purgeHidden(tx: Db): Promise<void> {
-  const now = new Date().toISOString();
-  const gone = (table: string, where: string) =>
-    tx.execAsync(`
-      INSERT OR IGNORE INTO deleted_records (id, record_table, deleted_at)
-        SELECT id, '${table}', '${now}' FROM ${table} WHERE ${where};
-      DELETE FROM ${table} WHERE ${where};
-    `);
-  await gone('transactions', 'archived_at IS NOT NULL');
-  await tx.execAsync(`
-    UPDATE transactions
-       SET occasion_id = NULL, updated_at = max(updated_at, '${now}')
-     WHERE occasion_id IN (SELECT id FROM occasions WHERE archived_at IS NOT NULL);
-  `);
-  await gone('occasions', 'archived_at IS NOT NULL');
-  const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
-  await tx.execAsync(`
-    UPDATE persons
-       SET phone = NULL, relationship = NULL, notes = NULL, updated_at = max(updated_at, '${now}')
-     WHERE ${kept} AND (phone IS NOT NULL OR relationship IS NOT NULL OR notes IS NOT NULL);
-  `);
-  await gone(
-    'persons',
-    'archived_at IS NOT NULL AND id NOT IN (SELECT person_id FROM transactions)',
-  );
-}
-
-/** The newest schema this build can open; a store or backup with a higher version is refused. */
 export const SCHEMA_VERSION = migrations.length;
 
-/** Record tables in reference order: what a transaction points at comes first. */
 export const RECORD_TABLES = ['persons', 'occasions', 'transactions'] as const;
+
 export type RecordTable = (typeof RECORD_TABLES)[number];
 
-/** Every column of each record table, in schema order (merge and import copy these). */
 export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   persons: [
     'id',
@@ -155,19 +251,62 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   ],
 };
 
-export async function runMigrations(db: Db, steps: MigrationStep[] = migrations): Promise<void> {
-  const [{ user_version: from }] = await db.getAllAsync<{ user_version: number }>(
-    'PRAGMA user_version',
+/**
+ * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
+ * leaving a `deleted_records` marker, and a deleted occasion leaves its transactions. A hidden
+ * person with transactions keeps the name only, so no balance changes. Run by migration 2 and
+ * after the one-time import of the account-based notebook.
+ */
+export async function purgeHidden(tx: Db): Promise<void> {
+  const now = new Date().toISOString();
+  const gone = (table: string, where: string) =>
+    tx.execAsync(`
+      INSERT OR IGNORE INTO deleted_records (id, record_table, deleted_at)
+        SELECT id, '${table}', '${now}' FROM ${table} WHERE ${where};
+      DELETE FROM ${table} WHERE ${where};
+    `);
+  await gone('transactions', 'archived_at IS NOT NULL');
+  await tx.execAsync(`
+    UPDATE transactions
+       SET occasion_id = NULL, updated_at = max(updated_at, '${now}')
+     WHERE occasion_id IN (SELECT id FROM occasions WHERE archived_at IS NOT NULL);
+  `);
+  await gone('occasions', 'archived_at IS NOT NULL');
+  const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
+  await tx.execAsync(`
+    UPDATE persons
+       SET phone = NULL, relationship = NULL, notes = NULL, updated_at = max(updated_at, '${now}')
+     WHERE ${kept} AND (phone IS NOT NULL OR relationship IS NOT NULL OR notes IS NOT NULL);
+  `);
+  await gone(
+    'persons',
+    'archived_at IS NOT NULL AND id NOT IN (SELECT person_id FROM transactions)',
   );
-  for (let i = from; i < steps.length; i++) {
+}
+
+export type MigrationStep = string | ((tx: Db) => Promise<void>);
+
+/** Runs every step after the database's `user_version`, one exclusive transaction each. */
+export async function runMigrations(db: Db, steps: readonly MigrationStep[] = migrations) {
+  for (let i = 0; i < steps.length; i++) {
+    const [{ user_version: version }] = await db.getAllAsync<{ user_version: number }>(
+      'PRAGMA user_version',
+    );
+    if (version >= i + 1) continue;
+    const step = steps[i];
     try {
       await db.withExclusiveTransactionAsync(async (tx) => {
-        const step = steps[i];
-        await (typeof step === 'string' ? tx.execAsync(step) : step(tx));
+        if (typeof step === 'string') {
+          await tx.execAsync(step);
+        } else {
+          await step(tx);
+        }
         await tx.execAsync(`PRAGMA user_version = ${i + 1}`);
       });
     } catch (e) {
-      throw new LocalStoreError('upgrade_failed', e);
+      // A step that already throws a LocalStoreError keeps its own category (an orphan or a bad
+      // row refusing an upgrade, M5/L9); anything else is an upgrade failure.
+      throw e instanceof LocalStoreError ? e : new LocalStoreError('upgrade_failed', e);
     }
   }
 }

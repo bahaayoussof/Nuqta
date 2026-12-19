@@ -15,15 +15,28 @@ export type BalanceStatus = 'positive' | 'negative' | 'settled';
  * the result is exact for any number of transactions. Never convert it with `Number(...)` and
  * never JSON-serialize it; compare with `0n`, display only through `formatAmount`.
  */
+export function deriveBalanceFromTotals(
+  receivedMinor: bigint,
+  paidMinor: bigint,
+): {
+  balanceMinor: bigint;
+  status: BalanceStatus;
+} {
+  const balanceMinor = receivedMinor - paidMinor;
+  const status = balanceMinor > 0n ? 'positive' : balanceMinor < 0n ? 'negative' : 'settled';
+  return { balanceMinor, status };
+}
+
 export function deriveBalance(items: Iterable<BalanceInput>): {
   balanceMinor: bigint;
   status: BalanceStatus;
 } {
-  let balanceMinor = 0n;
+  let receivedMinor = 0n;
+  let paidMinor = 0n;
   for (const { direction, amountMinor } of items) {
     const amount = BigInt(amountMinor);
-    balanceMinor += direction === 'RECEIVED' ? amount : -amount;
+    if (direction === 'RECEIVED') receivedMinor += amount;
+    else paidMinor += amount;
   }
-  const status = balanceMinor > 0n ? 'positive' : balanceMinor < 0n ? 'negative' : 'settled';
-  return { balanceMinor, status };
+  return deriveBalanceFromTotals(receivedMinor, paidMinor);
 }

@@ -37,6 +37,8 @@ export type BackupProps = {
   deviceId: string;
   createdAt: number;
   appVersion: string;
+  /** 1 when the uploaded bytes are encrypted (M1); absent on backups from an old build. */
+  encrypted?: 0 | 1;
 } & BackupCounts;
 
 export type DriveBackup = BackupProps & { id: string; name: string; md5: string | null };
@@ -50,6 +52,12 @@ export type DriveClient = {
   remove(id: string): Promise<void>;
   /** Deletes every "Nuqta" folder the app made, trashed ones too, with the backups inside. */
   removeFolder(): Promise<void>;
+  /**
+   * True when the last folder lookup by name found more than one "Nuqta" folder (L6): the app
+   * uses the oldest one, and the backup screen warns about the extras. False after a lookup by
+   * the remembered id (that one is unambiguous) or after `removeFolder`.
+   */
+  wasFolderAmbiguous?(): boolean;
 };
 
 type DriveFile = {
@@ -85,6 +93,7 @@ function toBackup(f: DriveFile): DriveBackup {
     deviceId: p.deviceId ?? '',
     createdAt: num(p.createdAt) || (f.createdTime ? Date.parse(f.createdTime) : 0),
     appVersion: p.appVersion ?? '',
+    encrypted: num(p.encrypted) as 0 | 1,
     persons: num(p.persons),
     occasions: num(p.occasions),
     transactions: num(p.transactions),
@@ -128,6 +137,9 @@ export function createDriveClient(
   fetchImpl: FetchLike = expoFetch as unknown as FetchLike,
   folderIds: FolderIdStore = memoryFolderIds(),
 ): DriveClient {
+  /** True when the last folder lookup by name found more than one "Nuqta" folder (L6). */
+  let folderAmbiguous = false;
+
   /**
    * One request. A 401 drops the token and tries once more with a fresh one. A 403 for a missing
    * scope does the same once (a new silent token carries the new scope when the user granted it);
@@ -179,9 +191,12 @@ export function createDriveClient(
 
   /**
    * The Nuqta folder's id: the remembered one while it still exists (not deleted or in the bin),
-   * else the app's folder found by name, else null.
+   * else the app's folder found by name, else null. The name search asks for two folders: when
+   * it finds more than one, the oldest is used and the flag is set (L6), so the backup screen can
+   * warn that extra "Nuqta" folders should be deleted from Drive.
    */
   const findFolder = async (): Promise<string | null> => {
+    folderAmbiguous = false;
     const cached = await folderIds.get();
     if (cached) {
       try {
@@ -195,11 +210,12 @@ export function createDriveClient(
       q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`,
       fields: 'files(id)',
       orderBy: 'createdTime',
-      pageSize: '1',
+      pageSize: '2',
     });
     const { files = [] } = await json<{ files?: { id: string }[] }>(
       await call(`${API}?${q.toString()}`),
     );
+    folderAmbiguous = files.length > 1;
     const id = files[0]?.id ?? null;
     await folderIds.set(id);
     return id;
@@ -220,18 +236,28 @@ export function createDriveClient(
   };
 
   return {
+    wasFolderAmbiguous: () => folderAmbiguous,
     async list() {
       const parent = await findFolder();
       if (!parent) return [];
-      const q = new URLSearchParams({
-        q: `'${parent}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
-        fields: `files(${FIELDS})`,
-        orderBy: 'createdTime desc',
-        pageSize: '100',
-      });
-      const { files = [] } = await json<{ files?: DriveFile[] }>(
-        await call(`${API}?${q.toString()}`),
-      );
+      // Paginated (L5): Drive returns at most `pageSize` files per call, and a folder with more
+      // backups than that would otherwise silently lose the older ones.
+      const files: DriveFile[] = [];
+      let pageToken: string | undefined;
+      do {
+        const q = new URLSearchParams({
+          q: `'${parent}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
+          fields: `nextPageToken,files(${FIELDS})`,
+          orderBy: 'createdTime desc',
+          pageSize: '100',
+        });
+        if (pageToken) q.set('pageToken', pageToken);
+        const page = await json<{ files?: DriveFile[]; nextPageToken?: string }>(
+          await call(`${API}?${q.toString()}`),
+        );
+        files.push(...(page.files ?? []));
+        pageToken = page.nextPageToken;
+      } while (pageToken);
       return files.map(toBackup).sort((a, b) => b.createdAt - a.createdAt);
     },
     async upload(bytes, props) {
@@ -285,6 +311,7 @@ export function createDriveClient(
         }
       }
       await folderIds.set(null);
+      folderAmbiguous = false;
     },
   };
 }

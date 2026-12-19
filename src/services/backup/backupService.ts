@@ -9,6 +9,7 @@ import {
 } from '@/services/local/localStore';
 import { SCHEMA_VERSION } from '@/services/local/schema';
 
+import { encryptBackup } from './backupCrypto';
 import { warningsShownAt } from './backupHealth';
 import {
   type BackupState,
@@ -24,6 +25,7 @@ import { BackupError, type BackupErrorCode, toBackupError } from './errors';
 import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
+  md5OfBytes,
   mergeIncoming,
   replaceWithIncoming,
   stageIncoming,
@@ -126,6 +128,12 @@ type DriveStatus =
 /** How Drive's newest backup relates to this device's data. */
 async function driveStatus(deps: BackupDeps, state: BackupState): Promise<DriveStatus> {
   const [latest] = await deps.drive.list();
+  // The folder lookup may have found more than one "Nuqta" folder (L6): remember it, so the
+  // backup screen can warn until the extras are deleted from Drive.
+  const ambiguous = deps.drive.wasFolderAmbiguous?.() ?? false;
+  if (ambiguous !== state.driveFolderDuplicate) {
+    await writeBackupState({ driveFolderDuplicate: ambiguous });
+  }
   if (!latest) return { kind: 'empty' };
   const deviceId = await getDeviceId();
   if (latest.id === state.lastSyncedFileId || latest.deviceId === deviceId) {
@@ -139,17 +147,22 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
   if (await isEmpty(store)) throw new BackupError('generic', new Error('empty notebook'));
   const stamp = await store.changeStamp();
   const snapshot = await takeSnapshot(store);
-  const uploaded = await deps.drive.upload(snapshot.bytes, {
+  // Encrypted before upload (M1): the bytes on Drive are AES-256-GCM under a key that lives in
+  // this device's Keystore, so a backup taken from Drive is unreadable elsewhere.
+  const encrypted = await encryptBackup(snapshot.bytes);
+  const uploaded = await deps.drive.upload(encrypted, {
     schema: SCHEMA_VERSION,
     deviceId: await getDeviceId(),
     createdAt: deps.now(),
     appVersion: deps.appVersion,
     ...(await store.counts()),
     deleted: await store.deletedCount(),
+    encrypted: 1,
   });
   // Drive's checksum of what it stored against the bytes sent: a damaged upload is removed and
   // never counts as a backup (and never makes an older one deleted).
-  if (snapshot.md5 && uploaded.md5 && snapshot.md5.toLowerCase() !== uploaded.md5.toLowerCase()) {
+  const md5 = await md5OfBytes(encrypted);
+  if (md5 && uploaded.md5 && md5.toLowerCase() !== uploaded.md5.toLowerCase()) {
     await deps.drive.remove(uploaded.id).catch(() => undefined);
     throw new BackupError('generic', new Error('uploaded backup does not match'));
   }

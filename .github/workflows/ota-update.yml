@@ -67,3 +67,16 @@ jobs:
         run: |
           eas update --channel preview --environment preview --platform android \
             --message "$MESSAGE" --non-interactive
+
+      # Sentry (audit L8): upload this update's source maps so its errors show real file names and
+      # lines. Runs only when the SENTRY_AUTH_TOKEN repository secret is set; the org and project
+      # come from the Sentry plugin in app.config.ts.
+      - name: Upload source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice title=Sentry source maps skipped::Add a SENTRY_AUTH_TOKEN repository secret to upload them."
+            exit 0
+          fi
+          npx sentry-expo-upload-sourcemaps dist

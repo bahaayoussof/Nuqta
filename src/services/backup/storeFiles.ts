@@ -19,8 +19,10 @@ import {
   STORE_FILE,
   tidyReferences,
 } from '@/services/local/localStore';
+import { validateIncomingRow } from '@/services/local/recordValidation';
 import { RECORD_TABLES, SCHEMA_VERSION, TABLE_COLUMNS } from '@/services/local/schema';
 
+import { decryptBackup } from './backupCrypto';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
@@ -44,20 +46,38 @@ export async function takeSnapshot(store: LocalStore): Promise<Snapshot> {
   }
 }
 
+const MD5_TMP = 'nuqta.upload-tmp.db';
+
+/** The MD5 of bytes, through a temp file (`File.md5` is the only checksum). */
+export async function md5OfBytes(bytes: Uint8Array): Promise<string | null> {
+  await deleteDbFiles(MD5_TMP);
+  try {
+    const file = storeFile(MD5_TMP);
+    file.write(bytes);
+    return file.md5 ?? null;
+  } catch (e) {
+    throw toBackupError(e);
+  } finally {
+    await deleteDbFiles(MD5_TMP).catch(() => undefined);
+  }
+}
+
 /**
- * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file
- * by its bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
+ * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an encrypted
+ * backup is decrypted first (a plaintext one passes through, M1), then an SQLite file by its
+ * bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
  * current schema. Leaves the checked file closed in place.
  */
 export async function stageIncoming(bytes: Uint8Array): Promise<void> {
-  const version = schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null });
+  const plain = await decryptBackup(bytes);
+  const version = schemaVersionFromBytes({ main: plain, wal: null, journal: null, shm: null });
   if (version === 'absent' || version === 'unreadable' || version.version === 0) {
     throw new BackupError('corrupt');
   }
   if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
   await deleteDbFiles(INCOMING);
   try {
-    storeFile(INCOMING).write(bytes);
+    storeFile(INCOMING).write(plain);
   } catch (e) {
     throw toBackupError(e);
   }
@@ -75,7 +95,14 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
   } catch (e) {
     await db.closeAsync().catch(() => undefined);
     await deleteDbFiles(INCOMING).catch(() => undefined);
-    throw e instanceof BackupError ? e : new BackupError('corrupt', e);
+    if (e instanceof BackupError) throw e;
+    // A migration that refuses the store (orphans, bad rows) keeps its own error, so the screen
+    // can say why; anything else is a corrupt backup.
+    const category = (e as { category?: string } | null)?.category;
+    if (category === 'orphaned_references') throw new BackupError('orphaned_references', e);
+    if (category === 'invalid_data') throw new BackupError('invalid_data', e);
+    if (category === 'newer_schema') throw new BackupError('newer_schema', e);
+    throw new BackupError('corrupt', e);
   }
   await db.closeAsync();
 }
@@ -100,6 +127,12 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
  * Merges the staged backup into the store, record by record: a record deleted in either copy stays
  * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
  * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
+ *
+ * Before anything is written, the incoming rows are validated against the app's limits (M5/L9)
+ * and a merge whose transactions point at people or occasions that exist in neither copy and
+ * were deleted in neither is refused outright — nothing is written, nothing is deleted. A
+ * transaction for a person the other copy deleted is not an orphan: the delete wins and
+ * `tidyReferences` removes it below.
  */
 export async function mergeIncoming(store: LocalStore): Promise<void> {
   const db = store.db;
@@ -125,7 +158,28 @@ export async function mergeIncoming(store: LocalStore): Promise<void> {
   await store.serial(async () => {
     await db.execAsync(`ATTACH DATABASE ${quote(sqlitePath(INCOMING))} AS incoming`);
     try {
-      await db.execAsync(`PRAGMA secure_delete = ON;\nBEGIN IMMEDIATE;\n${statements}`);
+      await db.execAsync('PRAGMA secure_delete = ON; BEGIN IMMEDIATE;');
+      for (const table of RECORD_TABLES) {
+        const rows = await db.getAllAsync<Record<string, unknown>>(
+          `SELECT * FROM incoming.${table}`,
+        );
+        for (const row of rows) validateIncomingRow(table, row);
+      }
+      const [{ n: orphans }] = await db.getAllAsync<{ n: number }>(`
+        SELECT count(*) AS n FROM incoming.transactions t
+        WHERE (
+          t.person_id NOT IN (SELECT id FROM main.persons UNION SELECT id FROM incoming.persons)
+          AND t.person_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'persons')
+          AND t.person_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'persons')
+        ) OR (
+          t.occasion_id IS NOT NULL
+          AND t.occasion_id NOT IN (SELECT id FROM main.occasions UNION SELECT id FROM incoming.occasions)
+          AND t.occasion_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'occasions')
+          AND t.occasion_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'occasions')
+        );
+      `);
+      if (orphans > 0) throw new BackupError('orphaned_references');
+      await db.execAsync(statements);
       await tidyReferences(db);
       await db.execAsync('COMMIT;');
     } catch (e) {

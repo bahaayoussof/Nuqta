@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { LocalStoreError, OPEN_PRAGMAS } from '@/services/local/db';
 import { createLocalStore } from '@/services/local/localStore';
-import { migrations, runMigrations } from '@/services/local/schema';
+import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/local/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -122,6 +122,8 @@ test.each([0, 1000000001, 1.5, 'abc', '5x'])(
 test('local amount CHECK accepts 1 and 1000000000', async () => {
   const db = openNodeSqliteDb();
   await runMigrations(db);
+  // Schema 3 (M5): a transaction needs its person.
+  await insertPerson(db, 'p1', 'Ali');
   await insertTx(db, 'min', 1);
   await insertTx(db, 'max', 1000000000);
   expect(
@@ -205,4 +207,110 @@ test('open pragmas: secure_delete on, so deleted text is overwritten in the file
   expect(has()).toBe(false);
   db.close();
   rmSync(dir, { recursive: true, force: true });
+});
+
+// --- migration 3: foreign keys and the limits (audit M5, L1, L9) --------------------------------
+
+const T = '2026-10-01T10:00:00.000Z';
+
+/** A schema-2 store: migrations 1–2 applied, nothing of migration 3 yet. */
+async function schema2Db() {
+  const db = openNodeSqliteDb();
+  await runMigrations(db, migrations.slice(0, 2));
+  return db;
+}
+
+const insertPerson = (db: ReturnType<typeof openNodeSqliteDb>, id: string, name: string) =>
+  db.runAsync(
+    `INSERT INTO persons (id, name, phone, relationship, notes, archived_at, created_at, updated_at)
+     VALUES (?, ?, NULL, NULL, NULL, NULL, ?, ?)`,
+    [id, name, T, T],
+  );
+
+const insertTxAt2 = (
+  db: ReturnType<typeof openNodeSqliteDb>,
+  id: string,
+  personId: string,
+  occasionId: string | null,
+) =>
+  db.runAsync(
+    `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor,
+       transaction_date, note, archived_at, created_at, updated_at)
+     VALUES (?, ?, ?, 'RECEIVED', 100, '2026-10-01', NULL, NULL, ?, ?)`,
+    [id, personId, occasionId, T, T],
+  );
+
+test('migration 3 refuses a store with orphaned references instead of losing data', async () => {
+  const db = await schema2Db();
+  await insertPerson(db, 'p1', 'Ali');
+  await insertTxAt2(db, 't-orphan', 'ghost', null);
+
+  const error = await runMigrations(db).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(LocalStoreError);
+  expect((error as LocalStoreError).category).toBe('orphaned_references');
+
+  // The store is left at schema 2 with its rows intact, for the user to fix or restore.
+  expect(await userVersion(db)).toBe(2);
+  expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([{ id: 't-orphan' }]);
+  expect(await db.getAllAsync('SELECT id FROM persons')).toEqual([{ id: 'p1' }]);
+  db.close();
+});
+
+test('migration 3 refuses a store with a row that breaks the limits', async () => {
+  const db = await schema2Db();
+  await insertPerson(db, 'p1', ''); // an empty name: the forms never allow it
+
+  const error = await runMigrations(db).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(LocalStoreError);
+  expect((error as LocalStoreError).category).toBe('invalid_data');
+
+  expect(await userVersion(db)).toBe(2);
+  expect(await db.getAllAsync('SELECT id FROM persons')).toEqual([{ id: 'p1' }]);
+  db.close();
+});
+
+test('a clean store migrates to schema 3 with the foreign keys and CHECKs in place', async () => {
+  const db = await schema2Db();
+  await insertPerson(db, 'p1', 'Ali');
+  await db.runAsync(
+    `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+     VALUES ('o1', 'Wedding', 'wedding', '2026-09-01', NULL, NULL, ?, ?)`,
+    [T, T],
+  );
+  await insertTxAt2(db, 't1', 'p1', 'o1');
+
+  await runMigrations(db);
+
+  expect(await userVersion(db)).toBe(SCHEMA_VERSION);
+  // The rows survived the rebuild.
+  expect(await db.getAllAsync('SELECT id FROM persons')).toEqual([{ id: 'p1' }]);
+  expect(await db.getAllAsync('SELECT id, person_id, occasion_id FROM transactions')).toEqual([
+    { id: 't1', person_id: 'p1', occasion_id: 'o1' },
+  ]);
+  // The foreign keys are on the rebuilt table.
+  const fks = await db.getAllAsync<{ table: string }>('PRAGMA foreign_key_list(transactions)');
+  expect(fks.map((f) => f.table).sort()).toEqual(['occasions', 'persons']);
+  // The CHECKs hold: an empty name and a zero amount are refused, nothing written.
+  await expect(insertPerson(db, 'p2', '')).rejects.toThrow(/CHECK/);
+  await expect(
+    db.runAsync(
+      `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor,
+         transaction_date, note, archived_at, created_at, updated_at)
+       VALUES ('t2', 'p1', NULL, 'RECEIVED', 0, '2026-10-01', NULL, NULL, ?, ?)`,
+      [T, T],
+    ),
+  ).rejects.toThrow(/CHECK/);
+  expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([{ id: 't1' }]);
+  // And the foreign key itself: a transaction for a missing person is refused.
+  await db.execAsync('PRAGMA foreign_keys = ON');
+  await expect(
+    db.runAsync(
+      `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor,
+         transaction_date, note, archived_at, created_at, updated_at)
+       VALUES ('t3', 'ghost', NULL, 'RECEIVED', 100, '2026-10-01', NULL, NULL, ?, ?)`,
+      [T, T],
+    ),
+  ).rejects.toThrow(/FOREIGN KEY/);
+  expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([{ id: 't1' }]);
+  db.close();
 });
