@@ -35,6 +35,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     plugins: [
       ...(config.plugins ?? []),
+      // Sentry (audit L8): native crash reporting and source-map upload in EAS builds. The upload
+      // needs SENTRY_AUTH_TOKEN in the EAS environment; the org and project are not secrets.
+      [
+        '@sentry/react-native/expo',
+        { url: 'https://de.sentry.io/', organization: '0a087956f70f', project: 'nuqta' },
+      ],
       [
         'expo-font',
         {
