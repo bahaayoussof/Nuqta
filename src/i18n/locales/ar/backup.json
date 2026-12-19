@@ -38,6 +38,7 @@
   "reasons": {
     "drive": "خطأ من Google Drive",
     "driveFull": "مساحة Google Drive خلصت",
+    "generic": "حصل خطأ",
     "invalidData": "بيانات مخالفة لحدود التطبيق",
     "keyMissing": "المفتاح مش موجود على الجهاز ده",
     "offline": "مفيش نت",
