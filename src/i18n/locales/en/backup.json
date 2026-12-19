@@ -38,6 +38,7 @@
   "reasons": {
     "drive": "Google Drive error",
     "driveFull": "Google Drive is full",
+    "generic": "Something went wrong",
     "invalidData": "Data breaks the app's limits",
     "keyMissing": "Key missing on this device",
     "offline": "No internet",
@@ -81,7 +82,7 @@
     "continueWithGoogle": "Continue with Google",
     "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
     "foundTitle": "Backup found",
-    "nameBody": "We'll use it to greet you on Home.",
+    "nameBody": "We'll use it to greet you on the Home.",
     "nameClose": "Close",
     "nameContinue": "Continue",
     "nameLabel": "Name",
