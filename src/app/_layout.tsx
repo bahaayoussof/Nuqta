@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Sentry from '@sentry/react-native';
 import { Slot } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,8 +9,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
 import { StartupUpdateGate } from '@/features/updates/StartupUpdateGate';
+import { initSentry } from '@/services/diagnostics/sentry';
 
 import '@/i18n';
+
+// Crash and error reporting (audit L8): error monitoring only, with PII scrubbing. The DSN is
+// configured in the app (src/services/diagnostics/sentry.ts); EXPO_PUBLIC_SENTRY_DSN overrides it.
+initSentry();
 
 // One client per JS runtime. Fast Refresh re-runs this module (editing a locale file reaches it
 // through '@/i18n'); a new client here left mounted screens' queries on the old one, so a save
@@ -22,7 +28,7 @@ const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient
 void SplashScreen.preventAutoHideAsync();
 const hideSplash = () => SplashScreen.hide();
 
-export default function RootLayout() {
+function RootLayout() {
   const { i18n } = useTranslation();
 
   // Layout direction follows the app language (DESIGN.md §45), not the device locale.
@@ -44,3 +50,5 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 }
+
+export default Sentry.wrap(RootLayout);
