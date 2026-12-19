@@ -405,10 +405,12 @@ const useStyles = createStyles((t) => ({
   // and faint, sitting lower than the Arabic drawing (owner's mockup, 2026-12-19).
   settledWord: {
     marginTop: 38,
-    // Android measures an italic line by its upright advance widths, so the slant of the last
-    // letter (the "d" of Settled) runs past the text's box and gets cut off. Equal room on both
-    // sides keeps the whole word visible and still centred (owner's screenshot, 2026-12-19).
-    paddingHorizontal: 16,
+    // On the owner's phone the drawn italic word is wider than the width Android measures for it,
+    // so a box sized to the word cut off the whole final "d" ("Settlea"), and 16dp of side padding
+    // was not enough (screenshots, 2026-12-19). The box now spans the hero's full width and the
+    // word is centred inside it, so whatever the font draws past the measure still has room.
+    alignSelf: 'stretch',
+    textAlign: 'center',
     fontFamily: 'serif',
     fontStyle: 'italic',
     fontSize: 76,
