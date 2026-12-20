@@ -10,7 +10,7 @@ import {
   sqlitePath,
   storeFile,
 } from '@/services/local/dbFiles';
-import { openDb } from '@/services/local/db';
+import { openDb, type SqlParam } from '@/services/local/db';
 import {
   closeLocalStore,
   createLocalStore,
@@ -181,7 +181,7 @@ const isoDate = (col: string) =>
   `(typeof(${col}) <> 'text' OR ${col} NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' ` +
   `OR date(${col}) IS NULL OR date(${col}) <> ${col})`;
 
-const INVALID_ROW_COUNTS: Record<RecordTable, { sql: string; params: unknown[] }> = {
+const INVALID_ROW_COUNTS: Record<RecordTable, { sql: string; params: SqlParam[] }> = {
   persons: {
     sql: `SELECT count(*) AS n FROM incoming.persons WHERE
       typeof(id) <> 'text' OR length(id) = 0
