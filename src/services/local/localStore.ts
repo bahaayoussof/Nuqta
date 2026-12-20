@@ -388,7 +388,23 @@ export async function createLocalStore(db: Db) {
           LIMIT ? OFFSET ?`,
         [...args, limit, offset],
       );
-      return { items: rows, total: rows.length === 0 ? 0 : rows[0].total };
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `WITH bal AS (
+           SELECT person_id,
+                  CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                  CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
+         )
+         SELECT count(*) AS n
+           FROM persons p LEFT JOIN bal ON bal.person_id = p.id
+          WHERE ${where.join(' AND ')}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
     },
 
     /**
@@ -458,7 +474,20 @@ export async function createLocalStore(db: Db) {
           LIMIT ? OFFSET ?`,
         [...args, limit, offset],
       );
-      return { items: rows, total: rows.length === 0 ? 0 : rows[0].total };
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n
+           FROM occasions o
+           LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
+                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
+                       GROUP BY occasion_id) c ON c.occasion_id = o.id
+          WHERE ${where}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
     },
 
     /**
@@ -521,7 +550,19 @@ export async function createLocalStore(db: Db) {
           LIMIT ? OFFSET ?`,
         [...args, limit, offset],
       );
-      return { items: rows, total: rows.length === 0 ? 0 : rows[0].total };
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n
+           FROM transactions t
+           LEFT JOIN persons p ON p.id = t.person_id
+           LEFT JOIN occasions o ON o.id = t.occasion_id
+          WHERE ${where.join(' AND ')}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
     },
 
     /** Transactions chip counts over every active transaction (not narrowed by search). */

@@ -334,7 +334,7 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(files).toHaveLength(1);
   expect(files[0]).toMatchObject({
     deviceId: await getDeviceId(),
-    schema: 3,
+    schema: 4, // SCHEMA_VERSION — migration 4 added the folded search columns
     persons: 1,
     encrypted: 1,
   });
