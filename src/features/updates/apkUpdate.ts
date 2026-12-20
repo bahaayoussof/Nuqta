@@ -149,6 +149,27 @@ function apkPath(version: string): string {
   return `${FileSystem.cacheDirectory ?? ''}nuqta-${version}.apk`;
 }
 
+/**
+ * Deletes every other `nuqta-*.apk` in the cache: only the newest download stays, so old APKs
+ * never accumulate. Best effort — a file that cannot be deleted is left for the next download.
+ */
+async function cleanupOldApks(keepVersion: string): Promise<void> {
+  const dir = FileSystem.cacheDirectory;
+  if (!dir) return;
+  let names: string[];
+  try {
+    names = await FileSystem.readDirectoryAsync(dir);
+  } catch {
+    return;
+  }
+  const keep = `nuqta-${keepVersion}.apk`;
+  await Promise.all(
+    names
+      .filter((name) => /^nuqta-.*\.apk$/.test(name) && name !== keep)
+      .map((name) => FileSystem.deleteAsync(dir + name, { idempotent: true }).catch(() => undefined)),
+  );
+}
+
 let running: Promise<void> | null = null;
 
 function run(task: () => Promise<void>): Promise<void> {
@@ -183,6 +204,7 @@ async function check(now: number): Promise<void> {
   const info = await FileSystem.getInfoAsync(path).catch(() => null);
   if (info?.exists && release.size > 0 && 'size' in info && info.size === release.size) {
     useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
+    await cleanupOldApks(release.version);
     await afterDownload();
     return;
   }
@@ -218,6 +240,7 @@ async function download(): Promise<void> {
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
     return;
   }
+  await cleanupOldApks(release.version);
   await afterDownload();
 }
 

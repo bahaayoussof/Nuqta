@@ -19,10 +19,30 @@ import {
   STORE_FILE,
   tidyReferences,
 } from '@/services/local/localStore';
-import { validateIncomingRow } from '@/services/local/recordValidation';
-import { RECORD_TABLES, SCHEMA_VERSION, TABLE_COLUMNS } from '@/services/local/schema';
+import {
+  RECORD_TABLES,
+  SCHEMA_VERSION,
+  TABLE_COLUMNS,
+  type RecordTable,
+} from '@/services/local/schema';
+import {
+  OCCASION_NOTES_MAX_LENGTH,
+  OCCASION_TITLE_MAX_LENGTH,
+  OCCASION_TYPES,
+} from '@/types/occasions';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+} from '@/types/persons';
+import {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+} from '@/types/transactions';
 
 import { decryptBackup } from './backupCrypto';
+import { DOWNLOAD_FILE } from './driveClient';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
@@ -108,6 +128,25 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
 }
 
 /**
+ * Stages the downloaded backup (`DOWNLOAD_FILE`, written by `DriveClient.download`) for a
+ * restore or merge, then deletes it. The file is read once — bounded by the download cap — and
+ * never held in memory as a whole download.
+ */
+export async function stageIncomingFile(): Promise<void> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await storeFile(DOWNLOAD_FILE).bytes();
+  } catch (e) {
+    throw toBackupError(e);
+  }
+  try {
+    await stageIncoming(bytes);
+  } finally {
+    await deleteDbFiles(DOWNLOAD_FILE).catch(() => undefined);
+  }
+}
+
+/**
  * Replaces the store with the staged backup and opens it. The rename to `.next` is the commit
  * point: from there a stop (crash, kill) is finished by the next open.
  */
@@ -124,6 +163,70 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
 }
 
 /**
+ * Rows in the staged backup that break the app's limits (audit M5/L9), counted in SQL: the merge
+ * used to load every incoming row into JS objects to validate them one by one. The predicates
+ * mirror the limits the forms enforce (lengths, the occasion type, the direction, the amount
+ * range, real calendar dates); the phone is not validated, as before — it is a display value,
+ * and an old build's format must not block a merge.
+ *
+ * Two deliberate divergences from a row-by-row check, both on the safe side (they accept, never
+ * reject, a backup this app's own forms could have written):
+ * - `length()` counts Unicode characters, a JS check counts UTF-16 code units: a name of 100
+ *   emoji is 100 characters to SQLite and 200 units in JS. The forms cap what is written, so a
+ *   backup from this app never has such a row.
+ * - A date is valid when it matches `YYYY-MM-DD` and SQLite's `date()` returns it unchanged: an
+ *   impossible day rolls over (`2026-02-30` → `2026-03-02`), so it differs and is invalid.
+ */
+const isoDate = (col: string) =>
+  `(typeof(${col}) <> 'text' OR ${col} NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' ` +
+  `OR date(${col}) IS NULL OR date(${col}) <> ${col})`;
+
+const INVALID_ROW_COUNTS: Record<RecordTable, { sql: string; params: unknown[] }> = {
+  persons: {
+    sql: `SELECT count(*) AS n FROM incoming.persons WHERE
+      typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(name) <> 'text' OR length(name) = 0 OR length(name) > ?
+      OR (phone IS NOT NULL AND typeof(phone) <> 'text')
+      OR (relationship IS NOT NULL AND (typeof(relationship) <> 'text' OR length(relationship) > ?))
+      OR (notes IS NOT NULL AND (typeof(notes) <> 'text' OR length(notes) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [PERSON_NAME_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH, PERSON_NOTES_MAX_LENGTH],
+  },
+  occasions: {
+    sql: `SELECT count(*) AS n FROM incoming.occasions WHERE
+      typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(title) <> 'text' OR length(title) = 0 OR length(title) > ?
+      OR typeof(type) <> 'text' OR type NOT IN (${OCCASION_TYPES.map(() => '?').join(', ')})
+      OR (occasion_date IS NOT NULL AND ${isoDate('occasion_date')})
+      OR (notes IS NOT NULL AND (typeof(notes) <> 'text' OR length(notes) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [OCCASION_TITLE_MAX_LENGTH, ...OCCASION_TYPES, OCCASION_NOTES_MAX_LENGTH],
+  },
+  transactions: {
+    sql: `SELECT count(*) AS n FROM incoming.transactions WHERE
+      typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(person_id) <> 'text' OR length(person_id) = 0
+      OR (occasion_id IS NOT NULL AND (typeof(occasion_id) <> 'text' OR length(occasion_id) = 0))
+      OR typeof(direction) <> 'text' OR direction NOT IN ('RECEIVED', 'PAID')
+      OR typeof(amount_minor) <> 'integer' OR amount_minor < ? OR amount_minor > ?
+      OR ${isoDate('transaction_date')}
+      OR (note IS NOT NULL AND (typeof(note) <> 'text' OR length(note) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [
+      TRANSACTION_AMOUNT_MIN_MINOR,
+      TRANSACTION_AMOUNT_MAX_MINOR,
+      TRANSACTION_NOTE_MAX_LENGTH,
+    ],
+  },
+};
+
+/**
  * Merges the staged backup into the store, record by record: a record deleted in either copy stays
  * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
  * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
@@ -133,8 +236,11 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
  * were deleted in neither is refused outright — nothing is written, nothing is deleted. A
  * transaction for a person the other copy deleted is not an orphan: the delete wins and
  * `tidyReferences` removes it below.
+ *
+ * Returns whether the merge wrote anything: a merge that changes nothing (this device already
+ * holds everything the backup has) must not upload a redundant copy afterwards.
  */
-export async function mergeIncoming(store: LocalStore): Promise<void> {
+export async function mergeIncoming(store: LocalStore): Promise<boolean> {
   const db = store.db;
   const deleted = 'SELECT id FROM main.deleted_records';
   const statements = [
@@ -155,15 +261,17 @@ export async function mergeIncoming(store: LocalStore): Promise<void> {
     }),
   ].join('\n');
 
+  let changed = false;
   await store.serial(async () => {
     await db.execAsync(`ATTACH DATABASE ${quote(sqlitePath(INCOMING))} AS incoming`);
     try {
       await db.execAsync('PRAGMA secure_delete = ON; BEGIN IMMEDIATE;');
       for (const table of RECORD_TABLES) {
-        const rows = await db.getAllAsync<Record<string, unknown>>(
-          `SELECT * FROM incoming.${table}`,
+        const [{ n }] = await db.getAllAsync<{ n: number }>(
+          INVALID_ROW_COUNTS[table].sql,
+          INVALID_ROW_COUNTS[table].params,
         );
-        for (const row of rows) validateIncomingRow(table, row);
+        if (n > 0) throw new BackupError('invalid_data');
       }
       const [{ n: orphans }] = await db.getAllAsync<{ n: number }>(`
         SELECT count(*) AS n FROM incoming.transactions t
@@ -179,8 +287,16 @@ export async function mergeIncoming(store: LocalStore): Promise<void> {
         );
       `);
       if (orphans > 0) throw new BackupError('orphaned_references');
+      // `total_changes()` counts what this connection wrote: the merge's writes are the delta
+      // across its statements. (A change stamp would not do: a newer row whose `updated_at` is
+      // still below the table's maximum moves no stamp, yet the merge did change the data.)
+      const [{ n: before }] = await db.getAllAsync<{ n: number }>(
+        'SELECT total_changes() AS n',
+      );
       await db.execAsync(statements);
       await tidyReferences(db);
+      const [{ n: after }] = await db.getAllAsync<{ n: number }>('SELECT total_changes() AS n');
+      changed = after > before;
       await db.execAsync('COMMIT;');
     } catch (e) {
       await db.execAsync('ROLLBACK').catch(() => undefined);
@@ -190,6 +306,7 @@ export async function mergeIncoming(store: LocalStore): Promise<void> {
     }
   });
   await deleteDbFiles(INCOMING).catch(() => undefined);
+  return changed;
 }
 
 export const discardIncoming = () => deleteDbFiles(INCOMING).catch(() => undefined);

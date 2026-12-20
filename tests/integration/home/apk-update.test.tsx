@@ -40,10 +40,13 @@ const mockCreateDownload = jest.fn((url: string, path: string) => ({
   downloadAsync: () => mockDownload(url, path),
 }));
 const mockInfo = jest.fn(async (_path: string) => ({ exists: false }) as Record<string, unknown>);
+const mockReadDir = jest.fn(async (_path: string) => [] as string[]);
+const mockDeleteAsync = jest.fn(async () => undefined);
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
   getInfoAsync: (p: string) => mockInfo(p),
-  deleteAsync: jest.fn(async () => undefined),
+  deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
+  readDirectoryAsync: (p: string) => mockReadDir(p),
   createDownloadResumable: (url: string, path: string) => mockCreateDownload(url, path),
 }));
 
@@ -152,6 +155,7 @@ beforeEach(async () => {
   mockUpdater.isUnmeteredNetwork.mockReturnValue(true);
   mockUpdater.installApk.mockResolvedValue('success');
   mockInfo.mockResolvedValue({ exists: false });
+  mockReadDir.mockResolvedValue([]);
   mockDownload.mockImplementation(async (_url: string, path: string) => ({
     status: 200,
     uri: path,
@@ -321,6 +325,24 @@ test('an APK already downloaded earlier is not downloaded again', async () => {
   expect(texts()).toEqual([]);
   expect(useApkUpdate.getState().phase).toBe('downloaded');
   expect(mockCreateDownload).not.toHaveBeenCalled();
+});
+
+test('after a download, older APKs are deleted from the cache', async () => {
+  mockReadDir.mockResolvedValue(['nuqta-1.0.1.apk', 'nuqta-1.0.0.apk', 'other.txt']);
+  await show();
+  await press();
+  // Three deletes: the download's own same-version file first, then the two older APKs.
+  expect(mockDeleteAsync).toHaveBeenCalledTimes(3);
+  expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/nuqta-1.0.1.apk', {
+    idempotent: true,
+  });
+  expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/nuqta-1.0.0.apk', {
+    idempotent: true,
+  });
+  expect(mockDeleteAsync).not.toHaveBeenCalledWith(
+    expect.stringContaining('other.txt'),
+    expect.anything(),
+  );
 });
 
 test('English copy', async () => {

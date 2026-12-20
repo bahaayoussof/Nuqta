@@ -3,10 +3,36 @@
 // mapped to the codes the screens show.
 import {
   createDriveClient,
+  DOWNLOAD_FILE,
+  MAX_BACKUP_DOWNLOAD_BYTES,
+  type DriveBackup,
   type FetchLike,
   type FolderIdStore,
 } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
+
+const mockDownloadAsync = jest.fn(async () => ({ status: 200 }));
+const mockGetInfoAsync = jest.fn(async () => ({ exists: true, size: 3 }));
+const mockDeleteAsync = jest.fn(async () => undefined);
+const mockReadAsStringAsync = jest.fn(async () => '');
+jest.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///document/',
+  downloadAsync: (...args: unknown[]) => mockDownloadAsync(...args),
+  getInfoAsync: (...args: unknown[]) => mockGetInfoAsync(...args),
+  deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
+  readAsStringAsync: (...args: unknown[]) => mockReadAsStringAsync(...args),
+}));
+
+beforeEach(() => {
+  mockDownloadAsync.mockClear();
+  mockDownloadAsync.mockResolvedValue({ status: 200 });
+  mockGetInfoAsync.mockClear();
+  mockGetInfoAsync.mockResolvedValue({ exists: true, size: 3 });
+  mockDeleteAsync.mockClear();
+  mockDeleteAsync.mockResolvedValue(undefined);
+  mockReadAsStringAsync.mockClear();
+  mockReadAsStringAsync.mockResolvedValue('');
+});
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };
 
@@ -51,6 +77,7 @@ function setupWith(responses: { status: number; body?: unknown }[], folderIds?: 
 const file = (id: string, createdAt: number, extra: Record<string, string> = {}) => ({
   id,
   name: `nuqta-${createdAt}.db`,
+  size: '1234',
   md5Checksum: 'abc',
   appProperties: {
     schema: '1',
@@ -84,6 +111,7 @@ test('list reads the Nuqta folder, newest first, with the backup properties as n
     deviceId: 'dev-a',
     createdAt: 300,
     md5: 'abc',
+    size: 1234,
     persons: 2,
     occasions: 1,
     transactions: 5,
@@ -272,10 +300,67 @@ test.each([
   [404, 'not_found', '{}'],
   [500, 'generic', '{}'],
 ])('status %i → %s', async (status, code, body) => {
-  const { drive } = setup([{ status, body }]);
-  const error = await drive.download('x').catch((e: unknown) => e);
+  const { drive } = setup([]);
+  mockDownloadAsync.mockResolvedValueOnce({ status });
+  mockReadAsStringAsync.mockResolvedValueOnce(body);
+  const error = await drive
+    .download({ id: 'x', size: 0 } as DriveBackup)
+    .catch((e: unknown) => e);
   expect(error).toBeInstanceOf(BackupError);
   expect((error as BackupError).code).toBe(code);
+});
+
+// --- download to a file (never into memory) --------------------------------------------------
+
+const DOWNLOAD_URI = `file:///document/SQLite/${DOWNLOAD_FILE}`;
+
+test('download writes the backup to the SQLite directory, with the token', async () => {
+  const { auth, drive } = setup([]);
+  await drive.download({ id: 'abc', size: 3 } as DriveBackup);
+  expect(mockDownloadAsync).toHaveBeenCalledWith(
+    'https://www.googleapis.com/drive/v3/files/abc?alt=media',
+    DOWNLOAD_URI,
+    { headers: { Authorization: 'Bearer token-1' } },
+  );
+  expect(auth.invalidate).not.toHaveBeenCalled();
+  expect(mockDeleteAsync).not.toHaveBeenCalled();
+});
+
+test('a backup past 50MB is refused before any network', async () => {
+  const { drive } = setup([]);
+  await expect(
+    drive.download({ id: 'abc', size: MAX_BACKUP_DOWNLOAD_BYTES + 1 } as DriveBackup),
+  ).rejects.toMatchObject({ code: 'corrupt' });
+  expect(mockDownloadAsync).not.toHaveBeenCalled();
+});
+
+test('a download that lands past 50MB is deleted and refused', async () => {
+  const { drive } = setup([]);
+  mockGetInfoAsync.mockResolvedValueOnce({ exists: true, size: MAX_BACKUP_DOWNLOAD_BYTES + 1 });
+  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
+    code: 'corrupt',
+  });
+  expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+});
+
+test('download: a 401 drops the token and retries once with a fresh one', async () => {
+  const { auth, drive } = setup([]);
+  mockDownloadAsync.mockResolvedValueOnce({ status: 401 }).mockResolvedValueOnce({ status: 200 });
+  await drive.download({ id: 'abc', size: 3 } as DriveBackup);
+  expect(auth.invalidate).toHaveBeenCalledWith('token-1');
+  expect(mockDownloadAsync).toHaveBeenCalledTimes(2);
+  expect(mockDownloadAsync.mock.calls[1][2]).toEqual({
+    headers: { Authorization: 'Bearer token-2' },
+  });
+});
+
+test('download: no connection → offline, and the partial file is deleted', async () => {
+  const { drive } = setup([]);
+  mockDownloadAsync.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
+    code: 'offline',
+  });
+  expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
 });
 
 test('no connection → offline', async () => {

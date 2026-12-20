@@ -71,6 +71,19 @@ class NuqtaAppUpdaterModule : Module() {
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
   }
 
+  /**
+   * Whether the phone has a validated internet connection, from the OS network state — no
+   * request is fired to test it. A network without NET_CAPABILITY_VALIDATED (captive portal,
+   * a router with no upstream) does not count: an upload attempt on it would only fail.
+   */
+  @SuppressLint("MissingPermission")
+  private fun isOnline(): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+  }
+
   private fun startActivity(intent: Intent) {
     val activity = appContext.currentActivity
     if (activity != null) {
@@ -173,6 +186,9 @@ class NuqtaAppUpdaterModule : Module() {
     Function("installerPackageName") { installerPackageName() }
 
     Function("isUnmeteredNetwork") { isUnmeteredNetwork() }
+
+    /** Whether the phone has a validated internet connection (OS network state, no request). */
+    Function("isOnline") { isOnline() }
 
     Function("canRequestPackageInstalls") { canRequestPackageInstalls() }
 

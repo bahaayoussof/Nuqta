@@ -11,6 +11,7 @@ import {
 import { SCHEMA_VERSION } from '@/services/local/schema';
 
 import { encryptBackup } from './backupCrypto';
+import { isDeviceOnline } from './connectivity';
 import { warningsShownAt } from './backupHealth';
 import {
   type BackupState,
@@ -29,7 +30,7 @@ import {
   md5OfBytes,
   mergeIncoming,
   replaceWithIncoming,
-  stageIncoming,
+  stageIncomingFile,
   takeSnapshot,
 } from './storeFiles';
 
@@ -43,6 +44,8 @@ export type BackupDeps = {
   drive: DriveClient;
   now: () => number;
   appVersion: string;
+  /** The OS network state (native module): false = no upload attempt at all, anywhere. */
+  isOnline: () => boolean;
 };
 
 let defaults: BackupDeps | null = null;
@@ -54,6 +57,7 @@ function defaultDeps(): BackupDeps {
       drive: createDriveClient(auth, undefined, driveFolderIds),
       now: Date.now,
       appVersion: Constants.expoConfig?.version ?? '',
+      isOnline: isDeviceOnline,
     };
   }
   return defaults;
@@ -63,7 +67,8 @@ function defaultDeps(): BackupDeps {
 export function setBackupDeps(deps: BackupDeps | null): void {
   defaults = deps;
   retrying = null;
-  lastRetryAt = -Infinity;
+  resetBackoff();
+  lastOnline = null;
 }
 
 /** One backup operation at a time: an automatic backup never runs inside a restore or merge. */
@@ -185,6 +190,7 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
     conflict: null,
     ...SUCCEEDED,
   });
+  resetBackoff(); // a backup that reached Drive ends the retry cycle, whatever path uploaded it
   const all = await deps.drive.list().catch(() => [] as DriveBackup[]);
   for (const old of all.slice(KEEP_BACKUPS)) {
     await deps.drive.remove(old.id).catch(() => undefined);
@@ -213,9 +219,15 @@ async function isEmpty(store: LocalStore): Promise<boolean> {
  * seen here: then nothing is uploaded and the conflict is recorded for the user to settle. An
  * empty notebook uploads nothing and raises no conflict: an empty copy on top of Drive would hide
  * the real backup and, after `KEEP_BACKUPS` more, delete it.
+ *
+ * Two gates before any upload (offline-first): with no connection there is no attempt at all —
+ * nothing is recorded, nothing is retried — and with nothing changed since the last backup there
+ * is nothing to upload. The conflict check still runs first, so a manual backup still reports a
+ * conflict and still refreshes the duplicate-folder flag.
  */
 async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promise<BackupResult> {
   if (await isEmpty(store)) return { kind: 'nothing_to_save' };
+  if (!deps.isOnline()) return { kind: 'nothing_to_save' };
   const state = await readBackupState();
   const status = await driveStatus(deps, state);
   if (status.kind === 'conflict') {
@@ -225,6 +237,7 @@ async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promis
     });
     return { kind: 'conflict' };
   }
+  if (!(await hasUnsavedChanges())) return { kind: 'nothing_to_save' };
   return { kind: 'backed_up', backup: await upload(deps, store) };
 }
 
@@ -287,6 +300,9 @@ export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
  */
 export function enableDrive(deps = defaultDeps()): Promise<BackupResult> {
   return exclusive(async () => {
+    // No connection: Google's consent screen could not load anyway, and there is nothing to
+    // upload — the tap waits for the user to try again when online.
+    if (!deps.isOnline()) return { kind: 'nothing_to_save' };
     await deps.auth.reconsent();
     const { lastError } = await readBackupState();
     // The permission is there now: that run of failures is over (the backup below may start another).
@@ -392,15 +408,47 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
 
 /**
  * Failures that clear up by themselves: no connection, or Drive or Play Services answering badly
- * for a moment. The others wait for the user (permission, a full Drive, a full phone).
+ * for a moment. The others wait for the user (permission, a full Drive, a full phone). A bug
+ * ('generic') is never retried automatically: it would only fail again, and its banner already
+ * reports it.
  */
-const RETRY_ON_RETURN: ReadonlySet<BackupErrorCode> = new Set(['offline', 'generic', 'unavailable']);
+const RETRY_ON_RETURN: ReadonlySet<BackupErrorCode> = new Set(['offline', 'unavailable']);
 export const clearsByItself = (code: BackupErrorCode | null): boolean =>
   code !== null && RETRY_ON_RETURN.has(code);
-/** One retry per return to the app, however many screens ask for it. */
-export const RETRY_GAP_MS = 30 * 1000;
+
+/**
+ * Increasing waits between automatic retries of a failed backup: one minute, then five minutes,
+ * then no more until the user comes back or the connection returns. A retry while offline polls
+ * for the connection again after `OFFLINE_RETRY_POLL_MS` — one OS network-state read, no network.
+ */
+export const BACKOFF_DELAYS_MS = [60 * 1000, 5 * 60 * 1000] as const;
+export const OFFLINE_RETRY_POLL_MS = 60 * 1000;
+let consecutiveRetryFailures = 0;
+let nextRetryAt = -Infinity;
 let retrying: Promise<BackupResult | null> | null = null;
-let lastRetryAt = -Infinity;
+/** The last connectivity a retry saw (null = never checked): offline → online starts over. */
+let lastOnline: boolean | null = null;
+
+function resetBackoff(): void {
+  consecutiveRetryFailures = 0;
+  nextRetryAt = -Infinity;
+}
+
+/**
+ * How long Home waits before trying the failed backup again, or null when no retry is due: the
+ * failure does not clear by itself, or the backoff is spent. While offline the wait is the
+ * connectivity poll, so a retry is never scheduled into a dead connection.
+ */
+export function nextRetryDelayMs(
+  lastError: BackupErrorCode | null,
+  now: number,
+  online: boolean,
+): number | null {
+  if (!clearsByItself(lastError)) return null;
+  if (nextRetryAt === Infinity) return null;
+  if (!online) return OFFLINE_RETRY_POLL_MS;
+  return Math.max(0, nextRetryAt - now);
+}
 
 /**
  * The app is on screen again (or just opened) after a backup failed for a reason that clears by
@@ -409,23 +457,45 @@ let lastRetryAt = -Infinity;
  * data off, the app frozen), so its "no internet" is often stale by the time the user is back.
  * With nothing left to upload the failure is simply cleared. Resolves null when nothing was
  * uploaded (nothing to try, nothing to upload, or the retry failed, recorded as a failed attempt).
+ *
+ * Offline is not a retry: no attempt is made, nothing is recorded, and the backoff does not
+ * advance — the failure stays as it was until the connection is back. A retryable failure waits
+ * longer each time (one minute, then five), then stops until the user comes back or the
+ * connection returns.
  */
 export function retryFailedBackup(deps = defaultDeps()): Promise<BackupResult | null> {
   if (retrying) return retrying;
-  if (deps.now() - lastRetryAt < RETRY_GAP_MS) return Promise.resolve(null);
-  lastRetryAt = deps.now();
   const run = exclusive(async () => {
     const store = currentStoreOrNull();
     const state = await readBackupState();
     if (!store || !state.linkedEmail || state.conflict) return null;
     if (!clearsByItself(state.lastError)) return null;
+    if (!deps.isOnline()) {
+      lastOnline = false;
+      return null;
+    }
+    if (lastOnline === false) resetBackoff(); // the connection is back: the waits start over
+    lastOnline = true;
+    if (deps.now() < nextRetryAt) return null;
     // Drive already has everything (nothing changed since the last backup, or the notebook is
     // empty): there is nothing to upload, so that failure no longer matters.
     if (!(await hasUnsavedChanges())) {
       await writeBackupState(SUCCEEDED);
+      resetBackoff();
       return null;
     }
-    return attempt(deps, () => backupUnlessConflict(deps, store)).catch(() => null);
+    try {
+      return await attempt(deps, () => backupUnlessConflict(deps, store));
+    } catch (e) {
+      if (clearsByItself(toBackupError(e).code)) {
+        consecutiveRetryFailures += 1;
+        nextRetryAt =
+          consecutiveRetryFailures <= BACKOFF_DELAYS_MS.length
+            ? deps.now() + BACKOFF_DELAYS_MS[consecutiveRetryFailures - 1]
+            : Infinity;
+      }
+      return null;
+    }
   }).finally(() => {
     if (retrying === run) retrying = null;
   });
@@ -447,6 +517,11 @@ export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null
           await writeBackupState({ conflict: null, lastError: null });
           return null;
         }
+        // Offline: nothing is uploaded, and the conflict stays for the user to settle when the
+        // connection is back. ("Keep mine" re-uploads by design even when nothing changed since
+        // the last backup: the upload is what makes this device's copy the newest on Drive, so
+        // the change gate does not apply here — only the connectivity gate does.)
+        if (!deps.isOnline()) return null;
         return upload(deps, store);
       }),
     ),
@@ -492,11 +567,12 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
   return exclusive(async () => {
     try {
       // Only the Drive reads may ask for consent; replacing the store runs once.
-      const { latest, bytes } = await withConsent(deps, async () => {
+      const { latest } = await withConsent(deps, async () => {
         const found = await latestBackup(deps);
-        return { latest: found, bytes: await deps.drive.download(found.id) };
+        await deps.drive.download(found);
+        return { latest: found };
       });
-      await stageIncoming(bytes);
+      await stageIncomingFile();
       const store = await replaceWithIncoming().catch(async (e) => {
         await discardIncoming();
         throw e;
@@ -517,16 +593,40 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
   });
 }
 
-/** Merges Drive's newest backup that holds data into this device's, then backs up the result. */
-export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup> {
+/**
+ * Merges Drive's newest backup that holds data into this device's, then backs up the result.
+ * Null when nothing was uploaded: no connection, or the merge changed nothing and this device
+ * already holds everything Drive has — then the device is marked in sync with that backup and
+ * the conflict clears, instead of uploading a redundant copy.
+ */
+export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | null> {
   return exclusive(() =>
     attempt(deps, async () => {
+      if (!deps.isOnline()) return null;
       const store = requireCurrentStore();
-      const bytes = await withConsent(deps, async () =>
-        deps.drive.download((await latestBackup(deps)).id),
-      );
-      await stageIncoming(bytes);
-      await mergeIncoming(store);
+      const latest = await withConsent(deps, async () => {
+        const found = await latestBackup(deps);
+        await deps.drive.download(found);
+        return found;
+      });
+      await stageIncomingFile();
+      let changed: boolean;
+      try {
+        changed = await mergeIncoming(store);
+      } catch (e) {
+        await discardIncoming();
+        throw e;
+      }
+      if (!changed && !(await hasUnsavedChanges())) {
+        await writeBackupState({
+          lastSyncedFileId: latest.id,
+          lastSuccessAt: latest.createdAt,
+          lastStamp: await store.changeStamp(),
+          conflict: null,
+          ...SUCCEEDED,
+        });
+        return null;
+      }
       return upload(deps, store);
     }),
   );

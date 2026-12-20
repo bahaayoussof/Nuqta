@@ -89,21 +89,34 @@ async function assertActive(store: LocalStore, entity: 'person' | 'occasion', id
   }
 }
 
+/** One joined row as a list item: the transaction with its person's name and occasion's title. */
+function toListItem(
+  row: LocalRecord & { person_name: string | null; occasion_title: string | null },
+): TransactionListItem {
+  const t = mapTransactionRow(row);
+  return {
+    ...t,
+    personName: row.person_name ?? '',
+    occasionTitle: t.occasionId ? (row.occasion_title ?? '') : null,
+  };
+}
+
 /**
  * Active transactions with person names and occasion titles (archived ones included), newest
  * transaction date first, then newest created first (FR-015). One local query: the store joins
  * the names and sorts.
  */
 export function listActiveTransactions(): Promise<TransactionListItem[]> {
+  return local(async (store) => (await store.listTransactionsWithNames()).map(toListItem));
+}
+
+/**
+ * Home's recent transactions: the newest few only. Home shows five and never needs the whole
+ * list, so it reads its own page instead of loading every transaction on every launch.
+ */
+export function listRecentTransactions(limit = 5): Promise<TransactionListItem[]> {
   return local(async (store) =>
-    (await store.listTransactionsWithNames()).map((row) => {
-      const t = mapTransactionRow(row);
-      return {
-        ...t,
-        personName: row.person_name ?? '',
-        occasionTitle: t.occasionId ? (row.occasion_title ?? '') : null,
-      };
-    }),
+    (await store.listTransactionsWithNames({ limit })).map(toListItem),
   );
 }
 

@@ -12,6 +12,11 @@ export type NuqtaAppUpdaterNative = {
   installerPackageName(): string | null;
   /** Wi-Fi or another network that is not metered. */
   isUnmeteredNetwork(): boolean;
+  /**
+   * Whether the phone has a validated internet connection (OS network state: an active network
+   * with NET_CAPABILITY_INTERNET + NET_CAPABILITY_VALIDATED). Needs a native rebuild to exist.
+   */
+  isOnline(): boolean;
   /** The user has allowed Nuqta to install apps (Settings > Install unknown apps). */
   canRequestPackageInstalls(): boolean;
   /** Android 12+ and allowed: an update installs with no confirmation screen. */

@@ -10,6 +10,7 @@ import * as repository from '@/services/transactions/transactionsRepository';
 export const transactionsKeys = {
   all: ['transactions'] as const,
   list: ['transactions', 'list'] as const,
+  recent: ['transactions', 'recent'] as const,
   details: ['transactions', 'detail'] as const,
   detail: (id: string) => ['transactions', 'detail', id] as const,
   balances: ['transactions', 'balances'] as const,
@@ -24,11 +25,11 @@ export const transactionsKeys = {
  */
 export const LOCAL_READ = { retry: false, networkMode: 'always', staleTime: Infinity } as const;
 
-/** Person/occasion saved: the list and every mounted detail carry personName / occasionTitle. */
+/** Person/occasion saved: the list, the recent five and every mounted detail carry personName / occasionTitle. */
 export function invalidateTransactionNames(queryClient: QueryClient) {
   return Promise.all(
-    [transactionsKeys.list, transactionsKeys.details].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
+    [transactionsKeys.list, transactionsKeys.recent, transactionsKeys.details].map(
+      (queryKey) => queryClient.invalidateQueries({ queryKey }),
     ),
   );
 }
@@ -36,6 +37,13 @@ export function invalidateTransactionNames(queryClient: QueryClient) {
 export const transactionsListQueryOptions = queryOptions({
   queryKey: transactionsKeys.list,
   queryFn: () => repository.listActiveTransactions(),
+  ...LOCAL_READ,
+});
+
+/** Home's recent transactions: the newest five, from their own query (not the full list). */
+export const recentTransactionsQueryOptions = queryOptions({
+  queryKey: transactionsKeys.recent,
+  queryFn: () => repository.listRecentTransactions(),
   ...LOCAL_READ,
 });
 

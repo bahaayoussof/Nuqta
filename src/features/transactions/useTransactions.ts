@@ -11,7 +11,12 @@ import { guardedMutate } from '@/features/persons/usePersons';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
-import { LOCAL_READ, transactionsKeys, transactionsListQueryOptions } from './queries';
+import {
+  LOCAL_READ,
+  recentTransactionsQueryOptions,
+  transactionsKeys,
+  transactionsListQueryOptions,
+} from './queries';
 
 export { transactionsKeys, transactionsListQueryOptions };
 
@@ -78,6 +83,19 @@ export function archiveTransactionMutationOptions(queryClient: QueryClient) {
 
 export function useTransactions() {
   const query = useQuery(transactionsListQueryOptions);
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    transactions: query.data ?? [],
+    loading: query.isPending && !query.isError,
+    error: query.isError ? transactionsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/** Home's recent transactions: the newest five, read as a page — never the whole list. */
+export function useRecentTransactions() {
+  const query = useQuery(recentTransactionsQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
   return {

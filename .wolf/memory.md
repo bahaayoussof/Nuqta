@@ -1591,3 +1591,4 @@
 |------|--------|---------|---------|--------|
 | 10:50 | Repo cleanup: removed 31 unused design exports (specs/design/exports/) and uninstalled unused react-dom; verified tsc, expo-doctor, expo export, lint, and 5 screens on device | specs/design/exports/*, package.json, package-lock.json | ok | ~4k |
 | 10:56 | EAS Update (expo-updates, fingerprint runtime, Home update banner, OTA workflow) | app.config.ts, eas.json, src/features/updates, .github/workflows/ota-update.yml | PR opened | ~60k |
+| 2026-12-20 | Offline-first + memory/battery fixes on PR #69 branch `fix/backup-banner-misclassification` (connectivity gate, backoff, 50 MiB file download, SQL merge validation, APK cleanup, Home pagination) | src/services/backup/*, src/features/backup/BackupWarning.tsx, src/features/updates/apkUpdate.ts, modules/app-updater/* | committed, awaiting push + CI | ~ |

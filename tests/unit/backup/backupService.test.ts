@@ -13,6 +13,7 @@ import { APPEARANCE_KEY } from '@/features/settings/appearance';
 import { LANGUAGE_KEY } from '@/features/settings/language';
 import {
   AUTO_BACKUP_GAP_MS,
+  BACKOFF_DELAYS_MS,
   autoBackupIfDue,
   backupNow,
   type BackupDeps,
@@ -27,8 +28,9 @@ import {
   linkedAccount,
   markWarningShown,
   mergeWithLatest,
+  nextRetryDelayMs,
+  OFFLINE_RETRY_POLL_MS,
   restoreLatest,
-  RETRY_GAP_MS,
   retryFailedBackup,
   setBackupDeps,
   unlinkDrive,
@@ -42,6 +44,7 @@ import {
   writeBackupState,
 } from '@/services/backup/deviceState';
 import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
+import { DOWNLOAD_FILE } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
 import type { Db } from '@/services/local/db';
@@ -105,7 +108,7 @@ const drive: DriveClient = {
   },
   upload: async (bytes: Uint8Array, props: BackupProps) => {
     requireDrive();
-    const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), bytes };
+    const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), size: bytes.length, bytes };
     if (corruptNextUpload) {
       corruptNextUpload = false;
       stored.md5 = 'damaged';
@@ -114,10 +117,10 @@ const drive: DriveClient = {
     const { bytes: _b, ...meta } = stored;
     return meta;
   },
-  download: async (id) => {
-    const f = files.find((x) => x.id === id);
+  download: async (backup) => {
+    const f = files.find((x) => x.id === backup.id);
     if (!f) throw new Error('not found');
-    return f.bytes;
+    writeFileSync(join(mockDir, DOWNLOAD_FILE), f.bytes);
   },
   remove: async (id) => {
     files = files.filter((x) => x.id !== id);
@@ -149,11 +152,15 @@ const auth = {
   unlink: jest.fn(async () => undefined),
 };
 
+/** Whether the OS reports a connection (the native module in production). */
+let online = true;
+
 const deps: BackupDeps = {
   auth,
   drive,
   now: () => clock,
   appVersion: '1.0.0',
+  isOnline: () => online,
 };
 
 // --- Data helpers -----------------------------------------------------------------------------
@@ -201,6 +208,7 @@ function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
     id: `f${++nextId}`,
     name: 'x',
     md5: md5(bytes),
+    size: bytes.length,
     schema: 1,
     deviceId,
     createdAt,
@@ -228,6 +236,7 @@ beforeEach(async () => {
   corruptNextUpload = false;
   driveAllowed = true;
   folderAmbiguous = false;
+  online = true;
   nextId = 0;
   jest.clearAllMocks();
   setBackupDeps(deps);
@@ -290,7 +299,9 @@ test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, asyn
   await linkDrive();
   for (let i = 0; i < 4; i++) {
     clock += 60_000;
-    await backupNow();
+    // A backup with nothing new uploads nothing: each round changes something first.
+    await putPerson(requireCurrentStore().db, `p${i}`, `Person ${i}`, 10 + i);
+    expect(await backupNow()).toMatchObject({ kind: 'backed_up', backup: { id: `f${i + 2}` } });
   }
   expect(files).toHaveLength(KEEP_BACKUPS);
   expect(files.map((f) => f.id)).toEqual(['f3', 'f4', 'f5']);
@@ -301,10 +312,12 @@ test('an upload Drive stored damaged is removed and never deletes an older backu
   await linkDrive();
   for (let i = 0; i < 2; i++) {
     clock += 60_000;
+    await putPerson(requireCurrentStore().db, `p${i}`, `Person ${i}`, 10 + i);
     await backupNow();
   }
   corruptNextUpload = true;
   clock += 60_000;
+  await putPerson(requireCurrentStore().db, 'p9', 'Person 9', 19);
   const capture = Sentry.captureException as jest.Mock;
   capture.mockClear();
   await expect(backupNow()).rejects.toMatchObject({ code: 'generic' });
@@ -312,6 +325,57 @@ test('an upload Drive stored damaged is removed and never deletes an older backu
   expect(capture).toHaveBeenCalledTimes(1);
   expect(files.map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
   expect((await readBackupState()).lastError).toBe('generic');
+});
+
+// --- Offline-first: no attempt without a connection, no upload without a change -------------
+
+test('back up now with nothing new uploads nothing', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(files).toHaveLength(1);
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect(files).toHaveLength(1);
+});
+
+test('offline: no upload attempt at all, and nothing is recorded as a failure', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const succeededAt = clock;
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  const list = jest.spyOn(drive, 'list');
+  const upload = jest.spyOn(drive, 'upload');
+  list.mockClear();
+  upload.mockClear();
+
+  online = false;
+  clock += 60_000;
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect(list).not.toHaveBeenCalled();
+  expect(upload).not.toHaveBeenCalled();
+  expect(await readBackupState()).toMatchObject({
+    lastError: null,
+    lastAttemptAt: succeededAt,
+    failingSince: null,
+  });
+  // The automatic backup skips the same way, and the change is still there to upload later.
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toEqual({ kind: 'nothing_to_save' });
+  expect(upload).not.toHaveBeenCalled();
+  expect(await hasUnsavedChanges()).toBe(true);
+
+  online = true;
+  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  expect(files).toHaveLength(2);
+  list.mockRestore();
+  upload.mockRestore();
+});
+
+test('offline: turning Drive on waits instead of opening Google’s screen', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  online = false;
+  await expect(enableDrive()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect(auth.reconsent).not.toHaveBeenCalled();
 });
 
 test('another device’s unseen backup on Drive: nothing is uploaded, the conflict is recorded', async () => {
@@ -330,9 +394,11 @@ test('keep this device’s copy: uploads it as the newest backup and clears the 
   const kept = await keepThisDevice();
   expect(kept.deviceId).toBe(await getDeviceId());
   expect((await readBackupState()).conflict).toBeNull();
-  // The next backup sees its own copy on top: no new conflict.
+  // The next backup sees its own copy on top: no new conflict — and with nothing new to save,
+  // it uploads nothing.
   clock += 60_000;
-  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect((await readBackupState()).conflict).toBeNull();
 });
 
 // --- Empty phone (review finding 1) -----------------------------------------------------------
@@ -389,9 +455,10 @@ test('restore replaces this device’s data with Drive’s newest backup', async
   expect(await names()).toEqual(['Basma']);
   expect(await readBackupState()).toMatchObject({ lastSyncedFileId: theirs, conflict: null });
   expect(leftovers()).toEqual([]);
-  // In sync now: the next backup uploads instead of reporting a conflict.
+  // In sync now: the next backup uploads nothing and reports no conflict.
   await writeBackupState({ linkedEmail: 'me@example.com' });
-  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect((await readBackupState()).conflict).toBeNull();
 });
 
 test('a backup from a newer app version is refused and this device’s data stays', async () => {
@@ -583,6 +650,52 @@ test('merge: a transaction added here for a person the other copy deleted with t
   expect(await ids('persons')).toEqual([]);
   expect(await ids('transactions')).toEqual([]);
   expect(await ids('deleted_records')).toEqual(['a', 't-new']);
+});
+
+test('merge: a row that breaks the app’s limits stops the merge and nothing is written', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // The other copy holds an occasion on an impossible day (raw SQL: the forms would never write
+  // one, and the schema has no date check — only the merge's validation catches it).
+  putOnDrive(
+    await otherDeviceBytes([], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+    }),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  await expect(mergeWithLatest()).rejects.toMatchObject({ code: 'invalid_data' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a backup that holds nothing new uploads nothing and marks this device in sync', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads 'a'; the stamp is this device's
+  expect(files).toHaveLength(1);
+  // Another device's newer copy holds exactly the same data (same rows, same stamps).
+  const theirs = putOnDrive(
+    await otherDeviceBytes([['a', 'Amal', 1]]),
+    'dev-other',
+    clock + 1000,
+  );
+  // A backup now sees the other copy on top and records the conflict instead of uploading.
+  expect(await backupNow()).toEqual({ kind: 'conflict' });
+  expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock + 1000 });
+
+  expect(await mergeWithLatest()).toBeNull();
+  expect(files).toHaveLength(1); // no redundant copy
+  expect(await readBackupState()).toMatchObject({
+    lastSyncedFileId: theirs,
+    conflict: null,
+    lastError: null,
+  });
+  expect(await hasUnsavedChanges()).toBe(false);
 });
 
 // --- Deleting everything ----------------------------------------------------------------------
@@ -897,7 +1010,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
     await retryFailedBackup(); // back in the app, connection not back yet
     expect((await readBackupState()).lastError).toBe('offline');
-    clock += RETRY_GAP_MS; // a minute later the connection is back
+    clock += BACKOFF_DELAYS_MS[0]; // a minute later the connection is back
     await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
     expect(await readBackupState()).toMatchObject({ lastError: null, failingSince: null });
     expect(await hasUnsavedChanges()).toBe(false);
@@ -926,12 +1039,86 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('offline'));
     list.mockClear();
     await Promise.all([retryFailedBackup(), retryFailedBackup()]);
-    clock += RETRY_GAP_MS - 1;
+    clock += BACKOFF_DELAYS_MS[0] - 1;
     await retryFailedBackup();
     expect(list).toHaveBeenCalledTimes(1);
     clock += 1;
     await retryFailedBackup();
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  test('backoff: the waits grow (a minute, then five), then the retry stops until a success', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('offline'));
+    list.mockClear();
+
+    await retryFailedBackup(); // fails: next try in a minute
+    expect(list).toHaveBeenCalledTimes(1);
+    clock += BACKOFF_DELAYS_MS[0] - 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    clock += 1;
+    await retryFailedBackup(); // fails: next try in five minutes
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(nextRetryDelayMs('offline', clock, true)).toBe(BACKOFF_DELAYS_MS[1]);
+    clock += BACKOFF_DELAYS_MS[1] - 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(2);
+
+    clock += 1;
+    await retryFailedBackup(); // fails a third time: the backoff is spent
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(nextRetryDelayMs('offline', clock, true)).toBeNull();
+    clock += 60 * 60 * 1000;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(3);
+
+    // A backup that succeeds starts the cycle over: the next failure retries at once.
+    list.mockRestore();
+    await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+    expect(nextRetryDelayMs('offline', clock, true)).toBe(0);
+    list.mockRestore();
+  });
+
+  test('offline: the retry makes no attempt, records nothing, and waits for no backoff', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const { lastAttemptAt, failingSince } = await readBackupState();
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+
+    online = false;
+    clock += 60_000;
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect(await readBackupState()).toMatchObject({
+      lastError: 'offline',
+      lastAttemptAt,
+      failingSince,
+    });
+    // Still offline: the wait does not grow, and the retry stays due for when it is back.
+    expect(nextRetryDelayMs('offline', clock, false)).toBe(OFFLINE_RETRY_POLL_MS);
+    clock += OFFLINE_RETRY_POLL_MS;
+    await retryFailedBackup();
+    expect(list).not.toHaveBeenCalled();
+
+    // The connection is back: the retry runs at once, with the waits starting over.
+    online = true;
+    await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
+    expect(list).toHaveBeenCalledTimes(2); // the conflict check, then the upload's pruning read
+    expect((await readBackupState()).lastError).toBeNull();
+    list.mockRestore();
+  });
+
+  test('an unexpected failure is not retried: it is a bug, and its banner already reports it', async () => {
+    await failedOnLeaving(new BackupError('generic'));
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect((await readBackupState()).lastError).toBe('generic');
+    expect(nextRetryDelayMs('generic', clock, true)).toBeNull();
+    list.mockRestore();
   });
 
   test('a failure only the user can fix is not retried: missing permission, a full Drive', async () => {
@@ -943,7 +1130,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     expect((await readBackupState()).lastError).toBe('drive_full');
 
     await writeBackupState({ lastError: 'permission' });
-    clock += RETRY_GAP_MS;
+    clock += BACKOFF_DELAYS_MS[0];
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(list).not.toHaveBeenCalled();
   });
@@ -955,7 +1142,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     list.mockClear();
     await expect(retryFailedBackup()).resolves.toBeNull();
     await writeBackupState({ lastError: 'offline', conflict: { fileId: 'f9', createdAt: clock } });
-    clock += RETRY_GAP_MS;
+    clock += BACKOFF_DELAYS_MS[0];
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(list).not.toHaveBeenCalled();
   });

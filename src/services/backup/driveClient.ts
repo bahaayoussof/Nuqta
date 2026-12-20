@@ -1,5 +1,6 @@
 // Google Drive REST v3 over fetch, in one "Nuqta" folder in the user's My Drive (drive.file):
 // the app can see and touch only the folder and backups it made, nothing else in the user's Drive.
+import * as FileSystem from 'expo-file-system/legacy';
 import { fetch as expoFetch } from 'expo/fetch';
 
 import { BackupError, isNetworkFailure } from './errors';
@@ -8,6 +9,16 @@ import type { GoogleAuth } from './googleAuth';
 const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
+
+/**
+ * The largest backup the app downloads: a Nuqta notebook is a few hundred kilobytes at most, so
+ * a file past this is not one of ours (or not worth the memory). Refused before any network, and
+ * checked again against what actually landed.
+ */
+export const MAX_BACKUP_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+
+/** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
+export const DOWNLOAD_FILE = 'nuqta.download.db';
 
 export const FOLDER_NAME = 'Nuqta';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -41,14 +52,25 @@ export type BackupProps = {
   encrypted?: 0 | 1;
 } & BackupCounts;
 
-export type DriveBackup = BackupProps & { id: string; name: string; md5: string | null };
+export type DriveBackup = BackupProps & {
+  id: string;
+  name: string;
+  md5: string | null;
+  /** The file's size in bytes as Drive reports it (0 when Drive does not say). */
+  size: number;
+};
 
 export type DriveClient = {
   /** This app's backups in the Nuqta folder, newest first; none when the folder is missing. */
   list(): Promise<DriveBackup[]>;
   /** Into the Nuqta folder, created first when missing. */
   upload(bytes: Uint8Array, props: BackupProps): Promise<DriveBackup>;
-  download(id: string): Promise<Uint8Array>;
+  /**
+   * Downloads the backup to `DOWNLOAD_FILE` in expo-sqlite's directory (never into memory: a
+   * backup is an unbounded file). Refuses a backup past `MAX_BACKUP_DOWNLOAD_BYTES` before any
+   * network, and checks what actually landed afterwards.
+   */
+  download(backup: DriveBackup): Promise<void>;
   remove(id: string): Promise<void>;
   /** Deletes every "Nuqta" folder the app made, trashed ones too, with the backups inside. */
   removeFolder(): Promise<void>;
@@ -64,6 +86,8 @@ type DriveFile = {
   id: string;
   name: string;
   createdTime?: string;
+  /** Drive reports the size as a string of bytes. */
+  size?: string;
   md5Checksum?: string;
   appProperties?: Record<string, string>;
 };
@@ -89,6 +113,7 @@ function toBackup(f: DriveFile): DriveBackup {
     id: f.id,
     name: f.name,
     md5: f.md5Checksum ?? null,
+    size: num(f.size),
     schema: num(p.schema),
     deviceId: p.deviceId ?? '',
     createdAt: num(p.createdAt) || (f.createdTime ? Date.parse(f.createdTime) : 0),
@@ -278,9 +303,54 @@ export function createDriveClient(
       });
       return toBackup((await res.json()) as DriveFile);
     },
-    async download(id) {
-      const res = await call(`${API}/${encodeURIComponent(id)}?alt=media`);
-      return new Uint8Array(await res.arrayBuffer());
+    async download(backup) {
+      if (backup.size > MAX_BACKUP_DOWNLOAD_BYTES) {
+        throw new BackupError(
+          'corrupt',
+          new Error(`backup is ${backup.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
+        );
+      }
+      // `fetch` would hold the whole file in memory (`arrayBuffer`); `downloadAsync` writes it
+      // straight to the file instead. The 401 retry mirrors `call()`: one fresh token, then the
+      // error stands. A failed download leaves no file behind.
+      const uri = `${FileSystem.documentDirectory ?? ''}SQLite/${DOWNLOAD_FILE}`;
+      let token = await auth.accessToken();
+      let retried401 = false;
+      for (;;) {
+        let result: { status: number };
+        try {
+          result = await FileSystem.downloadAsync(
+            `${API}/${encodeURIComponent(backup.id)}?alt=media`,
+            uri,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+        } catch (e) {
+          await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
+        }
+        if (result.status === 401 && !retried401) {
+          retried401 = true;
+          await auth.invalidate(token);
+          token = await auth.accessToken();
+          continue;
+        }
+        if (result.status < 200 || result.status >= 300) {
+          // A failed download writes Drive's error JSON to the file: read that, not the backup.
+          const body = await FileSystem.readAsStringAsync(uri).catch(() => '');
+          await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          throw failure(result.status, body);
+        }
+        break;
+      }
+      // The size Drive reported may be missing or wrong: check what actually landed.
+      const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+      if (info?.exists && 'size' in info && info.size > MAX_BACKUP_DOWNLOAD_BYTES) {
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+        throw new BackupError(
+          'corrupt',
+          new Error(`downloaded backup is ${info.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
+        );
+      }
     },
     async remove(id) {
       await call(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
