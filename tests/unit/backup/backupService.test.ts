@@ -352,6 +352,32 @@ test('restore replaces this device’s data with Drive’s newest backup', async
   await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
 });
 
+// Phone test (Dec 20): "your data is back", then every list empty even after a restart. The
+// file moves are async on the phone; one ran unawaited, and the store gate opening the store
+// while the restore reopened it ran the swap a second time and deleted the restored file.
+test('restore: a store open that arrives during the swap never empties the restored store', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+  let done = false;
+  const restoring = restoreLatest().finally(() => {
+    done = true;
+  });
+  const opens: Promise<unknown>[] = [];
+  while (!done) {
+    await new Promise((resolve) => setImmediate(resolve));
+    opens.push(openLocalStore().catch((e: unknown) => e));
+  }
+  await restoring;
+  const opened = await Promise.all(opens);
+  expect(opened.filter((o) => o instanceof Error)).toEqual([]);
+  expect(await names()).toEqual(['Basma']);
+  // A restart opens the same file: the restored rows are on disk, not only in memory.
+  await closeLocalStore();
+  await openLocalStore();
+  expect(await names()).toEqual(['Basma']);
+  expect(leftovers()).toEqual([]);
+});
+
 test('a backup from a newer app version is refused and this device’s data stays', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 99), 'dev-other', clock);

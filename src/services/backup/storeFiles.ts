@@ -87,7 +87,9 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
 export async function replaceWithIncoming(): Promise<LocalStore> {
   try {
     await deleteDbFiles(STORE_FILE + NEXT_SUFFIX);
-    storeFile(INCOMING).move(storeFile(STORE_FILE + NEXT_SUFFIX));
+    // `move` is an async native call (expo-file-system 57): without the await, the swap below
+    // ran before the file was in place and a restore could end on an empty store.
+    await storeFile(INCOMING).move(storeFile(STORE_FILE + NEXT_SUFFIX));
   } catch (e) {
     throw toBackupError(e);
   }
