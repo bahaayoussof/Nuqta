@@ -24,7 +24,12 @@ name: OTA update
 # OTA updates would stop working. When the account moves to a paid plan, switch to the signed
 # version (ota-update.yml from PR #65), which fails loudly instead of publishing unsigned.
 #
-# Needs one repository secret: EXPO_TOKEN (as release.yml).
+# Needs two repository secrets: EXPO_TOKEN (as release.yml) and SENTRY_AUTH_TOKEN (a Sentry
+# auth token with project:releases scope — the same token as the EAS environment variable for
+# builds). The update's source maps do not upload themselves: the Sentry plugin uploads maps
+# for EAS Builds, but for EAS Update the maps are uploaded by the step below, from the `dist`
+# directory `eas update` leaves on the runner. Without the token the upload is skipped with a
+# warning and stack traces from the update stay minified in Sentry.
 
 on:
   workflow_dispatch:
@@ -74,3 +79,21 @@ jobs:
         run: |
           eas update --channel preview --environment preview --platform android \
             --message "$MESSAGE" --non-interactive
+
+      # Source maps for the update (audit L8): the Sentry plugin uploads maps for EAS Builds,
+      # but EAS Update maps are uploaded here, from the `dist` directory `eas update` leaves
+      # on the runner. The org, project and URL match the plugin config in app.config.ts.
+      # Without SENTRY_AUTH_TOKEN the upload is skipped with a warning (the update itself
+      # already published) — stack traces from OTA-shipped code then stay minified in Sentry.
+      - name: Upload source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: 0a087956f70f
+          SENTRY_PROJECT: nuqta
+          SENTRY_URL: https://de.sentry.io/
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::SENTRY_AUTH_TOKEN repository secret is not set — skipping source-map upload. Stack traces from this update will stay minified in Sentry."
+            exit 0
+          fi
+          npx sentry-expo-upload-sourcemaps dist
