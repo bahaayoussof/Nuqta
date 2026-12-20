@@ -102,9 +102,12 @@ export default function BackupScreen() {
       {/* Below the header, so the toast shows at the top like every other screen. The actions end
         the scrolling content; the spacer before them only opens a gap when the content is shorter
         than the screen. */}
-      <View style={styles.content}>
+      {/* The bottom inset pads the screen, not the scroll content: when a message (no internet,
+        a failed backup) makes the content taller than the screen, the scroll area still ends
+        above the gesture bar, so the last button is never drawn against it. */}
+      <View style={[styles.content, { paddingBottom: insets.bottom }]}>
         <AppScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.space6 }]}
+          contentContainerStyle={[styles.scroll, { paddingBottom: spacing.space6 }]}
           onScrollBeginDrag={hideToasts}
         >
           {linked && state?.linkedEmail ? (

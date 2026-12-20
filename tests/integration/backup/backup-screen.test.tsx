@@ -4,7 +4,7 @@
 // "Sign out" whenever Google is linked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import BackupScreen from '@/app/(app)/backup';
@@ -20,8 +20,9 @@ import { resetSecureStoreMock } from '../../mocks/secureStore';
 jest.setTimeout(15_000);
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+let mockBottomInset = 0;
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockBottomInset, left: 0, right: 0 }),
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -287,4 +288,21 @@ test('the name row shows the saved name and edits it', async () => {
   }
   expect((await harness.store.profile()).displayName).toBe('Zaki Youssef');
   expect(texts()).toContain('Zaki Youssef');
+});
+
+test('the gesture-bar inset pads the screen, not the scroll content, so a long page never ends under it', async () => {
+  mockBottomInset = 34;
+  try {
+    await linked();
+    await render();
+    const scroll = tree!.root.findByType(ScrollView);
+    const content = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(content.paddingBottom).toBeLessThan(34);
+    // The scroll area's own box stops above the gesture bar.
+    let parent = scroll.parent;
+    while (parent && typeof parent.type !== 'string' && !parent.props.style) parent = parent.parent;
+    expect(StyleSheet.flatten(parent!.props.style).paddingBottom).toBe(34);
+  } finally {
+    mockBottomInset = 0;
+  }
 });
