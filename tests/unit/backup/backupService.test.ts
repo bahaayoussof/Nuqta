@@ -137,7 +137,14 @@ const drive: DriveClient = {
       bytes.set(chunk, at);
       at += chunk.length;
     }
-    const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), size: bytes.length, bytes };
+    const stored = {
+      ...props,
+      id: `f${++nextId}`,
+      name: 'x',
+      md5: md5(bytes),
+      size: bytes.length,
+      bytes,
+    };
     if (corruptNextUpload) {
       corruptNextUpload = false;
       stored.md5 = 'damaged';
@@ -461,7 +468,7 @@ test('back up now with nothing new uploads nothing', async () => {
   expect(files).toHaveLength(1);
 });
 
-test('offline: no upload attempt at all, and nothing is recorded as a failure', async () => {
+test('offline: no upload attempt at all, the tap says so, and nothing is recorded as a failure', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   await linkDrive();
   const succeededAt = clock;
@@ -473,7 +480,8 @@ test('offline: no upload attempt at all, and nothing is recorded as a failure', 
 
   online = false;
   clock += 60_000;
-  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  // The tap says "no internet" (not a silent nothing), but it is not a failed backup.
+  await expect(backupNow()).rejects.toMatchObject({ code: 'offline' });
   expect(list).not.toHaveBeenCalled();
   expect(upload).not.toHaveBeenCalled();
   expect(await readBackupState()).toMatchObject({
@@ -497,9 +505,26 @@ test('offline: no upload attempt at all, and nothing is recorded as a failure', 
 test('offline: turning Drive on waits instead of opening Google’s screen', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   await linkDrive();
+  const before = await readBackupState();
   online = false;
-  await expect(enableDrive()).resolves.toEqual({ kind: 'nothing_to_save' });
+  await expect(enableDrive()).rejects.toMatchObject({ code: 'offline' });
   expect(auth.reconsent).not.toHaveBeenCalled();
+  expect(await readBackupState()).toEqual(before);
+});
+
+test('offline: "keep mine" and "merge" on the conflict sheet say so and change nothing', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const before = await readBackupState();
+  expect(before.conflict).not.toBeNull();
+  const count = files.length;
+
+  online = false;
+  await expect(keepThisDevice()).rejects.toMatchObject({ code: 'offline' });
+  await expect(mergeWithLatest()).rejects.toMatchObject({ code: 'offline' });
+  expect(await readBackupState()).toEqual(before);
+  expect(files).toHaveLength(count);
 });
 
 test('another device’s unseen backup on Drive: nothing is uploaded, the conflict is recorded', async () => {
@@ -624,12 +649,11 @@ test('restore: a version-2 backup migrates to the current schema and replaces th
   // search text is there (the Arabic name folds to its search form).
   const store = requireCurrentStore();
   expect(
-    (await store.db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0]
-      .user_version,
+    (await store.db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0].user_version,
   ).toBe(SCHEMA_VERSION);
-  expect(await store.db.getAllAsync('SELECT name_norm FROM persons WHERE id = ?', ['c'])).toEqual(
-    [{ name_norm: 'احمد' }],
-  );
+  expect(await store.db.getAllAsync('SELECT name_norm FROM persons WHERE id = ?', ['c'])).toEqual([
+    { name_norm: 'احمد' },
+  ]);
   expect(await readBackupState()).toMatchObject({
     lastSyncedFileId: theirs,
     lastMergeSkipped: null,
@@ -654,9 +678,7 @@ test('restore: a version-1 backup migrates (migration 2 cleans the hidden rows) 
       'SELECT phone, relationship, notes, archived_at FROM persons WHERE id = ?',
       ['h'],
     ),
-  ).toEqual([
-    { phone: null, relationship: null, notes: null, archived_at: '2026-01-01' },
-  ]);
+  ).toEqual([{ phone: null, relationship: null, notes: null, archived_at: '2026-01-01' }]);
   expect(await ids('transactions')).toEqual(['t1']);
   expect(leftovers()).toEqual([]);
 });
@@ -841,17 +863,13 @@ test('merge: a row that breaks the app’s limits is skipped, the good rows stil
   // would never write one, and the schema has no date check — only the merge's validation
   // catches it). The bad row is skipped, not a reason to refuse the merge.
   putOnDrive(
-    await otherDeviceBytes(
-      [['b', 'Basma', 2]],
-      undefined,
-      async (other) => {
-        await other.db.runAsync(
-          `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+    await otherDeviceBytes([['b', 'Basma', 2]], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
            VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
-          [iso(0), iso(1)],
-        );
-      },
-    ),
+        [iso(0), iso(1)],
+      );
+    }),
     'dev-other',
     clock - 1000,
   );
@@ -917,20 +935,16 @@ test('merge: a transaction pointing at a missing person is skipped, the rest sti
   // skipped, not a reason to refuse the merge. Foreign keys are off for the raw insert: the
   // forms would never write one, and the staged copy's own checks do not run at stage time.
   putOnDrive(
-    await otherDeviceBytes(
-      [['b', 'Basma', 2]],
-      undefined,
-      async (other) => {
-        await other.db.execAsync('PRAGMA foreign_keys = OFF');
-        await other.db.runAsync(
-          `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+    await otherDeviceBytes([['b', 'Basma', 2]], undefined, async (other) => {
+      await other.db.execAsync('PRAGMA foreign_keys = OFF');
+      await other.db.runAsync(
+        `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
              note, archived_at, created_at, updated_at)
            VALUES ('t-orphan', 'missing-person', NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
-          [iso(0), iso(1)],
-        );
-        await other.db.execAsync('PRAGMA foreign_keys = ON');
-      },
-    ),
+        [iso(0), iso(1)],
+      );
+      await other.db.execAsync('PRAGMA foreign_keys = ON');
+    }),
     'dev-other',
     clock - 1000,
   );
@@ -1012,11 +1026,7 @@ test('merge: a backup that holds nothing new uploads nothing and marks this devi
   await linkDrive(); // uploads 'a'; the stamp is this device's
   expect(files).toHaveLength(1);
   // Another device's newer copy holds exactly the same data (same rows, same stamps).
-  const theirs = putOnDrive(
-    await otherDeviceBytes([['a', 'Amal', 1]]),
-    'dev-other',
-    clock + 1000,
-  );
+  const theirs = putOnDrive(await otherDeviceBytes([['a', 'Amal', 1]]), 'dev-other', clock + 1000);
   // A backup now sees the other copy on top and records the conflict instead of uploading.
   expect(await backupNow()).toEqual({ kind: 'conflict' });
   expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock + 1000 });

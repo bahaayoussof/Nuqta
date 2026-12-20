@@ -1,5 +1,6 @@
-// Whether the phone has a validated internet connection, from the OS network state — the
-// NuqtaAppUpdater native module (ConnectivityManager + NET_CAPABILITY_VALIDATED). No network
+// Whether the phone has a network with internet access, from the OS network state — the
+// NuqtaAppUpdater native module (ConnectivityManager + NET_CAPABILITY_INTERNET; not VALIDATED,
+// which a VPN or private DNS can keep off while the internet works). No network
 // request is fired to test it, and no new dependency: expo-network is not installed, and
 // @react-native-community/netinfo sits in node_modules only as an extraneous package.
 //

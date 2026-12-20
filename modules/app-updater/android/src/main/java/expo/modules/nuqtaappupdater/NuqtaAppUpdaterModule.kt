@@ -73,16 +73,18 @@ class NuqtaAppUpdaterModule : Module() {
   }
 
   /**
-   * Whether the phone has a validated internet connection, from the OS network state — no
-   * request is fired to test it. A network without NET_CAPABILITY_VALIDATED (captive portal,
-   * a router with no upstream) does not count: an upload attempt on it would only fail.
+   * Whether the phone has a network that claims internet access, from the OS network state — no
+   * request is fired to test it. NET_CAPABILITY_VALIDATED is deliberately not required: Android
+   * sets it only after its own connectivity check reaches Google, which fails behind some VPNs,
+   * private DNS and networks that block that check, and lags a few seconds after a network
+   * change — the internet works there, but backups would never run. A network that really has
+   * no upstream (captive portal) makes the request itself fail, which reads as offline.
    */
   @SuppressLint("MissingPermission")
   private fun isOnline(): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
     val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
   }
 
   /**
@@ -207,7 +209,7 @@ class NuqtaAppUpdaterModule : Module() {
 
     Function("isUnmeteredNetwork") { isUnmeteredNetwork() }
 
-    /** Whether the phone has a validated internet connection (OS network state, no request). */
+    /** Whether the phone has a network with internet access (OS network state, no request). */
     Function("isOnline") { isOnline() }
 
     /**

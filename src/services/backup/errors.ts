@@ -52,21 +52,29 @@ export const backupErrorKey = (code: BackupErrorCode): string => ERROR_KEYS[code
 
 /**
  * A fetch that never reached the server throws `TypeError: Network request failed` on React
- * Native. Any other TypeError is a bug in our code (reading a property of undefined, calling
- * something that is not a function, ...), not a failed connection — it must never be reported
- * as "no internet", or the bug hides behind the offline banner.
+ * Native, and one that ran past its time limit `TypeError: Network request timed out`. Any other
+ * TypeError is a bug in our code (reading a property of undefined, calling something that is not
+ * a function, ...), not a failed connection — it must never be reported as "no internet", or the
+ * bug hides behind the offline banner.
  */
-const NETWORK_FAILURE = /network request failed/i;
+const NETWORK_FAILURE = /network request (failed|timed out)/i;
+
+/**
+ * expo-file-system's legacy transfers (`downloadAsync`, `uploadAsync`) reject with this code, the
+ * module's tag, only from OkHttp's `onFailure`: no connection, a DNS failure, a timeout or a
+ * dropped connection. The error is not a TypeError, so the fetch check alone misses it.
+ */
+const FILE_TRANSFER_FAILURE = 'FileSystemLegacyModule';
 
 /** True when an error is a network failure, not a programming error. */
 export const isNetworkFailure = (e: unknown): boolean =>
-  e instanceof TypeError && NETWORK_FAILURE.test(e.message);
+  (e instanceof TypeError && NETWORK_FAILURE.test(e.message)) ||
+  (e as { code?: unknown } | null)?.code === FILE_TRANSFER_FAILURE;
 
 export function toBackupError(e: unknown): BackupError {
   if (e instanceof BackupError) return e;
-  if (e instanceof TypeError) {
-    return new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
-  }
+  if (isNetworkFailure(e)) return new BackupError('offline', e);
+  if (e instanceof TypeError) return new BackupError('generic', e);
   const category = (e as { category?: string } | null)?.category;
   if (category === 'storage_full') return new BackupError('storage_full', e);
   if (category === 'newer_schema') return new BackupError('newer_schema', e);

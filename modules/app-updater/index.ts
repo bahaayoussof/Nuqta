@@ -13,8 +13,8 @@ export type NuqtaAppUpdaterNative = {
   /** Wi-Fi or another network that is not metered. */
   isUnmeteredNetwork(): boolean;
   /**
-   * Whether the phone has a validated internet connection (OS network state: an active network
-   * with NET_CAPABILITY_INTERNET + NET_CAPABILITY_VALIDATED). Needs a native rebuild to exist.
+   * Whether the phone has a network with internet access (OS network state: an active network
+   * with NET_CAPABILITY_INTERNET; VALIDATED is not required). Needs a native rebuild to exist.
    */
   isOnline(): boolean;
   /**

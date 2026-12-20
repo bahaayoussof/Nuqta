@@ -409,9 +409,7 @@ test.each([
   const { drive } = setup([]);
   mockDownloadAsync.mockResolvedValueOnce({ status });
   mockReadAsStringAsync.mockResolvedValueOnce(body);
-  const error = await drive
-    .download({ id: 'x', size: 0 } as DriveBackup)
-    .catch((e: unknown) => e);
+  const error = await drive.download({ id: 'x', size: 0 } as DriveBackup).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(BackupError);
   expect((error as BackupError).code).toBe(code);
 });
@@ -462,11 +460,25 @@ test('download: a 401 drops the token and retries once with a fresh one', async 
 
 test('download: no connection → offline, and the partial file is deleted', async () => {
   const { drive } = setup([]);
-  mockDownloadAsync.mockRejectedValueOnce(new TypeError('Network request failed'));
+  // What expo-file-system's legacy downloadAsync really rejects with (OkHttp's onFailure): not a
+  // TypeError, so the fetch check alone would call it a bug.
+  mockDownloadAsync.mockRejectedValueOnce(
+    Object.assign(new Error('Unable to resolve host "www.googleapis.com"'), {
+      code: 'FileSystemLegacyModule',
+    }),
+  );
   await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
     code: 'offline',
   });
   expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+});
+
+test('download: a bug in the download is generic, not offline', async () => {
+  const { drive } = setup([]);
+  mockDownloadAsync.mockRejectedValueOnce(new TypeError('Cannot read properties of undefined'));
+  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
+    code: 'generic',
+  });
 });
 
 test('no connection → offline', async () => {

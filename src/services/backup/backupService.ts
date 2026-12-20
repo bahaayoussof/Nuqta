@@ -93,6 +93,16 @@ function reportUnexpected(error: BackupError): void {
   if (error.code === 'generic') reportError('backup', error.cause ?? error);
 }
 
+/**
+ * A tap the user made with no connection (back up now, turn Drive on, keep mine, merge): the
+ * screen says "no internet" instead of the tap silently doing nothing. Thrown before `attempt`,
+ * so it is not a failed backup — nothing is recorded, nothing is retried, no warning's clock
+ * starts. Automatic backups keep skipping in silence (`backupUnlessConflict`).
+ */
+function requireOnline(deps: BackupDeps): void {
+  if (!deps.isOnline()) throw new BackupError('offline');
+}
+
 /** Counts of the rows a merge skipped, by reason, for the backup screen's note. */
 function summarizeSkipped(skipped: SkippedRow[]): MergeSkippedSummary {
   return {
@@ -342,9 +352,9 @@ export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
  */
 export function enableDrive(deps = defaultDeps()): Promise<BackupResult> {
   return exclusive(async () => {
-    // No connection: Google's consent screen could not load anyway, and there is nothing to
-    // upload — the tap waits for the user to try again when online.
-    if (!deps.isOnline()) return { kind: 'nothing_to_save' };
+    // No connection: Google's consent screen could not load anyway — the screen says so, and
+    // the user taps again when online.
+    requireOnline(deps);
     await deps.auth.reconsent();
     const { lastError } = await readBackupState();
     // The permission is there now: that run of failures is over (the backup below may start another).
@@ -426,9 +436,12 @@ export function deleteAccount(deps = defaultDeps(), erase: () => Promise<void> =
 
 /** "Back up now". */
 export function backupNow(deps = defaultDeps()): Promise<BackupResult> {
-  return exclusive(() =>
-    attempt(deps, () => withConsent(deps, () => backupUnlessConflict(deps, requireCurrentStore()))),
-  );
+  return exclusive(async () => {
+    requireOnline(deps);
+    return attempt(deps, () =>
+      withConsent(deps, () => backupUnlessConflict(deps, requireCurrentStore())),
+    );
+  });
 }
 
 /**
@@ -551,23 +564,23 @@ export function retryFailedBackup(deps = defaultDeps()): Promise<BackupResult | 
  * stays restorable.
  */
 export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null> {
-  return exclusive(() =>
-    attempt(deps, () =>
+  return exclusive(async () => {
+    requireOnline(deps);
+    return attempt(deps, () =>
       withConsent(deps, async () => {
         const store = requireCurrentStore();
         if (await isEmpty(store)) {
           await writeBackupState({ conflict: null, lastError: null });
           return null;
         }
-        // Offline: nothing is uploaded, and the conflict stays for the user to settle when the
-        // connection is back. ("Keep mine" re-uploads by design even when nothing changed since
-        // the last backup: the upload is what makes this device's copy the newest on Drive, so
-        // the change gate does not apply here — only the connectivity gate does.)
-        if (!deps.isOnline()) return null;
+        // ("Keep mine" re-uploads by design even when nothing changed since the last backup:
+        // the upload is what makes this device's copy the newest on Drive, so the change gate
+        // does not apply here — only the connectivity gate above does. Offline, the conflict
+        // stays for the user to settle when the connection is back.)
         return upload(deps, store);
       }),
-    ),
-  );
+    );
+  });
 }
 
 /** A backup with no person, occasion or transaction has nothing to bring back. */
@@ -627,8 +640,7 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         conflict: null,
         // A restore replaces the store, so a previous merge's skipped rows no longer apply —
         // only the rows this restore's staging dropped, if any.
-        lastMergeSkipped:
-          stagedSkipped.length > 0 ? summarizeSkipped(stagedSkipped) : null,
+        lastMergeSkipped: stagedSkipped.length > 0 ? summarizeSkipped(stagedSkipped) : null,
         ...SUCCEEDED,
       });
       return store;
@@ -642,14 +654,14 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
 
 /**
  * Merges Drive's newest backup that holds data into this device's, then backs up the result.
- * Null when nothing was uploaded: no connection, or the merge changed nothing and this device
+ * Null when nothing was uploaded: the merge changed nothing and this device
  * already holds everything Drive has — then the device is marked in sync with that backup and
  * the conflict clears, instead of uploading a redundant copy.
  */
 export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | null> {
-  return exclusive(() =>
-    attempt(deps, async () => {
-      if (!deps.isOnline()) return null;
+  return exclusive(async () => {
+    requireOnline(deps);
+    return attempt(deps, async () => {
       const store = requireCurrentStore();
       const latest = await withConsent(deps, async () => {
         const found = await latestBackup(deps);
@@ -684,8 +696,8 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | nul
         return null;
       }
       return upload(deps, store);
-    }),
-  );
+    });
+  });
 }
 
 /**
