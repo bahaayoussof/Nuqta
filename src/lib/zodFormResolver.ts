@@ -6,7 +6,7 @@ import type { z } from 'zod';
  * (`message` is the i18next key). A few lines instead of adding `@hookform/resolvers`.
  */
 export function zodFormResolver<T extends FieldValues>(
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  schema: z.ZodType<T, unknown>,
 ): Resolver<T> {
   return async (values) => {
     const result = schema.safeParse(values);

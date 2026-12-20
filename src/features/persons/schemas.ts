@@ -50,7 +50,7 @@ export const personSchema = z
   .transform(({ phone, phoneCountry, ...rest }) => ({
     ...rest,
     phone: phone === '' ? null : toE164(phone, phoneCountry as CountryCode),
-  })) satisfies z.ZodType<PersonInput, z.ZodTypeDef, unknown>;
+  })) satisfies z.ZodType<PersonInput, unknown>;
 
 /** Raw form values (strings) before parsing. */
 export interface PersonFormValues {
