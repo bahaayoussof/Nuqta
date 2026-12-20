@@ -1,7 +1,8 @@
 import type { BalanceStatus } from '@/lib/balance';
+import { matchesSearch, normalizeForSearch } from '@/lib/search';
 
 /** The folding lives in `lib/search` now: the store layer maintains the search columns from it. */
-export { matchesSearch, normalizeForSearch } from '@/lib/search';
+export { matchesSearch, normalizeForSearch };
 
 /** The Persons List balance filter (chips + filter sheet, DA1): all, or one derived status. */
 export type BalanceFilter = 'all' | BalanceStatus;
