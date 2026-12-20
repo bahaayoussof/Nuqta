@@ -181,10 +181,7 @@ export type Change = { entity: Entity; kind: OpKind; id: string; values: Record<
  * need no change) — from the merged row, so a partial update that changes only the text still
  * folds the new value, and a stale folded value heals on any later edit of the row.
  */
-function derivedSearchColumns(
-  entity: Entity,
-  row: Record<string, Value>,
-): Record<string, Value> {
+function derivedSearchColumns(entity: Entity, row: Record<string, Value>): Record<string, Value> {
   const table = ENTITIES[entity].table as RecordTable;
   const out: Record<string, Value> = {};
   for (const { column, source, nullable } of SEARCH_COLUMNS[table]) {
@@ -285,10 +282,9 @@ export async function createLocalStore(db: Db) {
         sql += ' OFFSET ?';
         params.push(Math.max(0, Math.floor(page.offset)));
       }
-      return db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
-        sql,
-        params,
-      );
+      return db.getAllAsync<
+        LocalRecord & { person_name: string | null; occasion_title: string | null }
+      >(sql, params);
     },
 
     /**
@@ -308,10 +304,7 @@ export async function createLocalStore(db: Db) {
            FROM transactions WHERE archived_at IS NULL GROUP BY person_id`,
       );
       return new Map(
-        rows.map((r) => [
-          r.person_id,
-          deriveBalanceFromTotals(BigInt(r.received), BigInt(r.paid)),
-        ]),
+        rows.map((r) => [r.person_id, deriveBalanceFromTotals(BigInt(r.received), BigInt(r.paid))]),
       );
     },
 
@@ -461,9 +454,7 @@ export async function createLocalStore(db: Db) {
         where += ` AND o.title_norm LIKE ? ESCAPE '\\'`;
         args.push(`%${escapeLikePattern(search)}%`);
       }
-      const rows = await db.getAllAsync<
-        LocalRecord & { transaction_count: number; total: number }
-      >(
+      const rows = await db.getAllAsync<LocalRecord & { transaction_count: number; total: number }>(
         `SELECT o.*, COALESCE(c.n, 0) AS transaction_count, COUNT(*) OVER() AS total
            FROM occasions o
            LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
@@ -717,12 +708,27 @@ async function assertSupportedFiles(file: string): Promise<void> {
 
 let handle: OpenDb | null = null;
 let current: LocalStore | null = null;
+/** The open under way: a second caller joins it instead of opening the file again. */
+let opening: Promise<LocalStore> | null = null;
+/** The close under way: an open waits for it, so it never works on files still in use. */
+let closing: Promise<void> | null = null;
 
 /**
  * Opens the device's store (once per run) and makes it the repositories' store. A newer or
- * unreadable file stays untouched (`LocalStoreError`).
+ * unreadable file stays untouched (`LocalStoreError`). Callers that arrive together share one
+ * open: during a restore the store gate can ask while the restore reopens, and two opens each
+ * finishing the swap once deleted the restored file (the store then opened empty).
  */
 export async function openLocalStore(): Promise<LocalStore> {
+  if (current) return current;
+  opening ??= openStore().finally(() => {
+    opening = null;
+  });
+  return opening;
+}
+
+async function openStore(): Promise<LocalStore> {
+  await closing;
   if (current) return current;
   await finishPendingSwap(STORE_FILE);
   await assertSupportedFiles(STORE_FILE);
@@ -759,7 +765,15 @@ export async function closeLocalStore(): Promise<void> {
   const db = handle;
   current = null;
   handle = null;
-  await db?.closeAsync();
+  const run = (async () => {
+    await db?.closeAsync();
+  })();
+  closing = run;
+  try {
+    await run;
+  } finally {
+    if (closing === run) closing = null;
+  }
 }
 
 export function setCurrentStore(store: LocalStore | null): void {

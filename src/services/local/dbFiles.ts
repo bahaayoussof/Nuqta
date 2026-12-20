@@ -196,12 +196,26 @@ export const NEXT_SUFFIX = '.next';
  * Finishes a restore that was stopped between its commit point and the reopen: `<file>.next`
  * holds the validated backup, so the old store files go and it takes their place. No-op otherwise.
  */
-export async function finishPendingSwap(fileName: string): Promise<void> {
+export function finishPendingSwap(fileName: string): Promise<void> {
+  // One swap per file at a time: a second one started meanwhile would see `.next` still there,
+  // delete the store file the first had just moved in, and then fail to move.
+  const running = swapping.get(fileName);
+  if (running) return running;
+  const run = swap(fileName).finally(() => swapping.delete(fileName));
+  swapping.set(fileName, run);
+  return run;
+}
+
+const swapping = new Map<string, Promise<void>>();
+
+async function swap(fileName: string): Promise<void> {
   const next = storeFile(fileName + NEXT_SUFFIX);
   if (!next.exists) return;
   await deleteDbFiles(fileName);
   try {
-    next.move(storeFile(fileName));
+    // An async native call: awaited, so the store opens only once the restored file is in
+    // place (unawaited, a second swap deleted the moved file and the store opened empty).
+    await next.move(storeFile(fileName));
   } catch (e) {
     throw new LocalStoreError('io', e);
   }
