@@ -689,7 +689,7 @@ test('merge: a backup that holds nothing new uploads nothing and marks this devi
   expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock + 1000 });
 
   expect(await mergeWithLatest()).toBeNull();
-  expect(files).toHaveLength(1); // no redundant copy
+  expect(files).toHaveLength(2); // no redundant copy: ours + theirs, the merge uploaded nothing
   expect(await readBackupState()).toMatchObject({
     lastSyncedFileId: theirs,
     conflict: null,
