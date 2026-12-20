@@ -17,6 +17,7 @@ import {
   type BackupState,
   driveFolderIds,
   getDeviceId,
+  type MergeSkippedSummary,
   readBackupState,
   writeBackupState,
   EMPTY_BACKUP_STATE,
@@ -35,6 +36,7 @@ import {
   SNAPSHOT,
   stageIncomingFile,
   takeSnapshot,
+  type SkippedRow,
 } from './storeFiles';
 
 /** Backups kept on Drive; older ones are deleted after a verified upload. */
@@ -89,6 +91,30 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
  */
 function reportUnexpected(error: BackupError): void {
   if (error.code === 'generic') reportError('backup', error.cause ?? error);
+}
+
+/** Counts of the rows a merge skipped, by reason, for the backup screen's note. */
+function summarizeSkipped(skipped: SkippedRow[]): MergeSkippedSummary {
+  return {
+    total: skipped.length,
+    invalid: skipped.filter((row) => row.reason === 'invalid_data').length,
+    orphaned: skipped.filter((row) => row.reason === 'orphaned_references').length,
+  };
+}
+
+/**
+ * Skipped rows are a data-quality signal, not an error: the merge finished, and the user fixes
+ * the source and retries. Reported so the developer sees them (counts by table and reason
+ * only — never record contents, and never row ids).
+ */
+function reportSkippedRows(skipped: SkippedRow[]): void {
+  const byKey = new Map<string, number>();
+  for (const row of skipped) {
+    const key = `${row.table}:${row.reason}`;
+    byKey.set(key, (byKey.get(key) ?? 0) + 1);
+  }
+  const detail = [...byKey.entries()].map(([key, n]) => `${key} ${n}`).join(', ');
+  reportError('backup', new Error(`merge skipped ${skipped.length} rows (${detail})`));
 }
 
 /**
@@ -598,6 +624,8 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         lastSuccessAt: latest.createdAt,
         lastStamp: await store.changeStamp(),
         conflict: null,
+        // A restore replaces the store, so a previous merge's skipped rows no longer apply.
+        lastMergeSkipped: null,
         ...SUCCEEDED,
       });
       return store;
@@ -627,12 +655,17 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | nul
       });
       await stageIncomingFile();
       let changed: boolean;
+      let skipped: SkippedRow[];
       try {
-        changed = await mergeIncoming(store);
+        ({ changed, skipped } = await mergeIncoming(store));
       } catch (e) {
         await discardIncoming();
         throw e;
       }
+      if (skipped.length > 0) reportSkippedRows(skipped);
+      // The summary is written even when nothing was skipped (null clears an older note); it is
+      // the merge's own record, independent of whether an upload follows.
+      await writeBackupState({ lastMergeSkipped: summarizeSkipped(skipped) });
       if (!changed && !(await hasUnsavedChanges())) {
         await writeBackupState({
           lastSyncedFileId: latest.id,

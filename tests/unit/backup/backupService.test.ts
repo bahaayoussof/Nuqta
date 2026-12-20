@@ -729,11 +729,49 @@ test('merge: a transaction added here for a person the other copy deleted with t
   expect(await ids('deleted_records')).toEqual(['a', 't-new']);
 });
 
-test('merge: a row that breaks the app’s limits stops the merge and nothing is written', async () => {
+test('merge: a row that breaks the app’s limits is skipped, the good rows still merge', async () => {
   const store = requireCurrentStore();
   await putPerson(store.db, 'a', 'Amal', 1);
-  // The other copy holds an occasion on an impossible day (raw SQL: the forms would never write
-  // one, and the schema has no date check — only the merge's validation catches it).
+  // The other copy holds a good person and an occasion on an impossible day (raw SQL: the forms
+  // would never write one, and the schema has no date check — only the merge's validation
+  // catches it). The bad row is skipped, not a reason to refuse the merge.
+  putOnDrive(
+    await otherDeviceBytes(
+      [['b', 'Basma', 2]],
+      undefined,
+      async (other) => {
+        await other.db.runAsync(
+          `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+          [iso(0), iso(1)],
+        );
+      },
+    ),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('occasions')).toEqual([]); // the bad occasion never merged
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
+  });
+  // Counts by table and reason only — never record contents, never row ids.
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 1 rows (occasions:invalid_data 1)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a backup with only bad rows merges nothing and reports all of them', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // The other copy holds nothing but occasions on impossible days (raw SQL: the forms would
+  // never write one, and the schema has no date check — only the merge's validation catches it).
   putOnDrive(
     await otherDeviceBytes([], undefined, async (other) => {
       await other.db.runAsync(
@@ -741,13 +779,69 @@ test('merge: a row that breaks the app’s limits stops the merge and nothing is
          VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
         [iso(0), iso(1)],
       );
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o2', 'Birthday', 'birthday', '2026-13-01', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
     }),
     'dev-other',
     clock - 1000,
   );
   await linkDrive();
-  await expect(mergeWithLatest()).rejects.toMatchObject({ code: 'invalid_data' });
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  expect(await mergeWithLatest()).toBeNull(); // nothing merged, nothing to upload
   expect(await names()).toEqual(['Amal']);
+  expect(await ids('occasions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 2, orphaned: 0 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (occasions:invalid_data 2)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a transaction pointing at a missing person is skipped, the rest still merges', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // The other copy holds a good person and a transaction for a person in neither copy (an old
+  // backup or corrupt data: deleting a person deletes their transactions). The orphan is
+  // skipped, not a reason to refuse the merge. Foreign keys are off for the raw insert: the
+  // forms would never write one, and the staged copy's own checks do not run at stage time.
+  putOnDrive(
+    await otherDeviceBytes(
+      [['b', 'Basma', 2]],
+      undefined,
+      async (other) => {
+        await other.db.execAsync('PRAGMA foreign_keys = OFF');
+        await other.db.runAsync(
+          `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+             note, archived_at, created_at, updated_at)
+           VALUES ('t-orphan', 'missing-person', NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+          [iso(0), iso(1)],
+        );
+        await other.db.execAsync('PRAGMA foreign_keys = ON');
+      },
+    ),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 0, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 1 rows (transactions:orphaned_references 1)',
+  );
   expect(leftovers()).toEqual([]);
 });
 

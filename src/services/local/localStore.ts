@@ -97,7 +97,7 @@ async function forget(tx: Db, table: string, where: string, params: SqlParam[] =
  * their transactions (name only) goes once none is left. This is the merge's delete-wins
  * cascade (M5): when the other copy deleted a person, the transactions this device added for
  * them go too. A transaction whose person or occasion exists in NEITHER copy and was deleted in
- * neither is a true orphan: the merge refuses it before this runs (storeFiles.mergeIncoming),
+ * neither is a true orphan: the merge skips it before this runs (storeFiles.mergeIncoming),
  * so this never deletes one.
  */
 export async function tidyReferences(tx: Db): Promise<void> {

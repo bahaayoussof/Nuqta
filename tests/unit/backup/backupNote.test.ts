@@ -77,11 +77,50 @@ describe('backupNote', () => {
     expect(note({ lastError: 'permission' })).toEqual(failed);
   });
 
+  test('a merge that skipped rows: amber, with the counts and why', () => {
+    const skipped = { total: 3, invalid: 2, orphaned: 1 };
+    const text = 'The merge skipped 3 rows (invalid: 2, pointing at missing data: 1).';
+    expect(note({ lastSuccessAt: at(2026, 12, 18, 8), lastMergeSkipped: skipped })).toEqual({
+      tone: 'stale',
+      text,
+    });
+    // It takes precedence over the date note, even for an old backup.
+    expect(
+      note({ lastSuccessAt: at(2026, 12, 13, 9), lastMergeSkipped: skipped })?.text,
+    ).toBe(text);
+    // A clean merge clears it: the date note shows again.
+    const today = at(2026, 12, 18, 8, 11);
+    expect(note({ lastSuccessAt: today, lastMergeSkipped: null })).toEqual({
+      tone: 'ok',
+      text: `Last backup: today, ${formatTime(today, 'en')}`,
+    });
+  });
+
+  test('a failed backup still wins over skipped rows', () => {
+    expect(
+      note({
+        lastSuccessAt: at(2026, 12, 18, 8),
+        lastAttemptAt: NOW,
+        lastError: 'offline',
+        lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
+      }),
+    ).toEqual({ tone: 'failed', text: 'Backup failed. Tap to retry' });
+  });
+
   test('Arabic wording', () => {
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) }, 'ar')?.text).toBe('آخر نسخة: من يومين');
     expect(note({ lastSuccessAt: at(2026, 12, 13, 9) }, 'ar')?.text).toBe('آخر نسخة: من 5 أيام');
     expect(note({ lastError: 'unavailable', lastAttemptAt: NOW }, 'ar')?.text).toBe(
       'النسخة ما اتحفظتش. دوس عشان تحاول تاني',
     );
+    expect(
+      note(
+        {
+          lastSuccessAt: at(2026, 12, 18, 8),
+          lastMergeSkipped: { total: 2, invalid: 1, orphaned: 1 },
+        },
+        'ar',
+      )?.text,
+    ).toBe('الدمج تخطّى 2 من الصفوف (مخالفة للحدود: 1، بتشاور على بيانات مش موجودة: 1).');
   });
 });
