@@ -66,9 +66,22 @@ const NETWORK_FAILURE = /network request (failed|timed out)/i;
  */
 const FILE_TRANSFER_FAILURE = 'FileSystemLegacyModule';
 
+/**
+ * The app's `fetch` is Expo's (expo/fetch, also installed as the global fetch by Expo's runtime),
+ * not React Native's: a request that never reached the server rejects with expo's `FetchError`,
+ * a plain Error whose message is "fetch failed: " and the native OkHttp exception, such as
+ * "fetch failed: java.net.UnknownHostException: Unable to resolve host …" (seen on a phone in
+ * airplane mode, 2026-12-20). Native `onFailure` only ever passes an IOException, so a Java
+ * network or I/O exception there is the connection, never a bug in our code — which would be a
+ * JavaScript error thrown before the request starts.
+ */
+const EXPO_FETCH_NETWORK_FAILURE =
+  /^fetch failed: (java\.net\.|java\.io\.|javax\.net\.ssl\.|okhttp3\.)/;
+
 /** True when an error is a network failure, not a programming error. */
 export const isNetworkFailure = (e: unknown): boolean =>
   (e instanceof TypeError && NETWORK_FAILURE.test(e.message)) ||
+  (e instanceof Error && EXPO_FETCH_NETWORK_FAILURE.test(e.message)) ||
   (e as { code?: unknown } | null)?.code === FILE_TRANSFER_FAILURE;
 
 export function toBackupError(e: unknown): BackupError {

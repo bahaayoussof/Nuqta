@@ -59,3 +59,30 @@ test('another coded error is not a network failure', () => {
   expect(isNetworkFailure(other)).toBe(false);
   expect(toBackupError(other)).toMatchObject({ code: 'generic' });
 });
+
+/** What expo/fetch (the app's fetch) rejects with when the request never reached the server. */
+const expoFetchFailure = (native: string) => new Error(`fetch failed: ${native}`);
+
+test('an expo/fetch connection failure is offline (airplane mode, DNS, timeout, dropped)', () => {
+  for (const native of [
+    'java.net.UnknownHostException: Unable to resolve host "www.googleapis.com": No address associated with hostname',
+    'java.net.SocketTimeoutException: timeout',
+    'java.net.ConnectException: Failed to connect to www.googleapis.com/142.250.200.10:443',
+    'java.net.SocketException: Software caused connection abort',
+    'java.io.IOException: unexpected end of stream on https://www.googleapis.com/...',
+    'javax.net.ssl.SSLHandshakeException: connection closed',
+  ]) {
+    expect(isNetworkFailure(expoFetchFailure(native))).toBe(true);
+    expect(toBackupError(expoFetchFailure(native))).toMatchObject({ code: 'offline' });
+  }
+});
+
+test('other expo/fetch failures are not a connection problem', () => {
+  for (const message of [
+    'fetch failed: Unknown error',
+    'fetch failed: The operation was aborted.',
+  ]) {
+    expect(isNetworkFailure(new Error(message))).toBe(false);
+    expect(toBackupError(new Error(message))).toMatchObject({ code: 'generic' });
+  }
+});

@@ -481,6 +481,20 @@ test('download: a bug in the download is generic, not offline', async () => {
   });
 });
 
+test('an expo/fetch connection failure (the real phone) → offline', async () => {
+  const auth = {
+    accessToken: jest.fn(async () => 'token-1'),
+    invalidate: jest.fn(async () => undefined),
+  };
+  const fetchImpl: FetchLike = async () => {
+    throw new Error(
+      'fetch failed: java.net.UnknownHostException: Unable to resolve host "www.googleapis.com": No address associated with hostname',
+    );
+  };
+  const drive = createDriveClient(auth, fetchImpl);
+  await expect(drive.list()).rejects.toMatchObject({ code: 'offline' });
+});
+
 test('no connection → offline', async () => {
   const { drive } = setup([]);
   await expect(drive.remove('x')).rejects.toMatchObject({ code: 'offline' });
