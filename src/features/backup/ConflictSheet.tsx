@@ -5,13 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
-import {
-  createStyles,
-  radius,
-  spacing,
-  useColors,
-  useElevationScheme,
-} from '@/design-system/tokens';
+import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { formatConflictTimestamp } from '@/lib/dates';
 
 import {
@@ -53,7 +47,6 @@ export function ConflictSheet() {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
   const colors = useColors();
-  const isDark = useElevationScheme() === 'dark';
   const { data: state } = useBackupState();
   const actions = useBackupActions();
   const dismissed = useConflictSheet((s) => s.dismissed);
@@ -77,8 +70,9 @@ export function ConflictSheet() {
     else actions.restore.mutate();
   };
 
-  const selectedBg = isDark ? '#1E293B' : '#EEF2F7';
-  const selectedBorder = isDark ? '#64748B' : '#94A3B8';
+  // The theme's own tones, so the selected row follows light and dark like the rest of the sheet.
+  const selectedBg = colors.sheetCardSubtle;
+  const selectedBorder = colors.borderStrong;
 
   return (
     <BottomSheet

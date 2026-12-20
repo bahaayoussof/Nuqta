@@ -208,40 +208,12 @@ export function formatLocalDate(ms: number, language: string): string {
   return format.format(ms);
 }
 
-const conflictDayFormats = new Map<string, Intl.DateTimeFormat>();
-const conflictTimeFormats = new Map<string, Intl.DateTimeFormat>();
-
 /**
- * Conflict sheet timestamp: day + month and clock time joined with `·`, e.g.
- * `٢٠ ديسمبر · ٣:٥٩ م` (ar, Arabic-Indic digits) / `20 December · 3:59 pm` (en).
+ * Conflict sheet timestamp: the app's usual day and time, Latin digits, joined with `·`, e.g.
+ * `20 ديسمبر 2026 · 3:59 م` (ar) / `20 December 2026 · 3:59 pm` (en).
  */
 export function formatConflictTimestamp(ms: number, language: string): string {
-  const isEn = language === 'en';
-  const locale = isEn ? 'en-GB' : 'ar-EG';
-  const numberingSystem = isEn ? 'latn' : 'arab';
-
-  let dayFormat = conflictDayFormats.get(language);
-  if (!dayFormat) {
-    dayFormat = new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'long',
-      numberingSystem,
-    });
-    conflictDayFormats.set(language, dayFormat);
-  }
-
-  let timeFormat = conflictTimeFormats.get(language);
-  if (!timeFormat) {
-    timeFormat = new Intl.DateTimeFormat(locale, {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-      numberingSystem,
-    });
-    conflictTimeFormats.set(language, timeFormat);
-  }
-
-  return `${dayFormat.format(ms)} · ${timeFormat.format(ms)}`;
+  return `${formatLocalDate(ms, language)} · ${formatTime(ms, language)}`;
 }
 
 /** Whole calendar days from `at` to `now` in the phone's time zone (0 = same day, never < 0). */

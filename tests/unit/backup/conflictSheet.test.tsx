@@ -24,8 +24,9 @@ jest.mock('@/features/backup/useBackup', () => ({
     keepMine: { mutate: mockKeepMine, isPending: false, error: null },
     restore: { mutate: mockRestore, isPending: false, error: null },
   }),
-  useConflictSheet: (selector: (s: { dismissed: boolean; setDismissed: (v: boolean) => void }) => unknown) =>
-    selector({ dismissed: false, setDismissed: mockSetDismissed }),
+  useConflictSheet: (
+    selector: (s: { dismissed: boolean; setDismissed: (v: boolean) => void }) => unknown,
+  ) => selector({ dismissed: false, setDismissed: mockSetDismissed }),
   backupActionErrorKey: (err: unknown) => (err ? 'backup:errors.offline' : null),
 }));
 
@@ -67,12 +68,13 @@ const texts = (tree: ReactTestRenderer) =>
 const holdButton = (tree: ReactTestRenderer) =>
   tree.root.find((n) => n.props?.testID === 'hold-to-confirm' && n.props.onPressIn);
 
-test('renders the 3-line top card with Arabic-Indic time and 3 options with merge selected by default', async () => {
+test('renders the 3-line top card with the usual date and time and 3 options with merge selected by default', async () => {
   const tree = await renderSheet();
   const allText = texts(tree);
 
   expect(allText).toContain('آخر نسخة على Drive من جهاز تاني');
-  expect(allText).toContain('٢٠ ديسمبر · ٣:٥٩ م');
+  // The app's usual date, with the year and Latin digits, like every other date in the app.
+  expect(allText).toContain('20 ديسمبر 2026 · 3:59 م');
   expect(allText).toContain('فيها بيانات مش موجودة على الجهاز ده');
   expect(allText).toContain('اضغط مطوّل ثانيتين للتأكيد');
 
@@ -115,7 +117,10 @@ test('renders error outside and below the top card when present', async () => {
   expect(alert.props.children).toBe(i18n.t('backup:errors.offline'));
 
   // Verify the alert is not inside the ScrollView (top card)
-  const scrollView = tree.root.find((n) => n.type?.displayName === 'AppScrollView' || n.props?.keyboardShouldPersistTaps === 'handled');
+  const scrollView = tree.root.find(
+    (n) =>
+      n.type?.displayName === 'AppScrollView' || n.props?.keyboardShouldPersistTaps === 'handled',
+  );
   const alertsInCard = scrollView.findAll((n) => n.props?.accessibilityRole === 'alert');
   expect(alertsInCard).toHaveLength(0);
 });
