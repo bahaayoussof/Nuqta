@@ -95,8 +95,15 @@
   "overrides": {
     "react-native-reanimated": "4.6.0",
     "react-native-worklets": "0.12.2",
-    "glob": "14.0.9",
-    "minimatch": "11.0.8",
+    "@sentry/bundler-plugins": {
+      "glob": "14.0.9"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    },
+    "glob": {
+      "minimatch": "11.0.10"
+    },
     "css-what": "8.1.0"
   }
 }
