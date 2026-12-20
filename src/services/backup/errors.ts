@@ -12,8 +12,6 @@ export type BackupErrorCode =
   | 'corrupt'
   | 'not_found'
   | 'storage_full'
-  /** A backup encrypted with a key this device does not have (M1). */
-  | 'key_missing'
   /** A backup or store whose records point at missing people or occasions (M5). */
   | 'orphaned_references'
   /** A backup or store row that breaks the app's limits (M5/L9). */
@@ -42,7 +40,6 @@ const ERROR_KEYS: Record<BackupErrorCode, string> = {
   corrupt: 'backup:errors.corrupt',
   not_found: 'backup:errors.notFound',
   storage_full: 'backup:store.storageFull',
-  key_missing: 'backup:errors.keyMissing',
   orphaned_references: 'backup:errors.orphanedReferences',
   invalid_data: 'backup:errors.invalidData',
   generic: 'backup:errors.generic',

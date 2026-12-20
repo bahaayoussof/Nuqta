@@ -54,8 +54,6 @@ export type BackupProps = {
   deviceId: string;
   createdAt: number;
   appVersion: string;
-  /** 1 on a trial build's encrypted backup; 0 or absent on every released build's (plain). */
-  encrypted?: 0 | 1;
 } & BackupCounts;
 
 export type DriveBackup = BackupProps & {
@@ -141,7 +139,6 @@ function toBackup(f: DriveFile): DriveBackup {
     deviceId: p.deviceId ?? '',
     createdAt: num(p.createdAt) || (f.createdTime ? Date.parse(f.createdTime) : 0),
     appVersion: p.appVersion ?? '',
-    encrypted: num(p.encrypted) as 0 | 1,
     persons: num(p.persons),
     occasions: num(p.occasions),
     transactions: num(p.transactions),

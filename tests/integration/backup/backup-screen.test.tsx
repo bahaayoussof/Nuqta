@@ -314,7 +314,7 @@ test('a failed restore message clears on sign-out, so the next account starts cl
   await linked();
   await harness.seedPerson({ name: 'Amal' });
   onDrive = [backup];
-  // The restore fails the way a trial build's encrypted backup does on another phone.
+  // The restore fails (a damaged backup).
   await render();
   const pressLabel = async (text: string, variant?: string) => {
     const [node] = tree!.root.findAll(
@@ -331,9 +331,9 @@ test('a failed restore message clears on sign-out, so the next account starts cl
     }
   };
   downloadImpl = async () => {
-    throw new BackupError('key_missing');
+    throw new BackupError('corrupt');
   };
-  const failed = i18n.t('backup:errors.keyMissing');
+  const failed = i18n.t('backup:errors.corrupt');
   await pressLabel(label('restore'), 'secondary');
   await pressLabel(i18n.t('backup:restoreConfirm.confirm'), 'primary');
   expect(texts()).toContain(failed);

@@ -1,6 +1,5 @@
 // The store's files during backup, restore and merge. All in expo-sqlite's directory:
 //   nuqta.snapshot.db  a consistent copy made for upload (VACUUM INTO), deleted after reading
-//   nuqta.upload.enc   left by trial builds that encrypted the upload; deleted if found
 //   nuqta.incoming.db  a downloaded backup, checked and brought to the current schema
 //   nuqta.db.next      a checked backup about to replace the store (finishPendingSwap)
 import { FileMode, type File } from 'expo-file-system';
@@ -47,14 +46,11 @@ import {
   TRANSACTION_NOTE_MAX_LENGTH,
 } from '@/types/transactions';
 
-import { decryptBackup } from './backupCrypto';
 import { DOWNLOAD_FILE, type UploadSource } from './driveClient';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
 export const INCOMING = 'nuqta.incoming.db';
-/** Trial builds' encrypted upload file: only ever deleted now (backups are no longer encrypted). */
-export const ENCRYPTED_UPLOAD = 'nuqta.upload.enc';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
 
@@ -126,24 +122,21 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
 }
 
 /**
- * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: a trial build's
- * encrypted backup is decrypted first when this phone still has its key (a plaintext one, every
- * released build's, passes through), then an SQLite file by its
- * bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
+ * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file by
+ * its bytes (backups are plain SQLite files, as every released version made them), a schema this app knows, SQLite's own integrity check, then any migrations to the
  * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
  * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
  * the checked file closed in place. Returns the rows dropped at stage time (empty when none).
  */
 export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
-  const plain = await decryptBackup(bytes);
-  const version = schemaVersionFromBytes({ main: plain, wal: null, journal: null, shm: null });
+  const version = schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null });
   if (version === 'absent' || version === 'unreadable' || version.version === 0) {
     throw new BackupError('corrupt');
   }
   if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
   await deleteDbFiles(INCOMING);
   try {
-    storeFile(INCOMING).write(plain);
+    storeFile(INCOMING).write(bytes);
   } catch (e) {
     throw toBackupError(e);
   }

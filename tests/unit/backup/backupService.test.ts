@@ -35,7 +35,6 @@ import {
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
-import { isEncryptedBackup } from '@/services/backup/backupCrypto';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
@@ -52,12 +51,7 @@ import type {
 import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
-import {
-  ENCRYPTED_UPLOAD,
-  fileChunkReader,
-  SNAPSHOT,
-  takeSnapshot,
-} from '@/services/backup/storeFiles';
+import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
 import type { Db } from '@/services/local/db';
 import { deleteDbFiles } from '@/services/local/dbFiles';
 import {
@@ -121,7 +115,7 @@ const drive: DriveClient = {
   },
   uploadFile: async (source: UploadSource, props: BackupProps) => {
     requireDrive();
-    // The real client reads the encrypted file in chunks; the fake does the same, so a test
+    // The real client reads the snapshot file in chunks; the fake does the same, so a test
     // that breaks the chunking breaks here too.
     const chunks: Uint8Array[] = [];
     for (;;) {
@@ -342,11 +336,9 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
     deviceId: await getDeviceId(),
     schema: 4, // SCHEMA_VERSION — migration 4 added the folded search columns
     persons: 1,
-    encrypted: 0,
   });
   // The bytes on Drive are a plain SQLite file (no app encryption, owner 2026-12-20), so any
   // phone signed in to the account can restore it.
-  expect(isEncryptedBackup(files[0].bytes)).toBe(false);
   expect(new TextDecoder().decode(files[0].bytes.slice(0, 15))).toBe('SQLite format 3');
   const state = await readBackupState();
   expect(state).toMatchObject({
@@ -389,7 +381,7 @@ test('the upload reads the snapshot file back in chunks, byte for byte', async (
   }
 });
 
-test('a backup leaves no snapshot or encrypted temp file behind', async () => {
+test('a backup leaves no snapshot temp file behind', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   await linkDrive();
   expect(
