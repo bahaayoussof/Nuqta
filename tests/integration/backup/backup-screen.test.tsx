@@ -10,6 +10,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import BackupScreen from '@/app/(app)/backup';
 import { setBackupDeps } from '@/services/backup/backupService';
 import { writeBackupState } from '@/services/backup/deviceState';
+import { BackupError } from '@/services/backup/errors';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
 
@@ -46,6 +47,7 @@ const backup: DriveBackup = {
 };
 
 let onDrive: DriveBackup[];
+let downloadImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined;
 let harness: LocalHarness;
 let qc: QueryClient;
 let tree: ReactTestRenderer | null = null;
@@ -58,6 +60,7 @@ beforeEach(async () => {
     await i18n.changeLanguage('ar');
   });
   onDrive = [];
+  downloadImpl = async () => undefined;
   harness = await openLocalHarness();
   qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -80,7 +83,7 @@ beforeEach(async () => {
     drive: {
       list: async () => onDrive,
       upload: jest.fn(),
-      download: jest.fn(),
+      download: jest.fn((...args: unknown[]) => downloadImpl(...args)),
       remove: jest.fn(),
       removeFolder: jest.fn(),
     },
@@ -305,4 +308,38 @@ test('the gesture-bar inset pads the screen, not the scroll content, so a long p
   } finally {
     mockBottomInset = 0;
   }
+});
+
+test('a failed restore message clears on sign-out, so the next account starts clean', async () => {
+  await linked();
+  await harness.seedPerson({ name: 'Amal' });
+  onDrive = [backup];
+  // The restore fails the way a trial build's encrypted backup does on another phone.
+  await render();
+  const pressLabel = async (text: string, variant?: string) => {
+    const [node] = tree!.root.findAll(
+      (n) =>
+        typeof n.props?.onPress === 'function' &&
+        n.props.label === text &&
+        (variant === undefined || n.props.variant === variant),
+    );
+    await act(async () => node.props.onPress());
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+  };
+  downloadImpl = async () => {
+    throw new BackupError('key_missing');
+  };
+  const failed = i18n.t('backup:errors.keyMissing');
+  await pressLabel(label('restore'), 'secondary');
+  await pressLabel(i18n.t('backup:restoreConfirm.confirm'), 'primary');
+  expect(texts()).toContain(failed);
+
+  await pressLabel(label('unlink'));
+  await pressLabel(i18n.t('backup:unlinkConfirm.confirm'), 'destructive');
+  expect(texts()).toContain(label('link'));
+  expect(texts()).not.toContain(failed);
 });

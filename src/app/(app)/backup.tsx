@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +66,23 @@ export default function BackupScreen() {
       setConfirm('restore');
     }
   };
+  // A failed action's message belongs to that try only: every new action starts without the
+  // previous one's error (a restore that failed must not stay red under a backup that worked),
+  // and signing out clears them all — the next account starts clean.
+  const { reset: resetLink } = actions.link;
+  const { reset: resetBackupNow } = actions.backupNow;
+  const { reset: resetEnable } = actions.enable;
+  const { reset: resetRestore } = actions.restore;
+  const clearErrors = useCallback(() => {
+    resetLink();
+    resetBackupNow();
+    resetEnable();
+    resetRestore();
+  }, [resetLink, resetBackupNow, resetEnable, resetRestore]);
+  const signedOut = state !== undefined && !state.linkedEmail;
+  useEffect(() => {
+    if (signedOut) clearErrors();
+  }, [signedOut, clearErrors]);
   const insets = useSafeAreaInsets();
   const linked = Boolean(state?.linkedEmail);
   const latest = useLatestBackup(linked);
@@ -177,7 +194,10 @@ export default function BackupScreen() {
                 <GoogleButton
                   label={t('backup:screen.link')}
                   busy={actions.link.isPending}
-                  onPress={() => actions.link.mutate(undefined, { onSuccess: afterBackup })}
+                  onPress={() => {
+                    clearErrors();
+                    actions.link.mutate(undefined, { onSuccess: afterBackup });
+                  }}
                 />
                 <Text style={[styles.caption, { color: colors.textMuted }]}>
                   {t('backup:screen.linkCaption')}
@@ -190,7 +210,10 @@ export default function BackupScreen() {
                     label={t('backup:status.enable')}
                     loading={actions.enable.isPending}
                     disabled={busy}
-                    onPress={() => actions.enable.mutate(undefined, { onSuccess: afterBackup })}
+                    onPress={() => {
+                      clearErrors();
+                      actions.enable.mutate(undefined, { onSuccess: afterBackup });
+                    }}
                   />
                 ) : null}
                 {unsaved.data && !needsPermission ? (
@@ -198,7 +221,10 @@ export default function BackupScreen() {
                     label={t('backup:screen.backupNow')}
                     loading={actions.backupNow.isPending}
                     disabled={busy}
-                    onPress={() => actions.backupNow.mutate(undefined, { onSuccess: afterBackup })}
+                    onPress={() => {
+                      clearErrors();
+                      actions.backupNow.mutate(undefined, { onSuccess: afterBackup });
+                    }}
                   />
                 ) : null}
                 {latest.data ? (
@@ -274,6 +300,7 @@ export default function BackupScreen() {
                 onPress: () => {
                   setConfirm(null);
                   setFound(null);
+                  clearErrors();
                   actions.restore.mutate(undefined, { onSuccess: () => showRestored() });
                 },
               }
@@ -292,6 +319,7 @@ export default function BackupScreen() {
           tone: 'destructive',
           onPress: () => {
             setConfirm(null);
+            clearErrors();
             actions.unlink.mutate();
           },
         }}
