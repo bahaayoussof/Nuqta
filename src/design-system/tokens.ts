@@ -29,7 +29,13 @@
 
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  useColorScheme,
+  type ImageStyle,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 // `createStyles` reads the live language, so i18next must be started wherever tokens are used.
 import '@/i18n';
@@ -111,8 +117,16 @@ export function useLanguageTokens(): LanguageTokens {
   return languageTokens[useAppLanguage()];
 }
 
+// React Native 0.88 removed `StyleSheet.NamedStyles` (the constraint `createStyles` used
+// to check every sheet entry against ViewStyle | TextStyle | ImageStyle). This is exactly
+// what it was: each entry of the sheet must be a view, text or image style. The constraint
+// matters beyond validation — it is the contextual type that keeps string literals in the
+// factories narrow (e.g. `alignItems: 'center'` stays `'center'` instead of widening to
+// `string`, which the style props no longer accept).
+type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
+
 /** Returns a hook giving the style sheet for the current app language (built once per language). */
-export function createStyles<T extends StyleSheet.NamedStyles<T>>(
+export function createStyles<T extends NamedStyles<T>>(
   factory: (t: LanguageTokens) => T,
 ): () => T {
   const sheets: Partial<Record<'ar' | 'en', T>> = {};
