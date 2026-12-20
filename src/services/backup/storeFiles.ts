@@ -1,6 +1,6 @@
 // The store's files during backup, restore and merge. All in expo-sqlite's directory:
 //   nuqta.snapshot.db  a consistent copy made for upload (VACUUM INTO), deleted after reading
-//   nuqta.upload.enc   the snapshot encrypted for upload, deleted after the upload
+//   nuqta.upload.enc   left by trial builds that encrypted the upload; deleted if found
 //   nuqta.incoming.db  a downloaded backup, checked and brought to the current schema
 //   nuqta.db.next      a checked backup about to replace the store (finishPendingSwap)
 import { FileMode, type File } from 'expo-file-system';
@@ -47,13 +47,13 @@ import {
   TRANSACTION_NOTE_MAX_LENGTH,
 } from '@/types/transactions';
 
-import { decryptBackup, encryptBackup } from './backupCrypto';
+import { decryptBackup } from './backupCrypto';
 import { DOWNLOAD_FILE, type UploadSource } from './driveClient';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
 export const INCOMING = 'nuqta.incoming.db';
-/** The snapshot encrypted for upload (M1), as a file — never held in memory past encryption. */
+/** Trial builds' encrypted upload file: only ever deleted now (backups are no longer encrypted). */
 export const ENCRYPTED_UPLOAD = 'nuqta.upload.enc';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
@@ -71,30 +71,6 @@ export async function takeSnapshot(store: LocalStore): Promise<Snapshot> {
     await deleteDbFiles(SNAPSHOT).catch(() => undefined);
     throw toBackupError(e);
   }
-}
-
-/** The encrypted upload: the file and its size, with the MD5 of the bytes Drive must store. */
-export type EncryptedUpload = { file: File; size: number; md5: string | null };
-
-/**
- * Encrypts a snapshot for upload (M1) into a temp file: [version][nonce][ciphertext+tag], the
- * same bytes `encryptBackup` makes, so a download still decrypts with `decryptBackup`. The
- * encrypted bytes are never held in memory past this call — the upload reads the file back in
- * chunks. `@noble/ciphers` has no chunked GCM, so the encryption itself is whole-buffer (two
- * copies, transiently: the snapshot and the ciphertext), and the upload is what streams.
- */
-export async function encryptSnapshotFile(snapshot: File): Promise<EncryptedUpload> {
-  const bytes = await snapshot.bytes();
-  const encrypted = await encryptBackup(bytes);
-  await deleteDbFiles(ENCRYPTED_UPLOAD);
-  const file = storeFile(ENCRYPTED_UPLOAD);
-  try {
-    file.write(encrypted);
-  } catch (e) {
-    await deleteDbFiles(ENCRYPTED_UPLOAD).catch(() => undefined);
-    throw toBackupError(e);
-  }
-  return { file, size: file.size, md5: file.md5 ?? null };
 }
 
 /**
@@ -150,8 +126,9 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
 }
 
 /**
- * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an encrypted
- * backup is decrypted first (a plaintext one passes through, M1), then an SQLite file by its
+ * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: a trial build's
+ * encrypted backup is decrypted first when this phone still has its key (a plaintext one, every
+ * released build's, passes through), then an SQLite file by its
  * bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
  * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
  * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
@@ -417,9 +394,7 @@ export async function mergeIncoming(store: LocalStore): Promise<MergeResult> {
       // `total_changes()` counts what this connection wrote: the merge's writes are the delta
       // across its statements. (A change stamp would not do: a newer row whose `updated_at` is
       // still below the table's maximum moves no stamp, yet the merge did change the data.)
-      const [{ n: before }] = await db.getAllAsync<{ n: number }>(
-        'SELECT total_changes() AS n',
-      );
+      const [{ n: before }] = await db.getAllAsync<{ n: number }>('SELECT total_changes() AS n');
       await db.execAsync(statements);
       await tidyReferences(db);
       const [{ n: after }] = await db.getAllAsync<{ n: number }>('SELECT total_changes() AS n');

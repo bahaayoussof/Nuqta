@@ -18,8 +18,9 @@ export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance'];
  * Closes the store and deletes its files, the backup working copies and an old build's notebooks
  * (they would be copied in again at the next start), then every saved key but `KEPT_KEYS`: the
  * backup state, the start screen's mark, the tours and this install's random id. The Keystore
- * state (the install id, the sensitive backup half) and the backup encryption key go too, so a
- * new install cannot read the old encrypted backups.
+ * state (the install id, the sensitive backup half) goes too, and so does a trial build's backup
+ * key, if this phone still has one (backups are no longer encrypted; Delete account removes the
+ * Drive backups themselves first).
  */
 export async function eraseDevice(): Promise<void> {
   await closeLocalStore();

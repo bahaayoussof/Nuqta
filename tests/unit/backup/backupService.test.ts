@@ -35,7 +35,7 @@ import {
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
-import { decryptBackup, isEncryptedBackup } from '@/services/backup/backupCrypto';
+import { isEncryptedBackup } from '@/services/backup/backupCrypto';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
@@ -54,7 +54,6 @@ import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
 import {
   ENCRYPTED_UPLOAD,
-  encryptSnapshotFile,
   fileChunkReader,
   SNAPSHOT,
   takeSnapshot,
@@ -343,10 +342,12 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
     deviceId: await getDeviceId(),
     schema: 4, // SCHEMA_VERSION — migration 4 added the folded search columns
     persons: 1,
-    encrypted: 1,
+    encrypted: 0,
   });
-  // The bytes on Drive are encrypted (M1), not the plaintext store.
-  expect(isEncryptedBackup(files[0].bytes)).toBe(true);
+  // The bytes on Drive are a plain SQLite file (no app encryption, owner 2026-12-20), so any
+  // phone signed in to the account can restore it.
+  expect(isEncryptedBackup(files[0].bytes)).toBe(false);
+  expect(new TextDecoder().decode(files[0].bytes.slice(0, 15))).toBe('SQLite format 3');
   const state = await readBackupState();
   expect(state).toMatchObject({
     linkedEmail: 'me@example.com',
@@ -357,42 +358,32 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(leftovers()).toEqual([]);
 });
 
-test('the encrypted upload file decrypts to the snapshot, and reads back in chunks', async () => {
+test('the upload reads the snapshot file back in chunks, byte for byte', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const store = requireCurrentStore();
   const snapshot = await takeSnapshot(store);
   try {
-    const encrypted = await encryptSnapshotFile(snapshot.file);
+    const bytes = await snapshot.file.bytes();
+    // The MD5 Drive is checked against is the MD5 of the snapshot itself.
+    expect(snapshot.file.md5).toBe(md5(bytes));
+    const reader = fileChunkReader(snapshot.file);
+    const chunks: Uint8Array[] = [];
     try {
-      const bytes = await encrypted.file.bytes();
-      // The same bytes the whole-buffer path made: decrypting gives back the snapshot.
-      expect(isEncryptedBackup(bytes)).toBe(true);
-      expect(await decryptBackup(bytes)).toEqual(await snapshot.file.bytes());
-      // The MD5 Drive is checked against is the MD5 of those bytes.
-      expect(encrypted.md5).toBe(md5(bytes));
-      expect(encrypted.size).toBe(bytes.length);
-      // And the upload reads the file back in chunks, byte for byte.
-      const reader = fileChunkReader(encrypted.file);
-      const chunks: Uint8Array[] = [];
-      try {
-        for (;;) {
-          const chunk = await reader.read(256);
-          if (chunk.length === 0) break;
-          chunks.push(chunk);
-        }
-      } finally {
-        reader.close();
+      for (;;) {
+        const chunk = await reader.read(256);
+        if (chunk.length === 0) break;
+        chunks.push(chunk);
       }
-      const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-      let at = 0;
-      for (const c of chunks) {
-        all.set(c, at);
-        at += c.length;
-      }
-      expect(all).toEqual(bytes);
     } finally {
-      await deleteDbFiles(ENCRYPTED_UPLOAD).catch(() => undefined);
+      reader.close();
     }
+    const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.length;
+    }
+    expect(all).toEqual(bytes);
   } finally {
     await deleteDbFiles(SNAPSHOT).catch(() => undefined);
   }

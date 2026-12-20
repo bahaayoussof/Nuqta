@@ -19,7 +19,7 @@ export const MAX_BACKUP_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 
 /**
  * One chunk of a resumable upload: Drive requires every chunk but the last to be a multiple of
- * 256 KiB, so the upload reads the encrypted file in chunks of exactly this size.
+ * 256 KiB, so the upload reads the snapshot file in chunks of exactly this size.
  */
 export const UPLOAD_CHUNK_BYTES = 256 * 1024;
 
@@ -54,7 +54,7 @@ export type BackupProps = {
   deviceId: string;
   createdAt: number;
   appVersion: string;
-  /** 1 when the uploaded bytes are encrypted (M1); absent on backups from an old build. */
+  /** 1 on a trial build's encrypted backup; 0 or absent on every released build's (plain). */
   encrypted?: 0 | 1;
 } & BackupCounts;
 
@@ -311,20 +311,16 @@ export function createDriveClient(
       // chunk lands; a chunk that fails (network, 401) ends the upload here — the next attempt
       // starts a fresh session, and Drive drops a session that never completes without ever
       // creating a file. `call` retries a 401 / missing scope once, as for every request.
-      const init = await call(
-        `${RESUMABLE}&fields=${encodeURIComponent(FIELDS)}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json; charset=UTF-8',
-            'X-Upload-Content-Type': 'application/x-sqlite3',
-            'X-Upload-Content-Length': String(source.size),
-          },
-          body: JSON.stringify(metadata),
+      const init = await call(`${RESUMABLE}&fields=${encodeURIComponent(FIELDS)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'application/x-sqlite3',
+          'X-Upload-Content-Length': String(source.size),
         },
-      );
-      const session =
-        init.headers?.get('location') ?? init.headers?.get('Location') ?? null;
+        body: JSON.stringify(metadata),
+      });
+      const session = init.headers?.get('location') ?? init.headers?.get('Location') ?? null;
       if (!session) throw new BackupError('generic', new Error('Drive gave no upload session'));
       try {
         let start = 0;

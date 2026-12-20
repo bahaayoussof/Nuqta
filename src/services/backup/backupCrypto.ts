@@ -1,39 +1,23 @@
-// Backup encryption (audit M1): a Drive backup is encrypted with AES-256-GCM before upload, with
-// the key kept in the Android Keystore through expo-secure-store. The local ledger itself is NOT
-// encrypted (SQLCipher was evaluated and not adopted: it needs a native rebuild, changes the
-// fingerprint and has no verified Expo package — a deliberate choice, owner 2026-12-20: the data
-// is just written records, nothing sensitive, so backup encryption is enough).
+// Reading the encrypted backups that trial builds made (owner, 2026-12-20: backups are no longer
+// encrypted). For a while, release/1.0.1 trial builds encrypted each Drive backup with AES-256-GCM
+// under a key kept only in that phone's Keystore (expo-secure-store), so a new phone, cleared app
+// data or Delete account could never restore it — which defeats the point of a backup. Backups
+// are now uploaded as plain SQLite files, as 1.0.0 always did; Google's own protection of the
+// account is what guards them (the privacy policy says so). No released version encrypted.
 //
-// Consequence, stated plainly: an encrypted backup can be restored ONLY on the device that made
-// it. The key lives in that device's Keystore; a new phone, or a factory reset, or Delete account
-// loses it, and the backup becomes unreadable. Backups made before encryption (plaintext) still
-// restore: `decryptBackup` passes them through unchanged.
-import { getRandomBytesAsync } from 'expo-crypto';
+// What stays here is read-only: a trial phone that still holds its key can restore its old
+// encrypted backup, and any other device gets `key_missing` with a clear message. No key is
+// ever created again, and the next backup replaces the encrypted copies on Drive.
 import * as SecureStore from 'expo-secure-store';
 import { gcm } from '@noble/ciphers/aes';
-import { bytesToHex, hexToBytes } from '@noble/ciphers/utils';
+import { hexToBytes } from '@noble/ciphers/utils';
 
 import { BackupError } from './errors';
 
 const BACKUP_KEY = 'nuqta.backupKey';
 const VERSION = 1;
-const NONCE_BYTES = 12;
+const NONCE_BYTES = 12; // [version 1 byte][12-byte nonce][ciphertext + 16-byte tag]
 const KEY_BYTES = 32;
-
-async function getOrCreateBackupKey(): Promise<Uint8Array> {
-  const stored = await SecureStore.getItemAsync(BACKUP_KEY).catch(() => null);
-  if (stored) {
-    try {
-      const key = hexToBytes(stored);
-      if (key.length === KEY_BYTES) return key;
-    } catch {
-      // A damaged stored key is replaced below; the old backups it made are already lost.
-    }
-  }
-  const key = await getRandomBytesAsync(KEY_BYTES);
-  await SecureStore.setItemAsync(BACKUP_KEY, bytesToHex(key));
-  return key;
-}
 
 async function getBackupKey(): Promise<Uint8Array | null> {
   const stored = await SecureStore.getItemAsync(BACKUP_KEY).catch(() => null);
@@ -51,20 +35,9 @@ export async function deleteBackupKey(): Promise<void> {
   await SecureStore.deleteItemAsync(BACKUP_KEY).catch(() => undefined);
 }
 
-/** True for a payload this module encrypted (a plaintext SQLite file starts with "SQLite format 3"). */
+/** True for a payload a trial build encrypted (a plaintext SQLite file starts with "SQLite format 3"). */
 export function isEncryptedBackup(bytes: Uint8Array): boolean {
   return bytes.length > 1 + NONCE_BYTES && bytes[0] === VERSION;
-}
-
-/** Encrypts a snapshot for upload: [version 1 byte][12-byte nonce][ciphertext + 16-byte tag]. */
-export async function encryptBackup(bytes: Uint8Array): Promise<Uint8Array> {
-  const key = await getOrCreateBackupKey();
-  const nonce = await getRandomBytesAsync(NONCE_BYTES);
-  const out = new Uint8Array(1 + NONCE_BYTES + bytes.length + 16);
-  out[0] = VERSION;
-  out.set(nonce, 1);
-  out.set(gcm(key, nonce).encrypt(bytes), 1 + NONCE_BYTES);
-  return out;
 }
 
 /**
