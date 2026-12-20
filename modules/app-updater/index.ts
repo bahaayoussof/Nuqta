@@ -17,6 +17,12 @@ export type NuqtaAppUpdaterNative = {
    * with NET_CAPABILITY_INTERNET + NET_CAPABILITY_VALIDATED). Needs a native rebuild to exist.
    */
   isOnline(): boolean;
+  /**
+   * SHA-256 hex of the file at this file:// path, streamed natively (8 KiB chunks, no
+   * JavaScript copy of the file). Needs a native rebuild to exist: APKs built before this
+   * landed have no such function, and the caller must treat its absence as "cannot verify".
+   */
+  sha256File(path: string): Promise<string>;
   /** The user has allowed Nuqta to install apps (Settings > Install unknown apps). */
   canRequestPackageInstalls(): boolean;
   /** Android 12+ and allowed: an update installs with no confirmation screen. */

@@ -130,7 +130,12 @@ describe('picking the release', () => {
       release('v1.0.1'),
       release('v1.0.2'),
     ]);
-    expect(picked).toEqual({ version: '1.0.2', url: apkUrl('v1.0.2'), size: 27_000_000 });
+    expect(picked).toEqual({
+      version: '1.0.2',
+      url: apkUrl('v1.0.2'),
+      size: 27_000_000,
+      sha256Url: null,
+    });
   });
 
   test('compares versions as numbers', () => {

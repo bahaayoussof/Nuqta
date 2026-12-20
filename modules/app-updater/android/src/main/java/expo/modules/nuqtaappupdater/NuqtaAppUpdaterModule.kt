@@ -17,6 +17,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.security.MessageDigest
 
 private const val ACTION_INSTALL_STATUS = "expo.modules.nuqtaappupdater.INSTALL_STATUS"
 
@@ -82,6 +83,25 @@ class NuqtaAppUpdaterModule : Module() {
     val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
       caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+  }
+
+  /**
+   * SHA-256 hex (lowercase) of the file at this file:// path, streamed in 8 KiB chunks so
+   * the file is never loaded into memory whole. Verifies a downloaded APK against the
+   * `.sha256` asset of its GitHub release before installing it.
+   */
+  private fun sha256File(path: String): String {
+    val file = File(Uri.parse(path).path ?: path)
+    if (!file.isFile) throw UpdaterException("E_HASH", "File not found")
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+      val buffer = ByteArray(8192)
+      var read: Int
+      while (input.read(buffer).also { read = it } != -1) {
+        digest.update(buffer, 0, read)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
   }
 
   private fun startActivity(intent: Intent) {
@@ -189,6 +209,12 @@ class NuqtaAppUpdaterModule : Module() {
 
     /** Whether the phone has a validated internet connection (OS network state, no request). */
     Function("isOnline") { isOnline() }
+
+    /**
+     * SHA-256 hex of the file at this file:// path, streamed in 8 KiB chunks. Used to verify
+     * a downloaded APK against its release's `.sha256` asset before installing it.
+     */
+    AsyncFunction("sha256File") { path: String -> sha256File(path) }
 
     Function("canRequestPackageInstalls") { canRequestPackageInstalls() }
 
