@@ -189,6 +189,35 @@ test('a first start, not signed in yet, shows the welcome screen', async () => {
   expect(texts()).not.toContain(i18n.t('backup:start.foundTitle'));
 });
 
+// Phone test (Dec 20): "1 people, 1 occasions and 1 transactions" on the English screen.
+test('"Backup found" uses the singular for one, in English and in Arabic', async () => {
+  onDrive = [{ ...backup, persons: 1, occasions: 1, transactions: 1 }];
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  const body = () => texts().find((s) => s.startsWith('Made ')) ?? '';
+  expect(body()).toContain('with 1 person, 1 occasion and 1 transaction.');
+
+  await act(async () => tree?.unmount());
+  qc.clear();
+  onDrive = [{ ...backup, persons: 1, occasions: 2, transactions: 3 }];
+  await act(async () => {
+    await i18n.changeLanguage('ar');
+  });
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts().some((s) => s.includes('وفيها شخص واحد ومناسبتين و3 معاملات.'))).toBe(true);
+});
+
+test('"Backup found" counts above ten keep the Arabic singular, and English the plural', async () => {
+  onDrive = [{ ...backup, persons: 12, occasions: 0, transactions: 25 }];
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts().some((s) => s.includes('وفيها 12 شخص و0 مناسبات و25 معاملة.'))).toBe(true);
+});
+
 test('use without an account: asks for a name, then opens the app, not linked', async () => {
   const harness = await openLocalHarness();
   try {

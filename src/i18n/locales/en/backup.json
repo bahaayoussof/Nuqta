@@ -84,8 +84,26 @@
   "start": {
     "confirm": "Restore this backup",
     "continueWithGoogle": "Continue with Google",
-    "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
+    "foundBody": "Made {{date}}, with {{persons}}, {{occasions}} and {{transactions}}.",
+    "foundOccasions": {
+      "one": "1 occasion",
+      "two": "2 occasions",
+      "few": "{{n}} occasions",
+      "many": "{{n}} occasions"
+    },
+    "foundPersons": {
+      "one": "1 person",
+      "two": "2 people",
+      "few": "{{n}} people",
+      "many": "{{n}} people"
+    },
     "foundTitle": "Backup found",
+    "foundTransactions": {
+      "one": "1 transaction",
+      "two": "2 transactions",
+      "few": "{{n}} transactions",
+      "many": "{{n}} transactions"
+    },
     "nameBody": "We'll use it to greet you on the Home.",
     "nameClose": "Close",
     "nameContinue": "Continue",

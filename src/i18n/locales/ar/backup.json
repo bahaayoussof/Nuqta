@@ -84,8 +84,26 @@
   "start": {
     "confirm": "رجّع النسخة دي",
     "continueWithGoogle": "المتابعة بحساب Google",
-    "foundBody": "اتعملت {{date}} وفيها {{persons}} شخص و{{occasions}} مناسبة و{{transactions}} معاملة.",
+    "foundBody": "اتعملت {{date}} وفيها {{persons}} و{{occasions}} و{{transactions}}.",
+    "foundOccasions": {
+      "one": "مناسبة واحدة",
+      "two": "مناسبتين",
+      "few": "{{n}} مناسبات",
+      "many": "{{n}} مناسبة"
+    },
+    "foundPersons": {
+      "one": "شخص واحد",
+      "two": "شخصين",
+      "few": "{{n}} أشخاص",
+      "many": "{{n}} شخص"
+    },
     "foundTitle": "لقينا نسخة",
+    "foundTransactions": {
+      "one": "معاملة واحدة",
+      "two": "معاملتين",
+      "few": "{{n}} معاملات",
+      "many": "{{n}} معاملة"
+    },
     "nameBody": "هنستخدمه في الترحيب في الصفحة الرئيسية.",
     "nameClose": "إغلاق",
     "nameContinue": "متابعة",
