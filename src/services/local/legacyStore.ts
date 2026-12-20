@@ -8,7 +8,13 @@ import { Directory, Paths } from 'expo-file-system';
 
 import { sqlitePath } from './dbFiles';
 import type { LocalStore } from './localStore';
-import { purgeHidden, RECORD_TABLES, TABLE_COLUMNS } from './schema';
+import {
+  backfillSearchText,
+  purgeHidden,
+  RECORD_TABLES,
+  SEARCH_COLUMNS,
+  TABLE_COLUMNS,
+} from './schema';
 
 const LEGACY_FILE_RE = /^nuqta-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$/;
 
@@ -50,7 +56,9 @@ async function isEmpty(store: LocalStore): Promise<boolean> {
 
 /**
  * Copies the old notebook into an empty store. Returns true when something was copied. Only the
- * record columns this build knows are read; the old build's sync columns stay behind.
+ * record columns this build knows are read; the old build's sync columns stay behind. The old
+ * build has no normalized search columns, so only the text columns are copied and the search
+ * text is backfilled from them, in the same transaction.
  */
 export async function importLegacyStore(
   store: LocalStore,
@@ -74,7 +82,8 @@ export async function importLegacyStore(
       const statements: string[] = [];
       for (const table of RECORD_TABLES) {
         if (!tables.has(table)) continue;
-        const list = TABLE_COLUMNS[table].join(', ');
+        const derived = new Set(SEARCH_COLUMNS[table].map((c) => c.column));
+        const list = TABLE_COLUMNS[table].filter((c) => !derived.has(c)).join(', ');
         statements.push(`INSERT INTO main.${table} (${list}) SELECT ${list} FROM legacy.${table};`);
       }
       if (tables.has('meta')) {
@@ -94,6 +103,7 @@ export async function importLegacyStore(
       try {
         await db.execAsync(`BEGIN IMMEDIATE;\n${statements.join('\n')}`);
         await purgeHidden(db);
+        await backfillSearchText(db);
         await db.execAsync('COMMIT;');
       } catch (e) {
         await db.execAsync('ROLLBACK').catch(() => undefined);

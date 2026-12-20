@@ -17,6 +17,7 @@ import {
   openLocalStore,
   STORE_FILE,
 } from '@/services/local/localStore';
+import { listPersonsPage } from '@/services/persons/personsRepository';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -108,6 +109,17 @@ it('brings the old notebook over on first open with its profile; records it only
   expect(await store.profile()).toEqual({ displayName: 'Zaki', currency: 'EGP' });
   // The old file stays where it was.
   expect(readdirSync(mockDir)).toContain(`nuqta-${USER}.db`);
+});
+
+it('a brought-over notebook gets normalized search text, so the tab finds it', async () => {
+  writeLegacyNotebook(USER, 'أمل');
+
+  await openLocalStore();
+
+  // The old build has no search columns: the import copies the text and backfills the fold.
+  const page = await listPersonsPage({ query: 'امل' });
+  expect(page.items.map((p) => p.name)).toEqual(['أمل']);
+  expect(page.total).toBe(1);
 });
 
 it('copies only once: a notebook that already holds data is left as it is', async () => {

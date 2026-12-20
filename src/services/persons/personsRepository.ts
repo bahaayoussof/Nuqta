@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
+import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
 import { type LocalStore, requireCurrentStore } from '@/services/local/localStore';
 import { LocalStoreError } from '@/services/local/db';
 import type { Person, PersonInput } from '@/types/persons';
@@ -77,6 +78,45 @@ async function activeRecord(store: LocalStore, id: string) {
 /** Active persons of the current account (archived ones are excluded, ADR-012). Unsorted. */
 export function listActivePersons(): Promise<Person[]> {
   return local(async (store) => (await store.list('person')).map(toPerson));
+}
+
+/** A Persons tab page row: the person with its derived balance (from the SQL totals). */
+export interface PersonPageItem extends Person {
+  balanceMinor: bigint;
+  status: BalanceStatus;
+}
+
+/**
+ * One page of the Persons tab: active persons with derived balances, in normalized-name order
+ * (the SQL order — alphabetical by the folded name, not the collator order of the full-list
+ * hook). The total counts every match, not just this page.
+ */
+export function listPersonsPage(params: {
+  query?: string;
+  status?: 'all' | BalanceStatus;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: PersonPageItem[]; total: number }> {
+  return local(async (store) => {
+    const { items, total } = await store.listPersonsPage(params);
+    return {
+      items: items.map((row) => ({
+        ...toPerson(row),
+        ...deriveBalanceFromTotals(BigInt(row.received), BigInt(row.paid)),
+      })),
+      total,
+    };
+  });
+}
+
+/** Persons chip counts over every active person (not narrowed by search). */
+export function countPersonsByStatus(): Promise<{
+  all: number;
+  positive: number;
+  negative: number;
+  settled: number;
+}> {
+  return local((store) => store.countPersonsByStatus());
 }
 
 /** Creates a person locally with a client id. */

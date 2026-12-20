@@ -120,6 +120,30 @@ export function listRecentTransactions(limit = 5): Promise<TransactionListItem[]
   );
 }
 
+/** One page of the Transactions tab: newest first, with the matching total. */
+export function listTransactionsPage(params: {
+  query?: string;
+  direction?: 'all' | Direction;
+  personId?: string | null;
+  occasionId?: string | null;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: TransactionListItem[]; total: number }> {
+  return local(async (store) => {
+    const { items, total } = await store.listTransactionsPage(params);
+    return { items: items.map(toListItem), total };
+  });
+}
+
+/** Transactions chip counts over every active transaction (not narrowed by search). */
+export function countTransactionsByDirection(): Promise<{
+  all: number;
+  RECEIVED: number;
+  PAID: number;
+}> {
+  return local((store) => store.countTransactionsByDirection());
+}
+
 /** One active transaction; missing or deleted (archived) → `not_found`. */
 export function getTransaction(id: string): Promise<TransactionDetail> {
   return local(async (store) => {

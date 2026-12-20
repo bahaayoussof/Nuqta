@@ -1,5 +1,6 @@
 import { LocalStoreError, type Db } from './db';
 
+import { normalizeForSearch } from '@/lib/search';
 import {
   OCCASION_NOTES_MAX_LENGTH,
   OCCASION_TITLE_MAX_LENGTH,
@@ -38,6 +39,11 @@ import {
  *   had no foreign keys and no length/type checks, so two pre-checks run first: a store that
  *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
  *   instead of losing data.
+ * 4 — normalized search text for the tab lists (SQL-backed search/filter/count): the
+ *   Arabic-aware folding the client search does (`lib/search` `normalizeForSearch`), stored per
+ *   row so a `LIKE` can match it. SQLite has no Arabic folding, so the columns are maintained
+ *   in JS by every write through `applyChange` and backfilled here once for existing rows (and
+ *   by the legacy import for rows copied from the old build).
  */
 export const migrations: MigrationStep[] = [
   // 1 — persons, occasions, transactions and the device's own settings row.
@@ -208,6 +214,18 @@ export const migrations: MigrationStep[] = [
     const violations = await tx.getAllAsync(`PRAGMA foreign_key_check`);
     if (violations.length > 0) throw new LocalStoreError('orphaned_references');
   },
+  // 4 — normalized search text for the tab lists. The columns are added with defaults (an empty
+  // string for the NOT NULL ones, NULL for the nullable ones), then backfilled from the text
+  // they fold — one UPDATE per row, because the folding is JS and SQL can't do it.
+  async (tx) => {
+    await tx.execAsync(`
+      ALTER TABLE persons ADD COLUMN name_norm TEXT NOT NULL DEFAULT '';
+      ALTER TABLE persons ADD COLUMN relationship_norm TEXT NULL;
+      ALTER TABLE occasions ADD COLUMN title_norm TEXT NOT NULL DEFAULT '';
+      ALTER TABLE transactions ADD COLUMN note_norm TEXT NULL;
+    `);
+    await backfillSearchText(tx);
+  },
 ];
 
 export const SCHEMA_VERSION = migrations.length;
@@ -220,8 +238,10 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   persons: [
     'id',
     'name',
+    'name_norm',
     'phone',
     'relationship',
+    'relationship_norm',
     'notes',
     'archived_at',
     'created_at',
@@ -230,6 +250,7 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   occasions: [
     'id',
     'title',
+    'title_norm',
     'type',
     'occasion_date',
     'notes',
@@ -245,11 +266,68 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
     'amount_minor',
     'transaction_date',
     'note',
+    'note_norm',
     'archived_at',
     'created_at',
     'updated_at',
   ],
 };
+
+/**
+ * The normalized search columns per record table, and the text column each folds. They are part
+ * of `TABLE_COLUMNS` (merge/restore copy them) but NOT of the columns a legacy notebook is
+ * copied from — the old build has no such columns, so the import copies the text and backfills
+ * them instead.
+ */
+export const SEARCH_COLUMNS: Record<
+  RecordTable,
+  readonly { column: string; source: string; nullable: boolean }[]
+> = {
+  persons: [
+    { column: 'name_norm', source: 'name', nullable: false },
+    { column: 'relationship_norm', source: 'relationship', nullable: true },
+  ],
+  occasions: [{ column: 'title_norm', source: 'title', nullable: false }],
+  transactions: [{ column: 'note_norm', source: 'note', nullable: true }],
+};
+
+/**
+ * Fills the normalized search columns from the text they fold (`name`, `relationship`, `title`,
+ * `note`), in the caller's transaction. Run by migration 4 for existing rows and by the legacy
+ * import for copied rows. One UPDATE per row: the folding is JS, so SQL can't do it.
+ */
+export async function backfillSearchText(tx: Db): Promise<void> {
+  const persons = await tx.getAllAsync<{
+    id: string;
+    name: string;
+    relationship: string | null;
+  }>('SELECT id, name, relationship FROM persons');
+  for (const person of persons) {
+    await tx.runAsync('UPDATE persons SET name_norm = ?, relationship_norm = ? WHERE id = ?', [
+      normalizeForSearch(person.name),
+      person.relationship === null ? null : normalizeForSearch(person.relationship),
+      person.id,
+    ]);
+  }
+  const occasions = await tx.getAllAsync<{ id: string; title: string }>(
+    'SELECT id, title FROM occasions',
+  );
+  for (const occasion of occasions) {
+    await tx.runAsync('UPDATE occasions SET title_norm = ? WHERE id = ?', [
+      normalizeForSearch(occasion.title),
+      occasion.id,
+    ]);
+  }
+  const transactions = await tx.getAllAsync<{ id: string; note: string | null }>(
+    'SELECT id, note FROM transactions',
+  );
+  for (const transaction of transactions) {
+    await tx.runAsync('UPDATE transactions SET note_norm = ? WHERE id = ?', [
+      transaction.note === null ? null : normalizeForSearch(transaction.note),
+      transaction.id,
+    ]);
+  }
+}
 
 /**
  * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
@@ -275,8 +353,11 @@ export async function purgeHidden(tx: Db): Promise<void> {
   const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
   await tx.execAsync(`
     UPDATE persons
-       SET phone = NULL, relationship = NULL, notes = NULL, updated_at = max(updated_at, '${now}')
-     WHERE ${kept} AND (phone IS NOT NULL OR relationship IS NOT NULL OR notes IS NOT NULL);
+       SET phone = NULL, relationship = NULL, relationship_norm = NULL, notes = NULL,
+           updated_at = max(updated_at, '${now}')
+     WHERE ${kept}
+       AND (phone IS NOT NULL OR relationship IS NOT NULL OR relationship_norm IS NOT NULL
+            OR notes IS NOT NULL);
   `);
   await gone(
     'persons',

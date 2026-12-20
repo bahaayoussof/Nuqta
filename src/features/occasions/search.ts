@@ -1,4 +1,4 @@
-import { matchesSearch, normalizeForSearch } from '@/features/persons/search';
+import { matchesSearch, normalizeForSearch } from '@/lib/search';
 
 /** Client-side title search over the loaded active list (research R9); empty query keeps all, order kept. */
 export function filterOccasions<T extends { title: string }>(
