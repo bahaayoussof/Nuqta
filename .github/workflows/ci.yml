@@ -31,6 +31,11 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # Audit L10: high (and above) vulnerabilities fail the build. `npm ci` above skips the
+      # audit, so this is the gate.
+      - name: Audit
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 
