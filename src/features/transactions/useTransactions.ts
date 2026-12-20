@@ -1,11 +1,12 @@
 import {
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { guardedMutate } from '@/features/persons/usePersons';
 import * as repository from '@/services/transactions/transactionsRepository';
@@ -14,9 +15,12 @@ import type { TransactionInput } from '@/types/transactions';
 import {
   LOCAL_READ,
   recentTransactionsQueryOptions,
+  transactionsCountsQueryOptions,
   transactionsKeys,
   transactionsListQueryOptions,
+  transactionsPageQueryOptions,
 } from './queries';
+import type { TransactionFilters } from './search';
 
 export { transactionsKeys, transactionsListQueryOptions };
 
@@ -90,6 +94,46 @@ export function useTransactions() {
     loading: query.isPending && !query.isError,
     error: query.isError ? transactionsErrorKey(query.error) : null,
     retry,
+  };
+}
+
+/**
+ * The Transactions tab page: SQL-paged rows for one search + filter, the chip counts, and the
+ * matching total — the tab never holds more than its loaded pages. The full-list
+ * `useTransactions` stays for the person/occasion details' history, which filters by one id
+ * over the whole list.
+ */
+export function useTransactionsPage({
+  query,
+  filters,
+}: {
+  query: string;
+  filters: TransactionFilters;
+}) {
+  const pages = useInfiniteQuery(transactionsPageQueryOptions({ query, filters }));
+  const countsQuery = useQuery(transactionsCountsQueryOptions);
+  const transactions = useMemo(
+    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
+    [pages.data],
+  );
+  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
+  const failed = pages.isError ? pages.error : countsQuery.error;
+  const { refetch: refetchPages } = pages;
+  const { refetch: refetchCounts } = countsQuery;
+  const retry = useCallback(() => {
+    void refetchPages();
+    void refetchCounts();
+  }, [refetchPages, refetchCounts]);
+  return {
+    transactions,
+    counts: countsQuery.data ?? { all: 0, RECEIVED: 0, PAID: 0 },
+    total,
+    loading: (pages.isPending || countsQuery.isPending) && failed === null,
+    error: failed !== null ? transactionsErrorKey(failed) : null,
+    retry,
+    fetchNextPage: () => void pages.fetchNextPage(),
+    hasMore: pages.hasNextPage ?? false,
+    isFetchingNextPage: pages.isFetchingNextPage,
   };
 }
 

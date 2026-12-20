@@ -16,7 +16,7 @@ import {
   countPersonsByStatus,
   listPersonsPage,
 } from '@/services/persons/personsRepository';
-import { listOccasionsPage } from '@/services/occasions/occasionsRepository';
+import { listOccasionsPage, countActiveOccasions } from '@/services/occasions/occasionsRepository';
 import {
   countTransactionsByDirection,
   listTransactionsPage,
@@ -225,6 +225,7 @@ async function seedOccasions() {
 describe('occasions page', () => {
   it('pages load newest date first, undated last, with the transaction count on each row', async () => {
     const occasions = await seedOccasions();
+    expect(await countActiveOccasions()).toBe(5);
     const person = await local.seedPerson({ name: 'محمد' });
     const tx = (n: number, occasionId: string) =>
       local.store.writeChange('transaction', 'create', `tx-occ-${n}`, {

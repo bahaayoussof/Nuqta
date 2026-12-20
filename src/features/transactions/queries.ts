@@ -1,6 +1,9 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 
+import { LIST_PAGE_SIZE } from '@/services/local/localStore';
 import * as repository from '@/services/transactions/transactionsRepository';
+
+import type { TransactionFilters } from './search';
 
 /**
  * TanStack Query keys and read queries of transactions (005 research R10), shared with the
@@ -10,6 +13,9 @@ import * as repository from '@/services/transactions/transactionsRepository';
 export const transactionsKeys = {
   all: ['transactions'] as const,
   list: ['transactions', 'list'] as const,
+  page: (params: { query: string; filters: TransactionFilters }) =>
+    ['transactions', 'page', params] as const,
+  counts: ['transactions', 'counts'] as const,
   recent: ['transactions', 'recent'] as const,
   details: ['transactions', 'detail'] as const,
   detail: (id: string) => ['transactions', 'detail', id] as const,
@@ -28,15 +34,51 @@ export const LOCAL_READ = { retry: false, networkMode: 'always', staleTime: Infi
 /** Person/occasion saved: the list, the recent five and every mounted detail carry personName / occasionTitle. */
 export function invalidateTransactionNames(queryClient: QueryClient) {
   return Promise.all(
-    [transactionsKeys.list, transactionsKeys.recent, transactionsKeys.details].map(
-      (queryKey) => queryClient.invalidateQueries({ queryKey }),
-    ),
+    [
+      transactionsKeys.list,
+      transactionsKeys.recent,
+      transactionsKeys.details,
+      ['transactions', 'page'],
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }
 
 export const transactionsListQueryOptions = queryOptions({
   queryKey: transactionsKeys.list,
   queryFn: () => repository.listActiveTransactions(),
+  ...LOCAL_READ,
+});
+
+/**
+ * The Transactions tab page: SQL-paged rows for one search + filter, newest first. The next
+ * offset comes from the matching total, so a full last page costs no empty fetch.
+ */
+export const transactionsPageQueryOptions = (params: {
+  query: string;
+  filters: TransactionFilters;
+}) =>
+  infiniteQueryOptions({
+    queryKey: transactionsKeys.page(params),
+    queryFn: ({ pageParam }) =>
+      repository.listTransactionsPage({
+        query: params.query,
+        direction: params.filters.direction,
+        personId: params.filters.personId,
+        occasionId: params.filters.occasionId,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.length * LIST_PAGE_SIZE;
+      return loaded < lastPage.total ? loaded : undefined;
+    },
+    ...LOCAL_READ,
+  });
+
+/** Transactions chip counts over every active transaction (not narrowed by search). */
+export const transactionsCountsQueryOptions = queryOptions({
+  queryKey: transactionsKeys.counts,
+  queryFn: () => repository.countTransactionsByDirection(),
   ...LOCAL_READ,
 });
 

@@ -112,6 +112,11 @@ export function listOccasionsPage(params: {
   });
 }
 
+/** How many active occasions exist at all — the Occasions tab empty state. */
+export function countActiveOccasions(): Promise<number> {
+  return local((store) => store.countOccasions());
+}
+
 /** One own occasion by id, active or archived (FR-022: records keep resolving their occasion). */
 export function getOccasion(id: string): Promise<Occasion> {
   return local(async (store) => {

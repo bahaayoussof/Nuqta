@@ -3,7 +3,6 @@ import {
   memo,
   useCallback,
   useDeferredValue,
-  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -22,11 +21,10 @@ import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { SectionTour } from '@/features/onboarding/SectionTour';
-import { filterOccasions } from '@/features/occasions/search';
-import { occasionsMutationKeys, useOccasions } from '@/features/occasions/useOccasions';
+import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import { formatCalendarDate } from '@/lib/dates';
-import type { Occasion } from '@/types/occasions';
+import type { OccasionPageItem } from '@/services/occasions/occasionsRepository';
 
 /**
  * One list row. Memoized with a stable `onOpen`, so a keystroke or a toast does not re-render every
@@ -42,7 +40,7 @@ const OccasionListRow = memo(function OccasionListRow({
   cardRef,
   countRef,
 }: {
-  occasion: Occasion;
+  occasion: OccasionPageItem;
   count: number;
   first: boolean;
   last: boolean;
@@ -90,14 +88,21 @@ export default function OccasionsScreen() {
   const { t } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
-  const { occasions, transactionCounts, loading, error, retry } = useOccasions();
   const [query, setQuery] = useState('');
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
-  const visible = useMemo(
-    () => filterOccasions(occasions, deferredQuery),
-    [occasions, deferredQuery],
-  );
+  // SQL-paged occasions for this search: the screen holds the loaded pages only.
+  const {
+    occasions,
+    total,
+    totalAll,
+    loading,
+    error,
+    retry,
+    fetchNextPage,
+    hasMore,
+    isFetchingNextPage,
+  } = useOccasionsPage({ query: deferredQuery });
 
   // "تم حفظ المناسبة" / "تم حذف المناسبة" after returning from a save or a delete.
   const saved = useMutationToast(occasionsMutationKeys.save);
@@ -119,9 +124,9 @@ export default function OccasionsScreen() {
         action={{ label: t('retry'), onPress: retry }}
       />
     );
-  } else if (occasions.length === 0) {
+  } else if (totalAll === 0) {
     body = <StateView icon="calendar" title={t('empty.title')} body={t('empty.body')} />;
-  } else if (visible.length === 0) {
+  } else if (total === 0) {
     body = (
       <StateView
         icon="search"
@@ -134,17 +139,17 @@ export default function OccasionsScreen() {
   }
   // Virtualized like the Persons list: only the rows on screen (and a few around them) are mounted,
   // instead of every occasion inside one ScrollView.
-  const rows = !loading && !error && visible.length > 0 ? visible : [];
+  const rows = !loading && !error && occasions.length > 0 ? occasions : [];
   const lastIndex = rows.length - 1;
   const openOccasion = useCallback(
     (id: string) => router.push(`/occasion/${id}` as Href),
     [router],
   );
   const renderItem = useCallback(
-    ({ item, index }: { item: Occasion; index: number }) => (
+    ({ item, index }: { item: OccasionPageItem; index: number }) => (
       <OccasionListRow
         occasion={item}
-        count={transactionCounts.get(item.id) ?? 0}
+        count={item.transactionCount}
         first={index === 0}
         last={index === lastIndex}
         onOpen={openOccasion}
@@ -152,7 +157,7 @@ export default function OccasionsScreen() {
         countRef={index === 0 ? countRef : undefined}
       />
     ),
-    [lastIndex, openOccasion, transactionCounts],
+    [lastIndex, openOccasion],
   );
 
   return (
@@ -167,6 +172,10 @@ export default function OccasionsScreen() {
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
+          onEndReached={() => {
+            if (hasMore && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
           ListHeaderComponent={
             <View style={styles.header}>
               <SearchInput
@@ -180,11 +189,16 @@ export default function OccasionsScreen() {
           ListEmptyComponent={body}
           renderItem={renderItem}
           ListFooterComponent={
-            rows.length > 0 ? (
-              <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-                {t('footnote')}
-              </Text>
-            ) : null
+            <>
+              {rows.length > 0 ? (
+                <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
+                  {t('footnote')}
+                </Text>
+              ) : null}
+              {isFetchingNextPage ? (
+                <ActivityIndicator color={colors.primary} style={styles.loading} />
+              ) : null}
+            </>
           }
         />
         <ToastOverlay>

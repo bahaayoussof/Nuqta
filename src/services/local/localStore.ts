@@ -324,6 +324,14 @@ export async function createLocalStore(db: Db) {
       return new Map(rows.map((r) => [r.occasion_id, r.n]));
     },
 
+    /** Occasions tab: how many active occasions exist at all (the empty state, not narrowed by search). */
+    countOccasions: async (): Promise<number> => {
+      const [row] = await db.getAllAsync<{ n: number }>(
+        'SELECT count(*) AS n FROM occasions WHERE archived_at IS NULL',
+      );
+      return row.n;
+    },
+
     /**
      * Persons tab page (SQL-backed search/filter/count): active persons with their derived
      * balance totals, in normalized-name order, matching the client `filterPersons` exactly —

@@ -32,6 +32,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 const list = { loading: false, error: null, retry: jest.fn() };
+const page = { total: 0, fetchNextPage: jest.fn(), hasMore: false, isFetchingNextPage: false };
 const mounted: ReactTestRenderer[] = [];
 
 beforeEach(() => {
@@ -39,13 +40,24 @@ beforeEach(() => {
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
   jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: null } as never);
   jest.spyOn(backupModule, 'useLinkedAccount').mockReturnValue({ data: null } as never);
-  jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
-  jest
-    .spyOn(transactionsModule, 'useTransactions')
-    .mockReturnValue({ ...list, transactions: [] } as never);
-  jest
-    .spyOn(occasionsModule, 'useOccasions')
-    .mockReturnValue({ ...list, occasions: [], transactionCounts: new Map() } as never);
+  jest.spyOn(personsModule, 'usePersonsPage').mockReturnValue({
+    ...list,
+    ...page,
+    persons: [],
+    counts: { all: 0, positive: 0, negative: 0, settled: 0 },
+  } as never);
+  jest.spyOn(transactionsModule, 'useTransactionsPage').mockReturnValue({
+    ...list,
+    ...page,
+    transactions: [],
+    counts: { all: 0, RECEIVED: 0, PAID: 0 },
+  } as never);
+  jest.spyOn(occasionsModule, 'useOccasionsPage').mockReturnValue({
+    ...list,
+    ...page,
+    occasions: [],
+    totalAll: 0,
+  } as never);
   jest.spyOn(dashboardModule, 'useDashboard').mockReturnValue({
     ...list,
     transactions: [],
