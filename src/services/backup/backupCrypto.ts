@@ -1,7 +1,8 @@
 // Backup encryption (audit M1): a Drive backup is encrypted with AES-256-GCM before upload, with
 // the key kept in the Android Keystore through expo-secure-store. The local ledger itself is NOT
 // encrypted (SQLCipher was evaluated and not adopted: it needs a native rebuild, changes the
-// fingerprint and has no verified Expo package — see the note on the backup screen).
+// fingerprint and has no verified Expo package — a deliberate choice, owner 2026-12-20: the data
+// is just written records, nothing sensitive, so backup encryption is enough).
 //
 // Consequence, stated plainly: an encrypted backup can be restored ONLY on the device that made
 // it. The key lives in that device's Keystore; a new phone, or a factory reset, or Delete account
