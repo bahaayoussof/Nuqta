@@ -244,6 +244,18 @@ test('the size counts only files the running version does not have', async () =>
   await expect(updateDownloadSize(UPDATE)).resolves.toBe(100_000);
 });
 
+test('an update whose files are all on the phone already is 0 bytes and applies by itself', async () => {
+  // A rollback, or an update that only repoints files the running version has.
+  mockRunning = UPDATE;
+  await expect(updateDownloadSize(UPDATE)).resolves.toBe(0);
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  // Unknown network (no native updater in Jest), but nothing to download: no card.
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(useAppUpdate.getState().phase).toBe('ready');
+});
+
 test('an update whose size cannot be read waits for Download (unknown size, unknown network)', async () => {
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();

@@ -314,35 +314,46 @@ export const SEARCH_COLUMNS: Record<
  * import for copied rows. One UPDATE per row: the folding is JS, so SQL can't do it.
  */
 export async function backfillSearchText(tx: Db): Promise<void> {
+  // Only rows whose stored value differs are written: one awaited UPDATE per row is slow on a
+  // big notebook (migration 4 runs before the app opens), and most transactions have no note,
+  // so their note_norm is already right (NULL).
   const persons = await tx.getAllAsync<{
     id: string;
     name: string;
     relationship: string | null;
-  }>('SELECT id, name, relationship FROM persons');
+    name_norm: string | null;
+    relationship_norm: string | null;
+  }>('SELECT id, name, relationship, name_norm, relationship_norm FROM persons');
   for (const person of persons) {
+    const name = normalizeForSearch(person.name);
+    const relationship =
+      person.relationship === null ? null : normalizeForSearch(person.relationship);
+    if (name === person.name_norm && relationship === person.relationship_norm) continue;
     await tx.runAsync('UPDATE persons SET name_norm = ?, relationship_norm = ? WHERE id = ?', [
-      normalizeForSearch(person.name),
-      person.relationship === null ? null : normalizeForSearch(person.relationship),
+      name,
+      relationship,
       person.id,
     ]);
   }
-  const occasions = await tx.getAllAsync<{ id: string; title: string }>(
-    'SELECT id, title FROM occasions',
+  const occasions = await tx.getAllAsync<{ id: string; title: string; title_norm: string | null }>(
+    'SELECT id, title, title_norm FROM occasions',
   );
   for (const occasion of occasions) {
-    await tx.runAsync('UPDATE occasions SET title_norm = ? WHERE id = ?', [
-      normalizeForSearch(occasion.title),
-      occasion.id,
-    ]);
+    const title = normalizeForSearch(occasion.title);
+    if (title === occasion.title_norm) continue;
+    await tx.runAsync('UPDATE occasions SET title_norm = ? WHERE id = ?', [title, occasion.id]);
   }
-  const transactions = await tx.getAllAsync<{ id: string; note: string | null }>(
-    'SELECT id, note FROM transactions',
+  const transactions = await tx.getAllAsync<{
+    id: string;
+    note: string | null;
+    note_norm: string | null;
+  }>(
+    'SELECT id, note, note_norm FROM transactions WHERE note IS NOT NULL OR note_norm IS NOT NULL',
   );
   for (const transaction of transactions) {
-    await tx.runAsync('UPDATE transactions SET note_norm = ? WHERE id = ?', [
-      transaction.note === null ? null : normalizeForSearch(transaction.note),
-      transaction.id,
-    ]);
+    const note = transaction.note === null ? null : normalizeForSearch(transaction.note);
+    if (note === transaction.note_norm) continue;
+    await tx.runAsync('UPDATE transactions SET note_norm = ? WHERE id = ?', [note, transaction.id]);
   }
 }
 
@@ -371,10 +382,10 @@ export async function purgeHidden(tx: Db): Promise<void> {
   await gone('occasions', 'archived_at IS NOT NULL');
   const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
   const hasNorm = (
-    await tx.getAllAsync<{ name: string }>(
-      'SELECT name FROM pragma_table_info(?, ?)',
-      ['persons', 'main'],
-    )
+    await tx.getAllAsync<{ name: string }>('SELECT name FROM pragma_table_info(?, ?)', [
+      'persons',
+      'main',
+    ])
   ).some((c) => c.name === 'relationship_norm');
   const normSet = hasNorm ? ', relationship_norm = NULL' : '';
   const normWhere = hasNorm ? ' OR relationship_norm IS NOT NULL' : '';

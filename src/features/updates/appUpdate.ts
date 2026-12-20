@@ -91,15 +91,16 @@ async function headSize(url: string, signal: AbortSignal): Promise<number | null
 /**
  * The download size of an update, in bytes: the size of each of its files that the running
  * version does not already have (expo-updates keeps those). The update server does not say the
- * size before a download, so each file is asked for its size. Returns null when a size can't be
- * read. The caller decides what null means: on an unmetered connection the update still
+ * size before a download, so each file is asked for its size. Returns 0 when the phone already
+ * has every file, and null when a size can't be read. The caller decides what null means: on an unmetered connection the update still
  * downloads by itself (a hot fix should not wait on a size check); otherwise it waits for the
  * user's tap, because an unknown size must not download unlimited on a metered connection.
  */
 export async function updateDownloadSize(manifest: unknown): Promise<number | null> {
   const have = new Set(assetUrls(Updates.manifest));
   const urls = [...new Set(assetUrls(manifest))].filter((u) => !have.has(u));
-  if (urls.length === 0) return null;
+  // Every file is already on the phone (or a rollback, which has none): nothing to download.
+  if (urls.length === 0) return 0;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SIZE_CHECK_TIMEOUT_MS);
   try {

@@ -23,6 +23,7 @@ import {
   tidyReferences,
 } from '@/services/local/localStore';
 import {
+  backfillSearchText,
   MIGRATION_3_BLOCKERS,
   type MigrationBlocker,
   RECORD_TABLES,
@@ -192,6 +193,10 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
       stagedSkipped = await dropMigrationBlockers(db);
       await createLocalStore(db);
     }
+    // The search columns are this app's own folding, not data to trust from a file: refold
+    // them here, so a merge or restore never carries a damaged backup's values, or a folding
+    // an older app version wrote before normalizeForSearch changed. Only differing rows write.
+    await db.withExclusiveTransactionAsync((tx) => backfillSearchText(tx));
   } catch (e) {
     await db.closeAsync().catch(() => undefined);
     await deleteDbFiles(INCOMING).catch(() => undefined);

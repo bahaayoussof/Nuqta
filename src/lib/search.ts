@@ -4,6 +4,10 @@
  * Lives in `lib` (not `features/persons`) because the store layer maintains the normalized
  * search columns from it — the same folding the client search uses, so a SQL `LIKE` on the
  * stored column matches exactly what the client `.includes()` matched.
+ *
+ * Changing this folding changes what the stored columns should hold: add a migration that runs
+ * `backfillSearchText` (schema.ts), or rows saved before the change stop matching. Staged
+ * backups are refolded on every restore or merge already.
  */
 export function normalizeForSearch(text: string): string {
   return text

@@ -11,6 +11,7 @@ import * as Sentry from '@sentry/react-native';
 import { Button } from '@/design-system/Button';
 import {
   isNewer,
+  HASH_FETCH_TIMEOUT_MS,
   parseSha256File,
   pickRelease,
   RELEASES_URL,
@@ -245,11 +246,15 @@ describe('parsing the published hash', () => {
     expect(parseSha256File(`${GOOD_HEX}\n`)).toBe(GOOD_HEX);
   });
 
-  test('rejects anything that is not one lowercase 64-hex digest', () => {
+  test('rejects anything that is not one 64-hex digest', () => {
     expect(parseSha256File('')).toBeNull();
     expect(parseSha256File('not a hash\n')).toBeNull();
     expect(parseSha256File(`${'a'.repeat(63)}\n`)).toBeNull();
-    expect(parseSha256File(`${'A'.repeat(64)}\n`)).toBeNull();
+    expect(parseSha256File(`${'g'.repeat(64)}\n`)).toBeNull();
+  });
+
+  test('accepts an uppercase digest (PowerShell Get-FileHash) as lowercase', () => {
+    expect(parseSha256File(`${GOOD_HEX.toUpperCase()}  nuqta-v1.0.2.apk\r\n`)).toBe(GOOD_HEX);
   });
 });
 
@@ -272,7 +277,10 @@ describe('verifyApkFile', () => {
       status: 'unverified',
       reason: 'no-hash-asset',
     });
-    expect(mockHttp).not.toHaveBeenCalledWith(expect.stringContaining('.sha256'), expect.anything());
+    expect(mockHttp).not.toHaveBeenCalledWith(
+      expect.stringContaining('.sha256'),
+      expect.anything(),
+    );
   });
 
   test('unverified when the native module predates sha256File', async () => {
@@ -290,6 +298,26 @@ describe('verifyApkFile', () => {
       status: 'unverified',
       reason: 'hash-fetch-failed',
     });
+  });
+
+  test('a hash request that never answers gives up after the time limit', async () => {
+    jest.useFakeTimers();
+    try {
+      mockHttp.mockImplementationOnce(
+        (_url: string, init?: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+          ),
+      );
+      const result = verifyApkFile(hashed(), path);
+      jest.advanceTimersByTime(HASH_FETCH_TIMEOUT_MS);
+      await expect(result).resolves.toEqual({
+        status: 'unverified',
+        reason: 'hash-fetch-failed',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('unverified when the hash file is malformed', async () => {
@@ -495,6 +523,37 @@ describe('hash verification before install', () => {
     expect(capture().mock.calls[0][0].message).toContain('native-unavailable');
   });
 
+  test("a hash that can't be read does not install: Try again reads it again and installs", async () => {
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
+    sha256FileText = null; // the hash request fails (no connection, a timeout)
+    await show();
+    await press();
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
+    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(capture()).not.toHaveBeenCalled(); // a bad connection is not a bug
+
+    sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk\n`;
+    mockUpdater.canInstallSilently.mockReturnValue(false);
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledTimes(1); // the file is kept, not downloaded again
+    expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
+  });
+
+  test('a malformed hash file does not install, and is reported', async () => {
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
+    sha256FileText = 'not a hash\n';
+    await show();
+    await press();
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
+    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(capture()).toHaveBeenCalledTimes(1);
+    expect(capture().mock.calls[0][0].message).toContain('malformed');
+  });
+
   test('an APK downloaded earlier is verified before it installs', async () => {
     releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
     mockInfo.mockResolvedValue({ exists: true, size: 27_000_000 });
@@ -559,4 +618,16 @@ describe('OTA updates and the network (APKs with the native updater)', () => {
     expect(mockFetchUpdate).not.toHaveBeenCalled();
     expect(useAppUpdate.getState()).toMatchObject({ phase: 'large', sizeBytes: 1000 });
   });
+});
+
+test('once the installed APK is the newest, the APK left in the cache is deleted', async () => {
+  mockUpdater.versionName.mockReturnValue('1.0.2');
+  mockReadDir.mockResolvedValue(['nuqta-1.0.2.apk', 'nuqta-1.0.1.apk', 'other.txt']);
+  await show();
+  expect(texts()).toEqual([]);
+  expect(mockDeleteAsync).toHaveBeenCalledTimes(2);
+  expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk', {
+    idempotent: true,
+  });
+  expect(mockDeleteAsync).not.toHaveBeenCalledWith('file:///cache/other.txt', expect.anything());
 });
