@@ -11,8 +11,10 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  * published version (owner, 2026-12-19):
  * - APKs from 1.0.1 (native updater module): on Wi-Fi an update downloads in the background with
  *   no tap; on mobile data it waits on Home's card, which shows its size and a Download button.
- *   1.0.0 can't tell the network: an update of up to `AUTO_DOWNLOAD_LIMIT_BYTES` (10 MB)
- *   downloads by itself there and a bigger one waits on the card.
+ *   1.0.0 can't tell the network: an update of up to `AUTO_DOWNLOAD_LIMIT_BYTES` (10 MB) with a
+ *   known size downloads by itself there; a bigger one, and one whose size can't be read, waits
+ *   on the card (an unknown size must not download unlimited on a connection that might be
+ *   metered — owner, 2026-12-20).
  * - Once downloaded, the app restarts on it when the user leaves the app (goes to the background)
  *   from one of the tabs. Leaving from a form or a pushed screen does not restart, so nothing they
  *   typed is lost; the next time they leave from a tab it does (see UpdateBanner). If the app is
@@ -25,7 +27,8 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  * APK) it opens at once like any other launch, and the newest update follows the same rules.
  *
  * - `idle`: nothing to show (no update, still checking, or a failed check: a check is quiet).
- * - `large`: an update that waits for the user's Download tap (mobile data, or over the limit).
+ * - `large`: an update that waits for the user's Download tap (mobile data, over the limit, or
+ *   of unknown size on a connection that might be metered).
  * - `downloading`: an update is downloading.
  * - `ready`: downloaded; the app restarts on it when the user leaves the app from a tab.
  * - `failed`: the download failed; the banner offers to try again.
@@ -89,7 +92,9 @@ async function headSize(url: string, signal: AbortSignal): Promise<number | null
  * The download size of an update, in bytes: the size of each of its files that the running
  * version does not already have (expo-updates keeps those). The update server does not say the
  * size before a download, so each file is asked for its size. Returns null when a size can't be
- * read; the update then downloads by itself, because a hot fix should not wait on a size check.
+ * read. The caller decides what null means: on an unmetered connection the update still
+ * downloads by itself (a hot fix should not wait on a size check); otherwise it waits for the
+ * user's tap, because an unknown size must not download unlimited on a metered connection.
  */
 export async function updateDownloadSize(manifest: unknown): Promise<number | null> {
   const have = new Set(assetUrls(Updates.manifest));
@@ -125,7 +130,9 @@ async function download(): Promise<void> {
  * Whether an available update waits for the user's Download tap (and shows the card if so).
  * APKs with the native updater (1.0.1+) know the network: on Wi-Fi (unmetered) every update
  * downloads by itself, on mobile data every update asks first (owner, 2026-12-19). Older APKs
- * can't tell, so there an update over `AUTO_DOWNLOAD_LIMIT_BYTES` asks and a smaller one doesn't.
+ * can't tell, so there an update over `AUTO_DOWNLOAD_LIMIT_BYTES` asks and a smaller one
+ * doesn't — and one whose size can't be read asks too: on a connection that might be metered
+ * an unknown size must not download unlimited (owner, 2026-12-20).
  */
 async function needsApproval(manifest: unknown): Promise<boolean> {
   let unmetered: boolean | null = null;
@@ -136,7 +143,7 @@ async function needsApproval(manifest: unknown): Promise<boolean> {
   }
   if (unmetered === true) return false;
   const size = await updateDownloadSize(manifest);
-  if (unmetered === false || (size !== null && size > AUTO_DOWNLOAD_LIMIT_BYTES)) {
+  if (unmetered === false || size === null || size > AUTO_DOWNLOAD_LIMIT_BYTES) {
     useAppUpdate.setState({ phase: 'large', sizeBytes: size });
     return true;
   }

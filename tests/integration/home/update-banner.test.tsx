@@ -1,5 +1,6 @@
 // In-app updates (EAS Update, Dec 19): updates carry hot fixes. One of up to 10 MB downloads by
-// itself and Home's banner says so; a bigger one shows its size and a Download button. Once
+// itself and Home's banner says so; a bigger one shows its size and a Download button. One whose
+// size cannot be read waits for Download too, unless the network is known to be Wi-Fi. Once
 // downloaded, the app restarts on it when the user leaves the app from a tab (never from a form).
 // After a fresh install or "Clear data" (an embedded launch) the splash waits for the newest
 // update. A failed check stays quiet; a failed download offers Try again.
@@ -36,6 +37,16 @@ jest.mock('expo-updates', () => ({
 }));
 let mockPathname = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+
+// The native updater module (1.0.1+): null unless a test sets it, as in Jest without the module
+// (1.0.0 behaviour). A getter, not a plain object: the mock factory is hoisted and a plain
+// object comes back undefined.
+let mockUpdater: { isUnmeteredNetwork: () => boolean } | null = null;
+jest.mock('../../../modules/app-updater', () => ({
+  get NuqtaAppUpdater() {
+    return mockUpdater;
+  },
+}));
 
 const FAILED = 'التحديث ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const NEW = { isNew: true, isRollBackToEmbedded: false };
@@ -108,6 +119,7 @@ beforeEach(async () => {
   mockReload.mockReset();
   mockHttp.mockClear();
   mockPathname = '/';
+  mockUpdater = null;
   mockEmbedded = false;
   mockRunning = undefined;
   sizes = {
@@ -232,14 +244,49 @@ test('the size counts only files the running version does not have', async () =>
   await expect(updateDownloadSize(UPDATE)).resolves.toBe(100_000);
 });
 
-test('an update whose size cannot be read downloads by itself (hot fixes first)', async () => {
+test('an update whose size cannot be read waits for Download (unknown size, unknown network)', async () => {
+  delete sizes['https://assets.test/icon'];
+  await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  // The network is unknown here (no native updater in Jest), so an unknown size must not
+  // download unlimited: the card shows without a size, and the user decides.
+  expect(mockFetch).not.toHaveBeenCalled();
+  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+  expect(AUTO_DOWNLOAD_LIMIT_BYTES).toBe(10 * MB);
+
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(useAppUpdate.getState().phase).toBe('ready');
+});
+
+test('on Wi-Fi an update whose size cannot be read downloads by itself (hot fixes first)', async () => {
+  mockUpdater = { isUnmeteredNetwork: () => true };
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).toHaveBeenCalledTimes(1);
-  expect(AUTO_DOWNLOAD_LIMIT_BYTES).toBe(10 * MB);
+  expect(useAppUpdate.getState().phase).toBe('ready');
+});
+
+test('on mobile data an update whose size cannot be read waits for Download', async () => {
+  mockUpdater = { isUnmeteredNetwork: () => false };
+  delete sizes['https://assets.test/icon'];
+  await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(mockFetch).not.toHaveBeenCalled();
+  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(useAppUpdate.getState().phase).toBe('ready');
 });
 
 test('a failed download offers Try again', async () => {
