@@ -16,6 +16,7 @@ import {
 import { NameSheet } from '@/features/profile/NameSheet';
 import { StoreStatusView } from '@/features/store/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
+import { countForm } from '@/lib/countForm';
 import { formatDateTime } from '@/lib/dates';
 import { requireCurrentStore } from '@/services/local/localStore';
 
@@ -83,9 +84,17 @@ export default function StartScreen() {
             <Text style={[styles.body, { color: colors.textSecondary }]}>
               {t('backup:start.foundBody', {
                 date: formatDateTime(found.createdAt, i18n.language),
-                persons: found.persons,
-                occasions: found.occasions,
-                transactions: found.transactions,
+                // Each count picks its own form ("1 person", "شخصين", "3 أشخاص"): `n`, not
+                // `count`, since i18next plurals need Intl.PluralRules (cerebrum).
+                persons: t(`backup:start.foundPersons.${countForm(found.persons)}`, {
+                  n: found.persons,
+                }),
+                occasions: t(`backup:start.foundOccasions.${countForm(found.occasions)}`, {
+                  n: found.occasions,
+                }),
+                transactions: t(`backup:start.foundTransactions.${countForm(found.transactions)}`, {
+                  n: found.transactions,
+                }),
               })}
             </Text>
             <Button
