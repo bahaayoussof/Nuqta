@@ -17,7 +17,6 @@ const NAMESPACES = [
 
 type Namespace = (typeof NAMESPACES)[number];
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 // Each language's copy is required only when that language is first used: app open evaluates
 // one language's JSON, not both. Metro needs literal paths, so every file is listed.
 const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {

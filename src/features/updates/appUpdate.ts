@@ -207,7 +207,6 @@ export function retryAppUpdate(): Promise<void> {
 /** The reload screen looks like the splash: the app's background colour and its icon. */
 function reloadScreenOptions() {
   const dark = Appearance.getColorScheme() === 'dark';
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const icon = Image.resolveAssetSource(require('../../../assets/images/icon.png'));
   return {
     backgroundColor: (dark ? colorsDark : colorsLight).background,
