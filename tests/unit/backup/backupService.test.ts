@@ -68,6 +68,7 @@ import {
   type LocalStore,
   requireCurrentStore,
 } from '@/services/local/localStore';
+import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/local/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
@@ -230,6 +231,52 @@ async function otherDeviceBytes(
   if (userVersion !== undefined) new DataView(bytes.buffer).setUint32(60, userVersion);
   return bytes;
 }
+
+/**
+ * A backup file at a genuinely old schema version: only migrations 1..version run, and the
+ * rows are written with that version's columns (no normalized search columns before 4).
+ * `VACUUM INTO` keeps the version, so the bytes carry it — no header stamping, unlike
+ * `otherDeviceBytes`, whose tables are always current-schema.
+ */
+async function oldVersionBytes(
+  version: 1 | 2,
+  seed: (db: Db) => Promise<void>,
+): Promise<Uint8Array> {
+  otherCount += 1;
+  const dbPath = join(otherDir, `old-${otherCount}.db`);
+  const snapPath = join(otherDir, `old-snap-${otherCount}.db`);
+  const db = openNodeSqliteDb(dbPath);
+  await runMigrations(db, migrations.slice(0, version));
+  await seed(db);
+  await db.execAsync(`VACUUM INTO '${snapPath}'`);
+  db.close();
+  return new Uint8Array(readFileSync(snapPath));
+}
+
+/** A row in an old backup, written with that version's columns (raw SQL: no norm columns). */
+const oldPerson = (
+  db: Db,
+  id: string,
+  name: string,
+  minute: number,
+  archivedAt: string | null = null,
+  phone: string | null = null,
+  relationship: string | null = null,
+  notes: string | null = null,
+) =>
+  db.runAsync(
+    `INSERT INTO persons (id, name, phone, relationship, notes, archived_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, name, phone, relationship, notes, archivedAt, iso(0), iso(minute)],
+  );
+
+const oldTransaction = (db: Db, id: string, personId: string, minute: number) =>
+  db.runAsync(
+    `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+       note, archived_at, created_at, updated_at)
+     VALUES (?, ?, NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+    [id, personId, iso(0), iso(minute)],
+  );
 
 function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
   files.push({
@@ -547,12 +594,70 @@ test('a backup from a newer app version is refused and this device’s data stay
   expect((await readBackupState()).lastError).toBeNull();
 });
 
+test('a backup with no schema version is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 0), 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
 test('a damaged backup is refused and this device’s data stays', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const bytes = await otherDeviceBytes([['b', 'Basma', 1]]);
   putOnDrive(bytes.slice(0, 100), 'dev-other', clock);
   await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
   expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
+test('restore: a version-2 backup migrates to the current schema and replaces the store', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'b', 'Basma', 1);
+    await oldPerson(db, 'c', 'أحمد', 2);
+  });
+  const theirs = putOnDrive(bytes, 'dev-other', clock - 1000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma', 'أحمد']);
+  // The staged copy ran every migration: the store is current, and migration 4's backfilled
+  // search text is there (the Arabic name folds to its search form).
+  const store = requireCurrentStore();
+  expect(
+    (await store.db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0]
+      .user_version,
+  ).toBe(SCHEMA_VERSION);
+  expect(await store.db.getAllAsync('SELECT name_norm FROM persons WHERE id = ?', ['c'])).toEqual(
+    [{ name_norm: 'احمد' }],
+  );
+  expect(await readBackupState()).toMatchObject({
+    lastSyncedFileId: theirs,
+    lastMergeSkipped: null,
+  });
+  // The backup on Drive is never modified: the staged copy is what was migrated.
+  expect(files[0].bytes).toEqual(bytes);
+  expect(leftovers()).toEqual([]);
+});
+
+test('restore: a version-1 backup migrates (migration 2 cleans the hidden rows) and restores', async () => {
+  const bytes = await oldVersionBytes(1, async (db) => {
+    await oldPerson(db, 'a', 'Amal', 1);
+    // Hidden by the old "delete": kept only as a name, since their transaction stays.
+    await oldPerson(db, 'h', 'Hidden', 1, '2026-01-01', '555', 'friend', 'note');
+    await oldTransaction(db, 't1', 'h', 2);
+  });
+  putOnDrive(bytes, 'dev-other', clock - 1000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Amal', 'Hidden']);
+  expect(
+    await requireCurrentStore().db.getAllAsync(
+      'SELECT phone, relationship, notes, archived_at FROM persons WHERE id = ?',
+      ['h'],
+    ),
+  ).toEqual([
+    { phone: null, relationship: null, notes: null, archived_at: '2026-01-01' },
+  ]);
+  expect(await ids('transactions')).toEqual(['t1']);
   expect(leftovers()).toEqual([]);
 });
 
@@ -770,6 +875,7 @@ test('merge: a row that breaks the app’s limits is skipped, the good rows stil
 test('merge: a backup with only bad rows merges nothing and reports all of them', async () => {
   const store = requireCurrentStore();
   await putPerson(store.db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads Amal first, so "nothing to upload" below is about the merge
   // The other copy holds nothing but occasions on impossible days (raw SQL: the forms would
   // never write one, and the schema has no date check — only the merge's validation catches it).
   putOnDrive(
@@ -786,9 +892,8 @@ test('merge: a backup with only bad rows merges nothing and reports all of them'
       );
     }),
     'dev-other',
-    clock - 1000,
+    clock + 1000,
   );
-  await linkDrive();
   const capture = Sentry.captureException as jest.Mock;
   capture.mockClear();
   expect(await mergeWithLatest()).toBeNull(); // nothing merged, nothing to upload
@@ -841,6 +946,63 @@ test('merge: a transaction pointing at a missing person is skipped, the rest sti
   expect(capture).toHaveBeenCalledTimes(1);
   expect((capture.mock.calls[0][0] as Error).message).toBe(
     'merge skipped 1 rows (transactions:orphaned_references 1)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a version-2 backup with an orphan and an invalid row migrates, merges the good rows and reports the skipped ones', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // A version-2 copy: a good person, a person whose name is longer than the forms allow, and
+  // a transaction for a person in neither copy. Migration 3 would have refused the whole
+  // backup for them; the staging drops them instead and the merge reports them.
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'b', 'Basma', 2);
+    await oldPerson(db, 'x', 'x'.repeat(101), 2);
+    await db.execAsync('PRAGMA foreign_keys = OFF');
+    await oldTransaction(db, 't-orphan', 'missing-person', 2);
+    await db.execAsync('PRAGMA foreign_keys = ON');
+  });
+  putOnDrive(bytes, 'dev-other', clock - 1000);
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 1, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (persons:invalid_data 1, transactions:orphaned_references 1)',
+  );
+  // The backup on Drive is never modified: the staged copy is what was migrated.
+  expect(files[0].bytes).toEqual(bytes);
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a version-2 backup with only bad rows merges nothing and reports all of them', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads Amal first, so "nothing to upload" below is about the merge
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'x', 'x'.repeat(101), 2);
+    await db.execAsync('PRAGMA foreign_keys = OFF');
+    await oldTransaction(db, 't-orphan', 'missing-person', 2);
+    await db.execAsync('PRAGMA foreign_keys = ON');
+  });
+  putOnDrive(bytes, 'dev-other', clock + 1000);
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  expect(await mergeWithLatest()).toBeNull(); // nothing merged, nothing to upload
+  expect(await names()).toEqual(['Amal']);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 1, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (persons:invalid_data 1, transactions:orphaned_references 1)',
   );
   expect(leftovers()).toEqual([]);
 });

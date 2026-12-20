@@ -614,18 +614,21 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         await deps.drive.download(found);
         return { latest: found };
       });
-      await stageIncomingFile();
+      const stagedSkipped = await stageIncomingFile();
       const store = await replaceWithIncoming().catch(async (e) => {
         await discardIncoming();
         throw e;
       });
+      if (stagedSkipped.length > 0) reportSkippedRows(stagedSkipped);
       await writeBackupState({
         lastSyncedFileId: latest.id,
         lastSuccessAt: latest.createdAt,
         lastStamp: await store.changeStamp(),
         conflict: null,
-        // A restore replaces the store, so a previous merge's skipped rows no longer apply.
-        lastMergeSkipped: null,
+        // A restore replaces the store, so a previous merge's skipped rows no longer apply —
+        // only the rows this restore's staging dropped, if any.
+        lastMergeSkipped:
+          stagedSkipped.length > 0 ? summarizeSkipped(stagedSkipped) : null,
         ...SUCCEEDED,
       });
       return store;
@@ -653,15 +656,19 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | nul
         await deps.drive.download(found);
         return found;
       });
-      await stageIncomingFile();
+      const stagedSkipped = await stageIncomingFile();
       let changed: boolean;
-      let skipped: SkippedRow[];
+      let mergeSkipped: SkippedRow[];
       try {
-        ({ changed, skipped } = await mergeIncoming(store));
+        ({ changed, skipped: mergeSkipped } = await mergeIncoming(store));
       } catch (e) {
         await discardIncoming();
         throw e;
       }
+      // Rows dropped while migrating the staged copy are reported together with the rows the
+      // merge itself skipped: the two sets are disjoint (the merge never sees a dropped row),
+      // and the note shows their total.
+      const skipped = [...stagedSkipped, ...mergeSkipped];
       if (skipped.length > 0) reportSkippedRows(skipped);
       // The summary is written even when nothing was skipped (null clears an older note); it is
       // the merge's own record, independent of whether an upload follows.

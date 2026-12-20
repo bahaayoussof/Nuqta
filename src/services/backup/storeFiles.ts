@@ -13,7 +13,7 @@ import {
   sqlitePath,
   storeFile,
 } from '@/services/local/dbFiles';
-import { openDb, type SqlParam } from '@/services/local/db';
+import { openDb, type Db, type SqlParam } from '@/services/local/db';
 import {
   closeLocalStore,
   createLocalStore,
@@ -23,6 +23,8 @@ import {
   tidyReferences,
 } from '@/services/local/localStore';
 import {
+  MIGRATION_3_BLOCKERS,
+  type MigrationBlocker,
   RECORD_TABLES,
   SCHEMA_VERSION,
   TABLE_COLUMNS,
@@ -116,12 +118,45 @@ export function fileChunkReader(file: File): UploadSource {
 }
 
 /**
+ * The rows migration 3 would refuse in the staged copy, dropped so the migration can run
+ * instead of refusing the whole backup: rows that break the app's limits, and transactions
+ * pointing at a person or occasion that is not there. The predicates are migration 3's own
+ * (`MIGRATION_3_BLOCKERS`), so the cleanup drops exactly what the migration refuses — no
+ * more, no less. Invalid rows go first: a transaction for a person dropped as invalid is an
+ * orphan, so the orphan pass runs after the invalid rows are gone. The dropped rows are
+ * reported like a merge's skipped rows — never deleted from the backup file itself, only
+ * from this staged copy, which is deleted after the merge or restore.
+ */
+async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
+  const skipped: SkippedRow[] = [];
+  const drop = async (tx: Db, blocker: MigrationBlocker) => {
+    const rows = await tx.getAllAsync<{ id: string }>(blocker.idsSql);
+    if (rows.length === 0) return;
+    for (const row of rows) {
+      skipped.push({ table: blocker.table, id: row.id, reason: blocker.reason });
+    }
+    await tx.execAsync(`DELETE FROM ${blocker.table} WHERE id IN (${blocker.idsSql})`);
+  };
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      if (blocker.reason === 'invalid_data') await drop(tx, blocker);
+    }
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      if (blocker.reason === 'orphaned_references') await drop(tx, blocker);
+    }
+  });
+  return skipped;
+}
+
+/**
  * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an encrypted
  * backup is decrypted first (a plaintext one passes through, M1), then an SQLite file by its
  * bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
- * current schema. Leaves the checked file closed in place.
+ * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
+ * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
+ * the checked file closed in place. Returns the rows dropped at stage time (empty when none).
  */
-export async function stageIncoming(bytes: Uint8Array): Promise<void> {
+export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
   const plain = await decryptBackup(bytes);
   const version = schemaVersionFromBytes({ main: plain, wal: null, journal: null, shm: null });
   if (version === 'absent' || version === 'unreadable' || version.version === 0) {
@@ -141,10 +176,22 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
     await deleteDbFiles(INCOMING).catch(() => undefined);
     throw new BackupError('corrupt', e);
   }
+  let stagedSkipped: SkippedRow[] = [];
   try {
     const check = await db.getAllAsync<{ integrity_check: string }>('PRAGMA integrity_check');
     if (check.length !== 1 || check[0].integrity_check !== 'ok') throw new BackupError('corrupt');
-    await createLocalStore(db); // runs migrations up to SCHEMA_VERSION
+    try {
+      await createLocalStore(db); // runs migrations up to SCHEMA_VERSION
+    } catch (e) {
+      // Migration 3 refuses a staged copy with orphaned or invalid rows: drop exactly the
+      // rows it refuses, report them, and run the migrations again. A live store still
+      // refuses (it must not lose data silently); the staged copy is disposable, and the
+      // backup file itself is never touched. A second refusal keeps the old error below.
+      const category = (e as { category?: string } | null)?.category;
+      if (category !== 'orphaned_references' && category !== 'invalid_data') throw e;
+      stagedSkipped = await dropMigrationBlockers(db);
+      await createLocalStore(db);
+    }
   } catch (e) {
     await db.closeAsync().catch(() => undefined);
     await deleteDbFiles(INCOMING).catch(() => undefined);
@@ -158,14 +205,16 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
     throw new BackupError('corrupt', e);
   }
   await db.closeAsync();
+  return stagedSkipped;
 }
 
 /**
  * Stages the downloaded backup (`DOWNLOAD_FILE`, written by `DriveClient.download`) for a
  * restore or merge, then deletes it. The file is read once — bounded by the download cap — and
- * never held in memory as a whole download.
+ * never held in memory as a whole download. Returns the rows the staging dropped from the
+ * staged copy (empty when none), for the caller to report.
  */
-export async function stageIncomingFile(): Promise<void> {
+export async function stageIncomingFile(): Promise<SkippedRow[]> {
   let bytes: Uint8Array;
   try {
     bytes = await storeFile(DOWNLOAD_FILE).bytes();
@@ -173,7 +222,7 @@ export async function stageIncomingFile(): Promise<void> {
     throw toBackupError(e);
   }
   try {
-    await stageIncoming(bytes);
+    return await stageIncoming(bytes);
   } finally {
     await deleteDbFiles(DOWNLOAD_FILE).catch(() => undefined);
   }

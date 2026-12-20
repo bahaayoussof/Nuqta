@@ -38,13 +38,64 @@ import {
  * 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9). The old store
  *   had no foreign keys and no length/type checks, so two pre-checks run first: a store that
  *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
- *   instead of losing data.
+ *   instead of losing data. A staged backup is the exception: `stageIncoming` drops the rows
+ *   migration 3 refuses (and reports them) instead of refusing the backup.
  * 4 — normalized search text for the tab lists (SQL-backed search/filter/count): the
  *   Arabic-aware folding the client search does (`lib/search` `normalizeForSearch`), stored per
  *   row so a `LIKE` can match it. SQLite has no Arabic folding, so the columns are maintained
  *   in JS by every write through `applyChange` and backfilled here once for existing rows (and
  *   by the legacy import for rows copied from the old build).
  */
+/**
+ * Rows migration 3 refuses, as SELECTs returning their ids: rows that break the limits the
+ * forms enforce, and transactions pointing at a person or occasion that is not there. The
+ * migration itself throws on them (a live store must not lose data silently); the staged-backup
+ * cleanup (`stageIncoming` in `services/backup/storeFiles`) drops exactly these rows instead
+ * and reports them, then retries the migration. Kept next to the migration so the two can
+ * never drift apart — the migration counts them, the cleanup selects them.
+ */
+export type MigrationBlocker = {
+  table: RecordTable;
+  reason: 'invalid_data' | 'orphaned_references';
+  /** SELECT of the ids to refuse (or, for the cleanup, to drop). */
+  idsSql: string;
+};
+
+export const MIGRATION_3_BLOCKERS: ReadonlyArray<MigrationBlocker> = [
+  {
+    table: 'transactions',
+    reason: 'orphaned_references',
+    idsSql: `SELECT id FROM transactions t
+      WHERE t.person_id NOT IN (SELECT id FROM persons)
+         OR (t.occasion_id IS NOT NULL AND t.occasion_id NOT IN (SELECT id FROM occasions))`,
+  },
+  {
+    table: 'persons',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM persons
+      WHERE length(name) NOT BETWEEN 1 AND ${PERSON_NAME_MAX_LENGTH}
+         OR (relationship IS NOT NULL AND length(relationship) > ${PERSON_RELATIONSHIP_MAX_LENGTH})
+         OR (notes IS NOT NULL AND length(notes) > ${PERSON_NOTES_MAX_LENGTH})`,
+  },
+  {
+    table: 'occasions',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM occasions
+      WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
+         OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
+         OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
+  },
+  {
+    table: 'transactions',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM transactions
+      WHERE direction NOT IN ('RECEIVED', 'PAID')
+         OR typeof(amount_minor) <> 'integer'
+         OR amount_minor NOT BETWEEN ${TRANSACTION_AMOUNT_MIN_MINOR} AND ${TRANSACTION_AMOUNT_MAX_MINOR}
+         OR (note IS NOT NULL AND length(note) > ${TRANSACTION_NOTE_MAX_LENGTH})`,
+  },
+];
+
 export const migrations: MigrationStep[] = [
   // 1 — persons, occasions, transactions and the device's own settings row.
   `
@@ -114,49 +165,15 @@ export const migrations: MigrationStep[] = [
   },
   // 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9).
   async (tx) => {
-    const bad = async (sql: string) => {
-      const [{ n }] = await tx.getAllAsync<{ n: number }>(sql);
-      return n > 0;
-    };
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM transactions t
-          WHERE t.person_id NOT IN (SELECT id FROM persons)
-             OR (t.occasion_id IS NOT NULL AND t.occasion_id NOT IN (SELECT id FROM occasions))`,
-      )
-    ) {
-      throw new LocalStoreError('orphaned_references');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM persons
-          WHERE length(name) NOT BETWEEN 1 AND ${PERSON_NAME_MAX_LENGTH}
-             OR (relationship IS NOT NULL AND length(relationship) > ${PERSON_RELATIONSHIP_MAX_LENGTH})
-             OR (notes IS NOT NULL AND length(notes) > ${PERSON_NOTES_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM occasions
-          WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
-             OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
-             OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM transactions
-          WHERE direction NOT IN ('RECEIVED', 'PAID')
-             OR typeof(amount_minor) <> 'integer'
-             OR amount_minor NOT BETWEEN ${TRANSACTION_AMOUNT_MIN_MINOR} AND ${TRANSACTION_AMOUNT_MAX_MINOR}
-             OR (note IS NOT NULL AND length(note) > ${TRANSACTION_NOTE_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
+    // The old store had no foreign keys and no length/type checks, so the rows that break
+    // them refuse the upgrade (the store is left at schema 2 and the error surfaces) instead
+    // of losing data. The checks live in `MIGRATION_3_BLOCKERS` above; the staged-backup
+    // cleanup drops exactly these rows instead of refusing.
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      const [{ n }] = await tx.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n FROM (${blocker.idsSql})`,
+      );
+      if (n > 0) throw new LocalStoreError(blocker.reason);
     }
     // The keys are DEFERRABLE INITIALLY DEFERRED: the merge deletes a person before the
     // transactions that point at it (they are deleted right after, in the same transaction), so
@@ -333,7 +350,9 @@ export async function backfillSearchText(tx: Db): Promise<void> {
  * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
  * leaving a `deleted_records` marker, and a deleted occasion leaves its transactions. A hidden
  * person with transactions keeps the name only, so no balance changes. Run by migration 2 and
- * after the one-time import of the account-based notebook.
+ * after the one-time import of the account-based notebook. The search column is cleared only
+ * when it exists (migration 4): a schema-1 store has none yet, so naming it would refuse the
+ * upgrade ("no such column") instead of cleaning the store.
  */
 export async function purgeHidden(tx: Db): Promise<void> {
   const now = new Date().toISOString();
@@ -351,12 +370,20 @@ export async function purgeHidden(tx: Db): Promise<void> {
   `);
   await gone('occasions', 'archived_at IS NOT NULL');
   const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
+  const hasNorm = (
+    await tx.getAllAsync<{ name: string }>(
+      'SELECT name FROM pragma_table_info(?, ?)',
+      ['persons', 'main'],
+    )
+  ).some((c) => c.name === 'relationship_norm');
+  const normSet = hasNorm ? ', relationship_norm = NULL' : '';
+  const normWhere = hasNorm ? ' OR relationship_norm IS NOT NULL' : '';
   await tx.execAsync(`
     UPDATE persons
-       SET phone = NULL, relationship = NULL, relationship_norm = NULL, notes = NULL,
+       SET phone = NULL, relationship = NULL${normSet}, notes = NULL,
            updated_at = max(updated_at, '${now}')
      WHERE ${kept}
-       AND (phone IS NOT NULL OR relationship IS NOT NULL OR relationship_norm IS NOT NULL
+       AND (phone IS NOT NULL OR relationship IS NOT NULL${normWhere}
             OR notes IS NOT NULL);
   `);
   await gone(
