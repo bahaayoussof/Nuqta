@@ -55,11 +55,26 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
     write(bytes: Uint8Array) {
       fs.writeFileSync(this.path, bytes);
     }
-    /** Like expo-file-system: fails when the destination exists; the file then points there. */
-    move(to: { path: string }) {
-      if (fs.existsSync(to.path)) throw new Error(`destination exists: ${to.path}`);
-      fs.renameSync(this.path, to.path);
-      this.path = to.path;
+    /**
+     * Like expo-file-system 57: an async native call. The rename happens on a later turn and the
+     * returned promise settles then, so a caller that does not await it sees the file not moved
+     * yet (on the phone, a restore that did this replaced the store with an empty one). Fails
+     * when the source is gone or the destination exists; the file then points there.
+     */
+    move(to: { path: string }): Promise<void> {
+      return new Promise((resolve, reject) => {
+        setImmediate(() => {
+          try {
+            if (!fs.existsSync(this.path)) throw new Error(`NoSuchFileException: ${this.path}`);
+            if (fs.existsSync(to.path)) throw new Error(`destination exists: ${to.path}`);
+            fs.renameSync(this.path, to.path);
+            this.path = to.path;
+            resolve();
+          } catch (e) {
+            reject(e);
+          }
+        });
+      });
     }
     get name() {
       return path.basename(this.path);
