@@ -82,5 +82,10 @@
       "^@solar-icons/react-native/broken/.+$": "<rootDir>/tests/mocks/solarBroken.js",
       "^@solar-icons/react-native/bold/.+$": "<rootDir>/tests/mocks/solarBold.js"
     }
+  },
+  "allowScripts": {
+    "@sentry/cli@2.58.6": true,
+    "@sentry/cli@3.8.2": true,
+    "unrs-resolver@1.12.2": true
   }
 }
