@@ -18,11 +18,16 @@
 // first line (never put data in errors) is the one that matters; do not add record contents to an
 // error, a breadcrumb or `extra` and expect this to save it.
 //
-// What still needs the user: for native crashes and automatic source-map upload, run
-// `npx sentry wizard reactNative` (it adds the `@sentry/react-native/expo` config plugin and the
-// Metro serializer). Until a new APK is built, an OTA update only starts JS error reporting — the
-// Sentry native module is not in the current APK. And before shipping a Sentry build, the privacy
-// policy (bundled + published page) and the Play Data Safety form must be updated — see the PR.
+// Source-map upload: the wizard's code changes are already in place (the
+// `@sentry/react-native/expo` config plugin in app.config.ts and the Metro serializer in
+// metro.config.js), so EAS Builds upload source maps automatically — once SENTRY_AUTH_TOKEN
+// is set as an EAS environment variable for the environments you build (preview,
+// production). OTA updates do NOT upload themselves: ota-update.yml runs
+// `sentry-expo-upload-sourcemaps dist` after `eas update`, which needs the same token as a
+// GitHub repository secret. Until a new APK is built, an OTA update only starts JS error
+// reporting — the Sentry native module is not in the current APK. And before shipping a
+// Sentry build, the privacy policy (bundled + published page) and the Play Data Safety form
+// must be updated — see the PR.
 import * as Sentry from '@sentry/react-native';
 import type { Event } from '@sentry/react-native';
 
