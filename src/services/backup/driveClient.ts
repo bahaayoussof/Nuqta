@@ -7,7 +7,7 @@ import { BackupError, isNetworkFailure } from './errors';
 import type { GoogleAuth } from './googleAuth';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+const RESUMABLE = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
 
 /**
@@ -16,6 +16,12 @@ const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
  * checked again against what actually landed.
  */
 export const MAX_BACKUP_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+
+/**
+ * One chunk of a resumable upload: Drive requires every chunk but the last to be a multiple of
+ * 256 KiB, so the upload reads the encrypted file in chunks of exactly this size.
+ */
+export const UPLOAD_CHUNK_BYTES = 256 * 1024;
 
 /** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
 export const DOWNLOAD_FILE = 'nuqta.download.db';
@@ -60,11 +66,26 @@ export type DriveBackup = BackupProps & {
   size: number;
 };
 
+/**
+ * A file's bytes for a resumable upload, read in order one chunk at a time: `read` returns the
+ * next chunk (up to `length` bytes, empty at the end of the file) and `close` releases the file.
+ * The reader is sequential — chunks are always asked for from the start, in order.
+ */
+export type UploadSource = {
+  size: number;
+  read(length: number): Promise<Uint8Array>;
+  close(): void;
+};
+
 export type DriveClient = {
   /** This app's backups in the Nuqta folder, newest first; none when the folder is missing. */
   list(): Promise<DriveBackup[]>;
-  /** Into the Nuqta folder, created first when missing. */
-  upload(bytes: Uint8Array, props: BackupProps): Promise<DriveBackup>;
+  /**
+   * Into the Nuqta folder, created first when missing, as a resumable upload: the file is read
+   * in `UPLOAD_CHUNK_BYTES` chunks, so a backup of any size is uploaded with O(chunk) memory.
+   * The source is closed before this returns, whatever happened.
+   */
+  uploadFile(source: UploadSource, props: BackupProps): Promise<DriveBackup>;
   /**
    * Downloads the backup to `DOWNLOAD_FILE` in expo-sqlite's directory (never into memory: a
    * backup is an unbounded file). Refuses a backup past `MAX_BACKUP_DOWNLOAD_BYTES` before any
@@ -96,6 +117,8 @@ type DriveFile = {
 type FetchResponse = {
   ok: boolean;
   status: number;
+  /** The session URI of a resumable upload comes back in the `Location` header. */
+  headers?: { get(name: string): string | null };
   json(): Promise<unknown>;
   text(): Promise<string>;
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -141,22 +164,6 @@ function failure(status: number, body: string): BackupError {
   return new BackupError('generic', new Error(`Drive ${status}`));
 }
 
-const encoder = new TextEncoder();
-
-function multipart(metadata: object, bytes: Uint8Array): { body: Uint8Array; type: string } {
-  const boundary = `nuqta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  const head = encoder.encode(
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-      `--${boundary}\r\nContent-Type: application/x-sqlite3\r\n\r\n`,
-  );
-  const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
-  const body = new Uint8Array(head.length + bytes.length + tail.length);
-  body.set(head, 0);
-  body.set(bytes, head.length);
-  body.set(tail, head.length + bytes.length);
-  return { body, type: `multipart/related; boundary=${boundary}` };
-}
-
 export function createDriveClient(
   auth: Pick<GoogleAuth, 'accessToken' | 'invalidate'>,
   fetchImpl: FetchLike = expoFetch as unknown as FetchLike,
@@ -168,11 +175,14 @@ export function createDriveClient(
   /**
    * One request. A 401 drops the token and tries once more with a fresh one. A 403 for a missing
    * scope does the same once (a new silent token carries the new scope when the user granted it);
-   * when that still fails it is `reconsent`, never a silent failure.
+   * when that still fails it is `reconsent`, never a silent failure. A status in `accept` is
+   * returned as-is instead of failing: 308 for a resumable-upload chunk Drive has but has not
+   * finished with yet.
    */
   const call = async (
     url: string,
     init: { method?: string; headers?: Record<string, string>; body?: Uint8Array | string } = {},
+    accept: number[] = [],
   ): Promise<FetchResponse> => {
     let retried401 = false;
     let retriedScope = false;
@@ -197,7 +207,7 @@ export function createDriveClient(
         // Only a failed connection is 'offline': a bug in the request is 'generic'.
         throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
       }
-      if (res.ok) return res;
+      if (res.ok || accept.includes(res.status)) return res;
       if (res.status === 401 && !retried401) {
         retried401 = true;
         await auth.invalidate(token);
@@ -286,7 +296,8 @@ export function createDriveClient(
       } while (pageToken);
       return files.map(toBackup).sort((a, b) => b.createdAt - a.createdAt);
     },
-    async upload(bytes, props) {
+    async uploadFile(source, props) {
+      if (source.size === 0) throw new BackupError('generic', new Error('empty upload'));
       const metadata = {
         name: `nuqta-${props.createdAt}.db`,
         parents: [await folder()],
@@ -295,13 +306,54 @@ export function createDriveClient(
           Object.entries(props).map(([k, v]) => [k, String(v)]),
         ) as Record<string, string>,
       };
-      const { body, type } = multipart(metadata, bytes);
-      const res = await call(`${UPLOAD}&fields=${encodeURIComponent(FIELDS)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': type },
-        body,
-      });
-      return toBackup((await res.json()) as DriveFile);
+      // A resumable upload: one session, then the file in 256 KiB chunks. Drive answers 308
+      // ("resume incomplete") while more chunks are owed and 200/201 with the file once the last
+      // chunk lands; a chunk that fails (network, 401) ends the upload here — the next attempt
+      // starts a fresh session, and Drive drops a session that never completes without ever
+      // creating a file. `call` retries a 401 / missing scope once, as for every request.
+      const init = await call(
+        `${RESUMABLE}&fields=${encodeURIComponent(FIELDS)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': 'application/x-sqlite3',
+            'X-Upload-Content-Length': String(source.size),
+          },
+          body: JSON.stringify(metadata),
+        },
+      );
+      const session =
+        init.headers?.get('location') ?? init.headers?.get('Location') ?? null;
+      if (!session) throw new BackupError('generic', new Error('Drive gave no upload session'));
+      try {
+        let start = 0;
+        for (;;) {
+          const chunk = await source.read(UPLOAD_CHUNK_BYTES);
+          if (chunk.length === 0) break;
+          const end = start + chunk.length - 1;
+          const res = await call(
+            session,
+            {
+              method: 'PUT',
+              headers: {
+                'Content-Length': String(chunk.length),
+                'Content-Range': `bytes ${start}-${end}/${source.size}`,
+              },
+              body: chunk,
+            },
+            [308],
+          );
+          if (res.status === 308) {
+            start = end + 1;
+            continue;
+          }
+          return toBackup((await res.json()) as DriveFile);
+        }
+        throw new BackupError('generic', new Error('upload ended before the last byte'));
+      } finally {
+        source.close();
+      }
     },
     async download(backup) {
       if (backup.size > MAX_BACKUP_DOWNLOAD_BYTES) {

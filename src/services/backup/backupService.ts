@@ -3,6 +3,7 @@
 import Constants from 'expo-constants';
 
 import { reportError } from '@/services/diagnostics/sentry';
+import { deleteDbFiles } from '@/services/local/dbFiles';
 import {
   currentStoreOrNull,
   type LocalStore,
@@ -10,7 +11,6 @@ import {
 } from '@/services/local/localStore';
 import { SCHEMA_VERSION } from '@/services/local/schema';
 
-import { encryptBackup } from './backupCrypto';
 import { isDeviceOnline } from './connectivity';
 import { warningsShownAt } from './backupHealth';
 import {
@@ -27,9 +27,12 @@ import { BackupError, type BackupErrorCode, toBackupError } from './errors';
 import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
-  md5OfBytes,
+  ENCRYPTED_UPLOAD,
+  encryptSnapshotFile,
+  fileChunkReader,
   mergeIncoming,
   replaceWithIncoming,
+  SNAPSHOT,
   stageIncomingFile,
   takeSnapshot,
 } from './storeFiles';
@@ -163,39 +166,52 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
   if (await isEmpty(store)) throw new BackupError('generic', new Error('empty notebook'));
   const stamp = await store.changeStamp();
   const snapshot = await takeSnapshot(store);
-  // Encrypted before upload (M1): the bytes on Drive are AES-256-GCM under a key that lives in
-  // this device's Keystore, so a backup taken from Drive is unreadable elsewhere.
-  const encrypted = await encryptBackup(snapshot.bytes);
-  const uploaded = await deps.drive.upload(encrypted, {
-    schema: SCHEMA_VERSION,
-    deviceId: await getDeviceId(),
-    createdAt: deps.now(),
-    appVersion: deps.appVersion,
-    ...(await store.counts()),
-    deleted: await store.deletedCount(),
-    encrypted: 1,
-  });
-  // Drive's checksum of what it stored against the bytes sent: a damaged upload is removed and
-  // never counts as a backup (and never makes an older one deleted).
-  const md5 = await md5OfBytes(encrypted);
-  if (md5 && uploaded.md5 && md5.toLowerCase() !== uploaded.md5.toLowerCase()) {
-    await deps.drive.remove(uploaded.id).catch(() => undefined);
-    throw new BackupError('generic', new Error('uploaded backup does not match'));
+  try {
+    // Encrypted before upload (M1): the bytes on Drive are AES-256-GCM under a key that lives in
+    // this device's Keystore, so a backup taken from Drive is unreadable elsewhere. The
+    // encryption writes to a temp file and the upload reads that file back in chunks, so no copy
+    // of the backup is held in memory during the upload.
+    const encrypted = await encryptSnapshotFile(snapshot.file);
+    try {
+      const uploaded = await deps.drive.uploadFile(fileChunkReader(encrypted.file), {
+        schema: SCHEMA_VERSION,
+        deviceId: await getDeviceId(),
+        createdAt: deps.now(),
+        appVersion: deps.appVersion,
+        ...(await store.counts()),
+        deleted: await store.deletedCount(),
+        encrypted: 1,
+      });
+      // Drive's checksum of what it stored against the bytes sent: a damaged upload is removed and
+      // never counts as a backup (and never makes an older one deleted).
+      if (
+        encrypted.md5 &&
+        uploaded.md5 &&
+        encrypted.md5.toLowerCase() !== uploaded.md5.toLowerCase()
+      ) {
+        await deps.drive.remove(uploaded.id).catch(() => undefined);
+        throw new BackupError('generic', new Error('uploaded backup does not match'));
+      }
+      await writeBackupState({
+        lastSyncedFileId: uploaded.id,
+        lastSuccessAt: uploaded.createdAt,
+        lastAttemptAt: uploaded.createdAt,
+        lastStamp: stamp,
+        conflict: null,
+        ...SUCCEEDED,
+      });
+      resetBackoff(); // a backup that reached Drive ends the retry cycle, whatever path uploaded it
+      const all = await deps.drive.list().catch(() => [] as DriveBackup[]);
+      for (const old of all.slice(KEEP_BACKUPS)) {
+        await deps.drive.remove(old.id).catch(() => undefined);
+      }
+      return uploaded;
+    } finally {
+      await deleteDbFiles(ENCRYPTED_UPLOAD).catch(() => undefined);
+    }
+  } finally {
+    await deleteDbFiles(SNAPSHOT).catch(() => undefined);
   }
-  await writeBackupState({
-    lastSyncedFileId: uploaded.id,
-    lastSuccessAt: uploaded.createdAt,
-    lastAttemptAt: uploaded.createdAt,
-    lastStamp: stamp,
-    conflict: null,
-    ...SUCCEEDED,
-  });
-  resetBackoff(); // a backup that reached Drive ends the retry cycle, whatever path uploaded it
-  const all = await deps.drive.list().catch(() => [] as DriveBackup[]);
-  for (const old of all.slice(KEEP_BACKUPS)) {
-    await deps.drive.remove(old.id).catch(() => undefined);
-  }
-  return uploaded;
 }
 
 export type BackupResult =

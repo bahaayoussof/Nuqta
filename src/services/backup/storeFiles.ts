@@ -1,7 +1,10 @@
 // The store's files during backup, restore and merge. All in expo-sqlite's directory:
 //   nuqta.snapshot.db  a consistent copy made for upload (VACUUM INTO), deleted after reading
+//   nuqta.upload.enc   the snapshot encrypted for upload, deleted after the upload
 //   nuqta.incoming.db  a downloaded backup, checked and brought to the current schema
 //   nuqta.db.next      a checked backup about to replace the store (finishPendingSwap)
+import { FileMode, type File } from 'expo-file-system';
+
 import {
   deleteDbFiles,
   finishPendingSwap,
@@ -41,45 +44,75 @@ import {
   TRANSACTION_NOTE_MAX_LENGTH,
 } from '@/types/transactions';
 
-import { decryptBackup } from './backupCrypto';
-import { DOWNLOAD_FILE } from './driveClient';
+import { decryptBackup, encryptBackup } from './backupCrypto';
+import { DOWNLOAD_FILE, type UploadSource } from './driveClient';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
 export const INCOMING = 'nuqta.incoming.db';
+/** The snapshot encrypted for upload (M1), as a file — never held in memory past encryption. */
+export const ENCRYPTED_UPLOAD = 'nuqta.upload.enc';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
 
-export type Snapshot = { bytes: Uint8Array; md5: string | null };
+/** A consistent copy of the store, taken between writes — kept as a file, not bytes. */
+export type Snapshot = { file: File; size: number };
 
-/** A consistent copy of the store, taken between writes. */
 export async function takeSnapshot(store: LocalStore): Promise<Snapshot> {
   await deleteDbFiles(SNAPSHOT);
   const file = storeFile(SNAPSHOT);
   try {
     await store.serial(() => store.db.execAsync(`VACUUM INTO ${quote(sqlitePath(SNAPSHOT))}`));
-    return { bytes: await file.bytes(), md5: file.md5 ?? null };
+    return { file, size: file.size };
   } catch (e) {
-    throw toBackupError(e);
-  } finally {
     await deleteDbFiles(SNAPSHOT).catch(() => undefined);
+    throw toBackupError(e);
   }
 }
 
-const MD5_TMP = 'nuqta.upload-tmp.db';
+/** The encrypted upload: the file and its size, with the MD5 of the bytes Drive must store. */
+export type EncryptedUpload = { file: File; size: number; md5: string | null };
 
-/** The MD5 of bytes, through a temp file (`File.md5` is the only checksum). */
-export async function md5OfBytes(bytes: Uint8Array): Promise<string | null> {
-  await deleteDbFiles(MD5_TMP);
+/**
+ * Encrypts a snapshot for upload (M1) into a temp file: [version][nonce][ciphertext+tag], the
+ * same bytes `encryptBackup` makes, so a download still decrypts with `decryptBackup`. The
+ * encrypted bytes are never held in memory past this call — the upload reads the file back in
+ * chunks. `@noble/ciphers` has no chunked GCM, so the encryption itself is whole-buffer (two
+ * copies, transiently: the snapshot and the ciphertext), and the upload is what streams.
+ */
+export async function encryptSnapshotFile(snapshot: File): Promise<EncryptedUpload> {
+  const bytes = await snapshot.bytes();
+  const encrypted = await encryptBackup(bytes);
+  await deleteDbFiles(ENCRYPTED_UPLOAD);
+  const file = storeFile(ENCRYPTED_UPLOAD);
   try {
-    const file = storeFile(MD5_TMP);
-    file.write(bytes);
-    return file.md5 ?? null;
+    file.write(encrypted);
   } catch (e) {
+    await deleteDbFiles(ENCRYPTED_UPLOAD).catch(() => undefined);
     throw toBackupError(e);
-  } finally {
-    await deleteDbFiles(MD5_TMP).catch(() => undefined);
   }
+  return { file, size: file.size, md5: file.md5 ?? null };
+}
+
+/**
+ * A sequential chunk reader over a store file, for a resumable Drive upload: one open handle,
+ * `readBytes` in order, closed when the upload ends.
+ */
+export function fileChunkReader(file: File): UploadSource {
+  const handle = file.open(FileMode.ReadOnly);
+  let closed = false;
+  return {
+    size: file.size,
+    async read(length: number): Promise<Uint8Array> {
+      return handle.readBytes(length);
+    },
+    close(): void {
+      if (!closed) {
+        closed = true;
+        handle.close();
+      }
+    },
+  };
 }
 
 /**

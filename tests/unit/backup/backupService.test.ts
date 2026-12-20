@@ -35,7 +35,7 @@ import {
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
-import { isEncryptedBackup } from '@/services/backup/backupCrypto';
+import { decryptBackup, isEncryptedBackup } from '@/services/backup/backupCrypto';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
@@ -43,11 +43,24 @@ import {
   resetDeviceIdCache,
   writeBackupState,
 } from '@/services/backup/deviceState';
-import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
-import { DOWNLOAD_FILE } from '@/services/backup/driveClient';
+import type {
+  BackupProps,
+  DriveBackup,
+  DriveClient,
+  UploadSource,
+} from '@/services/backup/driveClient';
+import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
+import {
+  ENCRYPTED_UPLOAD,
+  encryptSnapshotFile,
+  fileChunkReader,
+  SNAPSHOT,
+  takeSnapshot,
+} from '@/services/backup/storeFiles';
 import type { Db } from '@/services/local/db';
+import { deleteDbFiles } from '@/services/local/dbFiles';
 import {
   closeLocalStore,
   createLocalStore,
@@ -106,8 +119,23 @@ const drive: DriveClient = {
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(({ bytes: _b, ...meta }) => meta);
   },
-  upload: async (bytes: Uint8Array, props: BackupProps) => {
+  uploadFile: async (source: UploadSource, props: BackupProps) => {
     requireDrive();
+    // The real client reads the encrypted file in chunks; the fake does the same, so a test
+    // that breaks the chunking breaks here too.
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const chunk = await source.read(UPLOAD_CHUNK_BYTES);
+      if (chunk.length === 0) break;
+      chunks.push(chunk);
+    }
+    source.close();
+    const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, at);
+      at += chunk.length;
+    }
     const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), size: bytes.length, bytes };
     if (corruptNextUpload) {
       corruptNextUpload = false;
@@ -275,6 +303,55 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(leftovers()).toEqual([]);
 });
 
+test('the encrypted upload file decrypts to the snapshot, and reads back in chunks', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const store = requireCurrentStore();
+  const snapshot = await takeSnapshot(store);
+  try {
+    const encrypted = await encryptSnapshotFile(snapshot.file);
+    try {
+      const bytes = await encrypted.file.bytes();
+      // The same bytes the whole-buffer path made: decrypting gives back the snapshot.
+      expect(isEncryptedBackup(bytes)).toBe(true);
+      expect(await decryptBackup(bytes)).toEqual(await snapshot.file.bytes());
+      // The MD5 Drive is checked against is the MD5 of those bytes.
+      expect(encrypted.md5).toBe(md5(bytes));
+      expect(encrypted.size).toBe(bytes.length);
+      // And the upload reads the file back in chunks, byte for byte.
+      const reader = fileChunkReader(encrypted.file);
+      const chunks: Uint8Array[] = [];
+      try {
+        for (;;) {
+          const chunk = await reader.read(256);
+          if (chunk.length === 0) break;
+          chunks.push(chunk);
+        }
+      } finally {
+        reader.close();
+      }
+      const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      let at = 0;
+      for (const c of chunks) {
+        all.set(c, at);
+        at += c.length;
+      }
+      expect(all).toEqual(bytes);
+    } finally {
+      await deleteDbFiles(ENCRYPTED_UPLOAD).catch(() => undefined);
+    }
+  } finally {
+    await deleteDbFiles(SNAPSHOT).catch(() => undefined);
+  }
+});
+
+test('a backup leaves no snapshot or encrypted temp file behind', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(
+    readdirSync(mockDir).filter((f) => f.includes('snapshot') || f.includes('upload.enc')),
+  ).toEqual([]);
+});
+
 // --- a Drive folder lookup that finds more than one "Nuqta" folder (L6) ------------------------
 
 test('two Nuqta folders on Drive are remembered on the device until the extras are gone', async () => {
@@ -343,7 +420,7 @@ test('offline: no upload attempt at all, and nothing is recorded as a failure', 
   const succeededAt = clock;
   await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
   const list = jest.spyOn(drive, 'list');
-  const upload = jest.spyOn(drive, 'upload');
+  const upload = jest.spyOn(drive, 'uploadFile');
   list.mockClear();
   upload.mockClear();
 
@@ -1025,7 +1102,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     expect(dueWarning(await readBackupState(), clock)).toBe('offline');
     expect(await hasUnsavedChanges()).toBe(false);
 
-    const upload = jest.spyOn(drive, 'upload');
+    const upload = jest.spyOn(drive, 'uploadFile');
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(upload).not.toHaveBeenCalled();
     const state = await readBackupState();
