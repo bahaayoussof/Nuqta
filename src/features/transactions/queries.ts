@@ -1,4 +1,9 @@
-import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 import { LIST_PAGE_SIZE } from '@/services/local/localStore';
 import * as repository from '@/services/transactions/transactionsRepository';
@@ -72,6 +77,9 @@ export const transactionsPageQueryOptions = (params: {
       const loaded = pages.length * LIST_PAGE_SIZE;
       return loaded < lastPage.total ? loaded : undefined;
     },
+    // A new search or filter keeps the rows (and the chips) on screen until its first page
+    // lands, instead of a spinner on every keystroke or chip tap.
+    placeholderData: keepPreviousData,
     ...LOCAL_READ,
   });
 

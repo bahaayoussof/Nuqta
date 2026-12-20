@@ -8,7 +8,8 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import { guardedMutate } from '@/features/persons/usePersons';
+import { occasionsKeys } from '@/features/occasions/useOccasions';
+import { guardedMutate, personsKeys } from '@/features/persons/usePersons';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
@@ -54,11 +55,17 @@ export function transactionsErrorKey(error: unknown): TransactionsErrorKey {
 
 /**
  * Saved locally: every list, balance and count that can show the change is refreshed. Balances and
- * occasion counts live under `transactions` (see `transactionsKeys`), and no persons or occasions
- * query reads transactions, so those are not refetched.
+ * occasion counts live under `transactions` (see `transactionsKeys`), and the SQL-paged tabs read
+ * transactions too: a Persons page carries each person's balance and status (and the chips count
+ * by status), and an Occasions page carries each occasion's transaction count.
  */
 export function afterTransactionWrite(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: transactionsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: personsKeys.pages }),
+    queryClient.invalidateQueries({ queryKey: personsKeys.counts }),
+    queryClient.invalidateQueries({ queryKey: occasionsKeys.pages }),
+  ]);
 }
 
 export interface SaveTransactionVariables {
@@ -131,7 +138,13 @@ export function useTransactionsPage({
     loading: (pages.isPending || countsQuery.isPending) && failed === null,
     error: failed !== null ? transactionsErrorKey(failed) : null,
     retry,
-    fetchNextPage: () => void pages.fetchNextPage(),
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
     hasMore: pages.hasNextPage ?? false,
     isFetchingNextPage: pages.isFetchingNextPage,
   };

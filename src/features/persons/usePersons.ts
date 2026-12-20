@@ -1,10 +1,12 @@
 import {
   infiniteQueryOptions,
+  keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
@@ -30,6 +32,8 @@ import type { BalanceFilter } from './search';
 export const personsKeys = {
   all: ['persons'] as const,
   list: ['persons', 'list'] as const,
+  /** Every Persons tab page, whatever the search and filter. */
+  pages: ['persons', 'page'] as const,
   page: (params: { query: string; filter: BalanceFilter }) => ['persons', 'page', params] as const,
   counts: ['persons', 'counts'] as const,
   detail: (id: string) => ['persons', 'detail', id] as const,
@@ -125,6 +129,9 @@ export const personsPageQueryOptions = (params: { query: string; filter: Balance
       const loaded = pages.length * LIST_PAGE_SIZE;
       return loaded < lastPage.total ? loaded : undefined;
     },
+    // A new search or filter keeps the rows (and the chips) on screen until its first page
+    // lands, instead of a spinner on every keystroke or chip tap.
+    placeholderData: keepPreviousData,
     ...LOCAL_READ,
   });
 
@@ -171,6 +178,24 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
+type PersonsPage = Awaited<ReturnType<typeof personsRepository.listPersonsPage>>;
+
+/** A Persons tab cache with one person taken out of every page that holds them. */
+export function withoutPerson(
+  data: InfiniteData<PersonsPage, number>,
+  id: string,
+): InfiniteData<PersonsPage, number> {
+  if (!data.pages.some((page) => page.items.some((p) => p.id === id))) return data;
+  return {
+    ...data,
+    // Every page carries the same total (one match fewer now).
+    pages: data.pages.map((page) => ({
+      items: page.items.filter((p) => p.id !== id),
+      total: Math.max(0, page.total - 1),
+    })),
+  };
+}
+
 export interface DeletePersonVariables {
   id: string;
 }
@@ -189,9 +214,18 @@ export function archivePersonMutationOptions(queryClient: QueryClient) {
       queryClient.setQueryData<Person[]>(personsKeys.list, (list) =>
         list?.filter((person) => person.id !== id),
       );
+      // The Persons tab reads its SQL pages, not the list: the person leaves every cached page at
+      // once too (the refetch below brings the pages and totals back in line).
+      queryClient.setQueriesData<InfiniteData<PersonsPage, number>>(
+        { queryKey: personsKeys.pages },
+        (data) => data && withoutPerson(data, id),
+      );
       // Not returned: the caller's onSuccess (leaving the screen) doesn't wait for the refetch.
       void queryClient.invalidateQueries({ queryKey: personsKeys.all });
       void queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+      // Their transactions go too, so each occasion's transaction count on the Occasions tab
+      // changes (the key is spelled out: useOccasions imports this module).
+      void queryClient.invalidateQueries({ queryKey: ['occasions', 'page'] });
     },
     networkMode: 'always' as const,
   };
@@ -258,7 +292,13 @@ export function usePersonsPage({ query, filter }: { query: string; filter: Balan
     loading: (pages.isPending || countsQuery.isPending) && failed === null,
     error: failed !== null ? personsErrorKey(failed) : null,
     retry,
-    fetchNextPage: () => void pages.fetchNextPage(),
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
     hasMore: pages.hasNextPage ?? false,
     isFetchingNextPage: pages.isFetchingNextPage,
   };

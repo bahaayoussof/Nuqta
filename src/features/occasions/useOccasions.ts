@@ -1,5 +1,6 @@
 import {
   infiniteQueryOptions,
+  keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -25,6 +26,8 @@ import type { OccasionInput } from '@/types/occasions';
 export const occasionsKeys = {
   all: ['occasions'] as const,
   list: ['occasions', 'list'] as const,
+  /** Every Occasions tab page, whatever the search. */
+  pages: ['occasions', 'page'] as const,
   page: (params: { query: string }) => ['occasions', 'page', params] as const,
   count: ['occasions', 'count'] as const,
   detail: (id: string) => ['occasions', 'detail', id] as const,
@@ -66,6 +69,9 @@ export const occasionsPageQueryOptions = (params: { query: string }) =>
       const loaded = pages.length * LIST_PAGE_SIZE;
       return loaded < lastPage.total ? loaded : undefined;
     },
+    // A new search or filter keeps the rows (and the chips) on screen until its first page
+    // lands, instead of a spinner on every keystroke or chip tap.
+    placeholderData: keepPreviousData,
     ...LOCAL_READ,
   });
 
@@ -164,7 +170,13 @@ export function useOccasionsPage({ query }: { query: string }) {
     loading: (pages.isPending || countQuery.isPending) && failed === null,
     error: failed !== null ? occasionsErrorKey(failed) : null,
     retry,
-    fetchNextPage: () => void pages.fetchNextPage(),
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
     hasMore: pages.hasNextPage ?? false,
     isFetchingNextPage: pages.isFetchingNextPage,
   };
