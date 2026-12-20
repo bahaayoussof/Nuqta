@@ -621,6 +621,10 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         throw e;
       });
       if (stagedSkipped.length > 0) reportSkippedRows(stagedSkipped);
+      // A backup made before the name was kept has none: fill it from the linked Google account
+      // now, before the screens read the profile again (otherwise the name row showed the empty
+      // placeholder until the next start filled it).
+      await keepGoogleName((await readBackupState()).linkedName, false).catch(() => undefined);
       await writeBackupState({
         lastSyncedFileId: latest.id,
         lastSuccessAt: latest.createdAt,
@@ -685,6 +689,24 @@ export function mergeWithLatest(deps = defaultDeps()): Promise<DriveBackup | nul
       }
       return upload(deps, store);
     });
+  });
+}
+
+/**
+ * Start screen after the app was stopped on "Backup found": already signed in, not started yet.
+ * Reads Drive's newest backup that holds data again, with no Google screen, so the start screen
+ * can offer it once more. Null when not linked, without Drive permission, or when Drive can't be
+ * read now (the welcome screen then shows as usual).
+ */
+export function findStartBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
+  return exclusive(async () => {
+    const state = await readBackupState();
+    if (!state.linkedEmail || state.lastError === 'permission') return null;
+    try {
+      return newestWithData(await deps.drive.list());
+    } catch {
+      return null;
+    }
   });
 }
 

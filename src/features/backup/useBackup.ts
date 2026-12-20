@@ -9,6 +9,7 @@ import {
   deleteAccount,
   enableDrive,
   findRestorableBackup,
+  findStartBackup,
   getBackupState,
   hasUnsavedChanges,
   keepThisDevice,
@@ -43,6 +44,17 @@ export function useLinkedAccount() {
     staleTime: Infinity,
     retry: false,
     ...LOCAL,
+  });
+}
+
+/** Start screen: the backup found before the app was stopped, offered again (no Google screen). */
+export function useStartBackup(enabled: boolean) {
+  return useQuery({
+    queryKey: ['backup', 'start'],
+    queryFn: () => findStartBackup(),
+    enabled,
+    gcTime: 0,
+    retry: false,
   });
 }
 

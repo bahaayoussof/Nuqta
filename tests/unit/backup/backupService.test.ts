@@ -645,6 +645,26 @@ test('restore: a store open that arrives during the swap never empties the resto
   expect(leftovers()).toEqual([]);
 });
 
+// Phone test (Dec 20): right after a restore the name row showed the empty placeholder, and only
+// the next start filled it from the linked Google account.
+test('restore: a backup with no name takes the linked Google name at once', async () => {
+  await writeBackupState({ linkedEmail: 'me@example.com', linkedName: 'Zaki' });
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+  await restoreLatest();
+  expect((await requireCurrentStore().profile()).displayName).toBe('Zaki');
+});
+
+test('restore: a backup with its own name keeps it', async () => {
+  await writeBackupState({ linkedEmail: 'me@example.com', linkedName: 'Zaki' });
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await requireCurrentStore().setProfile({ displayName: 'Typed', currency: 'EGP' });
+  // This device's own backup carries the name the user typed.
+  await backupNow();
+  await requireCurrentStore().setProfile({ displayName: null, currency: 'EGP' });
+  await restoreLatest();
+  expect((await requireCurrentStore().profile()).displayName).toBe('Typed');
+});
+
 test('restore: a version-2 backup migrates to the current schema and replaces the store', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const bytes = await oldVersionBytes(2, async (db) => {
