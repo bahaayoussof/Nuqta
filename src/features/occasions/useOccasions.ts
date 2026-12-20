@@ -1,5 +1,8 @@
 import {
+  infiniteQueryOptions,
+  keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,6 +18,7 @@ import {
   occasionCountsQueryOptions,
   transactionsListQueryOptions,
 } from '@/features/transactions/queries';
+import { LIST_PAGE_SIZE } from '@/services/local/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { OccasionInput } from '@/types/occasions';
 
@@ -22,6 +26,10 @@ import type { OccasionInput } from '@/types/occasions';
 export const occasionsKeys = {
   all: ['occasions'] as const,
   list: ['occasions', 'list'] as const,
+  /** Every Occasions tab page, whatever the search. */
+  pages: ['occasions', 'page'] as const,
+  page: (params: { query: string }) => ['occasions', 'page', params] as const,
+  count: ['occasions', 'count'] as const,
   detail: (id: string) => ['occasions', 'detail', id] as const,
 };
 
@@ -45,6 +53,34 @@ export const occasionDetailQueryOptions = (id: string) =>
     queryFn: () => occasionsRepository.getOccasion(id),
     ...LOCAL_READ,
   });
+
+/**
+ * The Occasions tab page: SQL-paged occasions for one title search, newest date first, undated
+ * last, each with its transaction count. The next offset comes from the matching total, so a
+ * full last page costs no empty fetch.
+ */
+export const occasionsPageQueryOptions = (params: { query: string }) =>
+  infiniteQueryOptions({
+    queryKey: occasionsKeys.page(params),
+    queryFn: ({ pageParam }) =>
+      occasionsRepository.listOccasionsPage({ query: params.query, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.length * LIST_PAGE_SIZE;
+      return loaded < lastPage.total ? loaded : undefined;
+    },
+    // A new search or filter keeps the rows (and the chips) on screen until its first page
+    // lands, instead of a spinner on every keystroke or chip tap.
+    placeholderData: keepPreviousData,
+    ...LOCAL_READ,
+  });
+
+/** How many active occasions exist at all (the tab empty state, not narrowed by search). */
+export const occasionsCountQueryOptions = queryOptions({
+  queryKey: occasionsKeys.count,
+  queryFn: () => occasionsRepository.countActiveOccasions(),
+  ...LOCAL_READ,
+});
 
 export type OccasionsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
@@ -104,6 +140,45 @@ export function useOccasions() {
     loading: query.isPending && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
+  };
+}
+
+/**
+ * The Occasions tab page: SQL-paged occasions for one title search, with the matching total —
+ * the tab never holds more than its loaded pages. The full-list `useOccasions` stays for the
+ * transaction forms' occasion picker, which must show every occasion.
+ */
+export function useOccasionsPage({ query }: { query: string }) {
+  const pages = useInfiniteQuery(occasionsPageQueryOptions({ query }));
+  const countQuery = useQuery(occasionsCountQueryOptions);
+  const occasions = useMemo(
+    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
+    [pages.data],
+  );
+  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
+  const failed = pages.isError ? pages.error : countQuery.error;
+  const { refetch: refetchPages } = pages;
+  const { refetch: refetchCount } = countQuery;
+  const retry = useCallback(() => {
+    void refetchPages();
+    void refetchCount();
+  }, [refetchPages, refetchCount]);
+  return {
+    occasions,
+    total,
+    totalAll: countQuery.data ?? 0,
+    loading: (pages.isPending || countQuery.isPending) && failed === null,
+    error: failed !== null ? occasionsErrorKey(failed) : null,
+    retry,
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
+    hasMore: pages.hasNextPage ?? false,
+    isFetchingNextPage: pages.isFetchingNextPage,
   };
 }
 

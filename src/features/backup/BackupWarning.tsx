@@ -8,12 +8,13 @@ import { Icon } from '@/design-system/Icon';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { dueWarning, warningFor } from '@/services/backup/backupHealth';
 import {
-  clearsByItself,
   getBackupState,
   hasUnsavedChanges,
   markWarningShown,
+  nextRetryDelayMs,
   retryFailedBackup,
 } from '@/services/backup/backupService';
+import { isDeviceOnline } from '@/services/backup/connectivity';
 
 import { backupWarningText } from './backupStatusText';
 import { backupStateKey, useBackupState } from './useBackup';
@@ -23,12 +24,15 @@ import { backupStateKey, useBackupState } from './useBackup';
  * every launch (it counts as seen once shown). Gone as soon as a backup succeeds, or once tapped;
  * the tap opens Settings, whose first row is the backup row. Before it shows, a failure that
  * clears by itself (no internet) is tried once more: it shows only when that try fails too, so a
- * backup that failed as the app left the screen never warns "no internet" on a working connection.
- * It shows only while this device holds data Drive doesn't have yet. While it shows, a failure
- * that clears by itself is tried again every minute, so it goes once the connection is back.
+ * backup that failed as the app left the screen never warns on a working connection. It shows
+ * only while this device holds data Drive doesn't have yet.
+ *
+ * Offline is normal for an offline-first app, so it never gets a banner: the backup screen's
+ * status line still says so, and the retry below still runs when the connection is back. The
+ * retry is not tied to a banner showing: a failure that clears by itself is tried again after
+ * the backoff delay (a minute, then five), and while offline the component polls the connection
+ * once a minute — one OS network-state read, no network — until it is back.
  */
-export const RETRY_WHILE_SHOWN_MS = 60 * 1000;
-
 export function BackupWarning() {
   const styles = useStyles();
   const colors = useColors();
@@ -40,6 +44,8 @@ export function BackupWarning() {
   const marking = useRef(false);
   /** The failure last looked at: each one is weighed once, never in a loop of re-reads. */
   const checked = useRef<string | null>(null);
+  /** Bumped after every retry tick, so the next wait is scheduled even when nothing changed. */
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!state || shown || marking.current) return;
@@ -50,9 +56,10 @@ export function BackupWarning() {
     marking.current = true;
     void (async () => {
       await retryFailedBackup().catch(() => null);
-      // Decided on the state after that try: a success leaves nothing to warn about.
+      // Decided on the state after that try: a success leaves nothing to warn about, and an
+      // offline failure never counts as shown — there is no banner for it.
       const due = dueWarning(await getBackupState(), Date.now());
-      if (due && (await hasUnsavedChanges())) {
+      if (due && due !== 'offline' && (await hasUnsavedChanges())) {
         // Counted as seen before it shows, so a crash or quick exit never makes it show every launch.
         await markWarningShown();
         setShown(true);
@@ -63,19 +70,23 @@ export function BackupWarning() {
     });
   }, [state, shown, qc]);
 
-  const retrying = shown && clearsByItself(state?.lastError ?? null);
+  // The retry runs whether or not a banner shows: it is what clears a stale "no internet" once
+  // the connection is back, and what gives up (backoff spent) on a failure that will not clear.
+  const lastError = state?.lastError ?? null;
   useEffect(() => {
-    if (!retrying) return;
-    const timer = setInterval(() => {
+    const delay = nextRetryDelayMs(lastError, Date.now(), isDeviceOnline());
+    if (delay === null) return;
+    const timer = setTimeout(() => {
       void retryFailedBackup()
         .catch(() => null)
-        .then(() => qc.invalidateQueries({ queryKey: backupStateKey }));
-    }, RETRY_WHILE_SHOWN_MS);
-    return () => clearInterval(timer);
-  }, [retrying, qc]);
+        .then(() => qc.invalidateQueries({ queryKey: backupStateKey }))
+        .finally(() => setTick((t) => t + 1));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [lastError, tick, qc]);
 
   // A success clears `lastError`: the warning goes with it. Its text follows the latest failure.
-  if (!shown || !state?.lastError) return null;
+  if (!shown || !state?.lastError || warningFor(state.lastError) === 'offline') return null;
   const message = backupWarningText(t, warningFor(state.lastError), state, i18n.language);
 
   return (

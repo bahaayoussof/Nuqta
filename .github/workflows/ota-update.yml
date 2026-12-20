@@ -5,11 +5,11 @@ name: OTA update
 # (normally master) and write a short note on what changed. It runs the typecheck and the tests
 # first, then publishes to the "preview" channel, the channel of the APKs that release.yml builds.
 #
-# On the phone the app finds an update by itself. From APK 1.0.1 it downloads by itself on Wi-Fi
-# and waits on Home's card for a Download tap on mobile data; 1.0.0 can't tell the network, so
-# there one of up to 10 MB downloads by itself and a bigger one waits for the tap. Once downloaded, the app restarts on it when the
-# user leaves the app from a tab (never from an open form). After a fresh install or "Clear data"
-# the splash waits up to 5 s for the newest update (src/features/updates).
+# On the phone the app finds the update by itself (src/features/updates/appUpdate.ts): on Wi-Fi
+# it downloads quietly, with no banner; on mobile data, or when its size can't be read on an
+# APK that can't tell the network, Home shows a card and waits for the Download tap. Once
+# downloaded it applies when the user leaves the app from a tab (never while a form is open).
+# The splash never waits for an update; a banner shows only when a download fails.
 #
 # What an update can carry: JavaScript and assets (screens, text, translations, images bundled by
 # the JS code). What it cannot: anything native (a new native package, a config plugin, a
@@ -17,7 +17,21 @@ name: OTA update
 # fingerprint, and the update then reaches no installed APK until a new APK with the same native
 # side is built and installed (bump the version in app.json as usual).
 #
-# Needs the same EXPO_TOKEN repository secret as release.yml.
+# FREE-PLAN VERSION — publishes UNSIGNED updates.
+# EAS Update code signing needs a Production or Enterprise Expo plan
+# (https://docs.expo.dev/eas-update/code-signing/), so on the Free plan this workflow signs
+# nothing: EAS would refuse a signed publish anyway. That is fine as long as the installed APK
+# does NOT enforce signing (no codeSigningCertificate in app.config.ts). Do NOT use this file
+# together with a build that embeds the certificate — such an APK rejects unsigned updates and
+# OTA updates would stop working. When the account moves to a paid plan, switch to the signed
+# version (ota-update.yml from PR #65), which fails loudly instead of publishing unsigned.
+#
+# Needs two repository secrets: EXPO_TOKEN (as release.yml) and SENTRY_AUTH_TOKEN (a Sentry
+# auth token with project:releases scope — the same token as the EAS environment variable for
+# builds). The update's source maps do not upload themselves: the Sentry plugin uploads maps
+# for EAS Builds, but for EAS Update the maps are uploaded by the step below, from the `dist`
+# directory `eas update` leaves on the runner. Without the token the upload is skipped with a
+# warning and stack traces from the update stay minified in Sentry.
 
 on:
   workflow_dispatch:
@@ -58,7 +72,7 @@ jobs:
 
       - uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Publish the update
@@ -68,15 +82,20 @@ jobs:
           eas update --channel preview --environment preview --platform android \
             --message "$MESSAGE" --non-interactive
 
-      # Sentry (audit L8): upload this update's source maps so its errors show real file names and
-      # lines. Runs only when the SENTRY_AUTH_TOKEN repository secret is set; the org and project
-      # come from the Sentry plugin in app.config.ts.
+      # Source maps for the update (audit L8): the Sentry plugin uploads maps for EAS Builds,
+      # but EAS Update maps are uploaded here, from the `dist` directory `eas update` leaves
+      # on the runner. The org, project and URL match the plugin config in app.config.ts.
+      # Without SENTRY_AUTH_TOKEN the upload is skipped with a warning (the update itself
+      # already published) — stack traces from OTA-shipped code then stay minified in Sentry.
       - name: Upload source maps to Sentry
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: 0a087956f70f
+          SENTRY_PROJECT: nuqta
+          SENTRY_URL: https://de.sentry.io/
         run: |
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then
-            echo "::notice title=Sentry source maps skipped::Add a SENTRY_AUTH_TOKEN repository secret to upload them."
+            echo "::warning::SENTRY_AUTH_TOKEN repository secret is not set — skipping source-map upload. Stack traces from this update will stay minified in Sentry."
             exit 0
           fi
           npx sentry-expo-upload-sourcemaps dist

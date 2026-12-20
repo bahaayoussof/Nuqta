@@ -24,7 +24,7 @@ export const occasionSchema = z.object({
     .trim()
     .min(1, 'form.titleRequired')
     .max(OCCASION_TITLE_MAX_LENGTH, 'form.titleTooLong'),
-  type: z.enum(OCCASION_TYPES, { errorMap: () => ({ message: 'form.typeRequired' }) }),
+  type: z.enum(OCCASION_TYPES, { error: 'form.typeRequired' }),
   date: z
     .string()
     .refine((value) => value === '' || parseIsoDate(value) !== null)
@@ -34,7 +34,7 @@ export const occasionSchema = z.object({
     .trim()
     .max(OCCASION_NOTES_MAX_LENGTH, 'form.notesTooLong')
     .transform((value) => (value === '' ? null : value)),
-}) satisfies z.ZodType<OccasionInput, z.ZodTypeDef, unknown>;
+}) satisfies z.ZodType<OccasionInput, unknown>;
 
 /** Raw form values (strings) before parsing; `type: ''` = not chosen yet. */
 export interface OccasionFormValues {

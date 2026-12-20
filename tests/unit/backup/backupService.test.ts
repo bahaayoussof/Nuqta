@@ -3,6 +3,7 @@
 // three conflict choices, the checks a downloaded backup must pass, the interrupted swap and the
 // automatic backup's conditions.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Sentry from '@sentry/react-native';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import { APPEARANCE_KEY } from '@/features/settings/appearance';
 import { LANGUAGE_KEY } from '@/features/settings/language';
 import {
   AUTO_BACKUP_GAP_MS,
+  BACKOFF_DELAYS_MS,
   autoBackupIfDue,
   backupNow,
   type BackupDeps,
@@ -26,13 +28,13 @@ import {
   linkedAccount,
   markWarningShown,
   mergeWithLatest,
+  nextRetryDelayMs,
+  OFFLINE_RETRY_POLL_MS,
   restoreLatest,
-  RETRY_GAP_MS,
   retryFailedBackup,
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
-import { isEncryptedBackup } from '@/services/backup/backupCrypto';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
 import {
   getDeviceId,
@@ -40,10 +42,18 @@ import {
   resetDeviceIdCache,
   writeBackupState,
 } from '@/services/backup/deviceState';
-import type { BackupProps, DriveBackup, DriveClient } from '@/services/backup/driveClient';
+import type {
+  BackupProps,
+  DriveBackup,
+  DriveClient,
+  UploadSource,
+} from '@/services/backup/driveClient';
+import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
+import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
 import type { Db } from '@/services/local/db';
+import { deleteDbFiles } from '@/services/local/dbFiles';
 import {
   closeLocalStore,
   createLocalStore,
@@ -51,6 +61,7 @@ import {
   type LocalStore,
   requireCurrentStore,
 } from '@/services/local/localStore';
+import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/local/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
@@ -102,9 +113,31 @@ const drive: DriveClient = {
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(({ bytes: _b, ...meta }) => meta);
   },
-  upload: async (bytes: Uint8Array, props: BackupProps) => {
+  uploadFile: async (source: UploadSource, props: BackupProps) => {
     requireDrive();
-    const stored = { ...props, id: `f${++nextId}`, name: 'x', md5: md5(bytes), bytes };
+    // The real client reads the snapshot file in chunks; the fake does the same, so a test
+    // that breaks the chunking breaks here too.
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const chunk = await source.read(UPLOAD_CHUNK_BYTES);
+      if (chunk.length === 0) break;
+      chunks.push(chunk);
+    }
+    source.close();
+    const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, at);
+      at += chunk.length;
+    }
+    const stored = {
+      ...props,
+      id: `f${++nextId}`,
+      name: 'x',
+      md5: md5(bytes),
+      size: bytes.length,
+      bytes,
+    };
     if (corruptNextUpload) {
       corruptNextUpload = false;
       stored.md5 = 'damaged';
@@ -113,10 +146,10 @@ const drive: DriveClient = {
     const { bytes: _b, ...meta } = stored;
     return meta;
   },
-  download: async (id) => {
-    const f = files.find((x) => x.id === id);
+  download: async (backup) => {
+    const f = files.find((x) => x.id === backup.id);
     if (!f) throw new Error('not found');
-    return f.bytes;
+    writeFileSync(join(mockDir, DOWNLOAD_FILE), f.bytes);
   },
   remove: async (id) => {
     files = files.filter((x) => x.id !== id);
@@ -148,11 +181,15 @@ const auth = {
   unlink: jest.fn(async () => undefined),
 };
 
+/** Whether the OS reports a connection (the native module in production). */
+let online = true;
+
 const deps: BackupDeps = {
   auth,
   drive,
   now: () => clock,
   appVersion: '1.0.0',
+  isOnline: () => online,
 };
 
 // --- Data helpers -----------------------------------------------------------------------------
@@ -195,11 +232,58 @@ async function otherDeviceBytes(
   return bytes;
 }
 
+/**
+ * A backup file at a genuinely old schema version: only migrations 1..version run, and the
+ * rows are written with that version's columns (no normalized search columns before 4).
+ * `VACUUM INTO` keeps the version, so the bytes carry it — no header stamping, unlike
+ * `otherDeviceBytes`, whose tables are always current-schema.
+ */
+async function oldVersionBytes(
+  version: 1 | 2,
+  seed: (db: Db) => Promise<void>,
+): Promise<Uint8Array> {
+  otherCount += 1;
+  const dbPath = join(otherDir, `old-${otherCount}.db`);
+  const snapPath = join(otherDir, `old-snap-${otherCount}.db`);
+  const db = openNodeSqliteDb(dbPath);
+  await runMigrations(db, migrations.slice(0, version));
+  await seed(db);
+  await db.execAsync(`VACUUM INTO '${snapPath}'`);
+  db.close();
+  return new Uint8Array(readFileSync(snapPath));
+}
+
+/** A row in an old backup, written with that version's columns (raw SQL: no norm columns). */
+const oldPerson = (
+  db: Db,
+  id: string,
+  name: string,
+  minute: number,
+  archivedAt: string | null = null,
+  phone: string | null = null,
+  relationship: string | null = null,
+  notes: string | null = null,
+) =>
+  db.runAsync(
+    `INSERT INTO persons (id, name, phone, relationship, notes, archived_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, name, phone, relationship, notes, archivedAt, iso(0), iso(minute)],
+  );
+
+const oldTransaction = (db: Db, id: string, personId: string, minute: number) =>
+  db.runAsync(
+    `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+       note, archived_at, created_at, updated_at)
+     VALUES (?, ?, NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+    [id, personId, iso(0), iso(minute)],
+  );
+
 function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
   files.push({
     id: `f${++nextId}`,
     name: 'x',
     md5: md5(bytes),
+    size: bytes.length,
     schema: 1,
     deviceId,
     createdAt,
@@ -227,6 +311,7 @@ beforeEach(async () => {
   corruptNextUpload = false;
   driveAllowed = true;
   folderAmbiguous = false;
+  online = true;
   nextId = 0;
   jest.clearAllMocks();
   setBackupDeps(deps);
@@ -249,12 +334,12 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(files).toHaveLength(1);
   expect(files[0]).toMatchObject({
     deviceId: await getDeviceId(),
-    schema: 3,
+    schema: 4, // SCHEMA_VERSION — migration 4 added the folded search columns
     persons: 1,
-    encrypted: 1,
   });
-  // The bytes on Drive are encrypted (M1), not the plaintext store.
-  expect(isEncryptedBackup(files[0].bytes)).toBe(true);
+  // The bytes on Drive are a plain SQLite file (no app encryption, owner 2026-12-20), so any
+  // phone signed in to the account can restore it.
+  expect(new TextDecoder().decode(files[0].bytes.slice(0, 15))).toBe('SQLite format 3');
   const state = await readBackupState();
   expect(state).toMatchObject({
     linkedEmail: 'me@example.com',
@@ -263,6 +348,45 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
     conflict: null,
   });
   expect(leftovers()).toEqual([]);
+});
+
+test('the upload reads the snapshot file back in chunks, byte for byte', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const store = requireCurrentStore();
+  const snapshot = await takeSnapshot(store);
+  try {
+    const bytes = await snapshot.file.bytes();
+    // The MD5 Drive is checked against is the MD5 of the snapshot itself.
+    expect(snapshot.file.md5).toBe(md5(bytes));
+    const reader = fileChunkReader(snapshot.file);
+    const chunks: Uint8Array[] = [];
+    try {
+      for (;;) {
+        const chunk = await reader.read(256);
+        if (chunk.length === 0) break;
+        chunks.push(chunk);
+      }
+    } finally {
+      reader.close();
+    }
+    const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.length;
+    }
+    expect(all).toEqual(bytes);
+  } finally {
+    await deleteDbFiles(SNAPSHOT).catch(() => undefined);
+  }
+});
+
+test('a backup leaves no snapshot temp file behind', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(
+    readdirSync(mockDir).filter((f) => f.includes('snapshot') || f.includes('upload.enc')),
+  ).toEqual([]);
 });
 
 // --- a Drive folder lookup that finds more than one "Nuqta" folder (L6) ------------------------
@@ -289,7 +413,9 @@ test(`keeps the newest ${KEEP_BACKUPS} backups after each verified upload`, asyn
   await linkDrive();
   for (let i = 0; i < 4; i++) {
     clock += 60_000;
-    await backupNow();
+    // A backup with nothing new uploads nothing: each round changes something first.
+    await putPerson(requireCurrentStore().db, `p${i}`, `Person ${i}`, 10 + i);
+    expect(await backupNow()).toMatchObject({ kind: 'backed_up', backup: { id: `f${i + 2}` } });
   }
   expect(files).toHaveLength(KEEP_BACKUPS);
   expect(files.map((f) => f.id)).toEqual(['f3', 'f4', 'f5']);
@@ -300,13 +426,88 @@ test('an upload Drive stored damaged is removed and never deletes an older backu
   await linkDrive();
   for (let i = 0; i < 2; i++) {
     clock += 60_000;
+    await putPerson(requireCurrentStore().db, `p${i}`, `Person ${i}`, 10 + i);
     await backupNow();
   }
   corruptNextUpload = true;
   clock += 60_000;
+  await putPerson(requireCurrentStore().db, 'p9', 'Person 9', 19);
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
   await expect(backupNow()).rejects.toMatchObject({ code: 'generic' });
+  // An unexpected failure is reported, not hidden behind the banner.
+  expect(capture).toHaveBeenCalledTimes(1);
   expect(files.map((f) => f.id)).toEqual(['f1', 'f2', 'f3']);
   expect((await readBackupState()).lastError).toBe('generic');
+});
+
+// --- Offline-first: no attempt without a connection, no upload without a change -------------
+
+test('back up now with nothing new uploads nothing', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  expect(files).toHaveLength(1);
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect(files).toHaveLength(1);
+});
+
+test('offline: no upload attempt at all, the tap says so, and nothing is recorded as a failure', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const succeededAt = clock;
+  await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+  const list = jest.spyOn(drive, 'list');
+  const upload = jest.spyOn(drive, 'uploadFile');
+  list.mockClear();
+  upload.mockClear();
+
+  online = false;
+  clock += 60_000;
+  // The tap says "no internet" (not a silent nothing), but it is not a failed backup.
+  await expect(backupNow()).rejects.toMatchObject({ code: 'offline' });
+  expect(list).not.toHaveBeenCalled();
+  expect(upload).not.toHaveBeenCalled();
+  expect(await readBackupState()).toMatchObject({
+    lastError: null,
+    lastAttemptAt: succeededAt,
+    failingSince: null,
+  });
+  // The automatic backup skips the same way, and the change is still there to upload later.
+  clock += AUTO_BACKUP_GAP_MS + 1;
+  expect(await autoBackupIfDue()).toEqual({ kind: 'nothing_to_save' });
+  expect(upload).not.toHaveBeenCalled();
+  expect(await hasUnsavedChanges()).toBe(true);
+
+  online = true;
+  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  expect(files).toHaveLength(2);
+  list.mockRestore();
+  upload.mockRestore();
+});
+
+test('offline: turning Drive on waits instead of opening Google’s screen', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const before = await readBackupState();
+  online = false;
+  await expect(enableDrive()).rejects.toMatchObject({ code: 'offline' });
+  expect(auth.reconsent).not.toHaveBeenCalled();
+  expect(await readBackupState()).toEqual(before);
+});
+
+test('offline: "keep mine" and "merge" on the conflict sheet say so and change nothing', async () => {
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive();
+  const before = await readBackupState();
+  expect(before.conflict).not.toBeNull();
+  const count = files.length;
+
+  online = false;
+  await expect(keepThisDevice()).rejects.toMatchObject({ code: 'offline' });
+  await expect(mergeWithLatest()).rejects.toMatchObject({ code: 'offline' });
+  expect(await readBackupState()).toEqual(before);
+  expect(files).toHaveLength(count);
 });
 
 test('another device’s unseen backup on Drive: nothing is uploaded, the conflict is recorded', async () => {
@@ -325,9 +526,11 @@ test('keep this device’s copy: uploads it as the newest backup and clears the 
   const kept = await keepThisDevice();
   expect(kept.deviceId).toBe(await getDeviceId());
   expect((await readBackupState()).conflict).toBeNull();
-  // The next backup sees its own copy on top: no new conflict.
+  // The next backup sees its own copy on top: no new conflict — and with nothing new to save,
+  // it uploads nothing.
   clock += 60_000;
-  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect((await readBackupState()).conflict).toBeNull();
 });
 
 // --- Empty phone (review finding 1) -----------------------------------------------------------
@@ -384,9 +587,10 @@ test('restore replaces this device’s data with Drive’s newest backup', async
   expect(await names()).toEqual(['Basma']);
   expect(await readBackupState()).toMatchObject({ lastSyncedFileId: theirs, conflict: null });
   expect(leftovers()).toEqual([]);
-  // In sync now: the next backup uploads instead of reporting a conflict.
+  // In sync now: the next backup uploads nothing and reports no conflict.
   await writeBackupState({ linkedEmail: 'me@example.com' });
-  await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+  await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
+  expect((await readBackupState()).conflict).toBeNull();
 });
 
 test('a backup from a newer app version is refused and this device’s data stays', async () => {
@@ -398,12 +602,113 @@ test('a backup from a newer app version is refused and this device’s data stay
   expect((await readBackupState()).lastError).toBeNull();
 });
 
+test('a backup with no schema version is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 0), 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
 test('a damaged backup is refused and this device’s data stays', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const bytes = await otherDeviceBytes([['b', 'Basma', 1]]);
   putOnDrive(bytes.slice(0, 100), 'dev-other', clock);
   await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
   expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
+// Phone test 4 (Dec 20): "your data is back", then every list empty even after a restart. The
+// file moves are async on the phone; one ran unawaited, and the store gate opening the store
+// while the restore reopened it ran the swap a second time and deleted the restored file.
+test('restore: a store open that arrives during the swap never empties the restored store', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+  let done = false;
+  const restoring = restoreLatest().finally(() => {
+    done = true;
+  });
+  const opens: Promise<unknown>[] = [];
+  while (!done) {
+    await new Promise((resolve) => setImmediate(resolve));
+    opens.push(openLocalStore().catch((e: unknown) => e));
+  }
+  await restoring;
+  const opened = await Promise.all(opens);
+  expect(opened.filter((o) => o instanceof Error)).toEqual([]);
+  expect(await names()).toEqual(['Basma']);
+  // A restart opens the same file: the restored rows are on disk, not only in memory.
+  await closeLocalStore();
+  await openLocalStore();
+  expect(await names()).toEqual(['Basma']);
+  expect(leftovers()).toEqual([]);
+});
+
+// Phone test (Dec 20): right after a restore the name row showed the empty placeholder, and only
+// the next start filled it from the linked Google account.
+test('restore: a backup with no name takes the linked Google name at once', async () => {
+  await writeBackupState({ linkedEmail: 'me@example.com', linkedName: 'Zaki' });
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+  await restoreLatest();
+  expect((await requireCurrentStore().profile()).displayName).toBe('Zaki');
+});
+
+test('restore: a backup with its own name keeps it', async () => {
+  await writeBackupState({ linkedEmail: 'me@example.com', linkedName: 'Zaki' });
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await requireCurrentStore().setProfile({ displayName: 'Typed', currency: 'EGP' });
+  // This device's own backup carries the name the user typed.
+  await backupNow();
+  await requireCurrentStore().setProfile({ displayName: null, currency: 'EGP' });
+  await restoreLatest();
+  expect((await requireCurrentStore().profile()).displayName).toBe('Typed');
+});
+
+test('restore: a version-2 backup migrates to the current schema and replaces the store', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'b', 'Basma', 1);
+    await oldPerson(db, 'c', 'أحمد', 2);
+  });
+  const theirs = putOnDrive(bytes, 'dev-other', clock - 1000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma', 'أحمد']);
+  // The staged copy ran every migration: the store is current, and migration 4's backfilled
+  // search text is there (the Arabic name folds to its search form).
+  const store = requireCurrentStore();
+  expect(
+    (await store.db.getAllAsync<{ user_version: number }>('PRAGMA user_version'))[0].user_version,
+  ).toBe(SCHEMA_VERSION);
+  expect(await store.db.getAllAsync('SELECT name_norm FROM persons WHERE id = ?', ['c'])).toEqual([
+    { name_norm: 'احمد' },
+  ]);
+  expect(await readBackupState()).toMatchObject({
+    lastSyncedFileId: theirs,
+    lastMergeSkipped: null,
+  });
+  // The backup on Drive is never modified: the staged copy is what was migrated.
+  expect(files[0].bytes).toEqual(bytes);
+  expect(leftovers()).toEqual([]);
+});
+
+test('restore: a version-1 backup migrates (migration 2 cleans the hidden rows) and restores', async () => {
+  const bytes = await oldVersionBytes(1, async (db) => {
+    await oldPerson(db, 'a', 'Amal', 1);
+    // Hidden by the old "delete": kept only as a name, since their transaction stays.
+    await oldPerson(db, 'h', 'Hidden', 1, '2026-01-01', '555', 'friend', 'note');
+    await oldTransaction(db, 't1', 'h', 2);
+  });
+  putOnDrive(bytes, 'dev-other', clock - 1000);
+  await restoreLatest();
+  expect(await names()).toEqual(['Amal', 'Hidden']);
+  expect(
+    await requireCurrentStore().db.getAllAsync(
+      'SELECT phone, relationship, notes, archived_at FROM persons WHERE id = ?',
+      ['h'],
+    ),
+  ).toEqual([{ phone: null, relationship: null, notes: null, archived_at: '2026-01-01' }]);
+  expect(await ids('transactions')).toEqual(['t1']);
   expect(leftovers()).toEqual([]);
 });
 
@@ -578,6 +883,191 @@ test('merge: a transaction added here for a person the other copy deleted with t
   expect(await ids('persons')).toEqual([]);
   expect(await ids('transactions')).toEqual([]);
   expect(await ids('deleted_records')).toEqual(['a', 't-new']);
+});
+
+test('merge: a row that breaks the app’s limits is skipped, the good rows still merge', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // The other copy holds a good person and an occasion on an impossible day (raw SQL: the forms
+  // would never write one, and the schema has no date check — only the merge's validation
+  // catches it). The bad row is skipped, not a reason to refuse the merge.
+  putOnDrive(
+    await otherDeviceBytes([['b', 'Basma', 2]], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+    }),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('occasions')).toEqual([]); // the bad occasion never merged
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
+  });
+  // Counts by table and reason only — never record contents, never row ids.
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 1 rows (occasions:invalid_data 1)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a backup with only bad rows merges nothing and reports all of them', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads Amal first, so "nothing to upload" below is about the merge
+  // The other copy holds nothing but occasions on impossible days (raw SQL: the forms would
+  // never write one, and the schema has no date check — only the merge's validation catches it).
+  putOnDrive(
+    await otherDeviceBytes([], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o2', 'Birthday', 'birthday', '2026-13-01', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+    }),
+    'dev-other',
+    clock + 1000,
+  );
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  expect(await mergeWithLatest()).toBeNull(); // nothing merged, nothing to upload
+  expect(await names()).toEqual(['Amal']);
+  expect(await ids('occasions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 2, orphaned: 0 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (occasions:invalid_data 2)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a transaction pointing at a missing person is skipped, the rest still merges', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // The other copy holds a good person and a transaction for a person in neither copy (an old
+  // backup or corrupt data: deleting a person deletes their transactions). The orphan is
+  // skipped, not a reason to refuse the merge. Foreign keys are off for the raw insert: the
+  // forms would never write one, and the staged copy's own checks do not run at stage time.
+  putOnDrive(
+    await otherDeviceBytes([['b', 'Basma', 2]], undefined, async (other) => {
+      await other.db.execAsync('PRAGMA foreign_keys = OFF');
+      await other.db.runAsync(
+        `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor, transaction_date,
+             note, archived_at, created_at, updated_at)
+           VALUES ('t-orphan', 'missing-person', NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+      await other.db.execAsync('PRAGMA foreign_keys = ON');
+    }),
+    'dev-other',
+    clock - 1000,
+  );
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 0, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 1 rows (transactions:orphaned_references 1)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a version-2 backup with an orphan and an invalid row migrates, merges the good rows and reports the skipped ones', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  // A version-2 copy: a good person, a person whose name is longer than the forms allow, and
+  // a transaction for a person in neither copy. Migration 3 would have refused the whole
+  // backup for them; the staging drops them instead and the merge reports them.
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'b', 'Basma', 2);
+    await oldPerson(db, 'x', 'x'.repeat(101), 2);
+    await db.execAsync('PRAGMA foreign_keys = OFF');
+    await oldTransaction(db, 't-orphan', 'missing-person', 2);
+    await db.execAsync('PRAGMA foreign_keys = ON');
+  });
+  putOnDrive(bytes, 'dev-other', clock - 1000);
+  await linkDrive();
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  await mergeWithLatest();
+  expect(await names()).toEqual(['Amal', 'Basma']);
+  expect(await ids('transactions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 1, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (persons:invalid_data 1, transactions:orphaned_references 1)',
+  );
+  // The backup on Drive is never modified: the staged copy is what was migrated.
+  expect(files[0].bytes).toEqual(bytes);
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a version-2 backup with only bad rows merges nothing and reports all of them', async () => {
+  const store = requireCurrentStore();
+  await putPerson(store.db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads Amal first, so "nothing to upload" below is about the merge
+  const bytes = await oldVersionBytes(2, async (db) => {
+    await oldPerson(db, 'x', 'x'.repeat(101), 2);
+    await db.execAsync('PRAGMA foreign_keys = OFF');
+    await oldTransaction(db, 't-orphan', 'missing-person', 2);
+    await db.execAsync('PRAGMA foreign_keys = ON');
+  });
+  putOnDrive(bytes, 'dev-other', clock + 1000);
+  const capture = Sentry.captureException as jest.Mock;
+  capture.mockClear();
+  expect(await mergeWithLatest()).toBeNull(); // nothing merged, nothing to upload
+  expect(await names()).toEqual(['Amal']);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 2, invalid: 1, orphaned: 1 },
+  });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect((capture.mock.calls[0][0] as Error).message).toBe(
+    'merge skipped 2 rows (persons:invalid_data 1, transactions:orphaned_references 1)',
+  );
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a backup that holds nothing new uploads nothing and marks this device in sync', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  await linkDrive(); // uploads 'a'; the stamp is this device's
+  expect(files).toHaveLength(1);
+  // Another device's newer copy holds exactly the same data (same rows, same stamps).
+  const theirs = putOnDrive(await otherDeviceBytes([['a', 'Amal', 1]]), 'dev-other', clock + 1000);
+  // A backup now sees the other copy on top and records the conflict instead of uploading.
+  expect(await backupNow()).toEqual({ kind: 'conflict' });
+  expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock + 1000 });
+
+  expect(await mergeWithLatest()).toBeNull();
+  expect(files).toHaveLength(2); // no redundant copy: ours + theirs, the merge uploaded nothing
+  expect(await readBackupState()).toMatchObject({
+    lastSyncedFileId: theirs,
+    conflict: null,
+    lastError: null,
+  });
+  expect(await hasUnsavedChanges()).toBe(false);
 });
 
 // --- Deleting everything ----------------------------------------------------------------------
@@ -843,7 +1333,7 @@ test('a phone opened long after the failure shows one warning, not one per misse
   const failedAt = clock;
   await markWarningShown(); // day 0
   clock = failedAt + 40 * DAY;
-  expect(dueWarning(await readBackupState(), clock)).toBe('drive');
+  expect(dueWarning(await readBackupState(), clock)).toBe('error');
   await markWarningShown();
   expect(dueWarning(await readBackupState(), clock + DAY)).toBeNull();
 });
@@ -892,7 +1382,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
     await retryFailedBackup(); // back in the app, connection not back yet
     expect((await readBackupState()).lastError).toBe('offline');
-    clock += RETRY_GAP_MS; // a minute later the connection is back
+    clock += BACKOFF_DELAYS_MS[0]; // a minute later the connection is back
     await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
     expect(await readBackupState()).toMatchObject({ lastError: null, failingSince: null });
     expect(await hasUnsavedChanges()).toBe(false);
@@ -907,7 +1397,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     expect(dueWarning(await readBackupState(), clock)).toBe('offline');
     expect(await hasUnsavedChanges()).toBe(false);
 
-    const upload = jest.spyOn(drive, 'upload');
+    const upload = jest.spyOn(drive, 'uploadFile');
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(upload).not.toHaveBeenCalled();
     const state = await readBackupState();
@@ -921,12 +1411,86 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('offline'));
     list.mockClear();
     await Promise.all([retryFailedBackup(), retryFailedBackup()]);
-    clock += RETRY_GAP_MS - 1;
+    clock += BACKOFF_DELAYS_MS[0] - 1;
     await retryFailedBackup();
     expect(list).toHaveBeenCalledTimes(1);
     clock += 1;
     await retryFailedBackup();
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  test('backoff: the waits grow (a minute, then five), then the retry stops until a success', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('offline'));
+    list.mockClear();
+
+    await retryFailedBackup(); // fails: next try in a minute
+    expect(list).toHaveBeenCalledTimes(1);
+    clock += BACKOFF_DELAYS_MS[0] - 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    clock += 1;
+    await retryFailedBackup(); // fails: next try in five minutes
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(nextRetryDelayMs('offline', clock, true)).toBe(BACKOFF_DELAYS_MS[1]);
+    clock += BACKOFF_DELAYS_MS[1] - 1;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(2);
+
+    clock += 1;
+    await retryFailedBackup(); // fails a third time: the backoff is spent
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(nextRetryDelayMs('offline', clock, true)).toBeNull();
+    clock += 60 * 60 * 1000;
+    await retryFailedBackup();
+    expect(list).toHaveBeenCalledTimes(3);
+
+    // A backup that succeeds starts the cycle over: the next failure retries at once.
+    list.mockRestore();
+    await expect(backupNow()).resolves.toMatchObject({ kind: 'backed_up' });
+    expect(nextRetryDelayMs('offline', clock, true)).toBe(0);
+    list.mockRestore();
+  });
+
+  test('offline: the retry makes no attempt, records nothing, and waits for no backoff', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    const { lastAttemptAt, failingSince } = await readBackupState();
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+
+    online = false;
+    clock += 60_000;
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect(await readBackupState()).toMatchObject({
+      lastError: 'offline',
+      lastAttemptAt,
+      failingSince,
+    });
+    // Still offline: the wait does not grow, and the retry stays due for when it is back.
+    expect(nextRetryDelayMs('offline', clock, false)).toBe(OFFLINE_RETRY_POLL_MS);
+    clock += OFFLINE_RETRY_POLL_MS;
+    await retryFailedBackup();
+    expect(list).not.toHaveBeenCalled();
+
+    // The connection is back: the retry runs at once, with the waits starting over.
+    online = true;
+    await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
+    expect(list).toHaveBeenCalledTimes(2); // the conflict check, then the upload's pruning read
+    expect((await readBackupState()).lastError).toBeNull();
+    list.mockRestore();
+  });
+
+  test('an unexpected failure is not retried: it is a bug, and its banner already reports it', async () => {
+    await failedOnLeaving(new BackupError('generic'));
+    const list = jest.spyOn(drive, 'list');
+    list.mockClear();
+    await expect(retryFailedBackup()).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect((await readBackupState()).lastError).toBe('generic');
+    expect(nextRetryDelayMs('generic', clock, true)).toBeNull();
+    list.mockRestore();
   });
 
   test('a failure only the user can fix is not retried: missing permission, a full Drive', async () => {
@@ -938,7 +1502,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     expect((await readBackupState()).lastError).toBe('drive_full');
 
     await writeBackupState({ lastError: 'permission' });
-    clock += RETRY_GAP_MS;
+    clock += BACKOFF_DELAYS_MS[0];
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(list).not.toHaveBeenCalled();
   });
@@ -950,7 +1514,7 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     list.mockClear();
     await expect(retryFailedBackup()).resolves.toBeNull();
     await writeBackupState({ lastError: 'offline', conflict: { fileId: 'f9', createdAt: clock } });
-    clock += RETRY_GAP_MS;
+    clock += BACKOFF_DELAYS_MS[0];
     await expect(retryFailedBackup()).resolves.toBeNull();
     expect(list).not.toHaveBeenCalled();
   });

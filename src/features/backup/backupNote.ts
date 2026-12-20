@@ -21,7 +21,7 @@ const RELATIVE_UP_TO_DAYS = 7;
  * The note above the Settings Account card (owner, Dec 18): when the last backup was, in relative
  * words, or that it failed (tap to retry). Null when there is nothing to say: no Google account,
  * or linked with nothing backed up and nothing failed. Missing Drive permission counts as failed:
- * its retry is Google's consent.
+ * its retry is Google's consent. A merge that skipped rows shows that instead of the date (amber).
  */
 export function backupNote(
   t: TFunction,
@@ -34,6 +34,16 @@ export function backupNote(
     return { tone: 'failed', text: t('backup:note.failed') };
   }
   if (health.kind !== 'healthy') return null;
+
+  // The last merge skipped rows: the backup is healthy, but some of its rows did not come over.
+  // Amber, like an old backup — and it takes precedence over the date, since it needs the user.
+  if (state.lastMergeSkipped && state.lastMergeSkipped.total > 0) {
+    const { total, invalid, orphaned } = state.lastMergeSkipped;
+    return {
+      tone: 'stale',
+      text: t('backup:note.mergeSkipped', { total, invalid, orphaned }),
+    };
+  }
 
   const days = calendarDaysBetween(health.at, now);
   const tone: BackupNoteTone = days >= STALE_AFTER_DAYS ? 'stale' : 'ok';

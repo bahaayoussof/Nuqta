@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { reportError } from '@/services/diagnostics/sentry';
 
 /**
  * New APK versions from GitHub Releases, separate from the in-app (OTA) updates in appUpdate.ts.
@@ -29,6 +30,21 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  *   background: downloading, downloaded, installing).
  * - `available`: a newer APK; Home's card offers Download.
  * - `failed`: the download or the install failed; Home's banner offers Try again.
+ *
+ * Integrity: before any install, the downloaded APK is verified against the release's
+ * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
+ * the file is hashed natively, streamed in 8 KiB chunks, and compared with the published
+ * hash. A mismatch refuses the install, deletes the file and reports to Sentry — a tampered
+ * or corrupt download never installs. A release with no `.sha256` asset (cut before the
+ * workflow published hashes) still installs, but reports to Sentry: refusing it would
+ * brick updates from every older release, and the hash protects the download path, not the
+ * release itself — an attacker who could strip the asset from the release listing could
+ * also replace the APK and its hash. The same fail-open applies when the native module
+ * predates `sha256File` (an APK built before the next native rebuild): the install goes on
+ * and reports, so verification becomes effective one native release after this lands.
+ * A release that does list a hash is never installed unverified: when the hash can't be read
+ * (no connection, a timeout, a malformed file) the install waits, and Try again (or the next
+ * leave) reads it again.
  */
 export type ApkUpdatePhase =
   'idle' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'failed';
@@ -44,6 +60,8 @@ export interface ApkRelease {
   version: string;
   url: string;
   size: number;
+  /** The release's `.sha256` asset for this APK, or null when the release has none. */
+  sha256Url: string | null;
 }
 
 interface ApkUpdateState {
@@ -124,14 +142,91 @@ export function pickRelease(releases: unknown): ApkRelease | null {
     );
     if (!apk || typeof apk.browser_download_url !== 'string') continue;
     if (!apk.browser_download_url.startsWith('https://github.com/')) continue;
+    // The hash asset for this exact APK, published next to it by release.yml.
+    const hash = (r.assets ?? []).find(
+      (a) => typeof a.name === 'string' && a.name === `${apk.name}.sha256`,
+    );
+    const sha256Url =
+      hash &&
+      typeof hash.browser_download_url === 'string' &&
+      hash.browser_download_url.startsWith('https://github.com/')
+        ? hash.browser_download_url
+        : null;
     if (best && !isNewer(version, best.version)) continue;
     best = {
       version,
       url: apk.browser_download_url,
       size: typeof apk.size === 'number' ? apk.size : 0,
+      sha256Url,
     };
   }
   return best;
+}
+
+/**
+ * The `sha256sum` output for the APK: "<64 lowercase hex>  <filename>" (two spaces) or
+ * "<hex> *<filename>" (binary mode). The filename is ignored: the asset's name already ties
+ * it to the APK. Null for anything else — a malformed hash file cannot verify anything.
+ */
+export function parseSha256File(text: string): string | null {
+  // sha256sum writes lowercase; PowerShell's Get-FileHash and others write uppercase.
+  const first = (text.trim().split(/\s+/, 1)[0] ?? '').toLowerCase();
+  return /^[0-9a-f]{64}$/.test(first) ? first : null;
+}
+
+/** How long the hash file may take: a stalled request must never hold the update lock. */
+export const HASH_FETCH_TIMEOUT_MS = 15_000;
+
+export type ApkVerification =
+  | { status: 'verified' }
+  | { status: 'mismatch' }
+  | {
+      status: 'unverified';
+      reason: 'no-hash-asset' | 'hash-fetch-failed' | 'hash-malformed' | 'native-unavailable';
+    };
+
+/**
+ * Verifies the downloaded APK against the release's published hash. Never throws: anything
+ * that stops the check (no hash asset, the hash file unreadable or malformed, the native
+ * module predating `sha256File`) is 'unverified', and only an actual difference is a
+ * 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
+ * and reports (see the module comment).
+ */
+export async function verifyApkFile(
+  release: ApkRelease,
+  fileUri: string,
+): Promise<ApkVerification> {
+  if (!release.sha256Url) return { status: 'unverified', reason: 'no-hash-asset' };
+  let expected: string | null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HASH_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(release.sha256Url, {
+      headers: { Accept: 'text/plain' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return { status: 'unverified', reason: 'hash-fetch-failed' };
+    expected = parseSha256File(await res.text());
+  } catch {
+    return { status: 'unverified', reason: 'hash-fetch-failed' };
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!expected) return { status: 'unverified', reason: 'hash-malformed' };
+  let actual: string;
+  try {
+    if (!NuqtaAppUpdater || typeof NuqtaAppUpdater.sha256File !== 'function') {
+      return { status: 'unverified', reason: 'native-unavailable' };
+    }
+    actual = await NuqtaAppUpdater.sha256File(fileUri);
+  } catch {
+    return { status: 'unverified', reason: 'native-unavailable' };
+  }
+  const normalized = actual.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+    return { status: 'unverified', reason: 'native-unavailable' };
+  }
+  return normalized === expected ? { status: 'verified' } : { status: 'mismatch' };
 }
 
 /** The installed version: the APK's own, or the app config's in APKs without the module. */
@@ -147,6 +242,31 @@ export function installedVersion(): string | null {
 
 function apkPath(version: string): string {
   return `${FileSystem.cacheDirectory ?? ''}nuqta-${version}.apk`;
+}
+
+/**
+ * Deletes every other `nuqta-*.apk` in the cache: only the newest download stays, so old APKs
+ * never accumulate. With no version to keep (the installed APK is already the newest) every one
+ * goes, so the APK that just installed doesn't sit in the cache (about 30 MB) until the next
+ * update. Best effort — a file that cannot be deleted is left for the next time.
+ */
+async function cleanupOldApks(keepVersion: string | null): Promise<void> {
+  const dir = FileSystem.cacheDirectory;
+  if (!dir) return;
+  let names: string[];
+  try {
+    names = await FileSystem.readDirectoryAsync(dir);
+  } catch {
+    return;
+  }
+  const keep = keepVersion === null ? null : `nuqta-${keepVersion}.apk`;
+  await Promise.all(
+    names
+      .filter((name) => /^nuqta-.*\.apk$/.test(name) && name !== keep)
+      .map((name) =>
+        FileSystem.deleteAsync(dir + name, { idempotent: true }).catch(() => undefined),
+      ),
+  );
 }
 
 let running: Promise<void> | null = null;
@@ -170,7 +290,11 @@ async function check(now: number): Promise<void> {
     return; // Offline or rate-limited: say nothing, try again on a later check.
   }
   const installed = installedVersion();
-  if (!release || !installed || !isNewer(release.version, installed)) return;
+  if (!release || !installed || !isNewer(release.version, installed)) {
+    // Up to date: an APK left from the update that installed it (or an older one) can go.
+    if (NuqtaAppUpdater && installed) await cleanupOldApks(null);
+    return;
+  }
   if (!NuqtaAppUpdater) {
     if (useApkUpdate.getState().openedVersion === release.version) return;
     useApkUpdate.setState({ phase: 'available', release, failedStep: null });
@@ -183,6 +307,7 @@ async function check(now: number): Promise<void> {
   const info = await FileSystem.getInfoAsync(path).catch(() => null);
   if (info?.exists && release.size > 0 && 'size' in info && info.size === release.size) {
     useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
+    await cleanupOldApks(release.version);
     await afterDownload();
     return;
   }
@@ -218,6 +343,7 @@ async function download(): Promise<void> {
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
     return;
   }
+  await cleanupOldApks(release.version);
   await afterDownload();
 }
 
@@ -257,9 +383,50 @@ async function afterDownload(): Promise<void> {
   await install();
 }
 
+/**
+ * Every install goes through here (after a download, from a cached download, on leave, on
+ * retry), so the hash check lives here and nowhere else: the APK is verified against the
+ * release's published hash before Android ever sees it. A mismatch deletes the file and
+ * fails as a download failure, so Try again re-downloads (and re-verifies) instead of
+ * retrying the same bad file. 'unverified' installs and reports (see the module comment).
+ */
 async function install(): Promise<void> {
-  const { fileUri } = useApkUpdate.getState();
-  if (!NuqtaAppUpdater || !fileUri) return;
+  const { fileUri, release } = useApkUpdate.getState();
+  if (!NuqtaAppUpdater || !fileUri || !release) return;
+  const verification = await verifyApkFile(release, fileUri);
+  if (verification.status === 'mismatch') {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+    reportError(
+      'apk-update',
+      new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
+    );
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'download', fileUri: null });
+    return;
+  }
+  if (
+    verification.status === 'unverified' &&
+    (verification.reason === 'hash-fetch-failed' || verification.reason === 'hash-malformed')
+  ) {
+    // The release lists a hash but it couldn't be read: never install unverified. The file
+    // stays; Try again (or the next leave) reads the hash again. A malformed file is the
+    // release's own mistake, so it is reported; a failed fetch is only a bad connection.
+    if (verification.reason === 'hash-malformed') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 file malformed for Nuqta ${release.version}: not installing`),
+      );
+    }
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+    return;
+  }
+  if (verification.status === 'unverified') {
+    reportError(
+      'apk-update',
+      new Error(
+        `APK SHA-256 unavailable for Nuqta ${release.version} (${verification.reason}): installing unverified`,
+      ),
+    );
+  }
   useApkUpdate.setState({ phase: 'installing', confirmPending: false });
   try {
     const result = await NuqtaAppUpdater.installApk(fileUri);

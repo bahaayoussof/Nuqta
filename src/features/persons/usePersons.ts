@@ -1,8 +1,12 @@
 import {
+  infiniteQueryOptions,
+  keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
@@ -18,13 +22,20 @@ import {
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import { invalidStoredPhones } from '@/lib/phone';
+import { LIST_PAGE_SIZE } from '@/services/local/localStore';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { Person, PersonInput } from '@/types/persons';
+
+import type { BalanceFilter } from './search';
 
 /** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
 export const personsKeys = {
   all: ['persons'] as const,
   list: ['persons', 'list'] as const,
+  /** Every Persons tab page, whatever the search and filter. */
+  pages: ['persons', 'page'] as const,
+  page: (params: { query: string; filter: BalanceFilter }) => ['persons', 'page', params] as const,
+  counts: ['persons', 'counts'] as const,
   detail: (id: string) => ['persons', 'detail', id] as const,
 };
 
@@ -99,6 +110,38 @@ export const personsListQueryOptions = queryOptions({
   ...LOCAL_READ,
 });
 
+/**
+ * The Persons tab page: SQL-paged persons for one search + balance filter, in normalized-name
+ * order. The next offset comes from the matching total, so a full last page costs no empty
+ * fetch.
+ */
+export const personsPageQueryOptions = (params: { query: string; filter: BalanceFilter }) =>
+  infiniteQueryOptions({
+    queryKey: personsKeys.page(params),
+    queryFn: ({ pageParam }) =>
+      personsRepository.listPersonsPage({
+        query: params.query,
+        status: params.filter,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.length * LIST_PAGE_SIZE;
+      return loaded < lastPage.total ? loaded : undefined;
+    },
+    // A new search or filter keeps the rows (and the chips) on screen until its first page
+    // lands, instead of a spinner on every keystroke or chip tap.
+    placeholderData: keepPreviousData,
+    ...LOCAL_READ,
+  });
+
+/** Persons chip counts over every active person (not narrowed by search). */
+export const personsCountsQueryOptions = queryOptions({
+  queryKey: personsKeys.counts,
+  queryFn: () => personsRepository.countPersonsByStatus(),
+  ...LOCAL_READ,
+});
+
 export type PersonsErrorKey = 'errors.generic' | 'errors.notFound' | 'errors.storageFull';
 
 /** Maps a failed persons call to its `persons`-namespace copy (contracts/persons-service.md). */
@@ -135,6 +178,24 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
+type PersonsPage = Awaited<ReturnType<typeof personsRepository.listPersonsPage>>;
+
+/** A Persons tab cache with one person taken out of every page that holds them. */
+export function withoutPerson(
+  data: InfiniteData<PersonsPage, number>,
+  id: string,
+): InfiniteData<PersonsPage, number> {
+  if (!data.pages.some((page) => page.items.some((p) => p.id === id))) return data;
+  return {
+    ...data,
+    // Every page carries the same total (one match fewer now).
+    pages: data.pages.map((page) => ({
+      items: page.items.filter((p) => p.id !== id),
+      total: Math.max(0, page.total - 1),
+    })),
+  };
+}
+
 export interface DeletePersonVariables {
   id: string;
 }
@@ -153,9 +214,18 @@ export function archivePersonMutationOptions(queryClient: QueryClient) {
       queryClient.setQueryData<Person[]>(personsKeys.list, (list) =>
         list?.filter((person) => person.id !== id),
       );
+      // The Persons tab reads its SQL pages, not the list: the person leaves every cached page at
+      // once too (the refetch below brings the pages and totals back in line).
+      queryClient.setQueriesData<InfiniteData<PersonsPage, number>>(
+        { queryKey: personsKeys.pages },
+        (data) => data && withoutPerson(data, id),
+      );
       // Not returned: the caller's onSuccess (leaving the screen) doesn't wait for the refetch.
       void queryClient.invalidateQueries({ queryKey: personsKeys.all });
       void queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+      // Their transactions go too, so each occasion's transaction count on the Occasions tab
+      // changes (the key is spelled out: useOccasions imports this module).
+      void queryClient.invalidateQueries({ queryKey: ['occasions', 'page'] });
     },
     networkMode: 'always' as const,
   };
@@ -192,6 +262,45 @@ export function usePersons() {
     loading: (query.isPending || balances.loading) && failed === null,
     error: failed !== null ? personsErrorKey(failed) : null,
     retry,
+  };
+}
+
+/**
+ * The Persons tab page: SQL-paged persons for one search + balance filter, the chip counts,
+ * and the matching total — the tab never holds more than its loaded pages. The full-list
+ * `usePersons` stays for the transaction forms' person picker, which must show everyone.
+ */
+export function usePersonsPage({ query, filter }: { query: string; filter: BalanceFilter }) {
+  const pages = useInfiniteQuery(personsPageQueryOptions({ query, filter }));
+  const countsQuery = useQuery(personsCountsQueryOptions);
+  const persons = useMemo(
+    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
+    [pages.data],
+  );
+  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
+  const failed = pages.isError ? pages.error : countsQuery.error;
+  const { refetch: refetchPages } = pages;
+  const { refetch: refetchCounts } = countsQuery;
+  const retry = useCallback(() => {
+    void refetchPages();
+    void refetchCounts();
+  }, [refetchPages, refetchCounts]);
+  return {
+    persons,
+    counts: countsQuery.data ?? { all: 0, positive: 0, negative: 0, settled: 0 },
+    total,
+    loading: (pages.isPending || countsQuery.isPending) && failed === null,
+    error: failed !== null ? personsErrorKey(failed) : null,
+    retry,
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
+    hasMore: pages.hasNextPage ?? false,
+    isFetchingNextPage: pages.isFetchingNextPage,
   };
 }
 

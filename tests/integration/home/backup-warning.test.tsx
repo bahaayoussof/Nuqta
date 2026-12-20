@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { BackupWarning, RETRY_WHILE_SHOWN_MS } from '@/features/backup/BackupWarning';
+import { BackupWarning } from '@/features/backup/BackupWarning';
 import i18n from '@/i18n';
 import { readBackupState, writeBackupState } from '@/services/backup/deviceState';
 
@@ -17,15 +17,18 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) 
 const mockRetry = jest.fn(async (): Promise<unknown> => null);
 /** Whether this device holds data Drive doesn't have yet. */
 const mockUnsaved = jest.fn(async () => true);
+/** How long until the next retry tick (null = none due); the tick only runs when this says so. */
+const mockDelay = jest.fn((): number | null => null);
 jest.mock('@/services/backup/backupService', () => ({
   ...jest.requireActual('@/services/backup/backupService'),
   retryFailedBackup: () => mockRetry(),
   hasUnsavedChanges: () => mockUnsaved(),
+  nextRetryDelayMs: (...args: unknown[]) => mockDelay(...args),
 }));
 
 const PERMISSION = 'النسخ مش شغال — محتاج إذن جوجل. اضغط للتفعيل.';
 const OFFLINE = 'النسخ هيشتغل أول ما النت يرجع.';
-const DRIVE_NEVER = 'النسخ فشل — لسه مفيش نسخة ناجحة.';
+const ERROR = 'حصل خطأ. حاول تاني.';
 let tree: ReactTestRenderer | null = null;
 let client: QueryClient;
 
@@ -58,6 +61,8 @@ beforeEach(async () => {
   mockRetry.mockResolvedValue(null);
   mockUnsaved.mockReset();
   mockUnsaved.mockResolvedValue(true);
+  mockDelay.mockReset();
+  mockDelay.mockReturnValue(null);
 });
 
 afterEach(async () => {
@@ -110,24 +115,27 @@ test('"no internet" on a working connection: the retry backs up and nothing show
   expect((await readBackupState()).warningsShown).toBe(0);
 });
 
-test('still no internet after the retry: the warning shows, once', async () => {
+test('still no internet after the retry: no banner (offline is normal), and it never counts as shown', async () => {
   await AsyncStorage.setItem('nuqta.backup', JSON.stringify(offline));
   await launch();
   expect(mockRetry).toHaveBeenCalledTimes(1);
-  expect(texts()).toEqual([OFFLINE]);
-  expect((await readBackupState()).warningsShown).toBe(1);
+  expect(texts()).toEqual([]);
+  expect(texts()).not.toContain(OFFLINE);
+  expect((await readBackupState()).warningsShown).toBe(0);
 });
 
 test('while it shows, its text follows the latest failure', async () => {
   await AsyncStorage.setItem('nuqta.backup', JSON.stringify(offline));
   await launch();
-  expect(texts()).toEqual([OFFLINE]);
+  // Offline never shows a banner; the failure that follows it does.
+  expect(texts()).toEqual([]);
   await act(async () => {
     await writeBackupState({ lastError: 'generic' });
     await client.invalidateQueries();
   });
   await flush();
-  expect(texts()).toEqual([DRIVE_NEVER]);
+  // An unexpected failure is neither "no internet" nor a Drive error.
+  expect(texts()).toEqual([ERROR]);
 });
 
 test('nothing waiting to be uploaded: no warning, whatever the last attempt said', async () => {
@@ -138,12 +146,13 @@ test('nothing waiting to be uploaded: no warning, whatever the last attempt said
   expect((await readBackupState()).warningsShown).toBe(0);
 });
 
-test('shown while offline, it goes by itself once the connection is back', async () => {
-  const setIntervalSpy = jest.spyOn(global, 'setInterval');
+test('a retryable failure is tried again on the backoff delay, even with no banner', async () => {
+  const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+  mockDelay.mockReturnValue(1000);
   await AsyncStorage.setItem('nuqta.backup', JSON.stringify(offline));
   await launch();
-  expect(texts()).toEqual([OFFLINE]);
-  const call = setIntervalSpy.mock.calls.find(([, ms]) => ms === RETRY_WHILE_SHOWN_MS);
+  expect(texts()).toEqual([]); // offline: no banner, but the retry tick is still scheduled
+  const call = setTimeoutSpy.mock.calls.find(([, ms]) => ms === 1000);
   expect(call).toBeDefined();
 
   // A minute later the connection is back: the retry backs up.
@@ -153,6 +162,7 @@ test('shown while offline, it goes by itself once the connection is back', async
   });
   await act(async () => (call![0] as () => void)());
   await flush();
+  expect(mockRetry).toHaveBeenCalledTimes(2);
   expect(texts()).toEqual([]);
-  setIntervalSpy.mockRestore();
+  setTimeoutSpy.mockRestore();
 });

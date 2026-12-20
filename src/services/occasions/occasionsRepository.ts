@@ -89,6 +89,34 @@ export function listActiveOccasions(): Promise<Occasion[]> {
   return local(async (store) => (await store.list('occasion')).map(toOccasion).sort(byDateDesc));
 }
 
+/** An Occasions tab page row: the occasion with its transaction count. */
+export interface OccasionPageItem extends Occasion {
+  transactionCount: number;
+}
+
+/** One page of the Occasions tab: newest date first, undated last, with the matching total. */
+export function listOccasionsPage(params: {
+  query?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: OccasionPageItem[]; total: number }> {
+  return local(async (store) => {
+    const { items, total } = await store.listOccasionsPage(params);
+    return {
+      items: items.map((row) => ({
+        ...toOccasion(row),
+        transactionCount: row.transaction_count,
+      })),
+      total,
+    };
+  });
+}
+
+/** How many active occasions exist at all — the Occasions tab empty state. */
+export function countActiveOccasions(): Promise<number> {
+  return local((store) => store.countOccasions());
+}
+
 /** One own occasion by id, active or archived (FR-022: records keep resolving their occasion). */
 export function getOccasion(id: string): Promise<Occasion> {
   return local(async (store) => {

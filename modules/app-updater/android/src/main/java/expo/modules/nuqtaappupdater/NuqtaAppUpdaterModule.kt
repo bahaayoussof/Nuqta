@@ -17,6 +17,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.security.MessageDigest
 
 private const val ACTION_INSTALL_STATUS = "expo.modules.nuqtaappupdater.INSTALL_STATUS"
 
@@ -69,6 +70,40 @@ class NuqtaAppUpdaterModule : Module() {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
     val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+  }
+
+  /**
+   * Whether the phone has a network that claims internet access, from the OS network state — no
+   * request is fired to test it. NET_CAPABILITY_VALIDATED is deliberately not required: Android
+   * sets it only after its own connectivity check reaches Google, which fails behind some VPNs,
+   * private DNS and networks that block that check, and lags a few seconds after a network
+   * change — the internet works there, but backups would never run. A network that really has
+   * no upstream (captive portal) makes the request itself fail, which reads as offline.
+   */
+  @SuppressLint("MissingPermission")
+  private fun isOnline(): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+  }
+
+  /**
+   * SHA-256 hex (lowercase) of the file at this file:// path, streamed in 8 KiB chunks so
+   * the file is never loaded into memory whole. Verifies a downloaded APK against the
+   * `.sha256` asset of its GitHub release before installing it.
+   */
+  private fun sha256File(path: String): String {
+    val file = File(Uri.parse(path).path ?: path)
+    if (!file.isFile) throw UpdaterException("E_HASH", "File not found")
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+      val buffer = ByteArray(8192)
+      var read: Int
+      while (input.read(buffer).also { read = it } != -1) {
+        digest.update(buffer, 0, read)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
   }
 
   private fun startActivity(intent: Intent) {
@@ -173,6 +208,15 @@ class NuqtaAppUpdaterModule : Module() {
     Function("installerPackageName") { installerPackageName() }
 
     Function("isUnmeteredNetwork") { isUnmeteredNetwork() }
+
+    /** Whether the phone has a network with internet access (OS network state, no request). */
+    Function("isOnline") { isOnline() }
+
+    /**
+     * SHA-256 hex of the file at this file:// path, streamed in 8 KiB chunks. Used to verify
+     * a downloaded APK against its release's `.sha256` asset before installing it.
+     */
+    AsyncFunction("sha256File") { path: String -> sha256File(path) }
 
     Function("canRequestPackageInstalls") { canRequestPackageInstalls() }
 

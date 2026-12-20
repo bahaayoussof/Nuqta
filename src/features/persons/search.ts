@@ -1,26 +1,8 @@
 import type { BalanceStatus } from '@/lib/balance';
+import { matchesSearch, normalizeForSearch } from '@/lib/search';
 
-/**
- * Client-side name/relationship search over the loaded active list (research R11). Both sides are folded the
- * same way so `احمد` finds `أحمد`, tashkeel/tatweel never block a match, and Arabic-Indic digits
- * match ASCII ones.
- */
-export function normalizeForSearch(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
-}
-
-/** True when the normalized text contains the normalized query; an empty query matches all. */
-export function matchesSearch(text: string, query: string): boolean {
-  return normalizeForSearch(text).includes(normalizeForSearch(query));
-}
+/** The folding lives in `lib/search` now: the store layer maintains the search columns from it. */
+export { matchesSearch, normalizeForSearch };
 
 /** The Persons List balance filter (chips + filter sheet, DA1): all, or one derived status. */
 export type BalanceFilter = 'all' | BalanceStatus;

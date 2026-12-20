@@ -157,6 +157,38 @@ test('a backup on Drive is shown with its counts before anything is replaced', a
   expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
 });
 
+// Phone test (Dec 20): stopping the app on "Backup found" brought back the welcome screen, so
+// the backup was only offered again after going through Google's screens once more.
+test('stopped on "Backup found": the next start offers that backup again, with no Google screen', async () => {
+  onDrive = [backup];
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts()).toContain(i18n.t('backup:start.foundTitle'));
+  // The app is stopped: the screen and its cached reads are gone, the sign-in stays.
+  await act(async () => tree?.unmount());
+  qc.clear();
+  link.mockClear();
+  await render();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(texts()).toContain(i18n.t('backup:start.foundTitle'));
+  expect(texts().some((s) => s.includes('9'))).toBe(true);
+  expect(link).not.toHaveBeenCalled();
+  await press(i18n.t('backup:start.startEmpty'));
+  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+});
+
+test('a first start, not signed in yet, shows the welcome screen', async () => {
+  onDrive = [backup];
+  await render();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(texts()).toContain(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts()).not.toContain(i18n.t('backup:start.foundTitle'));
+});
+
 test('use without an account: asks for a name, then opens the app, not linked', async () => {
   const harness = await openLocalHarness();
   try {

@@ -1,5 +1,6 @@
 import { LocalStoreError, type Db } from './db';
 
+import { normalizeForSearch } from '@/lib/search';
 import {
   OCCASION_NOTES_MAX_LENGTH,
   OCCASION_TITLE_MAX_LENGTH,
@@ -37,8 +38,64 @@ import {
  * 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9). The old store
  *   had no foreign keys and no length/type checks, so two pre-checks run first: a store that
  *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
- *   instead of losing data.
+ *   instead of losing data. A staged backup is the exception: `stageIncoming` drops the rows
+ *   migration 3 refuses (and reports them) instead of refusing the backup.
+ * 4 — normalized search text for the tab lists (SQL-backed search/filter/count): the
+ *   Arabic-aware folding the client search does (`lib/search` `normalizeForSearch`), stored per
+ *   row so a `LIKE` can match it. SQLite has no Arabic folding, so the columns are maintained
+ *   in JS by every write through `applyChange` and backfilled here once for existing rows (and
+ *   by the legacy import for rows copied from the old build).
  */
+/**
+ * Rows migration 3 refuses, as SELECTs returning their ids: rows that break the limits the
+ * forms enforce, and transactions pointing at a person or occasion that is not there. The
+ * migration itself throws on them (a live store must not lose data silently); the staged-backup
+ * cleanup (`stageIncoming` in `services/backup/storeFiles`) drops exactly these rows instead
+ * and reports them, then retries the migration. Kept next to the migration so the two can
+ * never drift apart — the migration counts them, the cleanup selects them.
+ */
+export type MigrationBlocker = {
+  table: RecordTable;
+  reason: 'invalid_data' | 'orphaned_references';
+  /** SELECT of the ids to refuse (or, for the cleanup, to drop). */
+  idsSql: string;
+};
+
+export const MIGRATION_3_BLOCKERS: ReadonlyArray<MigrationBlocker> = [
+  {
+    table: 'transactions',
+    reason: 'orphaned_references',
+    idsSql: `SELECT id FROM transactions t
+      WHERE t.person_id NOT IN (SELECT id FROM persons)
+         OR (t.occasion_id IS NOT NULL AND t.occasion_id NOT IN (SELECT id FROM occasions))`,
+  },
+  {
+    table: 'persons',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM persons
+      WHERE length(name) NOT BETWEEN 1 AND ${PERSON_NAME_MAX_LENGTH}
+         OR (relationship IS NOT NULL AND length(relationship) > ${PERSON_RELATIONSHIP_MAX_LENGTH})
+         OR (notes IS NOT NULL AND length(notes) > ${PERSON_NOTES_MAX_LENGTH})`,
+  },
+  {
+    table: 'occasions',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM occasions
+      WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
+         OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
+         OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
+  },
+  {
+    table: 'transactions',
+    reason: 'invalid_data',
+    idsSql: `SELECT id FROM transactions
+      WHERE direction NOT IN ('RECEIVED', 'PAID')
+         OR typeof(amount_minor) <> 'integer'
+         OR amount_minor NOT BETWEEN ${TRANSACTION_AMOUNT_MIN_MINOR} AND ${TRANSACTION_AMOUNT_MAX_MINOR}
+         OR (note IS NOT NULL AND length(note) > ${TRANSACTION_NOTE_MAX_LENGTH})`,
+  },
+];
+
 export const migrations: MigrationStep[] = [
   // 1 — persons, occasions, transactions and the device's own settings row.
   `
@@ -108,49 +165,15 @@ export const migrations: MigrationStep[] = [
   },
   // 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9).
   async (tx) => {
-    const bad = async (sql: string) => {
-      const [{ n }] = await tx.getAllAsync<{ n: number }>(sql);
-      return n > 0;
-    };
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM transactions t
-          WHERE t.person_id NOT IN (SELECT id FROM persons)
-             OR (t.occasion_id IS NOT NULL AND t.occasion_id NOT IN (SELECT id FROM occasions))`,
-      )
-    ) {
-      throw new LocalStoreError('orphaned_references');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM persons
-          WHERE length(name) NOT BETWEEN 1 AND ${PERSON_NAME_MAX_LENGTH}
-             OR (relationship IS NOT NULL AND length(relationship) > ${PERSON_RELATIONSHIP_MAX_LENGTH})
-             OR (notes IS NOT NULL AND length(notes) > ${PERSON_NOTES_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM occasions
-          WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
-             OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
-             OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
-    }
-    if (
-      await bad(
-        `SELECT count(*) AS n FROM transactions
-          WHERE direction NOT IN ('RECEIVED', 'PAID')
-             OR typeof(amount_minor) <> 'integer'
-             OR amount_minor NOT BETWEEN ${TRANSACTION_AMOUNT_MIN_MINOR} AND ${TRANSACTION_AMOUNT_MAX_MINOR}
-             OR (note IS NOT NULL AND length(note) > ${TRANSACTION_NOTE_MAX_LENGTH})`,
-      )
-    ) {
-      throw new LocalStoreError('invalid_data');
+    // The old store had no foreign keys and no length/type checks, so the rows that break
+    // them refuse the upgrade (the store is left at schema 2 and the error surfaces) instead
+    // of losing data. The checks live in `MIGRATION_3_BLOCKERS` above; the staged-backup
+    // cleanup drops exactly these rows instead of refusing.
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      const [{ n }] = await tx.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n FROM (${blocker.idsSql})`,
+      );
+      if (n > 0) throw new LocalStoreError(blocker.reason);
     }
     // The keys are DEFERRABLE INITIALLY DEFERRED: the merge deletes a person before the
     // transactions that point at it (they are deleted right after, in the same transaction), so
@@ -208,6 +231,18 @@ export const migrations: MigrationStep[] = [
     const violations = await tx.getAllAsync(`PRAGMA foreign_key_check`);
     if (violations.length > 0) throw new LocalStoreError('orphaned_references');
   },
+  // 4 — normalized search text for the tab lists. The columns are added with defaults (an empty
+  // string for the NOT NULL ones, NULL for the nullable ones), then backfilled from the text
+  // they fold — one UPDATE per row, because the folding is JS and SQL can't do it.
+  async (tx) => {
+    await tx.execAsync(`
+      ALTER TABLE persons ADD COLUMN name_norm TEXT NOT NULL DEFAULT '';
+      ALTER TABLE persons ADD COLUMN relationship_norm TEXT NULL;
+      ALTER TABLE occasions ADD COLUMN title_norm TEXT NOT NULL DEFAULT '';
+      ALTER TABLE transactions ADD COLUMN note_norm TEXT NULL;
+    `);
+    await backfillSearchText(tx);
+  },
 ];
 
 export const SCHEMA_VERSION = migrations.length;
@@ -220,8 +255,10 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   persons: [
     'id',
     'name',
+    'name_norm',
     'phone',
     'relationship',
+    'relationship_norm',
     'notes',
     'archived_at',
     'created_at',
@@ -230,6 +267,7 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
   occasions: [
     'id',
     'title',
+    'title_norm',
     'type',
     'occasion_date',
     'notes',
@@ -245,6 +283,7 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
     'amount_minor',
     'transaction_date',
     'note',
+    'note_norm',
     'archived_at',
     'created_at',
     'updated_at',
@@ -252,10 +291,79 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
 };
 
 /**
+ * The normalized search columns per record table, and the text column each folds. They are part
+ * of `TABLE_COLUMNS` (merge/restore copy them) but NOT of the columns a legacy notebook is
+ * copied from — the old build has no such columns, so the import copies the text and backfills
+ * them instead.
+ */
+export const SEARCH_COLUMNS: Record<
+  RecordTable,
+  readonly { column: string; source: string; nullable: boolean }[]
+> = {
+  persons: [
+    { column: 'name_norm', source: 'name', nullable: false },
+    { column: 'relationship_norm', source: 'relationship', nullable: true },
+  ],
+  occasions: [{ column: 'title_norm', source: 'title', nullable: false }],
+  transactions: [{ column: 'note_norm', source: 'note', nullable: true }],
+};
+
+/**
+ * Fills the normalized search columns from the text they fold (`name`, `relationship`, `title`,
+ * `note`), in the caller's transaction. Run by migration 4 for existing rows and by the legacy
+ * import for copied rows. One UPDATE per row: the folding is JS, so SQL can't do it.
+ */
+export async function backfillSearchText(tx: Db): Promise<void> {
+  // Only rows whose stored value differs are written: one awaited UPDATE per row is slow on a
+  // big notebook (migration 4 runs before the app opens), and most transactions have no note,
+  // so their note_norm is already right (NULL).
+  const persons = await tx.getAllAsync<{
+    id: string;
+    name: string;
+    relationship: string | null;
+    name_norm: string | null;
+    relationship_norm: string | null;
+  }>('SELECT id, name, relationship, name_norm, relationship_norm FROM persons');
+  for (const person of persons) {
+    const name = normalizeForSearch(person.name);
+    const relationship =
+      person.relationship === null ? null : normalizeForSearch(person.relationship);
+    if (name === person.name_norm && relationship === person.relationship_norm) continue;
+    await tx.runAsync('UPDATE persons SET name_norm = ?, relationship_norm = ? WHERE id = ?', [
+      name,
+      relationship,
+      person.id,
+    ]);
+  }
+  const occasions = await tx.getAllAsync<{ id: string; title: string; title_norm: string | null }>(
+    'SELECT id, title, title_norm FROM occasions',
+  );
+  for (const occasion of occasions) {
+    const title = normalizeForSearch(occasion.title);
+    if (title === occasion.title_norm) continue;
+    await tx.runAsync('UPDATE occasions SET title_norm = ? WHERE id = ?', [title, occasion.id]);
+  }
+  const transactions = await tx.getAllAsync<{
+    id: string;
+    note: string | null;
+    note_norm: string | null;
+  }>(
+    'SELECT id, note, note_norm FROM transactions WHERE note IS NOT NULL OR note_norm IS NOT NULL',
+  );
+  for (const transaction of transactions) {
+    const note = transaction.note === null ? null : normalizeForSearch(transaction.note);
+    if (note === transaction.note_norm) continue;
+    await tx.runAsync('UPDATE transactions SET note_norm = ? WHERE id = ?', [note, transaction.id]);
+  }
+}
+
+/**
  * Removes records the old "delete" only hid (`archived_at` set before schema 2): they go for good,
  * leaving a `deleted_records` marker, and a deleted occasion leaves its transactions. A hidden
  * person with transactions keeps the name only, so no balance changes. Run by migration 2 and
- * after the one-time import of the account-based notebook.
+ * after the one-time import of the account-based notebook. The search column is cleared only
+ * when it exists (migration 4): a schema-1 store has none yet, so naming it would refuse the
+ * upgrade ("no such column") instead of cleaning the store.
  */
 export async function purgeHidden(tx: Db): Promise<void> {
   const now = new Date().toISOString();
@@ -273,10 +381,21 @@ export async function purgeHidden(tx: Db): Promise<void> {
   `);
   await gone('occasions', 'archived_at IS NOT NULL');
   const kept = 'archived_at IS NOT NULL AND id IN (SELECT person_id FROM transactions)';
+  const hasNorm = (
+    await tx.getAllAsync<{ name: string }>('SELECT name FROM pragma_table_info(?, ?)', [
+      'persons',
+      'main',
+    ])
+  ).some((c) => c.name === 'relationship_norm');
+  const normSet = hasNorm ? ', relationship_norm = NULL' : '';
+  const normWhere = hasNorm ? ' OR relationship_norm IS NOT NULL' : '';
   await tx.execAsync(`
     UPDATE persons
-       SET phone = NULL, relationship = NULL, notes = NULL, updated_at = max(updated_at, '${now}')
-     WHERE ${kept} AND (phone IS NOT NULL OR relationship IS NOT NULL OR notes IS NOT NULL);
+       SET phone = NULL, relationship = NULL${normSet}, notes = NULL,
+           updated_at = max(updated_at, '${now}')
+     WHERE ${kept}
+       AND (phone IS NOT NULL OR relationship IS NOT NULL${normWhere}
+            OR notes IS NOT NULL);
   `);
   await gone(
     'persons',

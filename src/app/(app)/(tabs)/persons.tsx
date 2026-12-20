@@ -3,7 +3,6 @@ import {
   memo,
   useCallback,
   useDeferredValue,
-  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -21,16 +20,11 @@ import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { SectionTour } from '@/features/onboarding/SectionTour';
-import {
-  countByStatus,
-  filterPersons,
-  personSearchIndex,
-  type BalanceFilter,
-} from '@/features/persons/search';
+import type { BalanceFilter } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
   personsMutationKeys,
-  usePersons,
+  usePersonsPage,
   type PersonListItem,
 } from '@/features/persons/usePersons';
 
@@ -84,7 +78,6 @@ export default function PersonsScreen() {
     at?: string;
   }>();
   const filterRequest = `${filterParam ?? ''}:${filterAt ?? ''}`;
-  const { persons, loading, error, retry } = usePersons();
   const [query, setQuery] = useState('');
   const [prevFilterRequest, setPrevFilterRequest] = useState(filterRequest);
   const [filter, setFilter] = useState<BalanceFilter>(() =>
@@ -96,14 +89,20 @@ export default function PersonsScreen() {
       setFilter(filterParam);
     }
   }
-  const index = useMemo(() => personSearchIndex(persons), [persons]);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
-  const visible = useMemo(
-    () => filterPersons(persons, deferredQuery, filter, index),
-    [persons, deferredQuery, filter, index],
-  );
-  const counts = useMemo(() => countByStatus(persons), [persons]);
+  // SQL-paged persons for this search + filter: the screen holds the loaded pages only.
+  const {
+    persons,
+    counts,
+    total,
+    loading,
+    error,
+    retry,
+    fetchNextPage,
+    hasMore,
+    isFetchingNextPage,
+  } = usePersonsPage({ query: deferredQuery, filter });
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
@@ -137,7 +136,7 @@ export default function PersonsScreen() {
         action={{ label: t('retry'), onPress: retry }}
       />
     );
-  } else if (persons.length === 0) {
+  } else if (counts.all === 0) {
     body = (
       <StateView
         icon="users"
@@ -146,7 +145,7 @@ export default function PersonsScreen() {
         action={{ label: t('empty.action'), onPress: addPerson }}
       />
     );
-  } else if (visible.length === 0) {
+  } else if (total === 0) {
     body = (
       <StateView
         icon="search"
@@ -158,7 +157,7 @@ export default function PersonsScreen() {
     body = null;
   }
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
-  const rows = !loading && !error && visible.length > 0 ? visible : [];
+  const rows = !loading && !error && persons.length > 0 ? persons : [];
   const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
   // The first row carries the tour's person-card target.
   const renderItem = useCallback(
@@ -184,6 +183,15 @@ export default function PersonsScreen() {
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
+          onEndReached={() => {
+            if (hasMore && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={colors.primary} style={styles.loading} />
+            ) : null
+          }
           ListHeaderComponent={
             <View style={styles.header}>
               <View ref={searchRef} collapsable={false}>
@@ -194,7 +202,7 @@ export default function PersonsScreen() {
                   clearAccessibilityLabel={t('searchClear')}
                 />
               </View>
-              {!loading && !error && persons.length > 0 ? (
+              {!loading && !error && counts.all > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
               {rows.length > 0 ? (

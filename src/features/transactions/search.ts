@@ -1,4 +1,4 @@
-import { normalizeForSearch } from '@/features/persons/search';
+import { normalizeForSearch } from '@/lib/search';
 import type { Direction } from '@/types/transactions';
 
 /** Direction chips + filter sheet (FR-016): all, or one direction. */

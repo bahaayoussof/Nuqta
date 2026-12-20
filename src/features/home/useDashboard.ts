@@ -1,17 +1,17 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import { useBalances } from '@/features/transactions/useBalances';
-import { useTransactions } from '@/features/transactions/useTransactions';
-import { todayIso } from '@/lib/dates';
-
-import { monthlyTotals } from './cashFlow';
+import { useRecentTransactions } from '@/features/transactions/useTransactions';
 
 /**
- * Home read path (008): balances from the shared `useBalances()` hook, plus recent transactions
- * and monthly chart buckets from the Transactions cache. Reads only: no mutation, no sync call.
+ * Home read path (008): balances from the shared `useBalances()` hook, plus the recent
+ * transactions from their own page (the newest five). Home used to load the whole transactions
+ * list and slice five off it; the tab screens now page in SQL too (search, filters and counts
+ * run in SQL, see `usePersonsPage` and its siblings). Reads only: no mutation, no sync call.
  */
 export function useDashboard() {
-  const { transactions, loading: txLoading, error, retry: retryTx } = useTransactions();
+  const { transactions: recent, loading: txLoading, error, retry: retryTx } =
+    useRecentTransactions();
   const {
     owedToMe,
     iOwe,
@@ -20,11 +20,6 @@ export function useDashboard() {
     error: balancesError,
     retry: retryBalances,
   } = useBalances();
-  // The list is already newest date, then newest created (Transactions-tab order): no re-sort.
-  const recent = transactions.slice(0, 5);
-  // ponytail: `todayIso()` is read when the list changes, not at midnight; a Home left open across
-  // a month edge shows the old window until the next data change or remount.
-  const months = useMemo(() => monthlyTotals(transactions, todayIso()), [transactions]);
   const retry = useCallback(() => {
     retryTx();
     retryBalances();
@@ -34,11 +29,9 @@ export function useDashboard() {
     loading: txLoading || balancesLoading,
     error: error ?? (balancesError ? 'errors.generic' : null),
     retry,
-    transactions,
     owedToMe,
     iOwe,
     net,
     recent,
-    months,
   };
 }

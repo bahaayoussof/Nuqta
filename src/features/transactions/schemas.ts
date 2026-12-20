@@ -38,7 +38,7 @@ export const transactionSchema = z
     amount: z.string().transform((value, ctx) => {
       const parsed = parseAmount(value);
       if (!parsed.ok) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: AMOUNT_MESSAGE[parsed.error] });
+        ctx.addIssue({ code: 'custom', message: AMOUNT_MESSAGE[parsed.error] });
         return z.NEVER;
       }
       return parsed.minor;
@@ -54,7 +54,6 @@ export const transactionSchema = z
   })
   .transform(({ amount, ...rest }) => ({ ...rest, amountMinor: amount })) satisfies z.ZodType<
   TransactionInput,
-  z.ZodTypeDef,
   unknown
 >;
 

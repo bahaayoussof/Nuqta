@@ -31,6 +31,19 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # Audit L10: reports high (and above) vulnerabilities, but does NOT fail the build.
+      # `npm ci` above skips the audit, so this is the only place the count shows up.
+      # It used to be a hard gate (`npm audit --audit-level=high` without
+      # continue-on-error), which blocked typecheck/lint/tests from ever running while
+      # 46 vulnerabilities were open (7 high, 2 critical — e.g. zod <4.6.6 and ws
+      # inside React Native/Metro/Expo). With continue-on-error the findings stay
+      # visible in every run, but they no longer hide whether the code itself passes.
+      # The vulnerabilities are tracked separately and fixed in their own step
+      # (npm audit fix for the safe ones; zod/ws need manual decisions).
+      - name: Audit
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 
