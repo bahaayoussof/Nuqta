@@ -1,13 +1,18 @@
 {
   "conflict": {
+    "a11yHint": "Applies the selected option to your Drive backup and device data.",
     "body": "A backup on Google Drive was made from another device {{date}} and has things this device doesn't. What should we do?",
+    "cardHint": "It has data not present on this device",
+    "cardTitle": "Latest backup on Drive from another device",
+    "confirm": "Confirm",
+    "holdHint": "Press and hold for 2 seconds to confirm",
     "keepMine": "Keep this device's copy",
-    "keepMineHint": "This device's copy becomes the latest on Drive. Things only in the Drive backup won't show here.",
+    "keepMineHint": "This device's copy becomes the latest on Drive",
     "later": "Later",
     "merge": "Merge both",
-    "mergeHint": "Everything from both devices stays. If the same item changed on both, the latest change wins.",
+    "mergeHint": "Everything from both devices stays, and the latest edit wins",
     "restore": "Restore the Drive backup",
-    "restoreHint": "The data on this device is replaced by the Drive backup.",
+    "restoreHint": "The data on this device will be replaced by the Drive backup",
     "title": "The Drive backup is different"
   },
   "errors": {
