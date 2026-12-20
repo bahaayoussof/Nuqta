@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -114,7 +115,7 @@ function HistoryHeader({
   const [open, setOpen] = useState(false);
   const [rowWidth, setRowWidth] = useState(0);
   const [progress] = useState(() => new Animated.Value(0));
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
   const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
@@ -486,7 +487,7 @@ export default function OccasionDetailsScreen() {
               </View>
             </View>
           )}
-          ListFooterComponent={footer}
+          ListFooterComponent={footer ?? undefined}
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>

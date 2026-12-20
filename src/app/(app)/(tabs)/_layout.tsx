@@ -11,7 +11,7 @@ const tabNames: Record<string, BottomTabName> = {
   settings: 'settings',
 };
 
-function TabBar({ state, navigation }: BottomTabBarProps) {
+function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const routed = state.routes.flatMap((route, index) => {
     const name = tabNames[route.name];
     if (!name) return [];
@@ -20,7 +20,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         name,
         selected: state.index === index,
         onPress: () => {
-          if (state.index !== index) navigation.navigate(route.name);
+          if (state.index !== index) navigateToTab(route.key);
         },
       },
     ];

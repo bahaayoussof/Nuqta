@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewInstance } from 'react-native';
 
 import { joinIsolated } from '@/lib/bidi';
 import { formatCalendarDate } from '@/lib/dates';
@@ -36,7 +36,7 @@ export interface TransactionRowProps {
   variant?: 'grouped' | 'card';
   onPress?: () => void;
   /** The row itself (its margin excluded), e.g. a coach-mark target. */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }
 
 export function TransactionRow({

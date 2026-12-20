@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
@@ -47,7 +47,7 @@ const PersonListRow = memo(function PersonListRow({
   person: PersonListItem;
   onOpen: (id: string) => void;
   /** Tour target, on the first row only. */
-  cardRef?: RefObject<View | null>;
+  cardRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <PersonRow
@@ -120,9 +120,9 @@ export default function PersonsScreen() {
   const deleted = useMutationToast(personsMutationKeys.archive);
 
   const addPerson = () => router.push('/person/new' as Href);
-  const addRef = useRef<View>(null);
-  const searchRef = useRef<View>(null);
-  const cardRef = useRef<View>(null);
+  const addRef = useRef<ViewInstance>(null);
+  const searchRef = useRef<ViewInstance>(null);
+  const cardRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -190,7 +190,7 @@ export default function PersonsScreen() {
           ListFooterComponent={
             isFetchingNextPage ? (
               <ActivityIndicator color={colors.primary} style={styles.loading} />
-            ) : null
+            ) : undefined
           }
           ListHeaderComponent={
             <View style={styles.header}>
@@ -212,7 +212,7 @@ export default function PersonsScreen() {
               ) : null}
             </View>
           }
-          ListEmptyComponent={body}
+          ListEmptyComponent={body ?? undefined}
           renderItem={renderItem}
         />
         <ToastOverlay>

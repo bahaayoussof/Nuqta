@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Pressable, StyleSheet, type View } from 'react-native';
+import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './Icon';
@@ -35,7 +35,7 @@ export function Fab({
   onPress: () => void;
   aboveAction?: boolean;
   /** Coach-mark target (Home tour). */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }) {
   const insets = useSafeAreaInsets();
   const scheme = useElevationScheme();

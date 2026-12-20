@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewInstance } from 'react-native';
 
 import { Badge } from './Badge';
 import { Icon, type IconName } from './Icon';
@@ -18,7 +18,7 @@ export interface OccasionRowProps {
   icon: IconName;
   onPress: () => void;
   /** Coach-mark target: the count badge. */
-  countRef?: Ref<View>;
+  countRef?: Ref<ViewInstance>;
 }
 
 export function OccasionRow({

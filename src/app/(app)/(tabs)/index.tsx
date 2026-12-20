@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View, type ScrollView } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { CardSheet } from '@/design-system/CardSheet';
@@ -49,10 +49,10 @@ export default function HomeScreen() {
   const { data: backupState } = useBackupState();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const summaryRef = useRef<View>(null);
-  const addRef = useRef<View>(null);
-  const recentRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const summaryRef = useRef<ViewInstance>(null);
+  const addRef = useRef<ViewInstance>(null);
+  const recentRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {

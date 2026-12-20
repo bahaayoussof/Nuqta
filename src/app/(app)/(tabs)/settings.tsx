@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View, type ScrollView } from 'react-native';
+import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -51,9 +51,9 @@ export default function SettingsScreen() {
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
   const resetTours = useResetTours();
-  const themeRef = useRef<View>(null);
-  const replayRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const themeRef = useRef<ViewInstance>(null);
+  const replayRef = useRef<ViewInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said in the note, never silent. Closing it
   // shows nothing (the row still offers it).

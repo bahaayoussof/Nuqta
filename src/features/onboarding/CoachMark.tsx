@@ -10,7 +10,8 @@ import {
   Text,
   View,
   useWindowDimensions,
-  type ScrollView,
+  type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -20,7 +21,7 @@ import { colorsDark } from '@/design-system/palette';
 import { createStyles, radius, SheetScope, spacing, useColors } from '@/design-system/tokens';
 
 export interface CoachStep {
-  target: RefObject<View | null>;
+  target: RefObject<ViewInstance | null>;
   title: string;
   body: string;
   /**
@@ -93,7 +94,7 @@ export function CoachMark({
   onFinish,
 }: {
   steps: CoachStep[];
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   onFinish: () => void;
 }) {
   const styles = useStyles();
