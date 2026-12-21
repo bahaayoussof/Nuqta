@@ -129,7 +129,7 @@ async function readMainHeader(file: File): Promise<MainHeader> {
   }
   const handle = file.open(FileMode.ReadOnly);
   try {
-    return { header: handle.readBytes(Math.min(HEADER, length)), length };
+    return { header: await handle.readBytes(Math.min(HEADER, length)), length };
   } finally {
     handle.close();
   }

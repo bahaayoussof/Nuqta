@@ -1,114 +1,145 @@
 {
-  "store": {
-    "opening": "Getting your data ready…",
-    "failed": "We couldn't open your data. Try again.",
-    "upgradeFailed": "We couldn't open your data on this device. Nothing was changed.",
-    "storageFull": "Your device is out of space. Free up some space and try again.",
-    "updateRequiredTitle": "Update the app",
-    "updateRequiredBody": "Your data on this device was made by a newer version of the app. Update the app to open it. Your data is unchanged.",
-    "unreadableBody": "The app can't read the data on this device. Update the app and try again. Your data is unchanged.",
-    "retry": "Try again"
-  },
-  "start": {
-    "tagline": "Record what you give and get with friends, and know who owes what.",
-    "foundTitle": "Backup found",
-    "foundBody": "Made {{date}}, with {{persons}} people, {{occasions}} occasions and {{transactions}} transactions.",
-    "confirm": "Restore this backup",
-    "continueWithGoogle": "Continue with Google",
-    "withoutGoogle": "Use without an account",
-    "startEmpty": "Start without this backup",
-    "nameTitle": "What's your name?",
-    "nameBody": "We'll use it to greet you on Home.",
-    "nameLabel": "Name",
-    "namePlaceholder": "Type your name",
-    "nameContinue": "Continue",
-    "nameClose": "Close"
-  },
-  "screen": {
-    "title": "Account",
-    "nameRow": "Name",
-    "nameEmpty": "Add your name",
-    "nameEditTitle": "Edit your name",
-    "nameEditBody": "It shows in the greeting on Home.",
-    "nameSave": "Save",
-    "nameSaved": "Name saved",
-    "back": "Back",
-    "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a folder named Nuqta in your Drive, so you can restore it on a new phone.",
-    "link": "Link Google Account",
-    "linkCaption": "Backs up to your Google",
-    "lastBackup": "Last backup: {{when}}",
-    "noBackupYet": "No backup yet",
-    "backupNow": "Back up your data",
-    "backedUp": "Backup saved",
-    "restore": "Restore from Google Drive",
-    "restored": "Your data is back",
-    "unlink": "Sign out",
-    "auto": "We back up on our own when you leave the app, if anything changed."
-  },
-  "restoreConfirm": {
-    "title": "Restore the Google Drive backup?",
-    "foundTitle": "We found a backup on Google Drive",
-    "foundBody": "You have a backup from {{date}}. Restore it to this device?",
-    "body": "The backup made {{date}} will replace all the data on this device.",
-    "confirm": "Restore",
-    "cancel": "Cancel",
-    "unsaved": "This device has changes that aren't saved to your account yet, and restoring will lose them."
-  },
-  "unlinkConfirm": {
-    "title": "Sign out of Google?",
-    "body": "Your data stays on this device and your backups stay on Drive. No new backups are made until you sign in again.",
-    "confirm": "Sign out",
-    "cancel": "Cancel"
-  },
   "conflict": {
-    "title": "The Drive backup is different",
+    "a11yHint": "Applies the selected option to your Drive backup and device data.",
     "body": "A backup on Google Drive was made from another device {{date}} and has things this device doesn't. What should we do?",
-    "merge": "Merge both",
-    "mergeHint": "Everything from both devices stays. If the same item changed on both, the latest change wins.",
-    "restore": "Restore the Drive backup",
-    "restoreHint": "The data on this device is replaced by the Drive backup.",
+    "cardHint": "It has data not present on this device",
+    "cardTitle": "Latest backup on Drive from another device",
+    "confirm": "Confirm",
+    "holdHint": "Press and hold for 2 seconds to confirm",
     "keepMine": "Keep this device's copy",
-    "keepMineHint": "This device's copy becomes the latest on Drive. Things only in the Drive backup won't show here.",
-    "later": "Later"
-  },
-  "status": {
-    "healthy": "Last successful backup: {{date}}",
-    "failing": "Last attempt failed: {{date}} — {{reason}}",
-    "enable": "Turn on Google Drive backup"
-  },
-  "note": {
-    "today": "Last backup: today, {{time}}",
-    "yesterday": "Last backup: yesterday, {{time}}",
-    "twoDays": "Last backup: 2 days ago",
-    "days": "Last backup: {{days}} days ago",
-    "date": "Last backup: {{date}}",
-    "failed": "Backup failed. Tap to retry",
-    "retryA11y": "Try the backup again"
-  },
-  "reasons": {
-    "permission": "Google permission needed",
-    "offline": "No internet",
-    "driveFull": "Google Drive is full",
-    "storageFull": "Device is full",
-    "drive": "Google Drive error"
-  },
-  "warning": {
-    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on.",
-    "offline": "Backup will run as soon as you're back online.",
-    "drive": "Backup failed — last successful backup {{date}}.",
-    "driveNever": "Backup failed — no successful backup yet."
+    "keepMineHint": "This device's copy becomes the latest on Drive",
+    "later": "Later",
+    "merge": "Merge both",
+    "mergeHint": "Everything from both devices stays, and the latest edit wins",
+    "restore": "Restore the Drive backup",
+    "restoreHint": "The data on this device will be replaced by the Drive backup",
+    "title": "The Drive backup is different"
   },
   "errors": {
     "cancelled": "You cancelled linking. You can try again.",
-    "offline": "No internet. Check your connection and try again.",
+    "corrupt": "This backup is damaged and can't be restored.",
     "driveFull": "Your Google Drive is full, so the backup wasn't saved.",
+    "generic": "Something went wrong. Try again.",
+    "invalidData": "This backup has data that breaks the app's limits, so it can't be restored.",
+    "newerSchema": "This backup was made by a newer version of the app. Update the app first.",
+    "notFound": "There are no backups in the Nuqta folder on Google Drive for this account.",
+    "offline": "No internet. Check your connection and try again.",
+    "orphanedReferences": "This backup has transactions pointing at people or occasions that aren't there, so it can't be restored.",
     "permission": "The app no longer has access to Google Drive. Link it again.",
     "reconsent": "Drive needs your permission again",
     "setup": "Google linking isn't set up in this version of the app.",
-    "unavailable": "Google services aren't available on this device.",
-    "newerSchema": "This backup was made by a newer version of the app. Update the app first.",
-    "corrupt": "This backup is damaged and can't be restored.",
-    "notFound": "There are no backups in the Nuqta folder on Google Drive for this account.",
-    "generic": "Something went wrong. Try again."
+    "unavailable": "Google services aren't available on this device."
+  },
+  "note": {
+    "date": "Last backup: {{date}}",
+    "days": "Last backup: {{days}} days ago",
+    "failed": "Backup failed. Tap to retry",
+    "mergeSkipped": "The merge skipped {{total}} rows (invalid: {{invalid}}, pointing at missing data: {{orphaned}}).",
+    "retryA11y": "Try the backup again",
+    "today": "Last backup: today, {{time}}",
+    "twoDays": "Last backup: 2 days ago",
+    "yesterday": "Last backup: yesterday, {{time}}"
+  },
+  "reasons": {
+    "drive": "Google Drive error",
+    "driveFull": "Google Drive is full",
+    "generic": "Something went wrong",
+    "invalidData": "Data breaks the app's limits",
+    "offline": "No internet",
+    "orphanedReferences": "Transactions point at missing data",
+    "permission": "Google permission needed",
+    "storageFull": "Device is full"
+  },
+  "restoreConfirm": {
+    "body": "The backup made {{date}} will replace all the data on this device.",
+    "cancel": "Cancel",
+    "confirm": "Restore",
+    "foundBody": "You have a backup from {{date}}. Restore it to this device?",
+    "foundTitle": "We found a backup on Google Drive",
+    "title": "Restore the Google Drive backup?",
+    "unsaved": "This device has changes that aren't saved to your account yet, and restoring will lose them."
+  },
+  "screen": {
+    "auto": "We back up on our own when you leave the app, if anything changed.",
+    "back": "Back",
+    "backedUp": "Backup saved",
+    "backupNow": "Back up your data",
+    "folderDuplicate": "There is more than one folder named Nuqta on Google Drive. Delete the extras from Drive so backups go to the right folder.",
+    "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a folder named Nuqta in your Drive, so you can restore it on a new phone.",
+    "lastBackup": "Last backup: {{when}}",
+    "link": "Link Google Account",
+    "linkCaption": "Backs up to your Google",
+    "nameEditBody": "It shows in the greeting on Home.",
+    "nameEditTitle": "Edit your name",
+    "nameEmpty": "Add your name",
+    "nameRow": "Name",
+    "nameSave": "Save",
+    "nameSaved": "Name saved",
+    "noBackupYet": "No backup yet",
+    "restore": "Restore from Google Drive",
+    "restored": "Your data is back",
+    "title": "Account",
+    "unlink": "Sign out"
+  },
+  "start": {
+    "confirm": "Restore this backup",
+    "continueWithGoogle": "Continue with Google",
+    "foundBody": "Made {{date}}, with {{persons}}, {{occasions}} and {{transactions}}.",
+    "foundOccasions": {
+      "one": "1 occasion",
+      "two": "2 occasions",
+      "few": "{{n}} occasions",
+      "many": "{{n}} occasions"
+    },
+    "foundPersons": {
+      "one": "1 person",
+      "two": "2 people",
+      "few": "{{n}} people",
+      "many": "{{n}} people"
+    },
+    "foundTitle": "Backup found",
+    "foundTransactions": {
+      "one": "1 transaction",
+      "two": "2 transactions",
+      "few": "{{n}} transactions",
+      "many": "{{n}} transactions"
+    },
+    "nameBody": "We'll use it to greet you on the Home.",
+    "nameClose": "Close",
+    "nameContinue": "Continue",
+    "nameLabel": "Name",
+    "namePlaceholder": "Type your name",
+    "nameTitle": "What's your name?",
+    "startEmpty": "Start without this backup",
+    "tagline": "Record what you give and get with friends, and know who owes what.",
+    "withoutGoogle": "Use without an account"
+  },
+  "status": {
+    "enable": "Turn on Google Drive backup",
+    "failing": "Last attempt failed: {{date}} — {{reason}}",
+    "healthy": "Last successful backup: {{date}}"
+  },
+  "store": {
+    "failed": "We couldn't open your data. Try again.",
+    "legacyImportFailed": "We couldn't move the old data on this device, and it's unchanged. Try again.",
+    "opening": "Getting your data ready…",
+    "retry": "Try again",
+    "storageFull": "Your device is out of space. Free up some space and try again.",
+    "unreadableBody": "The app can't read the data on this device. Update the app and try again. Your data is unchanged.",
+    "updateRequiredBody": "Your data on this device was made by a newer version of the app. Update the app to open it. Your data is unchanged.",
+    "updateRequiredTitle": "Update the app",
+    "upgradeFailed": "We couldn't open your data on this device. Nothing was changed."
+  },
+  "unlinkConfirm": {
+    "body": "Your data stays on this device and your backups stay on Drive. No new backups are made until you sign in again.",
+    "cancel": "Cancel",
+    "confirm": "Sign out",
+    "title": "Sign out of Google?"
+  },
+  "warning": {
+    "drive": "Backup failed — last successful backup {{date}}.",
+    "driveNever": "Backup failed — no successful backup yet.",
+    "offline": "Backup will run as soon as you're back online.",
+    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on."
   }
 }

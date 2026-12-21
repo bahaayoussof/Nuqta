@@ -1,20 +1,23 @@
 // The one-time move of a notebook from the account-based build (`nuqta-<user id>.db`, with sync
 // columns and a newer schema version) into this build's `nuqta.db`, on real SQLite files.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { openStoreGate } from '@/features/store/useStoreGate';
+import { openStoreGate, storeGateStateOf } from '@/features/store/useStoreGate';
 import { isStarted } from '@/services/backup/deviceState';
+import { LocalStoreError } from '@/services/local/db';
 import { findLegacyStoreFile, importLegacyStore } from '@/services/local/legacyStore';
 import {
   closeLocalStore,
   createLocalStore,
+  currentStoreOrNull,
   openLocalStore,
   STORE_FILE,
 } from '@/services/local/localStore';
+import { listPersonsPage } from '@/services/persons/personsRepository';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -108,6 +111,17 @@ it('brings the old notebook over on first open with its profile; records it only
   expect(readdirSync(mockDir)).toContain(`nuqta-${USER}.db`);
 });
 
+it('a brought-over notebook gets normalized search text, so the tab finds it', async () => {
+  writeLegacyNotebook(USER, 'أمل');
+
+  await openLocalStore();
+
+  // The old build has no search columns: the import copies the text and backfills the fold.
+  const page = await listPersonsPage({ query: 'امل' });
+  expect(page.items.map((p) => p.name)).toEqual(['أمل']);
+  expect(page.total).toBe(1);
+});
+
 it('copies only once: a notebook that already holds data is left as it is', async () => {
   writeLegacyNotebook(USER, 'Amal');
   let store = await openLocalStore();
@@ -149,12 +163,41 @@ it('opens an empty notebook when there is no old one', async () => {
   expect(await importLegacyStore(store)).toBe(false);
 });
 
-it('an old notebook it cannot read leaves the store empty and opening still works', async () => {
+it('a failed copy is a retryable error (M4): the old file stays intact and nothing opens empty', async () => {
   writeFileSync(join(mockDir, `nuqta-${USER}.db`), 'not a database');
 
-  const store = await openLocalStore();
+  const error = await openLocalStore().catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(LocalStoreError);
+  expect((error as LocalStoreError).category).toBe('legacy_import_failed');
+  // The old file is untouched, so the next start retries instead of opening an empty ledger.
+  expect(readFileSync(join(mockDir, `nuqta-${USER}.db`), 'utf8')).toBe('not a database');
+  expect(currentStoreOrNull()).toBeNull();
+  const retry = await openLocalStore().catch((e: unknown) => e);
+  expect(retry).toBeInstanceOf(LocalStoreError);
+  expect((retry as LocalStoreError).category).toBe('legacy_import_failed');
+});
 
-  expect(await store.counts()).toEqual({ persons: 0, occasions: 0, transactions: 0 });
+it('a legacy notebook whose tables miss a column this build needs fails the same way, file intact', async () => {
+  const legacy = new DatabaseSync(join(mockDir, `nuqta-${USER}.db`));
+  legacy.exec(`
+    create table persons (id text primary key, name text not null, phone text, relationship text,
+      archived_at text, created_at text not null, updated_at text not null);
+    pragma user_version = 4;
+  `);
+  legacy
+    .prepare(`insert into persons (id, name, created_at, updated_at) values ('p1', 'Amal', 'c', 'u')`)
+    .run();
+  legacy.close();
+
+  const error = await openLocalStore().catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(LocalStoreError);
+  expect((error as LocalStoreError).category).toBe('legacy_import_failed');
+  // The old notebook is untouched: its rows are still there for the next try.
+  const check = new DatabaseSync(join(mockDir, `nuqta-${USER}.db`));
+  expect(check.prepare('SELECT id, name FROM persons').all()).toEqual([
+    { id: 'p1', name: 'Amal' },
+  ]);
+  check.close();
 });
 
 it('a brought-over notebook skips the start screen; an empty one still shows it', async () => {
@@ -164,4 +207,31 @@ it('a brought-over notebook skips the start screen; an empty one still shows it'
 
   expect(await openStoreGate()).toEqual({ started: true });
   expect(await isStarted()).toBe(true);
+});
+
+// --- the gate state for a failed import (M4) ----------------------------------------------------
+
+describe('storeGateStateOf', () => {
+  test.each([
+    ['legacy_import_failed', 'legacy_import_failed'],
+    ['newer_schema', 'update_required'],
+    ['unreadable', 'unreadable'],
+    ['upgrade_failed', 'upgrade_failed'],
+    ['storage_full', 'storage_full'],
+  ] as const)('%s → %s', (category, state) => {
+    expect(storeGateStateOf(new LocalStoreError(category))).toBe(state);
+  });
+
+  test('anything else → failed', () => {
+    for (const category of [
+      'io',
+      'owner_mismatch',
+      'orphaned_references',
+      'invalid_data',
+    ] as const) {
+      expect(storeGateStateOf(new LocalStoreError(category))).toBe('failed');
+    }
+    expect(storeGateStateOf(new Error('boom'))).toBe('failed');
+    expect(storeGateStateOf(null)).toBe('failed');
+  });
 });

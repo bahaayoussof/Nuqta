@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { normalizeForSearch } from '@/lib/search';
 import {
   createLocalStore,
   type LocalRecord,
@@ -75,6 +76,15 @@ export async function openLocalHarness(_unused?: string, path?: string): Promise
       ...fields,
     };
     const cols = TABLE_COLUMNS[table];
+    // Seeded rows are written straight to the table, past `applyChange`, so their normalized
+    // search columns are folded here — a seed without them would be invisible to the tab pages.
+    if (table === 'persons') {
+      row.name_norm = normalizeForSearch(String(row.name));
+      row.relationship_norm =
+        row.relationship === null ? null : normalizeForSearch(String(row.relationship));
+    } else {
+      row.title_norm = normalizeForSearch(String(row.title));
+    }
     await db.runAsync(
       `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
       cols.map((c) => row[c] ?? null),

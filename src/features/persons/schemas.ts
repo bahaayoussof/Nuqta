@@ -3,14 +3,19 @@ import { z } from 'zod';
 
 import { defaultCountry, isValidPhone, parsePhone, toE164, type CountryCode } from '@/lib/phone';
 import { zodFormResolver } from '@/lib/zodFormResolver';
-import type { PersonInput } from '@/types/persons';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+  type PersonInput,
+} from '@/types/persons';
 
-/** research R4 — mirrored by the `persons.name` check constraint. */
-export const PERSON_NAME_MAX_LENGTH = 100;
-
-/** research R17 — mirrored by the `persons.relationship` / `persons.notes` check constraints. */
-export const PERSON_RELATIONSHIP_MAX_LENGTH = 50;
-export const PERSON_NOTES_MAX_LENGTH = 500;
+/** The form limits, one source: the types own them, the schema re-exports them. */
+export {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+};
 
 /** Optional free text: trimmed (inner line breaks kept), empty → `null`, over `max` → `message`. */
 const optionalText = (max: number, message: string) =>
@@ -45,7 +50,7 @@ export const personSchema = z
   .transform(({ phone, phoneCountry, ...rest }) => ({
     ...rest,
     phone: phone === '' ? null : toE164(phone, phoneCountry as CountryCode),
-  })) satisfies z.ZodType<PersonInput, z.ZodTypeDef, unknown>;
+  })) satisfies z.ZodType<PersonInput, unknown>;
 
 /** Raw form values (strings) before parsing. */
 export interface PersonFormValues {

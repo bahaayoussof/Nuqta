@@ -3,7 +3,18 @@
 import * as SQLite from 'expo-sqlite';
 
 export type LocalStoreErrorCategory =
-  'upgrade_failed' | 'owner_mismatch' | 'storage_full' | 'io' | 'newer_schema' | 'unreadable';
+  | 'upgrade_failed'
+  | 'owner_mismatch'
+  | 'storage_full'
+  | 'io'
+  | 'newer_schema'
+  | 'unreadable'
+  /** A legacy import failed: the old file is intact and the next start retries (M4). */
+  | 'legacy_import_failed'
+  /** A store or backup has a transaction pointing at a missing person or occasion (M5). */
+  | 'orphaned_references'
+  /** A store or backup row breaks the app's limits (M5/L9). */
+  | 'invalid_data';
 
 export class LocalStoreError extends Error {
   constructor(

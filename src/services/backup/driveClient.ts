@@ -1,13 +1,30 @@
 // Google Drive REST v3 over fetch, in one "Nuqta" folder in the user's My Drive (drive.file):
 // the app can see and touch only the folder and backups it made, nothing else in the user's Drive.
+import * as FileSystem from 'expo-file-system/legacy';
 import { fetch as expoFetch } from 'expo/fetch';
 
-import { BackupError } from './errors';
+import { BackupError, isNetworkFailure } from './errors';
 import type { GoogleAuth } from './googleAuth';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+const RESUMABLE = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
+
+/**
+ * The largest backup the app downloads: a Nuqta notebook is a few hundred kilobytes at most, so
+ * a file past this is not one of ours (or not worth the memory). Refused before any network, and
+ * checked again against what actually landed.
+ */
+export const MAX_BACKUP_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+
+/**
+ * One chunk of a resumable upload: Drive requires every chunk but the last to be a multiple of
+ * 256 KiB, so the upload reads the snapshot file in chunks of exactly this size.
+ */
+export const UPLOAD_CHUNK_BYTES = 256 * 1024;
+
+/** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
+export const DOWNLOAD_FILE = 'nuqta.download.db';
 
 export const FOLDER_NAME = 'Nuqta';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -39,23 +56,57 @@ export type BackupProps = {
   appVersion: string;
 } & BackupCounts;
 
-export type DriveBackup = BackupProps & { id: string; name: string; md5: string | null };
+export type DriveBackup = BackupProps & {
+  id: string;
+  name: string;
+  md5: string | null;
+  /** The file's size in bytes as Drive reports it (0 when Drive does not say). */
+  size: number;
+};
+
+/**
+ * A file's bytes for a resumable upload, read in order one chunk at a time: `read` returns the
+ * next chunk (up to `length` bytes, empty at the end of the file) and `close` releases the file.
+ * The reader is sequential — chunks are always asked for from the start, in order.
+ */
+export type UploadSource = {
+  size: number;
+  read(length: number): Promise<Uint8Array>;
+  close(): void;
+};
 
 export type DriveClient = {
   /** This app's backups in the Nuqta folder, newest first; none when the folder is missing. */
   list(): Promise<DriveBackup[]>;
-  /** Into the Nuqta folder, created first when missing. */
-  upload(bytes: Uint8Array, props: BackupProps): Promise<DriveBackup>;
-  download(id: string): Promise<Uint8Array>;
+  /**
+   * Into the Nuqta folder, created first when missing, as a resumable upload: the file is read
+   * in `UPLOAD_CHUNK_BYTES` chunks, so a backup of any size is uploaded with O(chunk) memory.
+   * The source is closed before this returns, whatever happened.
+   */
+  uploadFile(source: UploadSource, props: BackupProps): Promise<DriveBackup>;
+  /**
+   * Downloads the backup to `DOWNLOAD_FILE` in expo-sqlite's directory (never into memory: a
+   * backup is an unbounded file). Refuses a backup past `MAX_BACKUP_DOWNLOAD_BYTES` before any
+   * network, and checks what actually landed afterwards.
+   */
+  download(backup: DriveBackup): Promise<void>;
   remove(id: string): Promise<void>;
   /** Deletes every "Nuqta" folder the app made, trashed ones too, with the backups inside. */
   removeFolder(): Promise<void>;
+  /**
+   * True when the last folder lookup by name found more than one "Nuqta" folder (L6): the app
+   * uses the oldest one, and the backup screen warns about the extras. False after a lookup by
+   * the remembered id (that one is unambiguous) or after `removeFolder`.
+   */
+  wasFolderAmbiguous?(): boolean;
 };
 
 type DriveFile = {
   id: string;
   name: string;
   createdTime?: string;
+  /** Drive reports the size as a string of bytes. */
+  size?: string;
   md5Checksum?: string;
   appProperties?: Record<string, string>;
 };
@@ -64,6 +115,8 @@ type DriveFile = {
 type FetchResponse = {
   ok: boolean;
   status: number;
+  /** The session URI of a resumable upload comes back in the `Location` header. */
+  headers?: { get(name: string): string | null };
   json(): Promise<unknown>;
   text(): Promise<string>;
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -81,6 +134,7 @@ function toBackup(f: DriveFile): DriveBackup {
     id: f.id,
     name: f.name,
     md5: f.md5Checksum ?? null,
+    size: num(f.size),
     schema: num(p.schema),
     deviceId: p.deviceId ?? '',
     createdAt: num(p.createdAt) || (f.createdTime ? Date.parse(f.createdTime) : 0),
@@ -107,35 +161,25 @@ function failure(status: number, body: string): BackupError {
   return new BackupError('generic', new Error(`Drive ${status}`));
 }
 
-const encoder = new TextEncoder();
-
-function multipart(metadata: object, bytes: Uint8Array): { body: Uint8Array; type: string } {
-  const boundary = `nuqta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  const head = encoder.encode(
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-      `--${boundary}\r\nContent-Type: application/x-sqlite3\r\n\r\n`,
-  );
-  const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
-  const body = new Uint8Array(head.length + bytes.length + tail.length);
-  body.set(head, 0);
-  body.set(bytes, head.length);
-  body.set(tail, head.length + bytes.length);
-  return { body, type: `multipart/related; boundary=${boundary}` };
-}
-
 export function createDriveClient(
   auth: Pick<GoogleAuth, 'accessToken' | 'invalidate'>,
   fetchImpl: FetchLike = expoFetch as unknown as FetchLike,
   folderIds: FolderIdStore = memoryFolderIds(),
 ): DriveClient {
+  /** True when the last folder lookup by name found more than one "Nuqta" folder (L6). */
+  let folderAmbiguous = false;
+
   /**
    * One request. A 401 drops the token and tries once more with a fresh one. A 403 for a missing
    * scope does the same once (a new silent token carries the new scope when the user granted it);
-   * when that still fails it is `reconsent`, never a silent failure.
+   * when that still fails it is `reconsent`, never a silent failure. A status in `accept` is
+   * returned as-is instead of failing: 308 for a resumable-upload chunk Drive has but has not
+   * finished with yet.
    */
   const call = async (
     url: string,
     init: { method?: string; headers?: Record<string, string>; body?: Uint8Array | string } = {},
+    accept: number[] = [],
   ): Promise<FetchResponse> => {
     let retried401 = false;
     let retriedScope = false;
@@ -157,9 +201,10 @@ export function createDriveClient(
           headers: { ...init.headers, Authorization: `Bearer ${token}` },
         });
       } catch (e) {
-        throw new BackupError('offline', e);
+        // Only a failed connection is 'offline': a bug in the request is 'generic'.
+        throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
       }
-      if (res.ok) return res;
+      if (res.ok || accept.includes(res.status)) return res;
       if (res.status === 401 && !retried401) {
         retried401 = true;
         await auth.invalidate(token);
@@ -179,9 +224,12 @@ export function createDriveClient(
 
   /**
    * The Nuqta folder's id: the remembered one while it still exists (not deleted or in the bin),
-   * else the app's folder found by name, else null.
+   * else the app's folder found by name, else null. The name search asks for two folders: when
+   * it finds more than one, the oldest is used and the flag is set (L6), so the backup screen can
+   * warn that extra "Nuqta" folders should be deleted from Drive.
    */
   const findFolder = async (): Promise<string | null> => {
+    folderAmbiguous = false;
     const cached = await folderIds.get();
     if (cached) {
       try {
@@ -195,11 +243,12 @@ export function createDriveClient(
       q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`,
       fields: 'files(id)',
       orderBy: 'createdTime',
-      pageSize: '1',
+      pageSize: '2',
     });
     const { files = [] } = await json<{ files?: { id: string }[] }>(
       await call(`${API}?${q.toString()}`),
     );
+    folderAmbiguous = files.length > 1;
     const id = files[0]?.id ?? null;
     await folderIds.set(id);
     return id;
@@ -220,21 +269,32 @@ export function createDriveClient(
   };
 
   return {
+    wasFolderAmbiguous: () => folderAmbiguous,
     async list() {
       const parent = await findFolder();
       if (!parent) return [];
-      const q = new URLSearchParams({
-        q: `'${parent}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
-        fields: `files(${FIELDS})`,
-        orderBy: 'createdTime desc',
-        pageSize: '100',
-      });
-      const { files = [] } = await json<{ files?: DriveFile[] }>(
-        await call(`${API}?${q.toString()}`),
-      );
+      // Paginated (L5): Drive returns at most `pageSize` files per call, and a folder with more
+      // backups than that would otherwise silently lose the older ones.
+      const files: DriveFile[] = [];
+      let pageToken: string | undefined;
+      do {
+        const q = new URLSearchParams({
+          q: `'${parent}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
+          fields: `nextPageToken,files(${FIELDS})`,
+          orderBy: 'createdTime desc',
+          pageSize: '100',
+        });
+        if (pageToken) q.set('pageToken', pageToken);
+        const page = await json<{ files?: DriveFile[]; nextPageToken?: string }>(
+          await call(`${API}?${q.toString()}`),
+        );
+        files.push(...(page.files ?? []));
+        pageToken = page.nextPageToken;
+      } while (pageToken);
       return files.map(toBackup).sort((a, b) => b.createdAt - a.createdAt);
     },
-    async upload(bytes, props) {
+    async uploadFile(source, props) {
+      if (source.size === 0) throw new BackupError('generic', new Error('empty upload'));
       const metadata = {
         name: `nuqta-${props.createdAt}.db`,
         parents: [await folder()],
@@ -243,17 +303,99 @@ export function createDriveClient(
           Object.entries(props).map(([k, v]) => [k, String(v)]),
         ) as Record<string, string>,
       };
-      const { body, type } = multipart(metadata, bytes);
-      const res = await call(`${UPLOAD}&fields=${encodeURIComponent(FIELDS)}`, {
+      // A resumable upload: one session, then the file in 256 KiB chunks. Drive answers 308
+      // ("resume incomplete") while more chunks are owed and 200/201 with the file once the last
+      // chunk lands; a chunk that fails (network, 401) ends the upload here — the next attempt
+      // starts a fresh session, and Drive drops a session that never completes without ever
+      // creating a file. `call` retries a 401 / missing scope once, as for every request.
+      const init = await call(`${RESUMABLE}&fields=${encodeURIComponent(FIELDS)}`, {
         method: 'POST',
-        headers: { 'Content-Type': type },
-        body,
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'application/x-sqlite3',
+          'X-Upload-Content-Length': String(source.size),
+        },
+        body: JSON.stringify(metadata),
       });
-      return toBackup((await res.json()) as DriveFile);
+      const session = init.headers?.get('location') ?? init.headers?.get('Location') ?? null;
+      if (!session) throw new BackupError('generic', new Error('Drive gave no upload session'));
+      try {
+        let start = 0;
+        for (;;) {
+          const chunk = await source.read(UPLOAD_CHUNK_BYTES);
+          if (chunk.length === 0) break;
+          const end = start + chunk.length - 1;
+          const res = await call(
+            session,
+            {
+              method: 'PUT',
+              headers: {
+                'Content-Length': String(chunk.length),
+                'Content-Range': `bytes ${start}-${end}/${source.size}`,
+              },
+              body: chunk,
+            },
+            [308],
+          );
+          if (res.status === 308) {
+            start = end + 1;
+            continue;
+          }
+          return toBackup((await res.json()) as DriveFile);
+        }
+        throw new BackupError('generic', new Error('upload ended before the last byte'));
+      } finally {
+        source.close();
+      }
     },
-    async download(id) {
-      const res = await call(`${API}/${encodeURIComponent(id)}?alt=media`);
-      return new Uint8Array(await res.arrayBuffer());
+    async download(backup) {
+      if (backup.size > MAX_BACKUP_DOWNLOAD_BYTES) {
+        throw new BackupError(
+          'corrupt',
+          new Error(`backup is ${backup.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
+        );
+      }
+      // `fetch` would hold the whole file in memory (`arrayBuffer`); `downloadAsync` writes it
+      // straight to the file instead. The 401 retry mirrors `call()`: one fresh token, then the
+      // error stands. A failed download leaves no file behind.
+      const uri = `${FileSystem.documentDirectory ?? ''}SQLite/${DOWNLOAD_FILE}`;
+      let token = await auth.accessToken();
+      let retried401 = false;
+      for (;;) {
+        let result: { status: number };
+        try {
+          result = await FileSystem.downloadAsync(
+            `${API}/${encodeURIComponent(backup.id)}?alt=media`,
+            uri,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+        } catch (e) {
+          await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
+        }
+        if (result.status === 401 && !retried401) {
+          retried401 = true;
+          await auth.invalidate(token);
+          token = await auth.accessToken();
+          continue;
+        }
+        if (result.status < 200 || result.status >= 300) {
+          // A failed download writes Drive's error JSON to the file: read that, not the backup.
+          const body = await FileSystem.readAsStringAsync(uri).catch(() => '');
+          await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+          throw failure(result.status, body);
+        }
+        break;
+      }
+      // The size Drive reported may be missing or wrong: check what actually landed.
+      const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+      if (info?.exists && 'size' in info && info.size > MAX_BACKUP_DOWNLOAD_BYTES) {
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+        throw new BackupError(
+          'corrupt',
+          new Error(`downloaded backup is ${info.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
+        );
+      }
     },
     async remove(id) {
       await call(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -285,6 +427,7 @@ export function createDriveClient(
         }
       }
       await folderIds.set(null);
+      folderAmbiguous = false;
     },
   };
 }

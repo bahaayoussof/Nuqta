@@ -1,13 +1,24 @@
 // Device-only backup state. Kept in AsyncStorage, never in the store: a restore copies the store
 // file from another device, and this state must stay this device's.
+//
+// The sensitive half (the linked account, the last backup's id, the Drive folder id) lives in the
+// Android Keystore through expo-secure-store (L7); the operational half (timestamps, the last
+// error, the warning's clock, the conflict) stays in AsyncStorage. An old build's AsyncStorage
+// copy is read once and moved over. When the Keystore cannot be read or written, the AsyncStorage
+// copy is used instead — the app keeps working, it just does not get the Keystore's protection.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
 
 import type { BackupErrorCode } from './errors';
 
 const DEVICE_ID = 'nuqta.deviceId';
 const STARTED = 'nuqta.started';
 const BACKUP = 'nuqta.backup';
+const SECURE_STATE = 'nuqta.secureState';
+
+/** Rows the last merge skipped, by reason; null when the last merge skipped none (or none ran). */
+export type MergeSkippedSummary = { total: number; invalid: number; orphaned: number };
 
 export type BackupState = {
   /** The Google account Drive backups go to; null = not linked. */
@@ -31,8 +42,12 @@ export type BackupState = {
   warningsShown: number;
   /** Drive holds another device's newer copy: the user chooses merge / restore / keep mine. */
   conflict: DriveConflict | null;
+  /** Rows the last merge skipped (bad rows, or ones pointing at missing people/occasions). */
+  lastMergeSkipped: MergeSkippedSummary | null;
   /** The Drive id of the "Nuqta" backup folder; looked up again when it no longer exists. */
   driveFolderId: string | null;
+  /** More than one "Nuqta" folder was found on Drive; the app uses the oldest (L6). */
+  driveFolderDuplicate: boolean;
 };
 
 type DriveConflict = { fileId: string; createdAt: number };
@@ -49,7 +64,9 @@ export const EMPTY_BACKUP_STATE: BackupState = {
   failingSince: null,
   warningsShown: 0,
   conflict: null,
+  lastMergeSkipped: null,
   driveFolderId: null,
+  driveFolderDuplicate: false,
 };
 
 /** The Nuqta folder id, kept in this device's backup state. */
@@ -60,34 +77,139 @@ export const driveFolderIds = {
   },
 };
 
+/** The sensitive half of the backup state (the Keystore copy). */
+type SecureState = {
+  linkedEmail: string | null;
+  linkedName: string | null;
+  linkedPhoto: string | null;
+  lastSyncedFileId: string | null;
+  driveFolderId: string | null;
+};
+
+const EMPTY_SECURE_STATE: SecureState = {
+  linkedEmail: null,
+  linkedName: null,
+  linkedPhoto: null,
+  lastSyncedFileId: null,
+  driveFolderId: null,
+};
+
+const SENSITIVE_KEYS = [
+  'linkedEmail',
+  'linkedName',
+  'linkedPhoto',
+  'lastSyncedFileId',
+  'driveFolderId',
+] as const;
+
+/** The Keystore copy; null when there is none or it cannot be read. */
+async function readSecureState(): Promise<SecureState | null> {
+  let raw: string | null;
+  try {
+    raw = await SecureStore.getItemAsync(SECURE_STATE);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    return { ...EMPTY_SECURE_STATE, ...(JSON.parse(raw) as Partial<SecureState>) };
+  } catch {
+    return null;
+  }
+}
+
+/** Writes the Keystore copy; false when it cannot be written (the AsyncStorage copy stays). */
+async function writeSecureState(state: SecureState): Promise<boolean> {
+  try {
+    await SecureStore.setItemAsync(SECURE_STATE, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let deviceId: string | null = null;
 
 /** A random id for this install, stored with each backup so another device's copy is known. */
 export async function getDeviceId(): Promise<string> {
   if (deviceId) return deviceId;
-  const stored = await AsyncStorage.getItem(DEVICE_ID);
+  let stored: string | null = null;
+  try {
+    stored = await SecureStore.getItemAsync(DEVICE_ID);
+  } catch {
+    stored = null;
+  }
+  if (!stored) {
+    // An old build kept the id in AsyncStorage; move it over instead of minting a new one.
+    stored = await AsyncStorage.getItem(DEVICE_ID).catch(() => null);
+  }
   deviceId = stored ?? randomUUID();
-  if (!stored) await AsyncStorage.setItem(DEVICE_ID, deviceId);
+  if (!stored) {
+    try {
+      await SecureStore.setItemAsync(DEVICE_ID, deviceId);
+    } catch {
+      await AsyncStorage.setItem(DEVICE_ID, deviceId).catch(() => undefined);
+    }
+  }
   return deviceId;
 }
 
 export async function readBackupState(): Promise<BackupState> {
   const raw = await AsyncStorage.getItem(BACKUP);
-  if (!raw) return EMPTY_BACKUP_STATE;
-  try {
-    // `lastBackupAt` was the name of `lastSuccessAt` before the two timestamps were split.
-    const { lastBackupAt, ...stored } = JSON.parse(raw) as Partial<BackupState> & {
-      lastBackupAt?: number | null;
-    };
-    return { ...EMPTY_BACKUP_STATE, lastSuccessAt: lastBackupAt ?? null, ...stored };
-  } catch {
-    return EMPTY_BACKUP_STATE;
+  let stored: Partial<BackupState> & { lastBackupAt?: number | null } = {};
+  if (raw) {
+    try {
+      // `lastBackupAt` was the name of `lastSuccessAt` before the two timestamps were split.
+      const { lastBackupAt, ...rest } = JSON.parse(raw) as Partial<BackupState> & {
+        lastBackupAt?: number | null;
+      };
+      stored = { lastSuccessAt: lastBackupAt ?? null, ...rest };
+    } catch {
+      stored = {};
+    }
   }
+  const secure = await readSecureState();
+  if (secure) return { ...EMPTY_BACKUP_STATE, ...stored, ...secure };
+  // No Keystore copy: an old build's AsyncStorage copy is used once and moved over.
+  const sensitive: Partial<SecureState> = {};
+  let hasSensitive = false;
+  for (const key of SENSITIVE_KEYS) {
+    const value = stored[key];
+    if (value !== undefined && value !== null) {
+      (sensitive as Record<string, unknown>)[key] = value;
+      hasSensitive = true;
+    }
+  }
+  if (hasSensitive) {
+    const next = { ...EMPTY_SECURE_STATE, ...sensitive };
+    if (await writeSecureState(next)) {
+      const stripped = { ...stored };
+      for (const key of SENSITIVE_KEYS) delete stripped[key];
+      await AsyncStorage.setItem(BACKUP, JSON.stringify(stripped)).catch(() => undefined);
+    }
+    return { ...EMPTY_BACKUP_STATE, ...stored, ...next };
+  }
+  return { ...EMPTY_BACKUP_STATE, ...stored };
 }
 
 export async function writeBackupState(patch: Partial<BackupState>): Promise<BackupState> {
   const next = { ...(await readBackupState()), ...patch };
-  await AsyncStorage.setItem(BACKUP, JSON.stringify(next));
+  const secure: SecureState = {
+    linkedEmail: next.linkedEmail,
+    linkedName: next.linkedName,
+    linkedPhoto: next.linkedPhoto,
+    lastSyncedFileId: next.lastSyncedFileId,
+    driveFolderId: next.driveFolderId,
+  };
+  const operational: Partial<BackupState> = { ...next };
+  for (const key of SENSITIVE_KEYS) delete operational[key];
+  // The Keystore first; if it fails, the AsyncStorage copy still carries the sensitive half
+  // (it is only stripped once the Keystore write works), and the next read tries again.
+  if (await writeSecureState(secure)) {
+    await AsyncStorage.setItem(BACKUP, JSON.stringify(operational));
+  } else {
+    await AsyncStorage.setItem(BACKUP, JSON.stringify(next));
+  }
   return next;
 }
 
@@ -98,6 +220,12 @@ export async function isStarted(): Promise<boolean> {
 
 export async function markStarted(): Promise<void> {
   await AsyncStorage.setItem(STARTED, '1');
+}
+
+/** Erases the Keystore state (delete account): the install id and the sensitive backup half. */
+export async function eraseSecureState(): Promise<void> {
+  await SecureStore.deleteItemAsync(DEVICE_ID).catch(() => undefined);
+  await SecureStore.deleteItemAsync(SECURE_STATE).catch(() => undefined);
 }
 
 /** Forgets the cached install id (tests, and erasing the phone's data). */

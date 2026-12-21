@@ -36,15 +36,21 @@ export function reasonKey(code: BackupErrorCode): string {
   if (code === 'offline') return 'backup:reasons.offline';
   if (code === 'drive_full') return 'backup:reasons.driveFull';
   if (code === 'storage_full') return 'backup:reasons.storageFull';
+  if (code === 'orphaned_references') return 'backup:reasons.orphanedReferences';
+  if (code === 'invalid_data') return 'backup:reasons.invalidData';
+  if (code === 'generic') return 'backup:reasons.generic';
   return 'backup:reasons.drive';
 }
 
-export type BackupWarning = 'permission' | 'offline' | 'drive';
+export type BackupWarning = 'permission' | 'offline' | 'drive' | 'error';
 
 /** Which warning a failure shows. */
 export function warningFor(code: BackupErrorCode): BackupWarning {
   if (isPermission(code)) return 'permission';
-  return code === 'offline' ? 'offline' : 'drive';
+  if (code === 'offline') return 'offline';
+  // An unexpected failure is neither "no internet" nor a Drive error: it gets its own banner.
+  if (code === 'generic') return 'error';
+  return 'drive';
 }
 
 /** The warning due now, or null: only while backups fail, and once per 0 / 7 / 30-day step. */

@@ -15,6 +15,11 @@ import * as personsModule from '@/features/persons/usePersons';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
 
+// This suite mounts full screens (Settings, Transactions, Persons) and switches the
+// running language: under a full --coverage run the first render can exceed Jest's 5s
+// default timeout on slower machines (same pattern as person-details-review-fixes).
+jest.setTimeout(15000);
+
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -27,6 +32,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 const list = { loading: false, error: null, retry: jest.fn() };
+const page = { total: 0, fetchNextPage: jest.fn(), hasMore: false, isFetchingNextPage: false };
 const tx = (id: string, direction: 'RECEIVED' | 'PAID') => ({
   id,
   direction,
@@ -54,10 +60,19 @@ beforeEach(async () => {
   mockBack.mockClear();
   jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
-  jest.spyOn(personsModule, 'usePersons').mockReturnValue({ ...list, persons: [] } as never);
-  jest
-    .spyOn(transactionsModule, 'useTransactions')
-    .mockReturnValue({ ...list, transactions: [tx('t1', 'RECEIVED'), tx('t2', 'PAID')] } as never);
+  jest.spyOn(personsModule, 'usePersonsPage').mockReturnValue({
+    ...list,
+    ...page,
+    persons: [],
+    counts: { all: 0, positive: 0, negative: 0, settled: 0 },
+  } as never);
+  jest.spyOn(transactionsModule, 'useTransactionsPage').mockReturnValue({
+    ...list,
+    ...page,
+    transactions: [tx('t1', 'RECEIVED'), tx('t2', 'PAID')],
+    counts: { all: 2, RECEIVED: 1, PAID: 1 },
+    total: 2,
+  } as never);
 });
 
 afterEach(async () => {

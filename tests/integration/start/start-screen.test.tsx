@@ -14,6 +14,7 @@ import * as gateModule from '@/features/store/useStoreGate';
 import i18n from '@/i18n';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 // Rendered screens over a real local store: 5 s timed out under full-suite load.
 jest.setTimeout(15_000);
@@ -25,6 +26,9 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+  // Backup encryption (M1) draws its key and nonce from here.
+  getRandomBytesAsync: async (n: number) =>
+    new Uint8Array(jest.requireActual('node:crypto').randomBytes(n)),
 }));
 
 const backup: DriveBackup = {
@@ -54,6 +58,8 @@ let qc: QueryClient;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
@@ -149,6 +155,67 @@ test('a backup on Drive is shown with its counts before anything is replaced', a
   expect(markStarted).not.toHaveBeenCalled();
   await press(i18n.t('backup:start.startEmpty'));
   expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+});
+
+// Phone test (Dec 20): stopping the app on "Backup found" brought back the welcome screen, so
+// the backup was only offered again after going through Google's screens once more.
+test('stopped on "Backup found": the next start offers that backup again, with no Google screen', async () => {
+  onDrive = [backup];
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts()).toContain(i18n.t('backup:start.foundTitle'));
+  // The app is stopped: the screen and its cached reads are gone, the sign-in stays.
+  await act(async () => tree?.unmount());
+  qc.clear();
+  link.mockClear();
+  await render();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(texts()).toContain(i18n.t('backup:start.foundTitle'));
+  expect(texts().some((s) => s.includes('9'))).toBe(true);
+  expect(link).not.toHaveBeenCalled();
+  await press(i18n.t('backup:start.startEmpty'));
+  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+});
+
+test('a first start, not signed in yet, shows the welcome screen', async () => {
+  onDrive = [backup];
+  await render();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(texts()).toContain(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts()).not.toContain(i18n.t('backup:start.foundTitle'));
+});
+
+// Phone test (Dec 20): "1 people, 1 occasions and 1 transactions" on the English screen.
+test('"Backup found" uses the singular for one, in English and in Arabic', async () => {
+  onDrive = [{ ...backup, persons: 1, occasions: 1, transactions: 1 }];
+  await act(async () => {
+    await i18n.changeLanguage('en');
+  });
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  const body = () => texts().find((s) => s.startsWith('Made ')) ?? '';
+  expect(body()).toContain('with 1 person, 1 occasion and 1 transaction.');
+
+  await act(async () => tree?.unmount());
+  qc.clear();
+  onDrive = [{ ...backup, persons: 1, occasions: 2, transactions: 3 }];
+  await act(async () => {
+    await i18n.changeLanguage('ar');
+  });
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts().some((s) => s.includes('وفيها شخص واحد ومناسبتين و3 معاملات.'))).toBe(true);
+});
+
+test('"Backup found" counts above ten keep the Arabic singular, and English the plural', async () => {
+  onDrive = [{ ...backup, persons: 12, occasions: 0, transactions: 25 }];
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(texts().some((s) => s.includes('وفيها 12 شخص و0 مناسبات و25 معاملة.'))).toBe(true);
 });
 
 test('use without an account: asks for a name, then opens the app, not linked', async () => {

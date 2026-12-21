@@ -13,6 +13,7 @@ const BODY: Record<Exclude<StoreGateState, 'ready'>, string> = {
   storage_full: 'backup:store.storageFull',
   update_required: 'backup:store.updateRequiredBody',
   unreadable: 'backup:store.unreadableBody',
+  legacy_import_failed: 'backup:store.legacyImportFailed',
 };
 
 /** While the store opens, or when it could not be opened (nothing on the device is changed). */

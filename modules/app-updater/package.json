@@ -1,0 +1,7 @@
+{
+  "name": "nuqta-app-updater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Installs Nuqta's own APK updates from GitHub Releases (Android PackageInstaller)",
+  "main": "index.ts"
+}

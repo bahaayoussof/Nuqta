@@ -8,10 +8,15 @@ import { Button } from '@/design-system/Button';
 import { Wordmark } from '@/design-system/Wordmark';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
-import { backupActionErrorKey, useBackupActions } from '@/features/backup/useBackup';
+import {
+  backupActionErrorKey,
+  useBackupActions,
+  useStartBackup,
+} from '@/features/backup/useBackup';
 import { NameSheet } from '@/features/profile/NameSheet';
 import { StoreStatusView } from '@/features/store/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
+import { countForm } from '@/lib/countForm';
 import { formatDateTime } from '@/lib/dates';
 import { requireCurrentStore } from '@/services/local/localStore';
 
@@ -20,7 +25,8 @@ import { requireCurrentStore } from '@/services/local/localStore';
  * found → its date and counts, restore or start empty (a later backup then asks how to settle the
  * two copies); none → straight in, with backup linked. "Use without an account" keeps the app
  * offline-first: a sheet asks for the name Home greets (kept in the local store, so a later backup
- * carries it); Continue waits for a name, and closing the sheet stays here.
+ * carries it); Continue waits for a name, and closing the sheet stays here. Stopped on "Backup
+ * found" (signed in, not started), the next start offers that backup again without Google's screens.
  */
 export default function StartScreen() {
   const styles = useStyles();
@@ -33,6 +39,8 @@ export default function StartScreen() {
   const markStarted = useMarkStarted();
   const { linkForRestore, restore } = useBackupActions();
   const [askingName, setAskingName] = useState(false);
+  // Stopped on "Backup found" last time (signed in, not started): offer that backup again.
+  const resumed = useStartBackup(gate.state === 'ready');
 
   if (gate.state !== 'ready') {
     return <StoreStatusView state={gate.state} onRetry={gate.retry} />;
@@ -48,7 +56,7 @@ export default function StartScreen() {
     setAskingName(false);
     await enter();
   };
-  const found = linkForRestore.data;
+  const found = linkForRestore.data ?? (linkForRestore.isIdle ? resumed.data : null);
   const busy = linkForRestore.isPending || restore.isPending;
   const errorKey = busy ? null : backupActionErrorKey(restore.error ?? linkForRestore.error);
 
@@ -76,9 +84,17 @@ export default function StartScreen() {
             <Text style={[styles.body, { color: colors.textSecondary }]}>
               {t('backup:start.foundBody', {
                 date: formatDateTime(found.createdAt, i18n.language),
-                persons: found.persons,
-                occasions: found.occasions,
-                transactions: found.transactions,
+                // Each count picks its own form ("1 person", "شخصين", "3 أشخاص"): `n`, not
+                // `count`, since i18next plurals need Intl.PluralRules (cerebrum).
+                persons: t(`backup:start.foundPersons.${countForm(found.persons)}`, {
+                  n: found.persons,
+                }),
+                occasions: t(`backup:start.foundOccasions.${countForm(found.occasions)}`, {
+                  n: found.occasions,
+                }),
+                transactions: t(`backup:start.foundTransactions.${countForm(found.transactions)}`, {
+                  n: found.transactions,
+                }),
               })}
             </Text>
             <Button

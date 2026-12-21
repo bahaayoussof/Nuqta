@@ -8,8 +8,12 @@ name: Release
 #      workflow creates and pushes the tag itself, then builds. A version that already has a tag
 #      is skipped, so other edits to app.json never release twice.
 #      Pushing a tag by hand (git tag v1.0.1 && git push origin v1.0.1) still works as before.
-#   3. It builds the APK with the EAS "preview" profile, downloads it and creates a DRAFT release
-#      named after the tag, with the APK attached and the notes from release-notes/<tag>.md.
+#   3. It builds the APK with the EAS "preview" profile, downloads it, hashes it
+#      (SHA-256, `nuqta-<tag>.apk.sha256`) and creates a DRAFT release named after
+#      the tag, with the APK and its hash attached and the notes from
+#      release-notes/<tag>.md. The app verifies a downloaded APK against that hash
+#      before installing it (src/features/updates/apkUpdate.ts); a release without
+#      the hash still installs, but reports it to Sentry.
 #      Write that file in the same PR as the version change: what the app does, what it solves
 #      and what's new, in plain words, with no PR links or PR lists (owner, Dec 18). Without the
 #      file the run stops before it tags or builds anything.
@@ -48,7 +52,8 @@ jobs:
       # A tag push releases that tag, which must match app.json. A push to master releases
       # v<app.json version> if that tag doesn't exist yet. If the tag is already on this very
       # commit but has no finished release (an earlier run failed after tagging), a re-run
-      # carries on. A draft without the APK (its upload failed) is removed and made again.
+      # carries on. A draft without the APK or its .sha256 hash (its upload failed) is
+      # removed and made again.
       - name: Work out the tag
         id: plan
         env:
@@ -68,14 +73,15 @@ jobs:
             echo "::error::release-notes/$TAG.md is missing or empty. Add the notes for $TAG in the PR that sets the version."
             exit 1
           fi
-          # The release for this tag, drafts included: "<id> <draft> <number of APKs>", or empty.
+          # The release for this tag, drafts included: "<id> <draft> <number of APKs>
+          # <number of .sha256 files>", or empty.
           export TAG
           RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '[.[] | select(.tag_name == env.TAG)] | first // empty
-              | "\(.id) \(.draft) \([.assets[].name | select(endswith(".apk"))] | length)"')
-          read -r RELEASE_ID RELEASE_DRAFT RELEASE_APKS <<< "$RELEASE"
+              | "\(.id) \(.draft) \([.assets[].name | select(endswith(".apk"))] | length) \([.assets[].name | select(endswith(".apk.sha256"))] | length)"')
+          read -r RELEASE_ID RELEASE_DRAFT RELEASE_APKS RELEASE_HASHES <<< "$RELEASE"
           INCOMPLETE=false
-          if [ "$RELEASE_DRAFT" = "true" ] && [ "$RELEASE_APKS" = "0" ]; then INCOMPLETE=true; fi
+          if [ "$RELEASE_DRAFT" = "true" ] && { [ "$RELEASE_APKS" = "0" ] || [ "$RELEASE_HASHES" = "0" ]; }; then INCOMPLETE=true; fi
 
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then
             TAG_SHA=$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f1)
@@ -90,7 +96,7 @@ jobs:
             fi
           fi
           if [ "$INCOMPLETE" = "true" ]; then
-            echo "Removing the draft for $TAG that has no APK, so it is made again."
+            echo "Removing the draft for $TAG that has no APK or no hash, so it is made again."
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
@@ -115,7 +121,7 @@ jobs:
       - uses: expo/expo-github-action@v8
         if: steps.plan.outputs.go == 'true'
         with:
-          eas-version: latest
+          eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build the APK on EAS
@@ -131,12 +137,21 @@ jobs:
           curl -fsSL -o "nuqta-$TAG.apk" "$URL"
           ls -lh "nuqta-$TAG.apk"
 
+      # The hash the app verifies a downloaded APK against before installing it. The
+      # file holds `sha256sum` output ("<hex>  <filename>"); the app reads the first
+      # word and ignores the filename.
+      - name: Hash the APK
+        if: steps.plan.outputs.go == 'true'
+        run: |
+          sha256sum "nuqta-$TAG.apk" > "nuqta-$TAG.apk.sha256"
+          cat "nuqta-$TAG.apk.sha256"
+
       - name: Create the draft release
         if: steps.plan.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "nuqta-$TAG.apk" \
+          gh release create "$TAG" "nuqta-$TAG.apk" "nuqta-$TAG.apk.sha256" \
             --draft \
             --title "Nuqta $TAG" \
             --notes-file "release-notes/$TAG.md" \

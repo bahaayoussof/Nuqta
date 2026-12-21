@@ -13,6 +13,10 @@ export const OCCASION_TYPES = [
 
 export type OccasionType = (typeof OCCASION_TYPES)[number];
 
+/** research R10 — mirrored by the `occasions.title` / `occasions.notes` check constraints. */
+export const OCCASION_TITLE_MAX_LENGTH = 100;
+export const OCCASION_NOTES_MAX_LENGTH = 500;
+
 /** Mirrors the `occasions` table per specs/003-occasions/data-model.md. Ownership stays in the database. */
 export interface Occasion {
   id: string;

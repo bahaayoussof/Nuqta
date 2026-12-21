@@ -12,6 +12,7 @@ import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -28,6 +29,12 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+// The first test pays for the screen's first render (React, i18n's settings copy, the backup
+// and delete sheets). On a CI runner this file already took about 11.5 s on master, and on
+// Dec 19 the first test went past Jest's default 5 s and the rest failed after it. Locally the
+// whole file runs in about 3 s, so nothing hangs; this only gives that cold start room.
+jest.setTimeout(15_000);
+
 const APP_VERSION: string = jest.requireActual('../../../app.json').expo.version;
 const CREDIT = 'Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.';
 
@@ -37,6 +44,8 @@ let setColorScheme: jest.SpyInstance;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // Device state and the backup key live in SecureStore now (L7, M1): clear them too.
+  resetSecureStoreMock();
   // 011: Settings loads the language choice; Jest's "phone" is en-US, so pin Arabic.
   await AsyncStorage.setItem('nuqta.language', 'ar');
   qc = new QueryClient({

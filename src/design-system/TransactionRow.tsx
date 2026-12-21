@@ -1,7 +1,8 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewInstance } from 'react-native';
 
+import { joinIsolated } from '@/lib/bidi';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
@@ -35,7 +36,7 @@ export interface TransactionRowProps {
   variant?: 'grouped' | 'card';
   onPress?: () => void;
   /** The row itself (its margin excluded), e.g. a coach-mark target. */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }
 
 export function TransactionRow({
@@ -61,7 +62,10 @@ export function TransactionRow({
   const dirIcon = isReceived ? 'arrowDown' : 'arrowUp';
   const arrowRotation = i18n.dir() === 'rtl' ? '45deg' : '-45deg';
   const label = t(isReceived ? 'direction.received' : 'direction.paid');
-  const meta = [occasionTitle, formatCalendarDate(date, i18n.language)].filter(Boolean).join(' • ');
+  const metaParts = [occasionTitle, formatCalendarDate(date, i18n.language)];
+  const meta = metaParts.filter(Boolean).join(' • ');
+  // Shown with each part isolated: a Latin occasion title must not reorder the Arabic date.
+  const metaShown = joinIsolated(metaParts, i18n.dir() === 'rtl' ? 'rtl' : 'ltr');
   const isCard = variant === 'card';
 
   return (
@@ -99,7 +103,7 @@ export function TransactionRow({
             {personName}
           </Text>
           <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-            {meta}
+            {metaShown}
           </Text>
         </View>
       </View>

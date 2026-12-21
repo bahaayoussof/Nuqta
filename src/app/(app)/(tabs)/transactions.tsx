@@ -3,13 +3,12 @@ import {
   memo,
   useCallback,
   useDeferredValue,
-  useMemo,
   useReducer,
   useRef,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
@@ -23,14 +22,14 @@ import { createStyles, radius, spacing, useColors } from '@/design-system/tokens
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
-  countByDirection,
   filterReducer,
-  filterTransactions,
   INITIAL_FILTER_STATE,
-  searchIndex,
   type DirectionFilter,
 } from '@/features/transactions/search';
-import { transactionsMutationKeys, useTransactions } from '@/features/transactions/useTransactions';
+import {
+  transactionsMutationKeys,
+  useTransactionsPage,
+} from '@/features/transactions/useTransactions';
 import type { TransactionListItem } from '@/services/transactions/transactionsRepository';
 
 const DIRECTIONS: DirectionFilter[] = ['all', 'RECEIVED', 'PAID'];
@@ -48,7 +47,7 @@ const TransactionListRow = memo(function TransactionListRow({
   tx: TransactionListItem;
   onOpen: (id: string) => void;
   /** Tour target, on the first row only. */
-  rowRef?: RefObject<View | null>;
+  rowRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <TransactionRow
@@ -74,16 +73,21 @@ export default function TransactionsScreen() {
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
-  const { transactions, loading, error, retry } = useTransactions();
   const [state, dispatch] = useReducer(filterReducer, INITIAL_FILTER_STATE);
-  const index = useMemo(() => searchIndex(transactions), [transactions]);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const query = useDeferredValue(state.query);
-  const visible = useMemo(
-    () => filterTransactions(transactions, query, state.filters, index),
-    [transactions, query, state.filters, index],
-  );
-  const counts = useMemo(() => countByDirection(transactions), [transactions]);
+  // SQL-paged transactions for this search + filter: the screen holds the loaded pages only.
+  const {
+    transactions,
+    counts,
+    total,
+    loading,
+    error,
+    retry,
+    fetchNextPage,
+    hasMore,
+    isFetchingNextPage,
+  } = useTransactionsPage({ query, filters: state.filters });
 
   const directionLabel = (value: DirectionFilter) =>
     value === 'all'
@@ -97,9 +101,9 @@ export default function TransactionsScreen() {
   const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
   const record = () => router.push('/transaction/new' as Href);
-  const addRef = useRef<View>(null);
-  const searchRef = useRef<View>(null);
-  const rowRef = useRef<View>(null);
+  const addRef = useRef<ViewInstance>(null);
+  const searchRef = useRef<ViewInstance>(null);
+  const rowRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -112,9 +116,9 @@ export default function TransactionsScreen() {
         action={{ label: t('retry'), onPress: retry }}
       />
     );
-  } else if (transactions.length === 0) {
+  } else if (counts.all === 0) {
     body = <StateView icon="bill" title={t('empty.title')} body={t('empty.body')} />;
-  } else if (visible.length === 0) {
+  } else if (total === 0) {
     body = (
       <StateView
         icon="search"
@@ -129,7 +133,7 @@ export default function TransactionsScreen() {
     body = null;
   }
   // Rows only when the list state is shown; virtualized (2 000 rows mounted at once took seconds, D5).
-  const rows = !loading && !error && visible.length > 0 ? visible : [];
+  const rows = !loading && !error && transactions.length > 0 ? transactions : [];
   const openTransaction = useCallback(
     (id: string) => router.push(`/transaction/${id}` as Href),
     [router],
@@ -158,6 +162,15 @@ export default function TransactionsScreen() {
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
           windowSize={7}
+          onEndReached={() => {
+            if (hasMore && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={colors.primary} style={styles.loading} />
+            ) : undefined
+          }
           ListHeaderComponent={
             <View style={styles.header}>
               {/* Search and chips: one tour target. */}
@@ -168,7 +181,7 @@ export default function TransactionsScreen() {
                   placeholder={t('search.placeholder')}
                   clearAccessibilityLabel={t('form.close')}
                 />
-                {!loading && !error && transactions.length > 0 ? (
+                {!loading && !error && counts.all > 0 ? (
                   <FilterChips
                     options={chips}
                     selected={state.filters.direction}
@@ -178,7 +191,7 @@ export default function TransactionsScreen() {
               </View>
             </View>
           }
-          ListEmptyComponent={body}
+          ListEmptyComponent={body ?? undefined}
           renderItem={renderItem}
         />
         <ToastOverlay>

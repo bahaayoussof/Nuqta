@@ -2,6 +2,8 @@
 //   nuqta.snapshot.db  a consistent copy made for upload (VACUUM INTO), deleted after reading
 //   nuqta.incoming.db  a downloaded backup, checked and brought to the current schema
 //   nuqta.db.next      a checked backup about to replace the store (finishPendingSwap)
+import { FileMode, type File } from 'expo-file-system';
+
 import {
   deleteDbFiles,
   finishPendingSwap,
@@ -10,7 +12,7 @@ import {
   sqlitePath,
   storeFile,
 } from '@/services/local/dbFiles';
-import { openDb } from '@/services/local/db';
+import { openDb, type Db, type SqlParam } from '@/services/local/db';
 import {
   closeLocalStore,
   createLocalStore,
@@ -19,8 +21,32 @@ import {
   STORE_FILE,
   tidyReferences,
 } from '@/services/local/localStore';
-import { RECORD_TABLES, SCHEMA_VERSION, TABLE_COLUMNS } from '@/services/local/schema';
+import {
+  backfillSearchText,
+  MIGRATION_3_BLOCKERS,
+  type MigrationBlocker,
+  RECORD_TABLES,
+  SCHEMA_VERSION,
+  TABLE_COLUMNS,
+  type RecordTable,
+} from '@/services/local/schema';
+import {
+  OCCASION_NOTES_MAX_LENGTH,
+  OCCASION_TITLE_MAX_LENGTH,
+  OCCASION_TYPES,
+} from '@/types/occasions';
+import {
+  PERSON_NAME_MAX_LENGTH,
+  PERSON_NOTES_MAX_LENGTH,
+  PERSON_RELATIONSHIP_MAX_LENGTH,
+} from '@/types/persons';
+import {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+} from '@/types/transactions';
 
+import { DOWNLOAD_FILE, type UploadSource } from './driveClient';
 import { BackupError, toBackupError } from './errors';
 
 export const SNAPSHOT = 'nuqta.snapshot.db';
@@ -28,28 +54,81 @@ export const INCOMING = 'nuqta.incoming.db';
 
 const quote = (path: string) => `'${path.replace(/'/g, "''")}'`;
 
-export type Snapshot = { bytes: Uint8Array; md5: string | null };
+/** A consistent copy of the store, taken between writes — kept as a file, not bytes. */
+export type Snapshot = { file: File; size: number };
 
-/** A consistent copy of the store, taken between writes. */
 export async function takeSnapshot(store: LocalStore): Promise<Snapshot> {
   await deleteDbFiles(SNAPSHOT);
   const file = storeFile(SNAPSHOT);
   try {
     await store.serial(() => store.db.execAsync(`VACUUM INTO ${quote(sqlitePath(SNAPSHOT))}`));
-    return { bytes: await file.bytes(), md5: file.md5 ?? null };
+    return { file, size: file.size };
   } catch (e) {
-    throw toBackupError(e);
-  } finally {
     await deleteDbFiles(SNAPSHOT).catch(() => undefined);
+    throw toBackupError(e);
   }
 }
 
 /**
- * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file
- * by its bytes, a schema this app knows, SQLite's own integrity check, then any migrations to the
- * current schema. Leaves the checked file closed in place.
+ * A sequential chunk reader over a store file, for a resumable Drive upload: one open handle,
+ * `readBytes` in order, closed when the upload ends.
  */
-export async function stageIncoming(bytes: Uint8Array): Promise<void> {
+export function fileChunkReader(file: File): UploadSource {
+  const handle = file.open(FileMode.ReadOnly);
+  let closed = false;
+  return {
+    size: file.size,
+    async read(length: number): Promise<Uint8Array> {
+      return handle.readBytes(length);
+    },
+    close(): void {
+      if (!closed) {
+        closed = true;
+        handle.close();
+      }
+    },
+  };
+}
+
+/**
+ * The rows migration 3 would refuse in the staged copy, dropped so the migration can run
+ * instead of refusing the whole backup: rows that break the app's limits, and transactions
+ * pointing at a person or occasion that is not there. The predicates are migration 3's own
+ * (`MIGRATION_3_BLOCKERS`), so the cleanup drops exactly what the migration refuses — no
+ * more, no less. Invalid rows go first: a transaction for a person dropped as invalid is an
+ * orphan, so the orphan pass runs after the invalid rows are gone. The dropped rows are
+ * reported like a merge's skipped rows — never deleted from the backup file itself, only
+ * from this staged copy, which is deleted after the merge or restore.
+ */
+async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
+  const skipped: SkippedRow[] = [];
+  const drop = async (tx: Db, blocker: MigrationBlocker) => {
+    const rows = await tx.getAllAsync<{ id: string }>(blocker.idsSql);
+    if (rows.length === 0) return;
+    for (const row of rows) {
+      skipped.push({ table: blocker.table, id: row.id, reason: blocker.reason });
+    }
+    await tx.execAsync(`DELETE FROM ${blocker.table} WHERE id IN (${blocker.idsSql})`);
+  };
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      if (blocker.reason === 'invalid_data') await drop(tx, blocker);
+    }
+    for (const blocker of MIGRATION_3_BLOCKERS) {
+      if (blocker.reason === 'orphaned_references') await drop(tx, blocker);
+    }
+  });
+  return skipped;
+}
+
+/**
+ * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file by
+ * its bytes (backups are plain SQLite files, as every released version made them), a schema this app knows, SQLite's own integrity check, then any migrations to the
+ * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
+ * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
+ * the checked file closed in place. Returns the rows dropped at stage time (empty when none).
+ */
+export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
   const version = schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null });
   if (version === 'absent' || version === 'unreadable' || version.version === 0) {
     throw new BackupError('corrupt');
@@ -68,16 +147,60 @@ export async function stageIncoming(bytes: Uint8Array): Promise<void> {
     await deleteDbFiles(INCOMING).catch(() => undefined);
     throw new BackupError('corrupt', e);
   }
+  let stagedSkipped: SkippedRow[] = [];
   try {
     const check = await db.getAllAsync<{ integrity_check: string }>('PRAGMA integrity_check');
     if (check.length !== 1 || check[0].integrity_check !== 'ok') throw new BackupError('corrupt');
-    await createLocalStore(db); // runs migrations up to SCHEMA_VERSION
+    try {
+      await createLocalStore(db); // runs migrations up to SCHEMA_VERSION
+    } catch (e) {
+      // Migration 3 refuses a staged copy with orphaned or invalid rows: drop exactly the
+      // rows it refuses, report them, and run the migrations again. A live store still
+      // refuses (it must not lose data silently); the staged copy is disposable, and the
+      // backup file itself is never touched. A second refusal keeps the old error below.
+      const category = (e as { category?: string } | null)?.category;
+      if (category !== 'orphaned_references' && category !== 'invalid_data') throw e;
+      stagedSkipped = await dropMigrationBlockers(db);
+      await createLocalStore(db);
+    }
+    // The search columns are this app's own folding, not data to trust from a file: refold
+    // them here, so a merge or restore never carries a damaged backup's values, or a folding
+    // an older app version wrote before normalizeForSearch changed. Only differing rows write.
+    await db.withExclusiveTransactionAsync((tx) => backfillSearchText(tx));
   } catch (e) {
     await db.closeAsync().catch(() => undefined);
     await deleteDbFiles(INCOMING).catch(() => undefined);
-    throw e instanceof BackupError ? e : new BackupError('corrupt', e);
+    if (e instanceof BackupError) throw e;
+    // A migration that refuses the store (orphans, bad rows) keeps its own error, so the screen
+    // can say why; anything else is a corrupt backup.
+    const category = (e as { category?: string } | null)?.category;
+    if (category === 'orphaned_references') throw new BackupError('orphaned_references', e);
+    if (category === 'invalid_data') throw new BackupError('invalid_data', e);
+    if (category === 'newer_schema') throw new BackupError('newer_schema', e);
+    throw new BackupError('corrupt', e);
   }
   await db.closeAsync();
+  return stagedSkipped;
+}
+
+/**
+ * Stages the downloaded backup (`DOWNLOAD_FILE`, written by `DriveClient.download`) for a
+ * restore or merge, then deletes it. The file is read once — bounded by the download cap — and
+ * never held in memory as a whole download. Returns the rows the staging dropped from the
+ * staged copy (empty when none), for the caller to report.
+ */
+export async function stageIncomingFile(): Promise<SkippedRow[]> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await storeFile(DOWNLOAD_FILE).bytes();
+  } catch (e) {
+    throw toBackupError(e);
+  }
+  try {
+    return await stageIncoming(bytes);
+  } finally {
+    await deleteDbFiles(DOWNLOAD_FILE).catch(() => undefined);
+  }
 }
 
 /**
@@ -99,13 +222,116 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
 }
 
 /**
+ * Rows in the staged backup that break the app's limits (audit M5/L9), as SQL predicates: the
+ * merge used to load every incoming row into JS objects to validate them one by one. The
+ * predicates mirror the limits the forms enforce (lengths, the occasion type, the direction, the
+ * amount range, real calendar dates); the phone is not validated, as before — it is a display
+ * value, and an old build's format must not block a merge. The merge collects the rows each
+ * predicate matches and skips them (see `mergeIncoming`); it never refuses a backup for them.
+ *
+ * Two deliberate divergences from a row-by-row check, both on the safe side (they accept, never
+ * reject, a backup this app's own forms could have written):
+ * - `length()` counts Unicode characters, a JS check counts UTF-16 code units: a name of 100
+ *   emoji is 100 characters to SQLite and 200 units in JS. The forms cap what is written, so a
+ *   backup from this app never has such a row.
+ * - A date is valid when it matches `YYYY-MM-DD` and SQLite's `date()` returns it unchanged: an
+ *   impossible day rolls over (`2026-02-30` → `2026-03-02`), so it differs and is invalid.
+ */
+const isoDate = (col: string) =>
+  `(typeof(${col}) <> 'text' OR ${col} NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' ` +
+  `OR date(${col}) IS NULL OR date(${col}) <> ${col})`;
+
+const INVALID_WHERE: Record<RecordTable, { where: string; params: SqlParam[] }> = {
+  persons: {
+    where: `typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(name) <> 'text' OR length(name) = 0 OR length(name) > ?
+      OR (phone IS NOT NULL AND typeof(phone) <> 'text')
+      OR (relationship IS NOT NULL AND (typeof(relationship) <> 'text' OR length(relationship) > ?))
+      OR (notes IS NOT NULL AND (typeof(notes) <> 'text' OR length(notes) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [PERSON_NAME_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH, PERSON_NOTES_MAX_LENGTH],
+  },
+  occasions: {
+    where: `typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(title) <> 'text' OR length(title) = 0 OR length(title) > ?
+      OR typeof(type) <> 'text' OR type NOT IN (${OCCASION_TYPES.map(() => '?').join(', ')})
+      OR (occasion_date IS NOT NULL AND ${isoDate('occasion_date')})
+      OR (notes IS NOT NULL AND (typeof(notes) <> 'text' OR length(notes) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [OCCASION_TITLE_MAX_LENGTH, ...OCCASION_TYPES, OCCASION_NOTES_MAX_LENGTH],
+  },
+  transactions: {
+    where: `typeof(id) <> 'text' OR length(id) = 0
+      OR typeof(person_id) <> 'text' OR length(person_id) = 0
+      OR (occasion_id IS NOT NULL AND (typeof(occasion_id) <> 'text' OR length(occasion_id) = 0))
+      OR typeof(direction) <> 'text' OR direction NOT IN ('RECEIVED', 'PAID')
+      OR typeof(amount_minor) <> 'integer' OR amount_minor < ? OR amount_minor > ?
+      OR ${isoDate('transaction_date')}
+      OR (note IS NOT NULL AND (typeof(note) <> 'text' OR length(note) > ?))
+      OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
+      OR typeof(created_at) <> 'text' OR length(created_at) = 0
+      OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
+    params: [
+      TRANSACTION_AMOUNT_MIN_MINOR,
+      TRANSACTION_AMOUNT_MAX_MINOR,
+      TRANSACTION_NOTE_MAX_LENGTH,
+    ],
+  },
+};
+
+/** Why a merge skipped a row: it breaks the app's limits, or it points at a person or occasion that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
+export type SkippedReason = 'invalid_data' | 'orphaned_references';
+
+/** One row a merge skipped: excluded from this merge, never deleted from the backup. */
+export type SkippedRow = { table: RecordTable; id: string; reason: SkippedReason };
+
+/** What a merge did: whether it wrote anything, and the rows it skipped (if any). */
+export type MergeResult = { changed: boolean; skipped: SkippedRow[] };
+
+/**
+ * Ids of incoming transactions that point at a person or occasion in neither copy and deleted
+ * in neither. A person or occasion the merge skips as invalid does not count as existing: a
+ * transaction for it is an orphan too, not a row to merge and then delete.
+ */
+const ORPHAN_TRANSACTION_IDS = `
+  SELECT t.id AS id FROM incoming.transactions t
+  WHERE (
+    t.person_id NOT IN (SELECT id FROM main.persons UNION SELECT id FROM incoming.persons WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'persons'))
+    AND t.person_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'persons')
+    AND t.person_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'persons')
+  ) OR (
+    t.occasion_id IS NOT NULL
+    AND t.occasion_id NOT IN (SELECT id FROM main.occasions UNION SELECT id FROM incoming.occasions WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'occasions'))
+    AND t.occasion_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'occasions')
+    AND t.occasion_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'occasions')
+  );
+`;
+
+/**
  * Merges the staged backup into the store, record by record: a record deleted in either copy stays
  * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
  * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
+ *
+ * A row that breaks the app's limits, or a transaction that points at a person or occasion in
+ * neither copy, does not abort the merge: it is skipped (collected aside first, then excluded
+ * from the merge) and reported in the returned `skipped` list, so the user can fix the source
+ * and retry. A skipped row is never deleted from the backup — the backup file itself is never
+ * modified; only this merge leaves it out. A transaction for a person the other copy deleted is
+ * not an orphan: the delete wins and `tidyReferences` removes it below.
+ *
+ * Returns whether the merge wrote anything — a merge that changes nothing (this device already
+ * holds everything the backup has) must not upload a redundant copy afterwards — and the rows
+ * it skipped.
  */
-export async function mergeIncoming(store: LocalStore): Promise<void> {
+export async function mergeIncoming(store: LocalStore): Promise<MergeResult> {
   const db = store.db;
   const deleted = 'SELECT id FROM main.deleted_records';
+  const notSkipped = (table: RecordTable) =>
+    `id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = '${table}')`;
   const statements = [
     'INSERT OR IGNORE INTO main.deleted_records SELECT * FROM incoming.deleted_records;',
     ...RECORD_TABLES.map((table) => {
@@ -118,26 +344,67 @@ export async function mergeIncoming(store: LocalStore): Promise<void> {
       return (
         `DELETE FROM main.${table} WHERE id IN (${deleted});\n` +
         `INSERT INTO main.${table} (${list}) SELECT ${list} FROM incoming.${table} ` +
-        `WHERE id NOT IN (${deleted}) ` +
+        `WHERE id NOT IN (${deleted}) AND ${notSkipped(table)} ` +
         `ON CONFLICT(id) DO UPDATE SET ${set} WHERE excluded.updated_at > main.${table}.updated_at;`
       );
     }),
   ].join('\n');
 
+  const skipped: SkippedRow[] = [];
+  let changed = false;
   await store.serial(async () => {
     await db.execAsync(`ATTACH DATABASE ${quote(sqlitePath(INCOMING))} AS incoming`);
     try {
-      await db.execAsync(`PRAGMA secure_delete = ON;\nBEGIN IMMEDIATE;\n${statements}`);
+      await db.execAsync('PRAGMA secure_delete = ON; BEGIN IMMEDIATE;');
+      await db.execAsync(
+        'DROP TABLE IF EXISTS temp.merge_skipped; CREATE TEMP TABLE merge_skipped (tbl TEXT NOT NULL, id TEXT NOT NULL, reason TEXT NOT NULL);',
+      );
+      // Phase (a): collect the rows that break the app's limits, table by table.
+      for (const table of RECORD_TABLES) {
+        const { where, params } = INVALID_WHERE[table];
+        const rows = await db.getAllAsync<{ id: string }>(
+          `SELECT id FROM incoming.${table} WHERE ${where}`,
+          params,
+        );
+        for (const row of rows) {
+          skipped.push({ table, id: row.id, reason: 'invalid_data' });
+          await db.runAsync(
+            `INSERT INTO temp.merge_skipped (tbl, id, reason) VALUES (?, ?, 'invalid_data')`,
+            [table, row.id],
+          );
+        }
+      }
+      // Phase (a): transactions pointing at a person or occasion in neither copy. A row already
+      // skipped as invalid keeps that reason (it is not counted twice).
+      const orphans = await db.getAllAsync<{ id: string }>(ORPHAN_TRANSACTION_IDS);
+      for (const row of orphans) {
+        if (skipped.some((s) => s.table === 'transactions' && s.id === row.id)) continue;
+        skipped.push({ table: 'transactions', id: row.id, reason: 'orphaned_references' });
+        await db.runAsync(
+          `INSERT INTO temp.merge_skipped (tbl, id, reason) VALUES ('transactions', ?, 'orphaned_references')`,
+          [row.id],
+        );
+      }
+      // Phase (b): merge only the valid rows, in the same transaction.
+      // `total_changes()` counts what this connection wrote: the merge's writes are the delta
+      // across its statements. (A change stamp would not do: a newer row whose `updated_at` is
+      // still below the table's maximum moves no stamp, yet the merge did change the data.)
+      const [{ n: before }] = await db.getAllAsync<{ n: number }>('SELECT total_changes() AS n');
+      await db.execAsync(statements);
       await tidyReferences(db);
+      const [{ n: after }] = await db.getAllAsync<{ n: number }>('SELECT total_changes() AS n');
+      changed = after > before;
       await db.execAsync('COMMIT;');
     } catch (e) {
       await db.execAsync('ROLLBACK').catch(() => undefined);
       throw toBackupError(e);
     } finally {
       await db.execAsync('DETACH DATABASE incoming').catch(() => undefined);
+      await db.execAsync('DROP TABLE IF EXISTS temp.merge_skipped').catch(() => undefined);
     }
   });
   await deleteDbFiles(INCOMING).catch(() => undefined);
+  return { changed, skipped };
 }
 
 export const discardIncoming = () => deleteDbFiles(INCOMING).catch(() => undefined);

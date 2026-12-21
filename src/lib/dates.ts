@@ -208,6 +208,14 @@ export function formatLocalDate(ms: number, language: string): string {
   return format.format(ms);
 }
 
+/**
+ * Conflict sheet timestamp: the app's usual day and time, Latin digits, joined with `·`, e.g.
+ * `20 ديسمبر 2026 · 3:59 م` (ar) / `20 December 2026 · 3:59 pm` (en).
+ */
+export function formatConflictTimestamp(ms: number, language: string): string {
+  return `${formatLocalDate(ms, language)} · ${formatTime(ms, language)}`;
+}
+
 /** Whole calendar days from `at` to `now` in the phone's time zone (0 = same day, never < 0). */
 export function calendarDaysBetween(at: number, now: number): number {
   const startOf = (ms: number) => {

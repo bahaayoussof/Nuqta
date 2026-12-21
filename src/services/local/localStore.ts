@@ -4,17 +4,19 @@
 //
 // `createLocalStore(db)` binds the store API to an open `Db`; `openLocalStore()` opens the
 // device's file after proving from its bytes that this build supports it (007 store safety).
-import {
-  type BalanceInput,
-  type BalanceStatus,
-  deriveBalance,
-  type Direction,
-} from '@/lib/balance';
+import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
+import { escapeLikePattern, normalizeForSearch } from '@/lib/search';
 
 import { type Db, LocalStoreError, openDb, type OpenDb, type SqlParam } from './db';
 import { finishPendingSwap, readSchemaVersion } from './dbFiles';
-import { importLegacyStore } from './legacyStore';
-import { RECORD_TABLES, runMigrations, SCHEMA_VERSION } from './schema';
+import { findLegacyStoreFile, importLegacyStore } from './legacyStore';
+import {
+  RECORD_TABLES,
+  runMigrations,
+  SCHEMA_VERSION,
+  SEARCH_COLUMNS,
+  type RecordTable,
+} from './schema';
 
 export type Entity = 'person' | 'occasion' | 'transaction';
 export type OpKind = 'create' | 'update';
@@ -39,6 +41,13 @@ export type StoreCounts = { persons: number; occasions: number; transactions: nu
 
 /** The device's store file in expo-sqlite's default directory. */
 export const STORE_FILE = 'nuqta.db';
+
+/**
+ * Tab lists read one page at a time (L2): 50 rows is enough that a fast scroll rarely waits for
+ * the next page, and small enough that a page is a few kilobytes in memory. The page size lives
+ * here so the store, the repositories and the hooks agree on it.
+ */
+export const LIST_PAGE_SIZE = 50;
 
 const ENTITIES = {
   person: { table: 'persons', fields: ['name', 'phone', 'relationship', 'notes'] },
@@ -85,7 +94,11 @@ async function forget(tx: Db, table: string, where: string, params: SqlParam[] =
 /**
  * Keeps references whole after a delete or a merge: a transaction whose person is gone goes too,
  * a transaction whose occasion is gone loses the occasion, and a deleted person kept only for
- * their transactions (name only) goes once none is left.
+ * their transactions (name only) goes once none is left. This is the merge's delete-wins
+ * cascade (M5): when the other copy deleted a person, the transactions this device added for
+ * them go too. A transaction whose person or occasion exists in NEITHER copy and was deleted in
+ * neither is a true orphan: the merge skips it before this runs (storeFiles.mergeIncoming),
+ * so this never deletes one.
  */
 export async function tidyReferences(tx: Db): Promise<void> {
   await forget(tx, 'transactions', 'person_id NOT IN (SELECT id FROM persons)');
@@ -162,16 +175,39 @@ async function getRecord(db: Db, entity: Entity, id: string): Promise<LocalRecor
 /** One create or edit of a record (`writeChange`, `writeMany`). */
 export type Change = { entity: Entity; kind: OpKind; id: string; values: Record<string, Value> };
 
+/**
+ * The normalized search columns for a row, folded from its text (`SEARCH_COLUMNS`). Derived
+ * here — the one funnel every write goes through (repositories' `toColumns` and sheet import
+ * need no change) — from the merged row, so a partial update that changes only the text still
+ * folds the new value, and a stale folded value heals on any later edit of the row.
+ */
+function derivedSearchColumns(entity: Entity, row: Record<string, Value>): Record<string, Value> {
+  const table = ENTITIES[entity].table as RecordTable;
+  const out: Record<string, Value> = {};
+  for (const { column, source, nullable } of SEARCH_COLUMNS[table]) {
+    const value = row[source];
+    out[column] =
+      value === null || value === undefined
+        ? nullable
+          ? null
+          : ''
+        : normalizeForSearch(String(value));
+  }
+  return out;
+}
+
 /** Writes one change inside a running transaction; an edit that changes nothing writes nothing. */
 async function applyChange(tx: Db, { entity, kind, id, values }: Change) {
   const { table, fields } = ENTITIES[entity];
   if (kind === 'create') {
     const now = nextStamp(null);
-    const row = pick(values, fields);
+    const base = pick(values, fields);
+    const row = { ...base, ...derivedSearchColumns(entity, base) };
+    const columns = Object.keys(row);
     await tx.runAsync(
-      `INSERT INTO ${table} (id, ${fields.join(', ')}, created_at, updated_at)
-       VALUES (?, ${fields.map(() => '?').join(', ')}, ?, ?)`,
-      [id, ...fields.map((f) => row[f]), now, now],
+      `INSERT INTO ${table} (id, ${columns.join(', ')}, created_at, updated_at)
+       VALUES (?, ${columns.map(() => '?').join(', ')}, ?, ?)`,
+      [id, ...columns.map((f) => row[f]), now, now],
     );
     return getRecord(tx, entity, id);
   }
@@ -180,11 +216,16 @@ async function applyChange(tx: Db, { entity, kind, id, values }: Change) {
   if (!rec) return null;
   const stamp = nextStamp(rec.updated_at);
 
-  const diff = fields.filter((f) => values[f] !== undefined && !same(values[f], rec[f]));
+  // The merged row: a partial update keeps the stored value for what it doesn't pass.
+  const merged: Record<string, Value> = { ...rec };
+  for (const f of fields) if (values[f] !== undefined) merged[f] = values[f] ?? null;
+  const derived = derivedSearchColumns(entity, merged);
+  const all = { ...merged, ...derived };
+  const diff = [...fields, ...Object.keys(derived)].filter((f) => !same(all[f], rec[f]));
   if (diff.length === 0) return rec;
   await tx.runAsync(
     `UPDATE ${table} SET ${diff.map((f) => `${f} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
-    [...diff.map((f) => values[f] ?? null), stamp, id],
+    [...diff.map((f) => all[f] ?? null), stamp, id],
   );
   return getRecord(tx, entity, id);
 }
@@ -202,10 +243,21 @@ export async function createLocalStore(db: Db) {
     /** Runs `fn` after every queued write of this store, and before any later one. */
     serial: <T>(fn: () => Promise<T>) => serial(db, fn),
 
-    list: (entity: Entity) =>
-      db.getAllAsync<LocalRecord>(
-        `SELECT * FROM ${ENTITIES[entity].table} WHERE archived_at IS NULL`,
-      ),
+    // Pagination is opt-in (L2): the screens need full lists, so a hard cap would break them.
+    // Callers that only need a page pass { limit, offset }.
+    list: (entity: Entity, page: { limit?: number; offset?: number } = {}) => {
+      const params: SqlParam[] = [];
+      let sql = `SELECT * FROM ${ENTITIES[entity].table} WHERE archived_at IS NULL`;
+      if (page.limit !== undefined) {
+        sql += ' LIMIT ?';
+        params.push(Math.max(0, Math.floor(page.limit)));
+      }
+      if (page.offset !== undefined) {
+        sql += ' OFFSET ?';
+        params.push(Math.max(0, Math.floor(page.offset)));
+      }
+      return db.getAllAsync<LocalRecord>(sql, params);
+    },
 
     get: (entity: Entity, id: string) => getRecord(db, entity, id),
 
@@ -214,33 +266,46 @@ export async function createLocalStore(db: Db) {
      * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
      * resolve (FR-012): the joins do not filter on `archived_at`.
      */
-    listTransactionsWithNames: () =>
-      db.getAllAsync<LocalRecord & { person_name: string | null; occasion_title: string | null }>(
-        `SELECT t.*, p.name AS person_name, o.title AS occasion_title
+    listTransactionsWithNames: (page: { limit?: number; offset?: number } = {}) => {
+      const params: SqlParam[] = [];
+      let sql = `SELECT t.*, p.name AS person_name, o.title AS occasion_title
          FROM transactions t
          LEFT JOIN persons p ON p.id = t.person_id
          LEFT JOIN occasions o ON o.id = t.occasion_id
          WHERE t.archived_at IS NULL
-         ORDER BY t.transaction_date DESC, t.created_at DESC`,
-      ),
+         ORDER BY t.transaction_date DESC, t.created_at DESC`;
+      if (page.limit !== undefined) {
+        sql += ' LIMIT ?';
+        params.push(Math.max(0, Math.floor(page.limit)));
+      }
+      if (page.offset !== undefined) {
+        sql += ' OFFSET ?';
+        params.push(Math.max(0, Math.floor(page.offset)));
+      }
+      return db.getAllAsync<
+        LocalRecord & { person_name: string | null; occasion_title: string | null }
+      >(sql, params);
+    },
 
     /**
-     * 005 (research R9): each person's balance over its active transactions. Rows are read, never
-     * summed in SQL; `deriveBalance` accumulates in `BigInt`, so the result is exact.
+     * 005 (research R9): each person's balance over its active transactions, from a SQL
+     * aggregate (L2). The sums are cast to text, so the result is exact for any number of
+     * transactions — `deriveBalanceFromTotals` accumulates in `BigInt`, never in a float.
      */
     balances: async (): Promise<Map<string, { balanceMinor: bigint; status: BalanceStatus }>> => {
       const rows = await db.getAllAsync<{
         person_id: string;
-        direction: Direction;
-        amount_minor: number;
-      }>('SELECT person_id, direction, amount_minor FROM transactions WHERE archived_at IS NULL');
-      const byPerson = new Map<string, BalanceInput[]>();
-      for (const row of rows) {
-        const items = byPerson.get(row.person_id) ?? [];
-        items.push({ direction: row.direction, amountMinor: row.amount_minor });
-        byPerson.set(row.person_id, items);
-      }
-      return new Map([...byPerson].map(([id, items]) => [id, deriveBalance(items)]));
+        received: string;
+        paid: string;
+      }>(
+        `SELECT person_id,
+                CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+           FROM transactions WHERE archived_at IS NULL GROUP BY person_id`,
+      );
+      return new Map(
+        rows.map((r) => [r.person_id, deriveBalanceFromTotals(BigInt(r.received), BigInt(r.paid))]),
+      );
     },
 
     /** 005: active transactions per occasion (a count, not money). */
@@ -250,6 +315,260 @@ export async function createLocalStore(db: Db) {
          WHERE archived_at IS NULL AND occasion_id IS NOT NULL GROUP BY occasion_id`,
       );
       return new Map(rows.map((r) => [r.occasion_id, r.n]));
+    },
+
+    /** Occasions tab: how many active occasions exist at all (the empty state, not narrowed by search). */
+    countOccasions: async (): Promise<number> => {
+      const [row] = await db.getAllAsync<{ n: number }>(
+        'SELECT count(*) AS n FROM occasions WHERE archived_at IS NULL',
+      );
+      return row.n;
+    },
+
+    /**
+     * Persons tab page (SQL-backed search/filter/count): active persons with their derived
+     * balance totals, in normalized-name order, matching the client `filterPersons` exactly —
+     * the search folds the same way (the stored `*_norm` columns, `LIKE` with its wildcards
+     * escaped) and the status filter compares the same balance sign. `total` counts every
+     * match, not just this page.
+     *
+     * The order is alphabetical by the folded name, not the `Intl.Collator` order the
+     * full-list hook uses: the two agree except for names that differ only by hamza form, case
+     * or accent, where the collator has its own tie-breaks. The forms' person picker keeps the
+     * collator order (`toPersonListItems`, untouched).
+     */
+    listPersonsPage: async (
+      params: {
+        query?: string;
+        status?: 'all' | BalanceStatus;
+        limit?: number;
+        offset?: number;
+      } = {},
+    ): Promise<{
+      items: (LocalRecord & { received: string; paid: string; total: number })[];
+      total: number;
+    }> => {
+      const search = normalizeForSearch(params.query ?? '');
+      const limit = Math.max(0, Math.floor(params.limit ?? LIST_PAGE_SIZE));
+      const offset = Math.max(0, Math.floor(params.offset ?? 0));
+      const where: string[] = ['p.archived_at IS NULL'];
+      const args: SqlParam[] = [];
+      if (search !== '') {
+        where.push(`(p.name_norm LIKE ? ESCAPE '\\' OR p.relationship_norm LIKE ? ESCAPE '\\')`);
+        const pattern = `%${escapeLikePattern(search)}%`;
+        args.push(pattern, pattern);
+      }
+      if (params.status && params.status !== 'all') {
+        const op = params.status === 'positive' ? '>' : params.status === 'negative' ? '<' : '=';
+        where.push(
+          `(CAST(COALESCE(bal.received, '0') AS INTEGER) - CAST(COALESCE(bal.paid, '0') AS INTEGER)) ${op} 0`,
+        );
+      }
+      const rows = await db.getAllAsync<
+        LocalRecord & { received: string; paid: string; total: number }
+      >(
+        `WITH bal AS (
+           SELECT person_id,
+                  CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                  CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
+         )
+         SELECT p.*, COALESCE(bal.received, '0') AS received, COALESCE(bal.paid, '0') AS paid,
+                COUNT(*) OVER() AS total
+           FROM persons p LEFT JOIN bal ON bal.person_id = p.id
+          WHERE ${where.join(' AND ')}
+          ORDER BY p.name_norm ASC, p.name ASC, p.id ASC
+          LIMIT ? OFFSET ?`,
+        [...args, limit, offset],
+      );
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `WITH bal AS (
+           SELECT person_id,
+                  CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                  CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
+         )
+         SELECT count(*) AS n
+           FROM persons p LEFT JOIN bal ON bal.person_id = p.id
+          WHERE ${where.join(' AND ')}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
+    },
+
+    /**
+     * Persons chip counts over every active person (not narrowed by search — the client
+     * `countByStatus` precedent): all, and one per derived balance status.
+     */
+    countPersonsByStatus: async (): Promise<{
+      all: number;
+      positive: number;
+      negative: number;
+      settled: number;
+    }> => {
+      const [row] = await db.getAllAsync<{
+        all: number;
+        positive: number;
+        negative: number;
+        settled: number;
+      }>(
+        `WITH bal AS (
+           SELECT person_id,
+                  CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
+                  CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
+             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
+         )
+         SELECT count(*) AS "all",
+                COALESCE(sum(CASE WHEN diff > 0 THEN 1 ELSE 0 END), 0) AS positive,
+                COALESCE(sum(CASE WHEN diff < 0 THEN 1 ELSE 0 END), 0) AS negative,
+                COALESCE(sum(CASE WHEN diff = 0 THEN 1 ELSE 0 END), 0) AS settled
+           FROM (SELECT CAST(COALESCE(bal.received, '0') AS INTEGER)
+                        - CAST(COALESCE(bal.paid, '0') AS INTEGER) AS diff
+                   FROM persons p LEFT JOIN bal ON bal.person_id = p.id
+                  WHERE p.archived_at IS NULL)`,
+      );
+      return row;
+    },
+
+    /**
+     * Occasions tab page: active occasions with their transaction count, newest date first,
+     * undated last, then newest created first — the SQL equivalent of the client `byDateDesc`
+     * (plus `id`, so the order is stable across pages). `total` counts every match.
+     */
+    listOccasionsPage: async (
+      params: { query?: string; limit?: number; offset?: number } = {},
+    ): Promise<{
+      items: (LocalRecord & { transaction_count: number; total: number })[];
+      total: number;
+    }> => {
+      const search = normalizeForSearch(params.query ?? '');
+      const limit = Math.max(0, Math.floor(params.limit ?? LIST_PAGE_SIZE));
+      const offset = Math.max(0, Math.floor(params.offset ?? 0));
+      const args: SqlParam[] = [];
+      let where = 'o.archived_at IS NULL';
+      if (search !== '') {
+        where += ` AND o.title_norm LIKE ? ESCAPE '\\'`;
+        args.push(`%${escapeLikePattern(search)}%`);
+      }
+      const rows = await db.getAllAsync<LocalRecord & { transaction_count: number; total: number }>(
+        `SELECT o.*, COALESCE(c.n, 0) AS transaction_count, COUNT(*) OVER() AS total
+           FROM occasions o
+           LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
+                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
+                       GROUP BY occasion_id) c ON c.occasion_id = o.id
+          WHERE ${where}
+          ORDER BY (o.occasion_date IS NULL), o.occasion_date DESC, o.created_at DESC, o.id ASC
+          LIMIT ? OFFSET ?`,
+        [...args, limit, offset],
+      );
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n
+           FROM occasions o
+           LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
+                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
+                       GROUP BY occasion_id) c ON c.occasion_id = o.id
+          WHERE ${where}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
+    },
+
+    /**
+     * Transactions tab page: active transactions with their person's name and occasion's title,
+     * newest date first then newest created first. Search folds the same way as the client
+     * (person name, occasion title, note — the stored `*_norm` columns over the joins; a NULL
+     * name/title/note simply doesn't match, like the client's `?? ''` fields), and the
+     * direction/person/occasion filters are the same equalities. `total` counts every match.
+     */
+    listTransactionsPage: async (
+      params: {
+        query?: string;
+        direction?: 'all' | 'RECEIVED' | 'PAID';
+        personId?: string | null;
+        occasionId?: string | null;
+        limit?: number;
+        offset?: number;
+      } = {},
+    ): Promise<{
+      items: (LocalRecord & {
+        person_name: string | null;
+        occasion_title: string | null;
+        total: number;
+      })[];
+      total: number;
+    }> => {
+      const search = normalizeForSearch(params.query ?? '');
+      const limit = Math.max(0, Math.floor(params.limit ?? LIST_PAGE_SIZE));
+      const offset = Math.max(0, Math.floor(params.offset ?? 0));
+      const where: string[] = ['t.archived_at IS NULL'];
+      const args: SqlParam[] = [];
+      if (params.direction && params.direction !== 'all') {
+        where.push('t.direction = ?');
+        args.push(params.direction);
+      }
+      if (params.personId) {
+        where.push('t.person_id = ?');
+        args.push(params.personId);
+      }
+      if (params.occasionId) {
+        where.push('t.occasion_id = ?');
+        args.push(params.occasionId);
+      }
+      if (search !== '') {
+        where.push(
+          `(p.name_norm LIKE ? ESCAPE '\\' OR o.title_norm LIKE ? ESCAPE '\\' OR t.note_norm LIKE ? ESCAPE '\\')`,
+        );
+        const pattern = `%${escapeLikePattern(search)}%`;
+        args.push(pattern, pattern, pattern);
+      }
+      const rows = await db.getAllAsync<
+        LocalRecord & { person_name: string | null; occasion_title: string | null; total: number }
+      >(
+        `SELECT t.*, p.name AS person_name, o.title AS occasion_title, COUNT(*) OVER() AS total
+           FROM transactions t
+           LEFT JOIN persons p ON p.id = t.person_id
+           LEFT JOIN occasions o ON o.id = t.occasion_id
+          WHERE ${where.join(' AND ')}
+          ORDER BY t.transaction_date DESC, t.created_at DESC, t.id ASC
+          LIMIT ? OFFSET ?`,
+        [...args, limit, offset],
+      );
+      if (rows.length > 0) return { items: rows, total: rows[0].total };
+      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
+      // the total — count the matches directly instead of reporting 0 (a 0 total would make
+      // the tab think the search matches nothing and corrupt its paging state).
+      const [countRow] = await db.getAllAsync<{ n: number }>(
+        `SELECT count(*) AS n
+           FROM transactions t
+           LEFT JOIN persons p ON p.id = t.person_id
+           LEFT JOIN occasions o ON o.id = t.occasion_id
+          WHERE ${where.join(' AND ')}`,
+        args,
+      );
+      return { items: rows, total: countRow.n };
+    },
+
+    /** Transactions chip counts over every active transaction (not narrowed by search). */
+    countTransactionsByDirection: async (): Promise<{
+      all: number;
+      RECEIVED: number;
+      PAID: number;
+    }> => {
+      const [row] = await db.getAllAsync<{ all: number; RECEIVED: number; PAID: number }>(
+        `SELECT count(*) AS "all",
+                COALESCE(sum(CASE WHEN direction = 'RECEIVED' THEN 1 ELSE 0 END), 0) AS "RECEIVED",
+                COALESCE(sum(CASE WHEN direction = 'PAID' THEN 1 ELSE 0 END), 0) AS "PAID"
+           FROM transactions WHERE archived_at IS NULL`,
+      );
+      return row;
     },
 
     /**
@@ -304,8 +623,8 @@ export async function createLocalStore(db: Db) {
           if (n > 0) {
             const stamp = nextStamp(rec.updated_at);
             await tx.runAsync(
-              `UPDATE persons SET phone = NULL, relationship = NULL, notes = NULL,
-                 archived_at = ?, updated_at = ? WHERE id = ?`,
+              `UPDATE persons SET phone = NULL, relationship = NULL, relationship_norm = NULL,
+                 notes = NULL, archived_at = ?, updated_at = ? WHERE id = ?`,
               [stamp, stamp, id],
             );
             return true;
@@ -421,9 +740,17 @@ async function openStore(): Promise<LocalStore> {
   }
   try {
     const store = await createLocalStore(db);
-    // A notebook from the account-based build moves over once; a failed copy leaves the store
-    // empty and is tried again on the next start.
-    await importLegacyStore(store).catch(() => false);
+    // A notebook from the account-based build moves over once. A failed copy is a user-visible,
+    // retryable error (M4): the old file stays untouched and the next start tries again, instead
+    // of silently opening an empty ledger.
+    const legacy = await findLegacyStoreFile();
+    if (legacy !== null) {
+      try {
+        await importLegacyStore(store, legacy);
+      } catch (e) {
+        throw new LocalStoreError('legacy_import_failed', e);
+      }
+    }
     handle = db;
     current = store;
     return store;

@@ -6,9 +6,19 @@ import { parseIsoDate, todayIso } from '@/lib/dates';
 import { type AmountError, formatAmountInput, parseAmount } from '@/lib/money';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
-import type { TransactionInput } from '@/types/transactions';
+import {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+  type TransactionInput,
+} from '@/types/transactions';
 
-export const TRANSACTION_NOTE_MAX_LENGTH = 500;
+/** The form limits, one source: the types own them, the schema re-exports them. */
+export {
+  TRANSACTION_AMOUNT_MAX_MINOR,
+  TRANSACTION_AMOUNT_MIN_MINOR,
+  TRANSACTION_NOTE_MAX_LENGTH,
+};
 
 const AMOUNT_MESSAGE: Record<AmountError, string> = {
   required: 'validation.amountRequired',
@@ -28,7 +38,7 @@ export const transactionSchema = z
     amount: z.string().transform((value, ctx) => {
       const parsed = parseAmount(value);
       if (!parsed.ok) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: AMOUNT_MESSAGE[parsed.error] });
+        ctx.addIssue({ code: 'custom', message: AMOUNT_MESSAGE[parsed.error] });
         return z.NEVER;
       }
       return parsed.minor;
@@ -44,7 +54,6 @@ export const transactionSchema = z
   })
   .transform(({ amount, ...rest }) => ({ ...rest, amountMinor: amount })) satisfies z.ZodType<
   TransactionInput,
-  z.ZodTypeDef,
   unknown
 >;
 

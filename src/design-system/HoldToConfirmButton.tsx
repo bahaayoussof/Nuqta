@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Animated,
@@ -32,6 +33,8 @@ export interface HoldToConfirmButtonProps {
   onConfirm: () => void;
   loading?: boolean;
   disabled?: boolean;
+  /** Visual tone: `'destructive'` (red, delete account) or `'primary'` (neutral surface + primary fill). */
+  tone?: 'destructive' | 'primary';
   /** Height override (48 in a sheet's two-button row, like Button). */
   height?: number;
   /** Tests only. */
@@ -39,11 +42,11 @@ export interface HoldToConfirmButtonProps {
 }
 
 /**
- * A destructive confirm that has to be held: solid red grows from the reading start while the
- * finger stays down, and the part of the label it covers turns white, letter by letter. The action
- * runs only when it is full. Letting go early empties it and nothing happens. A screen reader's
- * double tap confirms at once: the button sits in a confirmation sheet that was already opened on
- * purpose, and holding is not possible there.
+ * A confirm button that has to be held: solid fill grows from the reading start while the
+ * finger stays down, and the part of the label it covers turns to the inverse text color, letter
+ * by letter. The action runs only when it is full. Letting go early empties it and nothing
+ * happens. A screen reader's double tap confirms at once: the button sits in a confirmation sheet
+ * that was already opened on purpose, and holding is not possible there.
  */
 export function HoldToConfirmButton({
   label,
@@ -51,9 +54,12 @@ export function HoldToConfirmButton({
   onConfirm,
   loading = false,
   disabled = false,
+  tone = 'destructive',
   height,
   holdMs = HOLD_MS,
 }: HoldToConfirmButtonProps) {
+  const { i18n } = useTranslation();
+  const isRtl = i18n.dir(i18n.language) === 'rtl';
   const styles = useStyles();
   const colors = useColors();
   const isLight = useElevationScheme() === 'light';
@@ -93,8 +99,14 @@ export function HoldToConfirmButton({
     animation.current.start();
   };
 
-  // Solid red, the same as the label and border; the covered letters turn white (owner, Dec 17).
-  const red = { backgroundColor: colors.destructive };
+  const isPrimary = tone === 'primary';
+  const fillColor = isPrimary ? colors.primary : colors.destructive;
+  const baseLabelColor = isPrimary ? colors.textPrimary : colors.destructive;
+  const coverLabelColor = isPrimary ? colors.primaryText : colors.destructiveText;
+  const borderColor = isPrimary ? colors.borderDefault : colors.destructive;
+  const borderWidth = isPrimary ? hairlineWidth : isLight ? 1.5 : hairlineWidth;
+  const baseBg = isPrimary ? colors.sheetCard : 'transparent';
+  const fillStyle = { backgroundColor: fillColor };
   const labelText = (color: string) => (
     <Text numberOfLines={1} style={[styles.label, { color }]}>
       {label}
@@ -117,10 +129,12 @@ export function HoldToConfirmButton({
       }}
       style={[
         styles.base,
+        { direction: isRtl ? 'rtl' : 'ltr' },
         height ? { height } : null,
         {
-          borderColor: colors.destructive,
-          borderWidth: isLight ? 1.5 : hairlineWidth,
+          backgroundColor: baseBg,
+          borderColor,
+          borderWidth,
           opacity: isDisabled && !loading ? 0.45 : 1,
         },
       ]}
@@ -134,13 +148,13 @@ export function HoldToConfirmButton({
       />
       {loading ? (
         <>
-          <View style={[StyleSheet.absoluteFill, red]} />
-          <ActivityIndicator color={colors.destructiveText} />
+          <View style={[StyleSheet.absoluteFill, fillStyle]} />
+          <ActivityIndicator color={coverLabelColor} />
         </>
       ) : (
         <>
-          {labelText(colors.destructive)}
-          {/* The fill clips a white copy of the label laid out exactly over the red one. */}
+          {labelText(baseLabelColor)}
+          {/* The fill clips a copy of the label laid out exactly over the base one. */}
           <Animated.View
             testID="hold-to-confirm-fill"
             pointerEvents="none"
@@ -148,14 +162,21 @@ export function HoldToConfirmButton({
             accessibilityElementsHidden
             style={[
               styles.fill,
-              red,
+              isRtl ? { right: 0 } : { left: 0 },
+              fillStyle,
               {
                 width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, inner.width] }),
               },
             ]}
           >
-            <View style={[styles.cover, { width: inner.width, height: inner.height }]}>
-              {labelText(colors.destructiveText)}
+            <View
+              style={[
+                styles.cover,
+                isRtl ? { right: 0 } : { left: 0 },
+                { width: inner.width, height: inner.height },
+              ]}
+            >
+              {labelText(coverLabelColor)}
             </View>
           </Animated.View>
         </>
@@ -174,13 +195,12 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     width: '100%',
   },
-  // From the reading start: right in Arabic, left in English.
-  fill: { position: 'absolute', top: 0, bottom: 0, start: 0, overflow: 'hidden' },
-  // Same box and centring as the button itself, so the white letters sit on the red ones.
+  // From the reading start: right in Arabic, left in English (explicitly anchored via right/left).
+  fill: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
+  // Same box and centring as the button itself, so the covered letters sit on the base ones.
   cover: {
     position: 'absolute',
     top: 0,
-    start: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.space4,

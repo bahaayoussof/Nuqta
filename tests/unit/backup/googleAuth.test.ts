@@ -55,6 +55,15 @@ test('linking asks for the profile and returns the name and photo', async () => 
   expect(native.asked).toEqual([LINK_SCOPES]);
 });
 
+test('link: a userinfo fetch that throws a non-network TypeError is generic, not offline', async () => {
+  const native = olderGrant();
+  const fetchImpl = jest.fn(async () => {
+    throw new TypeError("Cannot read properties of undefined (reading 'email')");
+  });
+  const auth = createGoogleAuth(native, fetchImpl);
+  await expect(auth.link()).rejects.toMatchObject({ code: 'generic' });
+});
+
 // --- Drive permission asked at sign-in (2026-12-17) ----------------------------------------------
 
 const EMAIL = 'https://www.googleapis.com/auth/userinfo.email';
@@ -103,4 +112,57 @@ test('reading the profile of an older link fails quietly as permission, the Driv
   const auth = createGoogleAuth(native, userinfo({ email: 'me@example.com' }));
   await expect(auth.profile()).rejects.toMatchObject({ code: 'permission' });
   await expect(auth.accessToken()).resolves.toBe('drive-token');
+});
+
+// --- Unlink revokes the grant (M2) ---------------------------------------------------------------
+
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+
+test('unlink revokes the token in the POST body, never in the URL', async () => {
+  const native = olderGrant();
+  const calls: { url: string; init?: unknown }[] = [];
+  const fetchImpl = jest.fn(async (url: string, init?: unknown) => {
+    calls.push({ url, init });
+    return { ok: true, status: 200, json: async () => ({}) } as unknown as Response;
+  });
+  const auth = createGoogleAuth(native, fetchImpl);
+  await auth.accessToken(); // the Drive token of the older grant
+  await auth.unlink();
+
+  expect(calls).toHaveLength(1);
+  expect(calls[0].url).toBe(REVOKE_URL);
+  expect(calls[0].url).not.toContain('token');
+  const init = calls[0].init as {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+  };
+  expect(init.method).toBe('POST');
+  expect(init.headers?.['Content-Type']).toBe('application/x-www-form-urlencoded');
+  expect(init.body).toBe('token=drive-token');
+  expect(native.clearToken).toHaveBeenCalledWith('drive-token');
+});
+
+test('unlink with no token revokes nothing', async () => {
+  const native: NuqtaGoogleAuthNative = {
+    authorize: jest.fn(async () => ({ accessToken: 'x' })),
+    getAccessToken: jest.fn(async () => null),
+    clearToken: jest.fn(async () => undefined),
+  };
+  const fetchImpl = jest.fn(async () => ({ ok: true, status: 200 }) as unknown as Response);
+  const auth = createGoogleAuth(native, fetchImpl);
+  await auth.unlink();
+  expect(fetchImpl).not.toHaveBeenCalled();
+  expect(native.clearToken).not.toHaveBeenCalled();
+});
+
+test('unlink still succeeds on the device when the revoke request fails', async () => {
+  const native = olderGrant();
+  const fetchImpl = jest.fn(async () => {
+    throw new TypeError('Network request failed');
+  });
+  const auth = createGoogleAuth(native, fetchImpl);
+  await auth.accessToken();
+  await expect(auth.unlink()).resolves.toBeUndefined();
+  expect(native.clearToken).toHaveBeenCalledWith('drive-token');
 });

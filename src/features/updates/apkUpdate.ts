@@ -1,53 +1,92 @@
 import Constants from 'expo-constants';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
+import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { reportError } from '@/services/diagnostics/sentry';
+
 /**
  * New APK versions from GitHub Releases, separate from the in-app (OTA) updates in appUpdate.ts.
- * An OTA update can't add native code, so a new native side ships as a new APK. This is the
- * version for APKs with no native updater (1.0.0), sent to them by OTA (owner, 2026-12-19):
+ * An OTA update can't add native code, so a new native side ships as a new APK; from 1.0.1 the app
+ * finds, downloads and installs it itself (owner, 2026-12-19):
  * - Checks the repo's releases when the app starts and then at most daily, only after the OTA
  *   check found nothing (OTA carries hot fixes and always goes first; the two cards never show
  *   together). Drafts and prereleases are skipped; the newest release with an .apk is compared
- *   with the installed version.
- * - Home shows one card, "Nuqta X is available", with a Download button and no icon. The tap opens
- *   the APK's GitHub link in the browser, which downloads it; Android then asks to install it.
- *   The card goes away for the rest of that launch and comes back on a later check until the new
- *   version is installed. If the link can't open, a Try again banner shows.
- * - The installed version is the app config's version: an OTA update keeps the APK's version,
- *   because the version bump lands only with native changes, which no OTA can bring to 1.0.0.
- * - Off in development and outside Android.
+ *   with the installed APK's version.
+ * - Home shows one card, "Nuqta X is available", with a Download button and no icon. After the
+ *   tap the card goes away and the APK downloads in the background. A failure shows a Try again
+ *   banner.
+ * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
+ *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
+ *   own screen asks right after the download: first the one-time OK in Settings, then the install.
+ * - APKs with no native module (1.0.0, sent this code by OTA): the card's Download opens the APK's
+ *   GitHub link in the browser, which downloads it, and the card goes away for the rest of that
+ *   launch; if the link can't open, the banner offers Try again. Their version is the app
+ *   config's: an OTA keeps the APK's version, because the bump lands only with native changes.
+ * - Off in development, outside Android, and when Google Play installed the app (Play updates it).
  *
- * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or tapped).
+ * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or busy in the
+ *   background: downloading, downloaded, installing).
  * - `available`: a newer APK; Home's card offers Download.
- * - `failed`: the link didn't open; Home's banner offers Try again.
+ * - `failed`: the download or the install failed; Home's banner offers Try again.
+ *
+ * Integrity: before any install, the downloaded APK is verified against the release's
+ * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
+ * the file is hashed natively, streamed in 8 KiB chunks, and compared with the published
+ * hash. A mismatch refuses the install, deletes the file and reports to Sentry — a tampered
+ * or corrupt download never installs. A release with no `.sha256` asset (cut before the
+ * workflow published hashes) still installs, but reports to Sentry: refusing it would
+ * brick updates from every older release, and the hash protects the download path, not the
+ * release itself — an attacker who could strip the asset from the release listing could
+ * also replace the APK and its hash. The same fail-open applies when the native module
+ * predates `sha256File` (an APK built before the next native rebuild): the install goes on
+ * and reports, so verification becomes effective one native release after this lands.
+ * A release that does list a hash is never installed unverified: when the hash can't be read
+ * (no connection, a timeout, a malformed file) the install waits, and Try again (or the next
+ * leave) reads it again.
  */
-export type ApkUpdatePhase = 'idle' | 'available' | 'failed';
+export type ApkUpdatePhase =
+  'idle' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'failed';
 
 export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/releases?per_page=20';
 
 /** After the first check of a launch, checks again at most this often. */
 export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
+const PLAY_STORE = 'com.android.vending';
+
 export interface ApkRelease {
   version: string;
   url: string;
   size: number;
+  /** The release's `.sha256` asset for this APK, or null when the release has none. */
+  sha256Url: string | null;
 }
 
 interface ApkUpdateState {
   phase: ApkUpdatePhase;
   release: ApkRelease | null;
+  fileUri: string | null;
   lastCheckAt: number | null;
-  /** The version whose link was opened this launch: it isn't offered again until a relaunch. */
+  failedStep: 'download' | 'install' | 'open' | null;
+  /** No native module: the version whose link was opened this launch isn't offered again. */
   openedVersion: string | null;
+  /** Settings was opened for the one-time OK; the install goes on when the app is back. */
+  awaitingPermission: boolean;
+  /** Android kept its confirmation screen while the app was in the background. */
+  confirmPending: boolean;
 }
 
 const initial: ApkUpdateState = {
   phase: 'idle',
   release: null,
+  fileUri: null,
   lastCheckAt: null,
+  failedStep: null,
   openedVersion: null,
+  awaitingPermission: false,
+  confirmPending: false,
 };
 
 export const useApkUpdate = create<ApkUpdateState>(() => ({ ...initial }));
@@ -56,9 +95,15 @@ export function resetApkUpdate(): void {
   useApkUpdate.setState({ ...initial });
 }
 
-/** APK update checks run only in release builds on Android. */
+/** APK updates run only in release builds on Android that Google Play didn't install. */
 export function apkUpdatesEnabled(): boolean {
-  return !__DEV__ && Platform.OS === 'android';
+  if (__DEV__ || Platform.OS !== 'android') return false;
+  if (!NuqtaAppUpdater) return true; // 1.0.0: the browser fallback.
+  try {
+    return NuqtaAppUpdater.installerPackageName() !== PLAY_STORE;
+  } catch {
+    return false;
+  }
 }
 
 /** "v1.2.3" or "1.2.3" to [1, 2, 3]; null for anything else. */
@@ -84,7 +129,7 @@ interface GithubRelease {
   assets?: { name?: unknown; browser_download_url?: unknown; size?: unknown }[];
 }
 
-/** The newest published (not draft, not prerelease) release that has an .apk on github.com. */
+/** The newest published (not draft, not prerelease) release that has an .apk. */
 export function pickRelease(releases: unknown): ApkRelease | null {
   if (!Array.isArray(releases)) return null;
   let best: ApkRelease | null = null;
@@ -97,23 +142,142 @@ export function pickRelease(releases: unknown): ApkRelease | null {
     );
     if (!apk || typeof apk.browser_download_url !== 'string') continue;
     if (!apk.browser_download_url.startsWith('https://github.com/')) continue;
+    // The hash asset for this exact APK, published next to it by release.yml.
+    const hash = (r.assets ?? []).find(
+      (a) => typeof a.name === 'string' && a.name === `${apk.name}.sha256`,
+    );
+    const sha256Url =
+      hash &&
+      typeof hash.browser_download_url === 'string' &&
+      hash.browser_download_url.startsWith('https://github.com/')
+        ? hash.browser_download_url
+        : null;
     if (best && !isNewer(version, best.version)) continue;
     best = {
       version,
       url: apk.browser_download_url,
       size: typeof apk.size === 'number' ? apk.size : 0,
+      sha256Url,
     };
   }
   return best;
 }
 
-/** The installed version, x.y.z, or null if the config doesn't say. */
+/**
+ * The `sha256sum` output for the APK: "<64 lowercase hex>  <filename>" (two spaces) or
+ * "<hex> *<filename>" (binary mode). The filename is ignored: the asset's name already ties
+ * it to the APK. Null for anything else — a malformed hash file cannot verify anything.
+ */
+export function parseSha256File(text: string): string | null {
+  // sha256sum writes lowercase; PowerShell's Get-FileHash and others write uppercase.
+  const first = (text.trim().split(/\s+/, 1)[0] ?? '').toLowerCase();
+  return /^[0-9a-f]{64}$/.test(first) ? first : null;
+}
+
+/** How long the hash file may take: a stalled request must never hold the update lock. */
+export const HASH_FETCH_TIMEOUT_MS = 15_000;
+
+export type ApkVerification =
+  | { status: 'verified' }
+  | { status: 'mismatch' }
+  | {
+      status: 'unverified';
+      reason: 'no-hash-asset' | 'hash-fetch-failed' | 'hash-malformed' | 'native-unavailable';
+    };
+
+/**
+ * Verifies the downloaded APK against the release's published hash. Never throws: anything
+ * that stops the check (no hash asset, the hash file unreadable or malformed, the native
+ * module predating `sha256File`) is 'unverified', and only an actual difference is a
+ * 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
+ * and reports (see the module comment).
+ */
+export async function verifyApkFile(
+  release: ApkRelease,
+  fileUri: string,
+): Promise<ApkVerification> {
+  if (!release.sha256Url) return { status: 'unverified', reason: 'no-hash-asset' };
+  let expected: string | null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HASH_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(release.sha256Url, {
+      headers: { Accept: 'text/plain' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return { status: 'unverified', reason: 'hash-fetch-failed' };
+    expected = parseSha256File(await res.text());
+  } catch {
+    return { status: 'unverified', reason: 'hash-fetch-failed' };
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!expected) return { status: 'unverified', reason: 'hash-malformed' };
+  let actual: string;
+  try {
+    if (!NuqtaAppUpdater || typeof NuqtaAppUpdater.sha256File !== 'function') {
+      return { status: 'unverified', reason: 'native-unavailable' };
+    }
+    actual = await NuqtaAppUpdater.sha256File(fileUri);
+  } catch {
+    return { status: 'unverified', reason: 'native-unavailable' };
+  }
+  const normalized = actual.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+    return { status: 'unverified', reason: 'native-unavailable' };
+  }
+  return normalized === expected ? { status: 'verified' } : { status: 'mismatch' };
+}
+
+/** The installed version: the APK's own, or the app config's in APKs without the module. */
 export function installedVersion(): string | null {
+  try {
+    if (NuqtaAppUpdater) return NuqtaAppUpdater.versionName();
+  } catch {
+    return null;
+  }
   const v = Constants.expoConfig?.version;
   return typeof v === 'string' && parseVersion(v) ? v : null;
 }
 
+function apkPath(version: string): string {
+  return `${FileSystem.cacheDirectory ?? ''}nuqta-${version}.apk`;
+}
+
+/**
+ * Deletes every other `nuqta-*.apk` in the cache: only the newest download stays, so old APKs
+ * never accumulate. With no version to keep (the installed APK is already the newest) every one
+ * goes, so the APK that just installed doesn't sit in the cache (about 30 MB) until the next
+ * update. Best effort — a file that cannot be deleted is left for the next time.
+ */
+async function cleanupOldApks(keepVersion: string | null): Promise<void> {
+  const dir = FileSystem.cacheDirectory;
+  if (!dir) return;
+  let names: string[];
+  try {
+    names = await FileSystem.readDirectoryAsync(dir);
+  } catch {
+    return;
+  }
+  const keep = keepVersion === null ? null : `nuqta-${keepVersion}.apk`;
+  await Promise.all(
+    names
+      .filter((name) => /^nuqta-.*\.apk$/.test(name) && name !== keep)
+      .map((name) =>
+        FileSystem.deleteAsync(dir + name, { idempotent: true }).catch(() => undefined),
+      ),
+  );
+}
+
 let running: Promise<void> | null = null;
+
+function run(task: () => Promise<void>): Promise<void> {
+  if (running) return running;
+  running = task().finally(() => {
+    running = null;
+  });
+  return running;
+}
 
 async function check(now: number): Promise<void> {
   useApkUpdate.setState({ lastCheckAt: now });
@@ -126,9 +290,28 @@ async function check(now: number): Promise<void> {
     return; // Offline or rate-limited: say nothing, try again on a later check.
   }
   const installed = installedVersion();
-  if (!release || !installed || !isNewer(release.version, installed)) return;
-  if (useApkUpdate.getState().openedVersion === release.version) return;
-  useApkUpdate.setState({ phase: 'available', release });
+  if (!release || !installed || !isNewer(release.version, installed)) {
+    // Up to date: an APK left from the update that installed it (or an older one) can go.
+    if (NuqtaAppUpdater && installed) await cleanupOldApks(null);
+    return;
+  }
+  if (!NuqtaAppUpdater) {
+    if (useApkUpdate.getState().openedVersion === release.version) return;
+    useApkUpdate.setState({ phase: 'available', release, failedStep: null });
+    return;
+  }
+  const known = useApkUpdate.getState().release;
+  // The same version is already on its way or downloaded: leave it.
+  if (known?.version === release.version && useApkUpdate.getState().phase !== 'idle') return;
+  const path = apkPath(release.version);
+  const info = await FileSystem.getInfoAsync(path).catch(() => null);
+  if (info?.exists && release.size > 0 && 'size' in info && info.size === release.size) {
+    useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
+    await cleanupOldApks(release.version);
+    await afterDownload();
+    return;
+  }
+  useApkUpdate.setState({ phase: 'available', release, fileUri: null, failedStep: null });
 }
 
 /**
@@ -136,30 +319,168 @@ async function check(now: number): Promise<void> {
  * runs it only when the OTA side has nothing to show.
  */
 export function checkApkUpdate(now: number = Date.now(), force = false): Promise<void> {
-  if (!apkUpdatesEnabled() || running) return running ?? Promise.resolve();
+  if (!apkUpdatesEnabled()) return Promise.resolve();
   const { phase, lastCheckAt } = useApkUpdate.getState();
-  if (phase === 'failed') return Promise.resolve();
+  if (phase !== 'idle' && phase !== 'available') return Promise.resolve();
   if (!force && lastCheckAt !== null && now - lastCheckAt < APK_CHECK_INTERVAL_MS) {
     return Promise.resolve();
   }
-  running = check(now).finally(() => {
-    running = null;
-  });
-  return running;
+  return run(() => check(now));
 }
 
-/**
- * Home card's Download, and the banner's Try again: opens the APK's link in the browser, which
- * downloads it. The card goes away until the next launch; if the link can't open, the banner
- * offers to try again.
- */
-export async function downloadApkUpdate(): Promise<void> {
-  const { phase, release } = useApkUpdate.getState();
-  if (!release || (phase !== 'available' && phase !== 'failed')) return;
-  useApkUpdate.setState({ phase: 'idle', openedVersion: release.version });
+async function download(): Promise<void> {
+  const { release } = useApkUpdate.getState();
+  if (!release) return;
+  const path = apkPath(release.version);
+  useApkUpdate.setState({ phase: 'downloading', failedStep: null });
+  try {
+    await FileSystem.deleteAsync(path, { idempotent: true });
+    const result = await FileSystem.createDownloadResumable(release.url, path).downloadAsync();
+    if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
+    useApkUpdate.setState({ phase: 'downloaded', fileUri: result.uri });
+  } catch {
+    await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
+    return;
+  }
+  await cleanupOldApks(release.version);
+  await afterDownload();
+}
+
+/** No native module: open the APK's link in the browser, which downloads it. */
+async function openInBrowser(): Promise<void> {
+  const { release } = useApkUpdate.getState();
+  if (!release) return;
+  useApkUpdate.setState({ phase: 'idle', openedVersion: release.version, failedStep: null });
   try {
     await Linking.openURL(release.url);
   } catch {
-    useApkUpdate.setState({ phase: 'failed', openedVersion: null });
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'open', openedVersion: null });
   }
+}
+
+/** Home card's Download: the card goes away and the APK downloads in the background. */
+export function downloadApkUpdate(): Promise<void> {
+  if (!apkUpdatesEnabled() || useApkUpdate.getState().phase !== 'available') {
+    return Promise.resolve();
+  }
+  return run(NuqtaAppUpdater ? download : openInBrowser);
+}
+
+/**
+ * After the download: with no screen to show (Android 12+, the user's one-time OK), wait until the
+ * user leaves the app (`installApkOnLeave`). Otherwise ask now: Settings for the one-time OK, or
+ * Android's install screen.
+ */
+async function afterDownload(): Promise<void> {
+  if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return;
+  if (NuqtaAppUpdater.canInstallSilently()) return;
+  if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
+    useApkUpdate.setState({ awaitingPermission: true });
+    NuqtaAppUpdater.openInstallPermissionSettings();
+    return;
+  }
+  await install();
+}
+
+/**
+ * Every install goes through here (after a download, from a cached download, on leave, on
+ * retry), so the hash check lives here and nowhere else: the APK is verified against the
+ * release's published hash before Android ever sees it. A mismatch deletes the file and
+ * fails as a download failure, so Try again re-downloads (and re-verifies) instead of
+ * retrying the same bad file. 'unverified' installs and reports (see the module comment).
+ */
+async function install(): Promise<void> {
+  const { fileUri, release } = useApkUpdate.getState();
+  if (!NuqtaAppUpdater || !fileUri || !release) return;
+  const verification = await verifyApkFile(release, fileUri);
+  if (verification.status === 'mismatch') {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+    reportError(
+      'apk-update',
+      new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
+    );
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'download', fileUri: null });
+    return;
+  }
+  if (
+    verification.status === 'unverified' &&
+    (verification.reason === 'hash-fetch-failed' || verification.reason === 'hash-malformed')
+  ) {
+    // The release lists a hash but it couldn't be read: never install unverified. The file
+    // stays; Try again (or the next leave) reads the hash again. A malformed file is the
+    // release's own mistake, so it is reported; a failed fetch is only a bad connection.
+    if (verification.reason === 'hash-malformed') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 file malformed for Nuqta ${release.version}: not installing`),
+      );
+    }
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+    return;
+  }
+  if (verification.status === 'unverified') {
+    reportError(
+      'apk-update',
+      new Error(
+        `APK SHA-256 unavailable for Nuqta ${release.version} (${verification.reason}): installing unverified`,
+      ),
+    );
+  }
+  useApkUpdate.setState({ phase: 'installing', confirmPending: false });
+  try {
+    const result = await NuqtaAppUpdater.installApk(fileUri);
+    // On success Android has usually stopped the app already.
+    useApkUpdate.setState({
+      phase: 'downloaded',
+      confirmPending: result === 'pending_user_action',
+    });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'E_BUSY') return;
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+  }
+}
+
+/** The user left the app from a tab: install a downloaded APK that needs no screen. */
+export function installApkOnLeave(): Promise<void> {
+  if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return Promise.resolve();
+  if (!NuqtaAppUpdater.canInstallSilently()) return Promise.resolve();
+  return run(install);
+}
+
+/**
+ * The app came back to the front: go on with an install that waited for the user, either the
+ * one-time OK in Settings or Android's confirmation screen kept while the app was away.
+ */
+export function resumeApkUpdate(): Promise<void> {
+  if (!NuqtaAppUpdater) return Promise.resolve();
+  const { phase, awaitingPermission, confirmPending } = useApkUpdate.getState();
+  if (phase !== 'downloaded') return Promise.resolve();
+  if (confirmPending) {
+    useApkUpdate.setState({ confirmPending: false });
+    NuqtaAppUpdater.showPendingInstall();
+    return Promise.resolve();
+  }
+  if (!awaitingPermission) return Promise.resolve();
+  useApkUpdate.setState({ awaitingPermission: false });
+  if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
+    // They came back without allowing it: the banner offers to try again.
+    useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+    return Promise.resolve();
+  }
+  return run(afterDownload);
+}
+
+/** The banner's Try again: downloads again, or installs again what is already downloaded. */
+export function retryApkUpdate(): Promise<void> {
+  const { phase, failedStep, fileUri } = useApkUpdate.getState();
+  if (phase !== 'failed') return Promise.resolve();
+  if (failedStep === 'open') return run(openInBrowser);
+  if (failedStep === 'install' && fileUri) {
+    useApkUpdate.setState({ phase: 'downloaded', failedStep: null });
+    return run(afterDownload);
+  }
+  useApkUpdate.setState({ phase: 'available' });
+  return run(download);
 }

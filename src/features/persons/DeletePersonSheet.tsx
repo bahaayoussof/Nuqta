@@ -3,19 +3,12 @@ import { Text, View } from 'react-native';
 
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { countForm } from '@/lib/countForm';
 
 /** Keeps a Latin name from reordering the Arabic text around it (Unicode FSI … PDI). */
 const isolate = (text: string) => `⁨${text}⁩`;
 
-/**
- * Arabic count form for `delete.withTransactions.<form>`: 1 → واحدة, 2 → dual, 3–10 → plural,
- * 11+ → singular. Chosen by hand: i18next plurals (a `count` variable) are avoided (cerebrum).
- */
-export function countForm(n: number): 'one' | 'two' | 'few' | 'many' {
-  if (n === 1) return 'one';
-  if (n === 2) return 'two';
-  return n <= 10 ? 'few' : 'many';
-}
+export { countForm };
 
 export interface DeletePersonSheetProps {
   name: string;

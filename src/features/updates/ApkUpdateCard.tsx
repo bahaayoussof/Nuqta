@@ -1,19 +1,27 @@
-import { useEffect } from 'react';
+import { usePathname } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 
-import { apkUpdatesEnabled, checkApkUpdate, downloadApkUpdate, useApkUpdate } from './apkUpdate';
-import { updatesEnabled, useAppUpdate } from './appUpdate';
+import {
+  apkUpdatesEnabled,
+  checkApkUpdate,
+  downloadApkUpdate,
+  installApkOnLeave,
+  resumeApkUpdate,
+  retryApkUpdate,
+  useApkUpdate,
+} from './apkUpdate';
+import { isSafeToRestart, updatesEnabled, useAppUpdate } from './appUpdate';
 
 /**
  * Home's card for a new APK on GitHub Releases (see apkUpdate.ts). No icon and one Download
- * button (owner, 2026-12-19); the tap opens the APK's link in the browser and the card goes away.
- * If the link can't open, a Try again banner shows. OTA updates carry hot fixes and always go
- * first: while the OTA banner has anything to show, this card shows nothing and the APK check
- * waits.
+ * button (owner, 2026-12-19); after the tap it goes away and the APK downloads in the background.
+ * A failure shows a Try again banner. OTA updates carry hot fixes and always go first: while the
+ * OTA banner has anything to show, this card shows nothing and the APK check waits.
  */
 export function ApkUpdateCard() {
   const styles = useStyles();
@@ -22,6 +30,7 @@ export function ApkUpdateCard() {
   const otaPhase = useAppUpdate((s) => s.phase);
   const otaCheckedAt = useAppUpdate((s) => s.lastCheckAt);
   const phase = useApkUpdate((s) => s.phase);
+  const failedStep = useApkUpdate((s) => s.failedStep);
   const version = useApkUpdate((s) => s.release?.version ?? '');
 
   // After each OTA check that found nothing (at launch, then when the app comes back to the
@@ -32,9 +41,28 @@ export function ApkUpdateCard() {
     void checkApkUpdate();
   }, [otaPhase, otaCheckedAt]);
 
-  if (otaPhase !== 'idle' || (phase !== 'available' && phase !== 'failed')) return null;
+  useEffect(() => {
+    if (!apkUpdatesEnabled()) return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void resumeApkUpdate();
+    });
+    return () => sub.remove();
+  }, []);
+
+  const leave = phase === 'downloaded' ? <InstallOnLeave /> : null;
+  if (otaPhase !== 'idle' || (phase !== 'available' && phase !== 'failed')) return leave;
 
   const failed = phase === 'failed';
+  let message = t('apk.available', { version });
+  if (failed) {
+    message =
+      failedStep === 'install'
+        ? t('apk.failedInstall')
+        : failedStep === 'open'
+          ? t('apk.failedOpen')
+          : t('apk.failedDownload');
+  }
+
   return (
     <View
       style={[
@@ -46,18 +74,36 @@ export function ApkUpdateCard() {
       accessibilityLiveRegion="polite"
     >
       <View style={styles.textSlot}>
-        <Text style={[styles.text, { color: colors.textPrimary }]}>
-          {failed ? t('apk.failedOpen') : t('apk.available', { version })}
-        </Text>
+        <Text style={[styles.text, { color: colors.textPrimary }]}>{message}</Text>
       </View>
       <Button
         label={failed ? t('update.retry') : t('apk.download')}
         size="compact"
         fullWidth={false}
-        onPress={() => void downloadApkUpdate()}
+        onPress={() => void (failed ? retryApkUpdate() : downloadApkUpdate())}
       />
     </View>
   );
+}
+
+/**
+ * A downloaded APK that needs no screen installs when the user leaves the app from a tab, like an
+ * OTA update: never from a form, where Android stopping the app would lose what they typed.
+ * Mounted only once the APK is downloaded, so the card reads the route only then.
+ */
+function InstallOnLeave() {
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background' && isSafeToRestart(pathnameRef.current)) void installApkOnLeave();
+    });
+    return () => sub.remove();
+  }, []);
+  return null;
 }
 
 const useStyles = createStyles((t) => ({

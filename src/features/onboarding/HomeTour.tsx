@@ -1,13 +1,13 @@
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ScrollView, View } from 'react-native';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
 import { FAB_SIZE } from '@/design-system/Fab';
 import { radius } from '@/design-system/tokens';
 
 import { SectionTour } from './SectionTour';
 
-type Target = RefObject<View | null>;
+type Target = RefObject<ViewInstance | null>;
 
 /**
  * The Home tour: the ليك / عليك summary, recent transactions, add button.
@@ -20,7 +20,7 @@ export function HomeTour({
   addRef,
 }: {
   ready: boolean;
-  scrollRef: RefObject<ScrollView | null>;
+  scrollRef: RefObject<ScrollViewInstance | null>;
   summaryRef: Target;
   recentRef: Target;
   addRef: Target;

@@ -15,6 +15,7 @@ import {
   createTransaction,
   getTransaction,
   listActiveTransactions,
+  listRecentTransactions,
   updateTransaction,
 } from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
@@ -95,6 +96,21 @@ test('list = active only, ordered by date desc then created desc', async () => {
   expect(new Set(ids.slice(0, 2))).toEqual(new Set([b.id, c.id]));
   const list = await listActiveTransactions();
   expect(list[0]).toMatchObject({ personName: 'محمد', occasionTitle: null });
+});
+
+test('recent = the newest page only, same order and names as the full list', async () => {
+  const a = await createTransaction(input({ date: '2026-11-01' }));
+  await createTransaction(input({ date: '2026-12-05' }));
+  await createTransaction(input({ date: '2026-12-05' }));
+  const newest = await createTransaction(input({ date: '2026-12-31' }));
+  const full = await listActiveTransactions();
+  expect(full).toHaveLength(4);
+  const recent = await listRecentTransactions(2);
+  expect(recent).toHaveLength(2);
+  expect(recent.map((t) => t.id)).toEqual(full.slice(0, 2).map((t) => t.id));
+  expect(recent[0].id).toBe(newest.id);
+  expect(recent[0]).toMatchObject({ personName: 'محمد', occasionTitle: null });
+  expect(recent.map((t) => t.id)).not.toContain(a.id);
 });
 
 test('record with a deleted person → errors.personArchived, nothing written', async () => {

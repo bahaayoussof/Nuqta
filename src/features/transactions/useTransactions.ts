@@ -1,17 +1,27 @@
 import {
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { guardedMutate } from '@/features/persons/usePersons';
+import { occasionsKeys } from '@/features/occasions/useOccasions';
+import { guardedMutate, personsKeys } from '@/features/persons/usePersons';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
-import { LOCAL_READ, transactionsKeys, transactionsListQueryOptions } from './queries';
+import {
+  LOCAL_READ,
+  recentTransactionsQueryOptions,
+  transactionsCountsQueryOptions,
+  transactionsKeys,
+  transactionsListQueryOptions,
+  transactionsPageQueryOptions,
+} from './queries';
+import type { TransactionFilters } from './search';
 
 export { transactionsKeys, transactionsListQueryOptions };
 
@@ -45,11 +55,17 @@ export function transactionsErrorKey(error: unknown): TransactionsErrorKey {
 
 /**
  * Saved locally: every list, balance and count that can show the change is refreshed. Balances and
- * occasion counts live under `transactions` (see `transactionsKeys`), and no persons or occasions
- * query reads transactions, so those are not refetched.
+ * occasion counts live under `transactions` (see `transactionsKeys`), and the SQL-paged tabs read
+ * transactions too: a Persons page carries each person's balance and status (and the chips count
+ * by status), and an Occasions page carries each occasion's transaction count.
  */
 export function afterTransactionWrite(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: transactionsKeys.all });
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: transactionsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: personsKeys.pages }),
+    queryClient.invalidateQueries({ queryKey: personsKeys.counts }),
+    queryClient.invalidateQueries({ queryKey: occasionsKeys.pages }),
+  ]);
 }
 
 export interface SaveTransactionVariables {
@@ -78,6 +94,65 @@ export function archiveTransactionMutationOptions(queryClient: QueryClient) {
 
 export function useTransactions() {
   const query = useQuery(transactionsListQueryOptions);
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    transactions: query.data ?? [],
+    loading: query.isPending && !query.isError,
+    error: query.isError ? transactionsErrorKey(query.error) : null,
+    retry,
+  };
+}
+
+/**
+ * The Transactions tab page: SQL-paged rows for one search + filter, the chip counts, and the
+ * matching total — the tab never holds more than its loaded pages. The full-list
+ * `useTransactions` stays for the person/occasion details' history, which filters by one id
+ * over the whole list.
+ */
+export function useTransactionsPage({
+  query,
+  filters,
+}: {
+  query: string;
+  filters: TransactionFilters;
+}) {
+  const pages = useInfiniteQuery(transactionsPageQueryOptions({ query, filters }));
+  const countsQuery = useQuery(transactionsCountsQueryOptions);
+  const transactions = useMemo(
+    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
+    [pages.data],
+  );
+  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
+  const failed = pages.isError ? pages.error : countsQuery.error;
+  const { refetch: refetchPages } = pages;
+  const { refetch: refetchCounts } = countsQuery;
+  const retry = useCallback(() => {
+    void refetchPages();
+    void refetchCounts();
+  }, [refetchPages, refetchCounts]);
+  return {
+    transactions,
+    counts: countsQuery.data ?? { all: 0, RECEIVED: 0, PAID: 0 },
+    total,
+    loading: (pages.isPending || countsQuery.isPending) && failed === null,
+    error: failed !== null ? transactionsErrorKey(failed) : null,
+    retry,
+    // Never while the pages are refetching (after a save, or a new search or filter): a next
+    // page read against changed data would skip or repeat rows, and TanStack's default would
+    // cancel that refetch and keep the stale pages.
+    fetchNextPage: () => {
+      if (pages.hasNextPage && !pages.isFetching)
+        void pages.fetchNextPage({ cancelRefetch: false });
+    },
+    hasMore: pages.hasNextPage ?? false,
+    isFetchingNextPage: pages.isFetchingNextPage,
+  };
+}
+
+/** Home's recent transactions: the newest five, read as a page — never the whole list. */
+export function useRecentTransactions() {
+  const query = useQuery(recentTransactionsQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
   return {

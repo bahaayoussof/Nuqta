@@ -18,7 +18,7 @@ let db: NodeSqliteDb;
 let store: LocalStore;
 
 const person = (name: string) => ({ name, phone: null, relationship: null, notes: null });
-const occasion = (title: string) => ({ title, type: 'WEDDING', occasion_date: null, notes: null });
+const occasion = (title: string) => ({ title, type: 'wedding', occasion_date: null, notes: null });
 const transaction = (person_id: string, occasion_id: string | null, transaction_date: string) => ({
   person_id,
   occasion_id,
@@ -71,6 +71,9 @@ test('same date: newest created first', async () => {
 });
 
 test('a reference with no local row resolves to null (the repository shows an empty name)', async () => {
+  // Schema 3's foreign keys (M5) keep such a row out of the store; the query still has to cope
+  // with one, so it is written here with the check switched off.
+  await db.execAsync('PRAGMA foreign_keys = OFF');
   await store.writeChange(
     'transaction',
     'create',

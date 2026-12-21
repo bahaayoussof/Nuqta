@@ -13,9 +13,18 @@ import { colorsDark, colorsLight } from './src/design-system/palette.ts';
  * - runtimeVersion `fingerprint`: a hash of everything native (dependencies, plugins, this config
  *   minus the version, see fingerprint.config.js). An update only reaches APKs with the same
  *   native side, so a JS update can never land on an APK that lacks a native module it needs.
- * - checkAutomatically `NEVER`: the app does not download anything on its own at launch. Home
- *   checks, shows a banner, and downloads only when the user taps Update
- *   (src/features/updates).
+ * - checkAutomatically `NEVER`: only the native side is told not to check by itself — the JS
+ *   layer still checks (hourly, and when the app comes to the foreground) and downloads on its
+ *   own: on Wi-Fi every update downloads in the background with no tap; on mobile data it waits
+ *   on Home's card, which shows its size and a Download button. APKs 1.0.0 cannot tell the
+ *   network apart, so there an update up to 10 MB downloads by itself and a bigger one waits on
+ *   the card (an update whose size cannot be read downloads by itself too, so a hot fix never
+ *   waits on a size check). Once downloaded, the app restarts on it when the user leaves the app
+ *   from a tab (src/features/updates/appUpdate.ts).
+ * - Code signing (audit M3) is off for now (owner, 2026-12-19): EAS Update code signing needs a
+ *   Production or Enterprise Expo plan, and an APK that embeds the certificate rejects every
+ *   unsigned update. The public certificate stays at `certs/code-signing-certificate.pem` (the
+ *   private key is the EXPO_UPDATES_PRIVATE_KEY repo secret) for when the plan allows it.
  */
 const projectId = (config: Partial<ExpoConfig>): string =>
   (config.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? '';
@@ -31,6 +40,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     plugins: [
       ...(config.plugins ?? []),
+      // Sentry (audit L8): native crash reporting and source-map upload in EAS builds. The upload
+      // needs SENTRY_AUTH_TOKEN in the EAS environment; the org and project are not secrets.
+      [
+        '@sentry/react-native/expo',
+        { url: 'https://de.sentry.io/', organization: '0a087956f70f', project: 'nuqta' },
+      ],
       [
         'expo-font',
         {
