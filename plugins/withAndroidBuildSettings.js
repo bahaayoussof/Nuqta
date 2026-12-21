@@ -2,7 +2,11 @@
 // reach EAS builds. Do not set these keys by hand in android/gradle.properties.
 const fs = require('fs');
 const path = require('path');
-const { withDangerousMod, withGradleProperties } = require('expo/config-plugins');
+const {
+  withAppBuildGradle,
+  withDangerousMod,
+  withGradleProperties,
+} = require('expo/config-plugins');
 
 const SETTINGS = {
   // R8 and resource shrinking, release builds only (read in android/app/build.gradle).
@@ -23,7 +27,45 @@ const SETTINGS = {
 //   (minifyReleaseWithR8). package.json pins @sentry/react-native to 8.39.0 (Sentry Android 8.67.0)
 //   for now; this rule keeps a later upgrade building. That code runs only on API 37+, so telling R8
 //   not to warn is safe. Drop it once compileSdk is 37 or higher.
-const PROGUARD_RULES = ['-dontwarn android.app.AnrWarningResult'];
+// - Sentry Replay is left out of the app (see APP_GRADLE). @sentry/react-native still names its
+//   classes and checks at runtime that they exist before it uses them, so R8 must not stop on them.
+const PROGUARD_RULES = [
+  '-dontwarn android.app.AnrWarningResult',
+  '-dontwarn io.sentry.android.replay.**',
+];
+
+// Size cut in android/app/build.gradle (Dec 21, ~0.7 MB): Android resources only in English and
+// Arabic, the app's two languages. Libraries (AndroidX, Material, Play services) bring strings in about
+// 75 languages that the app never shows. `localeFilters` is the AGP 9 name (resourceConfigurations is
+// deprecated).
+const APP_GRADLE_MARKER = '// nuqta: APK size settings (plugins/withAndroidBuildSettings.js)';
+const APP_GRADLE = `
+${APP_GRADLE_MARKER}
+android {
+    androidResources {
+        localeFilters.addAll(["en", "ar"])
+    }
+}
+
+// Sentry Session Replay (sentry-android-replay) records the screen; Sentry.init never turns it on,
+// so it is left out of the APK. Only the app's runtime classpaths drop it: @sentry/react-native
+// compiles against its classes (RNSentryReplayBreadcrumbConverter) and checks at runtime that they
+// exist before using them. Turning Replay on later means removing this.
+configurations.matching { it.name.endsWith('RuntimeClasspath') }.configureEach {
+    exclude group: 'io.sentry', module: 'sentry-android-replay'
+}
+`;
+
+function appendOnce(contents, marker, block) {
+  return contents.includes(marker) ? contents : `${contents.trimEnd()}\n${block}`;
+}
+
+function withSizeGradle(config) {
+  return withAppBuildGradle(config, (next) => {
+    next.modResults.contents = appendOnce(next.modResults.contents, APP_GRADLE_MARKER, APP_GRADLE);
+    return next;
+  });
+}
 
 function withProguardRules(config) {
   return withDangerousMod(config, [
@@ -43,6 +85,7 @@ function withProguardRules(config) {
 
 module.exports = function withAndroidBuildSettings(config) {
   config = withProguardRules(config);
+  config = withSizeGradle(config);
   return withGradleProperties(config, (next) => {
     for (const [key, value] of Object.entries(SETTINGS)) {
       const existing = next.modResults.filter((p) => p.type === 'property' && p.key === key);

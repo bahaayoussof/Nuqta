@@ -17,7 +17,6 @@ const NAMESPACES = [
 
 type Namespace = (typeof NAMESPACES)[number];
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 // Each language's copy is required only when that language is first used: app open evaluates
 // one language's JSON, not both. Metro needs literal paths, so every file is listed.
 const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {
@@ -40,7 +39,6 @@ const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {
     settings: () => require('./locales/en/settings.json'),
   },
 };
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
  * Serves bundled copy on demand. `read` answers synchronously, so `init` and every
@@ -84,10 +82,10 @@ void i18n
 
 // The other language follows once the app is idle, off the start-up path, so a lookup in it
 // (`t(key, { lng })`, `exists`) works for the rest of the session as it did with both inline.
+// React Native always has requestIdleCallback. Without it (Jest) the load runs right away, so no
+// timer outlives a test file and requires copy after its environment is torn down.
 const whenIdle: (run: () => void) => void =
-  typeof requestIdleCallback === 'function'
-    ? (run) => requestIdleCallback(run)
-    : (run) => setTimeout(run, 1_000);
+  typeof requestIdleCallback === 'function' ? (run) => requestIdleCallback(run) : (run) => run();
 whenIdle(() => void i18n.loadLanguages(['ar', 'en']));
 
 export default i18n;

@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Defs,
@@ -31,7 +31,7 @@ export interface HomeHeroCardProps {
   onPressIOwe?: () => void;
   onPressProfile?: () => void;
   /** Coach-mark target: the ليك / عليك block (or the settled word). */
-  summaryRef?: Ref<View>;
+  summaryRef?: Ref<ViewInstance>;
 }
 
 /** Width the blob geometry was drawn at (owner's approved mockup, 2026-12-17). */

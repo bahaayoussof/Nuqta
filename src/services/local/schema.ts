@@ -61,7 +61,7 @@ export type MigrationBlocker = {
   idsSql: string;
 };
 
-export const MIGRATION_3_BLOCKERS: ReadonlyArray<MigrationBlocker> = [
+export const MIGRATION_3_BLOCKERS: readonly MigrationBlocker[] = [
   {
     table: 'transactions',
     reason: 'orphaned_references',

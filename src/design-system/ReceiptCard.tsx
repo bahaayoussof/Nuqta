@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -420,7 +421,7 @@ export function ReceiptAmountInput({
 }: ReceiptAmountInputProps) {
   const styles = useStyles();
   const fit = useAmountFit(value || '0');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const fontSize = fit.fontSize(CARET_ROOM);
   return (

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type RefObject } from 'react';
-import type { ScrollView } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 
 import { CoachMark, type CoachStep } from './CoachMark';
 
@@ -62,7 +62,7 @@ export function SectionTour({
   id: TourId;
   ready: boolean;
   steps: (CoachStep | false)[];
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const { data: done } = useTourDone(id);
   const { data: homeDone } = useTourDone('home');

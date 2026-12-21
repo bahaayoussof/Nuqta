@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
@@ -46,8 +46,8 @@ const OccasionListRow = memo(function OccasionListRow({
   last: boolean;
   onOpen: (id: string) => void;
   /** Tour targets, on the first row only: the card and its count badge. */
-  cardRef?: RefObject<View | null>;
-  countRef?: RefObject<View | null>;
+  cardRef?: RefObject<ViewInstance | null>;
+  countRef?: RefObject<ViewInstance | null>;
 }) {
   const { t, i18n } = useTranslation('occasions');
   const row = (
@@ -109,9 +109,9 @@ export default function OccasionsScreen() {
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
   const addOccasion = () => router.push('/occasion/new' as Href);
-  const addRef = useRef<View>(null);
-  const cardRef = useRef<View>(null);
-  const countRef = useRef<View>(null);
+  const addRef = useRef<ViewInstance>(null);
+  const cardRef = useRef<ViewInstance>(null);
+  const countRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -186,7 +186,7 @@ export default function OccasionsScreen() {
               />
             </View>
           }
-          ListEmptyComponent={body}
+          ListEmptyComponent={body ?? undefined}
           renderItem={renderItem}
           ListFooterComponent={
             <>

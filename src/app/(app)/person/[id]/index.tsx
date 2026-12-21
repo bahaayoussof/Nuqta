@@ -325,7 +325,7 @@ export default function PersonDetailsScreen() {
               </View>
             </View>
           )}
-          ListFooterComponent={footer}
+          ListFooterComponent={footer ?? undefined}
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>

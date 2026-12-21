@@ -358,7 +358,7 @@ export function TransactionForm({
         <Button
           label={saveLabel}
           loading={pending}
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => void handleSubmit(onSubmit)()}
           borderRadius={16}
           gradientColors={isDark ? ['#FFFFFF', '#E8EEF6'] : undefined}
           textColor={isDark ? '#0B0F17' : undefined}

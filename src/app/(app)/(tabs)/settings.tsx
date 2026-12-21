@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View, type ScrollView } from 'react-native';
+import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -12,6 +12,7 @@ import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import { BackupNoteLine } from '@/features/backup/BackupNoteLine';
 import { backupNote } from '@/features/backup/backupNote';
 import {
@@ -51,9 +52,9 @@ export default function SettingsScreen() {
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
   const resetTours = useResetTours();
-  const themeRef = useRef<View>(null);
-  const replayRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const themeRef = useRef<ViewInstance>(null);
+  const replayRef = useRef<ViewInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said in the note, never silent. Closing it
   // shows nothing (the row still offers it).
@@ -127,13 +128,13 @@ export default function SettingsScreen() {
         </View>
         {section(t('settings:sections.preferences'), [
           <View key="appearance" ref={themeRef} collapsable={false}>
-            <SettingsRow
+            <PreferenceRow
               icon="palette"
-              designSizeText
               label={t('settings:rows.appearance')}
-              trailing={
+              control={
                 <SegmentedControl<AppearanceChoice>
                   size="compact"
+                  allowFontScaling
                   options={APPEARANCE_CHOICES.map((value) => ({
                     value,
                     label: t(`settings:appearance.${value}`),
@@ -145,14 +146,14 @@ export default function SettingsScreen() {
               }
             />
           </View>,
-          <SettingsRow
+          <PreferenceRow
             key="language"
             icon="language"
-            designSizeText
             label={t('settings:rows.language')}
-            trailing={
+            control={
               <SegmentedControl<AppLanguage>
                 size="compact"
+                allowFontScaling
                 options={LANGUAGES.map((value) => ({
                   value,
                   label: t(`settings:language.${value}`),

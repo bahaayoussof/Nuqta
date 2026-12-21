@@ -5,12 +5,6 @@
 // counts. Tests run over a real store (`node:sqlite`) via the repositories.
 import { normalizeForSearch } from '@/lib/search';
 import { countByStatus, filterPersons } from '@/features/persons/search';
-import { filterOccasions } from '@/features/occasions/search';
-import {
-  countByDirection,
-  filterTransactions,
-  NO_FILTERS,
-} from '@/features/transactions/search';
 import type { BalanceStatus } from '@/lib/balance';
 import {
   countPersonsByStatus,

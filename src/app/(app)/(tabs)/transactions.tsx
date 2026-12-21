@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
@@ -47,7 +47,7 @@ const TransactionListRow = memo(function TransactionListRow({
   tx: TransactionListItem;
   onOpen: (id: string) => void;
   /** Tour target, on the first row only. */
-  rowRef?: RefObject<View | null>;
+  rowRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <TransactionRow
@@ -101,9 +101,9 @@ export default function TransactionsScreen() {
   const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
   const record = () => router.push('/transaction/new' as Href);
-  const addRef = useRef<View>(null);
-  const searchRef = useRef<View>(null);
-  const rowRef = useRef<View>(null);
+  const addRef = useRef<ViewInstance>(null);
+  const searchRef = useRef<ViewInstance>(null);
+  const rowRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -169,7 +169,7 @@ export default function TransactionsScreen() {
           ListFooterComponent={
             isFetchingNextPage ? (
               <ActivityIndicator color={colors.primary} style={styles.loading} />
-            ) : null
+            ) : undefined
           }
           ListHeaderComponent={
             <View style={styles.header}>
@@ -191,7 +191,7 @@ export default function TransactionsScreen() {
               </View>
             </View>
           }
-          ListEmptyComponent={body}
+          ListEmptyComponent={body ?? undefined}
           renderItem={renderItem}
         />
         <ToastOverlay>

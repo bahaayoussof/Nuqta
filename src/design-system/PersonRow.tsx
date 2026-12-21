@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ViewInstance } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
@@ -44,7 +44,7 @@ export interface PersonRowProps {
   onPress?: () => void;
   accessibilityLabel?: string;
   /** The card itself (its margin excluded), e.g. a coach-mark target. */
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
 }
 
 export function PersonRow({
