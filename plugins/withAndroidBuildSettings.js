@@ -6,7 +6,6 @@ const {
   withAppBuildGradle,
   withDangerousMod,
   withGradleProperties,
-  withProjectBuildGradle,
 } = require('expo/config-plugins');
 
 const SETTINGS = {
@@ -28,7 +27,7 @@ const SETTINGS = {
 //   (minifyReleaseWithR8). package.json pins @sentry/react-native to 8.39.0 (Sentry Android 8.67.0)
 //   for now; this rule keeps a later upgrade building. That code runs only on API 37+, so telling R8
 //   not to warn is safe. Drop it once compileSdk is 37 or higher.
-// - Sentry Replay is left out of the app (see PROJECT_GRADLE). @sentry/react-native still names its
+// - Sentry Replay is left out of the app (see APP_GRADLE). @sentry/react-native still names its
 //   classes and checks at runtime that they exist before it uses them, so R8 must not stop on them.
 const PROGUARD_RULES = [
   '-dontwarn android.app.AnrWarningResult',
@@ -44,20 +43,16 @@ const APP_GRADLE = `
 ${APP_GRADLE_MARKER}
 android {
     androidResources {
-        localeFilters += ["en", "ar"]
+        localeFilters.addAll(["en", "ar"])
     }
 }
-`;
 
 // Sentry Session Replay (sentry-android-replay) records the screen; Sentry.init never turns it on,
-// so it is left out (Sentry's documented way to drop it). Turning Replay on later means removing this.
-const PROJECT_GRADLE_MARKER = '// nuqta: no Sentry Replay (plugins/withAndroidBuildSettings.js)';
-const PROJECT_GRADLE = `
-${PROJECT_GRADLE_MARKER}
-subprojects {
-    configurations.all {
-        exclude group: 'io.sentry', module: 'sentry-android-replay'
-    }
+// so it is left out of the APK. Only the app's runtime classpaths drop it: @sentry/react-native
+// compiles against its classes (RNSentryReplayBreadcrumbConverter) and checks at runtime that they
+// exist before using them. Turning Replay on later means removing this.
+configurations.matching { it.name.endsWith('RuntimeClasspath') }.configureEach {
+    exclude group: 'io.sentry', module: 'sentry-android-replay'
 }
 `;
 
@@ -66,16 +61,8 @@ function appendOnce(contents, marker, block) {
 }
 
 function withSizeGradle(config) {
-  config = withAppBuildGradle(config, (next) => {
+  return withAppBuildGradle(config, (next) => {
     next.modResults.contents = appendOnce(next.modResults.contents, APP_GRADLE_MARKER, APP_GRADLE);
-    return next;
-  });
-  return withProjectBuildGradle(config, (next) => {
-    next.modResults.contents = appendOnce(
-      next.modResults.contents,
-      PROJECT_GRADLE_MARKER,
-      PROJECT_GRADLE,
-    );
     return next;
   });
 }
