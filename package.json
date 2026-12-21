@@ -1,6 +1,6 @@
 {
   "name": "nuqta",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -59,7 +59,8 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.17",
     "prettier": "^3.3.3",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "react-test-renderer": "19.3.1"
   },
   "expo": {
     "autolinking": {
