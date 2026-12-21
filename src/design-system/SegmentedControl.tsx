@@ -33,6 +33,8 @@ export interface SegmentedControlProps<T extends string> {
    * (equal-width, 44 px segments) is unchanged for every other use.
    */
   size?: 'default' | 'compact';
+  /** Defaults to `true` for `default` and `false` for `compact` to preserve existing callers. */
+  allowFontScaling?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -41,9 +43,11 @@ export function SegmentedControl<T extends string>({
   onSelect,
   accessibilityLabel,
   size = 'default',
+  allowFontScaling,
 }: SegmentedControlProps<T>) {
   const styles = useStyles();
   const compact = size === 'compact';
+  const scalesWithFont = allowFontScaling ?? !compact;
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
 
@@ -71,7 +75,7 @@ export function SegmentedControl<T extends string>({
             {dot ? <View style={[styles.dot, { backgroundColor: colors[dot] }]} /> : null}
             <Text
               numberOfLines={1}
-              allowFontScaling={!compact}
+              allowFontScaling={scalesWithFont}
               style={[
                 styles.label,
                 compact && styles.labelCompact,
