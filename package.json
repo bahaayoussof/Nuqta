@@ -39,7 +39,7 @@
     "expo-updates": "~58.0.24",
     "i18next": "^26.3.6",
     "libphonenumber-js": "^1.13.19",
-    "react": "19.3.1",
+    "react": "19.3.0",
     "react-hook-form": "^7.53.0",
     "react-i18next": "^17.0.14",
     "react-native": "0.88.2",
@@ -60,12 +60,13 @@
     "jest-expo": "~58.0.17",
     "prettier": "^3.3.3",
     "typescript": "~6.0.3",
-    "react-test-renderer": "19.3.1"
+    "react-test-renderer": "19.3.0"
   },
   "expo": {
     "autolinking": {
-      "//exclude": "A drawer navigator (expo-router/drawer) or expo-router/js-stack WILL CRASH at runtime while these are excluded: their native code is not in the app. Before adding one, remove all three from this list, run `npx expo install react-native-gesture-handler react-native-reanimated react-native-worklets`, and rebuild the native app.",
+      "//exclude": "A drawer navigator (expo-router/drawer) or expo-router/js-stack WILL CRASH at runtime while these are excluded: their native code is not in the app. Before adding one, remove all three from this list, run `npx expo install react-native-gesture-handler react-native-reanimated react-native-worklets`, and rebuild the native app. @expo/ui is an optional peer of expo-router (native tabs and toolbars only, unused here) and would pull Jetpack Compose into the APK: remove it from this list and rebuild before using expo-router/unstable-native-tabs or @expo/ui.",
       "exclude": [
+        "@expo/ui",
         "react-native-gesture-handler",
         "react-native-reanimated",
         "react-native-worklets"
@@ -96,6 +97,7 @@
     "@parcel/watcher@2.6.0": true
   },
   "overrides": {
+    "react-dom": "19.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-worklets": "0.13.3",
     "glob": "14.0.9",
