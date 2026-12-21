@@ -17,6 +17,12 @@ import { create } from 'zustand';
  * - The installed version is the app config's version: an OTA update keeps the APK's version,
  *   because the version bump lands only with native changes, which no OTA can bring to 1.0.0.
  * - Off in development and outside Android.
+ * - Hotfix for 1.0.0 (owner, 2026-12-21: 1.0.1 was published and the card did not show on 1.0.0,
+ *   with nothing in the release logs): the installed version falls back to 1.0.0 when the config
+ *   gives none (only the 1.0.0 APK takes updates for this runtime); when the API request fails or
+ *   finds nothing newer, the latest release's page on github.com gives the tag (APK named
+ *   nuqta-<tag>.apk, as release.yml uploads it); and each check keeps a one-line result that the
+ *   About screen shows on a long press of the version.
  *
  * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or tapped).
  * - `available`: a newer APK; Home's card offers Download.
@@ -25,6 +31,10 @@ import { create } from 'zustand';
 export type ApkUpdatePhase = 'idle' | 'available' | 'failed';
 
 export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/releases?per_page=20';
+/** Redirects to the latest published release's page, `/releases/tag/<tag>`. */
+export const LATEST_RELEASE_PAGE = 'https://github.com/bahaayoussof/Nuqta/releases/latest';
+/** The only APK version that takes updates for this runtime. */
+export const RUNTIME_APK_VERSION = '1.0.0';
 
 /** After the first check of a launch, checks again at most this often. */
 export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +51,8 @@ interface ApkUpdateState {
   lastCheckAt: number | null;
   /** The version whose link was opened this launch: it isn't offered again until a relaunch. */
   openedVersion: string | null;
+  /** What the last check found, in one line, for the About screen's diagnostics. */
+  lastResult: string | null;
 }
 
 const initial: ApkUpdateState = {
@@ -48,6 +60,7 @@ const initial: ApkUpdateState = {
   release: null,
   lastCheckAt: null,
   openedVersion: null,
+  lastResult: null,
 };
 
 export const useApkUpdate = create<ApkUpdateState>(() => ({ ...initial }));
@@ -107,26 +120,71 @@ export function pickRelease(releases: unknown): ApkRelease | null {
   return best;
 }
 
-/** The installed version, x.y.z, or null if the config doesn't say. */
-export function installedVersion(): string | null {
+/** The version the app config gives, x.y.z, or null if it gives none. */
+export function configVersion(): string | null {
   const v = Constants.expoConfig?.version;
   return typeof v === 'string' && parseVersion(v) ? v : null;
+}
+
+/** The installed version, x.y.z: the config's, or 1.0.0 (the only APK on this runtime). */
+export function installedVersion(): string {
+  return configVersion() ?? RUNTIME_APK_VERSION;
+}
+
+/** The release from the latest release page's address, `.../releases/tag/v1.2.3`; null if none. */
+export function releaseFromPage(finalUrl: string): ApkRelease | null {
+  const m = /\/bahaayoussof\/Nuqta\/releases\/tag\/(v?\d+\.\d+\.\d+)$/i.exec(finalUrl.trim());
+  if (!m) return null;
+  const tag = m[1];
+  return {
+    version: tag.replace(/^v/, ''),
+    url: `https://github.com/bahaayoussof/Nuqta/releases/download/${tag}/nuqta-${tag}.apk`,
+    size: 0,
+  };
+}
+
+const errorText = (e: unknown): string =>
+  e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+
+async function fromApi(): Promise<{ release: ApkRelease | null; note: string }> {
+  try {
+    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) return { release: null, note: `api ${res.status}` };
+    const release = pickRelease(await res.json());
+    return { release, note: `api ok ${release?.version ?? 'none'}` };
+  } catch (e) {
+    return { release: null, note: `api error ${errorText(e)}` };
+  }
+}
+
+async function fromPage(): Promise<{ release: ApkRelease | null; note: string }> {
+  try {
+    const res = await fetch(LATEST_RELEASE_PAGE, { method: 'HEAD' });
+    const release = res.ok ? releaseFromPage(res.url) : null;
+    return { release, note: `page ${res.status} ${release?.version ?? 'none'}` };
+  } catch (e) {
+    return { release: null, note: `page error ${errorText(e)}` };
+  }
 }
 
 let running: Promise<void> | null = null;
 
 async function check(now: number): Promise<void> {
   useApkUpdate.setState({ lastCheckAt: now });
-  let release: ApkRelease | null = null;
-  try {
-    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) return;
-    release = pickRelease(await res.json());
-  } catch {
-    return; // Offline or rate-limited: say nothing, try again on a later check.
-  }
   const installed = installedVersion();
-  if (!release || !installed || !isNewer(release.version, installed)) return;
+  const api = await fromApi();
+  let release = api.release;
+  let note = api.note;
+  if (!release || !isNewer(release.version, installed)) {
+    // The API failed or found nothing newer: the latest release page on github.com says too.
+    const page = await fromPage();
+    note = `${note}; ${page.note}`;
+    if (page.release && (!release || isNewer(page.release.version, release.version))) {
+      release = page.release;
+    }
+  }
+  useApkUpdate.setState({ lastResult: `${note}; installed ${installed}` });
+  if (!release || !isNewer(release.version, installed)) return;
   if (useApkUpdate.getState().openedVersion === release.version) return;
   useApkUpdate.setState({ phase: 'available', release });
 }

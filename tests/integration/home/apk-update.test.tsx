@@ -2,19 +2,22 @@
 // Home shows "Nuqta X is available" with one Download button and no icon; the tap opens the APK's
 // GitHub link in the browser and the card goes away; a link that can't open shows Try again.
 // OTA updates always go first: the two cards never show together.
-import { Linking, Platform, Text } from 'react-native';
+import { Alert, Linking, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/design-system/Button';
 import {
   checkApkUpdate,
   isNewer,
+  LATEST_RELEASE_PAGE,
   pickRelease,
+  releaseFromPage,
   RELEASES_URL,
   resetApkUpdate,
   useApkUpdate,
 } from '@/features/updates/apkUpdate';
-import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { showUpdateDiagnostics } from '@/app/(app)/about';
+import { ApkUpdateCard, OTA_WAIT_MS } from '@/features/updates/ApkUpdateCard';
 import { useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
 
@@ -173,10 +176,38 @@ test('nothing shows when the installed version is the newest', async () => {
   expect(texts()).toEqual([]);
 });
 
-test('nothing shows when the installed version is unknown', async () => {
+test('an unknown installed version counts as 1.0.0, the only APK on this runtime', async () => {
   mockVersion = undefined;
   await show();
-  expect(texts()).toEqual([]);
+  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(useApkUpdate.getState().lastResult).toBe('api ok 1.0.1; installed 1.0.0');
+});
+
+test('when the API fails, the latest release page gives the version and the APK link', async () => {
+  mockHttp
+    .mockImplementationOnce(async () => ({ ok: false, status: 403 }))
+    .mockImplementationOnce(async () => ({
+      ok: true,
+      status: 200,
+      url: 'https://github.com/bahaayoussof/Nuqta/releases/tag/v1.0.1',
+    }));
+  await show();
+  expect(mockHttp.mock.calls.map((c) => c[0])).toEqual([RELEASES_URL, LATEST_RELEASE_PAGE]);
+  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(useApkUpdate.getState().release).toEqual({
+    version: '1.0.1',
+    url: apkUrl('v1.0.1'),
+    size: 0,
+  });
+  expect(useApkUpdate.getState().lastResult).toBe('api 403; page 200 1.0.1; installed 1.0.0');
+});
+
+test('reads only a release tag address on the repo from the latest release page', () => {
+  expect(releaseFromPage('https://github.com/bahaayoussof/Nuqta/releases/tag/v1.2.3')?.url).toBe(
+    apkUrl('v1.2.3'),
+  );
+  expect(releaseFromPage('https://github.com/bahaayoussof/Nuqta/releases')).toBeNull();
+  expect(releaseFromPage('https://github.com/someone/Nuqta/releases/tag/v9.9.9')).toBeNull();
 });
 
 test('a failed or offline check says nothing', async () => {
@@ -221,6 +252,34 @@ test('waits for the first OTA check of the launch', async () => {
   await act(async () => useAppUpdate.setState({ lastCheckAt: 5 }));
   await flush();
   expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+});
+
+test('an OTA check that never ends holds the APK check back for 15 seconds at most', async () => {
+  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null });
+  jest.useFakeTimers();
+  try {
+    await act(async () => {
+      tree = create(<ApkUpdateCard />);
+    });
+    expect(mockHttp).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(OTA_WAIT_MS);
+    });
+  } finally {
+    jest.useRealTimers();
+  }
+  await flush();
+  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+});
+
+test('the About screen shows the update diagnostics on a long press', () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  useApkUpdate.setState({ lastResult: 'api 403; page error TypeError: x; installed 1.0.0' });
+  showUpdateDiagnostics();
+  const body = String(alert.mock.calls[0][1]);
+  expect(body).toContain('config version: 1.0.0; used: 1.0.0');
+  expect(body).toContain('APK result: api 403; page error TypeError: x; installed 1.0.0');
+  alert.mockRestore();
 });
 
 test('English copy', async () => {

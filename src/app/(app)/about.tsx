@@ -1,13 +1,39 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { configVersion, installedVersion, useApkUpdate } from '@/features/updates/apkUpdate';
+import { useAppUpdate } from '@/features/updates/appUpdate';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
+
+const time = (ms: number | null) => (ms === null ? 'never' : new Date(ms).toISOString());
+
+/**
+ * Update diagnostics on a long press of the version (hotfix for 1.0.0, owner, 2026-12-21): the
+ * 1.0.1 card did not show on 1.0.0 and release builds log nothing, so this shows what the app
+ * runs and what its last checks found. Not translated: it is for the owner's checks.
+ */
+export function showUpdateDiagnostics(): void {
+  const ota = useAppUpdate.getState();
+  const apk = useApkUpdate.getState();
+  Alert.alert(
+    'Update diagnostics',
+    [
+      `update: ${Updates.updateId ?? 'none'}${Updates.isEmbeddedLaunch ? ' (embedded)' : ''}`,
+      `runtime: ${Updates.runtimeVersion ?? 'none'}`,
+      `config version: ${configVersion() ?? 'none'}; used: ${installedVersion()}`,
+      `OTA: ${ota.phase}, checked ${time(ota.lastCheckAt)}`,
+      `APK: ${apk.phase}, checked ${time(apk.lastCheckAt)}`,
+      `APK result: ${apk.lastResult ?? 'none'}`,
+    ].join('\n'),
+  );
+}
 
 /**
  * About (010 FR-014/FR-015, contracts/settings-ui.md §4): app name, the owner's four-paragraph
@@ -46,7 +72,10 @@ export default function AboutScreen() {
             {t('settings:about.credit')}
           </Text>
         </View>
-        <Text style={[styles.version, { color: colors.textMuted }]}>
+        <Text
+          style={[styles.version, { color: colors.textMuted }]}
+          onLongPress={showUpdateDiagnostics}
+        >
           {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
       </AppScrollView>
