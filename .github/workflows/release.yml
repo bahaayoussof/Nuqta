@@ -118,7 +118,7 @@ jobs:
         if: steps.plan.outputs.go == 'true'
         run: npm ci --no-audit --no-fund
 
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         if: steps.plan.outputs.go == 'true'
         with:
           eas-version: 28.5.0
