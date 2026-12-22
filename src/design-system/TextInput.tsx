@@ -132,7 +132,12 @@ export function TextInput({
 
   if (presentation === 'grouped') {
     return (
-      <View style={[styles.groupedRow, { borderColor, borderWidth: hairlineWidth }]}>
+      <View
+        style={[
+          styles.groupedRow,
+          { backgroundColor: colors.surface, borderColor, borderWidth: hairlineWidth },
+        ]}
+      >
         <Text style={[styles.groupedLabel, { color: colors.textMuted }]}>{label}</Text>
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
           {leading ??

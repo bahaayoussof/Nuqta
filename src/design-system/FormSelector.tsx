@@ -50,6 +50,7 @@ export function FormSelector({
       style={({ pressed }) => [
         styles.row,
         {
+          backgroundColor: colors.surface,
           borderWidth: hairlineWidth,
           borderColor: errorText ? colors.error : pressed ? colors.focus : 'transparent',
         },
