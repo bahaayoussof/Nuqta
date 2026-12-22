@@ -341,11 +341,6 @@ export async function createLocalStore(db: Db) {
       params: {
         query?: string;
         status?: 'all' | BalanceStatus;
-        /**
-         * Relationship group: left out for every person, `null` for those with no relationship,
-         * else a relationship whose folded form must equal the stored `relationship_norm`.
-         */
-        relationship?: string | null;
         limit?: number;
         offset?: number;
       } = {},
@@ -362,12 +357,6 @@ export async function createLocalStore(db: Db) {
         where.push(`(p.name_norm LIKE ? ESCAPE '\\' OR p.relationship_norm LIKE ? ESCAPE '\\')`);
         const pattern = `%${escapeLikePattern(search)}%`;
         args.push(pattern, pattern);
-      }
-      if (params.relationship === null) {
-        where.push(`(p.relationship_norm IS NULL OR p.relationship_norm = '')`);
-      } else if (params.relationship !== undefined) {
-        where.push('p.relationship_norm = ?');
-        args.push(normalizeForSearch(params.relationship));
       }
       if (params.status && params.status !== 'all') {
         const op = params.status === 'positive' ? '>' : params.status === 'negative' ? '<' : '=';
@@ -409,46 +398,6 @@ export async function createLocalStore(db: Db) {
         args,
       );
       return { items: rows, total: countRow.n };
-    },
-
-    /**
-     * Relationship groups for the Persons tab filter: active persons grouped by the folded
-     * relationship (`relationship_norm`), so `أخ` and `اخ` are one group. Each group's label is
-     * its most used spelling. `none` counts active persons with no relationship.
-     */
-    listPersonRelationships: async (): Promise<{
-      groups: { key: string; label: string; count: number }[];
-      none: number;
-    }> => {
-      const rows = await db.getAllAsync<{ key: string; label: string; n: number }>(
-        `SELECT relationship_norm AS key, relationship AS label, count(*) AS n
-           FROM persons
-          WHERE archived_at IS NULL AND relationship_norm IS NOT NULL AND relationship_norm <> ''
-          GROUP BY relationship_norm, relationship`,
-      );
-      const [noneRow] = await db.getAllAsync<{ n: number }>(
-        `SELECT count(*) AS n FROM persons
-          WHERE archived_at IS NULL AND (relationship_norm IS NULL OR relationship_norm = '')`,
-      );
-      const groups = new Map<string, { key: string; label: string; count: number; top: number }>();
-      for (const { key, label, n } of rows) {
-        const group = groups.get(key);
-        if (!group) {
-          groups.set(key, { key, label, count: n, top: n });
-          continue;
-        }
-        group.count += n;
-        if (n > group.top || (n === group.top && label < group.label)) {
-          group.label = label;
-          group.top = n;
-        }
-      }
-      return {
-        groups: [...groups.values()]
-          .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-          .map(({ key, label, count }) => ({ key, label, count })),
-        none: noneRow.n,
-      };
     },
 
     /**

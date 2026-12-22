@@ -94,8 +94,6 @@ export interface PersonPageItem extends Person {
 export function listPersonsPage(params: {
   query?: string;
   status?: 'all' | BalanceStatus;
-  /** Left out for everyone, `null` for no relationship, else one relationship group. */
-  relationship?: string | null;
   limit?: number;
   offset?: number;
 }): Promise<{ items: PersonPageItem[]; total: number }> {
@@ -109,18 +107,6 @@ export function listPersonsPage(params: {
       total,
     };
   });
-}
-
-/** A Persons tab relationship group: its folded key, its most used spelling, its person count. */
-export interface RelationshipGroup {
-  key: string;
-  label: string;
-  count: number;
-}
-
-/** Relationship groups of active persons, most people first, and how many have none. */
-export function listPersonRelationships(): Promise<{ groups: RelationshipGroup[]; none: number }> {
-  return local((store) => store.listPersonRelationships());
 }
 
 /** Persons chip counts over every active person (not narrowed by search). */

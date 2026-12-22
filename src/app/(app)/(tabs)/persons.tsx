@@ -20,16 +20,10 @@ import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { SectionTour } from '@/features/onboarding/SectionTour';
-import {
-  isRelationshipSelectionValid,
-  RelationshipFilter,
-  type RelationshipSelection,
-} from '@/features/persons/RelationshipFilter';
 import type { BalanceFilter } from '@/features/persons/search';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
   personsMutationKeys,
-  usePersonRelationships,
   usePersonsPage,
   type PersonListItem,
 } from '@/features/persons/usePersons';
@@ -95,7 +89,6 @@ export default function PersonsScreen() {
       setFilter(filterParam);
     }
   }
-  const [relationship, setRelationship] = useState<RelationshipSelection>(undefined);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
   // SQL-paged persons for this search + filter: the screen holds the loaded pages only.
@@ -109,12 +102,7 @@ export default function PersonsScreen() {
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
-  } = usePersonsPage({ query: deferredQuery, filter, relationship });
-  const relationships = usePersonRelationships(counts.all > 0);
-  // A picked group whose last person was edited or deleted goes back to everyone.
-  if (relationships && !isRelationshipSelectionValid(relationship, relationships)) {
-    setRelationship(undefined);
-  }
+  } = usePersonsPage({ query: deferredQuery, filter });
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
@@ -125,7 +113,6 @@ export default function PersonsScreen() {
   const clearAll = () => {
     setQuery('');
     setFilter('all');
-    setRelationship(undefined);
   };
 
   // "تم حفظ الشخص" / "تم حذف الشخص" after returning from a save or a delete.
@@ -216,17 +203,7 @@ export default function PersonsScreen() {
                 />
               </View>
               {!loading && !error && counts.all > 0 ? (
-                <View style={styles.filters}>
-                  <FilterChips options={chips} selected={filter} onSelect={setFilter} />
-                  {relationships && relationships.groups.length > 0 ? (
-                    <RelationshipFilter
-                      data={relationships}
-                      total={counts.all}
-                      selected={relationship}
-                      onSelect={setRelationship}
-                    />
-                  ) : null}
-                </View>
+                <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
               {rows.length > 0 ? (
                 <Text style={[styles.caption, { color: colors.textMuted }]}>
@@ -291,10 +268,6 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  // Balance chips, then the relationship chip on its own line just under them.
-  filters: {
-    gap: spacing.space2,
   },
   caption: {
     fontFamily: t.fontFamily,
