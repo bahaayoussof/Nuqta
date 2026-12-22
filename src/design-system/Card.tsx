@@ -21,6 +21,5 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 const styles = StyleSheet.create({
   surface: {
     borderRadius: radius.lg,
-    overflow: 'hidden',
   },
 });
