@@ -89,10 +89,11 @@ test('one side at zero still shows both sides', () => {
 });
 
 // Owner, Dec 19: settled is the faint خالص calligraphy with one line under it, no amounts.
-test('both zero shows the settled line and the خالص lettering, with no ليك / عليك', () => {
+test('both zero shows the settled line and the خالص lettering, with no ليك / عليك or summary label', () => {
   const r = renderHero({ owedToMe: 0n, iOwe: 0n });
   const all = texts(r);
   expect(all).toContain('مفيش فلوس بينك وبين حد');
+  expect(all).not.toContain('ملخص حسابك');
   expect(all).not.toContain('ليك فلوس');
   expect(all).not.toContain('عليك فلوس');
   expect(all).not.toContain('0');
@@ -103,7 +104,7 @@ test('both zero shows the settled line and the خالص lettering, with no لي�
 
 // English has no Thuluth: the word itself is the faint lettering, and there is no drawing. It is
 // SVG text centred in the full width, so Android can't cut off its italic "d" (Dec 19).
-test('English settled sets the word in serif italic and the line under it', async () => {
+test('English settled sets the word in serif italic and the line under it, with no summary label', async () => {
   await i18n.changeLanguage('en');
   const r = renderHero({ owedToMe: 0n, iOwe: 0n });
   const word = r.root.findAllByType(SvgText);
@@ -115,7 +116,9 @@ test('English settled sets the word in serif italic and the line under it', asyn
     fontFamily: 'serif',
     fontStyle: 'italic',
   });
-  expect(texts(r)).toContain('Nothing owed between you and anyone');
+  const all = texts(r);
+  expect(all).toContain('Nothing owed between you and anyone');
+  expect(all).not.toContain('Your summary');
   expect(r.root.findAllByType(KhalisLettering)).toHaveLength(0);
   await i18n.changeLanguage('ar');
 });

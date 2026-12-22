@@ -204,7 +204,9 @@ export function HomeHeroCard({
             ) : null}
           </Pressable>
         </View>
-        <Text style={[styles.subtitle, { color: tone.text.secondary }]}>{t('hero.subtitle')}</Text>
+        {settled ? null : (
+          <Text style={[styles.subtitle, { color: tone.text.secondary }]}>{t('hero.subtitle')}</Text>
+        )}
 
         {settled ? (
           // Settled (owner, 2026-12-19): the word itself, big and faint, then one line under it.
@@ -217,10 +219,6 @@ export function HomeHeroCard({
                 accessibilityLabel={t('hero.settled')}
               />
             ) : (
-              // Drawn as SVG text, not a Text: Android sized the italic Text by a measure narrower
-              // than what it drew, and on some renders cut off the final "d" ("Settlea", owner's
-              // screenshots, 2026-12-19). SVG measures and draws the word with the same paint and
-              // centres it in the hero's full width, so nothing depends on that measure.
               <Svg
                 width="100%"
                 height={SETTLED_WORD.height}
@@ -430,8 +428,11 @@ const useStyles = createStyles((t) => ({
   },
   // English has no Thuluth to draw with, so the word itself is the lettering, sitting lower than
   // the Arabic drawing. Its font and size are on the SVG text (SETTLED_WORD).
+  // Italic glyphs slant right beyond their advance box, so shift left by (rightGap - leftGap) / 2
+  // so the first and last glyphs sit equidistant from the screen edges.
   settledWord: {
     marginTop: 38,
+    transform: [{ translateX: -10 }],
   },
   settledSubtitle: {
     marginTop: 16,
