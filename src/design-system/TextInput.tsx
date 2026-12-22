@@ -7,6 +7,7 @@ import {
   type TextInputProps as RNTextInputProps,
 } from 'react-native';
 
+import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
@@ -70,6 +71,7 @@ export function TextInput({
 }: TextInputPrimitiveProps) {
   const styles = useStyles();
   const colors = useColors();
+  const edgeRadii = useGroupEdgeRadii();
   const { i18n } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
   const [uncontrolledEmpty, setUncontrolledEmpty] = useState(true);
@@ -135,6 +137,7 @@ export function TextInput({
       <View
         style={[
           styles.groupedRow,
+          edgeRadii,
           { backgroundColor: colors.surface, borderColor, borderWidth: hairlineWidth },
         ]}
       >

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
+import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from './tokens';
 
@@ -36,6 +37,7 @@ export function FormSelector({
 }: FormSelectorProps) {
   const styles = useStyles();
   const colors = useColors();
+  const edgeRadii = useGroupEdgeRadii();
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
@@ -49,6 +51,7 @@ export function FormSelector({
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
         styles.row,
+        edgeRadii,
         {
           backgroundColor: colors.surface,
           borderWidth: hairlineWidth,

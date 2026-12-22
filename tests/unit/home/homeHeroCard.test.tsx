@@ -158,3 +158,57 @@ test('the amber alert sits on the avatar only when sync needs attention', () => 
   });
   expect(tree!.root.findAllByProps({ testID: 'home-avatar-alert' }).length).toBeGreaterThan(0);
 });
+
+// Owner, Dec 22: the italic word is centred by its drawn ink, measured on the phone, not by a
+// fixed shift. Until the measure comes in it keeps the shift he set by eye (10dp at 76dp).
+test('English settled moves the word so its measured ink sits in the middle', async () => {
+  jest.useFakeTimers();
+  await i18n.changeLanguage('en');
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  const svgOf = () => r.root.findByType(SvgText).parent!.parent!;
+  const shiftOf = () => {
+    const svg = r.root.findAll(
+      (n) => n.props.accessibilityLabel === 'Settled' && n.props.onLayout,
+    )[0];
+    return StyleSheet.flatten(svg.props.style).transform?.[0]?.translateX;
+  };
+  expect(svgOf()).toBeTruthy();
+  expect(shiftOf()).toBeCloseTo(-10);
+
+  // The drawn word: ink from 120 to 290 in a 390-wide hero, so its middle is at 205, 10 right.
+  const word = r.root.findByType(SvgText).instance as { getBBox: () => unknown };
+  word.getBBox = () => ({ x: 120, y: 10, width: 170, height: 60 });
+  const svg = r.root.findAll(
+    (n) => n.props.accessibilityLabel === 'Settled' && n.props.onLayout,
+  )[0];
+  act(() => {
+    svg.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 84 } } });
+  });
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  expect(shiftOf()).toBeCloseTo(-10);
+
+  word.getBBox = () => ({ x: 130, y: 10, width: 170, height: 60 });
+  act(() => {
+    svg.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 84 } } });
+  });
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  // 400 / 2 - (130 + 85) = -15
+  expect(shiftOf()).toBeCloseTo(-15);
+
+  // A reading that makes no sense keeps the last good shift.
+  word.getBBox = () => ({ x: 0, y: 0, width: 0, height: 0 });
+  act(() => {
+    svg.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 380, height: 84 } } });
+  });
+  act(() => {
+    jest.runAllTimers();
+  });
+  expect(shiftOf()).toBeCloseTo(-15);
+
+  await i18n.changeLanguage('ar');
+  jest.useRealTimers();
+});
