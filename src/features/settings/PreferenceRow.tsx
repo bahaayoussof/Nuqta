@@ -56,7 +56,7 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
     widths.label !== undefined &&
     widths.control !== undefined &&
     (widths.icon ?? DEFAULT_ICON_WIDTH) +
-      spacing.space3 +
+      spacing.space2 +
       widths.label +
       spacing.space3 +
       widths.control >
@@ -148,7 +148,7 @@ const useStyles = createStyles((t) => ({
   headerGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.space3,
+    gap: spacing.space2,
   },
   label: {
     fontFamily: t.fontFamily,

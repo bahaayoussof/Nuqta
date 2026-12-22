@@ -55,7 +55,7 @@ describe('PreferenceRow', () => {
     layout(label, 50);
     layout(control, 150);
 
-    // 20 + 12 + 50 + 12 + 150 = 244 <= 340 -> inline
+    // 20 + 8 + 50 + 12 + 150 = 240 <= 340 -> inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 
@@ -68,7 +68,7 @@ describe('PreferenceRow', () => {
     layout(label, 90);
     layout(control, 180);
 
-    // 20 + 12 + 90 + 12 + 180 = 314 > 280 -> stacked, control aligned to flex-end (not stretched)
+    // 20 + 8 + 90 + 12 + 180 = 310 > 280 -> stacked, control aligned to flex-end (not stretched)
     const stackedControl = findLayoutNodes(tree).control;
     expect(stackedControl.props.style).toEqual({ flexShrink: 0, alignSelf: 'flex-end' });
     expect(findLayoutNodes(tree).label.props.numberOfLines).toBe(2);
@@ -89,7 +89,7 @@ describe('PreferenceRow', () => {
     nodes = findLayoutNodes(tree);
     layout(nodes.label, 50);
     layout(nodes.control, 140);
-    // 20 + 12 + 50 + 12 + 140 = 234 <= 280 -> back to inline
+    // 20 + 8 + 50 + 12 + 140 = 230 <= 280 -> back to inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 });
