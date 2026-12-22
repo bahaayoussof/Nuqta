@@ -8,6 +8,7 @@ import { countByStatus, filterPersons } from '@/features/persons/search';
 import type { BalanceStatus } from '@/lib/balance';
 import {
   countPersonsByStatus,
+  listPersonRelationships,
   listPersonsPage,
 } from '@/services/persons/personsRepository';
 import { listOccasionsPage, countActiveOccasions } from '@/services/occasions/occasionsRepository';
@@ -163,6 +164,49 @@ describe('persons page', () => {
       negative: 1,
       settled: 7,
     });
+  });
+
+  it('relationship groups fold spellings, count people, and filter the page', async () => {
+    await seedPersons();
+    // Same relationship, another spelling (ha for ta marbuta) folds into one group.
+    await local.seedPerson({ name: 'منى', relationship: 'جاره' });
+    await local.seedPerson({ name: 'هدى', relationship: 'جارة' });
+    await local.seedPerson({ name: 'ياسر', relationship: 'صديق' });
+    await local.seedPerson({ name: 'رامي', relationship: 'صديق' });
+    // An archived person counts nowhere.
+    await local.seedPerson({
+      name: 'قديم',
+      relationship: 'صديق',
+      archived_at: '2026-12-01T00:00:00.000Z',
+    });
+
+    const { groups, none } = await listPersonRelationships();
+    // Most people first; the label is the spelling most of them used.
+    expect(groups).toEqual([
+      { key: 'جاره', label: 'جارة', count: 3 },
+      { key: 'صديق', label: 'صديق', count: 3 },
+      { key: 'ابن عم', label: 'ابن عم', count: 1 },
+      { key: 'صديق مقرب', label: 'صديق مقرب', count: 1 },
+    ]);
+    expect(none).toBe(5);
+
+    const names = async (params: Parameters<typeof listPersonsPage>[0]) =>
+      (await listPersonsPage(params)).items.map((p) => p.name).sort();
+    // Exact group, not a substring: صديق leaves out صديق مقرب.
+    expect(await names({ relationship: 'صديق' })).toEqual(['آدم', 'رامي', 'ياسر'].sort());
+    // Any spelling of the key finds the whole group.
+    expect(await names({ relationship: 'جارة' })).toEqual(['سارة', 'منى', 'هدى'].sort());
+    expect(await names({ relationship: null })).toEqual(
+      ['احمد', 'محمد طارق', 'خالد', 'عميل ١٢٣', 'خصم 50%'].sort(),
+    );
+    // Composes with the status filter and the search, and the total counts the matches.
+    expect(await names({ relationship: 'صديق', status: 'settled', query: 'ر' })).toEqual([
+      'رامي',
+      'ياسر',
+    ]);
+    expect((await listPersonsPage({ relationship: 'صديق', limit: 1 })).total).toBe(3);
+    expect((await listPersonsPage({ relationship: 'صديق', limit: 2, offset: 5 })).total).toBe(3);
+    expect(await names({ relationship: 'زميل' })).toEqual([]);
   });
 
   it('a write folds its search text; a partial update keeps it; a rename refolds it', async () => {

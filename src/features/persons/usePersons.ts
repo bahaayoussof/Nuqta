@@ -28,14 +28,25 @@ import type { Person, PersonInput } from '@/types/persons';
 
 import type { BalanceFilter } from './search';
 
+/**
+ * The Persons tab's search and filters. `relationship` is left out for everyone, `null` for
+ * persons with no relationship, else one relationship group's key.
+ */
+export interface PersonsPageParams {
+  query: string;
+  filter: BalanceFilter;
+  relationship?: string | null;
+}
+
 /** TanStack Query keys for persons (research R14). Every persons mutation invalidates `all`. */
 export const personsKeys = {
   all: ['persons'] as const,
   list: ['persons', 'list'] as const,
   /** Every Persons tab page, whatever the search and filter. */
   pages: ['persons', 'page'] as const,
-  page: (params: { query: string; filter: BalanceFilter }) => ['persons', 'page', params] as const,
+  page: (params: PersonsPageParams) => ['persons', 'page', params] as const,
   counts: ['persons', 'counts'] as const,
+  relationships: ['persons', 'relationships'] as const,
   detail: (id: string) => ['persons', 'detail', id] as const,
 };
 
@@ -115,13 +126,14 @@ export const personsListQueryOptions = queryOptions({
  * order. The next offset comes from the matching total, so a full last page costs no empty
  * fetch.
  */
-export const personsPageQueryOptions = (params: { query: string; filter: BalanceFilter }) =>
+export const personsPageQueryOptions = (params: PersonsPageParams) =>
   infiniteQueryOptions({
     queryKey: personsKeys.page(params),
     queryFn: ({ pageParam }) =>
       personsRepository.listPersonsPage({
         query: params.query,
         status: params.filter,
+        relationship: params.relationship,
         offset: pageParam,
       }),
     initialPageParam: 0,
@@ -139,6 +151,13 @@ export const personsPageQueryOptions = (params: { query: string; filter: Balance
 export const personsCountsQueryOptions = queryOptions({
   queryKey: personsKeys.counts,
   queryFn: () => personsRepository.countPersonsByStatus(),
+  ...LOCAL_READ,
+});
+
+/** The relationship groups for the Persons tab filter (folded, so spelling variants are one). */
+export const personRelationshipsQueryOptions = queryOptions({
+  queryKey: personsKeys.relationships,
+  queryFn: () => personsRepository.listPersonRelationships(),
   ...LOCAL_READ,
 });
 
@@ -270,8 +289,8 @@ export function usePersons() {
  * and the matching total — the tab never holds more than its loaded pages. The full-list
  * `usePersons` stays for the transaction forms' person picker, which must show everyone.
  */
-export function usePersonsPage({ query, filter }: { query: string; filter: BalanceFilter }) {
-  const pages = useInfiniteQuery(personsPageQueryOptions({ query, filter }));
+export function usePersonsPage({ query, filter, relationship }: PersonsPageParams) {
+  const pages = useInfiniteQuery(personsPageQueryOptions({ query, filter, relationship }));
   const countsQuery = useQuery(personsCountsQueryOptions);
   const persons = useMemo(
     () => (pages.data?.pages ?? []).flatMap((page) => page.items),
@@ -393,4 +412,13 @@ export function useArchivePerson(id: string) {
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
     reset,
   };
+}
+
+/**
+ * The Persons tab's relationship groups. Off while `enabled` is false (no persons yet); a failed
+ * read only hides the filter, it never blocks the list.
+ */
+export function usePersonRelationships(enabled: boolean) {
+  const query = useQuery({ ...personRelationshipsQueryOptions, enabled });
+  return query.data ?? null;
 }

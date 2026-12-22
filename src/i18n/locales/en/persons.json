@@ -5,6 +5,13 @@
     "all": "All",
     "chip": "{{label}} ({{n}})"
   },
+  "relationshipFilter": {
+    "chip": "Relationship",
+    "chipActiveA11y": "Relationship filter: {{label}}",
+    "sheetTitle": "Filter by relationship",
+    "all": "Everyone",
+    "none": "No relationship"
+  },
   "searchClear": "Clear search",
   "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {

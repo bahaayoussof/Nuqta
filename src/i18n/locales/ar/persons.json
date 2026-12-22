@@ -5,6 +5,13 @@
     "all": "الكل",
     "chip": "{{label}} ({{n}})"
   },
+  "relationshipFilter": {
+    "chip": "القرابة",
+    "chipActiveA11y": "فلتر القرابة: {{label}}",
+    "sheetTitle": "فلتر بالقرابة",
+    "all": "الكل",
+    "none": "من غير قرابة"
+  },
   "searchClear": "مسح البحث",
   "balanceFootnote": "الرصيد بيتحسب لوحده من المعاملات اللي سجلتها",
   "empty": {
