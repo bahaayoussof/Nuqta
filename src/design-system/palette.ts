@@ -78,6 +78,8 @@ export const colorsLight = {
   attachmentRemoveIcon: '#FFFFFF',
   attachmentAddBorder: '#C2CBD6',
   attachmentAddIcon: '#64748B',
+
+  switchOn: '#2563EB',
 } as const;
 
 export const colorsDark = {
@@ -135,6 +137,8 @@ export const colorsDark = {
   attachmentRemoveIcon: '#C8D2E0',
   attachmentAddBorder: '#303C4C',
   attachmentAddIcon: '#6E7A8C',
+
+  switchOn: '#3B82F6',
 } as const;
 
 export type ColorRole = keyof typeof colorsLight;

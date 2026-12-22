@@ -5,11 +5,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { Appearance, Linking, Switch, Text } from 'react-native';
+import { Appearance, Linking, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { Toggle } from '@/design-system/Toggle';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
@@ -107,7 +108,7 @@ describe('Settings: app lock (Dec 22)', () => {
     authMock.mockReset().mockResolvedValue({ success: true });
     levelMock.mockReset().mockResolvedValue(3);
   });
-  const lockSwitch = (tree: ReactTestRenderer) => tree.root.findByType(Switch);
+  const lockSwitch = (tree: ReactTestRenderer) => tree.root.findByType(Toggle);
   const flip = async (tree: ReactTestRenderer, on: boolean) => {
     await act(async () => lockSwitch(tree).props.onValueChange(on));
     await tick();

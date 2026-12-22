@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppHeader } from '@/design-system/AppHeader';
 import { AppScrollView } from '@/design-system/AppScrollView';
@@ -11,6 +11,7 @@ import { FormGroup } from '@/design-system/FormGroup';
 import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
+import { Toggle } from '@/design-system/Toggle';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import { OptionList } from '@/design-system/OptionList';
@@ -214,14 +215,12 @@ export default function SettingsScreen() {
               icon="lock"
               label={t('settings:rows.appLock')}
               control={
-                <Switch
+                <Toggle
                   // Shows the saved choice: it flips only once the phone's lock said yes.
                   value={lockMode !== null}
                   onValueChange={toggleLock}
                   disabled={setAppLock.isPending}
                   accessibilityLabel={t('settings:appLock.switchA11y')}
-                  trackColor={{ false: colors.borderStrong, true: colors.primary }}
-                  thumbColor={colors.surface}
                 />
               }
             />,
