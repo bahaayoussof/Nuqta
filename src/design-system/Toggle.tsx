@@ -17,7 +17,7 @@ const TRACK_OFF = { light: '#DDE2E9', dark: '#2C3849' } as const;
 const KNOB_COLOR = { light: '#FFFFFF', dark: '#F8FAFC' } as const;
 const OFF_BORDER_COLOR = 'rgba(148,163,184,0.20)';
 
-// 28px track + 8px top + 8px bottom = 44px minimum touch target height (56x44 total).
+// 24px track + 8px top + 8px bottom = 40px touch target height (52x40 total), kept as designed.
 const HIT_SLOP = { top: 8, bottom: 8 } as const;
 
 export interface ToggleProps {
@@ -29,7 +29,7 @@ export interface ToggleProps {
 }
 
 /**
- * Shared Toggle primitive (`56x28` pill track, `26x20` oval knob).
+ * Shared Toggle primitive (`52x24` pill track, `24x16` oval knob).
  * Slides from `start` to `end` over 180ms ease-out.
  */
 export function Toggle({

@@ -8,7 +8,7 @@ describe('Toggle', () => {
     jest.restoreAllMocks();
   });
 
-  test('exposes switch accessibility role, checked state, testID, and 44x44+ hit area', () => {
+  test('exposes switch accessibility role, checked state, testID, and 52x40 hit area', () => {
     const onValueChange = jest.fn();
     let tree!: ReturnType<typeof create>;
     act(() => {
