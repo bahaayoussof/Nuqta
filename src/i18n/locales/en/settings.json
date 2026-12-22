@@ -12,6 +12,7 @@
     "appearance": "Appearance",
     "language": "Language",
     "appLock": "App lock",
+    "lockAfter": "Lock when",
     "privacy": "Privacy policy",
     "about": "About Nuqta",
     "support": "Support and help",
@@ -35,7 +36,16 @@
     "unlock": "Unlock",
     "lockout": "Too many wrong tries. Wait a moment and try again.",
     "noScreenLock": "To lock Nuqta, first set a screen lock on your phone (fingerprint, PIN or pattern) in the phone's settings.",
-    "failed": "Couldn't check your phone lock. Try again."
+    "failed": "Couldn't check your phone lock. Try again.",
+    "after": {
+      "immediate": "As soon as I leave",
+      "15m": "After 15 minutes",
+      "1h": "After 1 hour",
+      "close": "Only when I close it"
+    },
+    "afterTitle": "Lock when",
+    "afterNote": "It always locks when the app opens from scratch.",
+    "close": "Close"
   },
   "about": {
     "title": "About Nuqta",

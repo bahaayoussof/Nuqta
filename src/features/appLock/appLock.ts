@@ -10,22 +10,40 @@ import * as LocalAuthentication from 'expo-local-authentication';
 export const APP_LOCK_KEY = 'nuqta.appLock';
 
 /**
- * Leaving the app for less than this keeps it open, so picking a support photo, Google's consent
- * or a quick look at another app does not ask again. Longer away, or a fresh start, locks it.
+ * When the lock shows after leaving the app (owner, Dec 22, after his phone test): as soon as the
+ * app goes to the background (another app, Home, the screen turning off), after 15 minutes or an
+ * hour away, or only when the app opens from scratch. Every choice also locks a fresh start
+ * (closed from recent apps, the phone restarted, Android ended the app).
  */
-export const RELOCK_AFTER_MS = 30_000;
+export type LockMode = 'immediate' | '15m' | '1h' | 'close';
 
-/** Missing or unreadable → off. */
-export async function loadAppLock(): Promise<boolean> {
+export const LOCK_MODES: readonly LockMode[] = ['immediate', '15m', '1h', 'close'];
+
+/** How long away locks the app again; `close` never does while the app stays alive. */
+export const LOCK_AFTER_MS: Record<LockMode, number> = {
+  immediate: 0,
+  '15m': 15 * 60_000,
+  '1h': 60 * 60_000,
+  close: Infinity,
+};
+
+/** Lock off → null. The first test build stored 'on' or 'leave': both read as `immediate`. */
+export function parseAppLock(raw: string | null): LockMode | null {
+  if (raw === 'on' || raw === 'leave') return 'immediate';
+  return LOCK_MODES.includes(raw as LockMode) ? (raw as LockMode) : null;
+}
+
+/** Missing, unknown or unreadable → off. */
+export async function loadAppLock(): Promise<LockMode | null> {
   try {
-    return (await AsyncStorage.getItem(APP_LOCK_KEY)) === 'on';
+    return parseAppLock(await AsyncStorage.getItem(APP_LOCK_KEY));
   } catch {
-    return false;
+    return null;
   }
 }
 
-export async function saveAppLock(on: boolean): Promise<void> {
-  if (on) await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+export async function saveAppLock(mode: LockMode | null): Promise<void> {
+  if (mode) await AsyncStorage.setItem(APP_LOCK_KEY, mode);
   else await AsyncStorage.removeItem(APP_LOCK_KEY);
 }
 

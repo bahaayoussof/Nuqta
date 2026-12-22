@@ -15,15 +15,17 @@ import { Button } from '@/design-system/Button';
 import { Icon } from '@/design-system/Icon';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 
-import { authenticate, isAuthenticating, phoneHasScreenLock, RELOCK_AFTER_MS } from './appLock';
+import {
+  authenticate,
+  isAuthenticating,
+  LOCK_AFTER_MS,
+  phoneHasScreenLock,
+  type LockMode,
+} from './appLock';
 import { useAppLock } from './useAppLock';
 
-/**
- * `covered`: the app is in the background (or just back from a short trip), drawn as a plain
- * screen so the first frame back shows no amounts (and usually the recent-apps picture too).
- * `locked`: the lock screen; only the phone's lock opens it.
- */
-export type LockState = 'unlocked' | 'covered' | 'locked';
+/** `locked`: the lock screen is up; only the phone's lock opens it. */
+export type LockState = 'unlocked' | 'locked';
 
 type LockContextValue = {
   state: LockState;
@@ -45,26 +47,29 @@ export function useAppLocked(): boolean {
 /**
  * Wraps every screen (root layout). With the lock on, a cold start opens on the lock screen and
  * asks at once; the screens mount under it meanwhile, so the store still opens in parallel and
- * opening speed is unchanged. Leaving the app for `RELOCK_AFTER_MS` or more locks it again.
- * A sheet or tour (each its own native window) shows `LockCover` inside itself too.
+ * opening speed is unchanged. Coming back after the chosen time away (`LockMode`) locks it again;
+ * with `immediate` the lock screen goes up the moment the app goes to the background, so the
+ * recent-apps picture and the way back show no amounts. A sheet or tour (each its own native
+ * window) shows `LockCover` inside itself.
  */
 export function AppLockGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const enabled = useAppLock().data === true;
+  const mode: LockMode | null = useAppLock().data ?? null;
+  const enabled = mode !== null;
   const [raw, setState] = useState<LockState>(enabled ? 'locked' : 'unlocked');
   // Turned off in Settings: nothing stays hidden.
   const state: LockState = enabled ? raw : 'unlocked';
   const [lockout, setLockout] = useState(false);
   const stateRef = useRef(state);
-  const enabledRef = useRef(enabled);
-  const backgroundAt = useRef<number | null>(null);
+  const modeRef = useRef(mode);
+  const awayAt = useRef<number | null>(null);
   const prompt = t('settings:appLock.prompt');
   const promptRef = useRef(prompt);
   useEffect(() => {
     stateRef.current = state;
-    enabledRef.current = enabled;
+    modeRef.current = mode;
     promptRef.current = prompt;
-  }, [state, enabled, prompt]);
+  }, [state, mode, prompt]);
 
   const unlock = useCallback(() => {
     if (isAuthenticating()) return;
@@ -92,23 +97,23 @@ export function AppLockGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (!enabledRef.current) return;
+      const current = modeRef.current;
+      // Off, or `close`: only a fresh start locks.
+      if (current === null || current === 'close') return;
       if (next === 'background') {
         // The PIN screen of the prompt itself pauses the app: not a trip away.
         if (isAuthenticating()) return;
-        if (backgroundAt.current === null) backgroundAt.current = Date.now();
-        if (stateRef.current === 'unlocked') setState('covered');
+        if (awayAt.current === null) awayAt.current = Date.now();
+        if (current === 'immediate') setState('locked');
       } else if (next === 'active') {
-        const at = backgroundAt.current;
-        backgroundAt.current = null;
+        const at = awayAt.current;
+        awayAt.current = null;
         // No trip recorded: the app only came back from its own prompt (cancelled there, the
         // lock screen's button asks again). Asking here would loop.
         if (at === null) return;
-        if (stateRef.current === 'locked' || Date.now() - at >= RELOCK_AFTER_MS) {
+        if (stateRef.current === 'locked' || Date.now() - at >= LOCK_AFTER_MS[current]) {
           setState('locked');
           unlock();
-        } else if (stateRef.current === 'covered') {
-          setState('unlocked');
         }
       }
     });

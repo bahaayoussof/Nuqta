@@ -121,22 +121,50 @@ describe('Settings: app lock (Dec 22)', () => {
     expect(authMock).toHaveBeenCalledWith(
       expect.objectContaining({ promptMessage: i18n.t('settings:appLock.confirmPrompt') }),
     );
-    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('on');
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('immediate');
     expect(lockSwitch(tree).props.value).toBe(true);
   });
 
   test('off asks too; a cancelled prompt changes nothing and says nothing', async () => {
-    await AsyncStorage.setItem('nuqta.appLock', 'on');
+    await AsyncStorage.setItem('nuqta.appLock', '1h');
     const tree = await render(<SettingsScreen />);
     expect(lockSwitch(tree).props.value).toBe(true);
     authMock.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
     await flip(tree, false);
-    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('on');
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('1h');
     expect(lockSwitch(tree).props.value).toBe(true);
     expect(texts(tree)).not.toContain(i18n.t('settings:appLock.failed'));
     await flip(tree, false);
     expect(await AsyncStorage.getItem('nuqta.appLock')).toBeNull();
     expect(lockSwitch(tree).props.value).toBe(false);
+  });
+
+  test('"Lock when" shows only with the lock on, and its sheet saves the picked time', async () => {
+    const tree = await render(<SettingsScreen />);
+    const whenLabel = i18n.t('settings:rows.lockAfter');
+    expect(texts(tree)).not.toContain(whenLabel);
+    await flip(tree, true);
+    expect(texts(tree)).toContain(whenLabel);
+    expect(texts(tree)).toContain(i18n.t('settings:appLock.after.immediate'));
+    await act(async () => pressableWith(tree, whenLabel).props.onPress());
+    await tick();
+    const choices = [
+      i18n.t('settings:appLock.after.immediate'),
+      i18n.t('settings:appLock.after.15m'),
+      i18n.t('settings:appLock.after.1h'),
+      i18n.t('settings:appLock.after.close'),
+    ];
+    const radios = tree.root.findAll(
+      (n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function',
+    );
+    for (const label of choices) expect(radios.some((r) => hasText(r, label))).toBe(true);
+    const fifteen = radios.find((r) => hasText(r, choices[1]))!;
+    authMock.mockClear();
+    await act(async () => fifteen.props.onPress());
+    await tick();
+    expect(authMock).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('15m');
+    expect(texts(tree)).toContain(choices[1]);
   });
 
   test('no screen lock on the phone: explains it under the card, nothing is asked or saved', async () => {

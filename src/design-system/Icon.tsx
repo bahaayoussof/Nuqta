@@ -15,6 +15,7 @@ import { CakeIcon } from '@solar-icons/react-native/broken/cake';
 import { CalendarIcon } from '@solar-icons/react-native/broken/calendar';
 import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark';
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
+import { ClockCircleIcon } from '@solar-icons/react-native/broken/clock-circle';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
 import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
 import { CloudIcon } from '@solar-icons/react-native/broken/cloud';
@@ -142,6 +143,7 @@ export const iconRegistry = {
   shield: { broken: ShieldIcon },
   // App lock (owner, Dec 22): the Settings switch and the lock screen.
   lock: { broken: LockKeyholeMinimalisticIcon },
+  clock: { broken: ClockCircleIcon },
   support: { broken: HeadphonesRoundIcon },
   // Support form (Dec 12): attach a picture, copy the support email.
   gallery: { broken: GalleryIcon },

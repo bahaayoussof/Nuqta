@@ -8,6 +8,9 @@ import {
   authenticate,
   isAuthenticating,
   loadAppLock,
+  LOCK_AFTER_MS,
+  LOCK_MODES,
+  parseAppLock,
   phoneHasScreenLock,
   saveAppLock,
 } from '@/features/appLock/appLock';
@@ -22,21 +25,37 @@ beforeEach(async () => {
 });
 
 describe('stored choice', () => {
-  test('missing → off; on is saved as "on"; off removes the key', async () => {
-    expect(await loadAppLock()).toBe(false);
-    await saveAppLock(true);
-    expect(await AsyncStorage.getItem(APP_LOCK_KEY)).toBe('on');
-    expect(await loadAppLock()).toBe(true);
-    await saveAppLock(false);
+  test('missing → off; each time choice is saved as itself; off removes the key', async () => {
+    expect(await loadAppLock()).toBeNull();
+    for (const mode of LOCK_MODES) {
+      await saveAppLock(mode);
+      expect(await AsyncStorage.getItem(APP_LOCK_KEY)).toBe(mode);
+      expect(await loadAppLock()).toBe(mode);
+    }
+    await saveAppLock(null);
     expect(await AsyncStorage.getItem(APP_LOCK_KEY)).toBeNull();
-    expect(await loadAppLock()).toBe(false);
+    expect(await loadAppLock()).toBeNull();
+  });
+
+  test("the first test build's 'on' and 'leave' read as immediate", () => {
+    expect(parseAppLock('on')).toBe('immediate');
+    expect(parseAppLock('leave')).toBe('immediate');
   });
 
   test('an unknown value or a read error is off', async () => {
     await AsyncStorage.setItem(APP_LOCK_KEY, 'yes');
-    expect(await loadAppLock()).toBe(false);
+    expect(await loadAppLock()).toBeNull();
     jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('io'));
-    expect(await loadAppLock()).toBe(false);
+    expect(await loadAppLock()).toBeNull();
+  });
+
+  test('times away: 0, 15 minutes, 1 hour, never while the app stays alive', () => {
+    expect(LOCK_AFTER_MS).toEqual({
+      immediate: 0,
+      '15m': 900_000,
+      '1h': 3_600_000,
+      close: Infinity,
+    });
   });
 });
 

@@ -1,14 +1,14 @@
 // App lock (Dec 22): a cold start with the lock on opens on the lock screen and asks at once; the
-// lock screen stays until the phone's lock says yes; a short trip away only covers the app, a
-// trip of 30 s or more locks it again; the prompt's own pause never asks again; Back leaves the
-// app. expo-local-authentication is mocked in tests/setup.ts.
+// lock screen stays until the phone's lock says yes; leaving the app locks it again after the
+// chosen time (at once, 15 minutes, 1 hour, or only on a fresh start); the prompt's own pause
+// never asks again; Back leaves the app. expo-local-authentication is mocked in tests/setup.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { AppState, BackHandler, Text, type AppStateStatus } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { APP_LOCK_KEY, RELOCK_AFTER_MS } from '@/features/appLock/appLock';
+import { APP_LOCK_KEY } from '@/features/appLock/appLock';
 import { AppLockGate } from '@/features/appLock/AppLockGate';
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
 import i18n from '@/i18n';
@@ -112,7 +112,7 @@ test('lock off: the screens show and nothing asks', async () => {
 });
 
 test('lock on: a cold start opens on the lock screen, asks at once, and opens on yes', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   let answer!: (r: { success: boolean; error?: string }) => void;
   authMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
   const tree = await renderApp();
@@ -127,7 +127,7 @@ test('lock on: a cold start opens on the lock screen, asks at once, and opens on
 });
 
 test('cancelled: the lock screen stays and its button asks again', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   authMock.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
   const tree = await renderApp();
   expect(showsLock(tree)).toBe(true);
@@ -137,7 +137,7 @@ test('cancelled: the lock screen stays and its button asks again', async () => {
 });
 
 test('too many tries: says so and stays locked', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   authMock.mockResolvedValueOnce({ success: false, error: 'lockout' });
   const tree = await renderApp();
   expect(showsLock(tree)).toBe(true);
@@ -145,26 +145,43 @@ test('too many tries: says so and stays locked', async () => {
 });
 
 test('the phone lost its screen lock: the notebook opens without asking', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   levelMock.mockResolvedValue(0);
   const tree = await renderApp();
   expect(showsLock(tree)).toBe(false);
   expect(authMock).not.toHaveBeenCalled();
 });
 
-test('a short trip away only covers the app; 30 s or more locks it and asks', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+const MINUTE = 60_000;
+
+test('immediate: the lock screen goes up on leaving, and asks on the way back', async () => {
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   const tree = await renderApp();
   expect(showsLock(tree)).toBe(false);
   authMock.mockClear();
 
   await goTo('background');
-  // Covered: the amounts are hidden, but it is not the lock screen.
+  // Up before the app is seen again, so the way back shows no amounts.
+  expect(showsLock(tree)).toBe(true);
+  expect(authMock).not.toHaveBeenCalled();
+  now += 2_000;
+  await goTo('active');
+  expect(authMock).toHaveBeenCalledTimes(1);
   expect(showsLock(tree)).toBe(false);
-  expect(
-    tree.root.findAll((n) => n.props?.importantForAccessibility === 'no-hide-descendants').length,
-  ).toBeGreaterThan(0);
-  now += RELOCK_AFTER_MS - 1;
+});
+
+test.each([
+  ['15m', 15 * MINUTE],
+  ['1h', 60 * MINUTE],
+])('%s: a shorter trip stays open; that long or more locks and asks', async (mode, ms) => {
+  await AsyncStorage.setItem(APP_LOCK_KEY, mode);
+  const tree = await renderApp();
+  expect(showsLock(tree)).toBe(false);
+  authMock.mockClear();
+
+  await goTo('background');
+  expect(showsLock(tree)).toBe(false);
+  now += ms - 1;
   await goTo('active');
   expect(authMock).not.toHaveBeenCalled();
   expect(showsLock(tree)).toBe(false);
@@ -172,7 +189,7 @@ test('a short trip away only covers the app; 30 s or more locks it and asks', as
   let answer!: (r: { success: boolean }) => void;
   authMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
   await goTo('background');
-  now += RELOCK_AFTER_MS;
+  now += ms;
   await goTo('active');
   expect(showsLock(tree)).toBe(true);
   expect(authMock).toHaveBeenCalledTimes(1);
@@ -181,14 +198,27 @@ test('a short trip away only covers the app; 30 s or more locks it and asks', as
   expect(showsLock(tree)).toBe(false);
 });
 
+test('close: leaving never locks; only a fresh start does', async () => {
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'close');
+  const tree = await renderApp();
+  // The fresh start asked once and opened.
+  expect(authMock).toHaveBeenCalledTimes(1);
+  expect(showsLock(tree)).toBe(false);
+  await goTo('background');
+  now += 24 * 60 * MINUTE;
+  await goTo('active');
+  expect(authMock).toHaveBeenCalledTimes(1);
+  expect(showsLock(tree)).toBe(false);
+});
+
 test("the prompt's own pause (PIN screen) never locks or asks again", async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   let answer!: (r: { success: boolean; error?: string }) => void;
   authMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
   const tree = await renderApp();
   // The PIN screen pauses the app while the prompt is up.
   await goTo('background');
-  now += RELOCK_AFTER_MS * 4;
+  now += 60 * MINUTE;
   await act(async () => answer({ success: false, error: 'user_cancel' }));
   await settle();
   await goTo('active');
@@ -197,7 +227,7 @@ test("the prompt's own pause (PIN screen) never locks or asks again", async () =
 });
 
 test('Back on the lock screen leaves the app', async () => {
-  await AsyncStorage.setItem(APP_LOCK_KEY, 'on');
+  await AsyncStorage.setItem(APP_LOCK_KEY, 'immediate');
   authMock.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
   await renderApp();
   expect(backListener).not.toBeNull();

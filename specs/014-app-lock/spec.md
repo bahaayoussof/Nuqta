@@ -22,18 +22,22 @@ a PIN code or Face ID.
 - **Turning it on or off asks for the phone's lock first.** On: nobody turns on a lock they cannot
   open. Off: whoever holds an already-open app cannot quietly remove it. The switch shows the saved
   choice only; it flips once the phone said yes.
-- **When it locks**: every cold start, and coming back after 30 seconds or more away
-  (`RELOCK_AFTER_MS`). A shorter trip (a support photo, Google's consent screen, a quick look at
-  another app) only covers the screen while away, so the first frame back shows no amounts (Recent
-  apps usually too, but Android may take its picture before the cover draws), then opens again
-  without asking.
+- **When it locks** (owner, Dec 22, after his phone test): every fresh start, plus a "يتقفل امتى /
+  Lock when" choice under the switch: أول ما أخرج منه (as soon as the app goes to the background,
+  the default), بعد 15 دقيقة, بعد ساعة, or لما أقفله خالص (only a fresh start). With "as soon as
+  I leave" the lock screen goes up while leaving, so the way back shows no amounts (Recent apps
+  usually too, but Android may take its picture first). Stored as `immediate | 15m | 1h | close`;
+  the first test build's `on` reads as `immediate`. Changing the time needs no prompt (the lock
+  stays on). Note: Android may end a backgrounded app on its own, and that next open is a fresh
+  start, so it locks then in every choice.
 - **Open speed**: the choice is read with the language and appearance before the first screen
   draws (one extra AsyncStorage read in parallel). The screens mount under the lock screen, so the
   store opens while the prompt is up; nothing waits for the unlock.
 
 ## Behaviour
 
-- Settings → الخصوصية / Privacy: first row "قفل التطبيق / App lock" with a switch.
+- Settings → الخصوصية / Privacy: first row "قفل التطبيق / App lock" with a switch; with it on, a
+  "يتقفل امتى / Lock when" row under it shows the choice and opens a sheet with the four times.
 - Phone without any screen lock: the switch stays off and a line under the card says to set one
   in the phone's settings first. If the phone's screen lock is removed later while the app lock is
   on, the app opens without asking (there is nothing to check; it never stays shut for good).
@@ -49,9 +53,9 @@ a PIN code or Face ID.
 
 - `tests/unit/appLock/appLock.test.ts`: stored choice, screen-lock check, every prompt answer.
 - `tests/integration/appLock/app-lock-gate.test.tsx`: cold start, cancel, lockout, no screen
-  lock, short and long trips, the prompt's own pause, Back.
-- `tests/integration/settings/settings-screen.test.tsx`: the switch on, off, cancelled, and no
-  screen lock.
+  lock, each time choice, the prompt's own pause, Back.
+- `tests/integration/settings/settings-screen.test.tsx`: the switch on, off, cancelled, no
+  screen lock, and the Lock when sheet.
 
 ## Native change
 
