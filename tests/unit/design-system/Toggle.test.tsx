@@ -53,7 +53,7 @@ describe('Toggle', () => {
     const animatedViews = tree.root.findAllByType(RN.Animated.View);
     const knob = animatedViews.find((v) => {
       const flat = RN.StyleSheet.flatten(v.props.style);
-      return flat?.width === 26 && flat?.height === 20;
+      return flat?.width === 24 && flat?.height === 16;
     });
     expect(knob).toBeDefined();
     const knobStyle = RN.StyleSheet.flatten(knob!.props.style);
