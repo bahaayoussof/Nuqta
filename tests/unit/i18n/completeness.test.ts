@@ -91,6 +91,8 @@ const TEMPLATES: Record<string, string[]> = {
   'backup:start.foundPersons.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetExport.people.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetExport.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice

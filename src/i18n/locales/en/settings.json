@@ -7,6 +7,7 @@
   },
   "rows": {
     "import": "Import from a sheet",
+    "export": "Export to a sheet",
     "account": "Account",
     "homeTour": "Show the app tour again",
     "appearance": "Appearance",
@@ -81,6 +82,33 @@
       "app": "App version: {{version}}",
       "device": "Phone: {{os}} {{version}}"
     }
+  },
+  "sheetExport": {
+    "title": "Export to a sheet",
+    "back": "Back",
+    "intro": "Nuqta makes a CSV file with all your people and transactions that opens in Excel or Google Sheets. Each transaction is one row, with its date, occasion and notes.",
+    "hint": "Pick the folder to save the file in. You can bring it back later with Import from a sheet.",
+    "counts": "{{people}}, {{transactions}}",
+    "people": {
+      "one": "1 person",
+      "two": "2 people",
+      "few": "{{n}} people",
+      "many": "{{n}} people"
+    },
+    "transactions": {
+      "one": "1 transaction",
+      "two": "2 transactions",
+      "few": "{{n}} transactions",
+      "many": "{{n}} transactions"
+    },
+    "empty": "There are no people or transactions yet, so there's nothing to export.",
+    "button": "Pick a folder and save",
+    "again": "Export again",
+    "finish": "Done",
+    "saved": "Saved {{name}} in the folder you picked.",
+    "savedHint": "If the folder already has a file with that name, the phone adds a number to the end.",
+    "readFailed": "Nuqta couldn't read your data to export it. Try again.",
+    "writeFailed": "Nuqta couldn't save the file in that folder. Try another folder, like Documents or a new one."
   },
   "sheetImport": {
     "back": "Back",

@@ -173,6 +173,12 @@ export default function SettingsScreen() {
             label={t('settings:rows.import')}
             onPress={() => router.push('/(app)/sheet-import' as Href)}
           />,
+          <SettingsRow
+            key="sheetExport"
+            icon="bill"
+            label={t('settings:rows.export')}
+            onPress={() => router.push('/(app)/sheet-export' as Href)}
+          />,
         ])}
         {section(t('settings:sections.privacy'), [
           <SettingsRow
