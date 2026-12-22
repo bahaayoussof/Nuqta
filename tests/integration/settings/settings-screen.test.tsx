@@ -4,11 +4,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { Appearance, Linking, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { Toggle } from '@/design-system/Toggle';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
@@ -99,6 +101,84 @@ const radio = (tree: ReactTestRenderer, label: string, group = 'المظهر') =
     )
     .find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
+describe('Settings: app lock (Dec 22)', () => {
+  const authMock = LocalAuthentication.authenticateAsync as jest.Mock;
+  const levelMock = LocalAuthentication.getEnrolledLevelAsync as jest.Mock;
+  beforeEach(() => {
+    authMock.mockReset().mockResolvedValue({ success: true });
+    levelMock.mockReset().mockResolvedValue(3);
+  });
+  const lockSwitch = (tree: ReactTestRenderer) => tree.root.findByType(Toggle);
+  const flip = async (tree: ReactTestRenderer, on: boolean) => {
+    await act(async () => lockSwitch(tree).props.onValueChange(on));
+    await tick();
+    await tick();
+  };
+
+  test('on: asks for the phone lock first, then saves and shows it on', async () => {
+    const tree = await render(<SettingsScreen />);
+    expect(lockSwitch(tree).props.value).toBe(false);
+    await flip(tree, true);
+    expect(authMock).toHaveBeenCalledWith(
+      expect.objectContaining({ promptMessage: i18n.t('settings:appLock.confirmPrompt') }),
+    );
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('immediate');
+    expect(lockSwitch(tree).props.value).toBe(true);
+  });
+
+  test('off asks too; a cancelled prompt changes nothing and says nothing', async () => {
+    await AsyncStorage.setItem('nuqta.appLock', '1h');
+    const tree = await render(<SettingsScreen />);
+    expect(lockSwitch(tree).props.value).toBe(true);
+    authMock.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
+    await flip(tree, false);
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('1h');
+    expect(lockSwitch(tree).props.value).toBe(true);
+    expect(texts(tree)).not.toContain(i18n.t('settings:appLock.failed'));
+    await flip(tree, false);
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBeNull();
+    expect(lockSwitch(tree).props.value).toBe(false);
+  });
+
+  test('"Lock when" shows only with the lock on, and its sheet saves the picked time', async () => {
+    const tree = await render(<SettingsScreen />);
+    const whenLabel = i18n.t('settings:rows.lockAfter');
+    expect(texts(tree)).not.toContain(whenLabel);
+    await flip(tree, true);
+    expect(texts(tree)).toContain(whenLabel);
+    expect(texts(tree)).toContain(i18n.t('settings:appLock.after.immediate'));
+    await act(async () => pressableWith(tree, whenLabel).props.onPress());
+    await tick();
+    const choices = [
+      i18n.t('settings:appLock.after.immediate'),
+      i18n.t('settings:appLock.after.15m'),
+      i18n.t('settings:appLock.after.1h'),
+      i18n.t('settings:appLock.after.close'),
+    ];
+    const radios = tree.root.findAll(
+      (n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function',
+    );
+    for (const label of choices) expect(radios.some((r) => hasText(r, label))).toBe(true);
+    const fifteen = radios.find((r) => hasText(r, choices[1]))!;
+    authMock.mockClear();
+    await act(async () => fifteen.props.onPress());
+    await tick();
+    expect(authMock).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBe('15m');
+    expect(texts(tree)).toContain(choices[1]);
+  });
+
+  test('no screen lock on the phone: explains it under the card, nothing is asked or saved', async () => {
+    levelMock.mockResolvedValue(0);
+    const tree = await render(<SettingsScreen />);
+    await flip(tree, true);
+    expect(authMock).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('nuqta.appLock')).toBeNull();
+    expect(lockSwitch(tree).props.value).toBe(false);
+    expect(texts(tree)).toContain(i18n.t('settings:appLock.noScreenLock'));
+  });
+});
+
 describe('Settings screen', () => {
   test('(a) every row in order, labels only over 2+ rows; no account or sync rows', async () => {
     const tree = await render(<SettingsScreen />);
@@ -115,6 +195,7 @@ describe('Settings screen', () => {
       k('language.ar'),
       k('language.en'),
       k('sections.privacy'),
+      k('rows.appLock'),
       k('rows.privacy'),
       k('sections.about'),
       k('rows.about'),

@@ -1,6 +1,6 @@
 // "Delete account" on this phone: the notebook, its working copies and the app's saved state go,
-// so the next start is a first run (the start screen). The language and appearance stay: they set
-// how the phone shows the app, not what the user wrote in it.
+// so the next start is a first run (the start screen). The language, appearance and app lock stay:
+// they set how the phone shows and guards the app, not what the user wrote in it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { deleteDbFiles, NEXT_SUFFIX } from '@/services/local/dbFiles';
@@ -10,8 +10,11 @@ import { closeLocalStore, STORE_FILE } from '@/services/local/localStore';
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
 import { INCOMING, SNAPSHOT } from './storeFiles';
 
-/** Kept: `LANGUAGE_KEY` (features/settings/language) and `APPEARANCE_KEY` (…/appearance). */
-export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance'];
+/**
+ * Kept: `LANGUAGE_KEY` (features/settings/language), `APPEARANCE_KEY` (…/appearance) and
+ * `APP_LOCK_KEY` (features/appLock/appLock).
+ */
+export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance', 'nuqta.appLock'];
 
 /**
  * Closes the store and deletes its files, the backup working copies and an old build's notebooks

@@ -16,3 +16,11 @@ jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   captureException: jest.fn(),
 }));
+
+// App lock (Dec 22): the phone's prompt is native. By default the phone has a fingerprint and
+// every prompt says yes; the app-lock tests drive these mocks for the other answers.
+jest.mock('expo-local-authentication', () => ({
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+  getEnrolledLevelAsync: jest.fn(async () => 3),
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+}));

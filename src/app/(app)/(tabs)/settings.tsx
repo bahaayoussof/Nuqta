@@ -11,8 +11,12 @@ import { FormGroup } from '@/design-system/FormGroup';
 import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
 import { SegmentedControl } from '@/design-system/SegmentedControl';
 import { SettingsRow } from '@/design-system/SettingsRow';
+import { Toggle } from '@/design-system/Toggle';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
+import { OptionList } from '@/design-system/OptionList';
+import { LOCK_MODES, type AuthOutcome, type LockMode } from '@/features/appLock/appLock';
+import { useAppLock, useSetAppLock, useSetLockMode } from '@/features/appLock/useAppLock';
 import { BackupNoteLine } from '@/features/backup/BackupNoteLine';
 import { backupNote } from '@/features/backup/backupNote';
 import {
@@ -31,6 +35,20 @@ import { useSetLanguage } from '@/features/settings/useLanguage';
 const APPEARANCE_CHOICES: AppearanceChoice[] = ['system', 'light', 'dark'];
 const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
+/** What the line under the Privacy card says after the lock switch could not change. */
+const LOCK_NOTE: Partial<Record<AuthOutcome, string>> = {
+  no_screen_lock: 'settings:appLock.noScreenLock',
+  lockout: 'settings:appLock.lockout',
+  failed: 'settings:appLock.failed',
+};
+
+const LOCK_MODE_LABEL: Record<LockMode, string> = {
+  immediate: 'settings:appLock.after.immediate',
+  '15m': 'settings:appLock.after.15m',
+  '1h': 'settings:appLock.after.1h',
+  close: 'settings:appLock.after.close',
+};
+
 /**
  * Settings (010, DESIGN.md §35, contracts/settings-ui.md §1–§2): root header with the title only,
  * the backup note and the Account card (owner, Dec 18), then preferences, data (import from a
@@ -38,7 +56,9 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  * row (a sheet whose confirm is held for two seconds).
  * Language switches the whole app live (011 contracts/language-ui.md §1). Backup opens the Google
  * Drive backup screen; the privacy policy opens the in-app policy (with a link to its web page);
- * support opens the support form.
+ * support opens the support form. App lock (Dec 22) is a switch at the top of Privacy: changing it
+ * asks for the phone's lock first, and a line under the card says why it could not change. With it
+ * on, a "Lock when" row under it opens a sheet with the time choices.
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -52,6 +72,20 @@ export default function SettingsScreen() {
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
   const resetTours = useResetTours();
+  const appLock = useAppLock();
+  const setAppLock = useSetAppLock();
+  const setLockMode = useSetLockMode();
+  const lockMode = appLock.data ?? null;
+  const [pickLockMode, setPickLockMode] = useState(false);
+  const [lockNote, setLockNote] = useState<string | null>(null);
+  const toggleLock = (on: boolean) => {
+    if (setAppLock.isPending) return;
+    setLockNote(null);
+    setAppLock.mutate(
+      { on, prompt: t('settings:appLock.confirmPrompt') },
+      { onSuccess: (outcome) => setLockNote(LOCK_NOTE[outcome] ?? null) },
+    );
+  };
   const themeRef = useRef<ViewInstance>(null);
   const replayRef = useRef<ViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -174,14 +208,49 @@ export default function SettingsScreen() {
             onPress={() => router.push('/(app)/sheet-import' as Href)}
           />,
         ])}
-        {section(t('settings:sections.privacy'), [
-          <SettingsRow
-            key="privacy"
-            icon="shield"
-            label={t('settings:rows.privacy')}
-            onPress={() => router.push('/(app)/privacy' as Href)}
-          />,
-        ])}
+        <View>
+          {section(t('settings:sections.privacy'), [
+            <PreferenceRow
+              key="appLock"
+              icon="lock"
+              label={t('settings:rows.appLock')}
+              control={
+                <Toggle
+                  // Shows the saved choice: it flips only once the phone's lock said yes.
+                  value={lockMode !== null}
+                  onValueChange={toggleLock}
+                  disabled={setAppLock.isPending}
+                  accessibilityLabel={t('settings:appLock.switchA11y')}
+                />
+              }
+            />,
+            ...(lockMode
+              ? [
+                  <SettingsRow
+                    key="lockAfter"
+                    icon="clock"
+                    label={t('settings:rows.lockAfter')}
+                    caption={t(LOCK_MODE_LABEL[lockMode])}
+                    onPress={() => setPickLockMode(true)}
+                  />,
+                ]
+              : []),
+            <SettingsRow
+              key="privacy"
+              icon="shield"
+              label={t('settings:rows.privacy')}
+              onPress={() => router.push('/(app)/privacy' as Href)}
+            />,
+          ])}
+          {lockNote ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.lockNote, { color: colors.textMuted }]}
+            >
+              {t(lockNote)}
+            </Text>
+          ) : null}
+        </View>
         {section(t('settings:sections.about'), [
           <SettingsRow
             key="about"
@@ -219,6 +288,22 @@ export default function SettingsScreen() {
           />,
         ])}
       </AppScrollView>
+      <BottomSheet
+        visible={pickLockMode}
+        title={t('settings:appLock.afterTitle')}
+        subtitle={t('settings:appLock.afterNote')}
+        closeAccessibilityLabel={t('settings:appLock.close')}
+        onClose={() => setPickLockMode(false)}
+      >
+        <OptionList<LockMode>
+          options={LOCK_MODES.map((value) => ({ value, label: t(LOCK_MODE_LABEL[value]) }))}
+          selected={lockMode}
+          onSelect={(mode) => {
+            setLockMode.mutate(mode);
+            setPickLockMode(false);
+          }}
+        />
+      </BottomSheet>
       <BottomSheet
         visible={confirmDelete}
         title={t('settings:deleteAccount.title')}
@@ -325,4 +410,12 @@ const useStyles = createStyles((t) => ({
   },
   holdRow: { flexDirection: 'row', gap: spacing.space3 },
   holdSlot: { flex: 1 },
+  lockNote: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    marginTop: spacing.space2,
+    paddingHorizontal: spacing.space2,
+    alignSelf: 'flex-start',
+  },
 }));

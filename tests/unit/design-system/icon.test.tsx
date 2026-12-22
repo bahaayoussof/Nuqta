@@ -1,4 +1,4 @@
-// <Icon> is the single icon entry point (spec 009): the registry holds exactly the 50 names the
+// <Icon> is the single icon entry point (spec 009): the registry holds exactly the 53 names the
 // app uses (unused names were removed in the 2026-12 cleanup), Bold exists only for the five tab
 // icons, and every render gets stroke 1.75 plus the caller's colour and size. Solar is stubbed by tests/mocks/solar{Broken,Bold}.js.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -57,6 +57,8 @@ const NAMES = [
   'userPlus',
   'billPlus',
   'refresh',
+  'lock',
+  'clock',
 ];
 
 const render = (el: React.ReactElement) => {
@@ -67,9 +69,9 @@ const render = (el: React.ReactElement) => {
   return r.toJSON() as { type: string; props: Record<string, unknown> };
 };
 
-test('registry holds exactly the 51 approved names, each with a Broken drawing', () => {
+test('registry holds exactly the 53 approved names, each with a Broken drawing', () => {
   expect(Object.keys(iconRegistry).sort()).toEqual([...NAMES].sort());
-  expect(NAMES).toHaveLength(51);
+  expect(NAMES).toHaveLength(53);
   for (const entry of Object.values(iconRegistry)) expect(entry.broken).toBeTruthy();
 });
 
