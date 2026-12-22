@@ -19,6 +19,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Button } from '@/design-system/Button';
 import { colorsDark } from '@/design-system/palette';
 import { createStyles, radius, SheetScope, spacing, useColors } from '@/design-system/tokens';
+import { LockCover } from '@/features/appLock/AppLockGate';
 
 export interface CoachStep {
   target: RefObject<ViewInstance | null>;
@@ -282,6 +283,8 @@ export function CoachMark({
             </View>
           </Dialog>
         </SheetScope.Provider>
+        {/* The tour is its own window, above the root lock screen: it hides itself too. */}
+        <LockCover />
       </View>
     </Modal>
   );

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppLockGate } from '@/features/appLock/AppLockGate';
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
 import { initSentry } from '@/services/diagnostics/sentry';
 
@@ -39,7 +40,10 @@ function RootLayout() {
         <PreferencesGate>
           {/* Rendered only after the gate; its first layout hides the splash. */}
           <View style={{ flex: 1, direction: i18n.dir() }} onLayout={hideSplash}>
-            <Slot />
+            {/* With the app lock on, every screen sits under the lock screen until unlocked. */}
+            <AppLockGate>
+              <Slot />
+            </AppLockGate>
           </View>
         </PreferencesGate>
       </SafeAreaProvider>

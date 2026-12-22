@@ -33,6 +33,7 @@ import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
+import { LockKeyholeMinimalisticIcon } from '@solar-icons/react-native/broken/lock-keyhole-minimalistic';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
 import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
@@ -139,6 +140,8 @@ export const iconRegistry = {
   backup: { broken: ArchiveUpMinimalisticIcon },
   restore: { broken: HistoryIcon },
   shield: { broken: ShieldIcon },
+  // App lock (owner, Dec 22): the Settings switch and the lock screen.
+  lock: { broken: LockKeyholeMinimalisticIcon },
   support: { broken: HeadphonesRoundIcon },
   // Support form (Dec 12): attach a picture, copy the support email.
   gallery: { broken: GalleryIcon },

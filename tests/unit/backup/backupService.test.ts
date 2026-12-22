@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { APP_LOCK_KEY } from '@/features/appLock/appLock';
 import { APPEARANCE_KEY } from '@/features/settings/appearance';
 import { LANGUAGE_KEY } from '@/features/settings/language';
 import {
@@ -1534,8 +1535,8 @@ describe('delete account', () => {
     await getDeviceId();
   }
 
-  test('keeps exactly the language and the appearance', () => {
-    expect([...KEPT_KEYS].sort()).toEqual([APPEARANCE_KEY, LANGUAGE_KEY].sort());
+  test('keeps exactly the language, the appearance and the app lock', () => {
+    expect([...KEPT_KEYS].sort()).toEqual([APP_LOCK_KEY, APPEARANCE_KEY, LANGUAGE_KEY].sort());
   });
 
   test('deletes the Drive folder, signs out, and wipes the phone but its look', async () => {

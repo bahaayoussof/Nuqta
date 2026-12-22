@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LockCover, useAppLocked } from '@/features/appLock/AppLockGate';
+
 import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -102,6 +104,7 @@ export function BottomSheet({
   const colors = useColors();
   const shadow = elevation.sheet[useElevationScheme()];
   const insets = useSafeAreaInsets();
+  const locked = useAppLocked();
   const { height } = useWindowDimensions();
   const { i18n } = useTranslation();
 
@@ -207,7 +210,13 @@ export function BottomSheet({
 
   // A Modal is its own native root, so it does not inherit the app's layout direction.
   return (
-    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
+    // Under the app lock, Back does not close the sheet behind the lock screen.
+    <Modal
+      visible={rendered}
+      transparent
+      animationType="none"
+      onRequestClose={locked ? () => {} : onClose}
+    >
       {/* 005 D5: a Modal window is not resized for the keyboard on Android, so a focused search
           field hid the picker results under it — lift the sheet above the keyboard. */}
       <KeyboardAvoidingView
@@ -292,6 +301,8 @@ export function BottomSheet({
           ) : null}
           {footer}
         </Animated.View>
+        {/* A sheet is its own window, above the root lock screen: it hides itself too. */}
+        <LockCover />
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -11,6 +11,7 @@
     "homeTour": "Show the app tour again",
     "appearance": "Appearance",
     "language": "Language",
+    "appLock": "App lock",
     "privacy": "Privacy policy",
     "about": "About Nuqta",
     "support": "Support and help",
@@ -24,6 +25,17 @@
   "language": {
     "ar": "العربية",
     "en": "English"
+  },
+  "appLock": {
+    "switchA11y": "Lock Nuqta with your fingerprint, face or phone lock",
+    "prompt": "Unlock Nuqta",
+    "confirmPrompt": "Confirm it's you",
+    "lockedTitle": "Nuqta is locked",
+    "lockedBody": "Unlock with your fingerprint or face, or your phone's PIN or pattern.",
+    "unlock": "Unlock",
+    "lockout": "Too many wrong tries. Wait a moment and try again.",
+    "noScreenLock": "To lock Nuqta, first set a screen lock on your phone (fingerprint, PIN or pattern) in the phone's settings.",
+    "failed": "Couldn't check your phone lock. Try again."
   },
   "about": {
     "title": "About Nuqta",
