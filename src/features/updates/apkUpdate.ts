@@ -273,11 +273,23 @@ let running: Promise<void> | null = null;
 
 function run(task: () => Promise<void>): Promise<void> {
   if (running) return running;
-  running = task().finally(() => {
-    running = null;
+  const current: Promise<void> = task().finally(() => {
+    // A stuck install given up on (see `resumeApkUpdate`) may settle after a newer run began.
+    if (running === current) running = null;
   });
-  return running;
+  running = current;
+  return current;
 }
+
+/**
+ * How long an install may stay without Android's final answer once the app is back in front
+ * before it is given up on (review Dec 23, item 16): Android does not always send it, and the
+ * card stayed hidden until the app was closed. The native module lets a new install replace it.
+ */
+export const STUCK_INSTALL_MS = 10_000;
+
+/** Bumped by every install and by giving one up: a late answer of an older one changes nothing. */
+let installAttempt = 0;
 
 async function check(now: number): Promise<void> {
   useApkUpdate.setState({ lastCheckAt: now });
@@ -427,15 +439,19 @@ async function install(): Promise<void> {
       ),
     );
   }
+  installAttempt += 1;
+  const attempt = installAttempt;
   useApkUpdate.setState({ phase: 'installing', confirmPending: false });
   try {
     const result = await NuqtaAppUpdater.installApk(fileUri);
+    if (attempt !== installAttempt) return;
     // On success Android has usually stopped the app already.
     useApkUpdate.setState({
       phase: 'downloaded',
       confirmPending: result === 'pending_user_action',
     });
   } catch (e) {
+    if (attempt !== installAttempt) return;
     const code = (e as { code?: string }).code;
     if (code === 'E_BUSY') return;
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
@@ -456,6 +472,18 @@ export function installApkOnLeave(): Promise<void> {
 export function resumeApkUpdate(): Promise<void> {
   if (!NuqtaAppUpdater) return Promise.resolve();
   const { phase, awaitingPermission, confirmPending } = useApkUpdate.getState();
+  if (phase === 'installing') {
+    // Back in front with an install still waiting for Android's answer: an answer due now comes
+    // within moments; one that never comes is given up on, and Try again starts a new install.
+    const attempt = installAttempt;
+    setTimeout(() => {
+      if (attempt !== installAttempt || useApkUpdate.getState().phase !== 'installing') return;
+      installAttempt += 1;
+      running = null;
+      useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+    }, STUCK_INSTALL_MS);
+    return Promise.resolve();
+  }
   if (phase !== 'downloaded') return Promise.resolve();
   if (confirmPending) {
     useApkUpdate.setState({ confirmPending: false });
