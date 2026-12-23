@@ -7,7 +7,7 @@ import { AppScrollView } from '@/design-system/AppScrollView';
 import { CardSheet } from '@/design-system/CardSheet';
 import { Button } from '@/design-system/Button';
 import { EmptyState } from '@/design-system/EmptyState';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
+import { Fab, useFabClearance } from '@/design-system/Fab';
 import { GroupedRow } from '@/design-system/GroupedRow';
 import { HomeHeroCard } from '@/design-system/HomeHeroCard';
 import type { IconName } from '@/design-system/Icon';
@@ -36,6 +36,7 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
  */
 export default function HomeScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
@@ -115,7 +116,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: fabClearance }}>
         <HomeHeroCard
           greeting={greeting}
           name={name}
@@ -169,9 +170,6 @@ export default function HomeScreen() {
 const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
-  },
-  content: {
-    paddingBottom: FAB_CLEARANCE,
   },
   lowerContent: {
     padding: spacing.space4,
