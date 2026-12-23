@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
@@ -18,7 +18,7 @@ import {
 } from '@/design-system/ReceiptCard';
 import { SearchInput } from '@/design-system/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
-import { matchesSearch } from '@/features/persons/search';
+import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
 import { amountInputChange } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
@@ -133,8 +133,17 @@ export function TransactionForm({
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
 
-  const personOptions = personPickerOptions(persons);
-  const foundPersons = personOptions.filter((o) => matchesSearch(o.label, personQuery));
+  // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
+  const personOptions = useMemo(() => personPickerOptions(persons), [persons]);
+  const foldedNames = useMemo(
+    () => personOptions.map((o) => normalizeForSearch(o.label)),
+    [personOptions],
+  );
+  const foundPersons = useMemo(() => {
+    const query = normalizeForSearch(personQuery);
+    if (query === '') return personOptions;
+    return personOptions.filter((_, i) => foldedNames[i].includes(query));
+  }, [personOptions, foldedNames, personQuery]);
   const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 

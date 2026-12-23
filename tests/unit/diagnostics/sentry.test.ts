@@ -6,6 +6,7 @@ import type { Event } from '@sentry/react-native';
 import {
   DEFAULT_SENTRY_DSN,
   initSentry,
+  scrubBreadcrumb,
   reportError,
   scrubSentryEvent,
 } from '@/services/diagnostics/sentry';
@@ -66,6 +67,7 @@ describe('Sentry init', () => {
     expect(options.dsn).toBe(DEFAULT_SENTRY_DSN);
     expect(options.sendDefaultPii).toBe(false);
     expect(options.beforeSend).toBe(scrubSentryEvent);
+    expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
     expect(options).not.toHaveProperty('tracesSampleRate');
     expect(options).not.toHaveProperty('profilesSampleRate');
     expect(options).not.toHaveProperty('replaysSessionSampleRate');
@@ -86,5 +88,18 @@ describe('Sentry init', () => {
     expect(capture).toHaveBeenCalledTimes(1);
     expect(capture.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(capture.mock.calls[0][1]).toEqual({ tags: { scope: 'store' } });
+  });
+});
+
+describe('scrubBreadcrumb', () => {
+  test('drops the data and redacts the message as the crumb is recorded', () => {
+    const crumb = scrubBreadcrumb({
+      category: 'fetch',
+      message: 'called 01012345678 and a@b.co',
+      data: { url: 'https://www.googleapis.com/drive/v3/files/abc?alt=media' },
+    });
+    expect(crumb.data).toBeUndefined();
+    expect(crumb.message).toBe('called [phone] and [email]');
+    expect(crumb.category).toBe('fetch');
   });
 });

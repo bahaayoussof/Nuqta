@@ -12,7 +12,10 @@ export function useImportSheet() {
     mutationFn: (items: readonly ImportItem[]) => importSheet(items),
     // Local writes never wait for the network (cerebrum: local mutations need 'always').
     networkMode: 'always',
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => {
+      // Not returned: the result shows without waiting for every list to read again.
+      void queryClient.invalidateQueries();
+    },
   });
 }
 

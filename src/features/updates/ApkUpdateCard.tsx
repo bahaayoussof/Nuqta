@@ -5,6 +5,7 @@ import { AppState, Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {
   apkUpdatesEnabled,
@@ -99,7 +100,10 @@ function InstallOnLeave() {
   }, [pathname]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background' && isSafeToRestart(pathnameRef.current)) void installApkOnLeave();
+      // After the automatic backup that leaving the app starts: Android stops the app to install.
+      if (next === 'background' && isSafeToRestart(pathnameRef.current)) {
+        void backupsSettled().then(() => installApkOnLeave());
+      }
     });
     return () => sub.remove();
   }, []);

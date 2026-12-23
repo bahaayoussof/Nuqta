@@ -16,7 +16,7 @@ import {
   invalidateTransactionNames,
   LOCAL_READ,
   occasionCountsQueryOptions,
-  transactionsListQueryOptions,
+  occasionTransactionsQueryOptions,
 } from '@/features/transactions/queries';
 import { LIST_PAGE_SIZE } from '@/services/local/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
@@ -112,7 +112,10 @@ export function saveOccasionMutationOptions(queryClient: QueryClient) {
       id
         ? occasionsRepository.updateOccasion(id, input)
         : occasionsRepository.createOccasion(input),
-    onSuccess: () => afterLocalWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterLocalWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -122,7 +125,10 @@ export function archiveOccasionMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: occasionsMutationKeys.archive,
     mutationFn: (id: string) => occasionsRepository.archiveOccasion(id),
-    onSuccess: () => afterLocalWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterLocalWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -191,13 +197,10 @@ const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 export function useOccasion(id: string) {
   const query = useQuery(occasionDetailQueryOptions(id));
   const counts = useQuery(occasionCountsQueryOptions);
-  const list = useQuery(transactionsListQueryOptions);
+  const list = useQuery(occasionTransactionsQueryOptions(id));
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const transactions = useMemo(
-    () => (list.data ?? []).filter((t) => t.occasionId === id),
-    [list.data, id],
-  );
+  const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     occasion: query.data ?? null,
     transactions,

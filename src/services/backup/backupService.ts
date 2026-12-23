@@ -11,6 +11,7 @@ import {
 } from '@/services/local/localStore';
 import { SCHEMA_VERSION } from '@/services/local/schema';
 
+import { exclusive } from './backupQueue';
 import { isDeviceOnline } from './connectivity';
 import { warningsShownAt } from './backupHealth';
 import {
@@ -74,13 +75,6 @@ export function setBackupDeps(deps: BackupDeps | null): void {
   lastOnline = null;
 }
 
-/** One backup operation at a time: an automatic backup never runs inside a restore or merge. */
-let queue: Promise<unknown> = Promise.resolve();
-function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const next = queue.then(fn);
-  queue = next.catch(() => undefined);
-  return next;
-}
 
 /**
  * An unexpected backup failure is a bug, not a condition the screens explain: report the
@@ -463,9 +457,11 @@ export const clearsByItself = (code: BackupErrorCode | null): boolean =>
  * Increasing waits between automatic retries of a failed backup: one minute, then five minutes,
  * then no more until the user comes back or the connection returns. A retry while offline polls
  * for the connection again after `OFFLINE_RETRY_POLL_MS` — one OS network-state read, no network.
+ * Five minutes, not one (review Dec 23, item 12): the app coming back to the front retries at once
+ * anyway, so a shorter poll only wakes the phone more often while Home is open offline.
  */
 export const BACKOFF_DELAYS_MS = [60 * 1000, 5 * 60 * 1000] as const;
-export const OFFLINE_RETRY_POLL_MS = 60 * 1000;
+export const OFFLINE_RETRY_POLL_MS = 5 * 60 * 1000;
 let consecutiveRetryFailures = 0;
 let nextRetryAt = -Infinity;
 let retrying: Promise<BackupResult | null> | null = null;

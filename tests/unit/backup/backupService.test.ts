@@ -619,6 +619,21 @@ test('a damaged backup is refused and this device’s data stays', async () => {
   expect(leftovers()).toEqual([]);
 });
 
+// Review Dec 23, item 8: the app's schema has no triggers or views, so a backup with one was not
+// made by it, and its SQL would run inside the app once restored.
+test('a backup carrying a trigger is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await otherDeviceBytes([['b', 'Basma', 1]], undefined, (store) =>
+    store.db.execAsync(
+      'CREATE TRIGGER sneaky AFTER INSERT ON persons BEGIN DELETE FROM transactions; END;',
+    ),
+  );
+  putOnDrive(bytes, 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
 // Phone test 4 (Dec 20): "your data is back", then every list empty even after a restart. The
 // file moves are async on the phone; one ran unawaited, and the store gate opening the store
 // while the restore reopened it ran the swap a second time and deleted the restored file.

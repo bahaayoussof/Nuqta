@@ -17,7 +17,7 @@ import {
   invalidateTransactionNames,
   LOCAL_READ,
   transactionsKeys,
-  transactionsListQueryOptions,
+  personTransactionsQueryOptions,
 } from '@/features/transactions/queries';
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
@@ -173,7 +173,10 @@ export function savePersonMutationOptions(queryClient: QueryClient) {
     mutationKey: personsMutationKeys.save,
     mutationFn: ({ id, input }: SavePersonVariables) =>
       id ? personsRepository.updatePerson(id, input) : personsRepository.createPerson(input),
-    onSuccess: () => afterLocalWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterLocalWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -311,13 +314,10 @@ export function usePersonsPage({ query, filter }: { query: string; filter: Balan
 export function usePerson(id: string) {
   const query = useQuery(personDetailQueryOptions(id));
   const balances = useBalances();
-  const list = useQuery(transactionsListQueryOptions);
+  const list = useQuery(personTransactionsQueryOptions(id));
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const transactions = useMemo(
-    () => (list.data ?? []).filter((t) => t.personId === id),
-    [list.data, id],
-  );
+  const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     person: query.data ?? null,
     // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
