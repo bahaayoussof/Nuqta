@@ -17,7 +17,7 @@ const shape = (lang: 'ar' | 'en') => {
 
 test('Arabic and English have the same sections, blocks and list lengths', () => {
   expect(shape('ar')).toEqual(shape('en'));
-  expect(PRIVACY_POLICY.ar.sections).toHaveLength(10);
+  expect(PRIVACY_POLICY.ar.sections).toHaveLength(11);
 });
 
 test('every text is filled and its links are well formed', () => {
