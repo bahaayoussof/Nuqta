@@ -150,7 +150,9 @@ export function TextInput({
           <View style={[styles.valueField, ltrDigits && styles.ltr]}>{input}</View>
         </View>
         {hasError ? (
-          <Text style={[styles.helper, { color: colors.error }]}>{errorText}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.error }]}>
+            {errorText}
+          </Text>
         ) : helperText ? (
           <Text style={[styles.helper, { color: colors.textMuted }]}>{helperText}</Text>
         ) : null}
@@ -175,7 +177,9 @@ export function TextInput({
         {input}
       </View>
       {hasError ? (
-        <Text style={[styles.helper, { color: colors.error }]}>{errorText}</Text>
+        <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.error }]}>
+          {errorText}
+        </Text>
       ) : helperText ? (
         <Text style={[styles.helper, { color: colors.textMuted }]}>{helperText}</Text>
       ) : null}

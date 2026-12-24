@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import type { BalanceStatus } from '@/lib/balance';
@@ -8,7 +8,7 @@ import { formatMonthDay } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 
 import { Icon } from '@/components/Icon';
-import { createStyles, heroCard, useColors, useElevationScheme } from '@/theme/tokens';
+import { createStyles, heroCard, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
 export interface PersonHeroCardProps {
   name: string;
@@ -117,6 +117,8 @@ export function PersonHeroCard({
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const { t, i18n } = useTranslation('persons');
+  // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
+  const [notesOpen, setNotesOpen] = useState(false);
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const isRtl = i18n.dir() === 'rtl';
@@ -245,18 +247,25 @@ export function PersonHeroCard({
               </Text>
             ) : null}
             {trimmedNotes ? (
-              <View style={styles.notesRow}>
+              <Pressable
+                onPress={() => setNotesOpen((open) => !open)}
+                accessibilityRole="button"
+                accessibilityLabel={trimmedNotes}
+                accessibilityState={{ expanded: notesOpen }}
+                hitSlop={spacing.space2}
+                style={styles.notesRow}
+              >
                 <View style={styles.notesIcon}>
                   <Icon name="note" size={14} color={tone.icon} />
                 </View>
                 <Text
                   style={[styles.notesText, { color: tone.label }]}
-                  numberOfLines={2}
+                  numberOfLines={notesOpen ? undefined : 2}
                   ellipsizeMode="tail"
                 >
                   {trimmedNotes}
                 </Text>
-              </View>
+              </Pressable>
             ) : null}
           </View>
           <View
@@ -497,7 +506,7 @@ const useStyles = createStyles((t) => ({
   },
   chipText: {
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 16,
   },
@@ -524,14 +533,14 @@ const useStyles = createStyles((t) => ({
     flexShrink: 1,
     minWidth: 0,
     fontFamily: t.fontFamily,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   statValue: {
     flexShrink: 1,
     minWidth: 0,
     fontFamily: t.fontFamily,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },

@@ -779,6 +779,8 @@ export interface ReceiptRowProps {
   showChevron?: boolean;
   isLast?: boolean;
   errorText?: string;
+  /** Shows a long value in full (a note) instead of its first line. */
+  wholeText?: boolean;
   children?: ReactNode;
 }
 
@@ -790,6 +792,7 @@ export function ReceiptRow({
   showChevron,
   isLast = false,
   errorText,
+  wholeText = false,
   children,
 }: ReceiptRowProps) {
   const styles = useStyles();
@@ -812,7 +815,7 @@ export function ReceiptRow({
         <Text style={[styles.rowLabel, { color: labelColor }]}>{label}</Text>
         {children ?? (
           <Text
-            numberOfLines={1}
+            numberOfLines={wholeText ? undefined : 1}
             style={[
               value ? styles.rowValue : styles.rowPlaceholder,
               { color: value ? valueColor : placeholderColor },
@@ -822,7 +825,9 @@ export function ReceiptRow({
           </Text>
         )}
         {errorText ? (
-          <Text style={[styles.rowError, { color: colors.error }]}>{errorText}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.rowError, { color: colors.error }]}>
+            {errorText}
+          </Text>
         ) : null}
       </View>
       {hasChevron ? <Icon name={chevron} size={13} color={chevronColor} /> : null}
@@ -960,7 +965,7 @@ const useStyles = createStyles((t) => ({
   },
   amountLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
     lineHeight: 16,
     alignSelf: 'flex-start',
@@ -1037,9 +1042,9 @@ const useStyles = createStyles((t) => ({
   },
   rowLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '500',
-    lineHeight: 14,
+    lineHeight: 16,
   },
   rowValue: {
     fontFamily: t.fontFamily,

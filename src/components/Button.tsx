@@ -180,7 +180,7 @@ export function Button({
           borderColor,
           borderWidth,
           borderRadius: borderRadius ?? radius.md,
-          ...(height ? { height } : null),
+          ...(height ? { minHeight: height } : null),
           overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
           opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
@@ -219,14 +219,16 @@ export function Button({
 
 const useStyles = createStyles((t) => ({
   base: {
-    height: componentSize.buttonHeight,
+    // At least: a label that wraps at a large font size makes the button taller, not cut.
+    minHeight: componentSize.buttonHeight,
+    paddingVertical: spacing.space1,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.space4,
   },
   compact: {
-    height: undefined,
+    minHeight: undefined,
     paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space2,
   },

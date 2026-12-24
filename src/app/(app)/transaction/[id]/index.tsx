@@ -107,7 +107,9 @@ export default function TransactionDetailsScreen() {
                 value={formatCalendarDate(tx.date, i18n.language)}
                 isLast={!tx.note}
               />
-              {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
+              {tx.note ? (
+                <ReceiptRow label={t('details.note')} value={tx.note} wholeText isLast />
+              ) : null}
             </ReceiptCard>
           </AppScrollView>
           <ToastOverlay>

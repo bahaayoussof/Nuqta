@@ -63,6 +63,11 @@ export interface BottomSheetProps {
    * form with its own pinned save; inside the default scroll view a list would render every row).
    */
   fill?: boolean;
+  /**
+   * False when the content scrolls by itself (a virtualized list) in a sheet that still takes only
+   * the height it needs, up to the usual cap.
+   */
+  scrolls?: boolean;
   /** The one filled button. `destructive` fills it red. */
   primaryAction?: SheetAction & { tone?: 'default' | 'destructive' };
   secondaryAction?: SheetAction;
@@ -90,6 +95,7 @@ export function BottomSheet({
   above,
   message,
   fill = false,
+  scrolls = true,
   primaryAction,
   secondaryAction,
   extraActions,
@@ -284,7 +290,7 @@ export function BottomSheet({
               <View style={fill ? styles.fillBody : styles.body}>
                 {above ? <View style={styles.above}>{above}</View> : null}
                 <Card style={[styles.card, fill && styles.cardFill]}>
-                  {fill ? (
+                  {fill || !scrolls ? (
                     children
                   ) : (
                     <AppScrollView keyboardShouldPersistTaps="handled">

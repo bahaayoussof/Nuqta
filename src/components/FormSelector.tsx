@@ -74,7 +74,9 @@ export function FormSelector({
           {value ?? placeholder}
         </Text>
         {errorText ? (
-          <Text style={[styles.helper, { color: colors.error }]}>{errorText}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.error }]}>
+            {errorText}
+          </Text>
         ) : null}
       </View>
       {trailingLabel ? (
