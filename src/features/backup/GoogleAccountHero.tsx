@@ -108,15 +108,15 @@ export function GoogleAccountHero({
             },
           ]}
         >
+          {/* The icon stays under the photo: no blank circle while it loads or with no internet. */}
+          <Icon name="account" color={colors.textSecondary} size={avatar * 0.4} />
           {photo ? (
             <Image
               testID="google-account-photo"
               source={{ uri: photo }}
-              style={{ width: avatar, height: avatar, borderRadius: avatar / 2 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: avatar / 2 }]}
             />
-          ) : (
-            <Icon name="account" color={colors.textSecondary} size={avatar * 0.4} />
-          )}
+          ) : null}
         </View>
       </View>
 

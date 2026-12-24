@@ -283,6 +283,8 @@ export function HomeHeroCard({
               },
             ]}
           >
+            {/* The icon stays under the photo, so the circle is never blank while it loads. */}
+            <Icon name="user" size={24} color={tone.profile.icon} />
             {showPhoto ? (
               <Image
                 source={{ uri: photo }}
@@ -291,9 +293,7 @@ export function HomeHeroCard({
                 style={styles.photo}
                 accessible={false}
               />
-            ) : (
-              <Icon name="user" size={24} color={tone.profile.icon} />
-            )}
+            ) : null}
             {alert ? (
               <View
                 testID="home-avatar-alert"
@@ -442,9 +442,13 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
     flexShrink: 0,
   },
+  // Over the icon, inside the ring's 2dp gap.
   photo: {
-    width: '100%',
-    height: '100%',
+    position: 'absolute',
+    top: 2,
+    bottom: 2,
+    start: 2,
+    end: 2,
     borderRadius: 26,
   },
   // Amber dot on the top end corner, ringed in the hero background so it reads over a photo.

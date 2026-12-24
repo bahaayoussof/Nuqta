@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type BoldIconName } from './Icon';
@@ -23,6 +23,8 @@ const CANONICAL: { name: BottomTabName; icon: BoldIconName }[] = [
 ];
 
 const LABEL_MAX_FONT_SCALE = 1.3;
+/** Letters a short label counts as at large text, so its tab keeps a comfortable tap width. */
+const MIN_LABEL_SHARE = 6;
 
 export interface BottomNavigationTab {
   name: BottomTabName;
@@ -37,6 +39,9 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation('common');
   const { typography } = useLanguageTokens();
+  // Larger text: a fifth of the bar is too narrow for "Transactions" (phone test, Dec 24), so each
+  // tab's share follows its label's length. At the normal size the shares stay equal.
+  const largeText = useWindowDimensions().fontScale > 1;
 
   return (
     <View
@@ -67,7 +72,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
             accessibilityLabel={label}
             accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
             accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
-            style={styles.tab}
+            style={[styles.tab, largeText && { flexGrow: Math.max(label.length, MIN_LABEL_SHARE) }]}
           >
             <Icon name={iconName} variant={tab.selected ? 'bold' : 'broken'} color={color} />
             <Text
@@ -75,6 +80,9 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
               // at the largest font size (010 T016). Screen content still scales fully.
               maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
               numberOfLines={1}
+              // A label that still does not fit (a narrow phone) shrinks instead of losing letters.
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
               style={[
                 styles.label,
                 { color, fontWeight: tab.selected ? typography.bodyStrong.fontWeight : '400' },

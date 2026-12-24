@@ -135,7 +135,8 @@ test('the greeting is one line beside the avatar', () => {
   expect(StyleSheet.flatten(greeting.parent!.props.style).flexDirection).toBe('row');
 });
 
-test('avatar: the photo when there is one, the icon when it fails or is missing', () => {
+// Phone test, Dec 24: the circle was blank white until the photo arrived.
+test('avatar: the photo over the icon, and the icon alone when it fails or is missing', () => {
   act(() => {
     tree = create(
       <HomeHeroCard greeting="أهلاً" photo="https://lh3.example/p.jpg" owedToMe={1n} iOwe={0n} />,
@@ -144,7 +145,8 @@ test('avatar: the photo when there is one, the icon when it fails or is missing'
   const image = tree!.root.findByType(Image);
   expect(image.props.source).toEqual({ uri: 'https://lh3.example/p.jpg' });
   expect(image.props.resizeMode).toBe('cover');
-  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(0);
+  expect(StyleSheet.flatten(image.props.style).position).toBe('absolute');
+  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(1);
   act(() => image.props.onError());
   expect(tree!.root.findAllByType(Image)).toHaveLength(0);
   expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(1);
