@@ -109,6 +109,8 @@ const TEMPLATES: Record<string, string[]> = {
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
+  'settings:sheetImport.done.count.*': values('added', 'addedSingle', 'skipped', 'failed'),
+  'settings:sheetImport.done.status.*': values('added', 'skipped', 'failed'),
   'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),

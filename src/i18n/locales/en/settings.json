@@ -182,12 +182,23 @@
       "save": "Save"
     },
     "done": {
-      "title": "Import finished",
-      "added": "Added: {{n}}",
-      "people": "New people: {{n}}",
-      "skipped": "Skipped: {{n}}",
-      "failed": "Failed: {{n}}",
-      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "title": "Import summary",
+      "count": {
+        "added": "{{n}} added",
+        "addedSingle": "{{n}} added",
+        "skipped": "{{n}} skipped",
+        "failed": "{{n}} failed"
+      },
+      "column": {
+        "name": "Name",
+        "amount": "Amount",
+        "status": "Status"
+      },
+      "status": {
+        "added": "Added",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
       "finish": "Done",
       "again": "Import another file"
     }

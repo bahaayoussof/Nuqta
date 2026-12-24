@@ -79,7 +79,7 @@ async function choose(text: string, size = text.length) {
     );
   });
   await settle();
-  await press(label('pick.button'));
+  await press(String(i18n.t('settings:sheetImport.pick.button')));
 }
 
 test('a sheet with a title line: pick, columns, review, and one import on a double tap', async () => {
@@ -102,6 +102,100 @@ test('a sheet with a title line: pick, columns, review, and one import on a doub
     ['RECEIVED', 25050, '2024-06-07'],
   ]);
   expect(texts()).toContain(label('done.title'));
+});
+
+// Zaki's design, Dec 24: the result is a table, one row per item, and the counts are its rows.
+describe('the import summary', () => {
+  const MONEY = 'ج.م';
+  const summaryRows = () =>
+    tree!.root
+      .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
+      .map((n) => String(n.props.accessibilityLabel))
+      .filter((s) => /, (اتضاف|متخطي|فشل|Added|Skipped|Failed)$/.test(s));
+  const styleOf = (value: string) =>
+    StyleSheet.flatten(
+      tree!.root.findAllByType(Text).find((n) => [n.props.children].flat().includes(value))!.props
+        .style,
+    );
+  const run = async () => {
+    await local.seedPerson({ name: 'هدى' });
+    await choose('الاسم,دفعت\nسامي,40\nشيماء,25\nهدى,60\nمنى,10\nأحمد,$30');
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    const mona = tree!.root.findAllByType(ReviewRow).find((r) => r.props.item.name === 'منى')!;
+    await act(async () => mona.props.onToggle()); // the user takes her out by hand
+    await press(label('review.add'));
+  };
+
+  test('says what happened to each row, in the sheet’s order, and the counts agree', async () => {
+    await run();
+    expect(texts()).toContain('ملخص الاستيراد');
+    // Still right after the save refreshed the people: سامي is not taken for someone already there.
+    expect(summaryRows()).toEqual([
+      `سامي, 40 ${MONEY}, اتضاف`,
+      `شيماء, 25 ${MONEY}, اتضاف`,
+      `هدى, 60 ${MONEY}, متخطي`,
+      `منى, 10 ${MONEY}, متخطي`,
+      'أحمد, $30, فشل',
+    ]);
+    expect(texts()).toEqual(expect.arrayContaining(['2 اتضافوا', '2 متخطي', '1 فشل']));
+    expect(await local.store.list('transaction')).toHaveLength(2);
+  });
+
+  test('a skipped row is struck through, name and amount; the others are not', async () => {
+    await run();
+    expect(styleOf('هدى').textDecorationLine).toBe('line-through');
+    expect(styleOf('\u206660\u2069').textDecorationLine).toBe('line-through');
+    expect(styleOf('سامي').textDecorationLine).toBeUndefined();
+    expect(styleOf('أحمد').textDecorationLine).toBeUndefined();
+  });
+
+  test('the two buttons are on one row, the same height, and work', async () => {
+    await run();
+    const buttons = tree!.root.findAllByType(Button);
+    expect(buttons.map((b) => [b.props.label, b.props.variant, b.props.height])).toEqual([
+      ['تم', undefined, 54],
+      ['استيراد ملف تاني', 'outline', 54],
+    ]);
+    mockBack.mockClear();
+    await press('تم');
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    await press('استيراد ملف تاني');
+    expect(button(label('pick.button'))).toBeDefined();
+  });
+
+  test('hundreds of rows: all of them counted, only the first ones drawn', async () => {
+    const letters = 'ابتثجحخدذرزسشصضطظعغف';
+    const lines = Array.from(
+      { length: 400 },
+      (_, i) => `شخص ${letters[i % 20]} ${letters[Math.floor(i / 20)]},${i + 1}`,
+    );
+    await choose(`الاسم,دفعت\n${lines.join('\n')}`);
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    await press(label('review.add'));
+    expect(texts()).toContain('400 اتضافوا');
+    expect(tree!.root.findByType(FlatList).props.data).toHaveLength(400);
+    expect(summaryRows().length).toBeGreaterThan(0);
+    expect(summaryRows().length).toBeLessThan(60);
+  });
+
+  test('English', async () => {
+    const en = (key: string) => String(i18n.t(`settings:sheetImport.${key}`, { lng: 'en' }));
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      await choose('Name,Paid\nSami,40\nAhmed,$30');
+      await press(en('pick.next'));
+      await press(en('columns.next'));
+      await press(en('review.add'));
+      expect(texts()).toEqual(
+        expect.arrayContaining(['Import summary', '1 added', '0 skipped', '1 failed', 'Status']),
+      );
+      expect(summaryRows()).toEqual(['Sami, 40 EGP, Added', 'Ahmed, $30, Failed']);
+    } finally {
+      await act(async () => void (await i18n.changeLanguage('ar')));
+    }
+  });
 });
 
 // Zaki's screenshot, Dec 24: the names card ran to both screen edges. A `GroupedRow` pulls its cell

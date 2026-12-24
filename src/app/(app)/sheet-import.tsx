@@ -26,13 +26,16 @@ import {
   type DuplicateMode,
   existingPeople,
   type ImportColumn,
+  type ImportResultRow,
   leftOutByName,
+  resultRows,
   type ReviewData,
   type SheetTable,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
 import { ReviewHeader, type ReviewFilter, ReviewRow } from '@/features/sheetImport/ReviewStep';
+import { SummaryCounts, SummaryStep } from '@/features/sheetImport/SummaryStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
@@ -79,12 +82,7 @@ export default function SheetImportScreen() {
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>('skip');
   const [editing, setEditing] = useState<string | null>(null);
-  const [result, setResult] = useState<{
-    added: number;
-    people: number;
-    skipped: number;
-    failed: number;
-  } | null>(null);
+  const [result, setResult] = useState<ImportResultRow[] | null>(null);
 
   const existing = useMemo(() => existingPeople(persons.data ?? []), [persons.data]);
   const summary = useMemo(
@@ -164,14 +162,15 @@ export default function SheetImportScreen() {
   };
 
   const add = () => {
-    if (!summary) return;
-    const counts = { skipped: summary.skipped, failed: summary.flagged };
+    if (!review || !summary) return;
+    // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
+    const rows = resultRows(review, existing, duplicateMode);
     lock.run(() =>
       save.mutate(
         { items: summary.toAdd, addTo: duplicateMode === 'add' ? existing : undefined },
         {
-          onSuccess: (saved) => {
-            setResult({ added: saved.transactions, people: saved.persons, ...counts });
+          onSuccess: () => {
+            setResult(rows);
             setStep('done');
           },
           onError: lock.release,
@@ -207,6 +206,7 @@ export default function SheetImportScreen() {
         variant="detail"
         title={title}
         subtitle={step === 'done' ? undefined : t('settings:sheetImport.step', { n: stepNumber })}
+        marker={step === 'done' && result ? <SummaryCounts rows={result} /> : undefined}
         onBack={back}
         backAccessibilityLabel={t('settings:sheetImport.back')}
       />
@@ -348,42 +348,12 @@ export default function SheetImportScreen() {
       ) : null}
 
       {step === 'done' && result ? (
-        <View style={styles.content}>
-          <AppScrollView contentContainerStyle={styles.body}>
-            <View style={styles.summary}>
-              <Text style={[styles.strong, { color: colors.success }]}>
-                {t('settings:sheetImport.done.added', { n: result.added })}
-              </Text>
-              <Text style={[styles.text, { color: colors.textSecondary }]}>
-                {t('settings:sheetImport.done.people', { n: result.people })}
-              </Text>
-              <Text style={[styles.strong, { color: colors.textPrimary }]}>
-                {t('settings:sheetImport.done.skipped', { n: result.skipped })}
-              </Text>
-              <Text
-                style={[
-                  styles.strong,
-                  { color: result.failed > 0 ? colors.error : colors.textPrimary },
-                ]}
-              >
-                {t('settings:sheetImport.done.failed', { n: result.failed })}
-              </Text>
-              {result.failed > 0 ? (
-                <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  {t('settings:sheetImport.done.failedHint')}
-                </Text>
-              ) : null}
-            </View>
-          </AppScrollView>
-          <View style={footerStyle}>
-            <Button label={t('settings:sheetImport.done.finish')} onPress={() => router.back()} />
-            <Button
-              label={t('settings:sheetImport.done.again')}
-              variant="secondary"
-              onPress={reset}
-            />
-          </View>
-        </View>
+        <SummaryStep
+          rows={result}
+          bottomInset={insets.bottom}
+          onFinish={() => router.back()}
+          onAgain={reset}
+        />
       ) : null}
     </View>
   );
@@ -395,9 +365,6 @@ const useStyles = createStyles((t) => ({
   // The side margin is the list's: `GroupedRow` reaches into it for the card's shadow.
   list: { flexGrow: 1, paddingHorizontal: spacing.space4, paddingBottom: spacing.space4 },
   body: { padding: spacing.space4, gap: spacing.space4 },
-  summary: { gap: spacing.space2, alignItems: 'flex-start' },
   actions: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
-  caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },
-  strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
 }));

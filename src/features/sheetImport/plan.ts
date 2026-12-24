@@ -410,6 +410,37 @@ export function leftOutByName(
   return person === null ? 'sharedName' : null;
 }
 
+/** What an import does with an item: its issue first, then the checkbox and the name. */
+export type ImportOutcome = 'added' | 'skipped' | 'failed';
+
+export function itemOutcome(
+  item: ImportItem,
+  existing: ExistingPeople,
+  mode: DuplicateMode,
+): ImportOutcome {
+  if (itemIssue(item)) return 'failed';
+  return !item.included || leftOutByName(item.name, existing, mode) !== null ? 'skipped' : 'added';
+}
+
+/** One line of the import's result, kept as it was when the user pressed إضافة. */
+export type ImportResultRow = Pick<ImportItem, 'id' | 'name' | 'amountMinor' | 'amountText'> & {
+  outcome: ImportOutcome;
+};
+
+export function resultRows(
+  review: ReviewData,
+  existing: ExistingPeople,
+  mode: DuplicateMode,
+): ImportResultRow[] {
+  return review.items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    amountMinor: item.amountMinor,
+    amountText: item.amountText,
+    outcome: itemOutcome(item, existing, mode),
+  }));
+}
+
 export interface ReviewSummary {
   /** Items that will be added. */
   toAdd: ImportItem[];
@@ -448,14 +479,10 @@ export function summarize(
       matchedNames.add(key);
       existingItems++;
     }
-    if (itemIssue(item)) {
-      flagged++;
-      continue;
-    }
-    if (!item.included || leftOutByName(item.name, existing, mode) !== null) {
-      skipped++;
-      continue;
-    }
+    const outcome = itemOutcome(item, existing, mode);
+    if (outcome === 'failed') flagged++;
+    if (outcome === 'skipped') skipped++;
+    if (outcome !== 'added') continue;
     toAdd.push(item);
     if (item.direction === 'PAID') paidMinor += BigInt(item.amountMinor!);
     else receivedMinor += BigInt(item.amountMinor!);
