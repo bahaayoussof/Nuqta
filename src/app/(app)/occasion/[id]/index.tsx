@@ -120,7 +120,7 @@ function HistoryHeader({
   const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
   const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
   const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const mutedColor = isDark ? '#748094' : colors.textMuted;
+  const mutedColor = colors.textMuted;
 
   // Width can't use the native driver, so nothing else heavy runs during the slide: the keyboard
   // comes up once the field is open, and closing clears the query (re-filtering the list) after.

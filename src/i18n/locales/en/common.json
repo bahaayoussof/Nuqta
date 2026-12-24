@@ -33,6 +33,12 @@
   "toast": {
     "dismiss": "Dismiss"
   },
+  "crash": {
+    "title": "Something went wrong on this screen",
+    "body": "Your data is safe. Try again, or go back to Home if it keeps happening.",
+    "retry": "Try again",
+    "home": "Go home"
+  },
   "tour": {
     "persons": {
       "add": { "title": "Add a person", "body": "Add someone new to your book from here." },

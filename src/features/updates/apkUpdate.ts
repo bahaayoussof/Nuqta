@@ -411,7 +411,7 @@ async function afterDownload(): Promise<void> {
  * fails as a download failure, so Try again re-downloads (and re-verifies) instead of
  * retrying the same bad file. 'unverified' installs and reports (see the module comment).
  */
-async function install(): Promise<void> {
+async function install(stillAway: () => boolean = () => true): Promise<void> {
   const { fileUri, release } = useApkUpdate.getState();
   if (!NuqtaAppUpdater || !fileUri || !release) return;
   const verification = await verifyApkFile(release, fileUri);
@@ -458,6 +458,9 @@ async function install(): Promise<void> {
       ),
     );
   }
+  // The hash can take a while (the network, then the file): the user may be back by now, typing in
+  // a form that Android would close with the app. The next leave installs it.
+  if (!stillAway()) return;
   const updater = NuqtaAppUpdater;
   await followInstall(() => updater.installApk(fileUri));
 }
@@ -490,11 +493,14 @@ async function followInstall(
   }
 }
 
-/** The user left the app from a tab: install a downloaded APK that needs no screen. */
-export function installApkOnLeave(): Promise<void> {
+/**
+ * The user left the app from a tab: install a downloaded APK that needs no screen. `stillAway` is
+ * asked again right before the install starts (audit Dec 24, #11).
+ */
+export function installApkOnLeave(stillAway: () => boolean): Promise<void> {
   if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return Promise.resolve();
-  if (!NuqtaAppUpdater.canInstallSilently()) return Promise.resolve();
-  return run(install);
+  if (!NuqtaAppUpdater.canInstallSilently() || !stillAway()) return Promise.resolve();
+  return run(() => install(stillAway));
 }
 
 /**

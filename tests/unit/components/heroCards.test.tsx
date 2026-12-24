@@ -41,9 +41,7 @@ test.each(['light', 'dark'] as const)(
   (scheme) => {
     mockScheme.mockReturnValue(scheme);
     act(() => {
-      tree = create(
-        <HomeHeroCard greeting="أهلاً بيك، بهاء" name="بهاء" owedToMe={1n} iOwe={0n} />,
-      );
+      tree = create(<HomeHeroCard greeting="أهلاً بيك، بهاء" name="بهاء" owedToMe={1n} iOwe={0n} />);
     });
     const outer = tree!.root
       .findAllByType(Text)
@@ -91,7 +89,9 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     expect(flatStyle(texts.find((n) => n.props.children === 'أهلاً بيك، بهاء')!).color).toBe(
       homeHero.light.greeting.lead,
     );
-    expect(flatStyle(texts.find((n) => n.props.children === 'ملخص حسابك')!).color).toBe('#64748B');
+    expect(flatStyle(texts.find((n) => n.props.children === 'ملخص حسابك')!).color).toBe(
+      colorsLight.textMuted,
+    );
     const owed = texts.find((n) => n.props.children === '3,400')!;
     expect(flatStyle(owed).color).toBe(homeHero.light.amount.received);
     expect(owed.props.adjustsFontSizeToFit).toBe(true);
@@ -160,12 +160,18 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     expect(flatStyle(texts.find((n) => n.props.children === 'أحمد علي')!).color).toBe(
       colorsLight.textPrimary,
     );
-    expect(flatStyle(texts.find((n) => n.props.children === 'صديق')!).color).toBe('#64748B');
-    expect(flatStyle(texts.find((n) => n.props.children === 'ملاحظة')!).color).toBe('#64748B');
+    expect(flatStyle(texts.find((n) => n.props.children === 'صديق')!).color).toBe(
+      colorsLight.textMuted,
+    );
+    expect(flatStyle(texts.find((n) => n.props.children === 'ملاحظة')!).color).toBe(
+      colorsLight.textMuted,
+    );
     const amount = texts.find((n) => n.props.children === '20,000,000,000')!;
     expect(flatStyle(amount).color).toBe('#C2413A');
     expect(amount.props.adjustsFontSizeToFit).toBe(true);
-    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe('#94A3B8');
+    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe(
+      colorsLight.textMuted,
+    );
 
     for (const ic of root.findAllByType(Icon)) {
       expect(ic.props.color).toBe('#334155');

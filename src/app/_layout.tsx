@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { LayoutError, ScreenError } from '@/components/ErrorScreen';
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
 import { initSentry } from '@/services/diagnostics/sentry';
 
@@ -26,6 +27,11 @@ const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient
 // out (010 T016): otherwise the window shows the phone's mode before the chosen one.
 void SplashScreen.preventAutoHideAsync();
 const hideSplash = () => SplashScreen.hide();
+
+// An error while drawing one screen shows a message in that screen's place; the rest of the app goes
+// on. An error in a layout itself is caught by the layout's own `ErrorBoundary`.
+export const unstable_settings = { screenErrorBoundary: ScreenError };
+export { LayoutError as ErrorBoundary };
 
 function RootLayout() {
   const { i18n } = useTranslation();

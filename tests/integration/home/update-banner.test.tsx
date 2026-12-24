@@ -17,6 +17,7 @@ import {
 } from '@/features/updates/appUpdate';
 import { UpdateBanner } from '@/features/updates/UpdateBanner';
 import i18n from '@/i18n';
+import * as backupQueue from '@/services/backup/backupQueue';
 
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
@@ -91,6 +92,7 @@ async function goTo(pathname: string) {
 }
 
 async function appGoes(state: AppStateStatus) {
+  AppState.currentState = state; // as React Native does before it calls the listeners
   await act(async () => appStateHandlers.forEach((h) => h(state)));
   await flush();
 }
@@ -197,6 +199,26 @@ test('leaving from a form does not restart; the next time they leave from a tab 
   await goTo('/persons');
   await appGoes('background');
   expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
+// Audit Dec 24, #11: the restart waits for the backup that leaving starts.
+test('back in the app before the backup ends: it does not restart until they leave again', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  let settled!: () => void;
+  const backup = jest
+    .spyOn(backupQueue, 'backupsSettled')
+    .mockReturnValueOnce(new Promise((resolve) => (settled = resolve)));
+  await appGoes('background');
+  await appGoes('active');
+  await act(async () => settled());
+  await flush();
+  expect(mockReload).not.toHaveBeenCalled();
+
+  await appGoes('background');
+  expect(mockReload).toHaveBeenCalledTimes(1);
+  backup.mockRestore();
 });
 
 test('an update over 10 MB waits for Download, with its size', async () => {

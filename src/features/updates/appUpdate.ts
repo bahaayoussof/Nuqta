@@ -1,5 +1,5 @@
 import * as Updates from 'expo-updates';
-import { Appearance, Image } from 'react-native';
+import { Appearance, AppState, Image } from 'react-native';
 import { create } from 'zustand';
 
 import { colorsDark, colorsLight } from '@/theme/palette';
@@ -242,10 +242,19 @@ export function isSafeToRestart(pathname: string): boolean {
 }
 
 /**
+ * The app is in the background now, on a tab. Asked right before a restart or an install, because
+ * both wait for the backup first and the user may have come back to a form meanwhile (audit
+ * Dec 24, #11).
+ */
+export function awayFromTab(pathname: string): boolean {
+  return AppState.currentState !== 'active' && isSafeToRestart(pathname);
+}
+
+/**
  * The user left the app (it went to the background) while on `pathname`: restart on a downloaded
- * update if they left from a tab. Leaving from a form waits for the next time.
+ * update if they left from a tab and are still away. Leaving from a form waits for the next time.
  */
 export function restartOnLeave(pathname: string): Promise<void> {
-  if (!isSafeToRestart(pathname)) return Promise.resolve();
+  if (!awayFromTab(pathname)) return Promise.resolve();
   return restartForAppUpdate();
 }

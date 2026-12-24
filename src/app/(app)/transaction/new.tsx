@@ -41,12 +41,19 @@ export default function NewTransactionScreen() {
   const [selectedPersonId, setSelectedPersonId] = useState<string | undefined>(undefined);
   const {
     save: savePerson,
+    unlock: unlockPerson,
     saving: savingPerson,
     errorKey: personErrorKey,
   } = useSavePerson(undefined, (person) => {
     setSelectedPersonId(person.id);
     setAddingPerson(false);
   });
+
+  // This screen stays open after a person is saved, so each new form starts unlocked.
+  const openAddPerson = () => {
+    unlockPerson();
+    setAddingPerson(true);
+  };
 
   const isLoading = personsLoading || occasionsLoading;
   const showEmptySheet = isLoading || recordScreenState(persons) === 'noPersons';
@@ -67,7 +74,7 @@ export default function NewTransactionScreen() {
             icon="users"
             title={t('noPersons.title')}
             body={t('noPersons.body')}
-            action={{ label: t('noPersons.add'), onPress: () => setAddingPerson(true) }}
+            action={{ label: t('noPersons.add'), onPress: openAddPerson }}
           />
         )}
       </BottomSheet>

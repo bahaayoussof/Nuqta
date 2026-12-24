@@ -15,7 +15,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
-import { createStyles, spacing, useColors, useElevationScheme, useHeaderDivider } from '@/theme/tokens';
+import {
+  createStyles,
+  spacing,
+  useColors,
+  useElevationScheme,
+  useHeaderDivider,
+} from '@/theme/tokens';
 
 const TOOTH_WIDTH = 13;
 const TOOTH_HEIGHT = 11;
@@ -213,7 +219,7 @@ export function TransactionDirectionSegment({
                   color: isSelected
                     ? option.selectedText
                     : isDark
-                      ? '#748094'
+                      ? colors.textMuted
                       : colors.textSecondary,
                 },
               ]}
@@ -490,7 +496,7 @@ export function ReceiptDirectionTab({
   const [width, setWidth] = useState(0);
   const paidColor = useDirectionColor('PAID');
   const receivedColor = useDirectionColor('RECEIVED');
-  const mutedColor = isDark ? '#748094' : colors.textMuted;
+  const mutedColor = colors.textMuted;
   const r = TAB_RADIUS;
   const outline =
     width > 2 * r
@@ -658,8 +664,8 @@ export function ReceiptCard({
 
   const gradientStart = isDark ? '#151E2A' : colors.surface;
   const gradientEnd = isDark ? '#111925' : colors.surface;
-  const labelColor = isDark ? '#748094' : colors.textMuted;
-  const currencyColor = isDark ? '#748094' : colors.textMuted;
+  const labelColor = colors.textMuted;
+  const currencyColor = colors.textMuted;
   const perforationStroke = perforationColor(isDark, colors.textMuted);
   const tintStrength = isDark ? 0.1 : 0.07;
   const shadowedSize = {
@@ -668,9 +674,7 @@ export function ReceiptCard({
   };
   const receiptPath = buildReceiptPath(cardSize.width, cardSize.height, notchY);
   const tintPath =
-    toneScope === 'amountBlock'
-      ? buildAmountBlockPath(cardSize.width, notchY)
-      : receiptPath;
+    toneScope === 'amountBlock' ? buildAmountBlockPath(cardSize.width, notchY) : receiptPath;
   const tintEndOpacity = toneScope === 'amountBlock' ? 0 : tintStrength / 5;
 
   return (
@@ -796,9 +800,9 @@ export function ReceiptRow({
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const hasChevron = showChevron ?? Boolean(onPress);
 
-  const labelColor = isDark ? '#748094' : colors.textMuted;
+  const labelColor = colors.textMuted;
   const valueColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+  const placeholderColor = colors.textMuted;
   const chevronColor = isDark ? '#4C5768' : colors.textMuted;
   const separatorColor = isDark ? 'rgba(255, 255, 255, 0.075)' : colors.borderStrong;
 
