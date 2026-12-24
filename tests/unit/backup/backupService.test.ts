@@ -1817,3 +1817,28 @@ describe('an occasion with a damaged row keeps its transactions (audit #14)', ()
     expect(await transactions()).toEqual([{ id: 't1', occasion_id: null }]);
   });
 });
+
+// Audit Dec 24, #13: a notebook that does not open can be replaced by a Drive backup. The file that
+// did not open stays on the phone (its records may still be saved from it), and goes with the
+// account.
+test('restoring over a notebook that does not open keeps its file until the account is deleted', async () => {
+  await linkDrive(deps);
+  await putPerson(requireCurrentStore().db, 'a', 'علي', 1);
+  await backupNow();
+  await closeLocalStore();
+  for (const side of ['-wal', '-shm']) rmSync(join(mockDir, `nuqta.db${side}`), { force: true });
+  writeFileSync(join(mockDir, 'nuqta.db'), 'not a database');
+  await expect(openLocalStore()).rejects.toMatchObject({ category: 'unreadable' });
+
+  await restoreLatest();
+  expect(await names()).toEqual(['علي']);
+  const kept = readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'));
+  expect(kept).toHaveLength(1);
+  expect(readFileSync(join(mockDir, kept[0]), 'utf8')).toBe('not a database');
+
+  await restoreLatest(); // a notebook that opens leaves no copy behind
+  expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual(kept);
+
+  await deleteAccount();
+  expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual([]);
+});

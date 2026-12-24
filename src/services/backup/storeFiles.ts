@@ -7,6 +7,7 @@ import { FileMode, type File } from 'expo-file-system';
 import {
   deleteDbFiles,
   finishPendingSwap,
+  keepBrokenStore,
   NEXT_SUFFIX,
   readSchemaVersion,
   type SchemaVersion,
@@ -18,6 +19,7 @@ import { openDb, type Db, type SqlParam } from '@/services/db/db';
 import {
   closeLocalStore,
   createLocalStore,
+  currentStoreOrNull,
   type LocalStore,
   openLocalStore,
   STORE_FILE,
@@ -239,6 +241,8 @@ export async function stageIncomingFile(): Promise<SkippedRow[]> {
  */
 export async function replaceWithIncoming(): Promise<LocalStore> {
   try {
+    // No store is open: this one did not open (audit Dec 24, #13). Its file is kept.
+    if (currentStoreOrNull() === null) await keepBrokenStore(STORE_FILE);
     await deleteDbFiles(STORE_FILE + NEXT_SUFFIX);
     // `move` is an async native call (expo-file-system 57): without the await, the swap below
     // ran before the file was in place and a restore could end on an empty store.
