@@ -652,7 +652,8 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         conflict: null,
         // A restore replaces the store, so a previous merge's skipped rows no longer apply —
         // only the rows this restore's staging dropped, if any.
-        lastMergeSkipped: stagedSkipped.length > 0 ? summarizeSkipped(stagedSkipped) : null,
+        lastMergeSkipped:
+          stagedSkipped.length > 0 ? { ...summarizeSkipped(stagedSkipped), restored: true } : null,
         ...SUCCEEDED,
       });
       return store;

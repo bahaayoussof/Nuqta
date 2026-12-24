@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
 import { spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
+import { RecoveryActions } from './RecoveryActions';
 import type { StoreGateState } from './useStoreGate';
 
 const BODY: Record<Exclude<StoreGateState, 'ready'>, string> = {
@@ -55,9 +55,7 @@ export function StoreStatusView({
       <Text style={textStyle} accessibilityLiveRegion="polite">
         {t(BODY[state])}
       </Text>
-      {state !== 'opening' && state !== 'update_required' ? (
-        <Button label={t('backup:store.retry')} onPress={onRetry} />
-      ) : null}
+      {state === 'opening' ? null : <RecoveryActions state={state} onRetry={onRetry} />}
     </View>
   );
 }

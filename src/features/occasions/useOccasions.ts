@@ -199,13 +199,18 @@ export function useOccasion(id: string) {
   const counts = useQuery(occasionCountsQueryOptions);
   const list = useQuery(occasionTransactionsQueryOptions(id));
   const { refetch } = query;
+  const { refetch: refetchList } = list;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
   const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     occasion: query.data ?? null,
     transactions,
+    // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #25).
+    transactionsFailed: list.isError && list.data === undefined,
+    retryTransactions,
     transactionCount: counts.data?.get(id) ?? 0,
-    loading: query.isPending && !query.isError,
+    loading: (query.isPending || (list.isPending && !list.isError)) && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
   };

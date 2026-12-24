@@ -22,22 +22,39 @@ export default function EditTransactionScreen() {
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
-  const { transaction: tx, loading } = useTransaction(id);
-  const { persons, loading: personsLoading } = usePersons();
-  const { occasions, loading: occasionsLoading } = useOccasions();
+  const { transaction: tx, loading, error, retry: retryTransaction } = useTransaction(id);
+  const {
+    persons,
+    loading: personsLoading,
+    error: personsError,
+    retry: retryPersons,
+  } = usePersons();
+  const {
+    occasions,
+    loading: occasionsLoading,
+    error: occasionsError,
+    retry: retryOccasions,
+  } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(id, () => router.back());
+
+  const notFound = error === 'errors.notFound';
+  const retry = () => {
+    if (error) retryTransaction();
+    if (personsError) retryPersons();
+    if (occasionsError) retryOccasions();
+  };
 
   let body;
   if (loading || personsLoading || occasionsLoading) {
     body = <ActivityIndicator color={colors.primary} style={styles.state} />;
-  } else if (!tx) {
+  } else if (!tx || personsError || occasionsError) {
     body = (
       <StateView
-        icon="bill"
-        title={t('errors.notFound')}
+        icon={notFound ? 'bill' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
         action={{
-          label: t('details.backToList'),
-          onPress: () => router.dismissTo('/transactions' as Href),
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? () => router.dismissTo('/transactions' as Href) : retry,
         }}
       />
     );

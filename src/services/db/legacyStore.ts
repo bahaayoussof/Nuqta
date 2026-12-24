@@ -49,9 +49,13 @@ export async function findLegacyStoreFile(): Promise<string | null> {
   return names.length === 1 ? names[0] : null;
 }
 
+/**
+ * Nothing was ever kept here. A notebook the user emptied by hand holds deletion marks: copying the
+ * old one in again would bring back what they deleted (audit Dec 24, #22).
+ */
 async function isEmpty(store: LocalStore): Promise<boolean> {
   const c = await store.counts();
-  return c.persons + c.occasions + c.transactions === 0;
+  return c.persons + c.occasions + c.transactions === 0 && (await store.deletedCount()) === 0;
 }
 
 /**

@@ -30,8 +30,8 @@ export function BackupCloudIcon({ tone }: { tone: BackupNoteTone }) {
 }
 
 /**
- * The backup note above the Settings Account card (owner, Dec 18): 16 px cloud + 11.5 px text on
- * one line, at the screen title's 24 px start edge, 10 px above the card. Tappable only when it
+ * The backup note above the Settings Account card (owner, Dec 18): 16 px cloud + 12 px text, on
+ * one line but for the long note about skipped rows (audit Dec 24, #28), at the screen title's 24 px start edge, 10 px above the card. Tappable only when it
  * offers a retry.
  */
 export function BackupNoteLine({
@@ -57,13 +57,7 @@ export function BackupNoteLine({
       style={({ pressed }) => [styles.row, pressed && tappable ? styles.pressed : null]}
     >
       <BackupCloudIcon tone={note.tone} />
-      <Text
-        style={[styles.text, { color: colors.textMuted }]}
-        numberOfLines={1}
-        ellipsizeMode="tail"
-      >
-        {note.text}
-      </Text>
+      <Text style={[styles.text, { color: colors.textMuted }]}>{note.text}</Text>
     </Pressable>
   );
 }
@@ -85,7 +79,7 @@ const useStyles = createStyles((t) => ({
   text: {
     flexShrink: 1,
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
   },

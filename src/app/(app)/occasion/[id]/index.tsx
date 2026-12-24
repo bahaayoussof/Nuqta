@@ -277,7 +277,8 @@ export default function OccasionDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { occasion, transactions, loading, error, retry } = useOccasion(id);
+  const { occasion, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
+    useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -346,7 +347,14 @@ export default function OccasionDetailsScreen() {
       />
     );
   } else {
-    body = (
+    // Transactions that could not be read: say so, never show a total of zero.
+    body = transactionsFailed ? (
+      <StateView
+        icon="alert"
+        title={t('transactions:loadFailed')}
+        action={{ label: t('retry'), onPress: retryTransactions }}
+      />
+    ) : (
       <>
         <OccasionHeroCard
           title={occasion.title}

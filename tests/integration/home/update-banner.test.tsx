@@ -390,3 +390,20 @@ describe('after a fresh install or Clear data', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 });
+
+// Audit Dec 24, #21: an update first seen on mobile data waited for a tap even on Wi-Fi later.
+test('an update that waited on mobile data downloads by itself once on Wi-Fi', async () => {
+  let wifi = false;
+  mockUpdater = { isUnmeteredNetwork: () => wifi };
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(useAppUpdate.getState().phase).toBe('large');
+  await appGoes('active');
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  wifi = true;
+  await appGoes('active');
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(useAppUpdate.getState().phase).toBe('ready');
+});
