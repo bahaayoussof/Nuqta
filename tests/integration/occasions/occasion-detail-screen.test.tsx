@@ -59,9 +59,11 @@ async function waitFor(check: () => boolean) {
 
 const texts = (t: ReactTestRenderer) =>
   t.root.findAll((n) => n.type === Text).map((n) => String(n.props.children));
+const spoken = (t: ReactTestRenderer, label: string) =>
+  t.root.findAll((n) => n.props.accessibilityLabel === label).length > 0;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 
-test('empty occasion: hides stat boxes, shows StateView, FAB opens add transaction with occasionId', async () => {
+test('empty occasion: no count, shows StateView, FAB opens add transaction with occasionId', async () => {
   const occasion = await local.seedOccasion({
     title: 'فرح سارة',
     occasion_type: 'wedding',
@@ -76,7 +78,7 @@ test('empty occasion: hides stat boxes, shows StateView, FAB opens add transacti
   expect(screen.root.findAllByType(StateView)).toHaveLength(1);
   expect(texts(screen)).toContain(t('details.totalLabel'));
   expect(texts(screen)).toContain('0');
-  expect(texts(screen)).not.toContain(t('details.statsLastTransaction'));
+  expect(spoken(screen, t('history.title'))).toBe(true);
   expect(texts(screen)).toContain(t('history.title'));
 
   const fab = screen.root.findByType(Fab);
@@ -85,7 +87,7 @@ test('empty occasion: hides stat boxes, shows StateView, FAB opens add transacti
   expect(mockRouter.push).toHaveBeenCalledWith(`/transaction/new?occasionId=${occasion.id}`);
 });
 
-test('occasion with transactions: shows total, stats, and toggles newest/oldest sort', async () => {
+test('occasion with transactions: shows the total, the count beside the title, and toggles newest/oldest sort', async () => {
   const person = await local.seedPerson({ name: 'أحمد' });
   const occasion = await local.seedOccasion({
     title: 'فرح كريم',
@@ -116,8 +118,13 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
 
   expect(screen.root.findAllByType(StateView)).toHaveLength(0);
   expect(texts(screen)).toContain('750');
-  expect(texts(screen)).toContain(t('details.statsTransactions'));
-  expect(texts(screen)).toContain(t('details.statsLastTransaction'));
+  expect(texts(screen)).toContain('2');
+  expect(spoken(screen, `${t('history.title')}, 2`)).toBe(true);
+  // The occasion's own date in the card, and not the last transaction's.
+  const card = screen.root.findByType(OccasionHeroCard).findAllByType(Text);
+  const inCard = card.map((n) => String(n.props.children));
+  expect(inCard).toContain('زفاف / فرح · 1 سبتمبر 2026');
+  expect(inCard.join()).not.toContain('5 سبتمبر');
 
   const rowsNewest = screen.root.findAllByType(TransactionRow);
   expect(rowsNewest.map((r) => r.props.date)).toEqual(['2026-09-05', '2026-09-01']);

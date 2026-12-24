@@ -4,8 +4,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
-import { formatCalendarDate } from '@/lib/dates';
-import { formatAmount, formatNumber } from '@/lib/money';
+import { formatAmount } from '@/lib/money';
 import type { OccasionType } from '@/types/occasions';
 
 import { FillSvg } from '@/components/FillSvg';
@@ -21,8 +20,6 @@ export interface OccasionHeroCardProps {
   /** null when the transactions could not be read: the card then shows no total. */
   totalMinor: bigint | null;
   currencyLabel: string;
-  transactionCount: number;
-  lastTransactionDate?: string;
 }
 
 const PADDING = { x: 22, y: 20 } as const;
@@ -43,9 +40,9 @@ export function gradientAcross(width: number, height: number) {
 }
 
 /**
- * Full-width occasion detail hero card: title/type-date row with occasion type badge, total
- * occasion amount, (when transactions exist) count + last transaction date boxes, and the note last,
- * as on a person's card.
+ * Full-width occasion detail hero card: title, type and date with the occasion type badge, then the
+ * total alone at the start side (Zaki, Dec 24: no received / paid, no boxes), and the note last, as
+ * on a person's card.
  */
 export function OccasionHeroCard({
   title,
@@ -54,8 +51,6 @@ export function OccasionHeroCard({
   notes,
   totalMinor,
   currencyLabel,
-  transactionCount,
-  lastTransactionDate,
 }: OccasionHeroCardProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -70,7 +65,6 @@ export function OccasionHeroCard({
   const amount = totalMinor === null ? null : formatAmount(totalMinor, language);
   const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const mutedColor = isDark ? '#78859A' : colors.textSecondary;
-  const statValueColor = isDark ? '#D7DEE9' : colors.textPrimary;
   const glowColor = isDark ? '#93A2B8' : colors.neutral;
   const glowOpacity = isDark ? 0.18 : 0.08;
   // The card without its note: the gradient spans that part and its last colour goes on below it,
@@ -198,45 +192,6 @@ export function OccasionHeroCard({
               </View>
             </>
           )}
-
-          {transactionCount > 0 ? (
-            <View style={styles.statsRow}>
-              <View
-                style={[
-                  styles.statBox,
-                  {
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <Text style={[styles.statLabel, { color: mutedColor }]}>
-                  {t('details.statsTransactions')}
-                </Text>
-                <Text style={[styles.statValue, { color: statValueColor }]}>
-                  {formatNumber(transactionCount, language)}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.statBox,
-                  {
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <Text style={[styles.statLabel, { color: mutedColor }]}>
-                  {t('details.statsLastTransaction')}
-                </Text>
-                <Text style={[styles.statValue, { color: statValueColor }]}>
-                  {lastTransactionDate
-                    ? formatCalendarDate(lastTransactionDate, i18n.language)
-                    : '—'}
-                </Text>
-              </View>
-            </View>
-          ) : null}
         </View>
 
         <HeroNote text={notes} style={styles.note} />
@@ -296,8 +251,8 @@ const useStyles = createStyles((t) => ({
   },
   totalLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 24,
   },
   amountRow: {
@@ -313,10 +268,11 @@ const useStyles = createStyles((t) => ({
   },
   amount: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.amountLarge.fontSize,
-    fontWeight: t.typography.amountLarge.fontWeight,
-    letterSpacing: t.typography.amountLarge.letterSpacing,
-    lineHeight: t.typography.amountLarge.lineHeight,
+    // The size of a person's amounts.
+    fontSize: 38,
+    fontWeight: '700',
+    lineHeight: 44,
+    letterSpacing: -1,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
@@ -327,38 +283,7 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
     flexShrink: 0,
   },
-  // At a large text size the second box goes under the first instead of past the card's edge.
-  statsRow: {
-    marginTop: 18,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
   note: {
     marginTop: spacing.space4,
-  },
-  statBox: {
-    maxWidth: '100%',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statLabel: {
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  statValue: {
-    flexShrink: 1,
-    fontFamily: t.fontFamily,
-    fontSize: 12.5,
-    fontWeight: '500',
-    lineHeight: 17,
-    fontVariant: ['tabular-nums'],
   },
 }));

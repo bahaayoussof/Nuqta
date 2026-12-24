@@ -63,8 +63,6 @@
     "delete": "حذف المناسبة",
     "backToList": "رجوع للمناسبات",
     "totalLabel": "إجمالي المناسبة",
-    "statsTransactions": "المعاملات",
-    "statsLastTransaction": "آخر معاملة",
     "addTransaction": "إضافة معاملة"
   },
   "history": {

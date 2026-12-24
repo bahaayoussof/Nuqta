@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/BottomSheet';
+import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
@@ -48,12 +49,13 @@ const HISTORY_GAP = 8;
 const SEARCH_ANIMATION_MS = 240;
 
 /**
- * The «المعاملات» header: title, search and sort buttons. Search opens a field on the same row:
+ * The «المعاملات» header: title with its count, search and sort buttons. Search opens a field on the same row:
  * the title fades out, the field grows over its place and the sort button stays at the end edge.
  * Its × clears the query and closes it; so does Android back, before leaving the screen.
  */
 function HistoryHeader({
   title,
+  count,
   sortOrder,
   onToggleSort,
   query,
@@ -61,6 +63,8 @@ function HistoryHeader({
   searchable,
 }: {
   title: string;
+  /** Every transaction of the occasion, also while a search shows fewer. */
+  count: number;
   sortOrder: 'newest' | 'oldest';
   onToggleSort: () => void;
   query: string;
@@ -146,13 +150,7 @@ function HistoryHeader({
         accessibilityElementsHidden={open}
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[styles.sectionTitle, { color: iconColor }]}
-        >
-          {title}
-        </Text>
+        <CountedTitle title={title} count={count} />
       </Animated.View>
       {searchable ? (
         <Animated.View
@@ -221,8 +219,8 @@ function HistoryHeader({
 }
 
 /**
- * Occasion Details: minimal circle-action header, full-width hero card with total amount, stats
- * and the note, sortable transaction history in card surfaces, floating add-transaction FAB, and
+ * Occasion Details: minimal circle-action header, full-width hero card with the total and the
+ * note, sortable transaction history in card surfaces, floating add-transaction FAB, and
  * delete action at the bottom. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
@@ -310,8 +308,6 @@ export default function OccasionDetailsScreen() {
           notes={occasion.notes}
           totalMinor={transactionsFailed ? null : totalMinor}
           currencyLabel={currencyLabel}
-          transactionCount={transactions.length}
-          lastTransactionDate={transactions[0]?.date}
         />
 
         {/* Transactions that could not be read: say so, never show a total of zero. */}
@@ -325,6 +321,7 @@ export default function OccasionDetailsScreen() {
           <>
             <HistoryHeader
               title={t('history.title')}
+              count={transactions.length}
               sortOrder={sortOrder}
               onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
               query={query}
@@ -483,12 +480,6 @@ const useStyles = createStyles((t) => ({
     start: 0,
     end: 2 * (HISTORY_BUTTON + HISTORY_GAP),
     justifyContent: 'center',
-  },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 22,
   },
   historyButton: {
     width: HISTORY_BUTTON,

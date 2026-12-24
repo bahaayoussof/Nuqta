@@ -349,7 +349,7 @@ describe('PersonHeroCard', () => {
 // Zaki, Dec 24: the occasion's note is the last thing in its hero card, the person's note block.
 describe('OccasionHeroCard note', () => {
   const NOTE = 'القاعة عند الكوبري، والمعازيم من الساعة سبعة. '.repeat(8).trim();
-  const show = (notes: string | null, count = 2) => {
+  const show = (notes: string | null, totalMinor: bigint | null = 75000n) => {
     act(() => {
       tree = create(
         <OccasionHeroCard
@@ -357,10 +357,8 @@ describe('OccasionHeroCard note', () => {
           subtitle="فرح"
           type="wedding"
           notes={notes}
-          totalMinor={75000n}
+          totalMinor={totalMinor}
           currencyLabel="ج.م"
-          transactionCount={count}
-          lastTransactionDate="2026-12-10"
         />,
       );
     });
@@ -372,24 +370,27 @@ describe('OccasionHeroCard note', () => {
       .filter((n) => n.props.testID !== 'hero-note-measure')
       .map((n) => String(n.props.children));
 
-  test.each([0, 2])('last in the card (%s transactions), two lines, opens and closes', (count) => {
-    const without = strings(show(null, count));
-    act(() => tree?.unmount());
-    const root = show(NOTE, count);
-    expect(strings(root)).toEqual([...without, NOTE]); // nothing above it changes
-    act(() =>
-      root
-        .findAllByType(Text)
-        .find((n) => n.props.testID === 'hero-note-measure')!
-        .props.onTextLayout({ nativeEvent: { lines: Array(5).fill({}) } }),
-    );
-    expect(strings(root)).toEqual([...without, NOTE, 'المزيد']);
-    const press = root
-      .findAllByProps({ accessibilityLabel: NOTE })
-      .find((n) => typeof n.props.onPress === 'function')!;
-    act(() => press.props.onPress());
-    expect(strings(root)).toEqual([...without, NOTE, 'أقل']);
-  });
+  test.each([75000n, 0n, null])(
+    'last in the card (total %s), two lines, opens and closes',
+    (total) => {
+      const without = strings(show(null, total));
+      act(() => tree?.unmount());
+      const root = show(NOTE, total);
+      expect(strings(root)).toEqual([...without, NOTE]); // nothing above it changes
+      act(() =>
+        root
+          .findAllByType(Text)
+          .find((n) => n.props.testID === 'hero-note-measure')!
+          .props.onTextLayout({ nativeEvent: { lines: Array(5).fill({}) } }),
+      );
+      expect(strings(root)).toEqual([...without, NOTE, 'المزيد']);
+      const press = root
+        .findAllByProps({ accessibilityLabel: NOTE })
+        .find((n) => typeof n.props.onPress === 'function')!;
+      act(() => press.props.onPress());
+      expect(strings(root)).toEqual([...without, NOTE, 'أقل']);
+    },
+  );
 
   // Zaki's screenshot, Dec 24: with the note open, the card's lower part had no background.
   test.each(['light', 'dark'] as const)(
@@ -445,15 +446,29 @@ describe('OccasionHeroCard note', () => {
       expect(now(x, y)).toBeCloseTo(before(x, y));
   });
 
-  // Phone report, Dec 24: "Last transaction 24 Decem..." ran past the card at font size 1.3.
-  test('the two boxes wrap instead of being cut, and the date is never shortened', () => {
-    const root = show(null);
-    const date = root.findAllByType(Text).find((n) => n.props.children === '10 ديسمبر 2026')!;
-    expect(date.props.numberOfLines).toBeUndefined();
-    expect(flatStyle(date).flexShrink).toBe(1);
-    const styles = root.findAllByType(View).map(flatStyle);
-    expect(styles.filter((st) => st?.flexWrap === 'wrap' && st.gap === 8)).toHaveLength(1);
-    expect(styles.filter((st) => st?.maxWidth === '100%' && st.borderWidth === 1)).toHaveLength(2);
+  // Zaki, Dec 24: the occasion's total and nothing else, at the start side; no boxes.
+  test('the name, the type and date, then one total with its currency', () => {
+    expect(strings(show(null, 123456700n))).toEqual([
+      'فرح أحمد',
+      'فرح',
+      'إجمالي المناسبة',
+      '1,234,567',
+      'ج.م',
+    ]);
+    const root = tree!.root;
+    const total = root.findAllByType(Text).find((n) => n.props.children === '1,234,567')!;
+    // A big number gives way to the card's width and its currency, never cut.
+    expect(total.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(flatStyle(total).flexShrink).toBe(1);
+    expect(
+      root.findAllByType(View).filter((n) => {
+        return n.props.accessibilityLabel === 'إجمالي المناسبة, 1,234,567 ج.م';
+      }),
+    ).toHaveLength(1);
+  });
+
+  test('transactions not read: no total at all, never a zero', () => {
+    expect(strings(show(null, null))).toEqual(['فرح أحمد', 'فرح']);
   });
 
   test('no note, or only spaces: nothing extra', () => {
