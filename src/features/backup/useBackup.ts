@@ -60,11 +60,20 @@ export function useStartBackup(enabled: boolean) {
   });
 }
 
-/** Drive's newest backup worth restoring, read when `enabled` (linked); else null. */
+/**
+ * Drive's newest backup worth restoring, read when `enabled` (linked); else null. Reading Drive can
+ * show that this phone's last backup is gone, or its permission: the state and the unsaved flag are
+ * then read again, so "Save a copy" or "turn on" appears.
+ */
 export function useLatestBackup(enabled: boolean) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ['backup', 'latest'],
-    queryFn: () => findRestorableBackup(),
+    queryFn: () =>
+      findRestorableBackup().finally(() => {
+        void qc.invalidateQueries({ queryKey: backupStateKey });
+        void qc.invalidateQueries({ queryKey: ['backup', 'unsaved'] });
+      }),
     enabled,
     gcTime: 0,
     retry: false,

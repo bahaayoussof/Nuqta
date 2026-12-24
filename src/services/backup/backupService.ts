@@ -9,7 +9,7 @@ import { SCHEMA_VERSION } from '@/services/db/schema';
 
 import { exclusive } from './backupQueue';
 import { isDeviceOnline } from './connectivity';
-import { warningsShownAt } from './backupHealth';
+import { backupHealth, warningsShownAt } from './backupHealth';
 import {
   type BackupState,
   driveFolderIds,
@@ -126,18 +126,20 @@ async function attempt<T>(deps: BackupDeps, fn: () => Promise<T>): Promise<T> {
   } catch (e) {
     const error = toBackupError(e);
     reportUnexpected(error);
-    if (error.code !== 'cancelled') {
-      const now = deps.now();
-      const { failingSince } = await readBackupState();
-      await writeBackupState({
-        lastError: error.code,
-        lastAttemptAt: now,
-        // A start in the future is a clock that was wrong then: the 7 and 30 days count from now.
-        failingSince: failingSince !== null && failingSince <= now ? failingSince : now,
-      });
-    }
+    if (error.code !== 'cancelled') await recordFailure(deps, error.code);
     throw error;
   }
+}
+
+async function recordFailure(deps: BackupDeps, code: BackupErrorCode): Promise<void> {
+  const now = deps.now();
+  const { failingSince } = await readBackupState();
+  await writeBackupState({
+    lastError: code,
+    lastAttemptAt: now,
+    // A start in the future is a clock that was wrong then: the 7 and 30 days count from now.
+    failingSince: failingSince !== null && failingSince <= now ? failingSince : now,
+  });
 }
 
 /** A backup reached Drive (or this device now matches one): the failure and its warning end. */
@@ -169,9 +171,33 @@ type DriveStatus =
   | { kind: 'in_sync'; latest: DriveBackup }
   | { kind: 'conflict'; latest: DriveBackup };
 
+/**
+ * This device's last backup may be gone from Drive: deleted by hand, or by "Delete account" on
+ * another phone. Then nothing here is saved any more, so the last backup is forgotten and the data
+ * counts as unsaved again (phone test, Dec 24: the app kept showing the old date and offered no
+ * backup). `all` is what Drive just listed; a list alone can lag behind a fresh upload, so Drive is
+ * asked about that one file too. No answer (offline, busy, no permission) throws and changes
+ * nothing. Another device's newer backup on top is a conflict, settled by the user.
+ */
+async function forgetLostBackup(deps: BackupDeps, all: DriveBackup[]): Promise<void> {
+  const { lastSyncedFileId } = await readBackupState();
+  if (!lastSyncedFileId || all.some((b) => b.id === lastSyncedFileId)) return;
+  const latest: DriveBackup | undefined = all[0];
+  if (latest && latest.deviceId !== (await getDeviceId())) return;
+  if (await deps.drive.exists(lastSyncedFileId)) return;
+  await writeBackupState({
+    lastSyncedFileId: null,
+    lastStamp: null,
+    // An older backup of this phone may still be there: that is then the last one.
+    lastSuccessAt: latest?.createdAt ?? null,
+  });
+}
+
 /** How Drive's newest backup relates to this device's data. */
 async function driveStatus(deps: BackupDeps, state: BackupState): Promise<DriveStatus> {
-  const [latest] = await deps.drive.list();
+  const all = await deps.drive.list();
+  await forgetLostBackup(deps, all);
+  const latest: DriveBackup | undefined = all[0];
   // The folder lookup may have found more than one "Nuqta" folder (L6): remember it, so the
   // backup screen can warn until the extras are deleted from Drive.
   const ambiguous = deps.drive.wasFolderAmbiguous?.() ?? false;
@@ -605,9 +631,29 @@ async function latestBackup(deps: BackupDeps): Promise<DriveBackup> {
  * The backup "Restore from Google Drive" would bring back: Drive's newest backup that holds data,
  * unless this device already holds it or something newer (its own last backup, restore or merge
  * is on top). Otherwise null, and the backup screen hides the button.
+ *
+ * It is also where the backup screen learns that Drive changed behind this phone: the last backup
+ * is gone (`forgetLostBackup`), or the permission was taken back, which is recorded so the screen
+ * offers to turn Drive on again. Any other failure changes nothing.
  */
 export async function findRestorableBackup(deps = defaultDeps()): Promise<DriveBackup | null> {
-  const all = await deps.drive.list();
+  let all: DriveBackup[];
+  try {
+    all = await deps.drive.list();
+    // In the queue: a backup that is uploading now finishes first, and its new file is the one asked about.
+    await exclusive(() => forgetLostBackup(deps, all));
+  } catch (e) {
+    if (needsPermission(e)) {
+      const { code } = e as BackupError;
+      await exclusive(async () => {
+        const { kind } = backupHealth(await readBackupState());
+        // Signed out meanwhile, or already known: nothing to record.
+        if (kind === 'unlinked' || kind === 'needs_sign_in' || kind === 'needs_permission') return;
+        await recordFailure(deps, code);
+      });
+    }
+    throw e;
+  }
   const state = await readBackupState();
   if (all[0] && all[0].id === state.lastSyncedFileId) return null;
   const latest = newestWithData(all);
