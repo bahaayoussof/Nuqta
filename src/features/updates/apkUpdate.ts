@@ -449,12 +449,25 @@ async function install(): Promise<void> {
       ),
     );
   }
+  const updater = NuqtaAppUpdater;
+  await followInstall(() => updater.installApk(fileUri));
+}
+
+/** Runs one native install step and shows how it ended, unless a newer install replaced it. */
+async function followInstall(
+  step: () => Promise<'success' | 'pending_user_action' | 'none'>,
+): Promise<void> {
   installAttempt += 1;
   const attempt = installAttempt;
   useApkUpdate.setState({ phase: 'installing', confirmPending: false });
   try {
-    const result = await NuqtaAppUpdater.installApk(fileUri);
+    const result = await step();
     if (attempt !== installAttempt) return;
+    if (result === 'none') {
+      // Android dropped the install while the app was away: offer Try again.
+      useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+      return;
+    }
     // On success Android has usually stopped the app already.
     useApkUpdate.setState({
       phase: 'downloaded',
@@ -496,9 +509,10 @@ export function resumeApkUpdate(): Promise<void> {
   }
   if (phase !== 'downloaded') return Promise.resolve();
   if (confirmPending) {
-    useApkUpdate.setState({ confirmPending: false });
-    NuqtaAppUpdater.showPendingInstall();
-    return Promise.resolve();
+    // The answer to that screen decides the install, so a refusal or a failure shows the banner
+    // (audit Dec 24, #36: it was shown and its result lost).
+    const updater = NuqtaAppUpdater;
+    return run(() => followInstall(() => updater.confirmPendingInstall()));
   }
   if (!awaitingPermission) return Promise.resolve();
   useApkUpdate.setState({ awaitingPermission: false });

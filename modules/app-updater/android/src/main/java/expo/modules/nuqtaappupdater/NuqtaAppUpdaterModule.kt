@@ -32,17 +32,23 @@ private class UpdaterException(code: String, message: String, cause: Throwable? 
  * install apps (REQUEST_INSTALL_PACKAGES, a one-time switch in Settings) and the manifest declares
  * UPDATE_PACKAGES_WITHOUT_USER_ACTION, an app updating itself installs without the system
  * confirmation screen. Android may still ask (STATUS_PENDING_USER_ACTION): the confirmation screen
- * is shown at once when the app is in front, or kept for `showPendingInstall` when it is not.
+ * is shown at once when the app is in front, or kept for `confirmPendingInstall` when it is not.
  * Android stops the app while it replaces it; it cannot reopen itself from the background.
  *
  * installApk resolves "success" (rarely seen: the process is usually gone by then) or
  * "pending_user_action" (confirmation kept for later); it rejects with E_CANCELLED when the user
  * declines, E_INSTALL otherwise. A new call ends a previous one that never got its status.
+ * confirmPendingInstall shows the kept confirmation and settles the same way, with that install's
+ * final status (audit Dec 24, #36: it used to be lost, so a failed install showed nothing).
  */
 class NuqtaAppUpdaterModule : Module() {
   private var pending: Promise? = null
   private var receiver: BroadcastReceiver? = null
+  /** The application context the receiver was registered with: it outlives a JavaScript restart. */
+  private var receiverContext: Context? = null
   private var confirmIntent: Intent? = null
+  /** The session under way: a late status of an older one must not settle the newer install. */
+  @Volatile private var currentSession = -1
 
   private val context: Context
     get() = appContext.reactContext ?: throw UpdaterException("E_UNAVAILABLE", "No context")
@@ -116,15 +122,26 @@ class NuqtaAppUpdaterModule : Module() {
     }
   }
 
-  private fun settle(block: (Promise) -> Unit) {
-    val p = pending ?: return
-    pending = null
-    receiver?.let { r -> runCatching { context.unregisterReceiver(r) } }
+  private fun stopListening() {
+    receiver?.let { r -> runCatching { receiverContext?.unregisterReceiver(r) } }
     receiver = null
-    block(p)
+    receiverContext = null
+  }
+
+  /** Answers the waiting call, if any; `keepListening` when the install's final status is still due. */
+  private fun settle(keepListening: Boolean = false, block: (Promise) -> Unit) {
+    val p = pending
+    pending = null
+    if (!keepListening) {
+      stopListening()
+      confirmIntent = null
+    }
+    if (p != null) block(p)
   }
 
   private fun onStatus(intent: Intent) {
+    val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+    if (session != -1 && session != currentSession) return
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
     when (status) {
       PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -143,8 +160,9 @@ class NuqtaAppUpdaterModule : Module() {
           }
         } else {
           // In the background Android blocks the screen: keep it for when the app is back.
+          // Still listening: its final status comes after the user has answered that screen.
           confirmIntent = confirm
-          settle { it.resolve("pending_user_action") }
+          settle(keepListening = true) { it.resolve("pending_user_action") }
         }
       }
       PackageInstaller.STATUS_SUCCESS -> settle { it.resolve("success") }
@@ -166,13 +184,15 @@ class NuqtaAppUpdaterModule : Module() {
     val r = object : BroadcastReceiver() {
       override fun onReceive(c: Context, intent: Intent) = onStatus(intent)
     }
+    val app = context.applicationContext
     ContextCompat.registerReceiver(
-      context,
+      app,
       r,
       IntentFilter(ACTION_INSTALL_STATUS),
       ContextCompat.RECEIVER_NOT_EXPORTED,
     )
     receiver = r
+    receiverContext = app
   }
 
   private fun install(path: String) {
@@ -185,6 +205,7 @@ class NuqtaAppUpdaterModule : Module() {
       params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
     }
     val sessionId = installer.createSession(params)
+    currentSession = sessionId
     try {
       installer.openSession(sessionId).use { session ->
         file.inputStream().use { input ->
@@ -207,6 +228,14 @@ class NuqtaAppUpdaterModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("NuqtaAppUpdater")
+
+    // JavaScript restarted (an OTA update, a reload): nobody is left to answer, and the receiver
+    // would stay registered for the rest of the process.
+    OnDestroy {
+      pending = null
+      confirmIntent = null
+      stopListening()
+    }
 
     Function("versionName") { versionName() }
 
@@ -240,12 +269,23 @@ class NuqtaAppUpdaterModule : Module() {
       startActivity(intent)
     }
 
-    /** Shows a confirmation screen kept while the app was in the background. False if none. */
-    Function("showPendingInstall") {
+    /**
+     * Shows a confirmation screen kept while the app was in the background, then settles like
+     * installApk with the final status. "none" when there is no screen to show any more.
+     */
+    AsyncFunction("confirmPendingInstall") { promise: Promise ->
       val intent = confirmIntent
+      if (intent == null) {
+        promise.resolve("none")
+        return@AsyncFunction
+      }
       confirmIntent = null
-      if (intent != null) startActivity(intent)
-      intent != null
+      pending = promise
+      try {
+        startActivity(intent)
+      } catch (e: Exception) {
+        settle { it.reject(UpdaterException("E_INSTALL", "Could not show confirmation", e)) }
+      }
     }
 
     AsyncFunction("installApk") { path: String, promise: Promise ->

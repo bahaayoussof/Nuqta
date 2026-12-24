@@ -166,3 +166,50 @@ test('unlink still succeeds on the device when the revoke request fails', async 
   await expect(auth.unlink()).resolves.toBeUndefined();
   expect(native.clearToken).toHaveBeenCalledWith('drive-token');
 });
+
+// --- Two Google accounts on the phone (audit Dec 24, #36) ----------------------------------------
+
+/** A phone where Google picks `other@` unless a request names an account it knows. */
+function twoAccounts(known: string[]): NuqtaGoogleAuthNative {
+  return {
+    authorize: jest.fn(async (_scopes: string[], account?: string | null) => ({
+      accessToken: `token of ${account ?? 'other@example.com'}`,
+    })),
+    getAccessToken: jest.fn(async (_scopes: string[], account?: string | null) => {
+      if (!account) return 'token of other@example.com';
+      return known.includes(account) ? `token of ${account}` : null;
+    }),
+    clearToken: jest.fn(async () => undefined),
+  };
+}
+const ownerOf = jest.fn(async (_url: string, init?: { headers?: Record<string, string> }) => {
+  const email = init?.headers?.Authorization.replace('Bearer token of ', '');
+  return { ok: true, status: 200, json: async () => ({ email }) } as unknown as Response;
+}) as unknown as typeof fetch;
+
+test('a backup token is asked for the linked account, not the one Google would pick', async () => {
+  const native = twoAccounts(['me@example.com']);
+  const auth = createGoogleAuth(native, ownerOf, async () => 'me@example.com');
+  await expect(auth.accessToken()).resolves.toBe('token of me@example.com');
+});
+
+test("another account's token is never used for the linked account's backup", async () => {
+  const native = twoAccounts([]); // the linked account is gone from the phone
+  const auth = createGoogleAuth(native, ownerOf, async () => 'me@example.com');
+  await expect(auth.accessToken()).rejects.toMatchObject({ code: 'permission' });
+});
+
+test('an account Google knows under another name still works when its email matches', async () => {
+  const native = twoAccounts([]);
+  const auth = createGoogleAuth(native, ownerOf, async () => 'Other@example.com');
+  await expect(auth.accessToken()).resolves.toBe('token of other@example.com');
+});
+
+test('asking for the permission again asks for the linked account; linking lets the user choose', async () => {
+  const native = twoAccounts(['me@example.com']);
+  const auth = createGoogleAuth(native, ownerOf, async () => 'me@example.com');
+  await auth.reconsent();
+  expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'me@example.com');
+  await auth.link();
+  expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, null);
+});
