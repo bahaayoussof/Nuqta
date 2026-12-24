@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppScrollView } from '@/components/AppScrollView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 import { runHermesBigIntCheck } from './hermesBigIntCheck';
 

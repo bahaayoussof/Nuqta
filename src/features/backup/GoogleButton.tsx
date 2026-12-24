@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { GoogleLogo } from '@/design-system/GoogleLogo';
+import { GoogleLogo } from '@/features/backup/GoogleLogo';
 import {
   componentSize,
   createStyles,
@@ -10,7 +10,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 
 // Google's own button colours (brand guidelines): white surface, dark label, in both themes.
 const GOOGLE_SURFACE = '#FFFFFF';

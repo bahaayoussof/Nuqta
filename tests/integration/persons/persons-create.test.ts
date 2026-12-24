@@ -9,7 +9,7 @@ import {
   toPersonListItems,
 } from '@/features/persons/usePersons';
 import type { PersonFormValues } from '@/features/persons/schemas';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 import type { PersonInput } from '@/types/persons';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';

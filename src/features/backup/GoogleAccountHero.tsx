@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { Icon } from '@/design-system/Icon';
+import { Icon } from '@/components/Icon';
 import {
   componentSize,
   createStyles,
@@ -11,8 +11,8 @@ import {
   spacing,
   useColors,
   useElevationScheme,
-} from '@/design-system/tokens';
-import { WORDMARK_ASPECT, Wordmark } from '@/design-system/Wordmark';
+} from '@/theme/tokens';
+import { WORDMARK_ASPECT, Wordmark } from '@/components/Wordmark';
 
 /** Keeps an email left-to-right inside Arabic text. */
 const isolateLtr = (text: string) => `\u2066${text}\u2069`;

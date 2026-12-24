@@ -18,7 +18,7 @@ import {
   occasionCountsQueryOptions,
   occasionTransactionsQueryOptions,
 } from '@/features/transactions/queries';
-import { LIST_PAGE_SIZE } from '@/services/local/localStore';
+import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { OccasionInput } from '@/types/occasions';
 

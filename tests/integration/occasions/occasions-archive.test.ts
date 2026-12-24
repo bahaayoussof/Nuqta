@@ -6,7 +6,7 @@ import {
   occasionsErrorKey,
   occasionsListQueryOptions,
 } from '@/features/occasions/useOccasions';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 

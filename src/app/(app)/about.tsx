@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
 

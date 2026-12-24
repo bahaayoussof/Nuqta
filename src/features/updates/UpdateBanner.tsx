@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Text, View } from 'react-native';
 
-import { Button } from '@/design-system/Button';
-import { Icon } from '@/design-system/Icon';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {

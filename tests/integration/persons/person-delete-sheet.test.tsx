@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import { countForm, DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import i18n from '@/i18n';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';

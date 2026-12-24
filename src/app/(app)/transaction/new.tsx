@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { TransactionHeader } from '@/design-system/ReceiptCard';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { TransactionHeader } from '@/components/ReceiptCard';
+import { StateView } from '@/components/StateView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { PersonForm } from '@/features/persons/PersonForm';
 import { usePersons, useSavePerson } from '@/features/persons/usePersons';

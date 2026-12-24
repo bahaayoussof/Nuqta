@@ -1,4 +1,4 @@
-import type { IconName } from '@/design-system/Icon';
+import type { IconName } from '@/components/Icon';
 import type { OccasionType } from '@/types/occasions';
 
 /** Non-directional, decorative type icons (research R3, approved 2026-10-22); the type name is always shown as text. */

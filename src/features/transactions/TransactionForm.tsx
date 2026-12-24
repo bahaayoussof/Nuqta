@@ -4,20 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { CardSheet } from '@/design-system/CardSheet';
-import { Button } from '@/design-system/Button';
-import { DatePickerSheet } from '@/design-system/DatePickerSheet';
-import { OptionList, type OptionListItem } from '@/design-system/OptionList';
+import { AppScrollView } from '@/components/AppScrollView';
+import { CardSheet } from '@/components/CardSheet';
+import { Button } from '@/components/Button';
+import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { OptionList, type OptionListItem } from '@/components/OptionList';
 import {
   ReceiptAmountInput,
   ReceiptCard,
   ReceiptDirectionTab,
   ReceiptRow,
   useDirectionColor,
-} from '@/design-system/ReceiptCard';
-import { SearchInput } from '@/design-system/SearchInput';
-import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
+} from '@/components/ReceiptCard';
+import { SearchInput } from '@/components/SearchInput';
+import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
 import { amountInputChange } from '@/lib/money';

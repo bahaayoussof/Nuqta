@@ -2,8 +2,8 @@ import { Redirect, Stack, type Href } from 'expo-router';
 
 import { ConflictSheet } from '@/features/backup/ConflictSheet';
 import { useAutoBackup } from '@/features/backup/useBackup';
-import { StoreStatusView } from '@/features/store/StoreStatusView';
-import { useStoreGate } from '@/features/store/useStoreGate';
+import { StoreStatusView } from '@/features/startup/StoreStatusView';
+import { useStoreGate } from '@/features/startup/useStoreGate';
 
 /**
  * The app's screens. The device's store must be open before any of them renders; a first run

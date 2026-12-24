@@ -4,9 +4,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { deleteDbFiles, NEXT_SUFFIX } from '@/services/local/dbFiles';
-import { legacyStoreFiles } from '@/services/local/legacyStore';
-import { closeLocalStore, STORE_FILE } from '@/services/local/localStore';
+import { deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
+import { legacyStoreFiles } from '@/services/db/legacyStore';
+import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
 
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
 import { DOWNLOAD_FILE } from './driveClient';

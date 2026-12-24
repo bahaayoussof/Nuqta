@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { importSheet, SheetImportError } from '@/services/import/sheetImportRepository';
+import { importSheet, SheetImportError } from '@/services/sheetImport/sheetImportRepository';
 
 import type { ImportItem } from './plan';
 

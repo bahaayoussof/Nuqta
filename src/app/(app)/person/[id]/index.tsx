@@ -5,14 +5,14 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { Button } from '@/design-system/Button';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
-import { Icon, type IconName } from '@/design-system/Icon';
-import { PersonHeroCard } from '@/design-system/PersonHeroCard';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { TransactionRow } from '@/design-system/TransactionRow';
+import { AppFlatList } from '@/components/AppFlatList';
+import { Button } from '@/components/Button';
+import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Icon, type IconName } from '@/components/Icon';
+import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { TransactionRow } from '@/components/TransactionRow';
 import {
   createStyles,
   icon,
@@ -20,16 +20,16 @@ import {
   useColors,
   useElevationScheme,
   useHeaderDivider,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { joinIsolated } from '@/lib/bidi';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { useTimedFlag } from '@/lib/useTimedFlag';
+import { useTimedFlag } from '@/hooks/useTimedFlag';
 
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
 const ltr = (text: string) => `⁦${text}⁩`;

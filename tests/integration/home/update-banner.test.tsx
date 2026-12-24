@@ -7,7 +7,7 @@
 import { AppState, type AppStateStatus, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import {
   AUTO_DOWNLOAD_LIMIT_BYTES,
   CHECK_INTERVAL_MS,

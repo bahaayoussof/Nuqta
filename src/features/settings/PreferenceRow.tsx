@@ -1,8 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
-import { Icon, type IconName } from '@/design-system/Icon';
-import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/design-system/tokens';
+import { Icon, type IconName } from '@/components/Icon';
+import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 /** Same optical lift rule as `SettingsRow` so inline icons align with Tajawal labels. */
 const iconOpticalLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);

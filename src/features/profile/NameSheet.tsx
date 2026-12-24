@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { TextInput } from '@/design-system/TextInput';
+import { BottomSheet } from '@/components/BottomSheet';
+import { TextInput } from '@/components/TextInput';
 
 export type NameSheetProps = {
   visible: boolean;

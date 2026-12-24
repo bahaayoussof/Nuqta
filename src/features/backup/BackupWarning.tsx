@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { Icon } from '@/design-system/Icon';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { Icon } from '@/components/Icon';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { dueWarning, warningFor } from '@/services/backup/backupHealth';
 import {
   getBackupState,

@@ -1,5 +1,5 @@
 import { deriveBalance, deriveBalanceFromTotals, type BalanceInput } from '@/lib/balance';
-import { createLocalStore } from '@/services/local/localStore';
+import { createLocalStore } from '@/services/db/localStore';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 

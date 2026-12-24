@@ -3,13 +3,13 @@
 import Constants from 'expo-constants';
 
 import { reportError } from '@/services/diagnostics/sentry';
-import { deleteDbFiles } from '@/services/local/dbFiles';
+import { deleteDbFiles } from '@/services/db/dbFiles';
 import {
   currentStoreOrNull,
   type LocalStore,
   requireCurrentStore,
-} from '@/services/local/localStore';
-import { SCHEMA_VERSION } from '@/services/local/schema';
+} from '@/services/db/localStore';
+import { SCHEMA_VERSION } from '@/services/db/schema';
 
 import { exclusive } from './backupQueue';
 import { isDeviceOnline } from './connectivity';

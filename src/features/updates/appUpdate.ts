@@ -2,7 +2,7 @@ import * as Updates from 'expo-updates';
 import { Appearance, Image } from 'react-native';
 import { create } from 'zustand';
 
-import { colorsDark, colorsLight } from '@/design-system/palette';
+import { colorsDark, colorsLight } from '@/theme/palette';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
 

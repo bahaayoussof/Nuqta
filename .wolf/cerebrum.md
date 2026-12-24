@@ -8,6 +8,8 @@
 
 <!-- How the user likes things done. Code style, tools, patterns, communication. -->
 
+- [2026-12-24] Folder structure (owner's rule): a component used by more than one feature goes in `src/components/`; one used inside a single feature lives in that feature's folder (`src/features/<name>/`). Colours/spacing in `src/theme/` (palette.ts, tokens.ts; app.config.ts imports `./src/theme/palette.ts` for the splash). Hooks shared by several features in `src/hooks/`. Data in `src/services/` (`db/` = SQLite, was `local/`; `sheetImport/`, was `import/`). `src/features/startup/` = local store gate (was `features/store`). `src/design-system/` no longer exists; older entries below still say design-system paths.
+
 - [2026-12-03] Task plans: safety must be structural, not procedural. A rule like "no device build between Tx and Ty" is rejected — put a safety guard (e.g. guard UI for a new error state, rebuild block) in the same phase as the change that introduces the risk. Device-proof harnesses must live in tracked files (never in gitignored `src/dev/DesignSystemPreview.tsx`), and Jest/Node runs are never accepted as proof of Hermes behavior.
 
 - [2026-10-25] Stitch export layout wins over our own derived DESIGN.md wording when the user is asked: FormSelector moved to the export's icon-well + stacked label/value variant. When a Stitch difference is "ours follows DESIGN.md text", flag it — the user tends to prefer the original export.

@@ -16,16 +16,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { Button } from '@/design-system/Button';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
-import { Icon, type IconName } from '@/design-system/Icon';
-import { NotesCard } from '@/design-system/NotesCard';
-import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { TransactionRow } from '@/design-system/TransactionRow';
+import { AppFlatList } from '@/components/AppFlatList';
+import { Button } from '@/components/Button';
+import { BottomSheet } from '@/components/BottomSheet';
+import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Icon, type IconName } from '@/components/Icon';
+import { NotesCard } from '@/components/NotesCard';
+import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { TransactionRow } from '@/components/TransactionRow';
 import {
   createStyles,
   icon,
@@ -33,7 +33,7 @@ import {
   useColors,
   useElevationScheme,
   useHeaderDivider,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
 import {
@@ -41,7 +41,7 @@ import {
   useArchiveOccasion,
   useOccasion,
 } from '@/features/occasions/useOccasions';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
 

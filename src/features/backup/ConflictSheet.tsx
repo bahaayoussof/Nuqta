@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { Button } from '@/design-system/Button';
-import { HoldToConfirmButton } from '@/design-system/HoldToConfirmButton';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { Button } from '@/components/Button';
+import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { formatConflictTimestamp } from '@/lib/dates';
 
 import {

@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { Button } from '@/design-system/Button';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { FormGroup } from '@/design-system/FormGroup';
-import { SettingsRow } from '@/design-system/SettingsRow';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { Button } from '@/components/Button';
+import { BottomSheet } from '@/components/BottomSheet';
+import { FormGroup } from '@/components/FormGroup';
+import { SettingsRow } from '@/components/SettingsRow';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import { NameSheet } from '@/features/profile/NameSheet';
@@ -30,7 +30,7 @@ import type { BackupResult } from '@/services/backup/backupService';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { backupHealth } from '@/services/backup/backupHealth';
 import { backupErrorKey } from '@/services/backup/errors';
-import { useTimedFlag } from '@/lib/useTimedFlag';
+import { useTimedFlag } from '@/hooks/useTimedFlag';
 
 /**
  * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed. The

@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { Icon, type IconName } from '@/design-system/Icon';
-import { createStyles, spacing } from '@/design-system/tokens';
+import { Icon, type IconName } from '@/components/Icon';
+import { createStyles, spacing } from '@/theme/tokens';
 
 import type { BackupNote, BackupNoteTone } from './backupNote';
 
