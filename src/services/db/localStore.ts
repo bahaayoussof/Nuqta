@@ -97,9 +97,9 @@ async function forget(tx: Db, table: string, where: string, params: SqlParam[] =
  * a transaction whose occasion is gone loses the occasion, and a deleted person kept only for
  * their transactions (name only) goes once none is left. This is the merge's delete-wins
  * cascade (M5): when the other copy deleted a person, the transactions this device added for
- * them go too. A transaction whose person or occasion exists in NEITHER copy and was deleted in
- * neither is a true orphan: the merge skips it before this runs (storeFiles.mergeIncoming),
- * so this never deletes one.
+ * them go too. A transaction whose person exists in NEITHER copy and was deleted in neither is a
+ * true orphan: the merge skips it before this runs (storeFiles.mergeIncoming), so this never
+ * deletes one.
  */
 export async function tidyReferences(tx: Db): Promise<void> {
   await forget(tx, 'transactions', 'person_id NOT IN (SELECT id FROM persons)');
@@ -715,15 +715,22 @@ export async function createLocalStore(db: Db) {
     },
 
     /**
-     * Changes whenever any record is added or changed: the backup compares it with the stamp of
-     * the last backup to know whether there is anything new to upload.
+     * Changes whenever any record is added, changed or deleted, or the profile (name, currency) is:
+     * the backup compares it with the stamp of the last backup to know whether there is anything new
+     * to upload. The sum moves with every edit, because an edit always raises its row's own
+     * `updated_at`; the newest one alone missed an edit below a stamp from the future, left by a
+     * clock that was ahead (audit Dec 24, #9).
      */
     changeStamp: async (): Promise<string> => {
       const parts = [
         ...RECORD_TABLES.map(
-          (t) => `(SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM ${t})`,
+          (t) =>
+            `(SELECT count(*) || '/' || ifnull(max(updated_at), '') || '/' ||
+                ifnull(sum(CAST(round(unixepoch(updated_at, 'subsec') * 1000) AS INTEGER)), 0)
+              FROM ${t})`,
         ),
         `(SELECT count(*) FROM deleted_records)`,
+        `(SELECT ifnull(profile_json, '') FROM meta WHERE id = 1)`,
       ];
       const [row] = await db.getAllAsync<{ stamp: string }>(
         `SELECT ${parts.join(` || '|' || `)} AS stamp`,

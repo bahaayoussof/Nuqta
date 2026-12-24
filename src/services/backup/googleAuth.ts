@@ -2,6 +2,8 @@
 // Services for a short-lived access token; it is held in memory only, never stored.
 import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/google-auth';
 
+import { TimeoutError, withTimeout } from '@/lib/timeout';
+
 import { readBackupState } from './deviceState';
 import { BackupError, isNetworkFailure } from './errors';
 
@@ -31,6 +33,8 @@ export type LinkedAccount = GoogleAccount & { driveGranted: boolean };
 
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+/** A request to Google that never answers must not hold the backup queue (audit Dec 24, #7). */
+const REQUEST_TIMEOUT_MS = 30 * 1000;
 
 export type GoogleAuth = {
   /**
@@ -51,6 +55,7 @@ export type GoogleAuth = {
 };
 
 type Fetch = typeof fetch;
+type Userinfo = { email?: string; name?: string; picture?: string };
 
 function fromNative(e: unknown): BackupError {
   const code = (e as { code?: string } | null)?.code;
@@ -124,15 +129,26 @@ export function createGoogleAuth(
 
   /** Google's userinfo for the token: the email is required, name and photo when shared. */
   const readAccount = async (bearer: string): Promise<GoogleAccount> => {
-    let res: Response;
+    let res: { ok: boolean; status: number; info: Userinfo };
     try {
-      res = await fetchImpl(USERINFO_URL, { headers: { Authorization: `Bearer ${bearer}` } });
+      res = await withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
+        const answer = await fetchImpl(USERINFO_URL, {
+          headers: { Authorization: `Bearer ${bearer}` },
+          signal,
+        });
+        const info = answer.ok ? ((await answer.json()) as Userinfo) : {};
+        return { ok: answer.ok, status: answer.status, info };
+      });
     } catch (e) {
+      if (e instanceof TimeoutError) throw new BackupError('busy', e);
       // Only a failed connection is 'offline': a bug in the request is 'generic'.
       throw new BackupError(isNetworkFailure(e) ? 'offline' : 'generic', e);
     }
-    if (!res.ok) throw new BackupError(res.status === 401 ? 'permission' : 'generic');
-    const info = (await res.json()) as { email?: string; name?: string; picture?: string };
+    if (!res.ok) {
+      if (res.status === 401) throw new BackupError('permission');
+      throw new BackupError(res.status === 429 || res.status >= 500 ? 'busy' : 'generic');
+    }
+    const { info } = res;
     if (!info.email) throw new BackupError('permission');
     return {
       email: info.email,
@@ -189,11 +205,14 @@ export function createGoogleAuth(
       if (!current) return;
       // Best effort: unlinking always succeeds on the device even offline. The token goes in
       // the POST body (M2), never in the URL: a URL is logged by proxies and server logs.
-      await fetchImpl(REVOKE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `token=${encodeURIComponent(current)}`,
-      }).catch(() => undefined);
+      await withTimeout(REQUEST_TIMEOUT_MS, (signal) =>
+        fetchImpl(REVOKE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `token=${encodeURIComponent(current)}`,
+          signal,
+        }),
+      ).catch(() => undefined);
       await native?.clearToken(current).catch(() => undefined);
     },
   };

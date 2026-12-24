@@ -13,6 +13,8 @@ const isPermission = (code: BackupErrorCode | null) =>
 
 export type BackupHealth =
   | { kind: 'unlinked' }
+  /** Was linked, but the account can't be read from the Keystore: backups wait for a new sign-in. */
+  | { kind: 'needs_sign_in' }
   /** Signed in, but Google's Drive permission is missing: one tap opens the consent screen. */
   | { kind: 'needs_permission' }
   | { kind: 'failing'; at: number; reason: BackupErrorCode }
@@ -21,6 +23,7 @@ export type BackupHealth =
   | { kind: 'none' };
 
 export function backupHealth(state: BackupState): BackupHealth {
+  if (state.linkLost) return { kind: 'needs_sign_in' };
   if (!state.linkedEmail) return { kind: 'unlinked' };
   if (isPermission(state.lastError)) return { kind: 'needs_permission' };
   if (state.lastError && state.lastAttemptAt !== null) {
@@ -53,11 +56,15 @@ export function warningFor(code: BackupErrorCode): BackupWarning {
   return 'drive';
 }
 
+/** How long backups have been failing; a start in the future (a wrong clock) counts as just now. */
+const failingFor = (state: BackupState, now: number) =>
+  Math.max(0, now - (state.failingSince ?? now));
+
 /** The warning due now, or null: only while backups fail, and once per 0 / 7 / 30-day step. */
 export function dueWarning(state: BackupState, now: number): BackupWarning | null {
   if (!state.linkedEmail || !state.lastError || state.failingSince === null) return null;
   const step = WARNING_AFTER_DAYS[state.warningsShown];
-  if (step === undefined || now - state.failingSince < step * DAY_MS) return null;
+  if (step === undefined || failingFor(state, now) < step * DAY_MS) return null;
   return warningFor(state.lastError);
 }
 
@@ -66,6 +73,6 @@ export function dueWarning(state: BackupState, now: number): BackupWarning | nul
  * phone opened on day 40 shows one warning, not the 7-day and the 30-day one on two launches.
  */
 export function warningsShownAt(state: BackupState, now: number): number {
-  const elapsed = now - (state.failingSince ?? now);
+  const elapsed = failingFor(state, now);
   return WARNING_AFTER_DAYS.filter((days) => elapsed >= days * DAY_MS).length;
 }

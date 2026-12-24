@@ -93,11 +93,19 @@ export function fileChunkReader(file: File): UploadSource {
 }
 
 /**
+ * A transaction whose occasion is gone keeps its person, amount and date, and only loses the
+ * occasion, like after deleting an occasion in the app. Dropping it lost real money records: one
+ * occasion with a damaged date took every gift of that wedding with it (audit Dec 24, #14).
+ */
+const UNLINK_MISSING_OCCASIONS = `UPDATE transactions SET occasion_id = NULL
+  WHERE occasion_id IS NOT NULL AND occasion_id NOT IN (SELECT id FROM occasions)`;
+
+/**
  * The rows migration 3 would refuse in the staged copy, dropped so the migration can run
  * instead of refusing the whole backup: rows that break the app's limits, and transactions
- * pointing at a person or occasion that is not there. The predicates are migration 3's own
- * (`MIGRATION_3_BLOCKERS`), so the cleanup drops exactly what the migration refuses — no
- * more, no less. Invalid rows go first: a transaction for a person dropped as invalid is an
+ * pointing at a person that is not there (one pointing at a missing occasion only loses the
+ * occasion). The predicates are migration 3's own (`MIGRATION_3_BLOCKERS`), so nothing the
+ * migration accepts is dropped. Invalid rows go first: a transaction for a person dropped as invalid is an
  * orphan, so the orphan pass runs after the invalid rows are gone. The dropped rows are
  * reported like a merge's skipped rows — never deleted from the backup file itself, only
  * from this staged copy, which is deleted after the merge or restore.
@@ -116,6 +124,7 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
     for (const blocker of MIGRATION_3_BLOCKERS) {
       if (blocker.reason === 'invalid_data') await drop(tx, blocker);
     }
+    await tx.execAsync(UNLINK_MISSING_OCCASIONS);
     for (const blocker of MIGRATION_3_BLOCKERS) {
       if (blocker.reason === 'orphaned_references') await drop(tx, blocker);
     }
@@ -305,20 +314,19 @@ const INVALID_WHERE: Record<RecordTable, { where: string; params: SqlParam[] }> 
 };
 
 /**
- * Ids of staged transactions whose person or occasion is not in the staged copy itself. For a
- * restore the staged copy is the whole notebook, so such a row has nothing to point at (a merge
- * also looks in this device's copy: `ORPHAN_TRANSACTION_IDS`).
+ * Ids of staged transactions whose person is not in the staged copy itself. For a restore the
+ * staged copy is the whole notebook, so such a row belongs to nobody (a merge also looks in this
+ * device's copy: `ORPHAN_TRANSACTION_IDS`).
  */
 const RESTORE_ORPHAN_IDS = `
-  SELECT id FROM transactions
-  WHERE person_id NOT IN (SELECT id FROM persons)
-     OR (occasion_id IS NOT NULL AND occasion_id NOT IN (SELECT id FROM occasions))
+  SELECT id FROM transactions WHERE person_id NOT IN (SELECT id FROM persons)
 `;
 
 /**
  * Before a restore replaces the store with the staged backup: drops from the staged copy the rows
  * a merge would skip (`INVALID_WHERE`: lengths, types, the amount range, real dates), then the
- * transactions left pointing at nothing, and returns them so they are reported like a merge's.
+ * transactions left with no person, and returns them so they are reported like a merge's. A
+ * transaction whose occasion was dropped stays, without the occasion.
  * Staging alone only drops what migration 3 refuses, and a backup already at this schema runs no
  * migration, so without this a restore took its rows on trust (review Dec 24). The backup file on
  * Drive is never changed; only this staged copy, which the restore then moves into place.
@@ -351,6 +359,7 @@ export async function dropInvalidIncomingRows(): Promise<SkippedRow[]> {
           'invalid_data',
         );
       }
+      await tx.execAsync(UNLINK_MISSING_OCCASIONS);
       const orphans = await tx.getAllAsync<{ id: string }>(RESTORE_ORPHAN_IDS);
       await drop(
         'transactions',
@@ -366,7 +375,7 @@ export async function dropInvalidIncomingRows(): Promise<SkippedRow[]> {
   return skipped;
 }
 
-/** Why a merge skipped a row: it breaks the app's limits, or it points at a person or occasion that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
+/** Why a merge skipped a row: it breaks the app's limits, or it points at a person that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
 export type SkippedReason = 'invalid_data' | 'orphaned_references';
 
 /** One row a merge skipped: excluded from this merge, never deleted from the backup. */
@@ -376,9 +385,10 @@ export type SkippedRow = { table: RecordTable; id: string; reason: SkippedReason
 export type MergeResult = { changed: boolean; skipped: SkippedRow[] };
 
 /**
- * Ids of incoming transactions that point at a person or occasion in neither copy and deleted
- * in neither. A person or occasion the merge skips as invalid does not count as existing: a
- * transaction for it is an orphan too, not a row to merge and then delete.
+ * Ids of incoming transactions that point at a person in neither copy and deleted in neither. A
+ * person the merge skips as invalid does not count as existing: a transaction for them is an
+ * orphan too, not a row to merge and then delete. One whose occasion is missing or skipped is
+ * merged, and `tidyReferences` takes the occasion off it.
  */
 const ORPHAN_TRANSACTION_IDS = `
   SELECT t.id AS id FROM incoming.transactions t
@@ -386,11 +396,6 @@ const ORPHAN_TRANSACTION_IDS = `
     t.person_id NOT IN (SELECT id FROM main.persons UNION SELECT id FROM incoming.persons WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'persons'))
     AND t.person_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'persons')
     AND t.person_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'persons')
-  ) OR (
-    t.occasion_id IS NOT NULL
-    AND t.occasion_id NOT IN (SELECT id FROM main.occasions UNION SELECT id FROM incoming.occasions WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'occasions'))
-    AND t.occasion_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'occasions')
-    AND t.occasion_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'occasions')
   );
 `;
 
@@ -399,8 +404,8 @@ const ORPHAN_TRANSACTION_IDS = `
  * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
  * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
  *
- * A row that breaks the app's limits, or a transaction that points at a person or occasion in
- * neither copy, does not abort the merge: it is skipped (collected aside first, then excluded
+ * A row that breaks the app's limits, or a transaction that points at a person in neither copy,
+ * does not abort the merge: it is skipped (collected aside first, then excluded
  * from the merge) and reported in the returned `skipped` list, so the user can fix the source
  * and retry. A skipped row is never deleted from the backup — the backup file itself is never
  * modified; only this merge leaves it out. A transaction for a person the other copy deleted is
@@ -457,7 +462,7 @@ export async function mergeIncoming(store: LocalStore): Promise<MergeResult> {
           );
         }
       }
-      // Phase (a): transactions pointing at a person or occasion in neither copy. A row already
+      // Phase (a): transactions pointing at a person in neither copy. A row already
       // skipped as invalid keeps that reason (it is not counted twice).
       const orphans = await db.getAllAsync<{ id: string }>(ORPHAN_TRANSACTION_IDS);
       for (const row of orphans) {

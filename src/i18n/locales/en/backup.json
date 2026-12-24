@@ -16,6 +16,7 @@
     "title": "The Drive backup is different"
   },
   "errors": {
+    "busy": "Google Drive is busy or not answering right now. Try again in a little while.",
     "cancelled": "You cancelled linking. You can try again.",
     "corrupt": "This backup is damaged and can't be restored.",
     "driveFull": "Your Google Drive is full, so the backup wasn't saved.",
@@ -36,6 +37,7 @@
     "failed": "Backup failed. Tap to retry",
     "mergeSkipped": "The merge skipped {{total}} rows (invalid: {{invalid}}, pointing at missing data: {{orphaned}}).",
     "retryA11y": "Try the backup again",
+    "signInAgain": "Backup is off. Sign in to Google again",
     "today": "Last backup: today, {{time}}",
     "twoDays": "Last backup: 2 days ago",
     "yesterday": "Last backup: yesterday, {{time}}"
@@ -78,6 +80,7 @@
     "noBackupYet": "No backup yet",
     "restore": "Restore from Google Drive",
     "restored": "Your data is back",
+    "signInAgain": "We can't read your Google account on this device, so backups are off. Sign in again to turn them on. Your data is safe on this device.",
     "title": "Account",
     "unlink": "Sign out"
   },
@@ -143,6 +146,7 @@
     "drive": "Backup failed — last successful backup {{date}}.",
     "driveNever": "Backup failed — no successful backup yet.",
     "offline": "Backup will run as soon as you're back online.",
-    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on."
+    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on.",
+    "signInAgain": "Backup is off. Tap to sign in to Google again."
   }
 }

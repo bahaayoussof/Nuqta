@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { withTimeout } from '@/lib/timeout';
 import { reportError } from '@/services/diagnostics/sentry';
 
 /**
@@ -53,6 +54,9 @@ export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/rel
 
 /** After the first check of a launch, checks again at most this often. */
 export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** How long GitHub may take to list the releases: no answer must not block the updater. */
+export const RELEASES_TIMEOUT_MS = 30 * 1000;
 
 const PLAY_STORE = 'com.android.vending';
 
@@ -295,11 +299,16 @@ async function check(now: number): Promise<void> {
   useApkUpdate.setState({ lastCheckAt: now });
   let release: ApkRelease | null = null;
   try {
-    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) return;
-    release = pickRelease(await res.json());
+    release = await withTimeout(RELEASES_TIMEOUT_MS, async (signal) => {
+      const res = await fetch(RELEASES_URL, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return pickRelease(await res.json());
+    });
   } catch {
-    return; // Offline or rate-limited: say nothing, try again on a later check.
+    return; // Offline, rate-limited or no answer: say nothing, try again on a later check.
   }
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
