@@ -13,9 +13,9 @@ import { formatAmount } from '@/lib/money';
 
 import {
   type DuplicateMode,
-  foldLabel,
   type ImportItem,
   itemIssue,
+  type leftOutByName,
   type ReviewSummary,
 } from './plan';
 
@@ -35,7 +35,7 @@ interface ReviewHeaderProps {
 /**
  * Step 3's top (owner spec, figure 6): the totals line (what will be added, and whether it agrees
  * with the sheet's totals row), the way back to the columns, the existing-names choice (skip by
- * default) and the type filter.
+ * default, add to them, or new people) and the type filter.
  */
 export function ReviewHeader({
   summary,
@@ -109,6 +109,7 @@ export function ReviewHeader({
           <SegmentedControl
             options={[
               { value: 'skip', label: t('settings:sheetImport.review.skipExisting') },
+              { value: 'add', label: t('settings:sheetImport.review.addExisting') },
               { value: 'create', label: t('settings:sheetImport.review.createExisting') },
             ]}
             selected={duplicateMode}
@@ -138,8 +139,8 @@ export function ReviewHeader({
 
 interface ReviewRowProps {
   item: ImportItem;
-  /** The name exists in Nuqta and existing names are skipped. */
-  willSkip: boolean;
+  /** Why its name keeps it out (`leftOutByName`), else null. */
+  willSkip: ReturnType<typeof leftOutByName>;
   onToggle: () => void;
   onEdit: () => void;
 }
@@ -151,7 +152,7 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const issue = itemIssue(item);
-  const out = !item.included || issue !== null || willSkip;
+  const out = !item.included || issue !== null || willSkip !== null;
   const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
   const amount =
@@ -193,7 +194,11 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
           {issue
             ? t(`settings:sheetImport.issues.${issue}`)
             : willSkip
-              ? t('settings:sheetImport.review.willSkip')
+              ? t(
+                  willSkip === 'exists'
+                    ? 'settings:sheetImport.review.willSkip'
+                    : 'settings:sheetImport.review.sharedName',
+                )
               : t(
                   item.direction === 'PAID'
                     ? 'transactions:direction.paid'
@@ -232,15 +237,6 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
       </Pressable>
     </View>
   );
-}
-
-/** Whether the item's name exists and existing names are skipped. */
-export function skippedAsExisting(
-  item: ImportItem,
-  existing: ReadonlySet<string>,
-  mode: DuplicateMode,
-): boolean {
-  return mode === 'skip' && existing.has(foldLabel(item.name));
 }
 
 const useStyles = createStyles((t) => ({

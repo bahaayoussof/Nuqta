@@ -24,19 +24,15 @@ import {
   columnsReady,
   detectColumns,
   type DuplicateMode,
-  existingNameSet,
+  existingPeople,
   type ImportColumn,
+  leftOutByName,
   type ReviewData,
   type SheetTable,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
-import {
-  ReviewHeader,
-  type ReviewFilter,
-  ReviewRow,
-  skippedAsExisting,
-} from '@/features/sheetImport/ReviewStep';
+import { ReviewHeader, type ReviewFilter, ReviewRow } from '@/features/sheetImport/ReviewStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
@@ -90,7 +86,7 @@ export default function SheetImportScreen() {
     failed: number;
   } | null>(null);
 
-  const existing = useMemo(() => existingNameSet(persons.data ?? []), [persons.data]);
+  const existing = useMemo(() => existingPeople(persons.data ?? []), [persons.data]);
   const summary = useMemo(
     () => (review ? summarize(review, existing, duplicateMode) : null),
     [review, existing, duplicateMode],
@@ -171,13 +167,16 @@ export default function SheetImportScreen() {
     if (!summary) return;
     const counts = { skipped: summary.skipped, failed: summary.flagged };
     lock.run(() =>
-      save.mutate(summary.toAdd, {
-        onSuccess: (saved) => {
-          setResult({ added: saved.transactions, people: saved.persons, ...counts });
-          setStep('done');
+      save.mutate(
+        { items: summary.toAdd, addTo: duplicateMode === 'add' ? existing : undefined },
+        {
+          onSuccess: (saved) => {
+            setResult({ added: saved.transactions, people: saved.persons, ...counts });
+            setStep('done');
+          },
+          onError: lock.release,
         },
-        onError: lock.release,
-      }),
+      ),
     );
   };
 
@@ -299,7 +298,7 @@ export default function SheetImportScreen() {
               <GroupedRow first={index === 0} last={index === shown.length - 1}>
                 <ReviewRow
                   item={item}
-                  willSkip={skippedAsExisting(item, existing, duplicateMode)}
+                  willSkip={leftOutByName(item.name, existing, duplicateMode)}
                   onToggle={() => updateItem(item.id, (i) => ({ ...i, included: !i.included }))}
                   onEdit={() => setEditing(item.id)}
                 />

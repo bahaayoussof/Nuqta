@@ -386,8 +386,29 @@ export function buildReview(
   return { items, totals };
 }
 
-/** What to do with names that already exist in Nuqta (owner: ask, default skip). */
-export type DuplicateMode = 'skip' | 'create';
+/**
+ * What to do with names that already exist in Nuqta (owner: ask, default skip): leave their rows out,
+ * add the transactions to the person who is there, or make another person with that name.
+ */
+export type DuplicateMode = 'skip' | 'add' | 'create';
+
+/** The people already in Nuqta by folded name: the person's id, or null when several share it. */
+export type ExistingPeople = ReadonlyMap<string, string | null>;
+
+/**
+ * Why a row stays out because of its name, or null: existing names are skipped, or its transactions
+ * should go to the person with that name and there is more than one (nobody can tell whose they are).
+ */
+export function leftOutByName(
+  name: string,
+  existing: ExistingPeople,
+  mode: DuplicateMode,
+): 'exists' | 'sharedName' | null {
+  const person = existing.get(foldLabel(name));
+  if (person === undefined || mode === 'create') return null;
+  if (mode === 'skip') return 'exists';
+  return person === null ? 'sharedName' : null;
+}
 
 export interface ReviewSummary {
   /** Items that will be added. */
@@ -408,7 +429,7 @@ export interface ReviewSummary {
 
 export function summarize(
   review: ReviewData,
-  existingNames: ReadonlySet<string>,
+  existing: ExistingPeople,
   mode: DuplicateMode,
 ): ReviewSummary {
   const toAdd: ImportItem[] = [];
@@ -423,8 +444,7 @@ export function summarize(
   for (const item of review.items) {
     counts[item.direction]++;
     const key = foldLabel(item.name);
-    const exists = key !== '' && existingNames.has(key);
-    if (exists) {
+    if (existing.has(key)) {
       matchedNames.add(key);
       existingItems++;
     }
@@ -432,7 +452,7 @@ export function summarize(
       flagged++;
       continue;
     }
-    if (!item.included || (exists && mode === 'skip')) {
+    if (!item.included || leftOutByName(item.name, existing, mode) !== null) {
       skipped++;
       continue;
     }
@@ -464,9 +484,16 @@ export function summarize(
   };
 }
 
-/** The folded names of the people already in Nuqta. */
-export function existingNameSet(people: readonly { name: string }[]): Set<string> {
-  return new Set(people.map((p) => foldLabel(p.name)).filter((k) => k !== ''));
+/** The people already in Nuqta, by folded name. */
+export function existingPeople(
+  people: readonly { id: string; name: string }[],
+): Map<string, string | null> {
+  const byName = new Map<string, string | null>();
+  for (const { id, name } of people) {
+    const key = foldLabel(name);
+    if (key !== '') byName.set(key, byName.has(key) ? null : id);
+  }
+  return byName;
 }
 
 /** `12550` → `"125.50"`, the text the amount field starts with. */
