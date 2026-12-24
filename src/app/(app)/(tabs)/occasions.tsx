@@ -5,7 +5,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
 import { OccasionListHero, OccasionListHeroSkeleton } from '@/features/occasions/OccasionListHero';
 import { OccasionRow, OccasionRowSkeleton } from '@/features/occasions/OccasionRow';
@@ -74,6 +74,7 @@ const OccasionListRow = memo(function OccasionListRow({
  */
 export default function OccasionsScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
@@ -174,7 +175,11 @@ export default function OccasionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={[styles.content, !loading && nothing && styles.centered]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: fabClearance },
+            !loading && nothing && styles.centered,
+          ]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -267,7 +272,6 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     padding: spacing.space4,
-    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,

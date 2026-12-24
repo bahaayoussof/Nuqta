@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
+import { useTabBarClearance } from '@/components/BottomNavigation';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { FormGroup } from '@/components/FormGroup';
@@ -50,6 +51,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  */
 export default function SettingsScreen() {
   const styles = useStyles();
+  const tabBarClearance = useTabBarClearance();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
@@ -100,7 +102,12 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView contentContainerStyle={styles.content}>
+      <AppScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: tabBarClearance + spacing.space4 },
+        ]}
+      >
         {/* The account leads the page, with the last backup in it (Zaki, Dec 25). */}
         <SettingsHero
           title={identity.name || t('settings:rows.account')}

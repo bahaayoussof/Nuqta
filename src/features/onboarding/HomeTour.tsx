@@ -39,7 +39,7 @@ export function HomeTour({
           scroll: 'top',
         },
         // Round button: size/2, so the ring is a true circle. Scrolled to the end, where
-        // FAB_CLEARANCE leaves nothing under the button (else a list row shows inside the ring).
+        // the FAB's bottom padding leaves nothing under it (else a list row shows inside the ring).
         {
           target: addRef,
           title: t('tour.add.title'),
