@@ -34,7 +34,9 @@
     "p4": "نُقْطَة دفتر النقوط بتاعك.",
     "creditsHeading": "حقوق الأيقونات",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "الإصدار {{version}}"
+    "version": "الإصدار {{version}}",
+    "update": "التحديث ⁦{{id}}⁩ {{date}}",
+    "updateNone": "من غير تحديثات بعد التثبيت"
   },
   "privacy": {
     "title": "سياسة الخصوصية",

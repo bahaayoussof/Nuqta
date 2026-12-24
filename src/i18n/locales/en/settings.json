@@ -34,7 +34,9 @@
     "p4": "Nuqta is your gift-money book.",
     "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "update": "Update {{id}} {{date}}",
+    "updateNone": "No updates since it was installed"
   },
   "privacy": {
     "title": "Privacy policy",
