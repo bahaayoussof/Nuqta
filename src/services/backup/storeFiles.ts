@@ -8,6 +8,8 @@ import {
   deleteDbFiles,
   finishPendingSwap,
   NEXT_SUFFIX,
+  readSchemaVersion,
+  type SchemaVersion,
   schemaVersionFromBytes,
   sqlitePath,
   storeFile,
@@ -123,23 +125,37 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
 
 /**
  * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file by
- * its bytes (backups are plain SQLite files, as every released version made them), a schema this app knows, SQLite's own integrity check, then any migrations to the
- * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
- * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
- * the checked file closed in place. Returns the rows dropped at stage time (empty when none).
+ * its bytes (backups are plain SQLite files, as every released version made them), a schema this
+ * app knows, then `checkStagedIncoming`. Returns the rows dropped at stage time (empty when none).
  */
 export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
-  const version = schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null });
-  if (version === 'absent' || version === 'unreadable' || version.version === 0) {
-    throw new BackupError('corrupt');
-  }
-  if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
+  assertKnownBackupVersion(
+    schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null }),
+  );
   await deleteDbFiles(INCOMING);
   try {
     storeFile(INCOMING).write(bytes);
   } catch (e) {
     throw toBackupError(e);
   }
+  return checkStagedIncoming();
+}
+
+function assertKnownBackupVersion(version: SchemaVersion): void {
+  if (version === 'absent' || version === 'unreadable' || version.version === 0) {
+    throw new BackupError('corrupt');
+  }
+  if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
+}
+
+/**
+ * Checks the file staged at `INCOMING`: no triggers or views (the app's schema has none, so a
+ * backup with one was not made by it, and their SQL would run inside this app; review Dec 23,
+ * item 8), SQLite's own integrity check, then any migrations to the current schema. An old backup
+ * whose rows migration 3 would refuse is migrated anyway: the rows are dropped from the staged
+ * copy and returned, so the caller can report them. Leaves the checked file closed in place.
+ */
+async function checkStagedIncoming(): Promise<SkippedRow[]> {
   let db;
   try {
     db = await openDb(INCOMING);
@@ -149,6 +165,10 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
   }
   let stagedSkipped: SkippedRow[] = [];
   try {
+    const [{ n: schemaCode }] = await db.getAllAsync<{ n: number }>(
+      "SELECT count(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')",
+    );
+    if (schemaCode > 0) throw new BackupError('corrupt');
     const check = await db.getAllAsync<{ integrity_check: string }>('PRAGMA integrity_check');
     if (check.length !== 1 || check[0].integrity_check !== 'ok') throw new BackupError('corrupt');
     try {
@@ -185,19 +205,20 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
 
 /**
  * Stages the downloaded backup (`DOWNLOAD_FILE`, written by `DriveClient.download`) for a
- * restore or merge, then deletes it. The file is read once — bounded by the download cap — and
- * never held in memory as a whole download. Returns the rows the staging dropped from the
- * staged copy (empty when none), for the caller to report.
+ * restore or merge. The file is moved into place, not read into memory: only its 100-byte header
+ * is read to learn its schema (review Dec 23, item 14). The download is gone afterwards, whatever
+ * happened. Returns the rows the staging dropped from the staged copy (empty when none).
  */
 export async function stageIncomingFile(): Promise<SkippedRow[]> {
-  let bytes: Uint8Array;
   try {
-    bytes = await storeFile(DOWNLOAD_FILE).bytes();
-  } catch (e) {
-    throw toBackupError(e);
-  }
-  try {
-    return await stageIncoming(bytes);
+    assertKnownBackupVersion(await readSchemaVersion(DOWNLOAD_FILE));
+    await deleteDbFiles(INCOMING);
+    try {
+      await storeFile(DOWNLOAD_FILE).move(storeFile(INCOMING));
+    } catch (e) {
+      throw toBackupError(e);
+    }
+    return await checkStagedIncoming();
   } finally {
     await deleteDbFiles(DOWNLOAD_FILE).catch(() => undefined);
   }

@@ -78,7 +78,10 @@ export function saveTransactionMutationOptions(queryClient: QueryClient) {
     mutationKey: transactionsMutationKeys.save,
     mutationFn: ({ id, input }: SaveTransactionVariables) =>
       id ? repository.updateTransaction(id, input) : repository.createTransaction(input),
-    onSuccess: () => afterTransactionWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterTransactionWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -87,7 +90,10 @@ export function archiveTransactionMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: transactionsMutationKeys.archive,
     mutationFn: (id: string) => repository.archiveTransaction(id),
-    onSuccess: () => afterTransactionWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterTransactionWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }

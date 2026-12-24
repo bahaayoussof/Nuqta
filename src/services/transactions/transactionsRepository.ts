@@ -111,6 +111,18 @@ export function listActiveTransactions(): Promise<TransactionListItem[]> {
 }
 
 /**
+ * One person's or one occasion's active transactions (their details screens' history), in the
+ * same order and with the same names as the full list, read with the person or occasion index
+ * instead of loading every transaction and filtering them (review Dec 23, item 2).
+ */
+export function listTransactionsFor(filter: {
+  personId?: string;
+  occasionId?: string;
+}): Promise<TransactionListItem[]> {
+  return local(async (store) => (await store.listTransactionsWithNames(filter)).map(toListItem));
+}
+
+/**
  * Home's recent transactions: the newest few only. Home shows five and never needs the whole
  * list, so it reads its own page instead of loading every transaction on every launch.
  */

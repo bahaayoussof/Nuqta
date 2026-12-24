@@ -83,3 +83,20 @@ test('a reference with no local row resolves to null (the repository shows an em
   const [row] = await store.listTransactionsWithNames();
   expect(row.person_name).toBeNull();
 });
+
+test("one person's or one occasion's history reads only its own rows, in the same order", async () => {
+  await store.writeChange('transaction', 'create', tx(1), transaction(P1, O1, '2026-05-01'));
+  await store.writeChange('transaction', 'create', tx(2), transaction(P2, O1, '2026-06-01'));
+  await store.writeChange('transaction', 'create', tx(3), transaction(P1, null, '2026-07-01'));
+
+  expect((await store.listTransactionsWithNames({ personId: P1 })).map((r) => r.id)).toEqual([
+    tx(3),
+    tx(1),
+  ]);
+  expect((await store.listTransactionsWithNames({ occasionId: O1 })).map((r) => r.id)).toEqual([
+    tx(2),
+    tx(1),
+  ]);
+  const [row] = await store.listTransactionsWithNames({ personId: P2 });
+  expect([row.person_name, row.occasion_title]).toEqual(['Mona', 'Wedding']);
+});

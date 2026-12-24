@@ -29,7 +29,7 @@
 // Sentry build, the privacy policy (bundled + published page) and the Play Data Safety form
 // must be updated — see the PR.
 import * as Sentry from '@sentry/react-native';
-import type { Event } from '@sentry/react-native';
+import type { Breadcrumb, Event } from '@sentry/react-native';
 
 /** The Nuqta Sentry project's DSN (public client key). Overridden by `EXPO_PUBLIC_SENTRY_DSN`. */
 export const DEFAULT_SENTRY_DSN =
@@ -71,12 +71,23 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
   return event;
 }
 
+/**
+ * Strips a breadcrumb as it is recorded, not only when an event is sent: the SDK copies JS
+ * breadcrumbs to the native side, and a native crash report is sent from there without passing
+ * `beforeSend` (review Dec 23, item 6). Its data (request URLs with Drive file ids, touch paths)
+ * goes, and its message is redacted like an event's. Exported for tests.
+ */
+export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
+  return { ...crumb, data: undefined, message: redact(crumb.message) };
+}
+
 /** Starts Sentry error reporting with the configured DSN (`EXPO_PUBLIC_SENTRY_DSN` wins). */
 export function initSentry(): void {
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
   });
 }
 

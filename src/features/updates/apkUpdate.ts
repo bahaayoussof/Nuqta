@@ -405,8 +405,12 @@ async function install(): Promise<void> {
   }
   if (
     verification.status === 'unverified' &&
-    (verification.reason === 'hash-fetch-failed' || verification.reason === 'hash-malformed')
+    (verification.reason === 'hash-fetch-failed' ||
+      verification.reason === 'hash-malformed' ||
+      verification.reason === 'no-hash-asset')
   ) {
+    // A release with no hash asset is not installed either (review Dec 23, item 9): the release
+    // workflow always attaches one, so a release without it was not made by it. Reported.
     // The release lists a hash but it couldn't be read: never install unverified. The file
     // stays; Try again (or the next leave) reads the hash again. A malformed file is the
     // release's own mistake, so it is reported; a failed fetch is only a bad connection.
@@ -414,6 +418,12 @@ async function install(): Promise<void> {
       reportError(
         'apk-update',
         new Error(`APK SHA-256 file malformed for Nuqta ${release.version}: not installing`),
+      );
+    }
+    if (verification.reason === 'no-hash-asset') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 asset missing for Nuqta ${release.version}: not installing`),
       );
     }
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });

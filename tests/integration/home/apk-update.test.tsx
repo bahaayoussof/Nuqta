@@ -174,7 +174,8 @@ beforeEach(async () => {
   resetApkUpdate();
   // The OTA check already ran and found nothing.
   useAppUpdate.setState({ phase: 'idle', lastCheckAt: 1, sizeBytes: null, approved: false });
-  releases = [release('v1.0.2'), release('v1.0.1')];
+  // Every release the workflow makes carries its .sha256 asset.
+  releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
   mockUpdater.versionName.mockReturnValue('1.0.1');
   mockUpdater.installerPackageName.mockReturnValue('com.google.android.packageinstaller');
   mockUpdater.canRequestPackageInstalls.mockReturnValue(true);
@@ -499,15 +500,16 @@ describe('hash verification before install', () => {
     expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
   });
 
-  test('a release with no hash asset still installs, but reports it', async () => {
+  test('a release with no hash asset does not install, and is reported', async () => {
+    releases = [release('v1.0.2'), release('v1.0.1')];
     await show();
     await press();
     await goTo('/');
     await appGoes('background');
-    expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
     expect(capture()).toHaveBeenCalledTimes(1);
-    expect(capture().mock.calls[0][0].message).toContain('SHA-256 unavailable');
-    expect(capture().mock.calls[0][0].message).toContain('no-hash-asset');
+    expect(capture().mock.calls[0][0].message).toContain('SHA-256 asset missing');
+    expect(useApkUpdate.getState()).toMatchObject({ phase: 'failed', failedStep: 'install' });
   });
 
   test('an APK built before the native hash exists still installs, but reports it', async () => {

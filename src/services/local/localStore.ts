@@ -266,13 +266,25 @@ export async function createLocalStore(db: Db) {
      * (FR-015), each with its person's name and occasion's title. Archived persons/occasions still
      * resolve (FR-012): the joins do not filter on `archived_at`.
      */
-    listTransactionsWithNames: (page: { limit?: number; offset?: number } = {}) => {
+    listTransactionsWithNames: (
+      page: { limit?: number; offset?: number; personId?: string; occasionId?: string } = {},
+    ) => {
       const params: SqlParam[] = [];
+      // One person's or one occasion's history (their details screens) reads only its own rows.
+      let where = 't.archived_at IS NULL';
+      if (page.personId !== undefined) {
+        where += ' AND t.person_id = ?';
+        params.push(page.personId);
+      }
+      if (page.occasionId !== undefined) {
+        where += ' AND t.occasion_id = ?';
+        params.push(page.occasionId);
+      }
       let sql = `SELECT t.*, p.name AS person_name, o.title AS occasion_title
          FROM transactions t
          LEFT JOIN persons p ON p.id = t.person_id
          LEFT JOIN occasions o ON o.id = t.occasion_id
-         WHERE t.archived_at IS NULL
+         WHERE ${where}
          ORDER BY t.transaction_date DESC, t.created_at DESC`;
       if (page.limit !== undefined) {
         sql += ' LIMIT ?';
