@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 
 /**
  * Nuqta's own APK updates (Android PackageInstaller), plus the installed version and the kind of
@@ -29,8 +29,11 @@ export type NuqtaAppUpdaterNative = {
   canInstallSilently(): boolean;
   /** Opens Settings > Install unknown apps for Nuqta. */
   openInstallPermissionSettings(): void;
-  /** Shows a confirmation screen kept while the app was in the background; false if none. */
-  showPendingInstall(): boolean;
+  /**
+   * Shows a confirmation screen kept while the app was in the background, then settles like
+   * `installApk` with that install's final result; 'none' when there is nothing to show any more.
+   */
+  confirmPendingInstall(): Promise<'success' | 'pending_user_action' | 'none'>;
   /** Installs the APK at this file:// path. Android stops the app while it replaces it. */
   installApk(path: string): Promise<'success' | 'pending_user_action'>;
 };
