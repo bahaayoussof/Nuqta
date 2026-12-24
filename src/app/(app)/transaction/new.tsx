@@ -33,8 +33,18 @@ export default function NewTransactionScreen() {
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
-  const { persons, loading: personsLoading } = usePersons();
-  const { occasions, loading: occasionsLoading } = useOccasions();
+  const {
+    persons,
+    loading: personsLoading,
+    error: personsError,
+    retry: retryPersons,
+  } = usePersons();
+  const {
+    occasions,
+    loading: occasionsLoading,
+    error: occasionsError,
+    retry: retryOccasions,
+  } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(undefined, () => router.back());
 
   const [addingPerson, setAddingPerson] = useState(false);
@@ -56,7 +66,13 @@ export default function NewTransactionScreen() {
   };
 
   const isLoading = personsLoading || occasionsLoading;
-  const showEmptySheet = isLoading || recordScreenState(persons) === 'noPersons';
+  // A list that could not be read is not "no people yet" (audit Dec 24, #25).
+  const failed = personsError !== null || occasionsError !== null;
+  const retry = () => {
+    if (personsError) retryPersons();
+    if (occasionsError) retryOccasions();
+  };
+  const showEmptySheet = isLoading || failed || recordScreenState(persons) === 'noPersons';
 
   return (
     <>
@@ -68,6 +84,13 @@ export default function NewTransactionScreen() {
       >
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.state} />
+        ) : failed ? (
+          <StateView
+            compact
+            icon="alert"
+            title={t('form.loadFailed')}
+            action={{ label: t('retry'), onPress: retry }}
+          />
         ) : (
           <StateView
             compact

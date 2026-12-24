@@ -184,6 +184,8 @@ export const HASH_FETCH_TIMEOUT_MS = 15_000;
 export type ApkVerification =
   | { status: 'verified' }
   | { status: 'mismatch' }
+  /** The downloaded file could not be read: cleared from the cache by Android, or damaged. */
+  | { status: 'unreadable' }
   | {
       status: 'unverified';
       reason: 'no-hash-asset' | 'hash-fetch-failed' | 'hash-malformed' | 'native-unavailable';
@@ -192,8 +194,8 @@ export type ApkVerification =
 /**
  * Verifies the downloaded APK against the release's published hash. Never throws: anything
  * that stops the check (no hash asset, the hash file unreadable or malformed, the native
- * module predating `sha256File`) is 'unverified', and only an actual difference is a
- * 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
+ * module predating `sha256File`) is 'unverified', an APK that can't be read is 'unreadable', and
+ * only an actual difference is a 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
  * and reports (see the module comment).
  */
 export async function verifyApkFile(
@@ -224,12 +226,10 @@ export async function verifyApkFile(
     }
     actual = await NuqtaAppUpdater.sha256File(fileUri);
   } catch {
-    return { status: 'unverified', reason: 'native-unavailable' };
+    return { status: 'unreadable' };
   }
   const normalized = actual.trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
-    return { status: 'unverified', reason: 'native-unavailable' };
-  }
+  if (!/^[0-9a-f]{64}$/.test(normalized)) return { status: 'unreadable' };
   return normalized === expected ? { status: 'verified' } : { status: 'mismatch' };
 }
 
@@ -407,20 +407,23 @@ async function afterDownload(): Promise<void> {
 /**
  * Every install goes through here (after a download, from a cached download, on leave, on
  * retry), so the hash check lives here and nowhere else: the APK is verified against the
- * release's published hash before Android ever sees it. A mismatch deletes the file and
- * fails as a download failure, so Try again re-downloads (and re-verifies) instead of
+ * release's published hash before Android ever sees it. A mismatch, or a file that can't be read
+ * (audit Dec 24, #20), deletes the file and fails as a download failure, so Try again re-downloads (and re-verifies) instead of
  * retrying the same bad file. 'unverified' installs and reports (see the module comment).
  */
 async function install(stillAway: () => boolean = () => true): Promise<void> {
   const { fileUri, release } = useApkUpdate.getState();
   if (!NuqtaAppUpdater || !fileUri || !release) return;
   const verification = await verifyApkFile(release, fileUri);
-  if (verification.status === 'mismatch') {
+  if (verification.status === 'mismatch' || verification.status === 'unreadable') {
     await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
-    reportError(
-      'apk-update',
-      new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
-    );
+    // Android clearing its cache is ordinary; a file that differs is not.
+    if (verification.status === 'mismatch') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
+      );
+    }
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download', fileUri: null });
     return;
   }

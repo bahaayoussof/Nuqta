@@ -89,7 +89,17 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { person, balance, retryBalance, transactions, loading, error, retry } = usePerson(id);
+  const {
+    person,
+    balance,
+    retryBalance,
+    transactions,
+    transactionsFailed,
+    retryTransactions,
+    loading,
+    error,
+    retry,
+  } = usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -182,7 +192,7 @@ export default function PersonDetailsScreen() {
             accessibilityLabel={t(
               sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest',
             )}
-            hitSlop={spacing.space1}
+            hitSlop={spacing.space2}
             style={({ pressed }) => [
               styles.sortButton,
               {
@@ -200,7 +210,13 @@ export default function PersonDetailsScreen() {
             />
           </Pressable>
         </View>
-        {transactions.length === 0 ? (
+        {transactionsFailed ? (
+          <StateView
+            icon="alert"
+            title={t('transactions:loadFailed')}
+            action={{ label: t('retry'), onPress: retryTransactions }}
+          />
+        ) : transactions.length === 0 ? (
           <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
       </>
@@ -348,7 +364,8 @@ export default function PersonDetailsScreen() {
       {confirming && person ? (
         <DeletePersonSheet
           name={person.name}
-          count={transactions.length}
+          count={transactionsFailed ? null : transactions.length}
+          onRetryCount={retryTransactions}
           deleting={archiving}
           errorText={archiveError && !archiving ? t(archiveError) : null}
           onCancel={closeSheet}

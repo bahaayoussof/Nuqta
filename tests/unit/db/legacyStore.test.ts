@@ -185,7 +185,9 @@ it('a legacy notebook whose tables miss a column this build needs fails the same
     pragma user_version = 4;
   `);
   legacy
-    .prepare(`insert into persons (id, name, created_at, updated_at) values ('p1', 'Amal', 'c', 'u')`)
+    .prepare(
+      `insert into persons (id, name, created_at, updated_at) values ('p1', 'Amal', 'c', 'u')`,
+    )
     .run();
   legacy.close();
 
@@ -194,9 +196,7 @@ it('a legacy notebook whose tables miss a column this build needs fails the same
   expect((error as LocalStoreError).category).toBe('legacy_import_failed');
   // The old notebook is untouched: its rows are still there for the next try.
   const check = new DatabaseSync(join(mockDir, `nuqta-${USER}.db`));
-  expect(check.prepare('SELECT id, name FROM persons').all()).toEqual([
-    { id: 'p1', name: 'Amal' },
-  ]);
+  expect(check.prepare('SELECT id, name FROM persons').all()).toEqual([{ id: 'p1', name: 'Amal' }]);
   check.close();
 });
 
@@ -234,4 +234,17 @@ describe('storeGateStateOf', () => {
     expect(storeGateStateOf(new Error('boom'))).toBe('failed');
     expect(storeGateStateOf(null)).toBe('failed');
   });
+});
+
+// Audit Dec 24, #22: people the user deleted by hand came back at the next start.
+it('a notebook the user emptied by hand stays empty', async () => {
+  writeLegacyNotebook(USER, 'Amal');
+  let store = await openLocalStore();
+  for (const kind of ['transaction', 'occasion', 'person'] as const)
+    for (const { id } of await store.list(kind)) await store.remove(kind, id);
+  expect(await store.counts()).toEqual({ persons: 0, occasions: 0, transactions: 0 });
+
+  await closeLocalStore();
+  store = await openLocalStore();
+  expect(await store.counts()).toEqual({ persons: 0, occasions: 0, transactions: 0 });
 });

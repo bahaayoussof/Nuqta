@@ -92,12 +92,14 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
 const useStyles = createStyles((t) => ({
   bar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     borderTopWidth: hairlineWidth,
     paddingTop: spacing.space2,
-    paddingHorizontal: spacing.space4,
+    // With the tabs sharing the width, this keeps the icons where they were.
+    paddingHorizontal: spacing.space1,
   },
+  // Equal shares of the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
   tab: {
+    flex: 1,
     alignItems: 'center',
     gap: spacing.space1,
     minWidth: 44,

@@ -307,7 +307,9 @@ export function usePerson(id: string) {
   const balances = useBalances();
   const list = useQuery(personTransactionsQueryOptions(id));
   const { refetch } = query;
+  const { refetch: refetchList } = list;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
   const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     person: query.data ?? null,
@@ -316,7 +318,11 @@ export function usePerson(id: string) {
     balance: balances.byPerson ? (balances.byPerson.get(id) ?? NO_BALANCE) : null,
     retryBalance: balances.retry,
     transactions,
-    loading: (query.isPending || balances.loading) && !query.isError,
+    // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #24).
+    transactionsFailed: list.isError && list.data === undefined,
+    retryTransactions,
+    loading:
+      (query.isPending || balances.loading || (list.isPending && !list.isError)) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };

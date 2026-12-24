@@ -105,6 +105,18 @@ export function BottomSheet({
   const { height } = useWindowDimensions();
   const { i18n } = useTranslation();
 
+  // While an action runs, nothing closes the sheet (Back, a tap outside, ✕): if it fails, its error
+  // shows here and nowhere else (audit Dec 24, #32).
+  const busy = Boolean(
+    cancelDisabled ||
+    primaryAction?.loading ||
+    secondaryAction?.loading ||
+    extraActions?.some((action) => action.loading),
+  );
+  const close = () => {
+    if (!busy) onClose();
+  };
+
   // The Modal stays up after `visible` turns false until the sheet has slid out.
   const [rendered, setRendered] = useState(visible);
   if (visible && !rendered) setRendered(true);
@@ -207,7 +219,7 @@ export function BottomSheet({
 
   // A Modal is its own native root, so it does not inherit the app's layout direction.
   return (
-    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={close}>
       {/* 005 D5: a Modal window is not resized for the keyboard on Android, so a focused search
           field hid the picker results under it — lift the sheet above the keyboard. */}
       <KeyboardAvoidingView
@@ -217,7 +229,7 @@ export function BottomSheet({
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdrop }]}>
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
-            onPress={onClose}
+            onPress={close}
             accessible={false}
           />
         </Animated.View>
@@ -251,7 +263,7 @@ export function BottomSheet({
                 </Text>
               </View>
               <Pressable
-                onPress={onClose}
+                onPress={close}
                 accessibilityRole="button"
                 accessibilityLabel={closeAccessibilityLabel}
                 hitSlop={spacing.space2}

@@ -38,7 +38,8 @@ export default function TransactionDetailsScreen() {
   const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { transaction: tx, loading } = useTransaction(id);
+  const { transaction: tx, loading, error, retry } = useTransaction(id);
+  const notFound = error === 'errors.notFound';
   const {
     archive,
     archiving,
@@ -60,11 +61,11 @@ export default function TransactionDetailsScreen() {
     // data, so the transaction stays on screen until `back` instead of flashing "not found".
     body = (
       <StateView
-        icon="bill"
-        title={t('errors.notFound')}
+        icon={notFound ? 'bill' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
         action={{
-          label: t('details.backToList'),
-          onPress: () => router.dismissTo('/transactions' as Href),
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? () => router.dismissTo('/transactions' as Href) : retry,
         }}
       />
     );

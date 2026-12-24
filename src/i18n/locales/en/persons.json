@@ -14,7 +14,7 @@
   },
   "listError": {
     "title": "Couldn't get your people",
-    "body": "The connection dropped midway.\nTry again."
+    "body": "Your data is still on the phone.\nTry again."
   },
   "noResults": {
     "title": "No matching people",
@@ -93,6 +93,7 @@
       "few": "Delete {{name}} and {{n}} transactions",
       "many": "Delete {{name}} and {{n}} transactions"
     },
-    "withTransactionsHint": "They'll be removed for good"
+    "withTransactionsHint": "They'll be removed for good",
+    "countFailed": "We couldn't count their transactions, which are deleted too. Try again."
   }
 }

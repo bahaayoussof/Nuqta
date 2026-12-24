@@ -127,6 +127,15 @@ async function download(): Promise<void> {
   }
 }
 
+/** On Wi-Fi: true. On mobile data: false. Null when the phone can't tell (APKs before 1.0.1). */
+function isUnmetered(): boolean | null {
+  try {
+    return NuqtaAppUpdater ? NuqtaAppUpdater.isUnmeteredNetwork() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Whether an available update waits for the user's Download tap (and shows the card if so).
  * APKs with the native updater (1.0.1+) know the network: on Wi-Fi (unmetered) every update
@@ -136,12 +145,7 @@ async function download(): Promise<void> {
  * an unknown size must not download unlimited (owner, 2026-12-20).
  */
 async function needsApproval(manifest: unknown): Promise<boolean> {
-  let unmetered: boolean | null = null;
-  try {
-    unmetered = NuqtaAppUpdater ? NuqtaAppUpdater.isUnmeteredNetwork() : null;
-  } catch {
-    unmetered = null;
-  }
+  const unmetered = isUnmetered();
   if (unmetered === true) return false;
   const size = await updateDownloadSize(manifest);
   if (unmetered === false || size === null || size > AUTO_DOWNLOAD_LIMIT_BYTES) {
@@ -182,8 +186,10 @@ export function updateInBackground(now: number = Date.now(), force = false): Pro
   if (!updatesEnabled()) return Promise.resolve();
   if (running) return running;
   const { phase, lastCheckAt } = useAppUpdate.getState();
-  // Downloaded already: the restart is all that is left. A big update waits for the user's tap.
-  if (phase === 'ready' || phase === 'large') return Promise.resolve();
+  // Downloaded already: the restart is all that is left.
+  if (phase === 'ready') return Promise.resolve();
+  // It waited for the user's tap on mobile data. On Wi-Fi now, it needs none (audit Dec 24, #21).
+  if (phase === 'large') return isUnmetered() === true ? run(download) : Promise.resolve();
   if (!force && lastCheckAt !== null && now - lastCheckAt < CHECK_INTERVAL_MS) {
     return Promise.resolve();
   }

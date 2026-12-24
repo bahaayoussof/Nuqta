@@ -611,6 +611,25 @@ describe('hash verification before install', () => {
     expect(capture().mock.calls[0][0].message).toContain('native-unavailable');
   });
 
+  // Audit Dec 24, #20: it was installed unchecked, and Try again failed until a restart.
+  test('an APK Android cleared from the cache is not installed: Try again downloads it again', async () => {
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
+    sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk\n`;
+    mockUpdater.sha256File.mockRejectedValueOnce(new Error('ENOENT'));
+    await show();
+    await press();
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
+    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(capture()).not.toHaveBeenCalled();
+
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledTimes(2);
+    await appGoes('background');
+    expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+  });
+
   test("a hash that can't be read does not install: Try again reads it again and installs", async () => {
     releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
     sha256FileText = null; // the hash request fails (no connection, a timeout)

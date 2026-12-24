@@ -24,8 +24,16 @@ const STARTED = 'nuqta.started';
 const BACKUP = 'nuqta.backup';
 const SECURE_STATE = 'nuqta.secureState';
 
-/** Rows the last merge skipped, by reason; null when the last merge skipped none (or none ran). */
-export type MergeSkippedSummary = { total: number; invalid: number; orphaned: number };
+/**
+ * Rows the last merge or restore skipped, by reason; null when it skipped none (or none ran).
+ * `restored`: it was a restore, which has its own words.
+ */
+export type MergeSkippedSummary = {
+  total: number;
+  invalid: number;
+  orphaned: number;
+  restored?: boolean;
+};
 
 export type BackupState = {
   /** The Google account Drive backups go to; null = not linked. */
@@ -49,7 +57,7 @@ export type BackupState = {
   warningsShown: number;
   /** Drive holds another device's newer copy: the user chooses merge / restore / keep mine. */
   conflict: DriveConflict | null;
-  /** Rows the last merge skipped (bad rows, or ones pointing at missing people/occasions). */
+  /** Rows the last merge or restore skipped (bad rows, or ones pointing at missing people/occasions). */
   lastMergeSkipped: MergeSkippedSummary | null;
   /** The Drive id of the "Nuqta" backup folder; looked up again when it no longer exists. */
   driveFolderId: string | null;

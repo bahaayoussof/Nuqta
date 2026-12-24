@@ -614,7 +614,7 @@ test('restore drops the backup’s bad rows instead of taking them on trust', as
   expect(await names()).toEqual(['Basma']);
   expect(await ids('occasions')).toEqual([]);
   expect(await readBackupState()).toMatchObject({
-    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
+    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0, restored: true },
   });
   expect(leftovers()).toEqual([]);
 });

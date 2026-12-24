@@ -172,10 +172,13 @@ export function useRecentTransactions() {
 
 export function useTransaction(id: string) {
   const query = useQuery(transactionDetailQueryOptions(id));
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
   return {
     transaction: query.data ?? null,
     loading: query.isPending && !query.isError,
     error: query.isError ? transactionsErrorKey(query.error) : null,
+    retry,
   };
 }
 
