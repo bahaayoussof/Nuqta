@@ -1,7 +1,9 @@
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DatePickerSheet, type DatePickerSheetProps } from '@/components/DatePickerSheet';
+import i18n from '@/i18n';
 import { formatCalendarDate } from '@/lib/dates';
 
 // Counts the per-day `Intl` formats (one spoken label per day cell) without changing them.
@@ -89,5 +91,41 @@ describe('DatePickerSheet render cost', () => {
     );
     act(() => day.props.onPress());
     expect(picked).toEqual(['2026-03-14']);
+  });
+});
+
+// Zaki, Dec 24: the chosen day's number sat above the middle of its circle (Tajawal draws it high).
+describe('the numbers in the middle of their circles', () => {
+  const shifts = (selected: string) => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        <SafeAreaProvider initialMetrics={metrics}>
+          <DatePickerSheet {...props(true)} selected={selected} />
+        </SafeAreaProvider>,
+      );
+    });
+    const days = renderer.root
+      .findAllByType(Text)
+      .filter((n) => typeof n.props.children === 'number')
+      .map((n) => JSON.stringify(StyleSheet.flatten(n.props.style).transform ?? null));
+    act(() => renderer.unmount());
+    return days;
+  };
+
+  test.each(['2026-03-04', '2026-03-14'])('%s: every day is lowered alike', (selected) => {
+    const days = shifts(selected);
+    expect(days).toHaveLength(31);
+    // All of them, so the chosen day stays on the line of its week.
+    const { fontScale } = Dimensions.get('window');
+    expect(new Set(days)).toEqual(
+      new Set([JSON.stringify([{ translateY: 15 * fontScale * 0.16 }])]),
+    );
+  });
+
+  test('English: the phone’s own font is centred already', async () => {
+    await act(async () => void (await i18n.changeLanguage('en')));
+    expect(new Set(shifts('2026-03-14'))).toEqual(new Set(['null']));
+    await act(async () => void (await i18n.changeLanguage('ar')));
   });
 });

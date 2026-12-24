@@ -15,7 +15,16 @@ import {
 
 import { BottomSheet } from './BottomSheet';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredNumber } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared date picker (DESIGN.md §10 date selector, research R5, B1 = A — no dependency): a month
@@ -104,6 +113,8 @@ const MonthGrid = memo(function MonthGrid({
 }) {
   const styles = useStyles();
   const colors = useColors();
+  // Every day, not only the one in a circle: a week's numbers stay on one line.
+  const centred = useCentredNumber(useLanguageTokens().typography.body.fontSize);
   return monthGrid(year, month, weekStart).map((week, row) => (
     <View key={row} style={styles.week}>
       {week.map((iso, column) => {
@@ -131,6 +142,7 @@ const MonthGrid = memo(function MonthGrid({
               <Text
                 style={[
                   styles.dayLabel,
+                  centred,
                   (isSelected || isToday) && styles.dayLabelStrong,
                   { color: isSelected ? colors.primaryText : colors.textPrimary },
                 ]}

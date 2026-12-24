@@ -12,8 +12,7 @@ import {
   useLanguageTokens,
 } from '@/theme/tokens';
 
-/** Tajawal draws this share of the font size above the middle of its line (see SettingsRow). */
-const DIGIT_LIFT_EM = 0.16;
+import { useCentredNumber } from './opticalCentring';
 
 const PADDING_Y = 3;
 
@@ -27,9 +26,10 @@ export function CountedTitle({ title, count }: { title: string; count: number })
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const { i18n } = useTranslation();
-  const { fontFamily, typography } = useLanguageTokens();
+  const { typography } = useLanguageTokens();
   const { fontScale } = useWindowDimensions();
   const { fontSize, lineHeight } = typography.caption;
+  const centred = useCentredNumber(fontSize);
   const number = formatNumber(count, i18n.language === 'en' ? 'en' : 'ar');
   return (
     <View
@@ -53,17 +53,7 @@ export function CountedTitle({ title, count }: { title: string; count: number })
             },
           ]}
         >
-          <Text
-            style={[
-              styles.count,
-              { color: colors.textMuted },
-              fontFamily === 'Tajawal' && {
-                transform: [{ translateY: fontSize * fontScale * DIGIT_LIFT_EM }],
-              },
-            ]}
-          >
-            {number}
-          </Text>
+          <Text style={[styles.count, { color: colors.textMuted }, centred]}>{number}</Text>
         </View>
       ) : null}
     </View>
