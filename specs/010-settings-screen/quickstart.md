@@ -8,8 +8,8 @@ proof of device behaviour; appearance, status bar and layout are checked on the 
 ## 0. Prerequisites
 
 - Branch `feature/010-settings-screen`, dependencies installed (no new ones in 010).
-- Phone `6f0d74d8` on the **DEV build** (owner preference): `android/gradlew -p android assembleDebug`,
-  `adb -s 6f0d74d8 install -r android/app/build/outputs/apk/debug/app-debug.apk`, own Metro on a free
+- Phone `<serial>` on the **DEV build** (owner preference): `android/gradlew -p android assembleDebug`,
+  `adb -s <serial> install -r android/app/build/outputs/apk/debug/app-debug.apk`, own Metro on a free
   port + `adb reverse tcp:8081 tcp:<port>` (never reuse another session's Metro). The new Solar icons
   are JS only, but a fresh debug build avoids a stale bundle.
 - Account "Tester 005" stays intact; no seed data written into it without owner OK.

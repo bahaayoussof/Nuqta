@@ -38,7 +38,7 @@ dependencies.**
 **Testing**: Jest (`jest-expo` preset) + react-test-renderer; global AsyncStorage mock
 (`tests/setup.ts`); Solar stubs via `moduleNameMapper`. Phone pass on the DEV build.
 
-**Target Platform**: Android (phone `6f0d74d8`, OnePlus, Android 15); Arabic RTL default, English ready.
+**Target Platform**: Android (phone `<serial>`, OnePlus, Android 15); Arabic RTL default, English ready.
 
 **Project Type**: Mobile app (single Expo project, `src/` + `tests/`).
 

@@ -264,7 +264,7 @@ No separate foundational work. The shared pieces (`SettingsRow`, icons, the `syn
 
   **Verify**: all numbers are recorded, with 0 failed. **Gate**: G-full.
 
-- [ ] T016 Full phone pass per [quickstart.md](quickstart.md) §0–§5 on the **DEV build** on phone `6f0d74d8` (owner preference). Build it with `android/gradlew -p android assembleDebug`, then `adb -s 6f0d74d8 install -r …/app-debug.apk`, then start your own Metro on a free port and run `adb reverse` (never reuse or kill other sessions' Metro).
+- [ ] T016 Full phone pass per [quickstart.md](quickstart.md) §0–§5 on the **DEV build** on phone `<serial>` (owner preference). Build it with `android/gradlew -p android assembleDebug`, then `adb -s <serial> install -r …/app-debug.apk`, then start your own Metro on a free port and run `adb reverse` (never reuse or kill other sessions' Metro).
   - Run quickstart §2 (appearance 2.1–2.8), §3 (sync row 3.1–3.7) and §4 (Settings, About, Version 4.1–4.8).
   - In 4.8 the owner judges the Solar Broken `palette` and `cloud-check` drawings.
   - Tap only by label from a fresh uiautomator dump, and refuse destructive labels (cerebrum).
@@ -394,7 +394,7 @@ Not checked from here: 2.7 sign-out/in, 2.8/3.7 TalkBack, 3.6 blocked change, 4.
 
 ### TalkBack, English pass and icon alignment (2026-12-10)
 
-- **TalkBack** (accessibility tree, phone 6f0d74d8): rows with `onPress` = Button + label; radios تلقائي/فاتح/داكن = RadioButton with checked state; Switch labelled النسخ الاحتياطي with checked state. **Finding**: read-only rows (المظهر, النسخ الاحتياطي, الإصدار) are exposed `enabled=false` (from `disabled={!onPress}`), so TalkBack says "disabled". Not fixed. Accessibility settings restored to baseline. Files: `D:/Android/nuqta-010-evidence/t016/talkback/`.
+- **TalkBack** (accessibility tree, phone <serial>): rows with `onPress` = Button + label; radios تلقائي/فاتح/داكن = RadioButton with checked state; Switch labelled النسخ الاحتياطي with checked state. **Finding**: read-only rows (المظهر, النسخ الاحتياطي, الإصدار) are exposed `enabled=false` (from `disabled={!onPress}`), so TalkBack says "disabled". Not fixed. Accessibility settings restored to baseline. Files: `D:/Android/nuqta-010-evidence/t016/talkback/`.
 - **English** (temporary `appLanguage = 'en'`, reverted, sha256 checked): Settings, About and the tab bar in light/dark at font 1.0/2.0. LTR layout, chevrons point right, About back chevron points left, credit line and Version LTR, no truncation. Files: `D:/Android/nuqta-010-evidence/t016/english/`.
 - **Icon alignment** (`SettingsRow`): one-line rows lift icon + chevron by `fontSize × fontScale × ICON_OPTICAL_LIFT_EM` (Tajawal 0.19 measured, owner set 0.16; system font 0); wrapped rows stay centred on the row. Arabic icon − text-body: before +8 to +11.5 px, 0.19 −0.5 to +1, 0.16 +0.5 to +2.5. English at 0: −1 to +0.5 (Backup +2, cloud shape). Files: `align-before-after-ar-dark-1.png`, `english/align-after-en-sheet.png`.
 - Gates: tsc 0, test tsc 0, lint 0, Prettier clean on SettingsRow.tsx, Jest 989 passed / 59 skipped / 0 failed.
