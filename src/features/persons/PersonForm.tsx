@@ -63,10 +63,15 @@ export function PersonForm({
     ...options,
     defaultValues: initialValues ?? emptyPersonValues(initialName),
   });
-  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
+  const { isDirty, isSubmitSuccessful } = useFormState({ control });
+  useReportDirty(isDirty, onDirtyChange);
   // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).
   const phoneCountry = useWatch({ control, name: 'phoneCountry' });
-  const known = useMemo(() => knownPeople(people, selfId), [people, selfId]);
+  // Once saved, the person just added is in the list too: no hint about them as the form closes.
+  const known = useMemo(
+    () => knownPeople(isSubmitSuccessful ? NO_PEOPLE : people, selfId),
+    [isSubmitSuccessful, people, selfId],
+  );
   const phoneSections = useMemo(
     () => ({
       device: t('form.phoneCountryDevice'),
