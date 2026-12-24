@@ -72,6 +72,8 @@
     "backToList": "رجوع للأشخاص",
     "balanceFailed": "تعذّر تحميل الرصيد.",
     "statsTransactions": "المعاملات",
+    "notesMore": "المزيد",
+    "notesLess": "أقل",
     "statsLastTransaction": "آخر معاملة",
     "addTransaction": "إضافة معاملة"
   },

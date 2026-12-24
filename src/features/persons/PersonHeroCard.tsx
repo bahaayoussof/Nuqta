@@ -10,6 +10,9 @@ import { formatAmount, formatNumber } from '@/lib/money';
 import { Icon } from '@/components/Icon';
 import { createStyles, heroCard, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
+/** A closed note's lines. */
+const NOTE_LINES = 2;
+
 export interface PersonHeroCardProps {
   name: string;
   subtitle?: string;
@@ -121,6 +124,8 @@ export function PersonHeroCard({
   const { t, i18n } = useTranslation('persons');
   // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
   const [notesOpen, setNotesOpen] = useState(false);
+  // Longer than that: only then "More" shows and the note answers to a tap (Zaki, Dec 24).
+  const [notesLong, setNotesLong] = useState<boolean | null>(null); // null until measured
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const isRtl = i18n.dir() === 'rtl';
@@ -368,22 +373,40 @@ export function PersonHeroCard({
         {trimmedNotes ? (
           <Pressable
             onPress={() => setNotesOpen((open) => !open)}
-            accessibilityRole="button"
+            disabled={notesLong === false}
+            accessibilityRole={notesLong === false ? undefined : 'button'}
             accessibilityLabel={trimmedNotes}
-            accessibilityState={{ expanded: notesOpen }}
+            accessibilityState={notesLong === false ? undefined : { expanded: notesOpen }}
             hitSlop={spacing.space2}
             style={styles.notesRow}
           >
             <View style={styles.notesIcon}>
               <Icon name="note" size={14} color={tone.icon} />
             </View>
-            <Text
-              style={[styles.notesText, { color: tone.label }]}
-              numberOfLines={notesOpen ? undefined : 2}
-              ellipsizeMode="tail"
-            >
-              {trimmedNotes}
-            </Text>
+            <View style={styles.notesBody}>
+              <Text
+                style={[styles.notesText, { color: tone.label }]}
+                numberOfLines={notesOpen ? undefined : NOTE_LINES}
+                ellipsizeMode="tail"
+              >
+                {trimmedNotes}
+              </Text>
+              {/* The whole note, unseen: a Text cut at two lines cannot say that there was more. */}
+              <Text
+                testID="person-notes-measure"
+                style={[styles.notesText, styles.notesMeasure]}
+                onTextLayout={(e) => setNotesLong(e.nativeEvent.lines.length > NOTE_LINES)}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+              >
+                {trimmedNotes}
+              </Text>
+              {notesLong ? (
+                <Text style={[styles.notesToggle, { color: tone.primary }]}>
+                  {t(notesOpen ? 'details.notesLess' : 'details.notesMore')}
+                </Text>
+              ) : null}
+            </View>
           </Pressable>
         ) : null}
       </View>
@@ -441,7 +464,7 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
   },
   notesRow: {
-    marginTop: 10,
+    marginTop: spacing.space4, // sets the note apart from the boxes without a line
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
@@ -449,11 +472,28 @@ const useStyles = createStyles((t) => ({
   notesIcon: {
     marginTop: 2,
   },
-  notesText: {
+  notesBody: {
     flex: 1,
+    alignItems: 'flex-start',
+  },
+  notesText: {
     fontFamily: t.fontFamily,
     fontSize: 12,
     lineHeight: 17,
+  },
+  notesMeasure: {
+    position: 'absolute',
+    top: 0,
+    start: 0,
+    end: 0,
+    opacity: 0,
+  },
+  notesToggle: {
+    marginTop: spacing.space1,
+    fontFamily: t.fontFamily,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   balanceLabel: {
     fontFamily: t.fontFamily,

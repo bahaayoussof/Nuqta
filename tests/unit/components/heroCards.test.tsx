@@ -247,32 +247,65 @@ describe('PersonHeroCard layout', () => {
     });
     return tree!.root;
   };
-  const strings = (root: ReactTestInstance) =>
-    root.findAllByType(Text).map((n) => String(n.props.children));
+  /** What the card shows: the unseen copy that measures the note is not part of it. */
+  const shown = (root: ReactTestInstance) =>
+    root.findAllByType(Text).filter((n) => n.props.testID !== 'person-notes-measure');
+  const strings = (root: ReactTestInstance) => shown(root).map((n) => String(n.props.children));
+  /** The phone says how many lines the whole note takes. */
+  const measure = (root: ReactTestInstance, lines: number) =>
+    act(() =>
+      root
+        .findAllByType(Text)
+        .find((n) => n.props.testID === 'person-notes-measure')!
+        .props.onTextLayout({ nativeEvent: { lines: Array(lines).fill({}) } }),
+    );
+  const notePress = (root: ReactTestInstance) =>
+    root
+      .findAllByProps({ accessibilityLabel: LONG })
+      .find((n) => typeof n.props.onPress === 'function')!;
 
   // Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
   test.each([0, 2])(
-    'the note is last (%s transactions): two lines, and a tap opens and closes it',
+    'a long note is last (%s transactions): two lines and "المزيد"; a tap opens it, another closes it',
     (count) => {
       const root = show({ transactionCount: count });
-      const before = strings(root);
-      expect(before.at(-1)).toBe(LONG);
-      const lines = () => root.findAllByType(Text).at(-1)!.props.numberOfLines;
-      const tap = () =>
-        act(() =>
-          root
-            .findAllByProps({ accessibilityLabel: LONG })
-            .find((n) => typeof n.props.onPress === 'function')!
-            .props.onPress(),
-        );
+      const above = strings(root).slice(0, -1);
+      measure(root, 9);
+      const lines = () => shown(root).at(-2)!.props.numberOfLines;
+      const tap = () => act(() => notePress(root).props.onPress());
+      expect(strings(root)).toEqual([...above, LONG, 'المزيد']);
       expect(lines()).toBe(2);
       tap();
+      expect(strings(root)).toEqual([...above, LONG, 'أقل']); // only the card's bottom moves
       expect(lines()).toBeUndefined();
-      expect(strings(root)).toEqual(before); // still last: only the card's bottom moves
       tap();
+      expect(strings(root)).toEqual([...above, LONG, 'المزيد']);
       expect(lines()).toBe(2);
     },
   );
+
+  test.each([1, 2])('a note of %s lines has no "المزيد" and nothing to tap', (count) => {
+    const root = show();
+    measure(root, count);
+    expect(strings(root).at(-1)).toBe(LONG);
+    expect(notePress(root).props.disabled).toBe(true);
+    // The same note on a larger text size wraps further: it shows then.
+    measure(root, 3);
+    expect(strings(root).at(-1)).toBe('المزيد');
+    expect(notePress(root).props.disabled).toBe(false);
+  });
+
+  test('English says More and Less', async () => {
+    await act(async () => void (await i18n.changeLanguage('en')));
+    const root = show();
+    measure(root, 5);
+    expect(strings(root).at(-1)).toBe('More');
+    act(() => notePress(root).props.onPress());
+    expect(strings(root).at(-1)).toBe('Less');
+    act(() => tree?.unmount());
+    tree = null;
+    await i18n.changeLanguage('ar');
+  });
 
   test('a note adds nothing above itself, so the amount stays where it was', () => {
     const withNote = strings(show());

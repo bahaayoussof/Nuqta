@@ -72,6 +72,8 @@
     "backToList": "Back to people",
     "balanceFailed": "Couldn't load the balance.",
     "statsTransactions": "Transactions",
+    "notesMore": "More",
+    "notesLess": "Less",
     "statsLastTransaction": "Last transaction",
     "addTransaction": "Add transaction"
   },
