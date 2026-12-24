@@ -1,12 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient, RadialGradient, Stop } from 'react-native-svg';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
 import { KhalisLettering } from '@/features/home/KhalisLettering';
-import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
-import { colorsLight, homeHero } from '@/theme/tokens';
+import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
+import { colorsLight, heroCard, homeHero } from '@/theme/tokens';
 import i18n from '@/i18n';
 
 const mockScheme = jest.fn<'light' | 'dark', []>(() => 'light');
@@ -222,34 +222,77 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
   });
 });
 
-// Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
-test('tapping the notes on the person card opens them whole, and closes them again', async () => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(
-      <PersonHeroCard
-        name="علي"
-        notes="ملاحظة طويلة"
-        balanceMinor={0n}
-        status="settled"
-        currencyLabel="ج.م"
-        transactionCount={0}
-      />,
-    );
+// Zaki, Dec 24: the status under the wallet, the note last and whole, and no divider.
+describe('PersonHeroCard layout', () => {
+  const LONG = 'ملاحظة طويلة جداً. '.repeat(60).trim();
+  const STATES = [
+    ['settled', 0n, 'خالص'],
+    ['negative', -5000n, 'ليك فلوس'],
+    ['positive', 5000n, 'عليك فلوس'],
+  ] as const;
+  const show = (props: Partial<PersonHeroCardProps> = {}) => {
+    act(() => {
+      tree = create(
+        <PersonHeroCard
+          name="علي"
+          notes={LONG}
+          balanceMinor={5000n}
+          status="positive"
+          currencyLabel="ج.م"
+          transactionCount={2}
+          lastTransactionDate="2026-12-10"
+          {...props}
+        />,
+      );
+    });
+    return tree!.root;
+  };
+  const strings = (root: ReactTestInstance) =>
+    root.findAllByType(Text).map((n) => String(n.props.children));
+
+  test.each([0, 2])('the whole note is the last thing in the card (%s transactions)', (count) => {
+    const root = show({ transactionCount: count });
+    expect(strings(root).at(-1)).toBe(LONG);
+    const note = root.findAllByType(Text).at(-1)!;
+    expect(note.props.numberOfLines).toBeUndefined();
+    expect(note.props.onPress).toBeUndefined();
   });
-  const note = () =>
-    tree.root.findAllByType(Text).find((n) => n.props.children === 'ملاحظة طويلة')!;
-  const tap = () =>
-    act(async () =>
-      tree.root
-        .findAllByProps({ accessibilityLabel: 'ملاحظة طويلة' })
-        .find((n) => typeof n.props.onPress === 'function')!
-        .props.onPress(),
+
+  test('a note adds nothing above itself, so the amount stays where it was', () => {
+    const withNote = strings(show());
+    act(() => tree?.unmount());
+    const without = strings(show({ notes: '  ' }));
+    expect(withNote.slice(0, -1)).toEqual(without);
+  });
+
+  test.each(STATES)('%s: the status sits right under the wallet', (status, balanceMinor, label) => {
+    const column = show({ status, balanceMinor }).find(
+      (n) => typeof n.type === 'string' && n.props.testID === 'person-hero-status',
     );
-  expect(note().props.numberOfLines).toBe(2);
-  await tap();
-  expect(note().props.numberOfLines).toBeUndefined();
-  await tap();
-  expect(note().props.numberOfLines).toBe(2);
-  await act(async () => tree.unmount());
+    expect(flatStyle(column).flexDirection).toBeUndefined(); // a column
+    expect(column.findAllByType(Icon).map((n) => n.props.name)).toEqual(['wallet']);
+    expect(strings(column)).toEqual([label]);
+  });
+
+  test.each([
+    ['light', 'settled', colorsLight.neutral],
+    ['light', 'negative', heroCard.light.stateText.received],
+    ['light', 'positive', heroCard.light.stateText.paid],
+    ['dark', 'settled', heroCard.dark.text.secondary],
+    ['dark', 'negative', heroCard.dark.stateText.received],
+    ['dark', 'positive', heroCard.dark.stateText.paid],
+  ] as const)('%s, %s: the badge takes its state colour', (scheme, status, color) => {
+    mockScheme.mockReturnValue(scheme);
+    const root = show({ status });
+    const label = STATES.find(([s]) => s === status)![2];
+    const badge = root.findAllByType(Text).find((n) => n.props.children === label)!;
+    expect(flatStyle(badge).color).toBe(color);
+  });
+
+  test('no divider line inside the card', () => {
+    for (const view of show().findAllByType(View)) {
+      const { height } = flatStyle(view) ?? {};
+      expect(height === undefined || Number(height) > 1).toBe(true);
+    }
+  });
 });

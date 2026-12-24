@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import type { BalanceStatus } from '@/lib/balance';
@@ -8,7 +8,7 @@ import { formatMonthDay } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 
 import { Icon } from '@/components/Icon';
-import { createStyles, heroCard, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { createStyles, heroCard, useColors, useElevationScheme } from '@/theme/tokens';
 
 export interface PersonHeroCardProps {
   name: string;
@@ -100,8 +100,10 @@ function getStateTheme(
 }
 
 /**
- * Full-width person detail hero card: identity row with wallet badge, derived net balance with
- * status chip, and (when transactions exist) count + last transaction date boxes.
+ * Full-width person detail hero card: identity row with the wallet badge and the status chip right
+ * under it, derived net balance, (when transactions exist) count + last transaction date boxes, and
+ * the notes last, whole (Zaki, Dec 24): a long note only grows the card downward, so nothing above
+ * it moves.
  */
 export function PersonHeroCard({
   name,
@@ -117,8 +119,6 @@ export function PersonHeroCard({
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const { t, i18n } = useTranslation('persons');
-  // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
-  const [notesOpen, setNotesOpen] = useState(false);
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const isRtl = i18n.dir() === 'rtl';
@@ -246,52 +246,32 @@ export function PersonHeroCard({
                 {subtitle}
               </Text>
             ) : null}
-            {trimmedNotes ? (
-              <Pressable
-                onPress={() => setNotesOpen((open) => !open)}
-                accessibilityRole="button"
-                accessibilityLabel={trimmedNotes}
-                accessibilityState={{ expanded: notesOpen }}
-                hitSlop={spacing.space2}
-                style={styles.notesRow}
-              >
-                <View style={styles.notesIcon}>
-                  <Icon name="note" size={14} color={tone.icon} />
-                </View>
-                <Text
-                  style={[styles.notesText, { color: tone.label }]}
-                  numberOfLines={notesOpen ? undefined : 2}
-                  ellipsizeMode="tail"
-                >
-                  {trimmedNotes}
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
-          <View
-            style={[
-              styles.walletBadge,
-              {
-                backgroundColor: tone.badgeBg,
-                borderColor: tone.badgeBorder,
-              },
-            ]}
-          >
-            <Icon name="wallet" size={22} color={tone.icon} />
+          <View testID="person-hero-status" style={styles.statusColumn}>
+            <View
+              style={[
+                styles.walletBadge,
+                {
+                  backgroundColor: tone.badgeBg,
+                  borderColor: tone.badgeBorder,
+                },
+              ]}
+            >
+              <Icon name="wallet" size={22} color={tone.icon} />
+            </View>
+            <View
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: stateTheme.chipBg,
+                  borderColor: stateTheme.chipBorder,
+                },
+              ]}
+            >
+              <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
+              <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
+            </View>
           </View>
-        </View>
-
-        <View
-          style={[
-            styles.chip,
-            {
-              backgroundColor: stateTheme.chipBg,
-              borderColor: stateTheme.chipBorder,
-            },
-          ]}
-        >
-          <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
-          <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
         </View>
 
         <Text style={[styles.balanceLabel, { color: tone.label }]}>
@@ -382,6 +362,15 @@ export function PersonHeroCard({
             </View>
           </View>
         ) : null}
+
+        {trimmedNotes ? (
+          <View style={styles.notesRow}>
+            <View style={styles.notesIcon}>
+              <Icon name="note" size={14} color={tone.icon} />
+            </View>
+            <Text style={[styles.notesText, { color: tone.label }]}>{trimmedNotes}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -437,7 +426,7 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
   },
   notesRow: {
-    marginTop: 6,
+    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
@@ -488,10 +477,13 @@ const useStyles = createStyles((t) => ({
     paddingBottom: 6,
     flexShrink: 0,
   },
+  statusColumn: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+  },
   chip: {
-    alignSelf: 'flex-end',
     marginTop: 6,
-    height: 26,
+    minHeight: 26, // grows with a large text size
     borderRadius: 8,
     paddingHorizontal: 10,
     borderWidth: 1,
