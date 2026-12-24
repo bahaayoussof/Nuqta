@@ -28,7 +28,7 @@ describe('Button destructive-text (012)', () => {
     const style = pressableStyle(tree);
     expect(style.backgroundColor).toBe('transparent');
     expect(style.borderWidth).toBe(0);
-    expect(style.height).toBe(componentSize.buttonHeight);
+    expect(style.minHeight).toBe(componentSize.buttonHeight);
     const label = tree.root.findByType(Text);
     expect(label.props.children).toBe('حذف الحساب نهائياً');
     expect(StyleSheet.flatten(label.props.style).color).toBe(colorsLight.destructive);
@@ -43,12 +43,12 @@ describe('Button destructive-text (012)', () => {
     ).toEqual(['احفظ']);
     // Full-width label stretches so Android cannot wrap its last word (D6-007, bug-012).
     expect(StyleSheet.flatten(tree.root.findByType(Text).props.style).alignSelf).toBe('stretch');
-    expect(pressableStyle(tree).height).toBe(componentSize.buttonHeight);
+    expect(pressableStyle(tree).minHeight).toBe(componentSize.buttonHeight);
 
     const loading = await render(<Button label="احفظ" loading />);
     expect(loading.root.findAllByType(Text)).toHaveLength(0);
     expect(loading.root.findAllByType(ActivityIndicator)).toHaveLength(1);
-    expect(pressableStyle(loading).height).toBe(componentSize.buttonHeight);
+    expect(pressableStyle(loading).minHeight).toBe(componentSize.buttonHeight);
   });
 
   it('calls onPress, and not when disabled', async () => {

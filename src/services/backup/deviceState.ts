@@ -4,11 +4,18 @@
 // The sensitive half (the linked account, the last backup's id, the Drive folder id) lives in the
 // Android Keystore through expo-secure-store (L7); the operational half (timestamps, the last
 // error, the warning's clock, the conflict) stays in AsyncStorage. An old build's AsyncStorage
-// copy is read once and moved over. When the Keystore cannot be read or written, the AsyncStorage
-// copy is used instead — the app keeps working, it just does not get the Keystore's protection.
+// copy is read once and moved over.
+//
+// A Keystore read that fails is not "nothing stored" (audit Dec 24, #8: one failed read signed the
+// phone out of Drive for good, because the next write saved the empty answer). It is tried again,
+// then answered from the copy last read in this run; with neither, the state says `linkLost` and
+// nothing is written over the Keystore. A Keystore write that fails leaves the sensitive half in
+// AsyncStorage, where it wins over the older Keystore copy and moves over on the next read.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+
+import { reportError } from '@/services/diagnostics/sentry';
 
 import type { BackupErrorCode } from './errors';
 
@@ -17,8 +24,16 @@ const STARTED = 'nuqta.started';
 const BACKUP = 'nuqta.backup';
 const SECURE_STATE = 'nuqta.secureState';
 
-/** Rows the last merge skipped, by reason; null when the last merge skipped none (or none ran). */
-export type MergeSkippedSummary = { total: number; invalid: number; orphaned: number };
+/**
+ * Rows the last merge or restore skipped, by reason; null when it skipped none (or none ran).
+ * `restored`: it was a restore, which has its own words.
+ */
+export type MergeSkippedSummary = {
+  total: number;
+  invalid: number;
+  orphaned: number;
+  restored?: boolean;
+};
 
 export type BackupState = {
   /** The Google account Drive backups go to; null = not linked. */
@@ -42,12 +57,17 @@ export type BackupState = {
   warningsShown: number;
   /** Drive holds another device's newer copy: the user chooses merge / restore / keep mine. */
   conflict: DriveConflict | null;
-  /** Rows the last merge skipped (bad rows, or ones pointing at missing people/occasions). */
+  /** Rows the last merge or restore skipped (bad rows, or ones pointing at missing people/occasions). */
   lastMergeSkipped: MergeSkippedSummary | null;
   /** The Drive id of the "Nuqta" backup folder; looked up again when it no longer exists. */
   driveFolderId: string | null;
   /** More than one "Nuqta" folder was found on Drive; the app uses the oldest (L6). */
   driveFolderDuplicate: boolean;
+  /**
+   * Drive was linked on this phone, but the account can't be read from the Keystore now: backups
+   * are stopped, and the screens ask to sign in again. Worked out on every read, never stored.
+   */
+  linkLost: boolean;
 };
 
 type DriveConflict = { fileId: string; createdAt: number };
@@ -67,6 +87,7 @@ export const EMPTY_BACKUP_STATE: BackupState = {
   lastMergeSkipped: null,
   driveFolderId: null,
   driveFolderDuplicate: false,
+  linkLost: false,
 };
 
 /** The Nuqta folder id, kept in this device's backup state. */
@@ -102,19 +123,42 @@ const SENSITIVE_KEYS = [
   'driveFolderId',
 ] as const;
 
-/** The Keystore copy; null when there is none or it cannot be read. */
-async function readSecureState(): Promise<SecureState | null> {
+/** What AsyncStorage holds: the operational half, and `linked`, which outlives a lost Keystore. */
+type StoredState = Partial<Omit<BackupState, 'linkLost'>> & { linked?: boolean };
+
+/** The Keystore copy as last read or written in this run: a later read that fails answers with it. */
+let lastSecure: SecureState | null = null;
+let readFailureReported = false;
+
+const KEYSTORE_RETRY_MS = 100;
+
+/** A Keystore read, tried twice: Android's Keystore can be busy for a moment. Throws when both fail. */
+async function readKeystore(key: string): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(key);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, KEYSTORE_RETRY_MS));
+    return SecureStore.getItemAsync(key);
+  }
+}
+
+/** The Keystore copy, or why there is none: nothing stored (or not readable JSON), or a failed read. */
+async function readSecureState(): Promise<SecureState | 'none' | 'failed'> {
   let raw: string | null;
   try {
-    raw = await SecureStore.getItemAsync(SECURE_STATE);
-  } catch {
-    return null;
+    raw = await readKeystore(SECURE_STATE);
+  } catch (e) {
+    // Reported once per run, so how often phones hit this is known.
+    if (!readFailureReported) reportError('backup-keystore', e);
+    readFailureReported = true;
+    return lastSecure ?? 'failed';
   }
-  if (!raw) return null;
+  if (!raw) return 'none';
   try {
-    return { ...EMPTY_SECURE_STATE, ...(JSON.parse(raw) as Partial<SecureState>) };
+    lastSecure = { ...EMPTY_SECURE_STATE, ...(JSON.parse(raw) as Partial<SecureState>) };
+    return lastSecure;
   } catch {
-    return null;
+    return 'none';
   }
 }
 
@@ -122,6 +166,7 @@ async function readSecureState(): Promise<SecureState | null> {
 async function writeSecureState(state: SecureState): Promise<boolean> {
   try {
     await SecureStore.setItemAsync(SECURE_STATE, JSON.stringify(state));
+    lastSecure = state;
     return true;
   } catch {
     return false;
@@ -134,10 +179,11 @@ let deviceId: string | null = null;
 export async function getDeviceId(): Promise<string> {
   if (deviceId) return deviceId;
   let stored: string | null = null;
+  let readFailed = false;
   try {
-    stored = await SecureStore.getItemAsync(DEVICE_ID);
+    stored = await readKeystore(DEVICE_ID);
   } catch {
-    stored = null;
+    readFailed = true;
   }
   if (!stored) {
     // An old build kept the id in AsyncStorage; move it over instead of minting a new one.
@@ -146,6 +192,9 @@ export async function getDeviceId(): Promise<string> {
   deviceId = stored ?? randomUUID();
   if (!stored) {
     try {
+      // After a failed read the Keystore may still hold this phone's id: never write over it, or
+      // Drive's backups would look like another phone's from now on.
+      if (readFailed) throw new Error('keystore unreadable');
       await SecureStore.setItemAsync(DEVICE_ID, deviceId);
     } catch {
       await AsyncStorage.setItem(DEVICE_ID, deviceId).catch(() => undefined);
@@ -154,46 +203,88 @@ export async function getDeviceId(): Promise<string> {
   return deviceId;
 }
 
-export async function readBackupState(): Promise<BackupState> {
+async function readStoredState(): Promise<StoredState> {
   const raw = await AsyncStorage.getItem(BACKUP);
-  let stored: Partial<BackupState> & { lastBackupAt?: number | null } = {};
-  if (raw) {
-    try {
-      // `lastBackupAt` was the name of `lastSuccessAt` before the two timestamps were split.
-      const { lastBackupAt, ...rest } = JSON.parse(raw) as Partial<BackupState> & {
-        lastBackupAt?: number | null;
-      };
-      stored = { lastSuccessAt: lastBackupAt ?? null, ...rest };
-    } catch {
-      stored = {};
-    }
+  if (!raw) return {};
+  try {
+    // `lastBackupAt` was the name of `lastSuccessAt` before the two timestamps were split.
+    const { lastBackupAt, ...rest } = JSON.parse(raw) as StoredState & {
+      lastBackupAt?: number | null;
+    };
+    return { lastSuccessAt: lastBackupAt ?? null, ...rest };
+  } catch {
+    return {};
   }
+}
+
+/** The state, and whether the Keystore copy is known (false after a failed read). */
+async function readState(): Promise<{ state: BackupState; secureKnown: boolean }> {
+  const { linked, ...stored } = await readStoredState();
   const secure = await readSecureState();
-  if (secure) return { ...EMPTY_BACKUP_STATE, ...stored, ...secure };
-  // No Keystore copy: an old build's AsyncStorage copy is used once and moved over.
-  const sensitive: Partial<SecureState> = {};
-  let hasSensitive = false;
+  // The sensitive half in AsyncStorage: an old build's copy, or one a failed Keystore write left
+  // there. Either way it is the newer one: it goes away once the Keystore holds it.
+  const newer: Partial<SecureState> = {};
+  let hasNewer = false;
   for (const key of SENSITIVE_KEYS) {
-    const value = stored[key];
-    if (value !== undefined && value !== null) {
-      (sensitive as Record<string, unknown>)[key] = value;
-      hasSensitive = true;
-    }
+    if (!(key in stored)) continue;
+    newer[key] = stored[key] ?? null;
+    if (secure === 'none' ? newer[key] !== null : true) hasNewer = true;
   }
-  if (hasSensitive) {
-    const next = { ...EMPTY_SECURE_STATE, ...sensitive };
+  if (hasNewer) {
+    const next = { ...(typeof secure === 'string' ? EMPTY_SECURE_STATE : secure), ...newer };
     if (await writeSecureState(next)) {
-      const stripped = { ...stored };
+      const stripped: StoredState = { ...stored, linked: next.linkedEmail !== null };
       for (const key of SENSITIVE_KEYS) delete stripped[key];
       await AsyncStorage.setItem(BACKUP, JSON.stringify(stripped)).catch(() => undefined);
     }
-    return { ...EMPTY_BACKUP_STATE, ...stored, ...next };
+    return {
+      state: { ...EMPTY_BACKUP_STATE, ...stored, ...next, linkLost: false },
+      secureKnown: true,
+    };
   }
-  return { ...EMPTY_BACKUP_STATE, ...stored };
+  if (typeof secure !== 'string') {
+    // Still marked as linked with no account: the Keystore lost it, and nobody signed in since.
+    const linkLost = linked === true && secure.linkedEmail === null;
+    return { state: { ...EMPTY_BACKUP_STATE, ...stored, ...secure, linkLost }, secureKnown: true };
+  }
+  // No account to read. A phone that was linked says so instead of passing for one that never
+  // was; one updated from a build without the mark is known by its last successful backup.
+  const wasLinked = linked ?? (secure === 'failed' && (stored.lastSuccessAt ?? null) !== null);
+  return {
+    state: { ...EMPTY_BACKUP_STATE, ...stored, linkLost: wasLinked },
+    secureKnown: secure !== 'failed',
+  };
 }
 
-export async function writeBackupState(patch: Partial<BackupState>): Promise<BackupState> {
-  const next = { ...(await readBackupState()), ...patch };
+export async function readBackupState(): Promise<BackupState> {
+  return (await readState()).state;
+}
+
+let writes: Promise<unknown> = Promise.resolve();
+
+/** Applies the patch after every write before it, so two at once never undo each other. */
+export function writeBackupState(patch: Partial<BackupState>): Promise<BackupState> {
+  const run = writes.then(() => applyPatch(patch));
+  writes = run.catch(() => undefined);
+  return run;
+}
+
+async function applyPatch(patch: Partial<BackupState>): Promise<BackupState> {
+  const { state, secureKnown } = await readState();
+  const next = { ...state, ...patch };
+  const { linkLost: _derived, ...kept } = next;
+  // Signing in or out replaces the whole sensitive half, so it needs no earlier copy.
+  const replacesSecure = SENSITIVE_KEYS.every((key) => key in patch);
+  if (replacesSecure) next.linkLost = false;
+  const operational: StoredState = { ...kept };
+  for (const key of SENSITIVE_KEYS) delete operational[key];
+  if (!secureKnown && !replacesSecure) {
+    // The Keystore could not be read: writing now would save "not linked" over the account. The
+    // operational half is kept, and the mark still says the phone was linked.
+    operational.linked = state.linkLost;
+    await AsyncStorage.setItem(BACKUP, JSON.stringify(operational));
+    return next;
+  }
   const secure: SecureState = {
     linkedEmail: next.linkedEmail,
     linkedName: next.linkedName,
@@ -201,14 +292,13 @@ export async function writeBackupState(patch: Partial<BackupState>): Promise<Bac
     lastSyncedFileId: next.lastSyncedFileId,
     driveFolderId: next.driveFolderId,
   };
-  const operational: Partial<BackupState> = { ...next };
-  for (const key of SENSITIVE_KEYS) delete operational[key];
-  // The Keystore first; if it fails, the AsyncStorage copy still carries the sensitive half
-  // (it is only stripped once the Keystore write works), and the next read tries again.
+  const linked = secure.linkedEmail !== null || next.linkLost;
+  // The Keystore first; if it fails, the AsyncStorage copy carries the sensitive half until a
+  // later read moves it over.
   if (await writeSecureState(secure)) {
-    await AsyncStorage.setItem(BACKUP, JSON.stringify(operational));
+    await AsyncStorage.setItem(BACKUP, JSON.stringify({ ...operational, linked }));
   } else {
-    await AsyncStorage.setItem(BACKUP, JSON.stringify(next));
+    await AsyncStorage.setItem(BACKUP, JSON.stringify({ ...kept, linked }));
   }
   return next;
 }
@@ -226,9 +316,12 @@ export async function markStarted(): Promise<void> {
 export async function eraseSecureState(): Promise<void> {
   await SecureStore.deleteItemAsync(DEVICE_ID).catch(() => undefined);
   await SecureStore.deleteItemAsync(SECURE_STATE).catch(() => undefined);
+  lastSecure = null;
 }
 
-/** Forgets the cached install id (tests, and erasing the phone's data). */
+/** Forgets what this run remembers of the Keystore (tests, and erasing the phone's data). */
 export function resetDeviceIdCache(): void {
   deviceId = null;
+  lastSecure = null;
+  readFailureReported = false;
 }

@@ -16,6 +16,7 @@
     "title": "The Drive backup is different"
   },
   "errors": {
+    "busy": "Google Drive is busy or not answering right now. Try again in a little while.",
     "cancelled": "You cancelled linking. You can try again.",
     "corrupt": "This backup is damaged and can't be restored.",
     "driveFull": "Your Google Drive is full, so the backup wasn't saved.",
@@ -35,7 +36,9 @@
     "days": "Last backup: {{days}} days ago",
     "failed": "Backup failed. Tap to retry",
     "mergeSkipped": "The merge skipped {{total}} rows (invalid: {{invalid}}, pointing at missing data: {{orphaned}}).",
+    "restoreSkipped": "The backup is back except {{total}} rows (outside the limits: {{invalid}}, pointing at missing data: {{orphaned}}).",
     "retryA11y": "Try the backup again",
+    "signInAgain": "Backup is off. Sign in to Google again",
     "today": "Last backup: today, {{time}}",
     "twoDays": "Last backup: 2 days ago",
     "yesterday": "Last backup: yesterday, {{time}}"
@@ -78,6 +81,7 @@
     "noBackupYet": "No backup yet",
     "restore": "Restore from Google Drive",
     "restored": "Your data is back",
+    "signInAgain": "We can't read your Google account on this device, so backups are off. Sign in again to turn them on. Your data is safe on this device.",
     "title": "Account",
     "unlink": "Sign out"
   },
@@ -123,10 +127,20 @@
     "healthy": "Last successful backup: {{date}}"
   },
   "store": {
+    "contact": "Contact us",
+    "copyFailed": "We couldn't save a copy of the file. Try another folder.",
+    "copySaved": "A copy of your data file is in the folder you picked.",
+    "download": "Download the latest version",
     "failed": "We couldn't open your data. Try again.",
     "legacyImportFailed": "We couldn't move the old data on this device, and it's unchanged. Try again.",
+    "mail": "The app can't open my data.\nState: {{state}}\nApp version: {{version}}\nAndroid: {{os}}",
+    "mailSubject": "Nuqta: my data doesn't open",
+    "mailUnavailable": "There's no email app on this phone. Write to us at {{email}}.",
     "opening": "Getting your data ready…",
+    "restore": "Restore from Google Drive",
+    "restoreBody": "Made {{date}}, with {{persons}}, {{occasions}} and {{transactions}}. It opens in place of the data that doesn't open, and the old file stays on the phone.",
     "retry": "Try again",
+    "saveCopy": "Save a copy of the file",
     "storageFull": "Your device is out of space. Free up some space and try again.",
     "unreadableBody": "The app can't read the data on this device. Update the app and try again. Your data is unchanged.",
     "updateRequiredBody": "Your data on this device was made by a newer version of the app. Update the app to open it. Your data is unchanged.",
@@ -143,6 +157,7 @@
     "drive": "Backup failed — last successful backup {{date}}.",
     "driveNever": "Backup failed — no successful backup yet.",
     "offline": "Backup will run as soon as you're back online.",
-    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on."
+    "permission": "Backup isn't working — it needs Google's permission. Tap to turn it on.",
+    "signInAgain": "Backup is off. Tap to sign in to Google again."
   }
 }

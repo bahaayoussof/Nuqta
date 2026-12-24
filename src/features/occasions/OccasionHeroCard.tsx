@@ -251,7 +251,7 @@ const useStyles = createStyles((t) => ({
   },
   totalLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     marginTop: 24,
   },
@@ -299,8 +299,8 @@ const useStyles = createStyles((t) => ({
   },
   statLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   statValue: {
     fontFamily: t.fontFamily,

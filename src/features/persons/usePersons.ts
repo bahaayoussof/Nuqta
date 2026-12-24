@@ -20,6 +20,7 @@ import {
   personTransactionsQueryOptions,
 } from '@/features/transactions/queries';
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
+import { useTapLock } from '@/hooks/useTapLock';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import { invalidStoredPhones } from '@/lib/phone';
 import { LIST_PAGE_SIZE } from '@/services/db/localStore';
@@ -234,16 +235,6 @@ export function archivePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
-/** A tap while a save is still pending is ignored, so one tap sequence creates one person (FR-016). */
-export function guardedMutate<T>(
-  mutation: { isPending: boolean; mutate: (variables: T) => void },
-  variables: T,
-) {
-  if (!mutation.isPending) {
-    mutation.mutate(variables);
-  }
-}
-
 /** Active persons for the Persons List, sorted and with derived balances. */
 export function usePersons() {
   const { i18n } = useTranslation();
@@ -316,7 +307,9 @@ export function usePerson(id: string) {
   const balances = useBalances();
   const list = useQuery(personTransactionsQueryOptions(id));
   const { refetch } = query;
+  const { refetch: refetchList } = list;
   const retry = useCallback(() => void refetch(), [refetch]);
+  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
   const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     person: query.data ?? null,
@@ -325,7 +318,11 @@ export function usePerson(id: string) {
     balance: balances.byPerson ? (balances.byPerson.get(id) ?? NO_BALANCE) : null,
     retryBalance: balances.retry,
     transactions,
-    loading: (query.isPending || balances.loading) && !query.isError,
+    // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #24).
+    transactionsFailed: list.isError && list.data === undefined,
+    retryTransactions,
+    loading:
+      (query.isPending || balances.loading || (list.isPending && !list.isError)) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };
@@ -334,31 +331,33 @@ export function usePerson(id: string) {
 /**
  * Add (no `id`) or Edit Person use case: save, then return to where the user came from. A
  * `not_found` edit (archived meanwhile) surfaces `errors.notFound`; the screen offers the way
- * back to the list.
+ * back to the list. One tap sequence saves once (FR-016). A screen that stays open after a save
+ * (`onSaved`) calls `unlock` when it shows the form again.
  */
 export function useSavePerson(id?: string, onSaved?: (person: Person) => void) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const mutation = useMutation(savePersonMutationOptions(queryClient));
   const { isPending, mutate } = mutation;
+  const lock = useTapLock();
 
   const save = useCallback(
     (input: PersonInput) =>
-      guardedMutate(
-        {
-          isPending,
-          mutate: (variables) =>
-            mutate(variables, {
-              onSuccess: (person) => (onSaved ? onSaved(person) : router.back()),
-            }),
-        },
-        { id, input },
+      lock.run(() =>
+        mutate(
+          { id, input },
+          {
+            onSuccess: (person) => (onSaved ? onSaved(person) : router.back()),
+            onError: lock.release,
+          },
+        ),
       ),
-    [id, isPending, mutate, onSaved, router],
+    [id, lock, mutate, onSaved, router],
   );
 
   return {
     save,
+    unlock: lock.release,
     saving: isPending,
     errorKey: mutation.isError ? personsErrorKey(mutation.error) : null,
   };
@@ -373,18 +372,17 @@ export function useArchivePerson(id: string) {
   const router = useRouter();
   const mutation = useMutation(archivePersonMutationOptions(queryClient));
   const { isPending, mutate, reset } = mutation;
+  const lock = useTapLock();
 
   const archive = useCallback(
     () =>
-      guardedMutate(
-        {
-          isPending,
-          mutate: (variables) =>
-            mutate(variables, { onSuccess: () => router.dismissTo('/persons' as Href) }),
-        },
-        { id },
+      lock.run(() =>
+        mutate(
+          { id },
+          { onSuccess: () => router.dismissTo('/persons' as Href), onError: lock.release },
+        ),
       ),
-    [id, isPending, mutate, router],
+    [id, lock, mutate, router],
   );
 
   return {

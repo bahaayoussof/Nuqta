@@ -15,28 +15,27 @@
     "finish": "node scripts/finish.js"
   },
   "dependencies": {
-    "@expo/ui": "~58.2.0",
+    "@expo/ui": "~58.2.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@sentry/react-native": "8.39.0",
     "@solar-icons/react-native": "2.8.0",
     "@tanstack/react-query": "^5.56.0",
-    "expo": "~58.1.4",
+    "expo": "~58.1.5",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-image-picker": "~58.0.10",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-localization": "~58.0.5",
     "expo-mail-composer": "~58.0.4",
-    "expo-router": "~58.1.1",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
-    "expo-sqlite": "~58.0.19",
+    "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
-    "expo-symbols": "~58.0.5",
-    "expo-updates": "~58.0.24",
+    "expo-updates": "~58.0.25",
     "i18next": "^26.3.6",
     "libphonenumber-js": "^1.13.19",
     "react": "19.3.0",
@@ -57,12 +56,18 @@
     "eslint": "^9.18.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.17",
+    "jest-expo": "~58.0.18",
     "prettier": "^3.3.3",
     "typescript": "~6.0.3",
     "react-test-renderer": "19.3.0"
   },
   "expo": {
+    "install": {
+      "//exclude": "@sentry/react-native is ahead of Expo's pinned version on purpose (pinned at 8.39.0; plugins/withAndroidBuildSettings.js says why not newer), so `expo install --check` skips it and shows only real mismatches.",
+      "exclude": [
+        "@sentry/react-native"
+      ]
+    },
     "autolinking": {
       "//exclude": "A drawer navigator (expo-router/drawer) or expo-router/js-stack WILL CRASH at runtime while these are excluded: their native code is not in the app. Before adding one, remove all three from this list, run `npx expo install react-native-gesture-handler react-native-reanimated react-native-worklets`, and rebuild the native app. @expo/ui is an optional peer of expo-router (native tabs and toolbars only, unused here) and would pull Jetpack Compose into the APK: remove it from this list and rebuild before using expo-router/unstable-native-tabs or @expo/ui.",
       "exclude": [

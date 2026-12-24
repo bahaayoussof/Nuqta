@@ -12,7 +12,7 @@ const base = {
   title: { fontSize: 20, fontWeight: '500', lineHeight: 30 },
   body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
   secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
-  caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
+  caption: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
   amountLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.5 },
   amountMedium: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
 };

@@ -8,6 +8,8 @@ export type BackupErrorCode =
   | 'reconsent'
   | 'setup'
   | 'unavailable'
+  /** Google answered "too many requests" or a server error, or did not answer in time. */
+  | 'busy'
   | 'newer_schema'
   | 'corrupt'
   | 'not_found'
@@ -36,6 +38,7 @@ const ERROR_KEYS: Record<BackupErrorCode, string> = {
   reconsent: 'backup:errors.reconsent',
   setup: 'backup:errors.setup',
   unavailable: 'backup:errors.unavailable',
+  busy: 'backup:errors.busy',
   newer_schema: 'backup:errors.newerSchema',
   corrupt: 'backup:errors.corrupt',
   not_found: 'backup:errors.notFound',

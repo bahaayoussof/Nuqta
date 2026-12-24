@@ -75,7 +75,8 @@ function makeTypography(weight600: '500' | '600') {
     body: { fontSize: 15, fontWeight: '400', lineHeight: 22 },
     bodyStrong: { fontSize: 15, fontWeight: weight600, lineHeight: 22 },
     secondary: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
-    caption: { fontSize: 11, fontWeight: '500', lineHeight: 16 },
+    // 12 is the smallest text in the app (audit Dec 24, #30).
+    caption: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
     amountLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.5 },
     amountMedium: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
     amountSmall: { fontSize: 15, fontWeight: weight600, lineHeight: 20 },
@@ -126,9 +127,7 @@ export function useLanguageTokens(): LanguageTokens {
 type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
 
 /** Returns a hook giving the style sheet for the current app language (built once per language). */
-export function createStyles<T extends NamedStyles<T>>(
-  factory: (t: LanguageTokens) => T,
-): () => T {
+export function createStyles<T extends NamedStyles<T>>(factory: (t: LanguageTokens) => T): () => T {
   const sheets: Partial<Record<'ar' | 'en', T>> = {};
   return function useStyles() {
     const language = useAppLanguage();
@@ -279,8 +278,8 @@ export const heroCard = {
     },
     text: {
       primary: colorsLight.textPrimary,
-      label: '#64748B',
-      currency: '#94A3B8',
+      label: colorsLight.textMuted,
+      currency: colorsLight.textMuted,
       icon: '#334155',
     },
     stateText: {
@@ -360,11 +359,16 @@ export const homeHero = {
       settled: { color: '#C3CBD6', opacity: 0.95 },
       settledSoft: { color: '#DCE1E8', opacity: 0.6 },
     },
-    text: { primary: colorsLight.textPrimary, secondary: '#64748B' },
-    greeting: { lead: '#9AA6B4', name: '#38455A' },
-    amount: { received: '#0E6B3A', paid: '#C2283A', zero: '#64748B', settled: '#334155' },
+    text: { primary: colorsLight.textPrimary, secondary: colorsLight.textMuted },
+    greeting: { lead: colorsLight.textMuted, name: '#38455A' },
+    amount: {
+      received: '#0E6B3A',
+      paid: '#C2283A',
+      zero: colorsLight.textMuted,
+      settled: '#334155',
+    },
     // Settled hero (owner, 2026-12-19): the faint خالص lettering, and the line under it.
-    settled: { lettering: '#B9BEC6', subtitle: '#9DA7B7' },
+    settled: { lettering: '#B9BEC6', subtitle: colorsLight.textMuted },
     profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
   },
   dark: {

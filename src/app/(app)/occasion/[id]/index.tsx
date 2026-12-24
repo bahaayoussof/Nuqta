@@ -14,21 +14,20 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { NotesCard } from '@/components/NotesCard';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { TransactionRow } from '@/components/TransactionRow';
+import { TransactionCard } from '@/components/TransactionCard';
 import {
   createStyles,
-  icon,
   spacing,
   useColors,
   useElevationScheme,
@@ -44,45 +43,6 @@ import {
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
-
-function HeaderCircleButton({
-  icon: iconName,
-  accessibilityLabel,
-  onPress,
-  isDark,
-  iconColor,
-  borderColor,
-  backgroundColor,
-}: {
-  icon: IconName;
-  accessibilityLabel: string;
-  onPress: () => void;
-  isDark: boolean;
-  iconColor: string;
-  borderColor: string;
-  backgroundColor: string;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={spacing.space1}
-      style={({ pressed }) => [
-        styles.headerCircle,
-        {
-          backgroundColor,
-          borderColor,
-          opacity: pressed ? (isDark ? 0.75 : 0.85) : 1,
-          transform: [{ scale: pressed ? 0.95 : 1 }],
-        },
-      ]}
-    >
-      <Icon name={iconName} size={icon.size - spacing.space1} color={iconColor} />
-    </Pressable>
-  );
-}
 
 const HISTORY_BUTTON = 44;
 const HISTORY_GAP = 8;
@@ -120,7 +80,7 @@ function HistoryHeader({
   const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
   const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
   const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const mutedColor = isDark ? '#748094' : colors.textMuted;
+  const mutedColor = colors.textMuted;
 
   // Width can't use the native driver, so nothing else heavy runs during the slide: the keyboard
   // comes up once the field is open, and closing clears the query (re-filtering the list) after.
@@ -272,12 +232,11 @@ export default function OccasionDetailsScreen() {
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
   const headerDividerStyle = useHeaderDivider();
-  const scheme = useElevationScheme();
-  const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { occasion, transactions, loading, error, retry } = useOccasion(id);
+  const { occasion, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
+    useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -324,9 +283,6 @@ export default function OccasionDetailsScreen() {
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   const rows = !loading && !error && occasion ? foundTransactions : [];
 
-  const circleBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
-  const circleBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
-  const headerIconColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
   let body;
@@ -346,7 +302,14 @@ export default function OccasionDetailsScreen() {
       />
     );
   } else {
-    body = (
+    // Transactions that could not be read: say so, never show a total of zero.
+    body = transactionsFailed ? (
+      <StateView
+        icon="alert"
+        title={t('transactions:loadFailed')}
+        action={{ label: t('retry'), onPress: retryTransactions }}
+      />
+    ) : (
       <>
         <OccasionHeroCard
           title={occasion.title}
@@ -413,20 +376,12 @@ export default function OccasionDetailsScreen() {
           icon={backArrow}
           accessibilityLabel={t('details.back')}
           onPress={back}
-          isDark={isDark}
-          iconColor={headerIconColor}
-          borderColor={circleBorder}
-          backgroundColor={circleBg}
         />
         {occasion && !occasion.archivedAt ? (
           <HeaderCircleButton
             icon="pen"
             accessibilityLabel={t('details.edit')}
             onPress={() => router.push(`/occasion/${id}/edit` as Href)}
-            isDark={isDark}
-            iconColor={headerIconColor}
-            borderColor={circleBorder}
-            backgroundColor={circleBg}
           />
         ) : null}
       </View>
@@ -445,47 +400,14 @@ export default function OccasionDetailsScreen() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
           renderItem={({ item: tx }) => (
-            <View
-              style={[
-                styles.txCardShell,
-                {
-                  boxShadow: isDark
-                    ? '0 10px 24px rgba(0, 0, 0, 0.32)'
-                    : '0 4px 12px rgba(15, 23, 42, 0.06)',
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.txCard,
-                  {
-                    borderWidth: isDark ? 1 : 0,
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'transparent',
-                    backgroundColor: isDark ? '#121A24' : colors.surface,
-                  },
-                ]}
-              >
-                {isDark ? (
-                  <Svg style={StyleSheet.absoluteFill} accessible={false}>
-                    <Defs>
-                      <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0" stopColor="#151E2A" />
-                        <Stop offset="1" stopColor="#121A24" />
-                      </LinearGradient>
-                    </Defs>
-                    <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
-                  </Svg>
-                ) : null}
-                <TransactionRow
-                  personName={tx.personName}
-                  amountMinor={tx.amountMinor}
-                  direction={tx.direction}
-                  occasionTitle={tx.occasionTitle}
-                  date={tx.date}
-                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-                />
-              </View>
-            </View>
+            <TransactionCard
+              personName={tx.personName}
+              amountMinor={tx.amountMinor}
+              direction={tx.direction}
+              occasionTitle={tx.occasionTitle}
+              date={tx.date}
+              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+            />
           )}
           ListFooterComponent={footer ?? undefined}
           ListFooterComponentStyle={styles.grow}
@@ -536,14 +458,6 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.space4,
-  },
-  headerCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   content: {
     flexGrow: 1,
@@ -626,16 +540,6 @@ const useStyles = createStyles((t) => ({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  txCardShell: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    borderRadius: 20,
-  },
-  txCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
   },
   // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {

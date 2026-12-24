@@ -64,9 +64,11 @@ export default function SettingsScreen() {
     actions.enable.mutate(undefined, {
       onSuccess: (r) => r.kind === 'conflict' && showConflict(false),
     });
-  // Retry: Google's consent when the permission is missing, otherwise a backup now.
+  // Retry: Google's consent when the permission is missing, the Account screen when the account
+  // has to sign in again, otherwise a backup now.
   const retry = () => {
     if (health === 'needs_permission') enable();
+    else if (health === 'needs_sign_in') router.push('/(app)/backup' as Href);
     else if (!actions.backupNow.isPending) actions.backupNow.mutate();
   };
   // "today" / "N days ago" are read again each time the tab comes into view.

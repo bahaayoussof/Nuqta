@@ -10,6 +10,7 @@ import { setBackupDeps } from '@/services/backup/backupService';
 import { readBackupState } from '@/services/backup/deviceState';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
+import * as sentry from '@/services/diagnostics/sentry';
 import * as gateModule from '@/features/startup/useStoreGate';
 import i18n from '@/i18n';
 
@@ -264,4 +265,18 @@ test('closing Google’s screen shows no error and stays on the welcome screen',
   await press(i18n.t('backup:start.continueWithGoogle'));
   expect(mockReplace).not.toHaveBeenCalled();
   expect(tree!.root.findAll((n) => n.props?.accessibilityRole === 'alert')).toHaveLength(0);
+});
+
+// Audit Dec 24, #26: the start button did nothing, with no message.
+test('a phone that cannot store the step says so, and the next tap tries again', async () => {
+  jest.spyOn(sentry, 'reportError').mockImplementation(() => undefined);
+  markStarted.mockRejectedValueOnce(new Error('disk'));
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(texts()).toContain(i18n.t('backup:errors.generic'));
+  expect(sentry.reportError).toHaveBeenCalledWith('start', expect.any(Error));
+
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(mockReplace).toHaveBeenCalledTimes(1);
 });

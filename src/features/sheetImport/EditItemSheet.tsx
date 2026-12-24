@@ -78,7 +78,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   }
 
   const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+  const placeholderColor = colors.textMuted;
 
   const parsed = draft ? parseAmount(draft.amount) : null;
   const name = cleanName(draft?.name ?? '');

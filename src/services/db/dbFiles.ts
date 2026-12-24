@@ -189,6 +189,62 @@ export function sqlitePath(fileName: string): string {
   return decodeURIComponent(storeFile(fileName).uri.replace(/^file:\/\//, ''));
 }
 
+const BROKEN_RE = /^nuqta\.broken-\d+\.db$/;
+
+/** The kept files of stores that did not open (`keepBrokenStore`). */
+export function brokenStoreFiles(): string[] {
+  try {
+    const dir = new Directory(Paths.document, 'SQLite');
+    if (!dir.exists) return [];
+    return dir
+      .list()
+      .map((entry) => entry.name)
+      .filter((name) => BROKEN_RE.test(name));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Copies a store that does not open, side files too, to `nuqta.broken-<time>.db`, before a restore
+ * takes its place: its records may still be saved from it later. A file that cannot even be read
+ * is left out; a copy that cannot be written stops the restore.
+ */
+export async function keepBrokenStore(fileName: string, now = Date.now()): Promise<void> {
+  const files = storeFiles(fileName);
+  const kept = storeFiles(`nuqta.broken-${now}.db`);
+  for (const [i, file] of files.entries()) {
+    const bytes = await readOrNull(file);
+    if (bytes !== null) kept[i].write(bytes);
+  }
+}
+
+async function readOrNull(file: File): Promise<Uint8Array | null> {
+  try {
+    return file.exists ? await file.bytes() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copies the store's files into a folder the user picks ("Save a copy of the file"). False when
+ * they closed the folder picker.
+ */
+export async function exportStoreFiles(fileName: string): Promise<boolean> {
+  const folder = await Directory.pickDirectoryAsync().catch(() => null);
+  if (folder === null) return false;
+  let saved = 0;
+  for (const file of storeFiles(fileName)) {
+    const bytes = await readOrNull(file);
+    if (bytes === null) continue;
+    folder.createFile(file.name, 'application/octet-stream').write(bytes);
+    saved += 1;
+  }
+  if (saved === 0) throw new LocalStoreError('unreadable');
+  return true;
+}
+
 /** Suffix of a validated restore waiting to replace the store (the swap's commit point). */
 export const NEXT_SUFFIX = '.next';
 

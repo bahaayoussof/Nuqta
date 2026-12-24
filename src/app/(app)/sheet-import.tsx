@@ -17,7 +17,7 @@ import { StateView } from '@/components/StateView';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
-import { parseCsv } from '@/features/sheetImport/csv';
+import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import {
   buildReview,
@@ -38,8 +38,12 @@ import {
   skippedAsExisting,
 } from '@/features/sheetImport/ReviewStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
+import { useTapLock } from '@/hooks/useTapLock';
+import { countForm } from '@/lib/countForm';
 import { todayIso } from '@/lib/dates';
 
+/** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const CSV_TYPES = [
   'text/csv',
   'text/comma-separated-values',
@@ -67,6 +71,7 @@ export default function SheetImportScreen() {
   const insets = useSafeAreaInsets();
   const persons = useQuery(personsListQueryOptions);
   const save = useImportSheet();
+  const lock = useTapLock();
 
   const [step, setStep] = useState<Step>('pick');
   const [file, setFile] = useState<{ name: string; table: SheetTable } | null>(null);
@@ -121,7 +126,16 @@ export default function SheetImportScreen() {
     try {
       const picked = await File.pickFileAsync({ mimeTypes: CSV_TYPES });
       if (picked.canceled) return;
-      const table = toTable(parseCsv(await picked.result.text()));
+      if (picked.result.size > MAX_FILE_BYTES) {
+        setReadError(t('settings:sheetImport.tooBig'));
+        return;
+      }
+      const text = await picked.result.text();
+      if (hasUnreadableLetters(text)) {
+        setReadError(t('settings:sheetImport.badLetters'));
+        return;
+      }
+      const table = toTable(parseCsv(text));
       if (!table) {
         setReadError(t('settings:sheetImport.empty'));
         return;
@@ -149,18 +163,22 @@ export default function SheetImportScreen() {
       setFilter('all');
     }
     save.reset();
+    lock.release();
     setStep('review');
   };
 
   const add = () => {
     if (!summary) return;
     const counts = { skipped: summary.skipped, failed: summary.flagged };
-    save.mutate(summary.toAdd, {
-      onSuccess: (saved) => {
-        setResult({ added: saved.transactions, people: saved.persons, ...counts });
-        setStep('done');
-      },
-    });
+    lock.run(() =>
+      save.mutate(summary.toAdd, {
+        onSuccess: (saved) => {
+          setResult({ added: saved.transactions, people: saved.persons, ...counts });
+          setStep('done');
+        },
+        onError: lock.release,
+      }),
+    );
   };
 
   const updateItem = (
@@ -208,7 +226,9 @@ export default function SheetImportScreen() {
                 <SettingsRow
                   icon="notebook"
                   label={file.name}
-                  value={t('settings:sheetImport.pick.rows', { n: file.table.rows.length })}
+                  value={t(`settings:sheetImport.pick.rows.${countForm(file.table.rows.length)}`, {
+                    n: file.table.rows.length,
+                  })}
                 />
               </FormGroup>
             ) : null}

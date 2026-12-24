@@ -36,12 +36,15 @@ export const DEFAULT_SENTRY_DSN =
   'https://55f474fca146b9bfbf0834c0cc3f3674@o4507870991351808.ingest.de.sentry.io/4512629321564240';
 
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-const PHONE_RE = /\+\d{7,15}|01[0-9]\d{8}/g;
-const LONG_NUMBER_RE = /\d{6,}/g;
+/** With or without spaces, dashes, dots or brackets between the digits: "+20 100 123-4567". */
+const PHONE_RE = /\(?(?:\+\d|(?<!\d)0\d)(?:[\s\-.)]{0,2}\d){7,13}/g;
+const LONG_NUMBER_RE = /\d{6,}|\d(?:[\s\-]?\d){8,}/g;
+const EASTERN_DIGITS_RE = /[٠-٩۰-۹]/g;
 
 function redact(text: string | undefined): string | undefined {
   if (!text) return text;
   return text
+    .replace(EASTERN_DIGITS_RE, (digit) => String(digit.charCodeAt(0) & 0xf))
     .replace(EMAIL_RE, '[email]')
     .replace(PHONE_RE, '[phone]')
     .replace(LONG_NUMBER_RE, '[number]');
@@ -85,6 +88,9 @@ export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
 export function initSentry(): void {
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
+    // Test noise from a debug build would hide real crashes (audit Dec 24, #27).
+    enabled: !__DEV__,
+    environment: __DEV__ ? 'development' : 'production',
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
     beforeBreadcrumb: scrubBreadcrumb,

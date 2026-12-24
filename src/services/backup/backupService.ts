@@ -132,7 +132,8 @@ async function attempt<T>(deps: BackupDeps, fn: () => Promise<T>): Promise<T> {
       await writeBackupState({
         lastError: error.code,
         lastAttemptAt: now,
-        failingSince: failingSince ?? now,
+        // A start in the future is a clock that was wrong then: the 7 and 30 days count from now.
+        failingSince: failingSince !== null && failingSince <= now ? failingSince : now,
       });
     }
     throw error;
@@ -211,15 +212,19 @@ async function upload(deps: BackupDeps, store: LocalStore): Promise<DriveBackup>
     }
     await writeBackupState({
       lastSyncedFileId: uploaded.id,
-      lastSuccessAt: uploaded.createdAt,
-      lastAttemptAt: uploaded.createdAt,
+      // This phone's clock, like the one the next automatic backup's gap is measured with.
+      lastSuccessAt: deps.now(),
+      lastAttemptAt: deps.now(),
       lastStamp: stamp,
       conflict: null,
       ...SUCCEEDED,
     });
     resetBackoff(); // a backup that reached Drive ends the retry cycle, whatever path uploaded it
-    const all = await deps.drive.list().catch(() => [] as DriveBackup[]);
-    for (const old of all.slice(KEEP_BACKUPS)) {
+    // Never the one just uploaded, wherever Drive's list puts it (audit Dec 24, #1).
+    const others = (await deps.drive.list().catch(() => [] as DriveBackup[])).filter(
+      (b) => b.id !== uploaded.id,
+    );
+    for (const old of others.slice(KEEP_BACKUPS - 1)) {
       await deps.drive.remove(old.id).catch(() => undefined);
     }
     return uploaded;
@@ -256,9 +261,15 @@ async function isEmpty(store: LocalStore): Promise<boolean> {
  * conflict and still refreshes the duplicate-folder flag.
  */
 async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promise<BackupResult> {
-  if (await isEmpty(store)) return { kind: 'nothing_to_save' };
-  if (!deps.isOnline()) return { kind: 'nothing_to_save' };
   const state = await readBackupState();
+  if (await isEmpty(store)) {
+    // Nothing to lose, so an old failure no longer matters; a missing permission still does.
+    if (state.lastError && state.lastError !== 'permission' && state.lastError !== 'reconsent') {
+      await writeBackupState(SUCCEEDED);
+    }
+    return { kind: 'nothing_to_save' };
+  }
+  if (!deps.isOnline()) return { kind: 'nothing_to_save' };
   const status = await driveStatus(deps, state);
   if (status.kind === 'conflict') {
     await writeBackupState({
@@ -267,7 +278,11 @@ async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promis
     });
     return { kind: 'conflict' };
   }
-  if (!(await hasUnsavedChanges())) return { kind: 'nothing_to_save' };
+  if (!(await hasUnsavedChanges())) {
+    // Drive answered and already has everything: an earlier failure is over (audit Dec 24, #10).
+    if (state.lastError) await writeBackupState(SUCCEEDED);
+    return { kind: 'nothing_to_save' };
+  }
   return { kind: 'backed_up', backup: await upload(deps, store) };
 }
 
@@ -285,8 +300,7 @@ export async function hasUnsavedChanges(): Promise<boolean> {
   const state = await readBackupState();
   const stamp = await store.changeStamp();
   if (stamp === state.lastStamp) return false;
-  if (state.lastStamp === null) return !(await isEmpty(store));
-  return true;
+  return !(await isEmpty(store));
 }
 
 /**
@@ -431,9 +445,10 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
     const store = currentStoreOrNull();
     const state = await readBackupState();
     if (!store || !state.linkedEmail || state.conflict) return null;
-    if (state.lastSuccessAt !== null && deps.now() - state.lastSuccessAt < AUTO_BACKUP_GAP_MS) {
-      return null;
-    }
+    // A last backup "in the future" is a clock that was wrong, not a recent backup: it stopped the
+    // automatic ones for as long as the clock had been ahead (audit Dec 24, #1).
+    const since = state.lastSuccessAt === null ? Infinity : deps.now() - state.lastSuccessAt;
+    if (since >= 0 && since < AUTO_BACKUP_GAP_MS) return null;
     if ((await store.changeStamp()) === state.lastStamp) return null;
     return attempt(deps, () => backupUnlessConflict(deps, store)).catch(() => null);
   });
@@ -445,7 +460,7 @@ export function autoBackupIfDue(deps = defaultDeps()): Promise<BackupResult | nu
  * ('generic') is never retried automatically: it would only fail again, and its banner already
  * reports it.
  */
-const RETRY_ON_RETURN: ReadonlySet<BackupErrorCode> = new Set(['offline', 'unavailable']);
+const RETRY_ON_RETURN: ReadonlySet<BackupErrorCode> = new Set(['offline', 'unavailable', 'busy']);
 export const clearsByItself = (code: BackupErrorCode | null): boolean =>
   code !== null && RETRY_ON_RETURN.has(code);
 
@@ -463,6 +478,13 @@ let nextRetryAt = -Infinity;
 let retrying: Promise<BackupResult | null> | null = null;
 /** The last connectivity a retry saw (null = never checked): offline → online starts over. */
 let lastOnline: boolean | null = null;
+
+/** How long until the next retry; a wait longer than any backoff is a clock moved back: none. */
+function retryWaitMs(now: number): number {
+  if (nextRetryAt === Infinity) return Infinity;
+  const wait = nextRetryAt - now;
+  return wait > Math.max(...BACKOFF_DELAYS_MS) ? 0 : Math.max(0, wait);
+}
 
 function resetBackoff(): void {
   consecutiveRetryFailures = 0;
@@ -482,7 +504,7 @@ export function nextRetryDelayMs(
   if (!clearsByItself(lastError)) return null;
   if (nextRetryAt === Infinity) return null;
   if (!online) return OFFLINE_RETRY_POLL_MS;
-  return Math.max(0, nextRetryAt - now);
+  return retryWaitMs(now);
 }
 
 /**
@@ -511,7 +533,7 @@ export function retryFailedBackup(deps = defaultDeps()): Promise<BackupResult | 
     }
     if (lastOnline === false) resetBackoff(); // the connection is back: the waits start over
     lastOnline = true;
-    if (deps.now() < nextRetryAt) return null;
+    if (retryWaitMs(deps.now()) > 0) return null;
     // Drive already has everything (nothing changed since the last backup, or the notebook is
     // empty): there is nothing to upload, so that failure no longer matters.
     if (!(await hasUnsavedChanges())) {
@@ -563,7 +585,6 @@ export function keepThisDevice(deps = defaultDeps()): Promise<DriveBackup | null
   });
 }
 
-/** A backup with no person, occasion or transaction has nothing to bring back. */
 /** A backup of a notebook that was used (one where everything was later deleted included). */
 function holdsData(backup: DriveBackup): boolean {
   return backup.persons + backup.occasions + backup.transactions + backup.deleted > 0;
@@ -631,7 +652,8 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         conflict: null,
         // A restore replaces the store, so a previous merge's skipped rows no longer apply —
         // only the rows this restore's staging dropped, if any.
-        lastMergeSkipped: stagedSkipped.length > 0 ? summarizeSkipped(stagedSkipped) : null,
+        lastMergeSkipped:
+          stagedSkipped.length > 0 ? { ...summarizeSkipped(stagedSkipped), restored: true } : null,
         ...SUCCEEDED,
       });
       return store;

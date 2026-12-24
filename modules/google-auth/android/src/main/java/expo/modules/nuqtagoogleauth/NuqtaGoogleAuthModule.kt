@@ -1,5 +1,6 @@
 package expo.modules.nuqtagoogleauth
 
+import android.accounts.Account
 import android.app.Activity
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -14,6 +15,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val REQUEST_AUTHORIZE = 47_201
+private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 
 private class GoogleAuthException(code: String, message: String, cause: Throwable? = null) :
   CodedException(code, message, cause)
@@ -29,13 +31,20 @@ class NuqtaGoogleAuthModule : Module() {
   private val context
     get() = appContext.reactContext ?: throw GoogleAuthException("E_UNAVAILABLE", "No context")
 
-  private fun request(scopes: List<String>) =
-    AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) }).build()
+  /**
+   * `account`: the email the app is linked to. Without it Google picks an account itself, and with
+   * two on the phone a backup could go to the wrong one (audit Dec 24, #36).
+   */
+  private fun request(scopes: List<String>, account: String?): AuthorizationRequest {
+    val builder = AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) })
+    if (!account.isNullOrBlank()) builder.setAccount(Account(account, GOOGLE_ACCOUNT_TYPE))
+    return builder.build()
+  }
 
   override fun definition() = ModuleDefinition {
     Name("NuqtaGoogleAuth")
 
-    AsyncFunction("authorize") { scopes: List<String>, promise: Promise ->
+    AsyncFunction("authorize") { scopes: List<String>, account: String?, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {
         promise.reject(GoogleAuthException("E_NO_ACTIVITY", "No foreground activity"))
@@ -46,7 +55,7 @@ class NuqtaGoogleAuthModule : Module() {
         return@AsyncFunction
       }
       Identity.getAuthorizationClient(activity)
-        .authorize(request(scopes))
+        .authorize(request(scopes, account))
         .addOnSuccessListener { result: AuthorizationResult ->
           val intent = result.pendingIntent
           if (result.hasResolution() && intent != null) {
@@ -64,9 +73,9 @@ class NuqtaGoogleAuthModule : Module() {
         .addOnFailureListener { e -> promise.reject(toCoded(e)) }
     }
 
-    AsyncFunction("getAccessToken") { scopes: List<String>, promise: Promise ->
+    AsyncFunction("getAccessToken") { scopes: List<String>, account: String?, promise: Promise ->
       Identity.getAuthorizationClient(context)
-        .authorize(request(scopes))
+        .authorize(request(scopes, account))
         .addOnSuccessListener { result: AuthorizationResult ->
           // A resolution means the user has to be asked again: the caller shows "link again".
           if (result.hasResolution()) promise.resolve(null) else promise.resolve(result.accessToken)

@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { AppFlatList } from './AppFlatList';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 
@@ -25,65 +26,82 @@ export interface OptionListProps<T extends string> {
   options: readonly OptionListItem<T>[];
   selected: T | null;
   onSelect: (value: T) => void;
+  /**
+   * For lists that can be long (people, occasions): only the rows on screen are drawn, and the list
+   * scrolls by itself, so its sheet must not (`CardSheet scrolls={false}`; audit Dec 24, #35).
+   */
+  virtualized?: boolean;
 }
 
-export function OptionList<T extends string>({ options, selected, onSelect }: OptionListProps<T>) {
+export function OptionList<T extends string>({
+  options,
+  selected,
+  onSelect,
+  virtualized = false,
+}: OptionListProps<T>) {
   const styles = useStyles();
   const colors = useColors();
-  return (
-    <View accessibilityRole="radiogroup">
-      {options.map(({ value, label, icon: iconName, caption, disabled, tag }, index) => {
-        const isSelected = value === selected;
-        return (
-          <Pressable
-            key={value}
-            onPress={() => onSelect(value)}
-            disabled={disabled}
-            accessibilityRole="radio"
-            accessibilityLabel={[label, caption, tag].filter(Boolean).join(', ')}
-            accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
-            style={({ pressed }) => [
-              styles.row,
-              index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
-              pressed && !disabled && { backgroundColor: colors.surfaceSubtle },
-              disabled && styles.disabled,
+  const row = (
+    { value, label, icon: iconName, caption, disabled, tag }: OptionListItem<T>,
+    index: number,
+  ) => {
+    const isSelected = value === selected;
+    return (
+      <Pressable
+        key={value}
+        onPress={() => onSelect(value)}
+        disabled={disabled}
+        accessibilityRole="radio"
+        accessibilityLabel={[label, caption, tag].filter(Boolean).join(', ')}
+        accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
+        style={({ pressed }) => [
+          styles.row,
+          index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
+          pressed && !disabled && { backgroundColor: colors.surfaceSubtle },
+          disabled && styles.disabled,
+        ]}
+      >
+        {iconName ? (
+          <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
+        ) : null}
+        <View style={styles.text}>
+          <Text
+            style={[
+              styles.label,
+              isSelected && styles.selectedLabel,
+              { color: colors.textPrimary },
             ]}
           >
-            {iconName ? (
-              <Icon
-                name={iconName}
-                size={icon.size - spacing.space1}
-                color={colors.textSecondary}
-              />
-            ) : null}
-            <View style={styles.text}>
-              <Text
-                style={[
-                  styles.label,
-                  isSelected && styles.selectedLabel,
-                  { color: colors.textPrimary },
-                ]}
-              >
-                {label}
-              </Text>
-              {caption ? (
-                <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
-                  {caption}
-                </Text>
-              ) : null}
-            </View>
-            {tag ? (
-              <Text style={[styles.tag, { color: colors.textMuted, borderColor: colors.divider }]}>
-                {tag}
-              </Text>
-            ) : null}
-            {isSelected ? (
-              <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
+            {label}
+          </Text>
+          {caption ? (
+            <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+              {caption}
+            </Text>
+          ) : null}
+        </View>
+        {tag ? (
+          <Text style={[styles.tag, { color: colors.textMuted, borderColor: colors.divider }]}>
+            {tag}
+          </Text>
+        ) : null}
+        {isSelected ? (
+          <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
+        ) : null}
+      </Pressable>
+    );
+  };
+  if (!virtualized) return <View accessibilityRole="radiogroup">{options.map(row)}</View>;
+  return (
+    <AppFlatList
+      accessibilityRole="radiogroup"
+      data={options}
+      extraData={selected}
+      keyExtractor={(option) => option.value}
+      renderItem={({ item, index }) => row(item, index)}
+      keyboardShouldPersistTaps="handled"
+      initialNumToRender={14}
+    />
   );
 }
 
