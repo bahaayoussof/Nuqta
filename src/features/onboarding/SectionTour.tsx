@@ -4,6 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type RefObject } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 
+import { useWhatsNew } from '@/features/updates/whatsNew';
+
 import { CoachMark, type CoachStep } from './CoachMark';
 
 export type TourId = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
@@ -51,7 +53,7 @@ export function useResetTours() {
  * A section's coach-mark tour, once: shown when the section is focused and its data has rendered.
  * A step whose target is not rendered is passed as `false` and left out (the dots follow the real
  * count). Every section but Home waits until Home's tour is done or skipped, so two tours never
- * run at once.
+ * run at once. All of them wait for the "What's new" sheet to close.
  */
 export function SectionTour({
   id,
@@ -66,6 +68,7 @@ export function SectionTour({
 }) {
   const { data: done } = useTourDone(id);
   const { data: homeDone } = useTourDone('home');
+  const { data: whatsNew, isPending: whatsNewPending } = useWhatsNew();
   const setDone = useSetTourDone();
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -78,5 +81,6 @@ export function SectionTour({
   const shown = steps.filter((s): s is CoachStep => s !== false);
   if (!ready || !focused || done !== false || shown.length === 0) return null;
   if (id !== 'home' && homeDone !== true) return null;
+  if (whatsNewPending || whatsNew?.open) return null;
   return <CoachMark steps={shown} scrollRef={scrollRef} onFinish={() => setDone(id, true)} />;
 }

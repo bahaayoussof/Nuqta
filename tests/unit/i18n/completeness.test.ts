@@ -18,7 +18,16 @@ import { COLUMN_TARGETS, COLUMN_TYPES, ITEM_ISSUES } from '@/features/sheetImpor
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
-const NAMESPACES = ['backup', 'common', 'persons', 'occasions', 'transactions', 'home', 'settings'];
+const NAMESPACES = [
+  'backup',
+  'common',
+  'persons',
+  'occasions',
+  'transactions',
+  'home',
+  'settings',
+  'changelog',
+];
 const LANGS = ['ar', 'en'] as const;
 
 type Tree = { [k: string]: unknown };
