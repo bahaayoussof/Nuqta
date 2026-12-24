@@ -222,7 +222,7 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
   });
 });
 
-// Zaki, Dec 24: the status under the wallet, the note last and whole, and no divider.
+// Zaki, Dec 24: the status under the wallet, the note last (two lines until tapped), no divider.
 describe('PersonHeroCard layout', () => {
   const LONG = 'ملاحظة طويلة جداً. '.repeat(60).trim();
   const STATES = [
@@ -250,13 +250,29 @@ describe('PersonHeroCard layout', () => {
   const strings = (root: ReactTestInstance) =>
     root.findAllByType(Text).map((n) => String(n.props.children));
 
-  test.each([0, 2])('the whole note is the last thing in the card (%s transactions)', (count) => {
-    const root = show({ transactionCount: count });
-    expect(strings(root).at(-1)).toBe(LONG);
-    const note = root.findAllByType(Text).at(-1)!;
-    expect(note.props.numberOfLines).toBeUndefined();
-    expect(note.props.onPress).toBeUndefined();
-  });
+  // Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
+  test.each([0, 2])(
+    'the note is last (%s transactions): two lines, and a tap opens and closes it',
+    (count) => {
+      const root = show({ transactionCount: count });
+      const before = strings(root);
+      expect(before.at(-1)).toBe(LONG);
+      const lines = () => root.findAllByType(Text).at(-1)!.props.numberOfLines;
+      const tap = () =>
+        act(() =>
+          root
+            .findAllByProps({ accessibilityLabel: LONG })
+            .find((n) => typeof n.props.onPress === 'function')!
+            .props.onPress(),
+        );
+      expect(lines()).toBe(2);
+      tap();
+      expect(lines()).toBeUndefined();
+      expect(strings(root)).toEqual(before); // still last: only the card's bottom moves
+      tap();
+      expect(lines()).toBe(2);
+    },
+  );
 
   test('a note adds nothing above itself, so the amount stays where it was', () => {
     const withNote = strings(show());
