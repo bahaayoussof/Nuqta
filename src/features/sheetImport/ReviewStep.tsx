@@ -240,7 +240,8 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
 }
 
 const useStyles = createStyles((t) => ({
-  body: { padding: spacing.space4, gap: spacing.space4 },
+  // The list it heads brings the side margin.
+  body: { paddingVertical: spacing.space4, gap: spacing.space4 },
   totals: { gap: spacing.space1, alignItems: 'flex-start' },
   existing: { gap: spacing.space2 },
   row: {

@@ -392,7 +392,8 @@ export default function SheetImportScreen() {
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { flex: 1 },
-  list: { flexGrow: 1, paddingBottom: spacing.space4 },
+  // The side margin is the list's: `GroupedRow` reaches into it for the card's shadow.
+  list: { flexGrow: 1, paddingHorizontal: spacing.space4, paddingBottom: spacing.space4 },
   body: { padding: spacing.space4, gap: spacing.space4 },
   summary: { gap: spacing.space2, alignItems: 'flex-start' },
   actions: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space3 },

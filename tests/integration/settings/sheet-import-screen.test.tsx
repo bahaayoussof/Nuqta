@@ -1,12 +1,15 @@
 // The sheet import screen end to end over a real local store (audit Dec 24, #18), with the file
 // checks and the date in each row (#31) and one import per double tap (#6).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import SheetImportScreen from '@/app/(app)/sheet-import';
 import { Button } from '@/components/Button';
+import { GroupedRow } from '@/components/GroupedRow';
 import i18n from '@/i18n';
+import { ReviewHeader } from '@/features/sheetImport/ReviewStep';
+import { spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
@@ -98,6 +101,22 @@ test('a sheet with a title line: pick, columns, review, and one import on a doub
     ['RECEIVED', 25050, '2024-06-07'],
   ]);
   expect(texts()).toContain(label('done.title'));
+});
+
+// Zaki's screenshot, Dec 24: the names card ran to both screen edges. A `GroupedRow` pulls its cell
+// out by the list's side padding, so the list has to have that padding.
+test('review: the names card has the same side margin as the cards above it', async () => {
+  await choose('الاسم,دفعت\nسامي,100\nمنى,50');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+  const list = tree!.root.findByType(FlatList);
+  expect(list.findAllByType(GroupedRow)).toHaveLength(2);
+  const content = StyleSheet.flatten(list.props.contentContainerStyle);
+  expect(content.paddingHorizontal).toBe(spacing.space4);
+  // The top of the list takes its margin from the list too, never twice.
+  const header = list.findByType(ReviewHeader).children[0] as { props: { style: unknown } };
+  const top = StyleSheet.flatten(header.props.style as object) as Record<string, unknown>;
+  expect(top.padding ?? top.paddingHorizontal).toBeUndefined();
 });
 
 test.each([
