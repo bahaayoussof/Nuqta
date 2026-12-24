@@ -34,13 +34,14 @@ export function AddPersonSheet({ visible, initialName, onClose, onAdded }: AddPe
   return (
     <>
       <BottomSheet
-        fill
+        fill="content"
         visible={visible}
         title={t('form.addTitle')}
         closeAccessibilityLabel={t('form.close')}
         onClose={guard.close}
       >
         <PersonForm
+          inSheet
           initialName={initialName}
           people={people}
           onSubmit={save}

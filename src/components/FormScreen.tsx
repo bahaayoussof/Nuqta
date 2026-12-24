@@ -24,6 +24,11 @@ export interface FormScreenProps {
   pending: boolean;
   errorText: string | null;
   children: ReactNode;
+  /**
+   * Inside a `BottomSheet` with `fill="content"`: as tall as the form, scrolling once the sheet is
+   * at its cap. The sheet itself moves above the keyboard.
+   */
+  inSheet?: boolean;
 }
 
 export function FormScreen({
@@ -35,6 +40,7 @@ export function FormScreen({
   pending,
   errorText,
   children,
+  inSheet = false,
 }: FormScreenProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -44,8 +50,9 @@ export function FormScreen({
   // platforms. The negative offset drops the footer's bottom inset while the keyboard covers it.
   return (
     <KeyboardAvoidingView
-      style={styles.screen}
+      style={inSheet ? styles.inSheet : styles.screen}
       behavior="padding"
+      enabled={!inSheet}
       keyboardVerticalOffset={-insets.bottom}
     >
       <AppScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -102,6 +109,9 @@ export function FormScreen({
 const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
+  },
+  inSheet: {
+    flexShrink: 1,
   },
   content: {
     gap: spacing.space4,

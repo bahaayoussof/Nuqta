@@ -38,6 +38,8 @@ export interface PersonFormProps {
   errorKey: PersonsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** In the sheet over a transaction: the fields and the save button only (Zaki, Dec 24). */
+  inSheet?: boolean;
 }
 
 const NO_PEOPLE: readonly Person[] = [];
@@ -51,6 +53,7 @@ export function PersonForm({
   pending,
   errorKey,
   onDirtyChange,
+  inSheet = false,
 }: PersonFormProps) {
   const { t } = useTranslation('persons');
   // Editing: the stored name saves unchanged even when it breaks the name rule (lib/names).
@@ -82,9 +85,10 @@ export function PersonForm({
 
   return (
     <FormScreen
-      identityIcon="user"
-      identityCaption={t('form.identityCaption')}
-      note={t('form.balanceNote')}
+      inSheet={inSheet}
+      identityIcon={inSheet ? undefined : 'user'}
+      identityCaption={inSheet ? undefined : t('form.identityCaption')}
+      note={inSheet ? undefined : t('form.balanceNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
       pending={pending}

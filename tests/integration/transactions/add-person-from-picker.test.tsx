@@ -1,12 +1,14 @@
 // Improvement 7: someone new can be added from the person picker without leaving the transaction, and
 // the person form says when the name or the phone number is already in the notebook.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import EditPersonScreen from '@/app/(app)/person/[id]/edit';
 import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
+import { FormScreen } from '@/components/FormScreen';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { PersonSearchRow } from '@/features/transactions/PersonSearchRow';
 import i18n from '@/i18n';
 import { colorsLight } from '@/theme/tokens';
@@ -137,6 +139,45 @@ test('the add button sits after the search, round, as tall as the field, in the 
     .flatMap((n) => [n.props.onLayout && 'search', n.props.testID === 'add-person' && 'add'])
     .filter(Boolean);
   expect(order).toEqual(['search', 'add']);
+});
+
+// Zaki, Dec 24: from inside a transaction the sheet is the fields and the save button only.
+test('the add-person sheet has no icon, no caption and no balance note; the pages keep them', async () => {
+  const extras = [i18n.t('persons:form.identityCaption'), i18n.t('persons:form.balanceNote')];
+  await local.seedPerson({ name: 'محمد' });
+  await show(<NewTransactionScreen />);
+  await tap(i18n.t('transactions:form.person'));
+  await act(async () => addButton().props.onPress());
+  await settle();
+  const sheet = tree!.root.findAllByType(AddPersonSheet).find((n) => n.props.visible)!;
+  const shown = sheet.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
+  expect(shown).toContain(i18n.t('persons:form.addTitle'));
+  for (const extra of extras) expect(shown).not.toContain(extra);
+  expect(sheet.findByType(FormScreen).props.identityIcon).toBeUndefined();
+
+  // Only as tall as the form, up to the 90% it always took, and it is the sheet that gives way to
+  // the keyboard, not the form inside it.
+  const styles = sheet
+    .findAllByType(View)
+    .map((n) => StyleSheet.flatten(n.props.style) as Record<string, unknown>);
+  const capped = styles.filter((st) => st?.maxHeight === '90%');
+  expect(capped.length).toBeGreaterThan(0);
+  expect(capped.every((st) => st.height === undefined)).toBe(true);
+  const form = sheet.findByType(FormScreen).findByType(KeyboardAvoidingView);
+  expect(form.props.enabled).toBe(false);
+  expect(StyleSheet.flatten(form.props.style)).toEqual({ flexShrink: 1 });
+
+  // A name that is refused still says so there.
+  await type(NAME, 'م');
+  const save = sheet.findAll((n) => n.props?.label === i18n.t('persons:form.save')).at(-1)!;
+  await act(async () => save.props.onPress());
+  await settle();
+  expect(texts()).toContain(i18n.t('persons:form.nameTooShort'));
+
+  await act(async () => tree?.unmount());
+  await show(<NewPersonScreen />);
+  for (const extra of extras) expect(texts()).toContain(extra);
+  expect(tree!.root.findByType(FormScreen).props.identityIcon).toBe('user');
 });
 
 test('a name or a phone number that is already there gets a hint, and still saves', async () => {
