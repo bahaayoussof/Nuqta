@@ -115,8 +115,8 @@ export async function tidyReferences(tx: Db): Promise<void> {
 }
 
 /**
- * After a delete: `secure_delete` already overwrote the freed space with zeros; this folds the
- * write-ahead log back into the file and empties it, so the deleted text isn't left there either.
+ * Folds the write-ahead log back into the file and empties it. After a delete `secure_delete` already
+ * overwrote the freed space with zeros; this way the deleted text isn't left in the log either.
  * Best effort: a busy log is folded in later by SQLite itself.
  */
 function scrubFile(db: Db): Promise<void> {
@@ -263,6 +263,13 @@ export async function createLocalStore(db: Db) {
   return {
     /** The open database, for the backup layer only (snapshot, merge). */
     db,
+
+    /**
+     * Folds the write-ahead log into the file and empties it. Called when the app leaves the screen:
+     * the next start reads that whole log in JavaScript to learn the store's version
+     * (`readSchemaVersion`), up to about 4 MB of it, and an empty one costs nothing.
+     */
+    foldLog: (): Promise<void> => scrubFile(db),
 
     /** Runs `fn` after every queued write of this store, and before any later one. */
     serial: <T>(fn: () => Promise<T>) => serial(db, fn),

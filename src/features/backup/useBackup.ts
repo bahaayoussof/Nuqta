@@ -24,6 +24,7 @@ import {
   undoRestore,
   unlinkDrive,
 } from '@/services/backup/backupService';
+import { currentStoreOrNull } from '@/services/db/localStore';
 import { profileKey } from '@/features/profile/useProfile';
 import { storeGateKey } from '@/features/startup/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
@@ -147,7 +148,8 @@ export function useBackupActions() {
 }
 
 /**
- * Backs up on leaving the app when linked and something changed (backupService rules), and on
+ * Empties the store's log on leaving the app, so the next start has nothing to read (improvement 9),
+ * backs up when linked and something changed (backupService rules), and on
  * coming back tries again a backup that failed for a reason that clears by itself (no internet).
  */
 export function useAutoBackup(enabled: boolean) {
@@ -157,6 +159,7 @@ export function useAutoBackup(enabled: boolean) {
     void dropExpiredRestoreCopy().catch((e: unknown) => reportError('restore-copy', e));
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
+        void currentStoreOrNull()?.foldLog();
         void autoBackupIfDue()
           .then(() => refreshState(qc))
           .catch((e: unknown) => reportError('auto-backup', e));
