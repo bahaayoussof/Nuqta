@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -36,7 +37,7 @@ private class UpdaterException(code: String, message: String, cause: Throwable? 
  *
  * installApk resolves "success" (rarely seen: the process is usually gone by then) or
  * "pending_user_action" (confirmation kept for later); it rejects with E_CANCELLED when the user
- * declines, E_BUSY when an install is running, E_INSTALL otherwise.
+ * declines, E_INSTALL otherwise. A new call ends a previous one that never got its status.
  */
 class NuqtaAppUpdaterModule : Module() {
   private var pending: Promise? = null
@@ -156,17 +157,21 @@ class NuqtaAppUpdaterModule : Module() {
     }
   }
 
-  @SuppressLint("UnspecifiedRegisterReceiverFlag")
+  /**
+   * Not exported on every Android version (review Dec 23, item 4): before Android 13 a plain
+   * registerReceiver let any app send this status, and its EXTRA_INTENT was then started as Nuqta.
+   * ContextCompat guards older versions with a signature permission of the app's own.
+   */
   private fun listen() {
     val r = object : BroadcastReceiver() {
       override fun onReceive(c: Context, intent: Intent) = onStatus(intent)
     }
-    val filter = IntentFilter(ACTION_INSTALL_STATUS)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
-    } else {
-      context.registerReceiver(r, filter)
-    }
+    ContextCompat.registerReceiver(
+      context,
+      r,
+      IntentFilter(ACTION_INSTALL_STATUS),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
     receiver = r
   }
 
@@ -244,10 +249,9 @@ class NuqtaAppUpdaterModule : Module() {
     }
 
     AsyncFunction("installApk") { path: String, promise: Promise ->
-      if (pending != null) {
-        promise.reject(UpdaterException("E_BUSY", "An install is already running"))
-        return@AsyncFunction
-      }
+      // A session whose final status never came (review Dec 23, item 16) must not block every
+      // later try until the app is closed: the older wait ends, and this one starts.
+      settle { it.reject(UpdaterException("E_INSTALL", "Superseded by a new install")) }
       pending = promise
       try {
         listen()

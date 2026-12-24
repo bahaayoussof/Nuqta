@@ -16,6 +16,7 @@ import {
   pickRelease,
   RELEASES_URL,
   resetApkUpdate,
+  STUCK_INSTALL_MS,
   useApkUpdate,
   verifyApkFile,
 } from '@/features/updates/apkUpdate';
@@ -430,6 +431,38 @@ test('a confirmation Android kept while the app was away shows when it is back',
 
   await appGoes('active');
   expect(mockUpdater.showPendingInstall).toHaveBeenCalledTimes(1);
+});
+
+// Review Dec 23, item 16: Android does not always send the final answer of an install. Back in
+// front, a stuck install is given up on, Try again shows, and it installs again.
+test('an install Android never answers shows Try again once the app is back, and installs again', async () => {
+  mockUpdater.installApk.mockReturnValueOnce(new Promise(() => undefined));
+  await show();
+  await press();
+  await goTo('/');
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+  expect(useApkUpdate.getState().phase).toBe('installing');
+
+  const realSetTimeout = global.setTimeout;
+  let giveUp: (() => void) | undefined;
+  const spy = jest.spyOn(global, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+    if (ms === STUCK_INSTALL_MS) {
+      giveUp = fn;
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }
+    return realSetTimeout(fn, ms);
+  }) as typeof setTimeout);
+  await appGoes('active');
+  spy.mockRestore();
+  expect(giveUp).toBeDefined();
+  await act(async () => giveUp!());
+  await flush();
+  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+
+  await press(); // Try again: the APK is still there, so it installs on the next leave
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(2);
 });
 
 test('a declined install shows Try again', async () => {
