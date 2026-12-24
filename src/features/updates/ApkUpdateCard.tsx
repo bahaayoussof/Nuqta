@@ -16,7 +16,7 @@ import {
   retryApkUpdate,
   useApkUpdate,
 } from './apkUpdate';
-import { isSafeToRestart, updatesEnabled, useAppUpdate } from './appUpdate';
+import { awayFromTab, isSafeToRestart, updatesEnabled, useAppUpdate } from './appUpdate';
 
 /**
  * Home's card for a new APK on GitHub Releases (see apkUpdate.ts). No icon and one Download
@@ -102,7 +102,8 @@ function InstallOnLeave() {
     const sub = AppState.addEventListener('change', (next) => {
       // After the automatic backup that leaving the app starts: Android stops the app to install.
       if (next === 'background' && isSafeToRestart(pathnameRef.current)) {
-        void backupsSettled().then(() => installApkOnLeave());
+        // The backup can take a while: only while the user is still away from a tab.
+        void backupsSettled().then(() => installApkOnLeave(() => awayFromTab(pathnameRef.current)));
       }
     });
     return () => sub.remove();

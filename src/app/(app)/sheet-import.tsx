@@ -38,6 +38,7 @@ import {
   skippedAsExisting,
 } from '@/features/sheetImport/ReviewStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
+import { useTapLock } from '@/hooks/useTapLock';
 import { todayIso } from '@/lib/dates';
 
 const CSV_TYPES = [
@@ -67,6 +68,7 @@ export default function SheetImportScreen() {
   const insets = useSafeAreaInsets();
   const persons = useQuery(personsListQueryOptions);
   const save = useImportSheet();
+  const lock = useTapLock();
 
   const [step, setStep] = useState<Step>('pick');
   const [file, setFile] = useState<{ name: string; table: SheetTable } | null>(null);
@@ -149,18 +151,22 @@ export default function SheetImportScreen() {
       setFilter('all');
     }
     save.reset();
+    lock.release();
     setStep('review');
   };
 
   const add = () => {
     if (!summary) return;
     const counts = { skipped: summary.skipped, failed: summary.flagged };
-    save.mutate(summary.toAdd, {
-      onSuccess: (saved) => {
-        setResult({ added: saved.transactions, people: saved.persons, ...counts });
-        setStep('done');
-      },
-    });
+    lock.run(() =>
+      save.mutate(summary.toAdd, {
+        onSuccess: (saved) => {
+          setResult({ added: saved.transactions, people: saved.persons, ...counts });
+          setStep('done');
+        },
+        onError: lock.release,
+      }),
+    );
   };
 
   const updateItem = (

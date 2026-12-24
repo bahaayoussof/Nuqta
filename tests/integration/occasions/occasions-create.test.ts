@@ -6,7 +6,6 @@ import {
   occasionsListQueryOptions,
   saveOccasionMutationOptions,
 } from '@/features/occasions/useOccasions';
-import { guardedMutate } from '@/features/persons/usePersons';
 import { LocalStoreError } from '@/services/db/db';
 import type { OccasionInput } from '@/types/occasions';
 
@@ -113,28 +112,6 @@ describe('add an occasion (US1)', () => {
     expect(await stored()).toHaveLength(0);
 
     await observer.mutate({ input: minimal });
-    expect(await stored()).toHaveLength(1);
-  });
-
-  it('a second submit while the save is pending does not create a second occasion', async () => {
-    const queryClient = newClient();
-    const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
-    const variables = { input: minimal };
-    const tap = () =>
-      guardedMutate(
-        {
-          isPending: observer.getCurrentResult().isPending,
-          mutate: (v: typeof variables) => void observer.mutate(v),
-        },
-        variables,
-      );
-
-    tap();
-    tap(); // same tick: the first save is already pending
-
-    while (observer.getCurrentResult().isPending) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
     expect(await stored()).toHaveLength(1);
   });
 

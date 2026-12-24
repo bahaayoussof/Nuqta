@@ -11,13 +11,13 @@ import {
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
-import { guardedMutate } from '@/features/persons/usePersons';
 import {
   invalidateTransactionNames,
   LOCAL_READ,
   occasionCountsQueryOptions,
   occasionTransactionsQueryOptions,
 } from '@/features/transactions/queries';
+import { useTapLock } from '@/hooks/useTapLock';
 import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { OccasionInput } from '@/types/occasions';
@@ -221,14 +221,14 @@ export function useSaveOccasion(id?: string) {
   const router = useRouter();
   const mutation = useMutation(saveOccasionMutationOptions(queryClient));
   const { isPending, mutate } = mutation;
+  const lock = useTapLock();
 
   const save = useCallback(
     (input: OccasionInput) =>
-      guardedMutate(
-        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
-        { id, input },
+      lock.run(() =>
+        mutate({ id, input }, { onSuccess: () => router.back(), onError: lock.release }),
       ),
-    [id, isPending, mutate, router],
+    [id, lock, mutate, router],
   );
 
   return {
@@ -244,18 +244,17 @@ export function useArchiveOccasion(id: string) {
   const router = useRouter();
   const mutation = useMutation(archiveOccasionMutationOptions(queryClient));
   const { isPending, mutate, reset } = mutation;
+  const lock = useTapLock();
 
   const archive = useCallback(
     () =>
-      guardedMutate(
-        {
-          isPending,
-          mutate: (variables) =>
-            mutate(variables, { onSuccess: () => router.dismissTo('/occasions' as Href) }),
-        },
-        id,
+      lock.run(() =>
+        mutate(id, {
+          onSuccess: () => router.dismissTo('/occasions' as Href),
+          onError: lock.release,
+        }),
       ),
-    [id, isPending, mutate, router],
+    [id, lock, mutate, router],
   );
 
   return {

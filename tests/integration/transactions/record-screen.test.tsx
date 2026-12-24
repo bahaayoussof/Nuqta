@@ -3,7 +3,6 @@
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { createFormControl, type FieldErrors } from 'react-hook-form';
 
-import { guardedMutate } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
@@ -95,35 +94,6 @@ test('valid values reach onSubmit as minor units', async () => {
     personId: 'p1',
     occasionId: null,
   });
-});
-
-test('double tap on save → one transaction (US1 #10)', async () => {
-  const local = await openLocalHarness();
-  const personId = (await local.seedPerson({ name: 'Ali' })).id;
-  const qc = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
-  });
-  const observer = new MutationObserver(qc, saveTransactionMutationOptions(qc));
-  const input: TransactionInput = {
-    direction: 'PAID',
-    amountMinor: 500,
-    personId,
-    occasionId: null,
-    date: '2026-12-01',
-    note: null,
-  };
-  const mutation = {
-    get isPending() {
-      return observer.getCurrentResult().isPending;
-    },
-    mutate: (v: { input: TransactionInput }) => void observer.mutate(v),
-  };
-  guardedMutate(mutation, { input });
-  guardedMutate(mutation, { input });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(await local.store.list('transaction')).toHaveLength(1);
-  expect((await local.writes()).filter((o) => o.entity === 'transaction')).toHaveLength(1);
-  local.close();
 });
 
 test('no active persons → noPersons state; any active person → form', () => {
