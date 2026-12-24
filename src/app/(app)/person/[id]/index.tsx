@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
+import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
@@ -28,7 +29,6 @@ import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/per
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { joinIsolated } from '@/lib/bidi';
 import { deriveTotals } from '@/lib/balance';
-import { formatNumber } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
@@ -125,17 +125,7 @@ export default function PersonDetailsScreen() {
         />
 
         <View style={styles.historyHeader}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.sectionTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
-          >
-            {t('history.title')}
-            {transactions.length > 0 ? (
-              <Text style={[styles.count, { color: colors.textMuted }]}>
-                {` (${formatNumber(transactions.length, i18n.language === 'en' ? 'en' : 'ar')})`}
-              </Text>
-            ) : null}
-          </Text>
+          <CountedTitle title={t('history.title')} count={transactions.length} />
           <Pressable
             onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
             accessibilityRole="button"
@@ -308,15 +298,7 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 22,
-  },
-  count: {
-    fontWeight: '400',
+    gap: spacing.space3,
   },
   sortButton: {
     width: 32,
