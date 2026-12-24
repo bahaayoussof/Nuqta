@@ -1,8 +1,8 @@
 // Receipt amount (owner, 2026-12-12): one line, 44 down to a 22 floor, never cut.
-import { Text, TextInput } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { fitAmountFontSize, ReceiptAmountInput } from '@/components/ReceiptCard';
+import { fitAmountFontSize, ReceiptAmountInput, ReceiptCard } from '@/components/ReceiptCard';
 
 const layout = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: 54 } } });
 
@@ -78,4 +78,104 @@ test('empty: no value, no native placeholder, a drawn 0 until focused; filled: n
   act(() => input().onFocus());
   expect(setSelection).toHaveBeenLastCalledWith(3, 3); // caret at the end, nothing selected
   act(() => tree.unmount());
+});
+
+test('currency sits at the logical end edge, vertically centered, opposite the start-aligned amount label', () => {
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(
+      <ReceiptCard
+        amountLabel="Amount"
+        currencyLabel="EGP"
+        amountSlot={
+          <ReceiptAmountInput
+            value="500"
+            onChangeText={jest.fn()}
+            color="#000000"
+            placeholderColor="#999999"
+            accessibilityLabel="Amount, EGP"
+          />
+        }
+      >
+        <View />
+      </ReceiptCard>,
+    );
+  });
+
+  const flatStyle = (style: unknown) =>
+    Object.assign({}, ...([style].flat(Infinity).filter(Boolean) as Record<string, unknown>[]));
+
+  const amountLabel = tree.root.findAllByType(Text).find((n) => n.props.children === 'Amount');
+  expect(amountLabel).toBeDefined();
+  expect(flatStyle(amountLabel!.props.style).alignSelf).toBe('flex-start');
+
+  // Visible currency (not the hidden measurement copy inside amountMeasure).
+  const currencyTexts = tree.root.findAllByType(Text).filter((n) => n.props.children === 'EGP');
+  expect(currencyTexts.length).toBe(2);
+  const visibleCurrency = currencyTexts[1];
+  const currencyTextStyle = flatStyle(visibleCurrency.props.style);
+  expect(currencyTextStyle.fontSize).toBe(14);
+
+  const currencyBox = visibleCurrency.parent!;
+  const boxStyle = flatStyle(currencyBox.props.style);
+  expect(boxStyle).toMatchObject({
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    end: 0,
+    justifyContent: 'center',
+  });
+  expect(boxStyle.left).toBeUndefined();
+  expect(boxStyle.right).toBeUndefined();
+
+  act(() => tree.unmount());
+});
+
+test('toneScope="amountBlock" fades the state gradient to 0 above the perforation divider', () => {
+  const { LinearGradient, Path, Stop } = jest.requireActual('react-native-svg');
+  const renderCard = (toneScope?: 'card' | 'amountBlock') => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <ReceiptCard
+          amountLabel="Amount"
+          currencyLabel="EGP"
+          tone="paid"
+          toneScope={toneScope}
+          amountSlot={<View />}
+        >
+          <View />
+        </ReceiptCard>,
+      );
+    });
+    // Trigger card layout so the SVG paths render.
+    const cardView = tree.root.findAllByType(View).find((v) => typeof v.props.onLayout === 'function');
+    act(() => {
+      cardView!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } } });
+    });
+    return tree;
+  };
+
+  const amountBlockTree = renderCard('amountBlock');
+  const paidGrad = amountBlockTree.root
+    .findAllByType(LinearGradient)
+    .find((g) => g.props.id === 'receiptTintPaid')!;
+  const paidStops = paidGrad.findAllByType(Stop);
+  expect(paidStops[0].props.stopOpacity).toBeGreaterThan(0);
+  expect(paidStops[1].props.stopOpacity).toBe(0);
+
+  const tintPath = amountBlockTree.root
+    .findAllByType(Path)
+    .find((p) => p.props.fill === 'url(#receiptTintPaid)')!;
+  // Default notchY is 140, NOTCH_RADIUS is 10 -> path ends at y = 130 (above notches & divider)
+  expect(tintPath.props.d).toContain('L 320 130 L 0 130 Z');
+  act(() => amountBlockTree.unmount());
+
+  const cardTree = renderCard();
+  const cardGrad = cardTree.root
+    .findAllByType(LinearGradient)
+    .find((g) => g.props.id === 'receiptTintPaid')!;
+  const cardStops = cardGrad.findAllByType(Stop);
+  expect(cardStops[1].props.stopOpacity).toBeCloseTo(cardStops[0].props.stopOpacity / 5);
+  act(() => cardTree.unmount());
 });
