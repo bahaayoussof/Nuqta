@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 
 import {
   formatCalendarDate,
@@ -61,6 +61,28 @@ function initialMonth(selected: string | null): VisibleMonth {
 function shiftMonth({ year, month }: VisibleMonth, delta: number): VisibleMonth {
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/**
+ * How wide two neighbouring weekday names are, on average, as a share of their font size: the
+ * widest pair (الأربعاء and الخميس) measured in Tajawal Medium; for English names, a wide system
+ * font. Arabic has no shorter form of them.
+ */
+const WEEKDAY_EM = { ar: 3.4, other: 2.2 };
+const WEEKDAY_GAP = 2;
+
+/**
+ * The weekday row's text: grows with the phone's font size up to what seven columns can hold, all
+ * seven names at one size. Past that they were cut (`لخمي…` at 1.3, phone report Dec 24).
+ */
+function useWeekdayText(): TextStyle {
+  const { isArabic, typography } = useLanguageTokens();
+  const { fontSize, lineHeight } = typography.caption;
+  const { width, fontScale } = useWindowDimensions();
+  const column = (width - 2 * (spacing.space4 + spacing.space3)) / 7;
+  const fits = (column - WEEKDAY_GAP) / (isArabic ? WEEKDAY_EM.ar : WEEKDAY_EM.other);
+  const size = Math.min(fontSize * fontScale, fits);
+  return { fontSize: size, lineHeight: (lineHeight * size) / fontSize };
 }
 
 function NavButton({
@@ -201,6 +223,7 @@ export function DatePickerSheet({
   // Cached per language: no Intl formatter is built on a render (slow on Hermes).
   const monthLabel = formatMonthYear(view.year, view.month, language);
   const weekdays = weekdayNames(language, weekStart);
+  const weekdayText = useWeekdayText();
 
   // "Previous" points to the start edge: right in RTL.
   const [prev, next, prevYear, nextYear]: IconName[] = rtl
@@ -256,7 +279,8 @@ export function DatePickerSheet({
                 <Text
                   key={name}
                   numberOfLines={1}
-                  style={[styles.weekday, { color: colors.textMuted }]}
+                  allowFontScaling={false}
+                  style={[styles.weekday, weekdayText, { color: colors.textMuted }]}
                 >
                   {name}
                 </Text>
@@ -308,13 +332,13 @@ const useStyles = createStyles((t) => ({
   week: {
     flexDirection: 'row',
   },
+  // Wider than its column on both sides: a long name may use the room its shorter neighbours leave.
   weekday: {
     flex: 1,
+    marginHorizontal: -spacing.space1,
     textAlign: 'center',
     paddingVertical: spacing.space1,
     fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
     fontWeight: t.typography.caption.fontWeight,
   },
   cell: {
