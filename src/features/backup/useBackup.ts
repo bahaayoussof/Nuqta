@@ -7,7 +7,6 @@ import {
   autoBackupIfDue,
   backupNow,
   deleteAccount,
-  dropExpiredRestoreCopy,
   enableDrive,
   findRestorableBackup,
   findStartBackup,
@@ -20,8 +19,6 @@ import {
   mergeWithLatest,
   restoreLatest,
   retryFailedBackup,
-  undoableRestore,
-  undoRestore,
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { currentStoreOrNull } from '@/services/db/localStore';
@@ -85,16 +82,6 @@ export function useUnsavedChanges(enabled: boolean) {
   });
 }
 
-/** The last restore while it can still be undone, else null. */
-export function useUndoableRestore() {
-  return useQuery({
-    queryKey: ['backup', 'undo'],
-    queryFn: () => undoableRestore(),
-    gcTime: 0,
-    ...LOCAL,
-  });
-}
-
 /**
  * Backup state, Drive's newest copy and the unsaved flag all live under ['backup']; linking also
  * keeps the Google name as the profile's display name.
@@ -135,7 +122,6 @@ export function useBackupActions() {
     enable: useMutation({ mutationFn: () => enableDrive(), ...settle }),
     unlink: useMutation({ mutationFn: () => unlinkDrive(), ...settle }),
     restore: useMutation({ mutationFn: () => restoreLatest(), ...settleAll }),
-    undoRestore: useMutation({ mutationFn: () => undoRestore(), ...settleAll }),
     merge: useMutation({ mutationFn: () => mergeWithLatest(), ...settleAll }),
     keepMine: useMutation({ mutationFn: () => keepThisDevice(), ...settle }),
     linkForRestore: useMutation({ mutationFn: () => linkForRestore(), ...settle }),
@@ -156,7 +142,6 @@ export function useAutoBackup(enabled: boolean) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
-    void dropExpiredRestoreCopy().catch((e: unknown) => reportError('restore-copy', e));
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
         void currentStoreOrNull()?.foldLog();
