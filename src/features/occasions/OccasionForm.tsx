@@ -3,13 +3,13 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
-import { CardSheet } from '@/design-system/CardSheet';
-import { DatePickerSheet } from '@/design-system/DatePickerSheet';
-import { FormGroup } from '@/design-system/FormGroup';
-import { FormScreen } from '@/design-system/FormScreen';
-import { FormSelector } from '@/design-system/FormSelector';
-import { OptionList } from '@/design-system/OptionList';
-import { TextInput } from '@/design-system/TextInput';
+import { CardSheet } from '@/components/CardSheet';
+import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { FormGroup } from '@/components/FormGroup';
+import { FormScreen } from '@/components/FormScreen';
+import { FormSelector } from '@/components/FormSelector';
+import { OptionList } from '@/components/OptionList';
+import { TextInput } from '@/components/TextInput';
 import { formatCalendarDate } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 

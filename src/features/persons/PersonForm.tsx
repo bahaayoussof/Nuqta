@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { FormGroup } from '@/design-system/FormGroup';
-import { FormScreen } from '@/design-system/FormScreen';
-import { PhoneField } from '@/design-system/PhoneField';
-import { TextInput } from '@/design-system/TextInput';
+import { FormGroup } from '@/components/FormGroup';
+import { FormScreen } from '@/components/FormScreen';
+import { PhoneField } from '@/features/persons/PhoneField';
+import { TextInput } from '@/components/TextInput';
 import type { PersonInput } from '@/types/persons';
 
 import { emptyPersonValues, personFormOptions, type PersonFormValues } from './schemas';

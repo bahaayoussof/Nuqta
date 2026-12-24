@@ -8,8 +8,8 @@ import { Image, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import SupportScreen from '@/app/(app)/support';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { TextInput } from '@/design-system/TextInput';
+import { BottomSheet } from '@/components/BottomSheet';
+import { TextInput } from '@/components/TextInput';
 import i18n from '@/i18n';
 import { sendSupportMessage } from '@/services/support/supportSender';
 

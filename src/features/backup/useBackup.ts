@@ -22,7 +22,7 @@ import {
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { profileKey } from '@/features/profile/useProfile';
-import { storeGateKey } from '@/features/store/useStoreGate';
+import { storeGateKey } from '@/features/startup/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
 
 export const backupStateKey = ['backup', 'state'] as const;

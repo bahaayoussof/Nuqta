@@ -13,8 +13,8 @@ import {
   schemaVersionFromBytes,
   sqlitePath,
   storeFile,
-} from '@/services/local/dbFiles';
-import { openDb, type Db, type SqlParam } from '@/services/local/db';
+} from '@/services/db/dbFiles';
+import { openDb, type Db, type SqlParam } from '@/services/db/db';
 import {
   closeLocalStore,
   createLocalStore,
@@ -22,7 +22,7 @@ import {
   openLocalStore,
   STORE_FILE,
   tidyReferences,
-} from '@/services/local/localStore';
+} from '@/services/db/localStore';
 import {
   backfillSearchText,
   MIGRATION_3_BLOCKERS,
@@ -31,7 +31,7 @@ import {
   SCHEMA_VERSION,
   TABLE_COLUMNS,
   type RecordTable,
-} from '@/services/local/schema';
+} from '@/services/db/schema';
 import {
   OCCASION_NOTES_MAX_LENGTH,
   OCCASION_TITLE_MAX_LENGTH,

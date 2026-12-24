@@ -3,10 +3,10 @@ import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
-import { StateView } from '@/design-system/StateView';
-import { Fab } from '@/design-system/Fab';
-import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { TransactionRow } from '@/design-system/TransactionRow';
+import { StateView } from '@/components/StateView';
+import { Fab } from '@/components/Fab';
+import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import { TransactionRow } from '@/components/TransactionRow';
 import i18n from '@/i18n';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 

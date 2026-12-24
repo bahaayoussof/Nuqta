@@ -2,8 +2,8 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
-import { FAB_SIZE } from '@/design-system/Fab';
-import { radius } from '@/design-system/tokens';
+import { FAB_SIZE } from '@/components/Fab';
+import { radius } from '@/theme/tokens';
 
 import { SectionTour } from './SectionTour';
 

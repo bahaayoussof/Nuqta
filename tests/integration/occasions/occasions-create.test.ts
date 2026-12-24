@@ -7,7 +7,7 @@ import {
   saveOccasionMutationOptions,
 } from '@/features/occasions/useOccasions';
 import { guardedMutate } from '@/features/persons/usePersons';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 import type { OccasionInput } from '@/types/occasions';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';

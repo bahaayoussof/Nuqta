@@ -10,19 +10,19 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { AppHeader } from '@/design-system/AppHeader';
-import { Fab, useFabClearance, FAB_SIZE } from '@/design-system/Fab';
-import { GroupedRow } from '@/design-system/GroupedRow';
-import { OccasionRow } from '@/design-system/OccasionRow';
-import { SearchInput } from '@/design-system/SearchInput';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { AppFlatList } from '@/components/AppFlatList';
+import { AppHeader } from '@/components/AppHeader';
+import { Fab, useFabClearance, FAB_SIZE } from '@/components/Fab';
+import { GroupedRow } from '@/components/GroupedRow';
+import { OccasionRow } from '@/features/occasions/OccasionRow';
+import { SearchInput } from '@/components/SearchInput';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import { formatCalendarDate } from '@/lib/dates';
 import type { OccasionPageItem } from '@/services/occasions/occasionsRepository';
 

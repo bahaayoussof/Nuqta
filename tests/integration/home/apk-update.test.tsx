@@ -8,7 +8,7 @@ import { AppState, type AppStateStatus, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Sentry from '@sentry/react-native';
 
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import {
   isNewer,
   HASH_FETCH_TIMEOUT_MS,

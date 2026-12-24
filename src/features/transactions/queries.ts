@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
-import { LIST_PAGE_SIZE } from '@/services/local/localStore';
+import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as repository from '@/services/transactions/transactionsRepository';
 
 import type { TransactionFilters } from './search';

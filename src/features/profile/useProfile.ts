@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { LOCAL_READ } from '@/features/transactions/queries';
-import { DEFAULT_PROFILE, requireCurrentStore } from '@/services/local/localStore';
+import { DEFAULT_PROFILE, requireCurrentStore } from '@/services/db/localStore';
 
 export const profileKey = ['profile'] as const;
 

@@ -1,4 +1,4 @@
-import { BAR_AREA, columnHeight } from '@/design-system/MonthlyBars';
+import { BAR_AREA, columnHeight } from '@/features/home/MonthlyBars';
 
 describe('MonthlyBars columnHeight', () => {
   it('is proportional to received + paid, scaled to the tallest month', () => {

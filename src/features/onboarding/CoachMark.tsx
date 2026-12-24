@@ -16,9 +16,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button } from '@/design-system/Button';
-import { colorsDark } from '@/design-system/palette';
-import { createStyles, radius, SheetScope, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { colorsDark } from '@/theme/palette';
+import { createStyles, radius, SheetScope, spacing, useColors } from '@/theme/tokens';
 
 export interface CoachStep {
   target: RefObject<ViewInstance | null>;

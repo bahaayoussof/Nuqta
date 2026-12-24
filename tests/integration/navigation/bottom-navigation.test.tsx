@@ -5,7 +5,7 @@
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { BottomNavigation, type BottomTabName } from '@/design-system/BottomNavigation';
+import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import i18n from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({

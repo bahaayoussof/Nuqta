@@ -9,8 +9,8 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
-import { FilterChips } from '@/design-system/FilterChips';
-import * as toastModule from '@/features/persons/useMutationToast';
+import { FilterChips } from '@/components/FilterChips';
+import * as toastModule from '@/hooks/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';

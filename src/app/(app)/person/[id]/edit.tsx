@@ -2,9 +2,9 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { StateView } from '@/components/StateView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
 import { personFormValues } from '@/features/persons/schemas';
 import { usePerson, useSavePerson } from '@/features/persons/usePersons';

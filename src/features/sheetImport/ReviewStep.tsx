@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { FilterChips } from '@/design-system/FilterChips';
-import { FormGroup } from '@/design-system/FormGroup';
-import { Icon } from '@/design-system/Icon';
-import { SegmentedControl } from '@/design-system/SegmentedControl';
-import { SettingsRow } from '@/design-system/SettingsRow';
-import { createStyles, icon, spacing, useColors } from '@/design-system/tokens';
+import { FilterChips } from '@/components/FilterChips';
+import { FormGroup } from '@/components/FormGroup';
+import { Icon } from '@/components/Icon';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { SettingsRow } from '@/components/SettingsRow';
+import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 import { formatAmount } from '@/lib/money';
 
 import {

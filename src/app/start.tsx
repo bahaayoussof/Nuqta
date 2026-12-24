@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/design-system/Button';
-import { Wordmark } from '@/design-system/Wordmark';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { Wordmark } from '@/components/Wordmark';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import {
   backupActionErrorKey,
@@ -14,11 +14,11 @@ import {
   useStartBackup,
 } from '@/features/backup/useBackup';
 import { NameSheet } from '@/features/profile/NameSheet';
-import { StoreStatusView } from '@/features/store/StoreStatusView';
-import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
+import { StoreStatusView } from '@/features/startup/StoreStatusView';
+import { useMarkStarted, useStoreGate } from '@/features/startup/useStoreGate';
 import { countForm } from '@/lib/countForm';
 import { formatDateTime } from '@/lib/dates';
-import { requireCurrentStore } from '@/services/local/localStore';
+import { requireCurrentStore } from '@/services/db/localStore';
 
 /**
  * First run: one "Continue with Google". After Google's screens it looks for a Drive backup:

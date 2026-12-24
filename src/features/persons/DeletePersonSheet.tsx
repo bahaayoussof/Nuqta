@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { countForm } from '@/lib/countForm';
 
 /** Keeps a Latin name from reordering the Arabic text around it (Unicode FSI … PDI). */

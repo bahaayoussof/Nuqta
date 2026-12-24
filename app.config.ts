@@ -1,6 +1,6 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-import { colorsDark, colorsLight } from './src/design-system/palette.ts';
+import { colorsDark, colorsLight } from './src/theme/palette.ts';
 
 /**
  * app.json stays the base config; this adds the native splash screen so its colours come from

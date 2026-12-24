@@ -4,8 +4,8 @@ import {
   type LocalStore,
   type LocalRecord,
   requireCurrentStore,
-} from '@/services/local/localStore';
-import { LocalStoreError } from '@/services/local/db';
+} from '@/services/db/localStore';
+import { LocalStoreError } from '@/services/db/db';
 import type { Direction, Transaction, TransactionInput } from '@/types/transactions';
 
 /**

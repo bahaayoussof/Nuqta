@@ -10,8 +10,8 @@ import {
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
-import { importSheet, planChanges } from '@/services/import/sheetImportRepository';
-import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/local/localStore';
+import { importSheet, planChanges } from '@/services/sheetImport/sheetImportRepository';
+import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 

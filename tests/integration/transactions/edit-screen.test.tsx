@@ -7,8 +7,8 @@ import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import TransactionDetailsScreen from '@/app/(app)/transaction/[id]/index';
-import { Button } from '@/design-system/Button';
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { Button } from '@/components/Button';
+import { BottomSheet } from '@/components/BottomSheet';
 import i18n from '@/i18n';
 
 import {

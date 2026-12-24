@@ -11,8 +11,8 @@ import {
   type LocalRecord,
   type LocalStore,
   setCurrentStore,
-} from '@/services/local/localStore';
-import { TABLE_COLUMNS } from '@/services/local/schema';
+} from '@/services/db/localStore';
+import { TABLE_COLUMNS } from '@/services/db/schema';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from './nodeSqliteDb';
 

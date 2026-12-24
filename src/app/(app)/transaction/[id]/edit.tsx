@@ -2,9 +2,9 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { TransactionHeader } from '@/design-system/ReceiptCard';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { TransactionHeader } from '@/components/ReceiptCard';
+import { StateView } from '@/components/StateView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
 import { transactionFormValues } from '@/features/transactions/schemas';

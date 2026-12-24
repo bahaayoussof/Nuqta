@@ -9,11 +9,11 @@ import {
   View,
 } from 'react-native';
 
-import { Badge } from '@/design-system/Badge';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { Icon } from '@/design-system/Icon';
-import { OptionList } from '@/design-system/OptionList';
-import { TextInput } from '@/design-system/TextInput';
+import { Badge } from '@/components/Badge';
+import { BottomSheet } from '@/components/BottomSheet';
+import { Icon } from '@/components/Icon';
+import { OptionList } from '@/components/OptionList';
+import { TextInput } from '@/components/TextInput';
 import {
   createStyles,
   hairlineWidth,
@@ -22,7 +22,7 @@ import {
   spacing,
   useCardShadow,
   useColors,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 
 import {
   assignTarget,

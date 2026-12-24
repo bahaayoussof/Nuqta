@@ -1,0 +1,150 @@
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppScrollView } from './AppScrollView';
+import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+
+/**
+ * Shared Add/Edit layout (DESIGN.md §10 `FormScreen`, Stitch `add_edit_person` /
+ * `add_edit_occasion_unified_inputs`): decorative identity header, the caller's grouped fields
+ * (`children`, a `FormGroup`), an info note, and the save button pinned to the bottom above the
+ * keyboard. A save error shows above the button while not pending. Extracted from `PersonForm`
+ * (B2 = A) with identical rendering.
+ */
+export interface FormScreenProps {
+  /** Identity header and info note: omitted together for forms without them (005 §26). */
+  identityIcon?: IconName;
+  identityCaption?: string;
+  note?: string;
+  saveLabel: string;
+  onSave: () => void;
+  pending: boolean;
+  errorText: string | null;
+  children: ReactNode;
+}
+
+export function FormScreen({
+  identityIcon,
+  identityCaption,
+  note,
+  saveLabel,
+  onSave,
+  pending,
+  errorText,
+  children,
+}: FormScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+
+  // Edge-to-edge Android ignores adjustResize, so lift the pinned footer above the keyboard on both
+  // platforms. The negative offset drops the footer's bottom inset while the keyboard covers it.
+  return (
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior="padding"
+      keyboardVerticalOffset={-insets.bottom}
+    >
+      <AppScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {identityIcon ? (
+          <View
+            style={styles.identity}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.identityIcon, { backgroundColor: colors.surfaceSubtle }]}>
+              <Icon
+                name={identityIcon}
+                size={icon.size + spacing.space2}
+                color={colors.textSecondary}
+              />
+            </View>
+            <Text style={[styles.caption, { color: colors.textMuted }]}>{identityCaption}</Text>
+          </View>
+        ) : null}
+
+        {children}
+
+        {note ? (
+          <View style={styles.note}>
+            <Icon name="info" size={icon.size - spacing.space2} color={colors.textMuted} />
+            <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
+      </AppScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.background,
+            borderTopColor: colors.divider,
+            paddingBottom: insets.bottom + spacing.space4,
+          },
+        ]}
+      >
+        {errorText && !pending ? (
+          <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
+            {errorText}
+          </Text>
+        ) : null}
+        <Button label={saveLabel} loading={pending} onPress={onSave} />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const useStyles = createStyles((t) => ({
+  screen: {
+    flex: 1,
+  },
+  content: {
+    gap: spacing.space4,
+    padding: spacing.space4,
+  },
+  identity: {
+    alignItems: 'center',
+    gap: spacing.space2,
+    paddingVertical: spacing.space2,
+  },
+  identityIcon: {
+    width: (icon.size + spacing.space2) * 2,
+    height: (icon.size + spacing.space2) * 2,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  caption: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+  },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+    paddingHorizontal: spacing.space1,
+  },
+  noteText: {
+    flexShrink: 1,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
+  footer: {
+    gap: spacing.space2,
+    paddingTop: spacing.space4,
+    paddingHorizontal: spacing.space4,
+    borderTopWidth: hairlineWidth,
+  },
+  error: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
+}));

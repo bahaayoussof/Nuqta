@@ -2,9 +2,9 @@ import { Image, StyleSheet, Text } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { HomeHeroCard } from '@/design-system/HomeHeroCard';
-import { KhalisLettering } from '@/design-system/KhalisLettering';
-import { Icon } from '@/design-system/Icon';
+import { HomeHeroCard } from '@/features/home/HomeHeroCard';
+import { KhalisLettering } from '@/features/home/KhalisLettering';
+import { Icon } from '@/components/Icon';
 import i18n from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({

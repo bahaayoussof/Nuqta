@@ -1,0 +1,312 @@
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+
+import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
+import { formatCalendarDate } from '@/lib/dates';
+import { formatAmount, formatNumber } from '@/lib/money';
+import type { OccasionType } from '@/types/occasions';
+
+import { Icon } from '@/components/Icon';
+import { createStyles, useColors, useElevationScheme } from '@/theme/tokens';
+
+export interface OccasionHeroCardProps {
+  title: string;
+  subtitle?: string;
+  type: OccasionType;
+  totalMinor: bigint;
+  currencyLabel: string;
+  transactionCount: number;
+  lastTransactionDate?: string;
+}
+
+/**
+ * Full-width occasion detail hero card: title/type-date row with occasion type badge, total
+ * occasion amount, and (when transactions exist) count + last transaction date boxes.
+ */
+export function OccasionHeroCard({
+  title,
+  subtitle,
+  type,
+  totalMinor,
+  currencyLabel,
+  transactionCount,
+  lastTransactionDate,
+}: OccasionHeroCardProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const scheme = useElevationScheme();
+  const isDark = scheme === 'dark';
+  const { t, i18n } = useTranslation('occasions');
+  const { width } = useWindowDimensions();
+  const language = i18n.language === 'en' ? 'en' : 'ar';
+  const isRtl = i18n.dir() === 'rtl';
+  const glowCx = isRtl ? 90 : width - 90;
+
+  const amount = formatAmount(totalMinor, language);
+  const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
+  const mutedColor = isDark ? '#78859A' : colors.textSecondary;
+  const statValueColor = isDark ? '#D7DEE9' : colors.textPrimary;
+  const glowColor = isDark ? '#93A2B8' : colors.neutral;
+  const glowOpacity = isDark ? 0.18 : 0.08;
+
+  return (
+    <View
+      style={[
+        styles.shadowShell,
+        {
+          boxShadow: isDark
+            ? '0 22px 44px rgba(0, 0, 0, 0.5)'
+            : '0 12px 28px rgba(15, 23, 42, 0.08)',
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.card,
+          {
+            borderTopWidth: isDark ? 1 : 0,
+            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
+          },
+        ]}
+      >
+        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+          <Defs>
+            {/* 158deg CSS linear-gradient: (0.313, 0.036) -> (0.687, 0.964) */}
+            <LinearGradient id="occasionHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
+              {isDark
+                ? [
+                    <Stop key="0" offset="0" stopColor="#1E2A3C" />,
+                    <Stop key="0.45" offset="0.45" stopColor="#17212E" />,
+                    <Stop key="1" offset="1" stopColor="#121A24" />,
+                  ]
+                : [
+                    <Stop key="0" offset="0" stopColor={colors.heroStart} />,
+                    <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
+                  ]}
+            </LinearGradient>
+            {isDark ? (
+              <RadialGradient
+                id="occasionHeroGlow"
+                cx={glowCx}
+                cy={35}
+                rx={150}
+                ry={125}
+                gradientUnits="userSpaceOnUse"
+              >
+                <Stop offset="0" stopColor={glowColor} stopOpacity={glowOpacity} />
+                <Stop offset="0.68" stopColor={glowColor} stopOpacity={0} />
+                <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
+              </RadialGradient>
+            ) : null}
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#occasionHeroBg)" />
+          {isDark ? <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" /> : null}
+        </Svg>
+
+        <View style={styles.topRow}>
+          <View style={styles.identity}>
+            <Text style={[styles.name, { color: nameColor }]} numberOfLines={2}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          <View
+            style={[
+              styles.typeBadge,
+              {
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.surfaceSubtle,
+                borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : colors.borderDefault,
+              },
+            ]}
+          >
+            <Icon name={occasionTypeIcon[type]} size={22} color={nameColor} />
+          </View>
+        </View>
+
+        <Text style={[styles.totalLabel, { color: mutedColor }]}>{t('details.totalLabel')}</Text>
+
+        <View
+          accessible
+          accessibilityLabel={`${t('details.totalLabel')}, ${amount} ${currencyLabel}`}
+          style={styles.amountRow}
+        >
+          <View style={styles.amountGroup}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
+              style={[
+                styles.amount,
+                { color: nameColor },
+                isDark
+                  ? {
+                      textShadowColor: 'rgba(244, 247, 251, 0.18)',
+                      textShadowOffset: { width: 0, height: 0 },
+                      textShadowRadius: 18,
+                    }
+                  : undefined,
+              ]}
+            >
+              {amount}
+            </Text>
+            <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
+          </View>
+        </View>
+
+        {transactionCount > 0 ? (
+          <View style={styles.statsRow}>
+            <View
+              style={[
+                styles.statBox,
+                {
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Text style={[styles.statLabel, { color: mutedColor }]}>
+                {t('details.statsTransactions')}
+              </Text>
+              <Text style={[styles.statValue, { color: statValueColor }]}>
+                {formatNumber(transactionCount, language)}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statBox,
+                {
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Text style={[styles.statLabel, { color: mutedColor }]}>
+                {t('details.statsLastTransaction')}
+              </Text>
+              <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
+                {lastTransactionDate ? formatCalendarDate(lastTransactionDate, i18n.language) : '—'}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = createStyles((t) => ({
+  shadowShell: {
+    marginTop: 14,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  card: {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    borderTopWidth: 1,
+    paddingTop: 20,
+    paddingHorizontal: 22,
+    paddingBottom: 20,
+    overflow: 'hidden',
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  identity: {
+    flex: 1,
+    alignItems: 'flex-start',
+  },
+  name: {
+    fontFamily: t.fontFamily,
+    fontSize: 22,
+    fontWeight: '500',
+    lineHeight: 28,
+  },
+  subtitle: {
+    fontFamily: t.fontFamily,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 5,
+  },
+  typeBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  totalLabel: {
+    fontFamily: t.fontFamily,
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 24,
+  },
+  amountRow: {
+    marginTop: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  amountGroup: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    flexShrink: 1,
+  },
+  amount: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.amountLarge.fontSize,
+    fontWeight: t.typography.amountLarge.fontWeight,
+    letterSpacing: t.typography.amountLarge.letterSpacing,
+    lineHeight: t.typography.amountLarge.lineHeight,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  currency: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.secondary.lineHeight,
+    flexShrink: 0,
+  },
+  statsRow: {
+    marginTop: 18,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  statBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statLabel: {
+    fontFamily: t.fontFamily,
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  statValue: {
+    fontFamily: t.fontFamily,
+    fontSize: 12.5,
+    fontWeight: '500',
+    lineHeight: 17,
+    fontVariant: ['tabular-nums'],
+  },
+}));

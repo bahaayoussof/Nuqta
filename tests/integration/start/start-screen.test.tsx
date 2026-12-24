@@ -10,7 +10,7 @@ import { setBackupDeps } from '@/services/backup/backupService';
 import { readBackupState } from '@/services/backup/deviceState';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
-import * as gateModule from '@/features/store/useStoreGate';
+import * as gateModule from '@/features/startup/useStoreGate';
 import i18n from '@/i18n';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';

@@ -52,16 +52,16 @@ import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
 import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
-import type { Db } from '@/services/local/db';
-import { deleteDbFiles } from '@/services/local/dbFiles';
+import type { Db } from '@/services/db/db';
+import { deleteDbFiles } from '@/services/db/dbFiles';
 import {
   closeLocalStore,
   createLocalStore,
   openLocalStore,
   type LocalStore,
   requireCurrentStore,
-} from '@/services/local/localStore';
-import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/local/schema';
+} from '@/services/db/localStore';
+import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/db/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 import { resetSecureStoreMock } from '../../mocks/secureStore';

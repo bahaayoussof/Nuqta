@@ -8,8 +8,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
 import TransactionDetailsScreen from '@/app/(app)/transaction/[id]/index';
-import { PersonHeroCard } from '@/design-system/PersonHeroCard';
-import { Button } from '@/design-system/Button';
+import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
+import { Button } from '@/components/Button';
 import { saveOccasionMutationOptions } from '@/features/occasions/useOccasions';
 import { savePersonMutationOptions } from '@/features/persons/usePersons';
 import i18n from '@/i18n';

@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput as RNTextInput, Text, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { DatePickerSheet } from '@/design-system/DatePickerSheet';
+import { BottomSheet } from '@/components/BottomSheet';
+import { DatePickerSheet } from '@/components/DatePickerSheet';
 import {
   ReceiptAmountInput,
   ReceiptCard,
   ReceiptRow,
   TransactionDirectionSegment,
-} from '@/design-system/ReceiptCard';
-import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
+} from '@/components/ReceiptCard';
+import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
 import { formatCalendarDate, todayIso } from '@/lib/dates';

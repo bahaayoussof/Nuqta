@@ -2,8 +2,8 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { useColors } from '@/theme/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
 import { useSavePerson } from '@/features/persons/usePersons';
 

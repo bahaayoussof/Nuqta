@@ -22,7 +22,7 @@ import {
 import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import { invalidStoredPhones } from '@/lib/phone';
-import { LIST_PAGE_SIZE } from '@/services/local/localStore';
+import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { Person, PersonInput } from '@/types/persons';
 

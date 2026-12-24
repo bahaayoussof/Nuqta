@@ -1,8 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 
 import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
-import { type LocalStore, requireCurrentStore } from '@/services/local/localStore';
-import { LocalStoreError } from '@/services/local/db';
+import { type LocalStore, requireCurrentStore } from '@/services/db/localStore';
+import { LocalStoreError } from '@/services/db/db';
 import type { Person, PersonInput } from '@/types/persons';
 
 /**

@@ -3,7 +3,7 @@
 // exclusive transaction from leaking into it, as expo-sqlite's separate-connection transaction does.
 import { DatabaseSync } from 'node:sqlite';
 
-import type { Db, SqlParam } from '@/services/local/db';
+import type { Db, SqlParam } from '@/services/db/db';
 
 export type NodeSqliteDb = Db & { close(): void };
 
