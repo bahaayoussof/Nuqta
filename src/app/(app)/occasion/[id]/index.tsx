@@ -400,6 +400,8 @@ export default function OccasionDetailsScreen() {
           onScrollBeginDrag={hideToasts}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !occasion ? styles.grow : undefined}
           renderItem={({ item: tx }) => (
             <TransactionCard
               personName={tx.personName}

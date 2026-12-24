@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { type ExistingPeople, foldLabel, type ImportItem } from '@/features/sheetImport/plan';
 import { LocalStoreError } from '@/services/db/db';
-import { type Change, requireCurrentStore } from '@/services/db/localStore';
+import { type Change, openLocalStore } from '@/services/db/localStore';
 
 export type SheetImportErrorCategory = 'storage_full' | 'failed';
 
@@ -78,7 +78,7 @@ export async function importSheet(
 ): Promise<SheetImportResult> {
   const { changes, result } = planChanges(items, randomUUID, addTo);
   try {
-    await requireCurrentStore().writeMany(changes);
+    await (await openLocalStore()).writeMany(changes);
   } catch (e) {
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
     throw new SheetImportError(full ? 'storage_full' : 'failed', e);

@@ -1,8 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 
 import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
-import { type LocalStore, requireCurrentStore } from '@/services/db/localStore';
+import { type LocalStore, openLocalStore } from '@/services/db/localStore';
 import { LocalStoreError } from '@/services/db/db';
+import { reportError } from '@/services/diagnostics/sentry';
 import type { Person, PersonInput } from '@/types/persons';
 
 /**
@@ -58,10 +59,12 @@ const toColumns = ({ name, phone, relationship, notes }: PersonInput) => ({
 /** Runs `fn` on the current store; local failures map to this repository's categories. */
 async function local<T>(fn: (store: LocalStore) => Promise<T>): Promise<T> {
   try {
-    return await fn(requireCurrentStore());
+    return await fn(await openLocalStore());
   } catch (e) {
     if (e instanceof PersonsRepositoryError) throw e;
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    // The screens only say that it failed; what failed goes to the console or to Sentry.
+    if (!full) reportError('store', e);
     throw new PersonsRepositoryError(full ? 'storage_full' : 'server_error', e);
   }
 }

@@ -6,7 +6,6 @@ import { FileMode, type File } from 'expo-file-system';
 
 import {
   deleteDbFiles,
-  finishPendingSwap,
   keepBrokenStore,
   NEXT_SUFFIX,
   readSchemaVersion,
@@ -251,7 +250,7 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
     throw toBackupError(e);
   }
   await closeLocalStore();
-  await finishPendingSwap(STORE_FILE);
+  // The open finishes the swap. If it fails here, the next read of any screen tries again.
   return openLocalStore();
 }
 

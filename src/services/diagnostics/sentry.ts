@@ -97,12 +97,23 @@ export function initSentry(): void {
   });
 }
 
+/** "local store: io ← no local store open": an error's message and those of its causes. */
+export function errorChain(error: unknown): string {
+  const messages: string[] = [];
+  for (let e = error; e != null && messages.length < 5; e = (e as { cause?: unknown }).cause) {
+    messages.push(e instanceof Error ? e.message : String(e));
+  }
+  return messages.join(' ← ');
+}
+
 /**
  * Reports an unexpected error (a programming error, or a store failure the user only sees as a
  * generic failure). Expected, user-facing failures (offline, drive_full, permission, ...) are NOT
  * reported: they are not bugs and would spam the project. Reporting never throws.
+ * A debug build sends nothing, so there it writes the error, with what caused it, to the console.
  */
 export function reportError(scope: string, error: unknown): void {
+  if (__DEV__ && process.env.NODE_ENV !== 'test') console.warn(`[${scope}] ${errorChain(error)}`);
   try {
     Sentry.captureException(error instanceof Error ? error : new Error(String(error)), {
       tags: { scope },

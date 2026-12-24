@@ -23,24 +23,25 @@ export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance'];
  * backups themselves first.
  */
 export async function eraseDevice(): Promise<void> {
-  await closeLocalStore();
-  // DOWNLOAD_FILE: a restore stopped between Drive's download and staging leaves a plain copy of
-  // the backup behind (review Dec 23, item 7).
-  const files = [
-    STORE_FILE,
-    STORE_FILE + NEXT_SUFFIX,
-    SNAPSHOT,
-    INCOMING,
-    DOWNLOAD_FILE,
-    ...legacyStoreFiles(),
-    ...brokenStoreFiles(),
-  ];
-  for (const file of files) await deleteDbFiles(file);
-  await deletePickedImages();
-  await eraseSecureState();
-  const keys = await AsyncStorage.getAllKeys();
-  await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
-  resetDeviceIdCache();
+  await closeLocalStore(async () => {
+    // DOWNLOAD_FILE: a restore stopped between Drive's download and staging leaves a plain copy of
+    // the backup behind (review Dec 23, item 7).
+    const files = [
+      STORE_FILE,
+      STORE_FILE + NEXT_SUFFIX,
+      SNAPSHOT,
+      INCOMING,
+      DOWNLOAD_FILE,
+      ...legacyStoreFiles(),
+      ...brokenStoreFiles(),
+    ];
+    for (const file of files) await deleteDbFiles(file);
+    await deletePickedImages();
+    await eraseSecureState();
+    const keys = await AsyncStorage.getAllKeys();
+    await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
+    resetDeviceIdCache();
+  });
 }
 
 /**

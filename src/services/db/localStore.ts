@@ -768,6 +768,10 @@ let closing: Promise<void> | null = null;
  * unreadable file stays untouched (`LocalStoreError`). Callers that arrive together share one
  * open: during a restore the store gate can ask while the restore reopens, and two opens each
  * finishing the swap once deleted the restored file (the store then opened empty).
+ *
+ * Every read and save goes through here too, not only the start: the store can be gone while its
+ * screens are up (a restore that failed after closing it, or Fast Refresh running this module
+ * again). Then the next read, or "try again", opens it.
  */
 export async function openLocalStore(): Promise<LocalStore> {
   if (current) return current;
@@ -810,13 +814,17 @@ async function openStore(): Promise<LocalStore> {
   }
 }
 
-/** Closes the device's store; the next `openLocalStore` opens the file again (restore). */
-export async function closeLocalStore(): Promise<void> {
+/**
+ * Closes the device's store; the next `openLocalStore` opens the file again (restore). `whileClosed`
+ * is work on its files: an open waits for that too.
+ */
+export async function closeLocalStore(whileClosed?: () => Promise<void>): Promise<void> {
   const db = handle;
   current = null;
   handle = null;
   const run = (async () => {
     await db?.closeAsync();
+    await whileClosed?.();
   })();
   closing = run;
   try {

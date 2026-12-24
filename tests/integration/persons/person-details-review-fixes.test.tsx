@@ -6,13 +6,17 @@ import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/re
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
 import TransactionDetailsScreen from '@/app/(app)/transaction/[id]/index';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
+import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { saveOccasionMutationOptions } from '@/features/occasions/useOccasions';
 import { savePersonMutationOptions } from '@/features/persons/usePersons';
 import i18n from '@/i18n';
+import * as occasionsRepository from '@/services/occasions/occasionsRepository';
+import * as personsRepository from '@/services/persons/personsRepository';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -174,4 +178,28 @@ test('renaming an occasion refreshes a mounted Transaction Details', async () =>
 
   await waitFor(() => texts(screen).includes('عقيقة'));
   expect(texts(screen)).not.toContain('فرح');
+});
+
+// Zaki, Dec 24: an error that is alone on the page sits in the middle of it, not under the header.
+test.each([
+  ['person', PersonDetailsScreen, personsRepository, 'getPerson', 'persons:loadFailed'],
+  ['occasion', OccasionDetailsScreen, occasionsRepository, 'getOccasion', 'occasions:loadFailed'],
+] as const)('%s page: the error fills the page, and trying again loads it', async (...args) => {
+  const [kind, Screen, repository, read, title] = args;
+  const person = await local.seedPerson({ name: 'أحمد' });
+  const occasion = await local.seedOccasion({ title: 'فرح كريم', occasion_type: 'wedding' });
+  jest.spyOn(repository as never, read as never).mockRejectedValueOnce(new Error('io') as never);
+  mockParams.id = kind === 'person' ? person.id : occasion.id;
+  const screen = await render(<Screen />, newClient());
+  await waitFor(() => texts(screen).includes(i18n.t(title)));
+  const headerStyle = () => screen.root.findByType(AppFlatList).props.ListHeaderComponentStyle;
+  expect(headerStyle()).toEqual({ flexGrow: 1 });
+
+  const retry = screen.root
+    .findAllByType(Button)
+    .find((b) => b.props.label === i18n.t('persons:retry'))!;
+  await act(async () => retry.props.onPress());
+  await waitFor(() => texts(screen).includes(kind === 'person' ? 'أحمد' : 'فرح كريم'));
+  // With the card on the page nothing stretches.
+  expect(headerStyle()).toBeUndefined();
 });

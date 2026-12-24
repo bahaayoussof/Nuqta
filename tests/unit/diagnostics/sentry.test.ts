@@ -5,6 +5,7 @@ import type { Event } from '@sentry/react-native';
 
 import {
   DEFAULT_SENTRY_DSN,
+  errorChain,
   initSentry,
   scrubBreadcrumb,
   reportError,
@@ -119,4 +120,13 @@ describe('scrubBreadcrumb', () => {
     expect(crumb.message).toBe('called [phone] and [email]');
     expect(crumb.category).toBe('fetch');
   });
+});
+
+// Zaki's phone, Dec 24: a debug build showed "could not load" and nowhere said why.
+test('the console line of a debug build gives an error and what caused it', () => {
+  const cause = new Error('local store: io', { cause: new Error('no local store open') });
+  expect(errorChain(new Error('server_error', { cause }))).toBe(
+    'server_error ← local store: io ← no local store open',
+  );
+  expect(errorChain('plain text')).toBe('plain text');
 });

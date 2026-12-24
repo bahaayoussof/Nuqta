@@ -226,6 +226,8 @@ export default function PersonDetailsScreen() {
           windowSize={7}
           onScrollBeginDrag={hideToasts}
           ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !person ? styles.grow : undefined}
           renderItem={({ item: tx }) => (
             <TransactionCard
               personName={tx.personName}
