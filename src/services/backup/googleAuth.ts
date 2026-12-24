@@ -4,6 +4,7 @@ import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/go
 
 import { TimeoutError, withTimeout } from '@/lib/timeout';
 
+import { readBackupState } from './deviceState';
 import { BackupError, isNetworkFailure } from './errors';
 
 /**
@@ -75,6 +76,8 @@ function fromNative(e: unknown): BackupError {
 export function createGoogleAuth(
   native: NuqtaGoogleAuthNative | null = NuqtaGoogleAuth,
   fetchImpl: Fetch = fetch,
+  /** The account backups go to (null = none linked): every request after linking names it. */
+  linkedEmail: () => Promise<string | null> = async () => null,
 ): GoogleAuth {
   let token: string | null = null;
 
@@ -83,11 +86,39 @@ export function createGoogleAuth(
     return native;
   };
 
+  /**
+   * A token without asking the user, for the linked account by name: with two Google accounts on
+   * the phone Google could otherwise pick the other one, and the backup would land in its Drive
+   * (audit Dec 24, #36). If Google does not know the account by that name (an alias), the unnamed
+   * request is tried once and used only when its token really belongs to the linked email.
+   */
+  const silentToken = async (scopes: string[]): Promise<string | null> => {
+    const source = requireNative();
+    const email = await linkedEmail();
+    if (!email) return source.getAccessToken(scopes);
+    let named: string | null = null;
+    let failure: unknown = null;
+    try {
+      named = await source.getAccessToken(scopes, email);
+    } catch (e) {
+      if (fromNative(e).code !== 'generic') throw e;
+      failure = e;
+    }
+    if (named) return named;
+    const unnamed = await source.getAccessToken(scopes).catch(() => null);
+    if (unnamed) {
+      const owner = await readAccount(unnamed);
+      if (owner.email.toLowerCase() === email.toLowerCase()) return unnamed;
+    }
+    if (failure) throw failure;
+    return null;
+  };
+
   const accessToken = async () => {
     if (token) return token;
     let fresh: string | null;
     try {
-      fresh = await requireNative().getAccessToken(DRIVE_SCOPES);
+      fresh = await silentToken(DRIVE_SCOPES);
     } catch (e) {
       throw e instanceof BackupError ? e : fromNative(e);
     }
@@ -129,11 +160,12 @@ export function createGoogleAuth(
   /**
    * Google's account and consent screens for every scope the app uses. The token is kept for
    * backup only when Drive was allowed; an older native build reports no scopes: all granted.
+   * `account` is null when linking (the user chooses), and the linked email when asking again.
    */
-  const authorize = async () => {
+  const authorize = async (account: string | null) => {
     let result: { accessToken: string; grantedScopes?: string[] };
     try {
-      result = await requireNative().authorize(LINK_SCOPES);
+      result = await requireNative().authorize(LINK_SCOPES, account);
     } catch (e) {
       throw e instanceof BackupError ? e : fromNative(e);
     }
@@ -144,18 +176,18 @@ export function createGoogleAuth(
 
   return {
     async link() {
-      const { bearer, driveGranted } = await authorize();
+      const { bearer, driveGranted } = await authorize(null);
       return { ...(await readAccount(bearer)), driveGranted };
     },
     async reconsent() {
-      if (!(await authorize()).driveGranted) throw new BackupError('cancelled');
+      if (!(await authorize(await linkedEmail())).driveGranted) throw new BackupError('cancelled');
     },
     async profile() {
       // Its own silent request with the profile scope: null when the grant lacks it (an older
       // link), and then the caller shows the email alone. Backup's Drive token is left alone.
       let bearer: string | null;
       try {
-        bearer = await requireNative().getAccessToken(LINK_SCOPES);
+        bearer = await silentToken(LINK_SCOPES);
       } catch (e) {
         throw e instanceof BackupError ? e : fromNative(e);
       }
@@ -168,7 +200,7 @@ export function createGoogleAuth(
       await native?.clearToken(stale).catch(() => undefined);
     },
     async unlink() {
-      const current = token ?? (await native?.getAccessToken(DRIVE_SCOPES).catch(() => null));
+      const current = token ?? (native ? await silentToken(DRIVE_SCOPES).catch(() => null) : null);
       token = null;
       if (!current) return;
       // Best effort: unlinking always succeeds on the device even offline. The token goes in
@@ -187,4 +219,9 @@ export function createGoogleAuth(
 }
 
 let shared: GoogleAuth | null = null;
-export const googleAuth = (): GoogleAuth => (shared ??= createGoogleAuth());
+export const googleAuth = (): GoogleAuth =>
+  (shared ??= createGoogleAuth(
+    undefined,
+    undefined,
+    async () => (await readBackupState()).linkedEmail,
+  ));

@@ -33,7 +33,9 @@ const mockUpdater = {
   canRequestPackageInstalls: jest.fn(() => true),
   canInstallSilently: jest.fn(() => true),
   openInstallPermissionSettings: jest.fn(),
-  showPendingInstall: jest.fn(() => true),
+  confirmPendingInstall: jest.fn(
+    async (): Promise<'success' | 'pending_user_action' | 'none'> => 'success',
+  ),
   installApk: jest.fn(async (): Promise<'success' | 'pending_user_action'> => 'success'),
   sha256File: jest.fn(async (): Promise<string> => GOOD_HEX),
 };
@@ -430,7 +432,31 @@ test('a confirmation Android kept while the app was away shows when it is back',
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
 
   await appGoes('active');
-  expect(mockUpdater.showPendingInstall).toHaveBeenCalledTimes(1);
+  expect(mockUpdater.confirmPendingInstall).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([]);
+});
+
+// Audit Dec 24, #36: the result of that screen was lost, so a refused install showed nothing.
+test.each([
+  [
+    'the user declines it',
+    () => Promise.reject(Object.assign(new Error('no'), { code: 'E_CANCELLED' })),
+  ],
+  ['Android has already dropped the install', () => Promise.resolve('none' as const)],
+])('a kept confirmation shows Try again when %s', async (_name, answer) => {
+  mockUpdater.installApk.mockResolvedValueOnce('pending_user_action');
+  mockUpdater.confirmPendingInstall.mockImplementationOnce(answer);
+  await show();
+  await press();
+  await goTo('/');
+  await appGoes('background');
+  await appGoes('active');
+  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+
+  await press(); // Try again starts a new install from the APK already downloaded
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(2);
+  expect(mockCreateDownload).toHaveBeenCalledTimes(1);
 });
 
 // Review Dec 23, item 16: Android does not always send the final answer of an install. Back in
