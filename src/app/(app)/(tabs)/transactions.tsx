@@ -12,7 +12,7 @@ import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, useFabClearance, FAB_SIZE } from '@/components/Fab';
+import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
 import { FilterChips } from '@/components/FilterChips';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
@@ -70,7 +70,6 @@ const TransactionListRow = memo(function TransactionListRow({
  */
 export default function TransactionsScreen() {
   const styles = useStyles();
-  const fabClearance = useFabClearance();
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
@@ -158,11 +157,7 @@ export default function TransactionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(tx) => tx.id}
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: fabClearance },
-            !loading && rows.length === 0 && styles.centered,
-          ]}
+          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -247,6 +242,7 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     padding: spacing.space4,
+    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     paddingBottom: spacing.space4,
