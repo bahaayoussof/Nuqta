@@ -293,6 +293,49 @@ describe('PersonHeroCard', () => {
     }
   });
 
+  // Zaki's screenshot, Dec 24: an Arabic note in the English app sat on the left.
+  test.each([
+    ['ar', LONG, 'rtl'],
+    ['ar', 'Met at work. '.repeat(30).trim(), 'ltr'],
+    ['ar', '2015 - 500', 'rtl'],
+    ['en', LONG, 'rtl'],
+    ['en', 'Met at work. '.repeat(30).trim(), 'ltr'],
+    ['en', '2015 - 500', 'ltr'],
+  ])('%s app, "%.12s": the note block runs %s, closed and open', async (language, note, side) => {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    try {
+      const root = show({ notes: note });
+      measure(root, 6);
+      const row = () =>
+        root.find((n) => typeof n.type === 'string' && n.props.accessibilityLabel === note);
+      expect(flatStyle(row())).toMatchObject({ flexDirection: 'row', direction: side });
+      // The icon, the text and "More" are all inside it, so they take their sides from it.
+      expect(row().findAllByType(Icon)).toHaveLength(1);
+      expect(strings(row())).toHaveLength(2);
+      act(() =>
+        root
+          .findAllByProps({ accessibilityLabel: note })
+          .find((n) => typeof n.props.onPress === 'function')!
+          .props.onPress(),
+      );
+      expect(flatStyle(row()).direction).toBe(side);
+    } finally {
+      act(() => tree?.unmount());
+      tree = null;
+      await i18n.changeLanguage('ar');
+    }
+  });
+
+  test.each(['light', 'dark'] as const)('%s: "المزيد" is the note’s grey, heavier', (scheme) => {
+    mockScheme.mockReturnValue(scheme);
+    const root = show();
+    measure(root, 4);
+    const [note, more] = shown(root).slice(-2).map(flatStyle);
+    expect(more.color).toBe(note.color);
+    expect(more.color).not.toBe(heroCard[scheme].text.primary);
+    expect(more.fontWeight).toBe('500');
+  });
+
   test('a note adds nothing above itself, so the amounts stay where they were', () => {
     const withNote = strings(show());
     act(() => tree?.unmount());

@@ -1,7 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { FormGroup } from './FormGroup';
 import { Icon } from './Icon';
+import { textDirection } from '@/lib/bidi';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
 /**
@@ -12,6 +14,7 @@ import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 export function NotesCard({ title, text }: { title: string; text: string }) {
   const styles = useStyles();
   const colors = useColors();
+  const { i18n } = useTranslation();
   return (
     <FormGroup>
       <View style={styles.notes}>
@@ -21,14 +24,20 @@ export function NotesCard({ title, text }: { title: string; text: string }) {
             {title}
           </Text>
         </View>
-        <Text style={[styles.text, { color: colors.textSecondary }]}>{text}</Text>
+        <Text
+          style={[
+            styles.text,
+            { color: colors.textSecondary, direction: textDirection(text, i18n.dir()) },
+          ]}
+        >
+          {text}
+        </Text>
       </View>
     </FormGroup>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  // `flex-start`: a stretched Text aligns by its first strong character (Latin notes in RTL).
   notes: {
     alignItems: 'flex-start',
     gap: spacing.space2,
@@ -45,7 +54,9 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
+  // The full width, so a note in the other language reaches its own side.
   text: {
+    alignSelf: 'stretch',
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,

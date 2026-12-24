@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
 import { Icon } from '@/components/Icon';
+import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
   heroCard,
@@ -52,7 +53,7 @@ export function PersonHeroCard({
   const colors = useColors();
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
-  const { t } = useTranslation('persons');
+  const { t, i18n } = useTranslation('persons');
   // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
   const [notesOpen, setNotesOpen] = useState(false);
   // Longer than that: only then "More" shows and the note answers to a tap (Zaki, Dec 24).
@@ -133,7 +134,8 @@ export function PersonHeroCard({
             accessibilityLabel={trimmedNotes}
             accessibilityState={notesLong === false ? undefined : { expanded: notesOpen }}
             hitSlop={spacing.space2}
-            style={styles.notesRow}
+            // The note's own language decides its side; the icon and "More" go with it.
+            style={[styles.notesRow, { direction: textDirection(trimmedNotes, i18n.dir()) }]}
           >
             <View style={styles.notesIcon}>
               <Icon name="note" size={14} color={tone.icon} />
@@ -157,7 +159,7 @@ export function PersonHeroCard({
                 {trimmedNotes}
               </Text>
               {notesLong ? (
-                <Text style={[styles.notesToggle, { color: tone.primary }]}>
+                <Text style={[styles.notesToggle, { color: tone.label }]}>
                   {t(notesOpen ? 'details.notesLess' : 'details.notesMore')}
                 </Text>
               ) : null}
@@ -246,7 +248,8 @@ const useStyles = createStyles((t) => ({
     end: 0,
     opacity: 0,
   },
-  // At the side opposite the text: left in Arabic, right in English (Zaki, Dec 24).
+  // At the side opposite the text: left under an Arabic note, right under an English one (Zaki,
+  // Dec 24). The note's own grey, set apart by its weight and its side.
   notesToggle: {
     alignSelf: 'flex-end',
     marginTop: spacing.space1,

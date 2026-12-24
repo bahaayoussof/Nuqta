@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
+import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
   spacing,
@@ -779,7 +780,7 @@ export interface ReceiptRowProps {
   showChevron?: boolean;
   isLast?: boolean;
   errorText?: string;
-  /** Shows a long value in full (a note) instead of its first line. */
+  /** The user's own words (a note): in full, not its first line, and on its own language's side. */
   wholeText?: boolean;
   children?: ReactNode;
 }
@@ -819,6 +820,7 @@ export function ReceiptRow({
             style={[
               value ? styles.rowValue : styles.rowPlaceholder,
               { color: value ? valueColor : placeholderColor },
+              wholeText && value ? { direction: textDirection(value, i18n.dir()) } : null,
             ]}
           >
             {value ?? placeholder}
