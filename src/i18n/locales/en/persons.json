@@ -45,6 +45,8 @@
     "save": "Save",
     "close": "Close",
     "nameRequired": "Enter the person's name.",
+    "nameSymbols": "Use letters only, without symbols like ? ! $ # / ( ).",
+    "nameTooShort": "The name needs at least 2 letters.",
     "nameTooLong": "The name is too long.",
     "phoneInvalid": "Enter a valid mobile number.",
     "editTitle": "Edit person"

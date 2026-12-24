@@ -5,6 +5,7 @@
 // `createLocalStore(db)` binds the store API to an open `Db`; `openLocalStore()` opens the
 // device's file after proving from its bytes that this build supports it (007 store safety).
 import { deriveBalanceFromTotals, type BalanceStatus } from '@/lib/balance';
+import { parseIsoDate } from '@/lib/dates';
 import { escapeLikePattern, normalizeForSearch } from '@/lib/search';
 
 import { type Db, LocalStoreError, openDb, type OpenDb, type SqlParam } from './db';
@@ -196,12 +197,34 @@ function derivedSearchColumns(entity: Entity, row: Record<string, Value>): Recor
   return out;
 }
 
+const isText = (value: Value | undefined): value is string => typeof value === 'string';
+const isDay = (value: Value | undefined) => isText(value) && parseIsoDate(value) !== null;
+
+/**
+ * What the table CHECKs can't hold, checked on the row about to be written (review Dec 24): a
+ * name or title that is only spaces, and a date that isn't a real `YYYY-MM-DD` day. The forms and
+ * the sheet import already produce only valid rows; this keeps any other caller from storing
+ * one. Lengths, the amount range, the direction and the occasion type stay with the CHECKs.
+ */
+function assertWritable(entity: Entity, row: Record<string, Value>): void {
+  const ok =
+    entity === 'person'
+      ? isText(row.name) && row.name.trim() !== ''
+      : entity === 'occasion'
+        ? isText(row.title) &&
+          row.title.trim() !== '' &&
+          (row.occasion_date === null || isDay(row.occasion_date))
+        : isText(row.person_id) && row.person_id !== '' && isDay(row.transaction_date);
+  if (!ok) throw new LocalStoreError('invalid_data');
+}
+
 /** Writes one change inside a running transaction; an edit that changes nothing writes nothing. */
 async function applyChange(tx: Db, { entity, kind, id, values }: Change) {
   const { table, fields } = ENTITIES[entity];
   if (kind === 'create') {
     const now = nextStamp(null);
     const base = pick(values, fields);
+    assertWritable(entity, base);
     const row = { ...base, ...derivedSearchColumns(entity, base) };
     const columns = Object.keys(row);
     await tx.runAsync(
@@ -219,6 +242,7 @@ async function applyChange(tx: Db, { entity, kind, id, values }: Change) {
   // The merged row: a partial update keeps the stored value for what it doesn't pass.
   const merged: Record<string, Value> = { ...rec };
   for (const f of fields) if (values[f] !== undefined) merged[f] = values[f] ?? null;
+  assertWritable(entity, merged);
   const derived = derivedSearchColumns(entity, merged);
   const all = { ...merged, ...derived };
   const diff = [...fields, ...Object.keys(derived)].filter((f) => !same(all[f], rec[f]));

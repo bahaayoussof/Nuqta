@@ -14,6 +14,7 @@ import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/to
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
+import { cleanName } from '@/lib/names';
 import { type AmountError, amountInputChange, formatAmountInput, parseAmount } from '@/lib/money';
 
 import { amountInputText, type Direction, type ImportItem } from './plan';
@@ -80,7 +81,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
 
   const parsed = draft ? parseAmount(draft.amount) : null;
-  const name = draft?.name.trim() ?? '';
+  const name = cleanName(draft?.name ?? '');
   const nameError =
     name === ''
       ? t('settings:sheetImport.edit.nameRequired')
@@ -102,8 +103,9 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
       direction: draft.direction,
       amountMinor: parsed.minor,
       amountProblem: null,
-      name: name.replace(/\s+/g, ' '),
+      name,
       date: draft.date,
+      dateProblem: false,
       note: draft.note.trim(),
       included: true,
     });

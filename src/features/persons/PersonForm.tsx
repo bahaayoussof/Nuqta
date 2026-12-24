@@ -8,7 +8,12 @@ import { PhoneField } from '@/features/persons/PhoneField';
 import { TextInput } from '@/components/TextInput';
 import type { PersonInput } from '@/types/persons';
 
-import { emptyPersonValues, personFormOptions, type PersonFormValues } from './schemas';
+import {
+  emptyPersonValues,
+  personEditFormOptions,
+  personFormOptions,
+  type PersonFormValues,
+} from './schemas';
 import type { PersonsErrorKey } from './usePersons';
 
 /**
@@ -25,8 +30,14 @@ export interface PersonFormProps {
 
 export function PersonForm({ initialValues, onSubmit, pending, errorKey }: PersonFormProps) {
   const { t } = useTranslation('persons');
+  // Editing: the stored name saves unchanged even when it breaks the name rule (lib/names).
+  const storedName = initialValues?.name;
+  const options = useMemo(
+    () => (storedName === undefined ? personFormOptions : personEditFormOptions(storedName)),
+    [storedName],
+  );
   const { control, handleSubmit, setValue } = useForm<PersonFormValues, unknown, PersonInput>({
-    ...personFormOptions,
+    ...options,
     defaultValues: initialValues ?? emptyPersonValues(),
   });
   // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).

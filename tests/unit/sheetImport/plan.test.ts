@@ -138,9 +138,29 @@ describe('buildReview', () => {
     expect(r.items[0].note).toBe('المناسبة: x\ny');
   });
 
-  it('takes the row date from the date column, or today', () => {
-    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,بكرة');
-    expect(r.items.map((i) => i.date)).toEqual(['2026-03-04', TODAY]);
+  it('takes the row date from the date column, or today when the cell is blank', () => {
+    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,');
+    expect(r.items.map((i) => [i.date, itemIssue(i)])).toEqual([
+      ['2026-03-04', null],
+      [TODAY, null],
+    ]);
+  });
+
+  it('flags a date cell it cannot read instead of using today silently', () => {
+    const r = review('الاسم,دفعت,التاريخ\nهدى,1,بكرة\nسامي,1,45123');
+    expect(r.items.map((i) => [itemIssue(i), i.included])).toEqual([
+      ['badDate', false],
+      ['badDate', false],
+    ]);
+    expect(itemIssue({ ...r.items[0], dateProblem: false })).toBeNull();
+  });
+
+  it('drops invisible characters from names', () => {
+    const r = review('الاسم,دفعت\nسامي\u200f,1\n\u200b,2');
+    expect(r.items.map((i) => [i.name, itemIssue(i)])).toEqual([
+      ['سامي', null],
+      ['', 'noName'],
+    ]);
   });
 
   it('flags negative or unreadable amounts and leaves them unchecked', () => {

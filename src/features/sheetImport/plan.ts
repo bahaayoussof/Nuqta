@@ -2,6 +2,7 @@ import { normalizeForSearch } from '@/features/persons/search';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
 import { parseIsoDate, toIsoDate } from '@/lib/dates';
+import { cleanName } from '@/lib/names';
 import { parseAmount } from '@/lib/money';
 
 /**
@@ -224,12 +225,14 @@ export function columnCounts(columns: readonly ImportColumn[]) {
 }
 
 export type Direction = 'RECEIVED' | 'PAID';
-export type ItemIssue = 'noName' | 'nameTooLong' | 'badAmount' | 'negativeAmount' | 'noteTooLong';
+export type ItemIssue =
+  'noName' | 'nameTooLong' | 'badAmount' | 'negativeAmount' | 'badDate' | 'noteTooLong';
 export const ITEM_ISSUES: readonly ItemIssue[] = [
   'noName',
   'nameTooLong',
   'badAmount',
   'negativeAmount',
+  'badDate',
   'noteTooLong',
 ];
 
@@ -246,6 +249,12 @@ export interface ImportItem {
   /** The cell as written, shown while the amount can't be read. */
   amountText: string;
   date: string;
+  /**
+   * The date cell holds something that isn't a date (`date` is today until it is edited): the
+   * item waits for an edit instead of being added with the wrong day (review Dec 24). A blank
+   * cell is not a problem: it takes today, as before.
+   */
+  dateProblem?: boolean;
   note: string;
   /** The checkbox: will be added. */
   included: boolean;
@@ -257,6 +266,7 @@ export function itemIssue(item: ImportItem): ItemIssue | null {
   if (name === '') return 'noName';
   if (name.length > PERSON_NAME_MAX_LENGTH) return 'nameTooLong';
   if (item.amountMinor === null) return item.amountProblem ?? 'badAmount';
+  if (item.dateProblem) return 'badDate';
   if (item.note.trim().length > TRANSACTION_NOTE_MAX_LENGTH) return 'noteTooLong';
   return null;
 }
@@ -295,7 +305,8 @@ export interface ReviewData {
 /**
  * Review items from the sheet: one per amount, in the row order, amounts in column order. Blank
  * and zero amounts give no item; a negative or unreadable one gives a flagged item that starts
- * unchecked. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`), else `today`. The
+ * unchecked. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`); a blank cell is `today`, and a
+ * cell that isn't a date is `today` flagged (`dateProblem`) until edited. The
  * notes column and every named column (in column order) make the note.
  */
 export function buildReview(
@@ -324,7 +335,7 @@ export function buildReview(
       totals = { paidMinor: total('paid'), receivedMinor: total('received') };
       continue;
     }
-    const name = cell(cells, nameIndex).replace(/\s+/g, ' ');
+    const name = cleanName(cell(cells, nameIndex));
     const note = noteColumns
       .map((c) => {
         const value = cell(cells, c.index);
@@ -333,7 +344,10 @@ export function buildReview(
       })
       .filter((v): v is string => v !== null)
       .join('\n');
-    const date = parseSheetDate(cell(cells, dateIndex)) ?? today;
+    const dateCell = cell(cells, dateIndex);
+    const sheetDate = dateCell === '' ? null : parseSheetDate(dateCell);
+    const dateProblem = dateCell !== '' && sheetDate === null;
+    const date = sheetDate ?? today;
 
     for (const column of money) {
       const text = cell(cells, column.index);
@@ -348,6 +362,7 @@ export function buildReview(
         amountProblem: amount.ok ? null : amount.negative ? 'negativeAmount' : 'badAmount',
         amountText: text,
         date,
+        dateProblem,
         note,
         included: true,
       };
