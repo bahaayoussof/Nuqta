@@ -2,10 +2,8 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { textLiftEm } from '@/components/opticalCentring';
 import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
-
-/** Same optical lift rule as `SettingsRow` so inline icons align with Tajawal labels. */
-const iconOpticalLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
 
 const DEFAULT_ICON_WIDTH = icon.size - spacing.space1;
 
@@ -39,7 +37,9 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
     (key: keyof MeasuredWidths) => (event: LayoutChangeEvent) => {
       const next = event.nativeEvent.layout.width;
       setWidths((prev) =>
-        prev[key] !== undefined && Math.abs(prev[key] - next) <= 0.5 ? prev : { ...prev, [key]: next },
+        prev[key] !== undefined && Math.abs(prev[key] - next) <= 0.5
+          ? prev
+          : { ...prev, [key]: next },
       );
     },
     [],
@@ -68,7 +68,7 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
       : {
           transform: [
             {
-              translateY: -typography.bodyStrong.fontSize * fontScale * iconOpticalLiftEm(fontFamily),
+              translateY: -typography.bodyStrong.fontSize * fontScale * textLiftEm(fontFamily),
             },
           ],
         };

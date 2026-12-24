@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
+import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
@@ -27,6 +28,7 @@ import { useMutationToast } from '@/hooks/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { joinIsolated } from '@/lib/bidi';
+import { deriveTotals } from '@/lib/balance';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
@@ -34,7 +36,7 @@ import { useTimedFlag } from '@/hooks/useTimedFlag';
 const ltr = (text: string) => `⁦${text}⁩`;
 
 /**
- * Person Details: minimal circle-action header, full-width hero card with net balance and stats,
+ * Person Details: minimal circle-action header, full-width hero card with ليك and عليك,
  * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
  * action at the bottom. No BottomNavigation.
  */
@@ -49,17 +51,8 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const {
-    person,
-    balance,
-    retryBalance,
-    transactions,
-    transactionsFailed,
-    retryTransactions,
-    loading,
-    error,
-    retry,
-  } = usePerson(id);
+  const { person, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
+    usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -91,6 +84,10 @@ export default function PersonDetailsScreen() {
     () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
     [transactions, sortOrder],
   );
+  const totals = useMemo(
+    () => (transactionsFailed ? null : deriveTotals(transactions)),
+    [transactions, transactionsFailed],
+  );
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   const rows = !loading && !error && person ? sortedTransactions : [];
 
@@ -118,34 +115,17 @@ export default function PersonDetailsScreen() {
   } else {
     body = (
       <>
-        {balance ? (
-          <PersonHeroCard
-            name={person.name}
-            subtitle={subtitle || undefined}
-            notes={person.notes}
-            balanceMinor={balance.balanceMinor}
-            status={balance.status}
-            currencyLabel={currencyLabel}
-            transactionCount={transactions.length}
-            lastTransactionDate={transactions[0]?.date}
-          />
-        ) : (
-          // Balance query failed: say so, never show a zero (PR #2 review).
-          <StateView
-            compact
-            icon="alert"
-            title={t('details.balanceFailed')}
-            action={{ label: t('retry'), onPress: retryBalance }}
-          />
-        )}
+        {/* Both totals come from the history itself; unread, none show (the failure is below). */}
+        <PersonHeroCard
+          name={person.name}
+          subtitle={subtitle || undefined}
+          notes={person.notes}
+          totals={totals}
+          currencyLabel={currencyLabel}
+        />
 
         <View style={styles.historyHeader}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.sectionTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
-          >
-            {t('history.title')}
-          </Text>
+          <CountedTitle title={t('history.title')} count={transactions.length} />
           <Pressable
             onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
             accessibilityRole="button"
@@ -246,6 +226,8 @@ export default function PersonDetailsScreen() {
           windowSize={7}
           onScrollBeginDrag={hideToasts}
           ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !person ? styles.grow : undefined}
           renderItem={({ item: tx }) => (
             <TransactionCard
               personName={tx.personName}
@@ -318,12 +300,7 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 22,
+    gap: spacing.space3,
   },
   sortButton: {
     width: 32,

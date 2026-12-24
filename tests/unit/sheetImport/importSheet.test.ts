@@ -6,7 +6,7 @@ import {
   buildReview,
   detectColumns,
   type DuplicateMode,
-  existingNameSet,
+  existingPeople,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
@@ -41,11 +41,13 @@ afterEach(() => {
   db.close();
 });
 
+const people = async () =>
+  existingPeople((await store.list('person')).map((p) => ({ id: p.id, name: String(p.name) })));
+
 async function itemsFor(csv: string, mode: DuplicateMode = 'skip') {
   const table = toTable(parseCsv(csv))!;
   const review = buildReview(table, detectColumns(table), '2026-12-14');
-  const people = (await store.list('person')).map((p) => ({ name: String(p.name) }));
-  return summarize(review, existingNameSet(people), mode).toAdd;
+  return summarize(review, await people(), mode).toAdd;
 }
 
 it('creates people and dated transactions, skipping names that exist', async () => {
@@ -89,4 +91,22 @@ it('saves nothing when one write fails', async () => {
   changes[changes.length - 1].values.amount_minor = 0;
   await expect(store.writeMany(changes)).rejects.toThrow();
   expect(await store.counts()).toEqual({ persons: 1, occasions: 0, transactions: 0 });
+});
+
+describe('adding to people who are already there (improvement 5)', () => {
+  it('gives them the transactions, changes nothing else, and still makes the new people', async () => {
+    const items = await itemsFor('الاسم,دفعت,استلمت\nهدي,,1000\nهدى,300,\nسامي,50,', 'add');
+    expect(await importSheet(items, await people())).toEqual({ persons: 1, transactions: 3 });
+    const persons = await store.list('person');
+    expect(persons.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+    expect(persons.find((p) => p.id === EXISTING)?.notes).toBe('جارتنا');
+    expect((await store.balances()).get(EXISTING)?.balanceMinor).toBe(70000n);
+  });
+
+  it('leaves out a name that several people share: nobody can tell whose they are', async () => {
+    await store.writeChange('person', 'create', EXISTING.replace('1', '2'), { name: 'هدي' });
+    expect(await itemsFor('الاسم,دفعت,استلمت\nهدى,,1000\nسامي,50,', 'add')).toMatchObject([
+      { name: 'سامي' },
+    ]);
+  });
 });

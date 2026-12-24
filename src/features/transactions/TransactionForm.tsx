@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,8 +16,9 @@ import {
   ReceiptRow,
   useDirectionColor,
 } from '@/components/ReceiptCard';
-import { SearchInput } from '@/components/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
+import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
 import { amountInputChange } from '@/lib/money';
@@ -26,6 +27,7 @@ import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
+import { PersonSearchRow } from './PersonSearchRow';
 import {
   transactionDefaultValues,
   transactionResolver,
@@ -92,6 +94,8 @@ export interface TransactionFormProps {
   onSubmit: (input: TransactionInput) => void;
   pending: boolean;
   errorKey: TransactionsErrorKey | null;
+  /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -111,6 +115,7 @@ export function TransactionForm({
   onSubmit,
   pending,
   errorKey,
+  onDirtyChange,
 }: TransactionFormProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -127,11 +132,19 @@ export function TransactionForm({
     setSheet(next);
   };
   const closeSheet = () => setSheet(null);
+  /** The add-person form over this one, starting with the name searched for; null = closed. */
+  const [addingPerson, setAddingPerson] = useState<string | null>(null);
 
-  const { control, handleSubmit } = useForm<TransactionFormValues, unknown, TransactionInput>({
+  const { control, handleSubmit, setValue } = useForm<
+    TransactionFormValues,
+    unknown,
+    TransactionInput
+  >({
     resolver: transactionResolver,
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
+
+  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
 
   // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
   const personOptions = useMemo(() => personPickerOptions(persons), [persons]);
@@ -231,11 +244,14 @@ export function TransactionForm({
                       scrolls={false}
                       emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
                       above={
-                        <SearchInput
-                          value={personQuery}
-                          onChangeText={setPersonQuery}
-                          placeholder={t('form.personSearch')}
-                          clearAccessibilityLabel={t('form.close')}
+                        <PersonSearchRow
+                          query={personQuery}
+                          onQueryChange={setPersonQuery}
+                          // Someone new, without leaving the transaction (improvement 7).
+                          onAdd={(name) => {
+                            setAddingPerson(name);
+                            closeSheet();
+                          }}
                         />
                       }
                     >
@@ -311,11 +327,6 @@ export function TransactionForm({
                         field.onChange(iso);
                         closeSheet();
                       }}
-                      clearLabel={t('occasions:date.today')}
-                      onClear={() => {
-                        field.onChange(transactionDefaultValues().date);
-                        closeSheet();
-                      }}
                       navigationLabels={{
                         prevMonth: t('occasions:date.prevMonth'),
                         nextMonth: t('occasions:date.nextMonth'),
@@ -377,6 +388,15 @@ export function TransactionForm({
           textColor={isDark ? '#0B0F17' : undefined}
         />
       </View>
+      <AddPersonSheet
+        visible={addingPerson !== null}
+        initialName={addingPerson ?? undefined}
+        onClose={() => setAddingPerson(null)}
+        onAdded={(person) => {
+          setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
+          setAddingPerson(null);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

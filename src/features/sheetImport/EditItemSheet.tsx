@@ -13,7 +13,7 @@ import {
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
-import { formatCalendarDate, todayIso } from '@/lib/dates';
+import { formatCalendarDate } from '@/lib/dates';
 import { cleanName } from '@/lib/names';
 import { type AmountError, amountInputChange, formatAmountInput, parseAmount } from '@/lib/money';
 
@@ -116,6 +116,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   return (
     <>
       <BottomSheet
+        card={false}
         visible={item !== null && draft !== null && !picking}
         title={t('settings:sheetImport.edit.title')}
         closeAccessibilityLabel={t('settings:sheetImport.close')}
@@ -199,11 +200,6 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
           set({ date: iso });
           setPicking(false);
         }}
-        clearLabel={t('occasions:date.today')}
-        onClear={() => {
-          set({ date: todayIso() });
-          setPicking(false);
-        }}
         navigationLabels={{
           prevMonth: t('occasions:date.prevMonth'),
           nextMonth: t('occasions:date.nextMonth'),
@@ -217,8 +213,9 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
 }
 
 const useStyles = createStyles((t) => ({
-  // The sheet's card adds no padding.
-  body: { padding: spacing.space4, gap: spacing.space4 },
+  // The receipt is the sheet's card. It and the segment bring their own margins, the segment's top
+  // one being the gap the header already leaves; the bottom is room for the receipt's shadow.
+  body: { marginTop: -spacing.space4, paddingBottom: spacing.space2 },
   error: {
     marginTop: 8,
     textAlign: 'center',

@@ -53,6 +53,8 @@ export interface BottomSheetProps {
   onClose: () => void;
   /** The body; it sits in one card under the header and scrolls inside it. */
   children?: ReactNode;
+  /** False for a body that is already a card of its own (a form, a receipt): no card in a card. */
+  card?: boolean;
   /** Between the header and the card, outside it (a picker's search). */
   above?: ReactNode;
   /**
@@ -63,8 +65,9 @@ export interface BottomSheetProps {
   /**
    * The sheet takes its full 90% height and the content its own scrolling (a virtualized list, a
    * form with its own pinned save; inside the default scroll view a list would render every row).
+   * `content`: the same, but only as tall as the content needs, up to that 90%.
    */
-  fill?: boolean;
+  fill?: boolean | 'content';
   /**
    * False when the content scrolls by itself (a virtualized list) in a sheet that still takes only
    * the height it needs, up to the usual cap.
@@ -95,6 +98,7 @@ export function BottomSheet({
   closeAccessibilityLabel,
   onClose,
   children,
+  card = true,
   above,
   message,
   fill = false,
@@ -165,6 +169,20 @@ export function BottomSheet({
         disabled={primaryAction.disabled}
       />
     ) : null;
+
+  const body =
+    fill || !scrolls ? (
+      children
+    ) : (
+      <AppScrollView keyboardShouldPersistTaps="handled">
+        {message ? (
+          <View style={styles.message}>
+            <Text style={[styles.messageText, { color: colors.textSecondary }]}>{message}</Text>
+          </View>
+        ) : null}
+        {children}
+      </AppScrollView>
+    );
 
   const footer = hasFooter ? (
     <View
@@ -245,7 +263,8 @@ export function BottomSheet({
         <Animated.View
           style={[
             styles.sheet,
-            fill && styles.fill,
+            fill && styles.fillCap,
+            fill === true && styles.fill,
             {
               backgroundColor: colors.sheetSurface,
               paddingBottom: fill ? insets.bottom : hasFooter ? 0 : bottomPadding,
@@ -293,24 +312,13 @@ export function BottomSheet({
               inside the card. */}
           {hasBody ? (
             <SheetScope.Provider value>
-              <View style={fill ? styles.fillBody : styles.body}>
+              <View style={fill === true ? styles.fillBody : styles.body}>
                 {above ? <View style={styles.above}>{above}</View> : null}
-                <Card style={[styles.card, fill && styles.cardFill]}>
-                  {fill || !scrolls ? (
-                    children
-                  ) : (
-                    <AppScrollView keyboardShouldPersistTaps="handled">
-                      {message ? (
-                        <View style={styles.message}>
-                          <Text style={[styles.messageText, { color: colors.textSecondary }]}>
-                            {message}
-                          </Text>
-                        </View>
-                      ) : null}
-                      {children}
-                    </AppScrollView>
-                  )}
-                </Card>
+                {card ? (
+                  <Card style={[styles.card, fill === true && styles.cardFill]}>{body}</Card>
+                ) : (
+                  body
+                )}
               </View>
             </SheetScope.Provider>
           ) : null}
@@ -340,9 +348,11 @@ const useStyles = createStyles((t) => ({
     flexShrink: 1,
     gap: spacing.space4,
   },
+  fillCap: {
+    maxHeight: '90%',
+  },
   fill: {
     height: '90%',
-    maxHeight: '90%',
   },
   fillBody: {
     flex: 1,

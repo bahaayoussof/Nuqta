@@ -59,9 +59,11 @@ async function waitFor(check: () => boolean) {
 
 const texts = (t: ReactTestRenderer) =>
   t.root.findAll((n) => n.type === Text).map((n) => String(n.props.children));
+const spoken = (t: ReactTestRenderer, label: string) =>
+  t.root.findAll((n) => n.props.accessibilityLabel === label).length > 0;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 
-test('empty occasion: hides stat boxes, shows StateView, FAB opens add transaction with occasionId', async () => {
+test('empty occasion: no count, shows StateView, FAB opens add transaction with occasionId', async () => {
   const occasion = await local.seedOccasion({
     title: 'فرح سارة',
     occasion_type: 'wedding',
@@ -76,7 +78,7 @@ test('empty occasion: hides stat boxes, shows StateView, FAB opens add transacti
   expect(screen.root.findAllByType(StateView)).toHaveLength(1);
   expect(texts(screen)).toContain(t('details.totalLabel'));
   expect(texts(screen)).toContain('0');
-  expect(texts(screen)).not.toContain(t('details.statsLastTransaction'));
+  expect(spoken(screen, t('history.title'))).toBe(true);
   expect(texts(screen)).toContain(t('history.title'));
 
   const fab = screen.root.findByType(Fab);
@@ -85,7 +87,7 @@ test('empty occasion: hides stat boxes, shows StateView, FAB opens add transacti
   expect(mockRouter.push).toHaveBeenCalledWith(`/transaction/new?occasionId=${occasion.id}`);
 });
 
-test('occasion with transactions: shows total, stats, and toggles newest/oldest sort', async () => {
+test('occasion with transactions: shows the total, the count beside the title, and toggles newest/oldest sort', async () => {
   const person = await local.seedPerson({ name: 'أحمد' });
   const occasion = await local.seedOccasion({
     title: 'فرح كريم',
@@ -116,8 +118,13 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
 
   expect(screen.root.findAllByType(StateView)).toHaveLength(0);
   expect(texts(screen)).toContain('750');
-  expect(texts(screen)).toContain(t('details.statsTransactions'));
-  expect(texts(screen)).toContain(t('details.statsLastTransaction'));
+  expect(texts(screen)).toContain('2');
+  expect(spoken(screen, `${t('history.title')}, 2`)).toBe(true);
+  // The occasion's own date in the card, and not the last transaction's.
+  const card = screen.root.findByType(OccasionHeroCard).findAllByType(Text);
+  const inCard = card.map((n) => String(n.props.children));
+  expect(inCard).toContain('زفاف / فرح · 1 سبتمبر 2026');
+  expect(inCard.join()).not.toContain('5 سبتمبر');
 
   const rowsNewest = screen.root.findAllByType(TransactionRow);
   expect(rowsNewest.map((r) => r.props.date)).toEqual(['2026-09-05', '2026-09-01']);
@@ -139,6 +146,45 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
         typeof n.props.onPress === 'function',
     ),
   ).toHaveLength(1);
+});
+
+test('the note shows once, in the hero card, also when the transactions cannot be read', async () => {
+  const occasion = await local.seedOccasion({
+    title: 'فرح كريم',
+    occasion_type: 'wedding',
+    notes: 'القاعة عند الكوبري',
+  });
+  jest
+    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .mockRejectedValueOnce(new Error('store read failed'));
+  mockParams.id = occasion.id;
+  const t = i18n.getFixedT('ar', 'occasions');
+  const screen = await render(<OccasionDetailsScreen />, newClient());
+  await waitFor(() => texts(screen).includes(t('transactions:loadFailed')));
+
+  const notes = () =>
+    screen.root
+      .findAllByType(Text)
+      .filter((n) => n.props.testID !== 'hero-note-measure')
+      .filter((n) => n.props.children === 'القاعة عند الكوبري');
+  const inCard = () =>
+    screen.root
+      .findByType(OccasionHeroCard)
+      .findAllByType(Text)
+      .some((n) => n.props.children === 'القاعة عند الكوبري');
+  expect(notes()).toHaveLength(1);
+  expect(inCard()).toBe(true);
+  // Never a total of zero for transactions nobody read.
+  expect(texts(screen)).not.toContain(t('details.totalLabel'));
+  expect(texts(screen)).not.toContain('0');
+
+  const retry = screen.root
+    .findAll((n) => n.props.accessibilityLabel === t('retry'))
+    .find((n) => typeof n.props.onPress === 'function')!;
+  await act(async () => retry.props.onPress());
+  await waitFor(() => texts(screen).includes(t('details.totalLabel')));
+  expect(texts(screen)).toContain('0');
+  expect(notes()).toHaveLength(1);
 });
 
 test('history search: filters by person or note, keeps the sort, shows no results, closes back', async () => {

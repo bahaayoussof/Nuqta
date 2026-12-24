@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 
 import {
   formatCalendarDate,
@@ -15,14 +15,23 @@ import {
 
 import { BottomSheet } from './BottomSheet';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredNumber } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared date picker (DESIGN.md §10 date selector, research R5, B1 = A — no dependency): a month
  * calendar inside the shared `BottomSheet`. Month/year navigation, weekday row starting Saturday
  * (ar) / Sunday (en), today ringed, the selected day filled. Names come from `Intl` in the app
  * language, not the device's. Tapping a day calls `onSelect` (the caller closes); the clear action
- * shows only when a date is selected.
+ * is for an optional date only, and shows only when a date is selected.
  */
 export interface DatePickerSheetProps {
   visible: boolean;
@@ -32,8 +41,8 @@ export interface DatePickerSheetProps {
   /** `YYYY-MM-DD` or `null`. */
   selected: string | null;
   onSelect: (iso: string) => void;
-  clearLabel: string;
-  onClear: () => void;
+  /** For a date that may be empty; without it the sheet has no button. */
+  clear?: { label: string; onPress: () => void };
   navigationLabels: { prevMonth: string; nextMonth: string; prevYear: string; nextYear: string };
   /** Announced after today's date (the ring alone is visual only). */
   todayLabel: string;
@@ -52,6 +61,28 @@ function initialMonth(selected: string | null): VisibleMonth {
 function shiftMonth({ year, month }: VisibleMonth, delta: number): VisibleMonth {
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/**
+ * How wide two neighbouring weekday names are, on average, as a share of their font size: the
+ * widest pair (الأربعاء and الخميس) measured in Tajawal Medium; for English names, a wide system
+ * font. Arabic has no shorter form of them.
+ */
+const WEEKDAY_EM = { ar: 3.4, other: 2.2 };
+const WEEKDAY_GAP = 2;
+
+/**
+ * The weekday row's text: grows with the phone's font size up to what seven columns can hold, all
+ * seven names at one size. Past that they were cut (`لخمي…` at 1.3, phone report Dec 24).
+ */
+function useWeekdayText(): TextStyle {
+  const { isArabic, typography } = useLanguageTokens();
+  const { fontSize, lineHeight } = typography.caption;
+  const { width, fontScale } = useWindowDimensions();
+  const column = (width - 2 * (spacing.space4 + spacing.space3)) / 7;
+  const fits = (column - WEEKDAY_GAP) / (isArabic ? WEEKDAY_EM.ar : WEEKDAY_EM.other);
+  const size = Math.min(fontSize * fontScale, fits);
+  return { fontSize: size, lineHeight: (lineHeight * size) / fontSize };
 }
 
 function NavButton({
@@ -104,6 +135,8 @@ const MonthGrid = memo(function MonthGrid({
 }) {
   const styles = useStyles();
   const colors = useColors();
+  // Every day, not only the one in a circle: a week's numbers stay on one line.
+  const centred = useCentredNumber(useLanguageTokens().typography.body.fontSize);
   return monthGrid(year, month, weekStart).map((week, row) => (
     <View key={row} style={styles.week}>
       {week.map((iso, column) => {
@@ -131,6 +164,7 @@ const MonthGrid = memo(function MonthGrid({
               <Text
                 style={[
                   styles.dayLabel,
+                  centred,
                   (isSelected || isToday) && styles.dayLabelStrong,
                   { color: isSelected ? colors.primaryText : colors.textPrimary },
                 ]}
@@ -152,8 +186,7 @@ export function DatePickerSheet({
   onClose,
   selected,
   onSelect,
-  clearLabel,
-  onClear,
+  clear,
   navigationLabels,
   todayLabel,
 }: DatePickerSheetProps) {
@@ -190,6 +223,7 @@ export function DatePickerSheet({
   // Cached per language: no Intl formatter is built on a render (slow on Hermes).
   const monthLabel = formatMonthYear(view.year, view.month, language);
   const weekdays = weekdayNames(language, weekStart);
+  const weekdayText = useWeekdayText();
 
   // "Previous" points to the start edge: right in RTL.
   const [prev, next, prevYear, nextYear]: IconName[] = rtl
@@ -202,7 +236,7 @@ export function DatePickerSheet({
       title={title}
       closeAccessibilityLabel={closeAccessibilityLabel}
       onClose={onClose}
-      secondaryAction={opened && selected ? { label: clearLabel, onPress: onClear } : undefined}
+      secondaryAction={opened && selected ? clear : undefined}
     >
       {opened ? (
         <View style={styles.calendar}>
@@ -245,7 +279,8 @@ export function DatePickerSheet({
                 <Text
                   key={name}
                   numberOfLines={1}
-                  style={[styles.weekday, { color: colors.textMuted }]}
+                  allowFontScaling={false}
+                  style={[styles.weekday, weekdayText, { color: colors.textMuted }]}
                 >
                   {name}
                 </Text>
@@ -297,13 +332,13 @@ const useStyles = createStyles((t) => ({
   week: {
     flexDirection: 'row',
   },
+  // Wider than its column on both sides: a long name may use the room its shorter neighbours leave.
   weekday: {
     flex: 1,
+    marginHorizontal: -spacing.space1,
     textAlign: 'center',
     paddingVertical: spacing.space1,
     fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
     fontWeight: t.typography.caption.fontWeight,
   },
   cell: {

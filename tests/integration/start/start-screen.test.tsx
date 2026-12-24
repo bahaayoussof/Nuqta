@@ -200,6 +200,10 @@ test('"Backup found" uses the singular for one, in English and in Arabic', async
 
   await act(async () => tree?.unmount());
   qc.clear();
+  // Signed out again: a start that finds the account offers the backup by itself, without the button
+  // pressed below, and which of the two came first depended on the machine's load.
+  await AsyncStorage.clear();
+  resetSecureStoreMock();
   onDrive = [{ ...backup, persons: 1, occasions: 2, transactions: 3 }];
   await act(async () => {
     await i18n.changeLanguage('ar');

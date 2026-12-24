@@ -17,16 +17,14 @@
   "currency": {
     "EGP": "EGP"
   },
+  "note": {
+    "more": "More",
+    "less": "Less"
+  },
   "balance": {
-    "summaryTitle": "Net balance",
     "row": {
       "positive": "You owe",
       "negative": "Owes you",
-      "settled": "Settled"
-    },
-    "summary": {
-      "positive": "You owe",
-      "negative": "You're owed",
       "settled": "Settled"
     }
   },
@@ -38,6 +36,12 @@
     "body": "Your data is safe. Try again, or go back to Home if it keeps happening.",
     "retry": "Try again",
     "home": "Go home"
+  },
+  "discard": {
+    "body": "What you typed here is not saved yet. It will be lost if you close.",
+    "confirm": "Discard",
+    "stay": "Keep editing",
+    "title": "Close without saving?"
   },
   "tour": {
     "persons": {

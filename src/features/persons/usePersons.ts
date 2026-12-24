@@ -299,12 +299,11 @@ export function usePersonsPage({ query, filter }: { query: string; filter: Balan
 }
 
 /**
- * One person (active or archived) for Person Details / Edit, with its derived balance (005
- * `balances()`) and its active transactions newest first (history).
+ * One person (active or archived) for Person Details / Edit, with its active transactions newest
+ * first (history).
  */
 export function usePerson(id: string) {
   const query = useQuery(personDetailQueryOptions(id));
-  const balances = useBalances();
   const list = useQuery(personTransactionsQueryOptions(id));
   const { refetch } = query;
   const { refetch: refetchList } = list;
@@ -313,16 +312,11 @@ export function usePerson(id: string) {
   const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     person: query.data ?? null,
-    // No balances data (failed query) → null, never a made-up zero. Loaded with no entry for this
-    // person → a real settled 0 (no transactions).
-    balance: balances.byPerson ? (balances.byPerson.get(id) ?? NO_BALANCE) : null,
-    retryBalance: balances.retry,
     transactions,
     // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #24).
     transactionsFailed: list.isError && list.data === undefined,
     retryTransactions,
-    loading:
-      (query.isPending || balances.loading || (list.isPending && !list.isError)) && !query.isError,
+    loading: (query.isPending || (list.isPending && !list.isError)) && !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };

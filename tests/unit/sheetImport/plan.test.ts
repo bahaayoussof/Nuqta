@@ -7,7 +7,7 @@ import {
   columnsReady,
   customNameTaken,
   detectColumns,
-  existingNameSet,
+  existingPeople,
   type ImportColumn,
   itemIssue,
   moveColumn,
@@ -177,7 +177,7 @@ describe('summarize', () => {
   const csv = 'الاسم,دفعت,استلمت\nسامي,500,\nهدى,,1000\nهدى,200,\nليلى,x,\nالاجمالي,700,1000';
 
   it('skips existing names by default and counts them', () => {
-    const s = summarize(review(csv), existingNameSet([{ name: 'هدي' }]), 'skip');
+    const s = summarize(review(csv), existingPeople([{ id: 'h', name: 'هدي' }]), 'skip');
     expect(s.toAdd.map((i) => i.name)).toEqual(['سامي']);
     expect(s).toMatchObject({
       paidMinor: 50000n,
@@ -192,7 +192,7 @@ describe('summarize', () => {
   });
 
   it('adds existing names when asked and checks the totals row', () => {
-    const s = summarize(review(csv), existingNameSet([{ name: 'هدى' }]), 'create');
+    const s = summarize(review(csv), existingPeople([{ id: 'h', name: 'هدى' }]), 'create');
     expect(s.toAdd).toHaveLength(3);
     expect(s.totals).toBe('match');
   });
@@ -200,17 +200,17 @@ describe('summarize', () => {
   it('does not call an unreadable total a match, and reads totals past the row limit', () => {
     const bad = review('الاسم,دفعت,استلمت\nسامي,500,\nالاجمالي,500,كتير');
     expect(bad.totals).toEqual({ paidMinor: 50000n, receivedMinor: 'unreadable' });
-    expect(summarize(bad, new Set(), 'skip').totals).toBe('mismatch');
+    expect(summarize(bad, new Map(), 'skip').totals).toBe('mismatch');
 
     const big = review('الاسم,دفعت\nسامي,"9,000,000"\nهدى,"9,000,000"\nالاجمالي,"18,000,000"');
     expect(big.totals?.paidMinor).toBe(1_800_000_000n);
-    expect(summarize(big, new Set(), 'skip').totals).toBe('match');
+    expect(summarize(big, new Map(), 'skip').totals).toBe('match');
   });
 
   it('leaves unchecked items out of the totals', () => {
     const r = review(csv);
     r.items[0].included = false;
-    const s = summarize(r, new Set(), 'skip');
+    const s = summarize(r, new Map(), 'skip');
     expect(s.paidMinor).toBe(20000n);
     expect(s.skipped).toBe(1);
   });

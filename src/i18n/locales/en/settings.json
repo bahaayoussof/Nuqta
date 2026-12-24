@@ -34,7 +34,9 @@
     "p4": "Nuqta is your gift-money book.",
     "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "update": "Update {{id}} {{date}}",
+    "updateNone": "No updates since it was installed"
   },
   "privacy": {
     "title": "Privacy policy",
@@ -152,8 +154,10 @@
       "received": "Received ({{n}})",
       "existing": "Names you already have: {{names}} ({{rows}})",
       "skipExisting": "Skip them",
+      "addExisting": "Add to them",
       "createExisting": "New person",
       "willSkip": "Already there, will be skipped",
+      "sharedName": "Several people have this name, will be skipped",
       "flagged": "Rows to fix before they can be added: {{n}}",
       "empty": "This sheet has no amounts.",
       "noName": "No name",
@@ -178,12 +182,23 @@
       "save": "Save"
     },
     "done": {
-      "title": "Import finished",
-      "added": "Added: {{n}}",
-      "people": "New people: {{n}}",
-      "skipped": "Skipped: {{n}}",
-      "failed": "Failed: {{n}}",
-      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "title": "Import summary",
+      "count": {
+        "added": "{{n}} added",
+        "addedSingle": "{{n}} added",
+        "skipped": "{{n}} skipped",
+        "failed": "{{n}} failed"
+      },
+      "column": {
+        "name": "Name",
+        "amount": "Amount",
+        "status": "Status"
+      },
+      "status": {
+        "added": "Added",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
       "finish": "Done",
       "again": "Import another file"
     }

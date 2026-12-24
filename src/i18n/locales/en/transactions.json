@@ -33,6 +33,7 @@
     "person": "Person",
     "personPlaceholder": "Choose a person",
     "personSearch": "Search by name...",
+    "addPersonNamed": "Add \"{{name}}\"",
     "occasion": "Occasion",
     "noOccasion": "No occasion",
     "date": "Date",

@@ -18,10 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/BottomSheet';
+import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
-import { NotesCard } from '@/components/NotesCard';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
@@ -49,12 +49,13 @@ const HISTORY_GAP = 8;
 const SEARCH_ANIMATION_MS = 240;
 
 /**
- * The «المعاملات» header: title, search and sort buttons. Search opens a field on the same row:
+ * The «المعاملات» header: title with its count, search and sort buttons. Search opens a field on the same row:
  * the title fades out, the field grows over its place and the sort button stays at the end edge.
  * Its × clears the query and closes it; so does Android back, before leaving the screen.
  */
 function HistoryHeader({
   title,
+  count,
   sortOrder,
   onToggleSort,
   query,
@@ -62,6 +63,8 @@ function HistoryHeader({
   searchable,
 }: {
   title: string;
+  /** Every transaction of the occasion, also while a search shows fewer. */
+  count: number;
   sortOrder: 'newest' | 'oldest';
   onToggleSort: () => void;
   query: string;
@@ -147,13 +150,7 @@ function HistoryHeader({
         accessibilityElementsHidden={open}
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[styles.sectionTitle, { color: iconColor }]}
-        >
-          {title}
-        </Text>
+        <CountedTitle title={title} count={count} />
       </Animated.View>
       {searchable ? (
         <Animated.View
@@ -222,9 +219,9 @@ function HistoryHeader({
 }
 
 /**
- * Occasion Details: minimal circle-action header, full-width hero card with total amount and stats,
- * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
- * action at the bottom. No BottomNavigation.
+ * Occasion Details: minimal circle-action header, full-width hero card with the total and the
+ * note, sortable transaction history in card surfaces, floating add-transaction FAB, and
+ * delete action at the bottom. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
   const styles = useStyles();
@@ -302,50 +299,54 @@ export default function OccasionDetailsScreen() {
       />
     );
   } else {
-    // Transactions that could not be read: say so, never show a total of zero.
-    body = transactionsFailed ? (
-      <StateView
-        icon="alert"
-        title={t('transactions:loadFailed')}
-        action={{ label: t('retry'), onPress: retryTransactions }}
-      />
-    ) : (
+    body = (
       <>
         <OccasionHeroCard
           title={occasion.title}
           subtitle={subtitle || undefined}
           type={occasion.type}
-          totalMinor={totalMinor}
+          notes={occasion.notes}
+          totalMinor={transactionsFailed ? null : totalMinor}
           currencyLabel={currencyLabel}
-          transactionCount={transactions.length}
-          lastTransactionDate={transactions[0]?.date}
         />
 
-        <HistoryHeader
-          title={t('history.title')}
-          sortOrder={sortOrder}
-          onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-          query={query}
-          onQueryChange={setQuery}
-          searchable={transactions.length > 0}
-        />
-        {transactions.length === 0 ? (
-          <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : foundTransactions.length === 0 ? (
+        {/* Transactions that could not be read: say so, never show a total of zero. */}
+        {transactionsFailed ? (
           <StateView
-            icon="search"
-            title={t('history.noResults.title')}
-            body={t('history.noResults.body')}
+            icon="alert"
+            title={t('transactions:loadFailed')}
+            action={{ label: t('retry'), onPress: retryTransactions }}
           />
-        ) : null}
+        ) : (
+          <>
+            <HistoryHeader
+              title={t('history.title')}
+              count={transactions.length}
+              sortOrder={sortOrder}
+              onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+              query={query}
+              onQueryChange={setQuery}
+              searchable={transactions.length > 0}
+            />
+            {transactions.length === 0 ? (
+              <StateView
+                icon="bill"
+                title={t('history.empty.title')}
+                body={t('history.empty.body')}
+              />
+            ) : foundTransactions.length === 0 ? (
+              <StateView
+                icon="search"
+                title={t('history.noResults.title')}
+                body={t('history.noResults.body')}
+              />
+            ) : null}
+          </>
+        )}
       </>
     );
     footer = (
       <View style={styles.footer}>
-        {occasion.notes ? (
-          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
-        ) : null}
-
         {occasion.archivedAt ? null : (
           <View style={styles.delete}>
             <Button
@@ -399,6 +400,8 @@ export default function OccasionDetailsScreen() {
           onScrollBeginDrag={hideToasts}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !occasion ? styles.grow : undefined}
           renderItem={({ item: tx }) => (
             <TransactionCard
               personName={tx.personName}
@@ -480,12 +483,6 @@ const useStyles = createStyles((t) => ({
     end: 2 * (HISTORY_BUTTON + HISTORY_GAP),
     justifyContent: 'center',
   },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 22,
-  },
   historyButton: {
     width: HISTORY_BUTTON,
     height: HISTORY_BUTTON,
@@ -541,7 +538,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
+  // Delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {
     flexGrow: 1,
     gap: spacing.space4,
@@ -552,7 +549,7 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
   },
   // Pinned to the bottom when the content is short; after the history when it is long.
-  // The padding keeps the last row or the notes clear of the FAB, which sits above this button.
+  // The padding keeps the last row clear of the FAB, which sits above this button.
   delete: {
     marginTop: 'auto',
     paddingTop: FAB_CLEARANCE - spacing.space4,

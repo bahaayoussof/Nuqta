@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { OccasionForm } from '@/features/occasions/OccasionForm';
 import { useOccasion, useSaveOccasion } from '@/features/occasions/useOccasions';
@@ -21,6 +23,8 @@ export default function EditOccasionScreen() {
   const router = useRouter();
   const { occasion, loading, error, retry } = useOccasion(id);
   const { save, saving, errorKey } = useSaveOccasion(id);
+
+  const guard = useLeaveGuard(() => router.back());
 
   const notFound =
     error === 'errors.notFound' || errorKey === 'errors.notFound' || Boolean(occasion?.archivedAt);
@@ -51,6 +55,7 @@ export default function EditOccasionScreen() {
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
+        onDirtyChange={guard.onDirtyChange}
       />
     );
   }
@@ -61,10 +66,11 @@ export default function EditOccasionScreen() {
         variant="form"
         title={t('form.editTitle')}
         trailingCaption={t('form.context')}
-        onClose={() => router.back()}
+        onClose={guard.close}
         closeAccessibilityLabel={t('form.close')}
       />
       {body}
+      <DiscardSheet {...guard.sheet} />
     </View>
   );
 }

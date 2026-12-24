@@ -15,8 +15,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
+import { useCentredLabel } from './opticalCentring';
+import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
+  SheetScope,
   spacing,
   useColors,
   useElevationScheme,
@@ -31,6 +34,8 @@ const CARD_MARGIN_HORIZONTAL = 18;
 const PERFORATION_CIRCLE = 20;
 const NOTCH_RADIUS = PERFORATION_CIRCLE / 2;
 const SHADOW_PAD = 6;
+const SEGMENT_FONT_SIZE = 13.5;
+const TAB_FONT_SIZE = 13;
 
 /**
  * Single closed receipt silhouette: rounded top corners, semicircular side notches centred on
@@ -156,6 +161,7 @@ export function TransactionDirectionSegment({
 }: TransactionDirectionSegmentProps) {
   const styles = useStyles();
   const colors = useColors();
+  const centred = useCentredLabel(SEGMENT_FONT_SIZE);
   const isDark = useElevationScheme() === 'dark';
 
   const options: {
@@ -215,6 +221,7 @@ export function TransactionDirectionSegment({
               numberOfLines={1}
               style={[
                 styles.segmentLabel,
+                centred,
                 {
                   color: isSelected
                     ? option.selectedText
@@ -492,6 +499,7 @@ export function ReceiptDirectionTab({
 }: ReceiptDirectionTabProps) {
   const styles = useStyles();
   const colors = useColors();
+  const centred = useCentredLabel(TAB_FONT_SIZE);
   const isDark = useElevationScheme() === 'dark';
   const [width, setWidth] = useState(0);
   const paidColor = useDirectionColor('PAID');
@@ -548,7 +556,7 @@ export function ReceiptDirectionTab({
             ]}
           >
             <View style={[styles.segmentDot, { backgroundColor: tint }]} />
-            <Text numberOfLines={1} style={[styles.tabLabel, { color: tint }]}>
+            <Text numberOfLines={1} style={[styles.tabLabel, centred, { color: tint }]}>
               {option.label}
             </Text>
           </Pressable>
@@ -662,8 +670,10 @@ export function ReceiptCard({
     }
   };
 
-  const gradientStart = isDark ? '#151E2A' : colors.surface;
-  const gradientEnd = isDark ? '#111925' : colors.surface;
+  // On a sheet the page's dark receipt is too close to the sheet's own colour: the sheet's card one.
+  const inSheet = useContext(SheetScope);
+  const gradientStart = isDark && !inSheet ? '#151E2A' : colors.surface;
+  const gradientEnd = isDark && !inSheet ? '#111925' : colors.surface;
   const labelColor = colors.textMuted;
   const currencyColor = colors.textMuted;
   const perforationStroke = perforationColor(isDark, colors.textMuted);
@@ -779,7 +789,7 @@ export interface ReceiptRowProps {
   showChevron?: boolean;
   isLast?: boolean;
   errorText?: string;
-  /** Shows a long value in full (a note) instead of its first line. */
+  /** The user's own words (a note): in full, not its first line, and on its own language's side. */
   wholeText?: boolean;
   children?: ReactNode;
 }
@@ -819,6 +829,7 @@ export function ReceiptRow({
             style={[
               value ? styles.rowValue : styles.rowPlaceholder,
               { color: value ? valueColor : placeholderColor },
+              wholeText && value ? { direction: textDirection(value, i18n.dir()) } : null,
             ]}
           >
             {value ?? placeholder}
@@ -913,7 +924,7 @@ const useStyles = createStyles((t) => ({
   },
   segmentLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 13.5,
+    fontSize: SEGMENT_FONT_SIZE,
     fontWeight: '500',
     lineHeight: 18,
   },
@@ -959,7 +970,7 @@ const useStyles = createStyles((t) => ({
   },
   tabLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 13,
+    fontSize: TAB_FONT_SIZE,
     fontWeight: '700',
     lineHeight: 18,
   },

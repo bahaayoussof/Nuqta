@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
@@ -10,7 +10,8 @@ import { FormScreen } from '@/components/FormScreen';
 import { FormSelector } from '@/components/FormSelector';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
-import { formatCalendarDate } from '@/lib/dates';
+import { useReportDirty } from '@/hooks/useLeaveGuard';
+import { formatCalendarDate, todayIso } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
 import { occasionTypeIcon } from './occasionTypes';
@@ -28,9 +29,17 @@ export interface OccasionFormProps {
   onSubmit: (input: OccasionInput) => void;
   pending: boolean;
   errorKey: OccasionsErrorKey | null;
+  /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: OccasionFormProps) {
+export function OccasionForm({
+  initialValues,
+  onSubmit,
+  pending,
+  errorKey,
+  onDirtyChange,
+}: OccasionFormProps) {
   const { t, i18n } = useTranslation('occasions');
   const [sheet, setSheet] = useState<'type' | 'date' | null>(null);
   // Blur the focused text field first: otherwise Android hands focus back to it when the sheet
@@ -44,6 +53,7 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
     ...occasionFormOptions,
     defaultValues: initialValues ?? occasionFormOptions.defaultValues,
   });
+  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
   const typeOptions = OCCASION_TYPES.map((type) => ({
     value: type,
     label: t(`types.${type}`),
@@ -119,7 +129,12 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
                 label={t('form.date')}
                 placeholder={t('form.datePlaceholder')}
                 value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
-                onPress={() => openSheet('date')}
+                onPress={() => {
+                  // An empty date opens on today, and the field takes it (Zaki, Dec 24): what the
+                  // sheet shows chosen is what gets saved, also when it is closed without a tap.
+                  if (!field.value) field.onChange(todayIso());
+                  openSheet('date');
+                }}
                 accessibilityHint={t('form.selectHint')}
               />
               <DatePickerSheet
@@ -132,10 +147,12 @@ export function OccasionForm({ initialValues, onSubmit, pending, errorKey }: Occ
                   field.onChange(iso);
                   closeSheet();
                 }}
-                clearLabel={t('date.clear')}
-                onClear={() => {
-                  field.onChange('');
-                  closeSheet();
+                clear={{
+                  label: t('date.clear'),
+                  onPress: () => {
+                    field.onChange('');
+                    closeSheet();
+                  },
                 }}
                 navigationLabels={{
                   prevMonth: t('date.prevMonth'),

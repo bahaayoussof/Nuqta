@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { TransactionHeader } from '@/components/ReceiptCard';
 import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
-import { PersonForm } from '@/features/persons/PersonForm';
-import { usePersons, useSavePerson } from '@/features/persons/usePersons';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
+import { usePersons } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
@@ -49,21 +51,7 @@ export default function NewTransactionScreen() {
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string | undefined>(undefined);
-  const {
-    save: savePerson,
-    unlock: unlockPerson,
-    saving: savingPerson,
-    errorKey: personErrorKey,
-  } = useSavePerson(undefined, (person) => {
-    setSelectedPersonId(person.id);
-    setAddingPerson(false);
-  });
-
-  // This screen stays open after a person is saved, so each new form starts unlocked.
-  const openAddPerson = () => {
-    unlockPerson();
-    setAddingPerson(true);
-  };
+  const guard = useLeaveGuard(() => router.back());
 
   const isLoading = personsLoading || occasionsLoading;
   // A list that could not be read is not "no people yet" (audit Dec 24, #25).
@@ -97,7 +85,7 @@ export default function NewTransactionScreen() {
             icon="users"
             title={t('noPersons.title')}
             body={t('noPersons.body')}
-            action={{ label: t('noPersons.add'), onPress: openAddPerson }}
+            action={{ label: t('noPersons.add'), onPress: () => setAddingPerson(true) }}
           />
         )}
       </BottomSheet>
@@ -106,7 +94,7 @@ export default function NewTransactionScreen() {
           <TransactionHeader
             variant="close"
             title={t('form.titleNew')}
-            onPress={() => router.back()}
+            onPress={guard.close}
             accessibilityLabel={t('form.close')}
           />
           <TransactionForm
@@ -120,19 +108,20 @@ export default function NewTransactionScreen() {
             onSubmit={save}
             pending={saving}
             errorKey={errorKey}
+            onDirtyChange={guard.onDirtyChange}
           />
+          <DiscardSheet {...guard.sheet} />
         </View>
       )}
 
-      <BottomSheet
-        fill
+      <AddPersonSheet
         visible={addingPerson}
-        title={t('persons:form.addTitle')}
-        closeAccessibilityLabel={t('persons:form.close')}
         onClose={() => setAddingPerson(false)}
-      >
-        <PersonForm onSubmit={savePerson} pending={savingPerson} errorKey={personErrorKey} />
-      </BottomSheet>
+        onAdded={(person) => {
+          setSelectedPersonId(person.id);
+          setAddingPerson(false);
+        }}
+      />
     </>
   );
 }

@@ -14,12 +14,11 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 }));
 
 const CUR = 'EGP';
-const person = { currencyLabel: CUR, transactionCount: 1, lastTransactionDate: '2026-12-12' };
 const cases: [string, ReactElement, string[]][] = [
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
   [
     'OccasionHeroCard',
-    <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} {...person} />,
+    <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} currencyLabel={CUR} />,
     ['7'],
   ],
 ];

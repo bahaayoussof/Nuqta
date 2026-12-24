@@ -1,12 +1,7 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  type GestureResponderEvent,
-} from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { ActivityIndicator, Pressable, Text, type GestureResponderEvent } from 'react-native';
+import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { FillSvg } from './FillSvg';
 import {
   type ColorRole,
   componentSize,
@@ -189,7 +184,7 @@ export function Button({
       ]}
     >
       {gradientColors ? (
-        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+        <FillSvg>
           <Defs>
             <LinearGradient id="buttonGradient" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={gradientColors[0]} />
@@ -197,7 +192,7 @@ export function Button({
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
-        </Svg>
+        </FillSvg>
       ) : null}
       {loading ? (
         <ActivityIndicator color={textColor} />

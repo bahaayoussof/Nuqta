@@ -30,7 +30,7 @@ const NAME_MESSAGE: Record<NameProblem, string> = {
 
 /**
  * The name field: cleaned (`cleanName`), required, at most 100 characters, and held to the name
- * rule (`lib/names`: 2 letters at least, no symbols). `keptName` is the stored name of the person
+ * rule (`lib/names`: 2 letters at least, no symbols but `/ ( ) &`). `keptName` is the stored name of the person
  * being edited: saving it unchanged skips the rule, so an older name that breaks it still saves.
  */
 function nameField(keptName?: string) {
@@ -43,7 +43,7 @@ function nameField(keptName?: string) {
         ctx.addIssue({ code: 'custom', message: 'form.nameTooLong' });
         return;
       }
-      const problem = nameProblem(name);
+      const problem = nameProblem(name, 'person');
       if (problem === null || (problem !== 'required' && name === kept)) return;
       ctx.addIssue({ code: 'custom', message: NAME_MESSAGE[problem] });
     });
@@ -121,9 +121,9 @@ export const personFormOptions = formOptions(personSchema);
 export const personEditFormOptions = (storedName: string) =>
   formOptions(makePersonSchema(storedName));
 
-/** An empty Add Person form; the phone country is the device region. */
-export const emptyPersonValues = (): PersonFormValues => ({
-  name: '',
+/** An empty Add Person form (or with a name already typed); the phone country is the device region. */
+export const emptyPersonValues = (name = ''): PersonFormValues => ({
+  name,
   phone: '',
   phoneCountry: defaultCountry(),
   relationship: '',

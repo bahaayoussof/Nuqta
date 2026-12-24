@@ -102,13 +102,14 @@ const TEMPLATES: Record<string, string[]> = {
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
-  'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
   'settings:language.*': values('ar', 'en'), // AppLanguage
   'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
+  'settings:sheetImport.done.count.*': values('added', 'addedSingle', 'skipped', 'failed'),
+  'settings:sheetImport.done.status.*': values('added', 'skipped', 'failed'),
   'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),

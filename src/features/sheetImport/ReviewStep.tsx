@@ -13,9 +13,9 @@ import { formatAmount } from '@/lib/money';
 
 import {
   type DuplicateMode,
-  foldLabel,
   type ImportItem,
   itemIssue,
+  type leftOutByName,
   type ReviewSummary,
 } from './plan';
 
@@ -35,7 +35,7 @@ interface ReviewHeaderProps {
 /**
  * Step 3's top (owner spec, figure 6): the totals line (what will be added, and whether it agrees
  * with the sheet's totals row), the way back to the columns, the existing-names choice (skip by
- * default) and the type filter.
+ * default, add to them, or new people) and the type filter.
  */
 export function ReviewHeader({
   summary,
@@ -109,6 +109,7 @@ export function ReviewHeader({
           <SegmentedControl
             options={[
               { value: 'skip', label: t('settings:sheetImport.review.skipExisting') },
+              { value: 'add', label: t('settings:sheetImport.review.addExisting') },
               { value: 'create', label: t('settings:sheetImport.review.createExisting') },
             ]}
             selected={duplicateMode}
@@ -138,20 +139,26 @@ export function ReviewHeader({
 
 interface ReviewRowProps {
   item: ImportItem;
-  /** The name exists in Nuqta and existing names are skipped. */
-  willSkip: boolean;
+  /** Why its name keeps it out (`leftOutByName`), else null. */
+  willSkip: ReturnType<typeof leftOutByName>;
   onToggle: () => void;
   onEdit: () => void;
 }
 
-/** One review row: checkbox, name, type, amount and the pencil (figure 6). */
+/**
+ * One review row: checkbox, name, type, amount and the pencil (figure 6). The tick means "will be
+ * added", so a row that stays out whatever its checkbox says (an issue, or its name) has none and
+ * can't be ticked (Zaki, Dec 24). The user's own choice is kept in `included` and shows again once
+ * the reason is gone.
+ */
 export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) {
   const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const issue = itemIssue(item);
-  const out = !item.included || issue !== null || willSkip;
+  const blocked = issue !== null || willSkip !== null;
+  const ticked = item.included && !blocked;
   const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
   const amount =
@@ -163,26 +170,26 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
     <View style={styles.row}>
       <Pressable
         onPress={onToggle}
-        disabled={issue !== null}
+        disabled={blocked}
         accessibilityRole="checkbox"
         accessibilityLabel={`${t('settings:sheetImport.review.include')}, ${name}`}
-        accessibilityState={{ checked: item.included && issue === null, disabled: issue !== null }}
+        accessibilityState={{ checked: ticked, disabled: blocked }}
         hitSlop={spacing.space2}
         style={[
           styles.check,
           {
-            borderColor: item.included && !issue ? colors.primary : colors.borderStrong,
-            backgroundColor: item.included && !issue ? colors.primary : undefined,
-            opacity: issue ? 0.4 : 1,
+            borderColor: ticked ? colors.primary : colors.borderStrong,
+            backgroundColor: ticked ? colors.primary : undefined,
+            opacity: blocked ? 0.4 : 1,
           },
         ]}
       >
-        {item.included && !issue ? (
+        {ticked ? (
           <Icon name="check" size={icon.size - spacing.space3} color={colors.primaryText} />
         ) : null}
       </Pressable>
 
-      <View style={[styles.rowText, out && styles.dim]}>
+      <View style={[styles.rowText, !ticked && styles.dim]}>
         <Text
           numberOfLines={1}
           style={[styles.strong, { color: colors.textPrimary }, !item.included && styles.struck]}
@@ -193,7 +200,11 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
           {issue
             ? t(`settings:sheetImport.issues.${issue}`)
             : willSkip
-              ? t('settings:sheetImport.review.willSkip')
+              ? t(
+                  willSkip === 'exists'
+                    ? 'settings:sheetImport.review.willSkip'
+                    : 'settings:sheetImport.review.sharedName',
+                )
               : t(
                   item.direction === 'PAID'
                     ? 'transactions:direction.paid'
@@ -215,7 +226,7 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
         style={[
           styles.amount,
           { color: issue ? colors.error : colors.textPrimary },
-          out && styles.dim,
+          !ticked && styles.dim,
         ]}
       >
         {LTR(amount)}
@@ -234,17 +245,9 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
   );
 }
 
-/** Whether the item's name exists and existing names are skipped. */
-export function skippedAsExisting(
-  item: ImportItem,
-  existing: ReadonlySet<string>,
-  mode: DuplicateMode,
-): boolean {
-  return mode === 'skip' && existing.has(foldLabel(item.name));
-}
-
 const useStyles = createStyles((t) => ({
-  body: { padding: spacing.space4, gap: spacing.space4 },
+  // The list it heads brings the side margin.
+  body: { paddingVertical: spacing.space4, gap: spacing.space4 },
   totals: { gap: spacing.space1, alignItems: 'flex-start' },
   existing: { gap: spacing.space2 },
   row: {

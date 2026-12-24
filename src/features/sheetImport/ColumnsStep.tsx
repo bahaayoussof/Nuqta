@@ -12,6 +12,7 @@ import {
 import { Badge } from '@/components/Badge';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
+import { useCentredLabel } from '@/components/opticalCentring';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import {
@@ -22,6 +23,7 @@ import {
   spacing,
   useCardShadow,
   useColors,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 import {
@@ -54,10 +56,11 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
   const styles = useStyles();
   const colors = useColors();
   const shadow = useCardShadow();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [typing, setTyping] = useState(false);
   const [customName, setCustomName] = useState('');
+  const centred = useCentredLabel(useLanguageTokens().typography.secondary.fontSize);
 
   // Drag: the row's position at the start and where it would land; the offset moves the row.
   // Handlers read refs (kept current after each render), so the handle's responder never changes.
@@ -208,13 +211,14 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
                   numberOfLines={1}
                   style={[
                     styles.dropdownText,
+                    centred,
                     { color: c.target === 'ignore' ? colors.textMuted : colors.textPrimary },
                   ]}
                 >
                   {targetLabel(c)}
                 </Text>
                 <Icon
-                  name="chevronLeft"
+                  name={i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight'}
                   size={icon.size - spacing.space2}
                   color={colors.textMuted}
                 />

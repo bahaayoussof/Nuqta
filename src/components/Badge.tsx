@@ -1,6 +1,14 @@
 import { Text, View } from 'react-native';
 
-import { type ColorRole, createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  type ColorRole,
+  createStyles,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared Badge (DESIGN.md §12). Radius is locked at 4px — never a pill. The label always carries
@@ -29,6 +37,10 @@ export function Badge({
   const styles = useStyles();
   const colors = useColors();
   const roles = toneRoles[tone];
+  const { typography } = useLanguageTokens();
+  const centred = useCentredLabel(
+    (size === 'summary' ? typography.secondary : typography.caption).fontSize,
+  );
   return (
     <View
       style={[
@@ -40,6 +52,7 @@ export function Badge({
       <Text
         style={[
           size === 'summary' ? styles.summaryLabel : styles.label,
+          centred,
           { color: colors[roles.text] },
         ]}
       >

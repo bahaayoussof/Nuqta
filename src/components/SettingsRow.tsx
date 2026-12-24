@@ -3,14 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
+import { textLiftEm } from './opticalCentring';
 import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
-
-/**
- * The label font draws its text body (baseline to the tops of the letters) above the centre of its
- * line box, so an icon centred on the line looked low next to a one-line label. Lift measured on
- * the phone (010 T016): Tajawal needs 0.16 em; the system font (English) is already centred, 0.
- */
-const iconOpticalLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
 
 /**
  * One row of the Settings list (DESIGN.md §35, specs/010-settings-screen/contracts/settings-ui.md
@@ -79,9 +73,10 @@ export function SettingsRow({
   const lift = multiLine
     ? undefined
     : {
+        // An icon centred on the line looked low next to a one-line label.
         transform: [
           {
-            translateY: -typography.bodyStrong.fontSize * fontScale * iconOpticalLiftEm(fontFamily),
+            translateY: -typography.bodyStrong.fontSize * fontScale * textLiftEm(fontFamily),
           },
         ],
       };

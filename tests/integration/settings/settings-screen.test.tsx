@@ -346,12 +346,14 @@ describe('About screen', () => {
     expect(en.about.p4).toBe('Nuqta is your gift-money book.');
   });
 
-  test('(h3) the app version, x.y.z only, is the last line, under the credit', async () => {
+  test('(h3) the app version, x.y.z only, sits under the credit, then the update it runs', async () => {
     const all = texts(await render(<AboutScreen />));
-    expect(all[all.length - 1]).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
-    expect(all[all.length - 1]).toContain(APP_VERSION);
+    const version = all[all.length - 2];
+    expect(version).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
+    expect(version).toContain(APP_VERSION);
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(all.indexOf(CREDIT)).toBe(all.length - 2);
+    expect(all[all.length - 1]).toBe(i18n.t('settings:about.updateNone'));
+    expect(all.indexOf(CREDIT)).toBe(all.length - 3);
   });
 
   test('(i) Back returns', async () => {

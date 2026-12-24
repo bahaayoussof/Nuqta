@@ -50,9 +50,10 @@ import type {
 } from '@/services/backup/driveClient';
 import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
-import { KEPT_KEYS } from '@/services/backup/eraseDevice';
+import { eraseDevice, KEPT_KEYS } from '@/services/backup/eraseDevice';
 import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
 import type { Db } from '@/services/db/db';
+import * as dbFiles from '@/services/db/dbFiles';
 import { deleteDbFiles } from '@/services/db/dbFiles';
 import {
   closeLocalStore,
@@ -61,6 +62,8 @@ import {
   type LocalStore,
   requireCurrentStore,
 } from '@/services/db/localStore';
+import * as sentry from '@/services/diagnostics/sentry';
+import * as personsRepository from '@/services/persons/personsRepository';
 import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/db/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
@@ -157,6 +160,10 @@ const drive: DriveClient = {
   remove: async (id) => {
     files = files.filter((x) => x.id !== id);
   },
+  exists: jest.fn(async (id: string) => {
+    requireDrive();
+    return files.some((x) => x.id === id);
+  }),
   removeFolder: jest.fn(async () => {
     requireDrive();
     files = [];
@@ -582,6 +589,101 @@ test('this device’s own copy on top hides Restore', async () => {
   expect(await findRestorableBackup()).toBeNull();
 });
 
+// --- The last backup is gone from Drive (phone test, Dec 24) -----------------------------------
+
+describe('Drive lost this device’s last backup', () => {
+  beforeEach(async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    clock += 1000;
+  });
+
+  test('back up now uploads again though nothing changed here', async () => {
+    files = [];
+    expect((await backupNow()).kind).toBe('backed_up');
+    expect(files).toHaveLength(1);
+    expect(await readBackupState()).toMatchObject({
+      lastSyncedFileId: files[0].id,
+      lastSuccessAt: clock,
+    });
+  });
+
+  test('opening the backup screen forgets it: no last backup, and the data is unsaved', async () => {
+    files = [];
+    expect(await hasUnsavedChanges()).toBe(false);
+    expect(await findRestorableBackup()).toBeNull();
+    expect(await hasUnsavedChanges()).toBe(true);
+    expect(await readBackupState()).toMatchObject({
+      linkedEmail: 'me@example.com',
+      lastSyncedFileId: null,
+      lastSuccessAt: null,
+      lastError: null,
+    });
+  });
+
+  test('an older backup of this phone is still there: that is the last one', async () => {
+    const older = files[0];
+    await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+    await backupNow();
+    files = [older];
+    expect((await findRestorableBackup())?.id).toBe(older.id);
+    expect((await readBackupState()).lastSuccessAt).toBe(older.createdAt);
+    expect((await backupNow()).kind).toBe('backed_up');
+  });
+
+  test.each(['offline', 'busy', 'generic'] as const)(
+    'a Drive that did not answer (%s) is not an empty Drive',
+    async (code) => {
+      const before = await readBackupState();
+      const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError(code));
+      await expect(findRestorableBackup()).rejects.toMatchObject({ code });
+      list.mockRestore();
+      expect(await readBackupState()).toEqual(before);
+
+      // Listed as empty, but the question about the file itself got no answer.
+      const empty = jest.spyOn(drive, 'list').mockResolvedValue([]);
+      jest.mocked(drive.exists).mockRejectedValueOnce(new BackupError(code));
+      await expect(findRestorableBackup()).rejects.toMatchObject({ code });
+      empty.mockRestore();
+      expect(await readBackupState()).toEqual(before);
+      expect(await hasUnsavedChanges()).toBe(false);
+    },
+  );
+
+  test('offline: back up now says so and keeps the last backup', async () => {
+    files = [];
+    online = false;
+    const before = await readBackupState();
+    await expect(backupNow()).rejects.toMatchObject({ code: 'offline' });
+    expect(await readBackupState()).toEqual(before);
+  });
+
+  test('a list that lags behind the upload changes nothing: the file itself is still there', async () => {
+    const before = await readBackupState();
+    const list = jest.spyOn(drive, 'list').mockResolvedValue([]);
+    await findRestorableBackup();
+    list.mockRestore();
+    expect(await readBackupState()).toEqual(before);
+  });
+
+  test('another phone’s backup on top stays a conflict for the user', async () => {
+    files = [];
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+    await expect(backupNow()).resolves.toEqual({ kind: 'conflict' });
+    expect(files).toHaveLength(1);
+  });
+
+  test('the permission was taken back (account deleted on another phone): turning Drive on backs up', async () => {
+    files = [];
+    driveAllowed = false;
+    await expect(findRestorableBackup()).rejects.toMatchObject({ code: 'permission' });
+    expect(await readBackupState()).toMatchObject({ lastError: 'permission', failingSince: clock });
+    expect((await enableDrive()).kind).toBe('backed_up');
+    expect(files).toHaveLength(1);
+    expect((await readBackupState()).lastError).toBeNull();
+  });
+});
+
 // --- Restore ----------------------------------------------------------------------------------
 
 test('restore replaces this device’s data with Drive’s newest backup', async () => {
@@ -684,6 +786,61 @@ test('restore: a store open that arrives during the swap never empties the resto
   await openLocalStore();
   expect(await names()).toEqual(['Basma']);
   expect(leftovers()).toEqual([]);
+});
+
+// Zaki's phone, Dec 24: a person's page said the people could not be loaded, and "try again" did not
+// help: the store was not open and nothing opened it but a restart.
+describe('the store is gone while the app is up', () => {
+  test('the next read opens it again', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await closeLocalStore();
+    expect(await personsRepository.getPerson('a')).toMatchObject({ name: 'Amal' });
+  });
+
+  test('Fast Refresh: the module runs again with no store of its own, and reads still work', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    let again!: typeof personsRepository;
+    jest.isolateModules(() => {
+      again = jest.requireActual('@/services/persons/personsRepository');
+    });
+    expect(await again.getPerson('a')).toMatchObject({ name: 'Amal' });
+  });
+
+  test('a restore that fails after closing it: the next read finishes the restore', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+    const swap = jest
+      .spyOn(dbFiles, 'finishPendingSwap')
+      .mockRejectedValueOnce(new Error('rename failed'));
+    await expect(restoreLatest()).rejects.toMatchObject({ code: 'generic' });
+    swap.mockRestore();
+    expect((await personsRepository.listActivePersons()).map((p) => p.name)).toEqual(['Basma']);
+    expect(leftovers()).toEqual([]);
+  });
+
+  test('a read during delete account waits for it, and finds nothing', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    const erasing = eraseDevice();
+    const read = personsRepository.listActivePersons();
+    await erasing;
+    expect(await read).toEqual([]);
+  });
+
+  test('a read that fails says why to Sentry, and not when the person is just not there', async () => {
+    await closeLocalStore();
+    const report = jest.spyOn(sentry, 'reportError').mockReturnValue();
+    await expect(personsRepository.getPerson('nobody')).rejects.toMatchObject({
+      category: 'not_found',
+    });
+    expect(report).not.toHaveBeenCalled();
+    const cause = new Error('disk I/O error');
+    jest.spyOn(requireCurrentStore(), 'get').mockRejectedValueOnce(cause);
+    await expect(personsRepository.getPerson('a')).rejects.toMatchObject({
+      category: 'server_error',
+    });
+    expect(report).toHaveBeenCalledWith('store', cause);
+    report.mockRestore();
+  });
 });
 
 // Phone test (Dec 20): right after a restore the name row showed the empty placeholder, and only

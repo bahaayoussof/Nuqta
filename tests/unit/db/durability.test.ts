@@ -1,5 +1,5 @@
 // T023 (US1, testing-plan A2): a saved change survives close/reopen; a full disk saves nothing.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -61,4 +61,17 @@ test('repositories surface storage_full as their own category', async () => {
   expect(error).toBeInstanceOf(PersonsRepositoryError);
   expect((error as PersonsRepositoryError).category).toBe('storage_full');
   local.close();
+});
+
+test('leaving the app empties the write-ahead log, so the next start reads nothing (improvement 9)', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'nuqta-dur-')), 'nuqta-a.db');
+  const db = openNodeSqliteDb(file);
+  await db.execAsync('PRAGMA journal_mode = WAL');
+  const store = await createLocalStore(db);
+  await store.writeChange('person', 'create', P, person);
+  expect(statSync(`${file}-wal`).size).toBeGreaterThan(0);
+  await store.foldLog();
+  expect(statSync(`${file}-wal`).size).toBe(0);
+  expect(await store.get('person', P)).toMatchObject({ name: 'Ali' });
+  db.close();
 });

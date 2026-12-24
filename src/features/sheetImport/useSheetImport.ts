@@ -2,14 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { importSheet, SheetImportError } from '@/services/sheetImport/sheetImportRepository';
 
-import type { ImportItem } from './plan';
+import type { ExistingPeople, ImportItem } from './plan';
 
 /** Saves the chosen import items locally, all at once; every screen's data is refreshed afterwards. */
 export function useImportSheet() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['sheetImport', 'save'],
-    mutationFn: (items: readonly ImportItem[]) => importSheet(items),
+    mutationFn: ({ items, addTo }: { items: readonly ImportItem[]; addTo?: ExistingPeople }) =>
+      importSheet(items, addTo),
     // Local writes never wait for the network (cerebrum: local mutations need 'always').
     networkMode: 'always',
     onSuccess: () => {

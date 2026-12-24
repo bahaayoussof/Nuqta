@@ -1,12 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { LinearGradient, RadialGradient, Stop } from 'react-native-svg';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import Svg, { LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
+import { FillSvg } from '@/components/FillSvg';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
-import { KhalisLettering } from '@/features/home/KhalisLettering';
-import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
-import { colorsLight, homeHero } from '@/theme/tokens';
+import { KhalisLettering } from '@/components/KhalisLettering';
+import { gradientAcross, OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
+import { colorsLight, heroCard, homeHero } from '@/theme/tokens';
 import i18n from '@/i18n';
 
 const mockScheme = jest.fn<'light' | 'dark', []>(() => 'light');
@@ -62,7 +64,7 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
-describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
+describe('HomeHeroCard colours', () => {
   test('HomeHeroCard in light mode draws the green blob, fades into the page, and colours ليك / عليك', () => {
     mockScheme.mockReturnValue('light');
     act(() => {
@@ -115,100 +117,6 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     expect(lettering.props.color).toBe(homeHero.light.settled.lettering);
   });
 
-  test('PersonHeroCard in light mode uses same base, negative red bloom, 1px border, light shadow, content-sized stats, and 20,000,000,000 fit', () => {
-    mockScheme.mockReturnValue('light');
-    act(() => {
-      tree = create(
-        <PersonHeroCard
-          name="أحمد علي"
-          subtitle="صديق"
-          notes="ملاحظة"
-          balanceMinor={2000000000000n}
-          status="positive"
-          currencyLabel="ج.م"
-          transactionCount={5}
-          lastTransactionDate="2026-12-10"
-        />,
-      );
-    });
-    const root = tree!.root;
-
-    const lg = root.findByType(LinearGradient);
-    expect(lg.props.x1).toBe('0');
-    expect(lg.props.y1).toBe('0');
-    expect(lg.props.x2).toBe('0.6');
-    expect(lg.props.y2).toBe('1');
-    expect(lg.findAllByType(Stop).map((s) => s.props.stopColor)).toEqual(['#FFFFFF', '#F5F7FB']);
-
-    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
-    expect(rgStops[0].props.stopColor).toBe('#E24A42');
-    expect(rgStops[0].props.stopOpacity).toBe(0.12);
-
-    const views = root.findAllByType(View);
-    expect(flatStyle(views[0])).toMatchObject({
-      shadowColor: '#0B0F17',
-      shadowOpacity: 0.06,
-      shadowRadius: 14,
-      elevation: 2,
-    });
-    expect(flatStyle(views[1])).toMatchObject({
-      borderWidth: 1,
-      borderColor: 'rgba(15, 23, 42, 0.06)',
-    });
-
-    const texts = root.findAllByType(Text);
-    expect(flatStyle(texts.find((n) => n.props.children === 'أحمد علي')!).color).toBe(
-      colorsLight.textPrimary,
-    );
-    expect(flatStyle(texts.find((n) => n.props.children === 'صديق')!).color).toBe(
-      colorsLight.textMuted,
-    );
-    expect(flatStyle(texts.find((n) => n.props.children === 'ملاحظة')!).color).toBe(
-      colorsLight.textMuted,
-    );
-    const amount = texts.find((n) => n.props.children === '20,000,000,000')!;
-    expect(flatStyle(amount).color).toBe('#C2413A');
-    expect(amount.props.adjustsFontSizeToFit).toBe(true);
-    expect(flatStyle(texts.find((n) => n.props.children === 'EGP')!).color).toBe(
-      colorsLight.textMuted,
-    );
-
-    for (const ic of root.findAllByType(Icon)) {
-      expect(ic.props.color).toBe('#334155');
-    }
-
-    const statBoxes = views.filter(
-      (v) =>
-        flatStyle(v)?.backgroundColor === colorsLight.surfaceSubtle &&
-        flatStyle(v)?.borderRadius === 10,
-    );
-    expect(statBoxes).toHaveLength(2);
-    for (const box of statBoxes) {
-      expect(flatStyle(box).height).toBeUndefined();
-    }
-  });
-
-  test('PersonHeroCard settled state uses neutral bloom', () => {
-    mockScheme.mockReturnValue('light');
-    act(() => {
-      tree = create(
-        <PersonHeroCard
-          name="سارة"
-          balanceMinor={0n}
-          status="settled"
-          currencyLabel="ج.م"
-          transactionCount={0}
-        />,
-      );
-    });
-    const root = tree!.root;
-    const rgStops = root.findByType(RadialGradient).findAllByType(Stop);
-    expect(rgStops[0].props.stopColor).toBe('#334155');
-    expect(rgStops[0].props.stopOpacity).toBe(0.08);
-    const amount = root.findAllByType(Text).find((n) => n.props.children === '0')!;
-    expect(flatStyle(amount).color).toBe(colorsLight.neutral);
-  });
-
   test('HomeHeroCard dark mode uses the dark blobs and white amounts', () => {
     mockScheme.mockReturnValue('dark');
     act(() => {
@@ -222,34 +130,382 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
   });
 });
 
-// Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
-test('tapping the notes on the person card opens them whole, and closes them again', async () => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(
-      <PersonHeroCard
-        name="علي"
-        notes="ملاحظة طويلة"
-        balanceMinor={0n}
-        status="settled"
-        currencyLabel="ج.م"
-        transactionCount={0}
-      />,
+// Zaki, Dec 24: Home's look on the person's card: ليك at the start side, عليك below it at the end
+// side, no net balance; Home's خالص, smaller, when they are equal; the note last.
+describe('PersonHeroCard', () => {
+  const LONG = 'ملاحظة طويلة جداً. '.repeat(60).trim();
+  const BOTH = { paidMinor: 1200000n, receivedMinor: 6200000n };
+  const show = (props: Partial<PersonHeroCardProps> = {}) => {
+    act(() => {
+      tree = create(
+        <PersonHeroCard name="علي" notes={LONG} totals={BOTH} currencyLabel="ج.م" {...props} />,
+      );
+    });
+    return tree!.root;
+  };
+  /** What the card shows: the unseen copy that measures the note is not part of it. */
+  const shown = (root: ReactTestInstance) =>
+    root.findAllByType(Text).filter((n) => n.props.testID !== 'hero-note-measure');
+  const strings = (root: ReactTestInstance) => shown(root).map((n) => String(n.props.children));
+  /** The phone says how many lines the whole note takes. */
+  const measure = (root: ReactTestInstance, lines: number) =>
+    act(() =>
+      root
+        .findAllByType(Text)
+        .find((n) => n.props.testID === 'hero-note-measure')!
+        .props.onTextLayout({ nativeEvent: { lines: Array(lines).fill({}) } }),
     );
+  const notePress = (root: ReactTestInstance) =>
+    root
+      .findAllByProps({ accessibilityLabel: LONG })
+      .find((n) => typeof n.props.onPress === 'function')!;
+  const spoken = (root: ReactTestInstance) =>
+    root
+      .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
+      .map((n) => n.props.accessibilityLabel)
+      .filter((l) => /ليك|You|Owed|خالص|Settled/.test(l ?? ''));
+
+  test('shows what was paid as ليك and what was received as عليك, and no net balance', () => {
+    const root = show({ subtitle: 'صاحب', notes: null });
+    expect(strings(root)).toEqual(['علي', 'صاحب', 'ليك فلوس', '12,000', 'عليك فلوس', '62,000']);
+    expect(spoken(root)).toEqual(['ليك فلوس, 12,000 ج.م', 'عليك فلوس, 62,000 ج.م']);
+    // Nothing to open from here: no button, so a screen reader does not offer one.
+    expect(root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
   });
-  const note = () =>
-    tree.root.findAllByType(Text).find((n) => n.props.children === 'ملاحظة طويلة')!;
-  const tap = () =>
-    act(async () =>
-      tree.root
-        .findAllByProps({ accessibilityLabel: 'ملاحظة طويلة' })
-        .find((n) => typeof n.props.onPress === 'function')!
-        .props.onPress(),
-    );
-  expect(note().props.numberOfLines).toBe(2);
-  await tap();
-  expect(note().props.numberOfLines).toBeUndefined();
-  await tap();
-  expect(note().props.numberOfLines).toBe(2);
-  await act(async () => tree.unmount());
+
+  test('ليك sits at the start side and عليك at the end side', () => {
+    const root = show();
+    const side = (label: string) =>
+      flatStyle(
+        root.find(
+          (n) => typeof n.type === 'string' && String(n.props.accessibilityLabel).startsWith(label),
+        ),
+      );
+    expect(side('ليك').alignSelf).toBe('flex-start');
+    expect(side('عليك').alignSelf).toBe('flex-end');
+  });
+
+  test.each(['light', 'dark'] as const)('%s: the colours and blobs are Home’s', (scheme) => {
+    mockScheme.mockReturnValue(scheme);
+    const root = show();
+    const home = homeHero[scheme];
+    expect(
+      root
+        .findAllByType(RadialGradient)
+        .map((g) => g.findAllByType(Stop)[0].props.stopColor as string),
+    ).toEqual([home.blob.received.color, home.blob.warm.color, home.blob.paid.color]);
+    // They fade into the card, not into the page.
+    const fade = root.findByType(LinearGradient).findAllByType(Stop);
+    expect(fade.map((st) => st.props.stopColor)).toEqual(Array(2).fill(heroCard[scheme].base));
+    const color = (text: string) =>
+      flatStyle(shown(root).find((n) => n.props.children === text)!).color;
+    expect(color('12,000')).toBe(home.amount.received);
+    expect(color('62,000')).toBe(home.amount.paid);
+    expect(color('ليك فلوس')).toBe(home.text.secondary);
+  });
+
+  test('one side at zero still shows both sides, as at Home', () => {
+    const root = show({ totals: { paidMinor: 0n, receivedMinor: 5000n }, notes: null });
+    expect(strings(root)).toEqual(['علي', 'ليك فلوس', '0', 'عليك فلوس', '50']);
+    const zero = shown(root).find((n) => n.props.children === '0')!;
+    expect(flatStyle(zero).color).toBe(homeHero.light.amount.zero);
+  });
+
+  test('a very big amount shrinks to stay on one line', () => {
+    const root = show({ totals: { paidMinor: 1n, receivedMinor: 2000000000000n } });
+    const amount = shown(root).find((n) => n.props.children === '20,000,000,000')!;
+    expect(amount.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(flatStyle(amount).maxWidth).toBe('100%');
+  });
+
+  test.each([
+    ['equal totals', 500000n],
+    ['no transactions', 0n],
+  ])('%s: Home’s خالص, smaller, over grey', (_name, minor) => {
+    act(() => {
+      tree = create(<HomeHeroCard greeting="أهلاً" owedToMe={0n} iOwe={0n} />);
+    });
+    const homeWidth = tree!.root.findByType(KhalisLettering).props.width;
+    act(() => tree?.unmount());
+    const root = show({ totals: { paidMinor: minor, receivedMinor: minor }, notes: null });
+    expect(strings(root)).toEqual(['علي', 'مفيش فلوس بينكم']);
+    expect(spoken(root)).toEqual(['خالص']);
+    const lettering = root.findByType(KhalisLettering).props;
+    expect(lettering.color).toBe(homeHero.light.settled.lettering);
+    expect(lettering.width).toBeCloseTo(homeWidth * 0.6);
+    const blobs = root.findAllByType(RadialGradient);
+    expect(blobs).toHaveLength(2);
+    expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);
+  });
+
+  test('totals not known: the person and the note, and no amount or خالص at all', () => {
+    const root = show({ totals: null });
+    expect(strings(root)).toEqual(['علي', LONG]);
+    expect(spoken(root)).toEqual([]);
+  });
+
+  // Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
+  test('a long note is last: two lines and "المزيد"; a tap opens it, another closes it', () => {
+    const root = show();
+    const above = strings(root).slice(0, -1);
+    measure(root, 9);
+    const lines = () => shown(root).at(-2)!.props.numberOfLines;
+    const tap = () => act(() => notePress(root).props.onPress());
+    expect(strings(root)).toEqual([...above, LONG, 'المزيد']);
+    expect(lines()).toBe(2);
+    // At the side opposite the text.
+    expect(flatStyle(shown(root).at(-1)!).alignSelf).toBe('flex-end');
+    tap();
+    expect(strings(root)).toEqual([...above, LONG, 'أقل']); // only the card's bottom moves
+    expect(lines()).toBeUndefined();
+    tap();
+    expect(strings(root)).toEqual([...above, LONG, 'المزيد']);
+    expect(lines()).toBe(2);
+  });
+
+  test.each([1, 2])('a note of %s lines has no "المزيد" and nothing to tap', (count) => {
+    const root = show();
+    measure(root, count);
+    expect(strings(root).at(-1)).toBe(LONG);
+    expect(notePress(root).props.disabled).toBe(true);
+    // The same note on a larger text size wraps further: it shows then.
+    measure(root, 3);
+    expect(strings(root).at(-1)).toBe('المزيد');
+    expect(notePress(root).props.disabled).toBe(false);
+  });
+
+  test('English: the labels, More and Less, and the settled word at the same smaller size', async () => {
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      const root = show();
+      measure(root, 5);
+      expect(spoken(root)).toEqual(['Owed to you, 12,000 ج.م', 'You owe, 62,000 ج.م']);
+      expect(strings(root).at(-1)).toBe('More');
+      act(() => notePress(root).props.onPress());
+      expect(strings(root).at(-1)).toBe('Less');
+      act(() => tree?.unmount());
+      const settled = show({ totals: { paidMinor: 1n, receivedMinor: 1n }, notes: null });
+      expect(settled.findByType(SvgText).props.children).toBe('Settled');
+      expect(settled.findByType(SvgText).props.fontSize).toBeCloseTo(76 * 0.6);
+      expect(strings(settled)).toEqual(['علي', 'Nothing owed between you']);
+    } finally {
+      act(() => tree?.unmount());
+      tree = null;
+      await i18n.changeLanguage('ar');
+    }
+  });
+
+  // Zaki's screenshot, Dec 24: an Arabic note in the English app sat on the left.
+  test.each([
+    ['ar', LONG, 'rtl'],
+    ['ar', 'Met at work. '.repeat(30).trim(), 'ltr'],
+    ['ar', '2015 - 500', 'rtl'],
+    ['en', LONG, 'rtl'],
+    ['en', 'Met at work. '.repeat(30).trim(), 'ltr'],
+    ['en', '2015 - 500', 'ltr'],
+  ])('%s app, "%.12s": the note block runs %s, closed and open', async (language, note, side) => {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    try {
+      const root = show({ notes: note });
+      measure(root, 6);
+      const row = () =>
+        root.find((n) => typeof n.type === 'string' && n.props.accessibilityLabel === note);
+      expect(flatStyle(row())).toMatchObject({ flexDirection: 'row', direction: side });
+      // The icon, the text and "More" are all inside it, so they take their sides from it.
+      expect(row().findAllByType(Icon)).toHaveLength(1);
+      expect(strings(row())).toHaveLength(2);
+      act(() =>
+        root
+          .findAllByProps({ accessibilityLabel: note })
+          .find((n) => typeof n.props.onPress === 'function')!
+          .props.onPress(),
+      );
+      expect(flatStyle(row()).direction).toBe(side);
+    } finally {
+      act(() => tree?.unmount());
+      tree = null;
+      await i18n.changeLanguage('ar');
+    }
+  });
+
+  test.each(['light', 'dark'] as const)('%s: "المزيد" is the note’s grey, heavier', (scheme) => {
+    mockScheme.mockReturnValue(scheme);
+    const root = show();
+    measure(root, 4);
+    const [note, more] = shown(root).slice(-2).map(flatStyle);
+    expect(more.color).toBe(note.color);
+    expect(more.color).not.toBe(heroCard[scheme].text.primary);
+    expect(more.fontWeight).toBe('500');
+  });
+
+  test('a note adds nothing above itself, so the amounts stay where they were', () => {
+    const withNote = strings(show());
+    act(() => tree?.unmount());
+    const without = strings(show({ notes: '  ' }));
+    expect(withNote.slice(0, -1)).toEqual(without);
+  });
+});
+
+// Zaki, Dec 24: the occasion's note is the last thing in its hero card, the person's note block.
+describe('OccasionHeroCard note', () => {
+  const NOTE = 'القاعة عند الكوبري، والمعازيم من الساعة سبعة. '.repeat(8).trim();
+  const show = (notes: string | null, totalMinor: bigint | null = 75000n) => {
+    act(() => {
+      tree = create(
+        <OccasionHeroCard
+          title="فرح أحمد"
+          subtitle="فرح"
+          type="wedding"
+          notes={notes}
+          totalMinor={totalMinor}
+          currencyLabel="ج.م"
+        />,
+      );
+    });
+    return tree!.root;
+  };
+  const strings = (root: ReactTestInstance) =>
+    root
+      .findAllByType(Text)
+      .filter((n) => n.props.testID !== 'hero-note-measure')
+      .map((n) => String(n.props.children));
+
+  test.each([75000n, 0n, null])(
+    'last in the card (total %s), two lines, opens and closes',
+    (total) => {
+      const without = strings(show(null, total));
+      act(() => tree?.unmount());
+      const root = show(NOTE, total);
+      expect(strings(root)).toEqual([...without, NOTE]); // nothing above it changes
+      act(() =>
+        root
+          .findAllByType(Text)
+          .find((n) => n.props.testID === 'hero-note-measure')!
+          .props.onTextLayout({ nativeEvent: { lines: Array(5).fill({}) } }),
+      );
+      expect(strings(root)).toEqual([...without, NOTE, 'المزيد']);
+      const press = root
+        .findAllByProps({ accessibilityLabel: NOTE })
+        .find((n) => typeof n.props.onPress === 'function')!;
+      act(() => press.props.onPress());
+      expect(strings(root)).toEqual([...without, NOTE, 'أقل']);
+    },
+  );
+
+  // Zaki's screenshot, Dec 24: with the note open, the card's lower part had no background.
+  test.each(['light', 'dark'] as const)(
+    '%s: the background follows the card’s height',
+    (scheme) => {
+      mockScheme.mockReturnValue(scheme);
+      const root = show(NOTE);
+      const fill = root.findByType(FillSvg);
+      const resize = (height: number) =>
+        act(() =>
+          fill
+            .find((n) => typeof n.props.onLayout === 'function')
+            .props.onLayout({ nativeEvent: { layout: { width: 390, height } } }),
+        );
+      const svg = () => {
+        const { width, height } = fill.findByType(Svg).props;
+        return { width, height };
+      };
+      const gradient = () => ({ ...root.findByType(LinearGradient).props, children: null });
+      resize(290);
+      expect(svg()).toEqual({ width: 390, height: 290 });
+      const closed = gradient();
+      resize(420); // opened
+      expect(svg()).toEqual({ width: 390, height: 420 });
+      expect(gradient()).toEqual(closed); // the part above the note keeps its colours
+      resize(290); // closed again
+      expect(svg()).toEqual({ width: 390, height: 290 });
+      // Whatever is not drawn yet has the card's colour, never the page's.
+      const card = root
+        .findAllByType(View)
+        .map(flatStyle)
+        .find((st) => st?.overflow === 'hidden' && st.borderBottomLeftRadius === 32)!;
+      const last = root.findByType(LinearGradient).findAllByType(Stop).at(-1)!;
+      expect(card.backgroundColor).toBe(last.props.stopColor);
+    },
+  );
+
+  test('the gradient across the card without its note is the one it always had', () => {
+    const [w, h] = [390, 260];
+    const { x1, y1, x2, y2 } = gradientAcross(w, h);
+    const now = (x: number, y: number) =>
+      ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2);
+    const [dx, dy] = [0.687 - 0.313, 0.964 - 0.036];
+    const before = (x: number, y: number) =>
+      ((x / w - 0.313) * dx + (y / h - 0.036) * dy) / (dx * dx + dy * dy);
+    for (const [x, y] of [
+      [0, 0],
+      [w, 0],
+      [0, h],
+      [w, h],
+      [100, 77],
+    ])
+      expect(now(x, y)).toBeCloseTo(before(x, y));
+  });
+
+  // Zaki, Dec 24: the occasion's total and nothing else, at the start side; no boxes.
+  test('the name, the type and date, then one total with its currency', () => {
+    expect(strings(show(null, 123456700n))).toEqual([
+      'فرح أحمد',
+      'فرح',
+      'إجمالي المناسبة',
+      '1,234,567',
+      'ج.م',
+    ]);
+    const root = tree!.root;
+    const total = root.findAllByType(Text).find((n) => n.props.children === '1,234,567')!;
+    // A big number gives way to the card's width and its currency, never cut.
+    expect(total.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(flatStyle(total).flexShrink).toBe(1);
+    expect(
+      root.findAllByType(View).filter((n) => {
+        return n.props.accessibilityLabel === 'إجمالي المناسبة, 1,234,567 ج.م';
+      }),
+    ).toHaveLength(1);
+  });
+
+  test('transactions not read: no total at all, never a zero', () => {
+    expect(strings(show(null, null))).toEqual(['فرح أحمد', 'فرح']);
+  });
+
+  test('no note, or only spaces: nothing extra', () => {
+    expect(show('  ').findAllByProps({ testID: 'hero-note-measure' })).toHaveLength(0);
+  });
+
+  test.each(['light', 'dark'] as const)(
+    '%s: the same colours and spacing as a person’s',
+    (scheme) => {
+      mockScheme.mockReturnValue(scheme);
+      const look = (root: ReactTestInstance) => {
+        const row = root.find(
+          (n) => typeof n.type === 'string' && n.props.accessibilityLabel === NOTE,
+        );
+        const { gap, direction } = flatStyle(row);
+        return [gap, direction, row.findAllByType(Text).map(flatStyle), row.findByType(Icon).props];
+      };
+      const occasion = look(show(NOTE));
+      act(() => tree?.unmount());
+      act(() => {
+        tree = create(<PersonHeroCard name="علي" notes={NOTE} totals={null} currencyLabel="ج.م" />);
+      });
+      expect(occasion).toEqual(look(tree!.root));
+    },
+  );
+
+  test('an Arabic note keeps its side in the English app', async () => {
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      const row = show(NOTE).find(
+        (n) => typeof n.type === 'string' && n.props.accessibilityLabel === NOTE,
+      );
+      expect(flatStyle(row).direction).toBe('rtl');
+    } finally {
+      act(() => tree?.unmount());
+      tree = null;
+      await i18n.changeLanguage('ar');
+    }
+  });
 });

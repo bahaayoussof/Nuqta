@@ -315,6 +315,21 @@ test('a remembered folder that still exists is used without a search', async () 
   expect(drive.wasFolderAmbiguous?.()).toBe(false);
 });
 
+test('exists: false only when Drive says the file is deleted or binned', async () => {
+  const { calls, drive } = setup([
+    { status: 200, body: { id: 'f1', trashed: false } },
+    { status: 200, body: { id: 'f1', trashed: true } },
+    { status: 404 },
+    { status: 503 },
+  ]);
+  expect(await drive.exists('f1')).toBe(true);
+  expect(calls[0].url).toContain('/files/f1?fields=id,trashed');
+  expect(await drive.exists('f1')).toBe(false);
+  expect(await drive.exists('f1')).toBe(false);
+  await expect(drive.exists('f1')).rejects.toMatchObject({ code: 'busy' });
+  await expect(drive.exists('f1')).rejects.toMatchObject({ code: 'offline' }); // no answer
+});
+
 test('removeFolder deletes every Nuqta folder the app made, the binned one too, and forgets the id', async () => {
   const ids = { id: 'folder-1' as string | null };
   const folderIds = { get: async () => ids.id, set: async (v: string | null) => void (ids.id = v) };

@@ -2,8 +2,10 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { TransactionHeader } from '@/components/ReceiptCard';
 import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
@@ -36,6 +38,8 @@ export default function EditTransactionScreen() {
     retry: retryOccasions,
   } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(id, () => router.back());
+
+  const guard = useLeaveGuard(() => router.back());
 
   const notFound = error === 'errors.notFound';
   const retry = () => {
@@ -74,6 +78,7 @@ export default function EditTransactionScreen() {
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
+        onDirtyChange={guard.onDirtyChange}
       />
     );
   }
@@ -83,10 +88,11 @@ export default function EditTransactionScreen() {
       <TransactionHeader
         variant="close"
         title={t('form.titleEdit')}
-        onPress={() => router.back()}
+        onPress={guard.close}
         accessibilityLabel={t('form.close')}
       />
       {body}
+      <DiscardSheet {...guard.sheet} />
     </View>
   );
 }

@@ -76,11 +76,11 @@ test('a one-letter name is refused; a two-letter one saves', async () => {
 
 test('editing keeps a stored name that breaks the rule, but refuses a new bad one', async () => {
   const onSubmit = jest.fn();
-  const form = await renderForm(onSubmit, 'أم محمد (الجيران)');
+  const form = await renderForm(onSubmit, 'أم محمد #1');
   await act(async () => form.save().props.onPress());
   await settle();
   expect(onSubmit).toHaveBeenCalledTimes(1);
-  await act(async () => form.nameInput().props.onChangeText('أم محمد (2)'));
+  await act(async () => form.nameInput().props.onChangeText('أم محمد #2'));
   await act(async () => form.save().props.onPress());
   await settle();
   expect(onSubmit).toHaveBeenCalledTimes(1);

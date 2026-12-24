@@ -33,6 +33,7 @@
     "person": "الشخص",
     "personPlaceholder": "اختار الشخص",
     "personSearch": "دوّر بالاسم...",
+    "addPersonNamed": "ضيف \"{{name}}\"",
     "occasion": "المناسبة",
     "noOccasion": "بدون مناسبة",
     "date": "التاريخ",

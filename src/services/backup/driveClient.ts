@@ -101,6 +101,8 @@ export type DriveClient = {
    */
   download(backup: DriveBackup): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Whether that backup is still on Drive: false only on Drive's own answer (deleted, or binned). */
+  exists(id: string): Promise<boolean>;
   /** Deletes every "Nuqta" folder the app made, trashed ones too, with the backups inside. */
   removeFolder(): Promise<void>;
   /**
@@ -483,6 +485,15 @@ export function createDriveClient(
     },
     async remove(id) {
       await call(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    async exists(id) {
+      try {
+        const res = await call(`${API}/${encodeURIComponent(id)}?fields=id,trashed`);
+        return !json<{ trashed?: boolean }>(res).trashed;
+      } catch (e) {
+        if (e instanceof BackupError && e.code === 'not_found') return false;
+        throw e;
+      }
     },
     async removeFolder() {
       // drive.file lists only what the app made. Deleting a folder deletes what is inside it, so

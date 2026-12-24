@@ -44,6 +44,8 @@ const backup: DriveBackup = {
 };
 
 let onDrive: DriveBackup[];
+/** What Drive answers instead of a list. */
+let driveError: 'offline' | 'permission' | null;
 let downloadImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined;
 let harness: LocalHarness;
 let qc: QueryClient;
@@ -57,6 +59,7 @@ beforeEach(async () => {
     await i18n.changeLanguage('ar');
   });
   onDrive = [];
+  driveError = null;
   downloadImpl = async () => undefined;
   harness = await openLocalHarness();
   qc = new QueryClient({
@@ -78,10 +81,17 @@ beforeEach(async () => {
       unlink: jest.fn(),
     },
     drive: {
-      list: async () => onDrive,
+      list: async () => {
+        if (driveError) throw new BackupError(driveError);
+        return onDrive;
+      },
       upload: jest.fn(),
       download: jest.fn((...args: unknown[]) => downloadImpl(...args)),
       remove: jest.fn(),
+      exists: async (id: string) => {
+        if (driveError) throw new BackupError(driveError);
+        return onDrive.some((b) => b.id === id);
+      },
       removeFolder: jest.fn(),
     },
     now: () => Date.UTC(2026, 11, 12),
@@ -170,6 +180,43 @@ test('data that is already on Drive hides Save a copy', async () => {
   await render();
   expect(texts()).not.toContain(label('backupNow'));
   expect(texts()).toContain(label('unlink'));
+});
+
+// Phone test, Dec 24: after the backups were deleted elsewhere, the old date stayed and nothing
+// offered to save again.
+describe('this device’s last backup is no longer on Drive', () => {
+  const last = () => texts().filter((s) => s.startsWith(label('lastBackup').split('{{')[0]));
+
+  beforeEach(async () => {
+    await harness.seedPerson({ name: 'Amal' });
+    await writeBackupState({
+      linkedEmail: 'me@example.com',
+      lastSyncedFileId: 'gone',
+      lastStamp: await harness.store.changeStamp(),
+      lastSuccessAt: Date.UTC(2026, 11, 11),
+    });
+  });
+
+  test('Save a copy shows, and no last backup is claimed', async () => {
+    await render();
+    expect(texts()).toContain(label('backupNow'));
+    expect(texts()).toContain(label('noBackupYet'));
+    expect(last()).toEqual([]);
+  });
+
+  test('offline: the last backup stays and nothing is offered', async () => {
+    driveError = 'offline';
+    await render();
+    expect(texts()).not.toContain(label('backupNow'));
+    expect(texts()).not.toContain(label('noBackupYet'));
+    expect(last()).toHaveLength(1);
+  });
+
+  test('the permission was taken back too: turning Drive on is offered', async () => {
+    driveError = 'permission';
+    await render();
+    expect(texts()).toContain(i18n.t('backup:status.enable'));
+  });
 });
 
 test('the actions end the scrolling content, after a spacer that only fills spare height', async () => {

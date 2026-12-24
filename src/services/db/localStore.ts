@@ -115,8 +115,8 @@ export async function tidyReferences(tx: Db): Promise<void> {
 }
 
 /**
- * After a delete: `secure_delete` already overwrote the freed space with zeros; this folds the
- * write-ahead log back into the file and empties it, so the deleted text isn't left there either.
+ * Folds the write-ahead log back into the file and empties it. After a delete `secure_delete` already
+ * overwrote the freed space with zeros; this way the deleted text isn't left in the log either.
  * Best effort: a busy log is folded in later by SQLite itself.
  */
 function scrubFile(db: Db): Promise<void> {
@@ -263,6 +263,13 @@ export async function createLocalStore(db: Db) {
   return {
     /** The open database, for the backup layer only (snapshot, merge). */
     db,
+
+    /**
+     * Folds the write-ahead log into the file and empties it. Called when the app leaves the screen:
+     * the next start reads that whole log in JavaScript to learn the store's version
+     * (`readSchemaVersion`), up to about 4 MB of it, and an empty one costs nothing.
+     */
+    foldLog: (): Promise<void> => scrubFile(db),
 
     /** Runs `fn` after every queued write of this store, and before any later one. */
     serial: <T>(fn: () => Promise<T>) => serial(db, fn),
@@ -761,6 +768,10 @@ let closing: Promise<void> | null = null;
  * unreadable file stays untouched (`LocalStoreError`). Callers that arrive together share one
  * open: during a restore the store gate can ask while the restore reopens, and two opens each
  * finishing the swap once deleted the restored file (the store then opened empty).
+ *
+ * Every read and save goes through here too, not only the start: the store can be gone while its
+ * screens are up (a restore that failed after closing it, or Fast Refresh running this module
+ * again). Then the next read, or "try again", opens it.
  */
 export async function openLocalStore(): Promise<LocalStore> {
   if (current) return current;
@@ -803,13 +814,17 @@ async function openStore(): Promise<LocalStore> {
   }
 }
 
-/** Closes the device's store; the next `openLocalStore` opens the file again (restore). */
-export async function closeLocalStore(): Promise<void> {
+/**
+ * Closes the device's store; the next `openLocalStore` opens the file again (restore). `whileClosed`
+ * is work on its files: an open waits for that too.
+ */
+export async function closeLocalStore(whileClosed?: () => Promise<void>): Promise<void> {
   const db = handle;
   current = null;
   handle = null;
   const run = (async () => {
     await db?.closeAsync();
+    await whileClosed?.();
   })();
   closing = run;
   try {

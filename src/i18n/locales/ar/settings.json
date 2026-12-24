@@ -34,7 +34,9 @@
     "p4": "نُقْطَة دفتر النقوط بتاعك.",
     "creditsHeading": "حقوق الأيقونات",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "الإصدار {{version}}"
+    "version": "الإصدار {{version}}",
+    "update": "التحديث ⁦{{id}}⁩ {{date}}",
+    "updateNone": "من غير تحديثات بعد التثبيت"
   },
   "privacy": {
     "title": "سياسة الخصوصية",
@@ -152,8 +154,10 @@
       "received": "استلمت ({{n}})",
       "existing": "أسماء موجودة عندك بالفعل: {{names}} ({{rows}})",
       "skipExisting": "تخطّي الموجود",
+      "addExisting": "ضيف عليه",
       "createExisting": "شخص جديد",
       "willSkip": "موجود عندك، هيتخطى",
+      "sharedName": "أكتر من شخص بالاسم ده، هيتخطى",
       "flagged": "صفوف لازم تتعدل قبل ما تتضاف: {{n}}",
       "empty": "مفيش مبالغ في الشيت ده.",
       "noName": "بدون اسم",
@@ -178,12 +182,23 @@
       "save": "حفظ"
     },
     "done": {
-      "title": "خلص الاستيراد",
-      "added": "تمت الإضافة: {{n}}",
-      "people": "أشخاص جداد: {{n}}",
-      "skipped": "تم التخطي: {{n}}",
-      "failed": "فشل: {{n}}",
-      "failedHint": "الصفوف اللي فشلت كان فيها مشكلة ومتعدلتش، فمضافتش.",
+      "title": "ملخص الاستيراد",
+      "count": {
+        "added": "{{n}} اتضافوا",
+        "addedSingle": "{{n}} اتضاف",
+        "skipped": "{{n}} متخطي",
+        "failed": "{{n}} فشل"
+      },
+      "column": {
+        "name": "الاسم",
+        "amount": "المبلغ",
+        "status": "الحالة"
+      },
+      "status": {
+        "added": "اتضاف",
+        "skipped": "متخطي",
+        "failed": "فشل"
+      },
       "finish": "تم",
       "again": "استيراد ملف تاني"
     }
