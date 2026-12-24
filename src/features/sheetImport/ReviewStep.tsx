@@ -145,14 +145,20 @@ interface ReviewRowProps {
   onEdit: () => void;
 }
 
-/** One review row: checkbox, name, type, amount and the pencil (figure 6). */
+/**
+ * One review row: checkbox, name, type, amount and the pencil (figure 6). The tick means "will be
+ * added", so a row that stays out whatever its checkbox says (an issue, or its name) has none and
+ * can't be ticked (Zaki, Dec 24). The user's own choice is kept in `included` and shows again once
+ * the reason is gone.
+ */
 export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) {
   const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const issue = itemIssue(item);
-  const out = !item.included || issue !== null || willSkip !== null;
+  const blocked = issue !== null || willSkip !== null;
+  const ticked = item.included && !blocked;
   const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
   const amount =
@@ -164,26 +170,26 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
     <View style={styles.row}>
       <Pressable
         onPress={onToggle}
-        disabled={issue !== null}
+        disabled={blocked}
         accessibilityRole="checkbox"
         accessibilityLabel={`${t('settings:sheetImport.review.include')}, ${name}`}
-        accessibilityState={{ checked: item.included && issue === null, disabled: issue !== null }}
+        accessibilityState={{ checked: ticked, disabled: blocked }}
         hitSlop={spacing.space2}
         style={[
           styles.check,
           {
-            borderColor: item.included && !issue ? colors.primary : colors.borderStrong,
-            backgroundColor: item.included && !issue ? colors.primary : undefined,
-            opacity: issue ? 0.4 : 1,
+            borderColor: ticked ? colors.primary : colors.borderStrong,
+            backgroundColor: ticked ? colors.primary : undefined,
+            opacity: blocked ? 0.4 : 1,
           },
         ]}
       >
-        {item.included && !issue ? (
+        {ticked ? (
           <Icon name="check" size={icon.size - spacing.space3} color={colors.primaryText} />
         ) : null}
       </Pressable>
 
-      <View style={[styles.rowText, out && styles.dim]}>
+      <View style={[styles.rowText, !ticked && styles.dim]}>
         <Text
           numberOfLines={1}
           style={[styles.strong, { color: colors.textPrimary }, !item.included && styles.struck]}
@@ -220,7 +226,7 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
         style={[
           styles.amount,
           { color: issue ? colors.error : colors.textPrimary },
-          out && styles.dim,
+          !ticked && styles.dim,
         ]}
       >
         {LTR(amount)}

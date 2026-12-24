@@ -7,8 +7,9 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import SheetImportScreen from '@/app/(app)/sheet-import';
 import { Button } from '@/components/Button';
 import { GroupedRow } from '@/components/GroupedRow';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import i18n from '@/i18n';
-import { ReviewHeader } from '@/features/sheetImport/ReviewStep';
+import { ReviewHeader, ReviewRow } from '@/features/sheetImport/ReviewStep';
 import { spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -117,6 +118,58 @@ test('review: the names card has the same side margin as the cards above it', as
   const header = list.findByType(ReviewHeader).children[0] as { props: { style: unknown } };
   const top = StyleSheet.flatten(header.props.style as object) as Record<string, unknown>;
   expect(top.padding ?? top.paddingHorizontal).toBeUndefined();
+});
+
+// Zaki, Dec 24: "هدى" said "هيتخطى" and still had its tick, as if it would be added.
+test('review: a tick means the row will be added, in every choice for existing names', async () => {
+  const person = (name: string) => local.seedPerson({ name });
+  await person('سامي');
+  await person('هدى');
+  await person('هدى');
+  await choose('الاسم,دفعت\nسامي,40\nهدى,60\nشيماء,25\nمنى,10\nكريم,abc');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+
+  const box = (name: string) =>
+    tree!.root.find(
+      (n) =>
+        typeof n.type === 'string' &&
+        n.props.accessibilityRole === 'checkbox' &&
+        n.props.accessibilityLabel.endsWith(`, ${name}`),
+    );
+  const ticks = () =>
+    ['سامي', 'هدى', 'شيماء', 'منى', 'كريم'].filter(
+      (name) => box(name).props.accessibilityState.checked,
+    );
+  const mode = async (key: string) => {
+    const segment = tree!.root.findByType(SegmentedControl);
+    await act(async () => segment.props.onSelect(key));
+  };
+  const toAdd = () => tree!.root.findByType(ReviewHeader).props.summary.toAdd;
+  const agree = () => expect(toAdd().map((i: { name: string }) => i.name)).toEqual(ticks());
+
+  // Skip the existing names (the default): both stay out, and can't be ticked.
+  expect(ticks()).toEqual(['شيماء', 'منى']);
+  expect(box('سامي').props.accessibilityState.disabled).toBe(true);
+  agree();
+
+  // The user takes one out by hand; it stays out through every choice.
+  const row = tree!.root.findAllByType(ReviewRow).find((r) => r.props.item.name === 'منى')!;
+  await act(async () => row.props.onToggle());
+  expect(ticks()).toEqual(['شيماء']);
+
+  await mode('add'); // two people are called هدى: nobody can tell whose it is
+  expect(ticks()).toEqual(['سامي', 'شيماء']);
+  agree();
+  await mode('create');
+  expect(ticks()).toEqual(['سامي', 'هدى', 'شيماء']);
+  agree();
+  await mode('add');
+  expect(ticks()).toEqual(['سامي', 'شيماء']);
+
+  await press(label('review.add'));
+  const rows = await local.store.list('transaction');
+  expect(rows.map((r) => r.amount_minor).sort()).toEqual([2500, 4000]);
 });
 
 test.each([
