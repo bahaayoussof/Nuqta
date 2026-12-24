@@ -314,13 +314,26 @@ describe('PersonHeroCard layout', () => {
     expect(withNote.slice(0, -1)).toEqual(without);
   });
 
-  test.each(STATES)('%s: the status sits right under the wallet', (status, balanceMinor, label) => {
-    const column = show({ status, balanceMinor }).find(
-      (n) => typeof n.type === 'string' && n.props.testID === 'person-hero-status',
-    );
-    expect(flatStyle(column).flexDirection).toBeUndefined(); // a column
-    expect(column.findAllByType(Icon).map((n) => n.props.name)).toEqual(['wallet']);
-    expect(strings(column)).toEqual([label]);
+  test.each(STATES)(
+    '%s: "net balance" and the status share the row under the wallet, the status at its end',
+    (status, balanceMinor, label) => {
+      const root = show({ status, balanceMinor, subtitle: 'صاحب • +20 10 00000000' });
+      const row = root.find(
+        (n) => typeof n.type === 'string' && n.props.testID === 'person-hero-status',
+      );
+      expect(flatStyle(row)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+      expect(strings(row)).toEqual(['صافي حسابك', label]);
+      // The label takes the spare width, which keeps the chip at the end edge, under the wallet.
+      expect(flatStyle(shown(row)[0]).flex).toBe(1);
+      const all = strings(root);
+      expect(all.indexOf('صافي حسابك')).toBe(all.indexOf('صاحب • +20 10 00000000') + 1);
+    },
+  );
+
+  test('"المزيد" sits at the side opposite the note', () => {
+    const root = show();
+    measure(root, 4);
+    expect(flatStyle(shown(root).at(-1)!).alignSelf).toBe('flex-end');
   });
 
   test.each([

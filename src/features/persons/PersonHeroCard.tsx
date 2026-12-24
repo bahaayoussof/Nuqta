@@ -103,8 +103,8 @@ function getStateTheme(
 }
 
 /**
- * Full-width person detail hero card: identity row with the wallet badge and the status chip right
- * under it, derived net balance, (when transactions exist) count + last transaction date boxes, and
+ * Full-width person detail hero card: identity row with the wallet badge, then "net balance" with
+ * the status chip on one row (the chip under the wallet), the derived balance, (when transactions exist) count + last transaction date boxes, and
  * the notes last (Zaki, Dec 24): opening a long one only grows the card downward, so nothing above
  * it moves.
  */
@@ -254,36 +254,36 @@ export function PersonHeroCard({
               </Text>
             ) : null}
           </View>
-          <View testID="person-hero-status" style={styles.statusColumn}>
-            <View
-              style={[
-                styles.walletBadge,
-                {
-                  backgroundColor: tone.badgeBg,
-                  borderColor: tone.badgeBorder,
-                },
-              ]}
-            >
-              <Icon name="wallet" size={22} color={tone.icon} />
-            </View>
-            <View
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: stateTheme.chipBg,
-                  borderColor: stateTheme.chipBorder,
-                },
-              ]}
-            >
-              <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
-              <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
-            </View>
+          <View
+            style={[
+              styles.walletBadge,
+              {
+                backgroundColor: tone.badgeBg,
+                borderColor: tone.badgeBorder,
+              },
+            ]}
+          >
+            <Icon name="wallet" size={22} color={tone.icon} />
           </View>
         </View>
 
-        <Text style={[styles.balanceLabel, { color: tone.label }]}>
-          {t('common:balance.summaryTitle')}
-        </Text>
+        <View testID="person-hero-status" style={styles.statusRow}>
+          <Text style={[styles.balanceLabel, { color: tone.label }]}>
+            {t('common:balance.summaryTitle')}
+          </Text>
+          <View
+            style={[
+              styles.chip,
+              {
+                backgroundColor: stateTheme.chipBg,
+                borderColor: stateTheme.chipBorder,
+              },
+            ]}
+          >
+            <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
+            <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
+          </View>
+        </View>
 
         <View
           accessible
@@ -488,18 +488,21 @@ const useStyles = createStyles((t) => ({
     end: 0,
     opacity: 0,
   },
+  // At the side opposite the text: left in Arabic, right in English (Zaki, Dec 24).
   notesToggle: {
+    alignSelf: 'flex-end',
     marginTop: spacing.space1,
     fontFamily: t.fontFamily,
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '500',
   },
+  // Takes the rest of the row, so at a large text size it wraps instead of reaching the chip.
   balanceLabel: {
+    flex: 1,
     fontFamily: t.fontFamily,
     fontSize: 13.5,
     lineHeight: 18,
-    marginTop: 14,
   },
   amountRow: {
     marginTop: 16,
@@ -532,12 +535,14 @@ const useStyles = createStyles((t) => ({
     paddingBottom: 6,
     flexShrink: 0,
   },
-  statusColumn: {
-    alignItems: 'flex-end',
-    flexShrink: 0,
+  statusRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   chip: {
-    marginTop: 6,
+    flexShrink: 0,
     minHeight: 26, // grows with a large text size
     borderRadius: 8,
     paddingHorizontal: 10,
