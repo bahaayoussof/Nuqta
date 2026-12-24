@@ -106,7 +106,12 @@ export default function BackupScreen() {
   const needsPermission = state ? backupHealth(state).kind === 'needs_permission' : false;
   // The last failure, also from an automatic backup, until a backup succeeds.
   const errorKey =
-    actionError ?? (state?.lastError && !needsPermission ? backupErrorKey(state.lastError) : null);
+    actionError ??
+    (state?.linkLost
+      ? 'backup:screen.signInAgain'
+      : state?.lastError && !needsPermission
+        ? backupErrorKey(state.lastError)
+        : null);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>

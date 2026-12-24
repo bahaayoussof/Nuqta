@@ -2,7 +2,10 @@
 // created when missing; a 401 or a missing scope retried once with a fresh token; Drive's errors
 // mapped to the codes the screens show.
 import {
+  CHUNK_TIMEOUT_MS,
   createDriveClient,
+  DOWNLOAD_TIMEOUT_MS,
+  REQUEST_TIMEOUT_MS,
   DOWNLOAD_FILE,
   MAX_BACKUP_DOWNLOAD_BYTES,
   UPLOAD_CHUNK_BYTES,
@@ -14,12 +17,16 @@ import {
 import { BackupError } from '@/services/backup/errors';
 
 const mockDownloadAsync = jest.fn(async () => ({ status: 200 }));
+const mockCancelAsync = jest.fn(async () => undefined);
 const mockGetInfoAsync = jest.fn(async () => ({ exists: true, size: 3 }));
 const mockDeleteAsync = jest.fn(async () => undefined);
 const mockReadAsStringAsync = jest.fn(async () => '');
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///document/',
-  downloadAsync: (...args: unknown[]) => mockDownloadAsync(...args),
+  createDownloadResumable: (...args: unknown[]) => ({
+    downloadAsync: () => mockDownloadAsync(...args),
+    cancelAsync: () => mockCancelAsync(),
+  }),
   getInfoAsync: (...args: unknown[]) => mockGetInfoAsync(...args),
   deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
   readAsStringAsync: (...args: unknown[]) => mockReadAsStringAsync(...args),
@@ -74,9 +81,7 @@ function setupWith(responses: FakeResponse[], folderIds?: FolderIdStore) {
           return found ? found[1] : null;
         },
       },
-      json: async () => JSON.parse(text),
       text: async () => text,
-      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
     };
   };
   let n = 0;
@@ -131,7 +136,7 @@ const source = (bytes: Uint8Array): UploadSource & { closed: boolean } => {
 test('list reads the Nuqta folder, newest first, with the backup properties as numbers', async () => {
   const { calls, drive } = setup([
     FOLDER_FOUND,
-    { status: 200, body: { files: [file('a', 100), file('b', 300)] } },
+    { status: 200, body: { files: [file('b', 300), file('a', 100)] } },
   ]);
   const list = await drive.list();
   expect(query(calls[0].url)).toContain("name = 'Nuqta'");
@@ -246,10 +251,10 @@ test('uploadFile: no connection on a chunk → offline, and the source is closed
   expect(src.closed).toBe(true);
 });
 
-test('uploadFile: a failed chunk → generic, and the source is closed', async () => {
+test('uploadFile: a failed chunk → busy, and the source is closed', async () => {
   const { drive } = setup([FOLDER_FOUND, SESSION, { status: 500, body: '{}' }]);
   const src = source(new Uint8Array([1]));
-  await expect(drive.uploadFile(src, props(1))).rejects.toMatchObject({ code: 'generic' });
+  await expect(drive.uploadFile(src, props(1))).rejects.toMatchObject({ code: 'busy' });
   expect(src.closed).toBe(true);
 });
 
@@ -404,7 +409,13 @@ test.each([
   [403, 'drive_full', '{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}'],
   [403, 'permission', '{"error":{"errors":[{"reason":"forbidden"}]}}'],
   [404, 'not_found', '{}'],
-  [500, 'generic', '{}'],
+  [400, 'generic', '{}'],
+  // Drive is busy, not a bug and not a missing permission (audit Dec 24, #10).
+  [500, 'busy', '{}'],
+  [503, 'busy', '{}'],
+  [429, 'busy', '{}'],
+  [403, 'busy', '{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}'],
+  [403, 'busy', '{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}'],
 ])('status %i → %s', async (status, code, body) => {
   const { drive } = setup([]);
   mockDownloadAsync.mockResolvedValueOnce({ status });
@@ -424,7 +435,7 @@ test('download writes the backup to the SQLite directory, with the token', async
   expect(mockDownloadAsync).toHaveBeenCalledWith(
     'https://www.googleapis.com/drive/v3/files/abc?alt=media',
     DOWNLOAD_URI,
-    { headers: { Authorization: 'Bearer token-1' } },
+    { headers: { Authorization: 'Bearer token-1' }, md5: true },
   );
   expect(auth.invalidate).not.toHaveBeenCalled();
   expect(mockDeleteAsync).not.toHaveBeenCalled();
@@ -455,6 +466,7 @@ test('download: a 401 drops the token and retries once with a fresh one', async 
   expect(mockDownloadAsync).toHaveBeenCalledTimes(2);
   expect(mockDownloadAsync.mock.calls[1][2]).toEqual({
     headers: { Authorization: 'Bearer token-2' },
+    md5: true,
   });
 });
 
@@ -517,8 +529,8 @@ test('a fetch that throws a non-network TypeError is generic, not offline', asyn
 test('list follows nextPageToken across pages (L5)', async () => {
   const { calls, drive } = setup([
     FOLDER_FOUND,
-    { status: 200, body: { files: [file('a', 100)], nextPageToken: 'p2' } },
-    { status: 200, body: { files: [file('b', 300)] } },
+    { status: 200, body: { files: [file('b', 300)], nextPageToken: 'p2' } },
+    { status: 200, body: { files: [file('a', 100)] } },
   ]);
   const list = await drive.list();
   expect(list.map((b) => b.id)).toEqual(['b', 'a']);
@@ -549,4 +561,143 @@ test('wasFolderAmbiguous is false after removeFolder (L6)', async () => {
   expect(drive.wasFolderAmbiguous?.()).toBe(true);
   await drive.removeFolder();
   expect(drive.wasFolderAmbiguous?.()).toBe(false);
+});
+
+// --- The phone's clock (audit Dec 24, #1) ---------------------------------------------------------
+
+test("the list keeps Drive's order and Drive's times, whatever clock the phone stamped them with", async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const real = Date.UTC(2026, 11, 24, 10);
+  const { drive } = setup([
+    FOLDER_FOUND,
+    {
+      status: 200,
+      body: {
+        files: [
+          { ...file('new', real), createdTime: new Date(real).toISOString() },
+          // Made a day earlier by a phone whose clock was a year ahead.
+          { ...file('old', real + 365 * DAY), createdTime: new Date(real - DAY).toISOString() },
+        ],
+      },
+    },
+  ]);
+  const list = await drive.list();
+  expect(list.map((b) => [b.id, b.createdAt])).toEqual([
+    ['new', real],
+    ['old', real - DAY],
+  ]);
+});
+
+// --- Time limits (audit Dec 24, #7) ---------------------------------------------------------------
+
+describe('a request that never answers', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const silent = () => new Promise<never>(() => undefined);
+  const auth = {
+    accessToken: jest.fn(async () => 'token'),
+    invalidate: jest.fn(async () => undefined),
+  };
+
+  test('is given up on after the time limit, and its connection is aborted', async () => {
+    let signal: AbortSignal | undefined;
+    const drive = createDriveClient(auth, (_url, init) => {
+      signal = init?.signal;
+      return silent();
+    });
+    const result = expect(drive.list()).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await result;
+    expect(signal?.aborted).toBe(true);
+  });
+
+  test('counts the body too: headers alone are not an answer', async () => {
+    const drive = createDriveClient(auth, async () => ({ ok: true, status: 200, text: silent }));
+    const result = expect(drive.list()).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await result;
+  });
+
+  test('counts the wait for a Google token too', async () => {
+    const drive = createDriveClient({ ...auth, accessToken: silent }, async () => silent());
+    const result = expect(drive.list()).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await result;
+  });
+
+  test('an upload chunk gets longer, then the source is closed', async () => {
+    const answers = [FOLDER_FOUND, SESSION];
+    const drive = createDriveClient(auth, async () => {
+      const next = answers.shift() as FakeResponse | undefined;
+      if (!next) return silent();
+      return {
+        ok: true,
+        status: next.status,
+        headers: { get: (name) => next.headers?.[name] ?? null },
+        text: async () => JSON.stringify(next.body),
+      };
+    });
+    const src = source(new Uint8Array([1, 2, 3]));
+    const result = expect(drive.uploadFile(src, props(1))).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(CHUNK_TIMEOUT_MS);
+    await result;
+    expect(src.closed).toBe(true);
+  });
+
+  test('a download is cancelled and its file deleted', async () => {
+    mockCancelAsync.mockClear();
+    mockDownloadAsync.mockImplementationOnce(silent);
+    const { drive } = setup([]);
+    const result = expect(
+      drive.download({ id: 'abc', size: 3 } as DriveBackup),
+    ).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(DOWNLOAD_TIMEOUT_MS);
+    await result;
+    expect(mockCancelAsync).toHaveBeenCalledTimes(1);
+    expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+  });
+});
+
+// --- Small gaps (audit Dec 24, #23) ---------------------------------------------------------------
+
+test('a download whose bytes do not match the checksum on Drive is deleted, never opened', async () => {
+  const { drive } = setup([]);
+  mockDownloadAsync.mockResolvedValueOnce({ status: 200, md5: 'damaged' } as { status: number });
+  await expect(
+    drive.download({ id: 'abc', size: 3, md5: 'abc' } as DriveBackup),
+  ).rejects.toMatchObject({ code: 'busy' });
+  expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+});
+
+test('a full phone during the download says so, not "no internet"', async () => {
+  const { drive } = setup([]);
+  mockDownloadAsync.mockRejectedValueOnce(
+    Object.assign(new Error('write failed: ENOSPC (No space left on device)'), {
+      code: 'FileSystemLegacyModule',
+    }),
+  );
+  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
+    code: 'storage_full',
+  });
+});
+
+test('Drive keeping less of a chunk than was sent stops the upload instead of shifting the rest', async () => {
+  const bytes = new Uint8Array(2 * UPLOAD_CHUNK_BYTES);
+  const { calls, drive } = setup([
+    FOLDER_FOUND,
+    SESSION,
+    { status: 308, body: '', headers: { Range: 'bytes=0-99' } },
+  ]);
+  const src = source(bytes);
+  await expect(drive.uploadFile(src, props(1))).rejects.toMatchObject({ code: 'busy' });
+  expect(calls).toHaveLength(3); // no second chunk
+  expect(src.closed).toBe(true);
+});
+
+test('an upload that fails before its first chunk still closes the snapshot file', async () => {
+  const { drive } = setup([{ status: 503, body: '{}' }]);
+  const src = source(new Uint8Array([1]));
+  await expect(drive.uploadFile(src, props(1))).rejects.toMatchObject({ code: 'busy' });
+  expect(src.closed).toBe(true);
 });

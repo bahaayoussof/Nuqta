@@ -30,6 +30,9 @@ export function backupNote(
   language: string,
 ): BackupNote | null {
   const health = backupHealth(state);
+  if (health.kind === 'needs_sign_in') {
+    return { tone: 'failed', text: t('backup:note.signInAgain') };
+  }
   if (health.kind === 'failing' || health.kind === 'needs_permission') {
     return { tone: 'failed', text: t('backup:note.failed') };
   }
