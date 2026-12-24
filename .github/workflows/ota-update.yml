@@ -2,8 +2,10 @@ name: OTA update
 
 # Publishes an over-the-air update (EAS Update) that installed APKs can download from inside the
 # app, with no new APK. Run it by hand: Actions tab > "OTA update" > "Run workflow", pick the branch
-# (normally master) and write a short note on what changed. It runs the typecheck and the tests
-# first, then publishes to the "preview" channel, the channel of the APKs that release.yml builds.
+# (normally master; only master, release/* and hotfix/* are accepted) and write a short note on
+# what changed. It runs the typecheck, the lint and the tests first, checks that a built APK can
+# take the update, then publishes to the "preview" channel, the channel of the APKs that
+# release.yml builds.
 #
 # On the phone the app finds the update by itself (src/features/updates/appUpdate.ts): on Wi-Fi
 # it downloads quietly, with no banner; on mobile data, or when its size can't be read on an
@@ -15,7 +17,8 @@ name: OTA update
 # the JS code). What it cannot: anything native (a new native package, a config plugin, a
 # permission, the app icon or splash, app.config.ts settings). Those change the runtime
 # fingerprint, and the update then reaches no installed APK until a new APK with the same native
-# side is built and installed (bump the version in app.json as usual).
+# side is built and installed (bump the version in app.json as usual). The run stops before it
+# publishes when no finished APK on the channel has the update's runtime (audit Dec 24, #3).
 #
 # FREE-PLAN VERSION — publishes UNSIGNED updates.
 # EAS Update code signing needs a Production or Enterprise Expo plan
@@ -53,6 +56,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # An update reaches every phone on the channel: a feature branch picked by mistake must not.
+      - name: Only from master, release/* or hotfix/*
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/master | refs/heads/release/* | refs/heads/hotfix/*) ;;
+            *)
+              echo "::error::OTA updates are published from master, release/* or hotfix/* only, not from $GITHUB_REF."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -67,6 +81,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
       - name: Tests
         run: npm test -- --ci
 
@@ -74,6 +91,23 @@ jobs:
         with:
           eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
+
+      # An update only reaches APKs with the same runtime (the fingerprint of everything native).
+      # Without this step a native change was published normally and reached nobody.
+      - name: Stop when no built APK can take this update
+        run: |
+          RUNTIME=$(npx expo-updates runtimeversion:resolve --platform android | jq -r '.runtimeVersion // empty')
+          if [ -z "$RUNTIME" ]; then
+            echo "::error::Could not work out the update's runtime version."
+            exit 1
+          fi
+          eas build:list --platform android --channel preview --status finished \
+            --runtime-version "$RUNTIME" --limit 1 --json --non-interactive > builds.json
+          if [ "$(jq 'length' builds.json)" = "0" ]; then
+            echo "::error::No finished APK on the preview channel has runtime $RUNTIME, so this update would reach nobody. Something native changed: ship a new APK (bump the version in app.json)."
+            exit 1
+          fi
+          echo "Runtime $RUNTIME: an APK can take this update."
 
       - name: Publish the update
         env:
