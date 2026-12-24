@@ -183,7 +183,7 @@ delete after confirming → gone everywhere, one archive op (server arrival: 006
 ### Device **[GATED]** (quickstart §3; reference phone OnePlus NE2215, Android 15)
 
 - [X] T068-005 [GATED] Build the 005 dev and release APKs (no native change expected; revert any `package.json` script rewrite by prebuild — cerebrum; no DEV migration needed: pull unchanged, transaction changes held) and obtain the **previous release** APK (007; 004 only if 007 never shipped) for D1 (depends T063-005)
-  - **Evidence 2026-12-07 (OnePlus NE2215, adb `6f0d74d8`):**
+  - **Evidence 2026-12-07 (OnePlus NE2215, adb `<serial>`):**
     - Release: `D:/Android/nuqta-005-apks/nuqta-005-release.apk`, built with `android/gradlew.bat assembleRelease`. It was rebuilt after the device-pass fixes listed under T071 and contains all of them.
     - Debug: `nuqta-005-debug.apk`. No native change, so it loads the 005 JS from Metro.
     - Previous release: `D:/Android/nuqta-007-apks/nuqta-007-release.apk`.

@@ -29,12 +29,6 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-// The first test pays for the screen's first render (React, i18n's settings copy, the backup
-// and delete sheets). On a CI runner this file already took about 11.5 s on master, and on
-// Dec 19 the first test went past Jest's default 5 s and the rest failed after it. Locally the
-// whole file runs in about 3 s, so nothing hangs; this only gives that cold start room.
-jest.setTimeout(15_000);
-
 const APP_VERSION: string = jest.requireActual('../../../app.json').expo.version;
 const CREDIT = 'Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.';
 

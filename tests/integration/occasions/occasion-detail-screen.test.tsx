@@ -12,9 +12,6 @@ import * as transactionsRepository from '@/services/transactions/transactionsRep
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-// Rendered screens over a real local store: 5 s timed out under full-suite load.
-jest.setTimeout(15_000);
-
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));

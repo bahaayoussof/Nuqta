@@ -17,9 +17,6 @@ import i18n from '@/i18n';
 import { openLocalHarness } from '../../helpers/localStoreHarness';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
 
-// Rendered screens over a real local store: 5 s timed out under full-suite load.
-jest.setTimeout(15_000);
-
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({

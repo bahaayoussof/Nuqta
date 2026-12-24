@@ -17,11 +17,6 @@ import * as transactionsRepository from '@/services/transactions/transactionsRep
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
-// This suite is heavy (real SQLite seed, full screen render, a failing query
-// with real timers): under a full --coverage run it can exceed Jest's 5s
-// default timeout on slower machines. Alone it passes in ~6s.
-jest.setTimeout(15000);
-
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));

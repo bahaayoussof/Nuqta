@@ -91,7 +91,9 @@ Desktop.ini
 # Local notes and runtime state,
 # never committed.
 # ============================================
-.wolf/
+.wolf/*
+# The protocol itself holds nothing private and CLAUDE.md reads it.
+!.wolf/OPENWOLF.md
 
 
 # ============================================
@@ -113,3 +115,7 @@ specs/005-transactions.zip
 # Local device screenshots (show real data)
 shots/
 screenshots/
+
+# Phone test reports and screenshots: they can show e-mail addresses, device ids and real data.
+/drive-test-report.md
+specs/**/evidence/
