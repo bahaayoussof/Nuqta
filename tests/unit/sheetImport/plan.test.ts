@@ -221,3 +221,27 @@ it('writes minor units back as the amount field text', () => {
   expect(amountInputText(100)).toBe('1');
   expect(amountInputText(null)).toBe('');
 });
+
+// Audit Dec 24, #31.
+describe('what the sheet can get wrong without anyone noticing', () => {
+  it('another currency is not an amount of pounds', () => {
+    expect(readAmount('$100').ok).toBe(false);
+    expect(readAmount('100 USD').ok).toBe(false);
+    expect(readAmount('E£100')).toEqual(readAmount('£100'));
+    expect(readAmount('E£100')).toEqual({ ok: true, minor: 10000 });
+    expect(readAmount('100 ج.م')).toEqual({ ok: true, minor: 10000 });
+    const [item] = review('الاسم,دفعت\nسامي,$100').items;
+    expect(itemIssue(item)).toBe('badAmount');
+    expect(item.included).toBe(false);
+  });
+
+  it('finds the headers under a title and a blank line, and keeps the line numbers', () => {
+    const t = table('نقطة فرح أحمد,,\n,,\nالاسم,دفعت,استلمت\nسامي,50,');
+    expect(t.headers).toEqual(['الاسم', 'دفعت', 'استلمت']);
+    expect(t.rows).toEqual([{ line: 4, cells: ['سامي', '50', ''] }]);
+  });
+
+  it('unknown headers still come from the first row', () => {
+    expect(table('س,ص\nسامي,50').headers).toEqual(['س', 'ص']);
+  });
+});

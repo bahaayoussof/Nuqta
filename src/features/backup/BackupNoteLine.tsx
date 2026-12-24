@@ -1,17 +1,16 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { createStyles, spacing } from '@/theme/tokens';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 import type { BackupNote, BackupNoteTone } from './backupNote';
 
-/** Owner's colours (Dec 18), the same in both themes: colour on the icon, the text stays muted. */
+/** Owner's colours (Dec 18), the same in both themes. Only the icon has colour; the text is muted. */
 export const BACKUP_NOTE_COLORS: Record<BackupNoteTone, string> = {
   ok: '#4ADE80',
   stale: '#F5B942',
   failed: '#F87171',
 };
-const TEXT_COLOR = '#7C8A9B';
 const ICON_SIZE = 16;
 
 /** Solar clouds (the app's only icon set): with a check, plain, and crossed out. */
@@ -31,8 +30,8 @@ export function BackupCloudIcon({ tone }: { tone: BackupNoteTone }) {
 }
 
 /**
- * The backup note above the Settings Account card (owner, Dec 18): 16 px cloud + 11.5 px text on
- * one line, at the screen title's 24 px start edge, 10 px above the card. Tappable only when it
+ * The backup note above the Settings Account card (owner, Dec 18): 16 px cloud + 12 px text, on
+ * one line but for the long note about skipped rows (audit Dec 24, #28), at the screen title's 24 px start edge, 10 px above the card. Tappable only when it
  * offers a retry.
  */
 export function BackupNoteLine({
@@ -45,6 +44,7 @@ export function BackupNoteLine({
   retryAccessibilityLabel?: string;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const tappable = note.tone === 'failed' && onRetry !== undefined;
   return (
     <Pressable
@@ -57,9 +57,7 @@ export function BackupNoteLine({
       style={({ pressed }) => [styles.row, pressed && tappable ? styles.pressed : null]}
     >
       <BackupCloudIcon tone={note.tone} />
-      <Text style={styles.text} numberOfLines={1} ellipsizeMode="tail">
-        {note.text}
-      </Text>
+      <Text style={[styles.text, { color: colors.textMuted }]}>{note.text}</Text>
     </Pressable>
   );
 }
@@ -81,9 +79,8 @@ const useStyles = createStyles((t) => ({
   text: {
     flexShrink: 1,
     fontFamily: t.fontFamily,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
-    color: TEXT_COLOR,
   },
 }));

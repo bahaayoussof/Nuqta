@@ -1,21 +1,20 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { TransactionRow } from '@/components/TransactionRow';
+import { TransactionCard } from '@/components/TransactionCard';
 import {
   createStyles,
-  icon,
   spacing,
   useColors,
   useElevationScheme,
@@ -34,45 +33,6 @@ import { useTimedFlag } from '@/hooks/useTimedFlag';
 /** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
 const ltr = (text: string) => `⁦${text}⁩`;
 
-function HeaderCircleButton({
-  icon: iconName,
-  accessibilityLabel,
-  onPress,
-  isDark,
-  iconColor,
-  borderColor,
-  backgroundColor,
-}: {
-  icon: IconName;
-  accessibilityLabel: string;
-  onPress: () => void;
-  isDark: boolean;
-  iconColor: string;
-  borderColor: string;
-  backgroundColor: string;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={spacing.space1}
-      style={({ pressed }) => [
-        styles.headerCircle,
-        {
-          backgroundColor,
-          borderColor,
-          opacity: pressed ? (isDark ? 0.75 : 0.85) : 1,
-          transform: [{ scale: pressed ? 0.95 : 1 }],
-        },
-      ]}
-    >
-      <Icon name={iconName} size={icon.size - spacing.space1} color={iconColor} />
-    </Pressable>
-  );
-}
-
 /**
  * Person Details: minimal circle-action header, full-width hero card with net balance and stats,
  * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
@@ -89,7 +49,17 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { person, balance, retryBalance, transactions, loading, error, retry } = usePerson(id);
+  const {
+    person,
+    balance,
+    retryBalance,
+    transactions,
+    transactionsFailed,
+    retryTransactions,
+    loading,
+    error,
+    retry,
+  } = usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -182,7 +152,7 @@ export default function PersonDetailsScreen() {
             accessibilityLabel={t(
               sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest',
             )}
-            hitSlop={spacing.space1}
+            hitSlop={spacing.space2}
             style={({ pressed }) => [
               styles.sortButton,
               {
@@ -200,7 +170,13 @@ export default function PersonDetailsScreen() {
             />
           </Pressable>
         </View>
-        {transactions.length === 0 ? (
+        {transactionsFailed ? (
+          <StateView
+            icon="alert"
+            title={t('transactions:loadFailed')}
+            action={{ label: t('retry'), onPress: retryTransactions }}
+          />
+        ) : transactions.length === 0 ? (
           <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
       </>
@@ -237,10 +213,6 @@ export default function PersonDetailsScreen() {
           icon={backArrow}
           accessibilityLabel={t('details.back')}
           onPress={back}
-          isDark={isDark}
-          iconColor={headerIconColor}
-          borderColor={circleBorder}
-          backgroundColor={circleBg}
         />
         {person ? (
           <View style={styles.topBarTrailing}>
@@ -249,10 +221,6 @@ export default function PersonDetailsScreen() {
                 icon="pen"
                 accessibilityLabel={t('details.edit')}
                 onPress={() => router.push(`/person/${id}/edit` as Href)}
-                isDark={isDark}
-                iconColor={headerIconColor}
-                borderColor={circleBorder}
-                backgroundColor={circleBg}
               />
             )}
             {phone ? (
@@ -260,10 +228,6 @@ export default function PersonDetailsScreen() {
                 icon="phone"
                 accessibilityLabel={t('details.call')}
                 onPress={call}
-                isDark={isDark}
-                iconColor={headerIconColor}
-                borderColor={circleBorder}
-                backgroundColor={circleBg}
               />
             ) : null}
           </View>
@@ -283,47 +247,14 @@ export default function PersonDetailsScreen() {
           onScrollBeginDrag={hideToasts}
           ListHeaderComponent={body}
           renderItem={({ item: tx }) => (
-            <View
-              style={[
-                styles.txCardShell,
-                {
-                  boxShadow: isDark
-                    ? '0 10px 24px rgba(0, 0, 0, 0.32)'
-                    : '0 4px 12px rgba(15, 23, 42, 0.06)',
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.txCard,
-                  {
-                    borderWidth: isDark ? 1 : 0,
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'transparent',
-                    backgroundColor: isDark ? '#121A24' : colors.surface,
-                  },
-                ]}
-              >
-                {isDark ? (
-                  <Svg style={StyleSheet.absoluteFill} accessible={false}>
-                    <Defs>
-                      <LinearGradient id="txCardBg" x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0" stopColor="#151E2A" />
-                        <Stop offset="1" stopColor="#121A24" />
-                      </LinearGradient>
-                    </Defs>
-                    <Rect width="100%" height="100%" fill="url(#txCardBg)" />
-                  </Svg>
-                ) : null}
-                <TransactionRow
-                  personName={tx.personName}
-                  amountMinor={tx.amountMinor}
-                  direction={tx.direction}
-                  occasionTitle={tx.occasionTitle}
-                  date={tx.date}
-                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-                />
-              </View>
-            </View>
+            <TransactionCard
+              personName={tx.personName}
+              amountMinor={tx.amountMinor}
+              direction={tx.direction}
+              occasionTitle={tx.occasionTitle}
+              date={tx.date}
+              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+            />
           )}
           ListFooterComponent={footer ?? undefined}
           ListFooterComponentStyle={styles.grow}
@@ -348,7 +279,8 @@ export default function PersonDetailsScreen() {
       {confirming && person ? (
         <DeletePersonSheet
           name={person.name}
-          count={transactions.length}
+          count={transactionsFailed ? null : transactions.length}
+          onRetryCount={retryTransactions}
           deleting={archiving}
           errorText={archiveError && !archiving ? t(archiveError) : null}
           onCancel={closeSheet}
@@ -377,14 +309,6 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     gap: 10,
   },
-  headerCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     flexGrow: 1,
   },
@@ -408,16 +332,6 @@ const useStyles = createStyles((t) => ({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  txCardShell: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    borderRadius: 20,
-  },
-  txCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
   },
   // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {

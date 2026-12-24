@@ -148,7 +148,7 @@ export function TransactionForm({
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
   const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+  const placeholderColor = colors.textMuted;
   const direction = useWatch({ control, name: 'direction' });
   const directionColor = useDirectionColor(direction);
 
@@ -228,6 +228,7 @@ export function TransactionForm({
                       title={t('form.person')}
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
+                      scrolls={false}
                       emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
                       above={
                         <SearchInput
@@ -239,6 +240,7 @@ export function TransactionForm({
                       }
                     >
                       <OptionList
+                        virtualized
                         options={foundPersons}
                         selected={field.value || null}
                         onSelect={(id) => {
@@ -272,8 +274,10 @@ export function TransactionForm({
                       title={t('form.occasion')}
                       closeAccessibilityLabel={t('form.close')}
                       onClose={closeSheet}
+                      scrolls={false}
                     >
                       <OptionList
+                        virtualized
                         options={occasionOptions}
                         selected={field.value}
                         onSelect={(id) => {

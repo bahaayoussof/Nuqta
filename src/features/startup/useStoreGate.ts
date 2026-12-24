@@ -20,9 +20,7 @@ export type StoreGateState =
 export const storeGateKey = ['store', 'gate'] as const;
 
 /** The screen state for a store-open failure. Exported for the store-gate tests. */
-export function storeGateStateOf(
-  error: unknown,
-): Exclude<StoreGateState, 'opening' | 'ready'> {
+export function storeGateStateOf(error: unknown): Exclude<StoreGateState, 'opening' | 'ready'> {
   if (!(error instanceof LocalStoreError)) return 'failed';
   switch (error.category) {
     case 'newer_schema':
@@ -40,6 +38,14 @@ export function storeGateStateOf(
   }
 }
 
+/** The user can clear these two alone. Any other notebook that does not open is worth knowing of. */
+function isExpected(error: unknown): boolean {
+  return (
+    error instanceof LocalStoreError &&
+    (error.category === 'newer_schema' || error.category === 'storage_full')
+  );
+}
+
 /**
  * Opens the store and tells whether the start screen is behind us. A notebook that already holds
  * records (brought over from the account-based build) has nothing to start: it opens to Home.
@@ -53,8 +59,7 @@ export async function openStoreGate(): Promise<{ started: boolean }> {
     await markStarted();
     return { started: true };
   } catch (error) {
-    // A store failure the screens explain is expected; anything else is a bug worth reporting.
-    if (!(error instanceof LocalStoreError)) reportError('store-gate', error);
+    if (!isExpected(error)) reportError('store-gate', error);
     throw error;
   }
 }

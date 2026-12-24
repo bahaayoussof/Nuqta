@@ -85,11 +85,15 @@ describe('backupNote', () => {
       text,
     });
     // It takes precedence over the date note, even for an old backup.
-    expect(
-      note({ lastSuccessAt: at(2026, 12, 13, 9), lastMergeSkipped: skipped })?.text,
-    ).toBe(text);
+    expect(note({ lastSuccessAt: at(2026, 12, 13, 9), lastMergeSkipped: skipped })?.text).toBe(
+      text,
+    );
     // A clean merge clears it: the date note shows again.
     const today = at(2026, 12, 18, 8, 11);
+    // A restore says so in its own words (audit Dec 24, #28).
+    expect(
+      note({ lastSuccessAt: today, lastMergeSkipped: { ...skipped, restored: true } })?.text,
+    ).toMatch(/^The backup is back except 3/);
     expect(note({ lastSuccessAt: today, lastMergeSkipped: null })).toEqual({
       tone: 'ok',
       text: `Last backup: today, ${formatTime(today, 'en')}`,

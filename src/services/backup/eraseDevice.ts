@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
+import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
 import { legacyStoreFiles } from '@/services/db/legacyStore';
 import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
 
@@ -33,6 +33,7 @@ export async function eraseDevice(): Promise<void> {
     INCOMING,
     DOWNLOAD_FILE,
     ...legacyStoreFiles(),
+    ...brokenStoreFiles(),
   ];
   for (const file of files) await deleteDbFiles(file);
   await deletePickedImages();

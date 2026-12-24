@@ -28,6 +28,9 @@ export interface FilterChipsProps<T extends string> {
   onSelect: (value: T) => void;
 }
 
+/** A 32 px chip + 6 + 6 = a 44 px touch target; 4 at the sides, half the gap between two chips. */
+const CHIP_HIT_SLOP = { top: 6, bottom: 6, left: spacing.space1, right: spacing.space1 };
+
 export function FilterChips<T extends string>({
   options,
   selected,
@@ -48,7 +51,7 @@ export function FilterChips<T extends string>({
             onPress={() => onSelect(value)}
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
-            hitSlop={spacing.space1}
+            hitSlop={CHIP_HIT_SLOP}
             style={[
               styles.chip,
               isSelected

@@ -79,13 +79,25 @@ export interface SheetTable {
   rows: { line: number; cells: string[] }[];
 }
 
-/** First non-empty row = headers; empty rows are dropped. `null` when nothing is left. */
+/** How far down the headers are looked for, under a title or a blank line or two. */
+const HEADER_SEARCH_ROWS = 10;
+
+/**
+ * The headers: the first of the top rows that has a name column's header and another known one, or
+ * else the first row with anything in it. What stands above them is a title, not data. Empty rows
+ * are dropped. `null` when nothing is left.
+ */
 export function toTable(cells: string[][]): SheetTable | null {
   const lines = cells
     .map((row, i) => ({ line: i + 1, cells: row }))
     .filter((r) => r.cells.some((c) => c.trim() !== ''));
   if (lines.length === 0) return null;
-  const [head, ...rows] = lines;
+  const known = (row: string[]) => row.flatMap((c) => ALIAS_INDEX.get(foldLabel(c)) ?? []);
+  const found = lines.slice(0, HEADER_SEARCH_ROWS).findIndex(({ cells: row }) => {
+    const targets = new Set(known(row));
+    return targets.has('name') && targets.size > 1;
+  });
+  const [head, ...rows] = lines.slice(Math.max(found, 0));
   return { headers: head.cells.map((h) => h.trim()), rows };
 }
 
@@ -107,11 +119,12 @@ export function parseSheetDate(cell: string): string | null {
 
 type Amount = { ok: true; minor: number } | { ok: false; negative: boolean };
 
-/** A cell as an amount: blank and zero are 0; spaces, separators and currency are ignored. */
+/**
+ * A cell as an amount: blank and zero are 0; spaces, separators and the Egyptian pound's signs are
+ * ignored. Another currency ($100) is not an amount: Nuqta counts in pounds (audit Dec 24, #31).
+ */
 export function readAmount(cell: string): Amount {
-  let s = cell
-    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|£|\$/gi, '')
-    .replace(/[\s ‎‏⁦-⁩]/g, '');
+  let s = cell.replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi, '').replace(/[\s ‎‏⁦-⁩]/g, '');
   if (s === '' || s === '-') return { ok: true, minor: 0 };
   let negative = false;
   if (/^\(.*\)$/.test(s)) {
@@ -290,7 +303,7 @@ export function readTotal(cell: string): SheetTotal {
   if (amount.ok) return BigInt(amount.minor);
   if (amount.negative) return 'unreadable';
   const s = toLatin(cell)
-    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|£|\$/gi, '')
+    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi, '')
     .replace(/[\s\u00a0\u200e\u200f\u2066-\u2069,٬]/g, '')
     .replace(/٫/g, '.');
   const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);

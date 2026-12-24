@@ -92,6 +92,23 @@ describe('Sentry init', () => {
 });
 
 describe('scrubBreadcrumb', () => {
+  // Audit Dec 24, #27.
+  test.each([
+    '+20 100 123-4567',
+    '0100 123 4567',
+    '010-0123-4567',
+    '(02) 2345 6789',
+    '٠١٠٠١٢٣٤٥٦٧',
+    '۰۱۰۰ ۱۲۳ ۴۵۶۷',
+  ])('redacts %s, however it is written', (phone) => {
+    expect(scrubBreadcrumb({ message: `called ${phone} now` }).message).toBe('called [phone] now');
+  });
+
+  test('keeps short numbers, codes and versions', () => {
+    const message = 'HTTP 503 after 12 s in 1.0.2 (code 1555)';
+    expect(scrubBreadcrumb({ message }).message).toBe(message);
+  });
+
   test('drops the data and redacts the message as the crumb is recorded', () => {
     const crumb = scrubBreadcrumb({
       category: 'fetch',

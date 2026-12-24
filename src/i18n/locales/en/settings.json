@@ -86,6 +86,8 @@
     "back": "Back",
     "close": "Close",
     "readFailed": "We couldn't read this file. Make sure it's a CSV file.",
+    "tooBig": "This file is too big. The limit is 5 MB.",
+    "badLetters": "The letters in this file can't be read. Save it as CSV in UTF-8 (Google Sheets does this by itself) and choose it again.",
     "empty": "The file is empty.",
     "noRows": "The file only has a header row, with no rows under it.",
     "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
@@ -99,7 +101,12 @@
       "hint": "Usual columns: Name, Paid, Received, Notes.",
       "button": "Choose a CSV file",
       "another": "Choose another file",
-      "rows": "{{n}} rows",
+      "rows": {
+        "one": "1 row",
+        "two": "2 rows",
+        "few": "{{n}} rows",
+        "many": "{{n}} rows"
+      },
       "next": "Continue"
     },
     "columns": {
@@ -143,7 +150,7 @@
       "all": "All ({{n}})",
       "paid": "Paid ({{n}})",
       "received": "Received ({{n}})",
-      "existing": "Names you already have: {{names}} ({{rows}} rows)",
+      "existing": "Names you already have: {{names}} ({{rows}})",
       "skipExisting": "Skip them",
       "createExisting": "New person",
       "willSkip": "Already there, will be skipped",

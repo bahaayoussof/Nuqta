@@ -24,6 +24,7 @@ import {
 import { profileKey } from '@/features/profile/useProfile';
 import { storeGateKey } from '@/features/startup/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
+import { reportError } from '@/services/diagnostics/sentry';
 
 export const backupStateKey = ['backup', 'state'] as const;
 
@@ -141,9 +142,13 @@ export function useAutoBackup(enabled: boolean) {
     if (!enabled) return;
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
-        void autoBackupIfDue().then(() => refreshState(qc));
+        void autoBackupIfDue()
+          .then(() => refreshState(qc))
+          .catch((e: unknown) => reportError('auto-backup', e));
       } else if (next === 'active') {
-        void retryFailedBackup().then(() => refreshState(qc));
+        void retryFailedBackup()
+          .then(() => refreshState(qc))
+          .catch((e: unknown) => reportError('auto-backup', e));
       }
     });
     return () => sub.remove();
