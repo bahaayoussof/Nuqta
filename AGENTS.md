@@ -29,6 +29,7 @@ Summary — full rules live in the constitution, not here:
 - `src/app/` — Expo Router screens (file names are the routes).
 - `src/components/` — components used by more than one feature (Button, Card, BottomSheet, TransactionRow…).
 - `src/features/<name>/` — everything used by a single feature: its components, hooks, forms, schemas.
+- `src/content/` — content as data, no UI (`changelog.ts`: what each version brought).
 - `src/theme/` — colours and design tokens (`palette.ts`, `tokens.ts`).
 - `src/hooks/` — hooks shared by more than one feature.
 - `src/services/` — data: `db/` (SQLite), repositories, `backup/`, `sheetImport/`, `diagnostics/`.
