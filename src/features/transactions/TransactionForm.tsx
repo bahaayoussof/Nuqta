@@ -18,6 +18,7 @@ import {
 } from '@/components/ReceiptCard';
 import { SearchInput } from '@/components/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
@@ -131,8 +132,14 @@ export function TransactionForm({
     setSheet(next);
   };
   const closeSheet = () => setSheet(null);
+  /** The add-person form over this one, starting with the name searched for; null = closed. */
+  const [addingPerson, setAddingPerson] = useState<string | null>(null);
 
-  const { control, handleSubmit } = useForm<TransactionFormValues, unknown, TransactionInput>({
+  const { control, handleSubmit, setValue } = useForm<
+    TransactionFormValues,
+    unknown,
+    TransactionInput
+  >({
     resolver: transactionResolver,
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
@@ -244,6 +251,17 @@ export function TransactionForm({
                           clearAccessibilityLabel={t('form.close')}
                         />
                       }
+                      // Someone new, without leaving the transaction (improvement 7).
+                      secondaryAction={{
+                        label:
+                          foundPersons.length === 0 && personQuery.trim() !== ''
+                            ? t('form.addPersonNamed', { name: personQuery.trim() })
+                            : t('persons:form.addTitle'),
+                        onPress: () => {
+                          setAddingPerson(personQuery.trim());
+                          closeSheet();
+                        },
+                      }}
                     >
                       <OptionList
                         virtualized
@@ -383,6 +401,15 @@ export function TransactionForm({
           textColor={isDark ? '#0B0F17' : undefined}
         />
       </View>
+      <AddPersonSheet
+        visible={addingPerson !== null}
+        initialName={addingPerson ?? undefined}
+        onClose={() => setAddingPerson(null)}
+        onAdded={(person) => {
+          setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
+          setAddingPerson(null);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

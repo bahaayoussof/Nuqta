@@ -48,7 +48,9 @@
     "nameSymbols": "Use letters only, without symbols like ? ! $ # @.",
     "nameTooShort": "The name needs at least 2 letters.",
     "nameTooLong": "The name is too long.",
+    "nameExists": "You already have someone with this name. If this is someone else, add something to tell them apart.",
     "phoneInvalid": "Enter a valid mobile number.",
+    "phoneExists": "This number is already saved for {{name}}.",
     "editTitle": "Edit person"
   },
   "toast": {

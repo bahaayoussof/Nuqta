@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -7,7 +8,7 @@ import { DiscardSheet } from '@/components/DiscardSheet';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useColors } from '@/theme/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
-import { useSavePerson } from '@/features/persons/usePersons';
+import { personsListQueryOptions, useSavePerson } from '@/features/persons/usePersons';
 
 /** Add Person (spec US1, DESIGN.md §32, Stitch `add_edit_person`). No BottomNavigation. */
 export default function NewPersonScreen() {
@@ -16,6 +17,7 @@ export default function NewPersonScreen() {
   const router = useRouter();
   const { save, saving, errorKey } = useSavePerson();
 
+  const { data: people } = useQuery(personsListQueryOptions);
   const guard = useLeaveGuard(() => router.back());
 
   return (
@@ -28,6 +30,7 @@ export default function NewPersonScreen() {
         closeAccessibilityLabel={t('form.close')}
       />
       <PersonForm
+        people={people}
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}

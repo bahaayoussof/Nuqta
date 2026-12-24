@@ -10,8 +10,8 @@ import { StateView } from '@/components/StateView';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
-import { PersonForm } from '@/features/persons/PersonForm';
-import { usePersons, useSavePerson } from '@/features/persons/usePersons';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
+import { usePersons } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
@@ -51,24 +51,7 @@ export default function NewTransactionScreen() {
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string | undefined>(undefined);
-  const {
-    save: savePerson,
-    unlock: unlockPerson,
-    saving: savingPerson,
-    errorKey: personErrorKey,
-  } = useSavePerson(undefined, (person) => {
-    setSelectedPersonId(person.id);
-    setAddingPerson(false);
-  });
-
   const guard = useLeaveGuard(() => router.back());
-  const personGuard = useLeaveGuard(() => setAddingPerson(false), { inSheet: true });
-
-  // This screen stays open after a person is saved, so each new form starts unlocked.
-  const openAddPerson = () => {
-    unlockPerson();
-    setAddingPerson(true);
-  };
 
   const isLoading = personsLoading || occasionsLoading;
   // A list that could not be read is not "no people yet" (audit Dec 24, #25).
@@ -102,7 +85,7 @@ export default function NewTransactionScreen() {
             icon="users"
             title={t('noPersons.title')}
             body={t('noPersons.body')}
-            action={{ label: t('noPersons.add'), onPress: openAddPerson }}
+            action={{ label: t('noPersons.add'), onPress: () => setAddingPerson(true) }}
           />
         )}
       </BottomSheet>
@@ -131,21 +114,14 @@ export default function NewTransactionScreen() {
         </View>
       )}
 
-      <BottomSheet
-        fill
+      <AddPersonSheet
         visible={addingPerson}
-        title={t('persons:form.addTitle')}
-        closeAccessibilityLabel={t('persons:form.close')}
-        onClose={personGuard.close}
-      >
-        <PersonForm
-          onSubmit={savePerson}
-          pending={savingPerson}
-          errorKey={personErrorKey}
-          onDirtyChange={personGuard.onDirtyChange}
-        />
-      </BottomSheet>
-      <DiscardSheet {...personGuard.sheet} />
+        onClose={() => setAddingPerson(false)}
+        onAdded={(person) => {
+          setSelectedPersonId(person.id);
+          setAddingPerson(false);
+        }}
+      />
     </>
   );
 }

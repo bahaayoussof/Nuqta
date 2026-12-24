@@ -32,6 +32,7 @@ export interface PhoneFieldProps {
   onChangeText: (text: string) => void;
   onBlur?: () => void;
   errorText?: string;
+  helperText?: string;
   country: CountryCode;
   onCountryChange: (country: CountryCode) => void;
   countryTitle: string;

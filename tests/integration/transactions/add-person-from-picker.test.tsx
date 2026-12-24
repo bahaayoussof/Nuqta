@@ -1,0 +1,126 @@
+// Improvement 7: someone new can be added from the person picker without leaving the transaction, and
+// the person form says when the name or the phone number is already in the notebook.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Text } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import EditPersonScreen from '@/app/(app)/person/[id]/edit';
+import NewPersonScreen from '@/app/(app)/person/new';
+import NewTransactionScreen from '@/app/(app)/transaction/new';
+import i18n from '@/i18n';
+
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+const mockParams: { id?: string } = {};
+const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => mockRouter,
+  useFocusEffect: () => undefined,
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+let local: LocalHarness;
+let client: QueryClient;
+let tree: ReactTestRenderer | null = null;
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await act(async () => {
+    await i18n.changeLanguage('ar');
+  });
+  local = await openLocalHarness();
+  client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+});
+
+afterEach(async () => {
+  if (tree) await act(async () => tree?.unmount());
+  tree = null;
+  client.clear();
+  local.close();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  });
+
+async function show(screen: React.ReactElement) {
+  await act(async () => {
+    tree = create(<QueryClientProvider client={client}>{screen}</QueryClientProvider>);
+  });
+  await settle();
+}
+
+const input = (match: (props: Record<string, unknown>) => boolean) =>
+  tree!.root.findAll((n) => typeof n.props?.onChangeText === 'function' && match(n.props))[0].props;
+const type = async (match: (props: Record<string, unknown>) => boolean, value: string) => {
+  await act(async () => input(match).onChangeText(value));
+  await settle();
+};
+const tap = async (label: string) => {
+  await act(async () =>
+    tree!.root
+      .findAll((n) => n.props?.label === label && typeof n.props.onPress === 'function')[0]
+      .props.onPress(),
+  );
+  await settle();
+};
+const texts = () => tree!.root.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
+const NAME = (p: Record<string, unknown>) => p.label === i18n.t('persons:form.name');
+const PHONE = (p: Record<string, unknown>) =>
+  p.label === i18n.t('persons:form.phone') && p.country === undefined;
+
+test('add a person from the picker: the name searched for is filled in, and the amount stays', async () => {
+  await local.seedPerson({ name: 'محمد' });
+  await show(<NewTransactionScreen />);
+  await type((p) => p.keyboardType === 'decimal-pad', '250');
+  await tap(i18n.t('transactions:form.person'));
+  await type((p) => p.placeholder === i18n.t('transactions:form.personSearch'), 'سلمى');
+  await tap('ضيف "سلمى"');
+  expect(input(NAME).value).toBe('سلمى');
+
+  const saves = () =>
+    tree!.root.findAll(
+      (n) => n.props?.saveLabel === undefined && n.props?.label === i18n.t('persons:form.save'),
+    );
+  // The person form's save sits above the transaction's own.
+  await act(async () => saves().at(-1)!.props.onPress?.());
+  await settle();
+  const people = await local.store.list('person');
+  const salma = people.find((p) => p.name === 'سلمى');
+  expect(salma).toBeDefined();
+
+  await tap(i18n.t('transactions:form.save'));
+  const [tx] = await local.store.list('transaction');
+  expect(tx).toMatchObject({ person_id: salma!.id, amount_minor: 25000 });
+});
+
+test('a name or a phone number that is already there gets a hint, and still saves', async () => {
+  await local.seedPerson({ name: 'أحمد', phone: '+201012345678' });
+  await show(<NewPersonScreen />);
+  await type(NAME, 'احمد');
+  expect(texts()).toContain(i18n.t('persons:form.nameExists'));
+  await type(NAME, 'احمد علي');
+  expect(texts()).not.toContain(i18n.t('persons:form.nameExists'));
+
+  await type(PHONE, '+20 10 12345678');
+  expect(texts()).toContain('الرقم ده متسجل عندك باسم أحمد.');
+  await tap(i18n.t('persons:form.save'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(await local.store.list('person')).toHaveLength(2);
+});
+
+test('editing a person never points at the person themself', async () => {
+  mockParams.id = (await local.seedPerson({ name: 'أحمد', phone: '+201012345678' })).id;
+  await show(<EditPersonScreen />);
+  expect(texts()).not.toContain(i18n.t('persons:form.nameExists'));
+  expect(texts().some((s) => s.includes('متسجل عندك'))).toBe(false);
+});
