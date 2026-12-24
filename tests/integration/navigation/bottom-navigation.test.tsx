@@ -1,5 +1,6 @@
 // Spec 009 FR-009: the active tab draws Bold, every other tab (coming-soon Settings included)
-// draws Broken; labels, selected and disabled states are unchanged. Solar is stubbed by
+// draws Broken; selected and disabled states are unchanged. Floating pill (2026-12-23): only the
+// active tab shows its label, in the capsule; every tab keeps its name as its accessibility label. Solar is stubbed by
 // tests/mocks/solar{Broken,Bold}.js, so each drawing renders as a host element named after it.
 import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -13,16 +14,20 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const NAMES: BottomTabName[] = ['home', 'persons', 'transactions', 'occasions', 'settings'];
 
-test('active tab is Bold, the rest Broken; labels and states unchanged', () => {
+test('active tab is Bold with its label, the rest Broken with none; states unchanged', () => {
   const tabs = NAMES.map((name) => ({
     name,
     selected: name === 'home',
     onPress: jest.fn(),
     comingSoon: name === 'settings',
   }));
+  jest.useFakeTimers();
   let r!: ReactTestRenderer;
   act(() => {
     r = create(<BottomNavigation tabs={tabs} />);
+  });
+  act(() => {
+    jest.advanceTimersByTime(500);
   });
 
   const drawings = r.root
@@ -48,10 +53,40 @@ test('active tab is Bold, the rest Broken; labels and states unchanged', () => {
   ]);
 
   const t = i18n.getFixedT(i18n.language, 'common');
-  const labels = r.root.findAllByType(Text).map((n) => n.props.children);
-  expect(labels).toEqual(NAMES.map((name) => t(`nav.${name}`)));
-  labels.forEach((label, i) => {
-    expect(String(label).trim()).not.toBe('');
-    expect(label).not.toBe(`nav.${NAMES[i]}`); // a real translation, not the missing-key fallback
+  const labels = r.root.findAll((n) => n.type === Text).map((n) => n.props.children);
+  expect(labels).toEqual([t('nav.home')]);
+
+  const names = tabNodes.map((n) => n.props.accessibilityLabel);
+  expect(names).toEqual(NAMES.map((name) => t(`nav.${name}`)));
+  names.forEach((name, i) => {
+    expect(String(name).trim()).not.toBe('');
+    expect(name).not.toBe(`nav.${NAMES[i]}`); // a real translation, not the missing-key fallback
   });
+  act(() => r.unmount());
+  jest.useRealTimers();
+});
+
+test('switching tabs moves the label to the new active tab once the animation ends', () => {
+  jest.useFakeTimers();
+  const tabsFor = (active: BottomTabName) =>
+    NAMES.map((name) => ({ name, selected: name === active, onPress: jest.fn() }));
+  let r!: ReactTestRenderer;
+  act(() => {
+    r = create(<BottomNavigation tabs={tabsFor('home')} />);
+  });
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
+  act(() => {
+    r.update(<BottomNavigation tabs={tabsFor('persons')} />);
+  });
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
+
+  const t = i18n.getFixedT(i18n.language, 'common');
+  const labels = r.root.findAll((n) => n.type === Text).map((n) => n.props.children);
+  expect(labels).toEqual([t('nav.persons')]);
+  act(() => r.unmount());
+  jest.useRealTimers();
 });

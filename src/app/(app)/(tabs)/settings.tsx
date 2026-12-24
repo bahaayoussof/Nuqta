@@ -5,6 +5,7 @@ import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-na
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
+import { useTabBarClearance } from '@/components/BottomNavigation';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { FormGroup } from '@/components/FormGroup';
@@ -42,6 +43,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  */
 export default function SettingsScreen() {
   const styles = useStyles();
+  const tabBarClearance = useTabBarClearance();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
@@ -99,7 +101,13 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: tabBarClearance + spacing.space4 },
+        ]}
+      >
         {/* The Google account (backup) entry leads the page: a one-line note above the card says
           when the last backup was, or that it failed (tap to retry); the row keeps its title only
           (owner, Dec 18). Missing Drive permission: the row and the retry open Google's consent

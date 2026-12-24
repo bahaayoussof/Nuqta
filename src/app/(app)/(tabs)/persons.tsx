@@ -12,7 +12,7 @@ import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
+import { Fab, useFabClearance, FAB_SIZE } from '@/components/Fab';
 import { FilterChips } from '@/components/FilterChips';
 import { PersonRow } from '@/features/persons/PersonRow';
 import { SearchInput } from '@/components/SearchInput';
@@ -69,6 +69,7 @@ const PersonListRow = memo(function PersonListRow({
  */
 export default function PersonsScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
@@ -178,7 +179,11 @@ export default function PersonsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(person) => person.id}
-          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: fabClearance },
+            !loading && rows.length === 0 && styles.centered,
+          ]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -263,7 +268,6 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     padding: spacing.space4,
-    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,
