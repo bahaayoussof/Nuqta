@@ -23,3 +23,14 @@ Summary — full rules live in the constitution, not here:
   the user's explicit request for that exact operation — never inferred from finishing a task,
   phase, test run, or `/speckit-implement`.
 <!-- git-governance:end -->
+
+## Folder structure
+
+- `src/app/` — Expo Router screens (file names are the routes).
+- `src/components/` — components used by more than one feature (Button, Card, BottomSheet, TransactionRow…).
+- `src/features/<name>/` — everything used by a single feature: its components, hooks, forms, schemas.
+- `src/theme/` — colours and design tokens (`palette.ts`, `tokens.ts`).
+- `src/hooks/` — hooks shared by more than one feature.
+- `src/services/` — data: `db/` (SQLite), repositories, `backup/`, `sheetImport/`, `diagnostics/`.
+- `src/lib/` — plain helpers (money, dates, search, phone). `src/types/`, `src/i18n/`, `src/dev/` as named.
+- When a feature's component starts being used by a second feature, move it to `src/components/`.
