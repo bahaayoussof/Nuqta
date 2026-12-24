@@ -46,6 +46,8 @@ export interface SheetAction {
 export interface BottomSheetProps {
   visible: boolean;
   title: string;
+  /** Small muted text beside the title, on its line (What's new: the version). */
+  titleNote?: string;
   subtitle?: string;
   closeAccessibilityLabel: string;
   onClose: () => void;
@@ -88,6 +90,7 @@ const FADE_MS = 200;
 export function BottomSheet({
   visible,
   title,
+  titleNote,
   subtitle,
   closeAccessibilityLabel,
   onClose,
@@ -260,13 +263,16 @@ export function BottomSheet({
           />
           <View style={styles.header}>
             <View style={styles.headerRow}>
-              <View style={styles.titleBox}>
+              <View style={[styles.titleBox, titleNote ? styles.titleWithNote : null]}>
                 <Text
                   accessibilityRole="header"
                   style={[styles.title, { color: colors.textPrimary }]}
                 >
                   {title}
                 </Text>
+                {titleNote ? (
+                  <Text style={[styles.titleNote, { color: colors.textMuted }]}>{titleNote}</Text>
+                ) : null}
               </View>
               <Pressable
                 onPress={close}
@@ -381,6 +387,18 @@ const useStyles = createStyles((t) => ({
     fontSize: 18,
     lineHeight: TITLE_LINE,
     fontWeight: t.typography.headline.fontWeight,
+  },
+  // Baselines line up; a note that does not fit beside the title (large fonts) goes under it.
+  titleWithNote: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: spacing.space2,
+  },
+  titleNote: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
   },
   subtitle: {
     fontFamily: t.fontFamily,

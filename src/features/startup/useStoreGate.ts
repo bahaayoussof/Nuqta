@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
+import { saveSeenVersion } from '@/features/updates/whatsNew';
 import { isStarted, markStarted } from '@/services/backup/deviceState';
 import { reportError } from '@/services/diagnostics/sentry';
 import { LocalStoreError } from '@/services/db/db';
@@ -89,10 +90,15 @@ export function useStoreGate() {
   };
 }
 
-/** Marks the start screen passed, so `(app)` opens straight to Home from now on. */
+/**
+ * Marks the start screen passed, so `(app)` opens straight to Home from now on. The installed
+ * version is saved first: whoever starts on it has no "What's new" to see, and an app stopped
+ * between the two writes is still a first run.
+ */
 export function useMarkStarted() {
   const queryClient = useQueryClient();
   return useCallback(async () => {
+    await saveSeenVersion();
     await markStarted();
     queryClient.setQueryData(storeGateKey, { started: true });
   }, [queryClient]);
