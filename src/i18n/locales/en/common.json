@@ -17,6 +17,10 @@
   "currency": {
     "EGP": "EGP"
   },
+  "note": {
+    "more": "More",
+    "less": "Less"
+  },
   "balance": {
     "row": {
       "positive": "You owe",

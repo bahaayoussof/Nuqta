@@ -17,6 +17,10 @@
   "currency": {
     "EGP": "ج.م"
   },
+  "note": {
+    "more": "المزيد",
+    "less": "أقل"
+  },
   "balance": {
     "row": {
       "positive": "عليك",

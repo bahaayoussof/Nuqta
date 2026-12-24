@@ -7,14 +7,17 @@ import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 import type { OccasionType } from '@/types/occasions';
 
+import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
-import { createStyles, useColors, useElevationScheme } from '@/theme/tokens';
+import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
 export interface OccasionHeroCardProps {
   title: string;
   subtitle?: string;
   type: OccasionType;
-  totalMinor: bigint;
+  notes?: string | null;
+  /** null when the transactions could not be read: the card then shows no total. */
+  totalMinor: bigint | null;
   currencyLabel: string;
   transactionCount: number;
   lastTransactionDate?: string;
@@ -22,12 +25,14 @@ export interface OccasionHeroCardProps {
 
 /**
  * Full-width occasion detail hero card: title/type-date row with occasion type badge, total
- * occasion amount, and (when transactions exist) count + last transaction date boxes.
+ * occasion amount, (when transactions exist) count + last transaction date boxes, and the note last,
+ * as on a person's card.
  */
 export function OccasionHeroCard({
   title,
   subtitle,
   type,
+  notes,
   totalMinor,
   currencyLabel,
   transactionCount,
@@ -43,7 +48,7 @@ export function OccasionHeroCard({
   const isRtl = i18n.dir() === 'rtl';
   const glowCx = isRtl ? 90 : width - 90;
 
-  const amount = formatAmount(totalMinor, language);
+  const amount = totalMinor === null ? null : formatAmount(totalMinor, language);
   const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const mutedColor = isDark ? '#78859A' : colors.textSecondary;
   const statValueColor = isDark ? '#D7DEE9' : colors.textPrimary;
@@ -128,35 +133,41 @@ export function OccasionHeroCard({
           </View>
         </View>
 
-        <Text style={[styles.totalLabel, { color: mutedColor }]}>{t('details.totalLabel')}</Text>
-
-        <View
-          accessible
-          accessibilityLabel={`${t('details.totalLabel')}, ${amount} ${currencyLabel}`}
-          style={styles.amountRow}
-        >
-          <View style={styles.amountGroup}>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.65}
-              style={[
-                styles.amount,
-                { color: nameColor },
-                isDark
-                  ? {
-                      textShadowColor: 'rgba(244, 247, 251, 0.18)',
-                      textShadowOffset: { width: 0, height: 0 },
-                      textShadowRadius: 18,
-                    }
-                  : undefined,
-              ]}
-            >
-              {amount}
+        {amount === null ? null : (
+          <>
+            <Text style={[styles.totalLabel, { color: mutedColor }]}>
+              {t('details.totalLabel')}
             </Text>
-            <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
-          </View>
-        </View>
+
+            <View
+              accessible
+              accessibilityLabel={`${t('details.totalLabel')}, ${amount} ${currencyLabel}`}
+              style={styles.amountRow}
+            >
+              <View style={styles.amountGroup}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                  style={[
+                    styles.amount,
+                    { color: nameColor },
+                    isDark
+                      ? {
+                          textShadowColor: 'rgba(244, 247, 251, 0.18)',
+                          textShadowOffset: { width: 0, height: 0 },
+                          textShadowRadius: 18,
+                        }
+                      : undefined,
+                  ]}
+                >
+                  {amount}
+                </Text>
+                <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
+              </View>
+            </View>
+          </>
+        )}
 
         {transactionCount > 0 ? (
           <View style={styles.statsRow}>
@@ -194,6 +205,8 @@ export function OccasionHeroCard({
             </View>
           </View>
         ) : null}
+
+        <HeroNote text={notes} style={styles.note} />
       </View>
     </View>
   );
@@ -287,6 +300,9 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  note: {
+    marginTop: spacing.space4,
   },
   statBox: {
     borderWidth: 1,

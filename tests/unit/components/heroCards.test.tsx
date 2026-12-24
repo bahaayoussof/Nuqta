@@ -5,6 +5,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
 import { KhalisLettering } from '@/components/KhalisLettering';
+import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
 import { colorsLight, heroCard, homeHero } from '@/theme/tokens';
 import i18n from '@/i18n';
@@ -143,14 +144,14 @@ describe('PersonHeroCard', () => {
   };
   /** What the card shows: the unseen copy that measures the note is not part of it. */
   const shown = (root: ReactTestInstance) =>
-    root.findAllByType(Text).filter((n) => n.props.testID !== 'person-notes-measure');
+    root.findAllByType(Text).filter((n) => n.props.testID !== 'hero-note-measure');
   const strings = (root: ReactTestInstance) => shown(root).map((n) => String(n.props.children));
   /** The phone says how many lines the whole note takes. */
   const measure = (root: ReactTestInstance, lines: number) =>
     act(() =>
       root
         .findAllByType(Text)
-        .find((n) => n.props.testID === 'person-notes-measure')!
+        .find((n) => n.props.testID === 'hero-note-measure')!
         .props.onTextLayout({ nativeEvent: { lines: Array(lines).fill({}) } }),
     );
   const notePress = (root: ReactTestInstance) =>
@@ -341,5 +342,89 @@ describe('PersonHeroCard', () => {
     act(() => tree?.unmount());
     const without = strings(show({ notes: '  ' }));
     expect(withNote.slice(0, -1)).toEqual(without);
+  });
+});
+
+// Zaki, Dec 24: the occasion's note is the last thing in its hero card, the person's note block.
+describe('OccasionHeroCard note', () => {
+  const NOTE = 'القاعة عند الكوبري، والمعازيم من الساعة سبعة. '.repeat(8).trim();
+  const show = (notes: string | null, count = 2) => {
+    act(() => {
+      tree = create(
+        <OccasionHeroCard
+          title="فرح أحمد"
+          subtitle="فرح"
+          type="wedding"
+          notes={notes}
+          totalMinor={75000n}
+          currencyLabel="ج.م"
+          transactionCount={count}
+          lastTransactionDate="2026-12-10"
+        />,
+      );
+    });
+    return tree!.root;
+  };
+  const strings = (root: ReactTestInstance) =>
+    root
+      .findAllByType(Text)
+      .filter((n) => n.props.testID !== 'hero-note-measure')
+      .map((n) => String(n.props.children));
+
+  test.each([0, 2])('last in the card (%s transactions), two lines, opens and closes', (count) => {
+    const without = strings(show(null, count));
+    act(() => tree?.unmount());
+    const root = show(NOTE, count);
+    expect(strings(root)).toEqual([...without, NOTE]); // nothing above it changes
+    act(() =>
+      root
+        .findAllByType(Text)
+        .find((n) => n.props.testID === 'hero-note-measure')!
+        .props.onTextLayout({ nativeEvent: { lines: Array(5).fill({}) } }),
+    );
+    expect(strings(root)).toEqual([...without, NOTE, 'المزيد']);
+    const press = root
+      .findAllByProps({ accessibilityLabel: NOTE })
+      .find((n) => typeof n.props.onPress === 'function')!;
+    act(() => press.props.onPress());
+    expect(strings(root)).toEqual([...without, NOTE, 'أقل']);
+  });
+
+  test('no note, or only spaces: nothing extra', () => {
+    expect(show('  ').findAllByProps({ testID: 'hero-note-measure' })).toHaveLength(0);
+  });
+
+  test.each(['light', 'dark'] as const)(
+    '%s: the same colours and spacing as a person’s',
+    (scheme) => {
+      mockScheme.mockReturnValue(scheme);
+      const look = (root: ReactTestInstance) => {
+        const row = root.find(
+          (n) => typeof n.type === 'string' && n.props.accessibilityLabel === NOTE,
+        );
+        const { gap, direction } = flatStyle(row);
+        return [gap, direction, row.findAllByType(Text).map(flatStyle), row.findByType(Icon).props];
+      };
+      const occasion = look(show(NOTE));
+      act(() => tree?.unmount());
+      act(() => {
+        tree = create(<PersonHeroCard name="علي" notes={NOTE} totals={null} currencyLabel="ج.م" />);
+      });
+      expect(occasion).toEqual(look(tree!.root));
+    },
+  );
+
+  test('an Arabic note keeps its side in the English app', async () => {
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      const row = show(NOTE).find(
+        (n) => typeof n.type === 'string' && n.props.accessibilityLabel === NOTE,
+      );
+      expect(flatStyle(row).direction).toBe('rtl');
+    } finally {
+      act(() => tree?.unmount());
+      tree = null;
+      await i18n.changeLanguage('ar');
+    }
   });
 });

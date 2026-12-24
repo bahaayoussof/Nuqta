@@ -141,6 +141,45 @@ test('occasion with transactions: shows total, stats, and toggles newest/oldest 
   ).toHaveLength(1);
 });
 
+test('the note shows once, in the hero card, also when the transactions cannot be read', async () => {
+  const occasion = await local.seedOccasion({
+    title: 'فرح كريم',
+    occasion_type: 'wedding',
+    notes: 'القاعة عند الكوبري',
+  });
+  jest
+    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .mockRejectedValueOnce(new Error('store read failed'));
+  mockParams.id = occasion.id;
+  const t = i18n.getFixedT('ar', 'occasions');
+  const screen = await render(<OccasionDetailsScreen />, newClient());
+  await waitFor(() => texts(screen).includes(t('transactions:loadFailed')));
+
+  const notes = () =>
+    screen.root
+      .findAllByType(Text)
+      .filter((n) => n.props.testID !== 'hero-note-measure')
+      .filter((n) => n.props.children === 'القاعة عند الكوبري');
+  const inCard = () =>
+    screen.root
+      .findByType(OccasionHeroCard)
+      .findAllByType(Text)
+      .some((n) => n.props.children === 'القاعة عند الكوبري');
+  expect(notes()).toHaveLength(1);
+  expect(inCard()).toBe(true);
+  // Never a total of zero for transactions nobody read.
+  expect(texts(screen)).not.toContain(t('details.totalLabel'));
+  expect(texts(screen)).not.toContain('0');
+
+  const retry = screen.root
+    .findAll((n) => n.props.accessibilityLabel === t('retry'))
+    .find((n) => typeof n.props.onPress === 'function')!;
+  await act(async () => retry.props.onPress());
+  await waitFor(() => texts(screen).includes(t('details.totalLabel')));
+  expect(texts(screen)).toContain('0');
+  expect(notes()).toHaveLength(1);
+});
+
 test('history search: filters by person or note, keeps the sort, shows no results, closes back', async () => {
   const ahmed = await local.seedPerson({ name: 'أحمد' });
   const sara = await local.seedPerson({ name: 'سارة' });

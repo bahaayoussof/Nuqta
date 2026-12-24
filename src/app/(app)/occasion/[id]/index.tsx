@@ -21,7 +21,6 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
-import { NotesCard } from '@/components/NotesCard';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
@@ -222,9 +221,9 @@ function HistoryHeader({
 }
 
 /**
- * Occasion Details: minimal circle-action header, full-width hero card with total amount and stats,
- * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
- * action at the bottom. No BottomNavigation.
+ * Occasion Details: minimal circle-action header, full-width hero card with total amount, stats
+ * and the note, sortable transaction history in card surfaces, floating add-transaction FAB, and
+ * delete action at the bottom. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
   const styles = useStyles();
@@ -302,50 +301,55 @@ export default function OccasionDetailsScreen() {
       />
     );
   } else {
-    // Transactions that could not be read: say so, never show a total of zero.
-    body = transactionsFailed ? (
-      <StateView
-        icon="alert"
-        title={t('transactions:loadFailed')}
-        action={{ label: t('retry'), onPress: retryTransactions }}
-      />
-    ) : (
+    body = (
       <>
         <OccasionHeroCard
           title={occasion.title}
           subtitle={subtitle || undefined}
           type={occasion.type}
-          totalMinor={totalMinor}
+          notes={occasion.notes}
+          totalMinor={transactionsFailed ? null : totalMinor}
           currencyLabel={currencyLabel}
           transactionCount={transactions.length}
           lastTransactionDate={transactions[0]?.date}
         />
 
-        <HistoryHeader
-          title={t('history.title')}
-          sortOrder={sortOrder}
-          onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-          query={query}
-          onQueryChange={setQuery}
-          searchable={transactions.length > 0}
-        />
-        {transactions.length === 0 ? (
-          <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : foundTransactions.length === 0 ? (
+        {/* Transactions that could not be read: say so, never show a total of zero. */}
+        {transactionsFailed ? (
           <StateView
-            icon="search"
-            title={t('history.noResults.title')}
-            body={t('history.noResults.body')}
+            icon="alert"
+            title={t('transactions:loadFailed')}
+            action={{ label: t('retry'), onPress: retryTransactions }}
           />
-        ) : null}
+        ) : (
+          <>
+            <HistoryHeader
+              title={t('history.title')}
+              sortOrder={sortOrder}
+              onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+              query={query}
+              onQueryChange={setQuery}
+              searchable={transactions.length > 0}
+            />
+            {transactions.length === 0 ? (
+              <StateView
+                icon="bill"
+                title={t('history.empty.title')}
+                body={t('history.empty.body')}
+              />
+            ) : foundTransactions.length === 0 ? (
+              <StateView
+                icon="search"
+                title={t('history.noResults.title')}
+                body={t('history.noResults.body')}
+              />
+            ) : null}
+          </>
+        )}
       </>
     );
     footer = (
       <View style={styles.footer}>
-        {occasion.notes ? (
-          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
-        ) : null}
-
         {occasion.archivedAt ? null : (
           <View style={styles.delete}>
             <Button
@@ -541,7 +545,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
+  // Delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {
     flexGrow: 1,
     gap: spacing.space4,
@@ -552,7 +556,7 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
   },
   // Pinned to the bottom when the content is short; after the history when it is long.
-  // The padding keeps the last row or the notes clear of the FAB, which sits above this button.
+  // The padding keeps the last row clear of the FAB, which sits above this button.
   delete: {
     marginTop: 'auto',
     paddingTop: FAB_CLEARANCE - spacing.space4,

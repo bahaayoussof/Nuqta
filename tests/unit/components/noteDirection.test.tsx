@@ -1,9 +1,8 @@
-// Zaki, Dec 24: a note runs in its own language's direction, not the app's: the occasion's notes
-// card and the transaction's note row (the person's card is in heroCards.test.tsx).
+// Zaki, Dec 24: a note runs in its own language's direction, not the app's: the transaction's note
+// row (the person's and the occasion's cards are in heroCards.test.tsx).
 import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { NotesCard } from '@/components/NotesCard';
 import { ReceiptRow } from '@/components/ReceiptCard';
 import i18n from '@/i18n';
 
@@ -30,11 +29,6 @@ test.each([
   ['en', ENGLISH, 'ltr'],
 ])('%s app: "%s" runs %s', async (language, note, direction) => {
   await i18n.changeLanguage(language);
-  act(() => {
-    tree = create(<NotesCard title="title" text={note} />);
-  });
-  expect(styleOf(note)).toMatchObject({ direction, alignSelf: 'stretch' });
-  act(() => tree?.unmount());
   act(() => {
     tree = create(<ReceiptRow label="label" value={note} wholeText />);
   });

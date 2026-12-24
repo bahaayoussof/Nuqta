@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
+import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
-import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
   heroCard,
@@ -13,9 +12,6 @@ import {
   useColors,
   useElevationScheme,
 } from '@/theme/tokens';
-
-/** A closed note's lines. */
-const NOTE_LINES = 2;
 
 /** The settled خالص beside Home's. */
 const SETTLED_SCALE = 0.6;
@@ -39,8 +35,7 @@ export interface PersonHeroCardProps {
  * Person detail hero card, in Home's look (Zaki, Dec 24): the identity row with the wallet badge,
  * then ليك (all that was paid to this person) at the start side and عليك (all that was received
  * from them) below it at the end side; when the two are equal, Home's خالص, smaller. No net
- * balance. The note is last: opening a long one only grows the card downward, so nothing above it
- * moves.
+ * balance. The note is last.
  */
 export function PersonHeroCard({
   name,
@@ -53,13 +48,7 @@ export function PersonHeroCard({
   const colors = useColors();
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
-  const { t, i18n } = useTranslation('persons');
-  // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
-  const [notesOpen, setNotesOpen] = useState(false);
-  // Longer than that: only then "More" shows and the note answers to a tap (Zaki, Dec 24).
-  const [notesLong, setNotesLong] = useState<boolean | null>(null); // null until measured
-
-  const trimmedNotes = notes?.trim();
+  const { t } = useTranslation('persons');
   const settled = totals?.receivedMinor === totals?.paidMinor;
   const card = heroCard[scheme];
   const tone = card.text;
@@ -126,46 +115,7 @@ export function PersonHeroCard({
           ) : null}
         </View>
 
-        {trimmedNotes ? (
-          <Pressable
-            onPress={() => setNotesOpen((open) => !open)}
-            disabled={notesLong === false}
-            accessibilityRole={notesLong === false ? undefined : 'button'}
-            accessibilityLabel={trimmedNotes}
-            accessibilityState={notesLong === false ? undefined : { expanded: notesOpen }}
-            hitSlop={spacing.space2}
-            // The note's own language decides its side; the icon and "More" go with it.
-            style={[styles.notesRow, { direction: textDirection(trimmedNotes, i18n.dir()) }]}
-          >
-            <View style={styles.notesIcon}>
-              <Icon name="note" size={14} color={tone.icon} />
-            </View>
-            <View style={styles.notesBody}>
-              <Text
-                style={[styles.notesText, { color: tone.label }]}
-                numberOfLines={notesOpen ? undefined : NOTE_LINES}
-                ellipsizeMode="tail"
-              >
-                {trimmedNotes}
-              </Text>
-              {/* The whole note, unseen: a Text cut at two lines cannot say that there was more. */}
-              <Text
-                testID="person-notes-measure"
-                style={[styles.notesText, styles.notesMeasure]}
-                onTextLayout={(e) => setNotesLong(e.nativeEvent.lines.length > NOTE_LINES)}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
-              >
-                {trimmedNotes}
-              </Text>
-              {notesLong ? (
-                <Text style={[styles.notesToggle, { color: tone.label }]}>
-                  {t(notesOpen ? 'details.notesLess' : 'details.notesMore')}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
-        ) : null}
+        <HeroNote text={notes} style={styles.note} />
       </View>
     </View>
   );
@@ -222,40 +172,9 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  notesRow: {
-    marginTop: spacing.space2, // sets the note apart from the amounts without a line
+  // With the space under the amounts, 16 between them.
+  note: {
+    marginTop: spacing.space2,
     paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  notesIcon: {
-    marginTop: 2,
-  },
-  notesBody: {
-    flex: 1,
-    alignItems: 'flex-start',
-  },
-  notesText: {
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  notesMeasure: {
-    position: 'absolute',
-    top: 0,
-    start: 0,
-    end: 0,
-    opacity: 0,
-  },
-  // At the side opposite the text: left under an Arabic note, right under an English one (Zaki,
-  // Dec 24). The note's own grey, set apart by its weight and its side.
-  notesToggle: {
-    alignSelf: 'flex-end',
-    marginTop: spacing.space1,
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '500',
   },
 }));

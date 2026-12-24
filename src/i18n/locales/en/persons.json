@@ -71,8 +71,6 @@
     "delete": "Delete person",
     "backToList": "Back to people",
     "settledSubtitle": "Nothing owed between you",
-    "notesMore": "More",
-    "notesLess": "Less",
     "addTransaction": "Add transaction"
   },
   "history": {
