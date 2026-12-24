@@ -211,7 +211,8 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     paddingTop: spacing.space3,
   },
+  // 1.08: wider, and "استيراد ملف تاني" still fits on one line on a 360dp phone.
   // `row` stretches each button to the taller one, when a label wraps at a large font size.
-  finish: { flex: 1.15, flexDirection: 'row' },
+  finish: { flex: 1.08, flexDirection: 'row' },
   again: { flex: 1, flexDirection: 'row' },
 }));
