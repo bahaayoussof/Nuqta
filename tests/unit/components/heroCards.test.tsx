@@ -221,3 +221,35 @@ describe('HomeHeroCard & PersonHeroCard light-mode radial bloom', () => {
     expect(flatStyle(owed).color).toBe(homeHero.dark.amount.received);
   });
 });
+
+// Audit Dec 24, #30: a long note was cut at two lines with no way to read the rest.
+test('tapping the notes on the person card opens them whole, and closes them again', async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      <PersonHeroCard
+        name="علي"
+        notes="ملاحظة طويلة"
+        balanceMinor={0n}
+        status="settled"
+        currencyLabel="ج.م"
+        transactionCount={0}
+      />,
+    );
+  });
+  const note = () =>
+    tree.root.findAllByType(Text).find((n) => n.props.children === 'ملاحظة طويلة')!;
+  const tap = () =>
+    act(async () =>
+      tree.root
+        .findAllByProps({ accessibilityLabel: 'ملاحظة طويلة' })
+        .find((n) => typeof n.props.onPress === 'function')!
+        .props.onPress(),
+    );
+  expect(note().props.numberOfLines).toBe(2);
+  await tap();
+  expect(note().props.numberOfLines).toBeUndefined();
+  await tap();
+  expect(note().props.numberOfLines).toBe(2);
+  await act(async () => tree.unmount());
+});

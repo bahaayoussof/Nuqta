@@ -1,0 +1,111 @@
+// The sheet import screen end to end over a real local store (audit Dec 24, #18), with the file
+// checks and the date in each row (#31) and one import per double tap (#6).
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Text } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import SheetImportScreen from '@/app/(app)/sheet-import';
+import { Button } from '@/components/Button';
+import i18n from '@/i18n';
+
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+const mockBack = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useFocusEffect: () => undefined,
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+const mockPick = jest.fn();
+jest.mock('expo-file-system', () => ({ File: { pickFileAsync: () => mockPick() } }));
+
+let local: LocalHarness;
+let tree: ReactTestRenderer | undefined;
+const t = i18n.getFixedT('ar', 'settings');
+const label = (key: string) => String(t(`sheetImport.${key}`));
+
+beforeEach(async () => {
+  local = await openLocalHarness();
+});
+afterEach(async () => {
+  await act(async () => tree?.unmount());
+  tree = undefined;
+  local.close();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  });
+const texts = () =>
+  tree!.root.findAllByType(Text).map((n) =>
+    [n.props.children]
+      .flat(9)
+      .filter((c) => typeof c === 'string')
+      .join(''),
+  );
+const button = (name: string) =>
+  tree!.root.findAllByType(Button).find((b) => b.props.label.startsWith(name))!;
+const press = async (name: string, times = 1) => {
+  const { onPress } = button(name).props;
+  await act(async () => {
+    for (let i = 0; i < times; i++) onPress();
+  });
+  await settle();
+};
+
+async function choose(text: string, size = text.length) {
+  mockPick.mockResolvedValueOnce({
+    canceled: false,
+    result: { name: 'sheet.csv', size, text: async () => text },
+  });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+  await act(async () => {
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <SheetImportScreen />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  await press(label('pick.button'));
+}
+
+test('a sheet with a title line: pick, columns, review, and one import on a double tap', async () => {
+  await choose(
+    'نقطة الفرح,,,\nالاسم,دفعت,استلمت,التاريخ\nسامي,100,,05/06/2024\nمنى,,250.50,2024-06-07\nهدى,$20,,',
+  );
+  expect(texts()).toContain('3 صفوف');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+  // The date shows with the month's name; the row in dollars waits for an edit.
+  expect(texts().some((s) => s.includes('يونيو'))).toBe(true);
+  expect(texts()).toContain(label('issues.badAmount'));
+
+  await press(label('review.add'), 2);
+  const people = (await local.store.list('person')).map((p) => p.name).sort();
+  expect(people).toEqual(['سامي', 'منى']);
+  const rows = await local.store.list('transaction');
+  expect(rows.map((r) => [r.direction, r.amount_minor, r.transaction_date]).sort()).toEqual([
+    ['PAID', 10000, '2024-06-05'],
+    ['RECEIVED', 25050, '2024-06-07'],
+  ]);
+  expect(texts()).toContain(label('done.title'));
+});
+
+test.each([
+  ['too big', 'الاسم,دفعت\nسامي,1', 6 * 1024 * 1024, 'tooBig'],
+  ['not UTF-8', '\uFFFD\uFFFD\uFFFD,\uFFFD\uFFFD\n\uFFFD,1', undefined, 'badLetters'],
+  ['empty', '', undefined, 'empty'],
+])('a file that is %s says so and goes no further', async (_name, text, size, key) => {
+  await choose(text, size);
+  expect(texts()).toContain(label(key));
+  expect(button(label('pick.next'))).toBeUndefined();
+});

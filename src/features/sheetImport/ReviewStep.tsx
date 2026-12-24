@@ -7,6 +7,8 @@ import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
+import { countForm } from '@/lib/countForm';
+import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
 import {
@@ -99,7 +101,9 @@ export function ReviewHeader({
           <Text style={[styles.text, { color: colors.textSecondary }]}>
             {t('settings:sheetImport.review.existing', {
               names: summary.existingNames,
-              rows: summary.existingItems,
+              rows: t(`settings:sheetImport.pick.rows.${countForm(summary.existingItems)}`, {
+                n: summary.existingItems,
+              }),
             })}
           </Text>
           <SegmentedControl
@@ -195,6 +199,12 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
                     ? 'transactions:direction.paid'
                     : 'transactions:direction.received',
                 )}
+          {item.dateProblem ? null : (
+            // The month by its name: "05/06" read the wrong way round shows here (audit #31).
+            <Text style={{ color: colors.textSecondary }}>
+              {` · ${formatCalendarDate(item.date, i18n.language)}`}
+            </Text>
+          )}
         </Text>
       </View>
 

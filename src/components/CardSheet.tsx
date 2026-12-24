@@ -18,6 +18,9 @@ export function CardSheet({ emptyText, children, ...sheet }: CardSheetProps) {
     <BottomSheet {...sheet}>
       {emptyText ? (
         <StateView compact icon="search" title={emptyText} />
+      ) : sheet.scrolls === false ? (
+        // One child that scrolls by itself and divides its own rows.
+        children
       ) : (
         <GroupRows>{children}</GroupRows>
       )}

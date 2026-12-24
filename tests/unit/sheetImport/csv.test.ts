@@ -1,4 +1,4 @@
-import { parseCsv } from '@/features/sheetImport/csv';
+import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 
 describe('parseCsv', () => {
   it('reads a Google Sheets CSV with a BOM, CRLF and quoted cells', () => {
@@ -25,4 +25,20 @@ describe('parseCsv', () => {
   it('returns no rows for empty text', () => {
     expect(parseCsv('')).toEqual([]);
   });
+});
+
+// Audit Dec 24, #31.
+test('a title line without separators does not decide the separator', () => {
+  expect(parseCsv('قايمة النقوط\nالاسم;دفعت\nعلي;100,50')).toEqual([
+    ['قايمة النقوط'],
+    ['الاسم', 'دفعت'],
+    ['علي', '100,50'],
+  ]);
+});
+
+test('letters that were not UTF-8 are noticed; one stray mark in a good file is not', () => {
+  expect(hasUnreadableLetters('\uFFFD\uFFFD\uFFFD\uFFFD,100\n')).toBe(true);
+  expect(hasUnreadableLetters('n\u0000a\u0000m\u0000e\u0000')).toBe(true);
+  expect(hasUnreadableLetters(`${'علي,100\n'.repeat(50)}\uFFFD`)).toBe(false);
+  expect(hasUnreadableLetters('')).toBe(false);
 });

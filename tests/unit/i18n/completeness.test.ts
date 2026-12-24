@@ -88,6 +88,7 @@ const TEMPLATES: Record<string, string[]> = {
   'common:add.*': values('transaction', 'person', 'occasion'), // Home ADDS
   'occasions:types.*': values(...OCCASION_TYPES),
   'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.pick.rows.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundPersons.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm
