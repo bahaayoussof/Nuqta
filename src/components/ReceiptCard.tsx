@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
+import { useCentredLabel } from './opticalCentring';
 import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
@@ -33,6 +34,8 @@ const CARD_MARGIN_HORIZONTAL = 18;
 const PERFORATION_CIRCLE = 20;
 const NOTCH_RADIUS = PERFORATION_CIRCLE / 2;
 const SHADOW_PAD = 6;
+const SEGMENT_FONT_SIZE = 13.5;
+const TAB_FONT_SIZE = 13;
 
 /**
  * Single closed receipt silhouette: rounded top corners, semicircular side notches centred on
@@ -158,6 +161,7 @@ export function TransactionDirectionSegment({
 }: TransactionDirectionSegmentProps) {
   const styles = useStyles();
   const colors = useColors();
+  const centred = useCentredLabel(SEGMENT_FONT_SIZE);
   const isDark = useElevationScheme() === 'dark';
 
   const options: {
@@ -217,6 +221,7 @@ export function TransactionDirectionSegment({
               numberOfLines={1}
               style={[
                 styles.segmentLabel,
+                centred,
                 {
                   color: isSelected
                     ? option.selectedText
@@ -494,6 +499,7 @@ export function ReceiptDirectionTab({
 }: ReceiptDirectionTabProps) {
   const styles = useStyles();
   const colors = useColors();
+  const centred = useCentredLabel(TAB_FONT_SIZE);
   const isDark = useElevationScheme() === 'dark';
   const [width, setWidth] = useState(0);
   const paidColor = useDirectionColor('PAID');
@@ -550,7 +556,7 @@ export function ReceiptDirectionTab({
             ]}
           >
             <View style={[styles.segmentDot, { backgroundColor: tint }]} />
-            <Text numberOfLines={1} style={[styles.tabLabel, { color: tint }]}>
+            <Text numberOfLines={1} style={[styles.tabLabel, centred, { color: tint }]}>
               {option.label}
             </Text>
           </Pressable>
@@ -918,7 +924,7 @@ const useStyles = createStyles((t) => ({
   },
   segmentLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 13.5,
+    fontSize: SEGMENT_FONT_SIZE,
     fontWeight: '500',
     lineHeight: 18,
   },
@@ -964,7 +970,7 @@ const useStyles = createStyles((t) => ({
   },
   tabLabel: {
     fontFamily: t.fontFamily,
-    fontSize: 13,
+    fontSize: TAB_FONT_SIZE,
     fontWeight: '700',
     lineHeight: 18,
   },

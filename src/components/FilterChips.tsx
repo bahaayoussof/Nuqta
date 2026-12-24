@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { useCentredLabel } from './opticalCentring';
 import {
   createStyles,
   elevation,
@@ -8,6 +9,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
@@ -40,6 +42,7 @@ export function FilterChips<T extends string>({
   const colors = useColors();
   const scheme = useElevationScheme();
   const shadow = elevation.elevation1[scheme];
+  const centred = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
 
   return (
     <View style={styles.row}>
@@ -68,6 +71,7 @@ export function FilterChips<T extends string>({
             <Text
               style={[
                 styles.label,
+                centred,
                 { color: isSelected ? colors.primaryText : colors.textSecondary },
               ]}
             >

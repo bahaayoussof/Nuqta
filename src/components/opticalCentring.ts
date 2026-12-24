@@ -8,13 +8,22 @@ import { useLanguageTokens } from '@/theme/tokens';
  */
 export const textLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
 
-/**
- * Lowers a number drawn at `fontSize` to the middle of the circle or box around it. Words need
- * none: their descenders fill the space below.
- */
-export function useCentredNumber(fontSize: number): ViewStyle | undefined {
+/** Lowers text drawn at `fontSize` by a share of its font's lift; none for a centred font. */
+function useLowered(fontSize: number, share: number, scales = true): ViewStyle | undefined {
   const { fontFamily } = useLanguageTokens();
   const { fontScale } = useWindowDimensions();
-  const lift = textLiftEm(fontFamily);
-  return lift === 0 ? undefined : { transform: [{ translateY: fontSize * fontScale * lift }] };
+  const lift = textLiftEm(fontFamily) * share;
+  if (lift === 0) return undefined;
+  return { transform: [{ translateY: fontSize * (scales ? fontScale : 1) * lift }] };
 }
+
+/** Lowers a number drawn at `fontSize` to the middle of the circle or box around it. */
+export const useCentredNumber = (fontSize: number) => useLowered(fontSize, 1);
+
+/**
+ * The same for the words in a chip, a badge or a segment, "الكل (9)" (Zaki, Dec 24). Three quarters
+ * of the way: the letters and digits then sit as little above the middle as the tails (ع، ك، the
+ * brackets) reach below it. `scales`: false for text that ignores the phone's font size.
+ */
+export const useCentredLabel = (fontSize: number, scales?: boolean) =>
+  useLowered(fontSize, 0.75, scales);

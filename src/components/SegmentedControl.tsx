@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { useCentredLabel } from './opticalCentring';
 import {
   type ColorRole,
   createStyles,
@@ -8,6 +9,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
@@ -50,6 +52,11 @@ export function SegmentedControl<T extends string>({
   const scalesWithFont = allowFontScaling ?? !compact;
   const colors = useColors();
   const shadow = elevation.elevation1[useElevationScheme()];
+  const { caption, secondary } = useLanguageTokens().typography;
+  const centred = useCentredLabel(
+    compact ? caption.fontSize + 1 : secondary.fontSize,
+    scalesWithFont,
+  );
 
   return (
     <View
@@ -79,6 +86,7 @@ export function SegmentedControl<T extends string>({
               style={[
                 styles.label,
                 compact && styles.labelCompact,
+                centred,
                 { color: isSelected ? colors.textPrimary : colors.textSecondary },
               ]}
             >

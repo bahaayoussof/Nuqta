@@ -2,7 +2,15 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AppFlatList } from './AppFlatList';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared OptionList (DESIGN.md §22, research R6): single-choice rows for a `CardSheet`, padded and
@@ -41,6 +49,7 @@ export function OptionList<T extends string>({
 }: OptionListProps<T>) {
   const styles = useStyles();
   const colors = useColors();
+  const centredTag = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
   const row = (
     { value, label, icon: iconName, caption, disabled, tag }: OptionListItem<T>,
     index: number,
@@ -81,9 +90,9 @@ export function OptionList<T extends string>({
           ) : null}
         </View>
         {tag ? (
-          <Text style={[styles.tag, { color: colors.textMuted, borderColor: colors.divider }]}>
-            {tag}
-          </Text>
+          <View style={[styles.tag, { borderColor: colors.divider }]}>
+            <Text style={[styles.tagText, centredTag, { color: colors.textMuted }]}>{tag}</Text>
+          </View>
         ) : null}
         {isSelected ? (
           <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
@@ -129,12 +138,14 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
   },
   tag: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
     borderWidth: hairlineWidth,
     borderRadius: spacing.space2,
     paddingHorizontal: spacing.space2,
+  },
+  tagText: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   disabled: {
     opacity: 0.45,
