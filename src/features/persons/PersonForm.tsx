@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { FormGroup } from '@/components/FormGroup';
 import { FormScreen } from '@/components/FormScreen';
 import { PhoneField } from '@/features/persons/PhoneField';
 import { TextInput } from '@/components/TextInput';
+import { useReportDirty } from '@/hooks/useLeaveGuard';
 import type { PersonInput } from '@/types/persons';
 
 import {
@@ -26,9 +27,17 @@ export interface PersonFormProps {
   onSubmit: (input: PersonInput) => void;
   pending: boolean;
   errorKey: PersonsErrorKey | null;
+  /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function PersonForm({ initialValues, onSubmit, pending, errorKey }: PersonFormProps) {
+export function PersonForm({
+  initialValues,
+  onSubmit,
+  pending,
+  errorKey,
+  onDirtyChange,
+}: PersonFormProps) {
   const { t } = useTranslation('persons');
   // Editing: the stored name saves unchanged even when it breaks the name rule (lib/names).
   const storedName = initialValues?.name;
@@ -40,6 +49,7 @@ export function PersonForm({ initialValues, onSubmit, pending, errorKey }: Perso
     ...options,
     defaultValues: initialValues ?? emptyPersonValues(),
   });
+  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
   // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).
   const phoneCountry = useWatch({ control, name: 'phoneCountry' });
   const phoneSections = useMemo(

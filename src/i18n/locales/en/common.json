@@ -39,6 +39,12 @@
     "retry": "Try again",
     "home": "Go home"
   },
+  "discard": {
+    "body": "What you typed here is not saved yet. It will be lost if you close.",
+    "confirm": "Discard",
+    "stay": "Keep editing",
+    "title": "Close without saving?"
+  },
   "tour": {
     "persons": {
       "add": { "title": "Add a person", "body": "Add someone new to your book from here." },

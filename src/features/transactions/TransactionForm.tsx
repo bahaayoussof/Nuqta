@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ReceiptCard';
 import { SearchInput } from '@/components/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
 import { amountInputChange } from '@/lib/money';
@@ -92,6 +93,8 @@ export interface TransactionFormProps {
   onSubmit: (input: TransactionInput) => void;
   pending: boolean;
   errorKey: TransactionsErrorKey | null;
+  /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -111,6 +114,7 @@ export function TransactionForm({
   onSubmit,
   pending,
   errorKey,
+  onDirtyChange,
 }: TransactionFormProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -132,6 +136,8 @@ export function TransactionForm({
     resolver: transactionResolver,
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
+
+  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
 
   // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
   const personOptions = useMemo(() => personPickerOptions(persons), [persons]);

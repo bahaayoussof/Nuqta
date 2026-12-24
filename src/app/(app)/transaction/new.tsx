@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { TransactionHeader } from '@/components/ReceiptCard';
 import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { PersonForm } from '@/features/persons/PersonForm';
@@ -59,6 +61,9 @@ export default function NewTransactionScreen() {
     setAddingPerson(false);
   });
 
+  const guard = useLeaveGuard(() => router.back());
+  const personGuard = useLeaveGuard(() => setAddingPerson(false), { inSheet: true });
+
   // This screen stays open after a person is saved, so each new form starts unlocked.
   const openAddPerson = () => {
     unlockPerson();
@@ -106,7 +111,7 @@ export default function NewTransactionScreen() {
           <TransactionHeader
             variant="close"
             title={t('form.titleNew')}
-            onPress={() => router.back()}
+            onPress={guard.close}
             accessibilityLabel={t('form.close')}
           />
           <TransactionForm
@@ -120,7 +125,9 @@ export default function NewTransactionScreen() {
             onSubmit={save}
             pending={saving}
             errorKey={errorKey}
+            onDirtyChange={guard.onDirtyChange}
           />
+          <DiscardSheet {...guard.sheet} />
         </View>
       )}
 
@@ -129,10 +136,16 @@ export default function NewTransactionScreen() {
         visible={addingPerson}
         title={t('persons:form.addTitle')}
         closeAccessibilityLabel={t('persons:form.close')}
-        onClose={() => setAddingPerson(false)}
+        onClose={personGuard.close}
       >
-        <PersonForm onSubmit={savePerson} pending={savingPerson} errorKey={personErrorKey} />
+        <PersonForm
+          onSubmit={savePerson}
+          pending={savingPerson}
+          errorKey={personErrorKey}
+          onDirtyChange={personGuard.onDirtyChange}
+        />
       </BottomSheet>
+      <DiscardSheet {...personGuard.sheet} />
     </>
   );
 }

@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
 import { personFormValues } from '@/features/persons/schemas';
@@ -22,6 +24,8 @@ export default function EditPersonScreen() {
   const router = useRouter();
   const { person, loading, error, retry } = usePerson(id);
   const { save, saving, errorKey } = useSavePerson(id);
+
+  const guard = useLeaveGuard(() => router.back());
 
   const notFound =
     error === 'errors.notFound' || errorKey === 'errors.notFound' || Boolean(person?.archivedAt);
@@ -47,6 +51,7 @@ export default function EditPersonScreen() {
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
+        onDirtyChange={guard.onDirtyChange}
       />
     );
   }
@@ -57,10 +62,11 @@ export default function EditPersonScreen() {
         variant="form"
         title={t('form.editTitle')}
         trailingCaption={t('form.context')}
-        onClose={() => router.back()}
+        onClose={guard.close}
         closeAccessibilityLabel={t('form.close')}
       />
       {body}
+      <DiscardSheet {...guard.sheet} />
     </View>
   );
 }
