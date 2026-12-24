@@ -470,6 +470,8 @@ function withAlpha(hex: string, alpha: number): string {
 const TAB_HEIGHT = 44;
 const TAB_RADIUS = 12;
 const TAB_BORDER_WIDTH = 1;
+/** Selected segment corner, inset by the dashed border so both curves stay concentric. */
+const TAB_INNER_RADIUS = TAB_RADIUS - TAB_BORDER_WIDTH;
 
 /**
  * Paid / received tab inside the amount block. Its dashed outline has no bottom: it sits on the
@@ -941,10 +943,10 @@ const useStyles = createStyles((t) => ({
     gap: 6,
   },
   tabItemFirst: {
-    borderTopStartRadius: TAB_RADIUS,
+    borderTopStartRadius: TAB_INNER_RADIUS,
   },
   tabItemLast: {
-    borderTopEndRadius: TAB_RADIUS,
+    borderTopEndRadius: TAB_INNER_RADIUS,
   },
   tabLabel: {
     fontFamily: t.fontFamily,

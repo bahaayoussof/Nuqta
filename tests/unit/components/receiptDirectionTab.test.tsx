@@ -85,7 +85,7 @@ test('the card puts the tab at the bottom of the amount block and the currency b
   act(() => tree.unmount());
 });
 
-test('container clips overflow and insets segments by the dashed border width with matching outer radii', () => {
+test('container clips overflow and insets segments by the dashed border width with concentric inner radii', () => {
   const tree = render(tab('RECEIVED'));
   const container = tree.root.find((n) => n.props?.accessibilityRole === 'radiogroup');
   const containerStyle = flat(container.props.style);
@@ -97,9 +97,9 @@ test('container clips overflow and insets segments by the dashed border width wi
   const [paid, received] = radios(tree);
   const firstStyle = flat(paid.props.style);
   const lastStyle = flat(received.props.style);
-  expect(firstStyle.borderTopStartRadius).toBe(12);
+  expect(firstStyle.borderTopStartRadius).toBe(11); // 12 outer minus the 1px border
   expect(firstStyle.borderTopEndRadius).toBeUndefined();
-  expect(lastStyle.borderTopEndRadius).toBe(12);
+  expect(lastStyle.borderTopEndRadius).toBe(11);
   expect(lastStyle.borderTopStartRadius).toBeUndefined();
 
   act(() => tree.unmount());

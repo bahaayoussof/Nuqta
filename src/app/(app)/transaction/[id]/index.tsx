@@ -84,7 +84,6 @@ export default function TransactionDetailsScreen() {
               amountLabel={t('details.amount')}
               currencyLabel={t('form.currency')}
               tone={tone}
-              toneScope="amountBlock"
               amountSlot={
                 <ReceiptAmount
                   value={formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
