@@ -18,15 +18,9 @@
     "EGP": "EGP"
   },
   "balance": {
-    "summaryTitle": "Net balance",
     "row": {
       "positive": "You owe",
       "negative": "Owes you",
-      "settled": "Settled"
-    },
-    "summary": {
-      "positive": "You owe",
-      "negative": "You're owed",
       "settled": "Settled"
     }
   },

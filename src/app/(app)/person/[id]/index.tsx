@@ -27,6 +27,8 @@ import { useMutationToast } from '@/hooks/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { joinIsolated } from '@/lib/bidi';
+import { deriveTotals } from '@/lib/balance';
+import { formatNumber } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
@@ -34,7 +36,7 @@ import { useTimedFlag } from '@/hooks/useTimedFlag';
 const ltr = (text: string) => `⁦${text}⁩`;
 
 /**
- * Person Details: minimal circle-action header, full-width hero card with net balance and stats,
+ * Person Details: minimal circle-action header, full-width hero card with ليك and عليك,
  * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
  * action at the bottom. No BottomNavigation.
  */
@@ -49,17 +51,8 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const {
-    person,
-    balance,
-    retryBalance,
-    transactions,
-    transactionsFailed,
-    retryTransactions,
-    loading,
-    error,
-    retry,
-  } = usePerson(id);
+  const { person, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
+    usePerson(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -91,6 +84,10 @@ export default function PersonDetailsScreen() {
     () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
     [transactions, sortOrder],
   );
+  const totals = useMemo(
+    () => (transactionsFailed ? null : deriveTotals(transactions)),
+    [transactions, transactionsFailed],
+  );
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   const rows = !loading && !error && person ? sortedTransactions : [];
 
@@ -118,26 +115,14 @@ export default function PersonDetailsScreen() {
   } else {
     body = (
       <>
-        {balance ? (
-          <PersonHeroCard
-            name={person.name}
-            subtitle={subtitle || undefined}
-            notes={person.notes}
-            balanceMinor={balance.balanceMinor}
-            status={balance.status}
-            currencyLabel={currencyLabel}
-            transactionCount={transactions.length}
-            lastTransactionDate={transactions[0]?.date}
-          />
-        ) : (
-          // Balance query failed: say so, never show a zero (PR #2 review).
-          <StateView
-            compact
-            icon="alert"
-            title={t('details.balanceFailed')}
-            action={{ label: t('retry'), onPress: retryBalance }}
-          />
-        )}
+        {/* Both totals come from the history itself; unread, none show (the failure is below). */}
+        <PersonHeroCard
+          name={person.name}
+          subtitle={subtitle || undefined}
+          notes={person.notes}
+          totals={totals}
+          currencyLabel={currencyLabel}
+        />
 
         <View style={styles.historyHeader}>
           <Text
@@ -145,6 +130,11 @@ export default function PersonDetailsScreen() {
             style={[styles.sectionTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
           >
             {t('history.title')}
+            {transactions.length > 0 ? (
+              <Text style={[styles.count, { color: colors.textMuted }]}>
+                {` (${formatNumber(transactions.length, i18n.language === 'en' ? 'en' : 'ar')})`}
+              </Text>
+            ) : null}
           </Text>
           <Pressable
             onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
@@ -324,6 +314,9 @@ const useStyles = createStyles((t) => ({
     fontSize: 15,
     fontWeight: '500',
     lineHeight: 22,
+  },
+  count: {
+    fontWeight: '400',
   },
   sortButton: {
     width: 32,

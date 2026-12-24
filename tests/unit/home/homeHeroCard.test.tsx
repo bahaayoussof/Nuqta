@@ -3,7 +3,7 @@ import { Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
-import { KhalisLettering } from '@/features/home/KhalisLettering';
+import { KhalisLettering } from '@/components/KhalisLettering';
 import { Icon } from '@/components/Icon';
 import i18n from '@/i18n';
 

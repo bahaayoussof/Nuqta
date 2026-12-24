@@ -1,165 +1,67 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Pressable, Text, View } from 'react-native';
 
-import type { BalanceStatus } from '@/lib/balance';
-import { formatMonthDay } from '@/lib/dates';
-import { formatAmount, formatNumber } from '@/lib/money';
-
+import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
 import { Icon } from '@/components/Icon';
-import { createStyles, heroCard, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import {
+  createStyles,
+  heroCard,
+  homeHero,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from '@/theme/tokens';
 
 /** A closed note's lines. */
 const NOTE_LINES = 2;
+
+/** The settled خالص beside Home's. */
+const SETTLED_SCALE = 0.6;
+
+/**
+ * The colours start this far above the card, about the height of the page's header: as if they came
+ * from the top of the screen, as at Home. The labels keep Home's contrast on them.
+ */
+const BLOBS_CUT_TOP = 100;
 
 export interface PersonHeroCardProps {
   name: string;
   subtitle?: string;
   notes?: string | null;
-  balanceMinor: bigint;
-  status: BalanceStatus;
+  /** Everything received from this person and everything paid to them; null when not known. */
+  totals: { receivedMinor: bigint; paidMinor: bigint } | null;
   currencyLabel: string;
-  transactionCount: number;
-  lastTransactionDate?: string;
-}
-
-type StateTheme = {
-  glowColor: string;
-  glowOpacity: number;
-  amountColor: string;
-  textShadowColor?: string;
-  chipBg: string;
-  chipText: string;
-  chipBorder: string;
-};
-
-function getStateTheme(
-  status: BalanceStatus,
-  isDark: boolean,
-  colors: ReturnType<typeof useColors>,
-): StateTheme {
-  if (!isDark) {
-    if (status === 'negative') {
-      return {
-        glowColor: heroCard.light.bloom.received.color,
-        glowOpacity: heroCard.light.bloom.received.opacity,
-        amountColor: heroCard.light.stateText.received,
-        chipBg: colors.receivedSurface,
-        chipText: heroCard.light.stateText.received,
-        chipBorder: 'rgba(46, 125, 83, 0.22)',
-      };
-    }
-    if (status === 'positive') {
-      return {
-        glowColor: heroCard.light.bloom.paid.color,
-        glowOpacity: heroCard.light.bloom.paid.opacity,
-        amountColor: heroCard.light.stateText.paid,
-        chipBg: colors.paidSurface,
-        chipText: heroCard.light.stateText.paid,
-        chipBorder: 'rgba(194, 65, 58, 0.22)',
-      };
-    }
-    return {
-      glowColor: heroCard.light.bloom.neutral.color,
-      glowOpacity: heroCard.light.bloom.neutral.opacity,
-      amountColor: heroCard.light.stateText.neutral,
-      chipBg: colors.neutralSurface,
-      chipText: colors.neutral,
-      chipBorder: colors.borderDefault,
-    };
-  }
-
-  if (status === 'negative') {
-    return {
-      glowColor: heroCard.dark.glow.received.color,
-      glowOpacity: heroCard.dark.glow.received.opacity,
-      amountColor: heroCard.dark.stateText.received,
-      textShadowColor: 'rgba(34, 197, 94, 0.28)',
-      chipBg: heroCard.dark.pill.background,
-      chipText: heroCard.dark.stateText.received,
-      chipBorder: heroCard.dark.pill.border,
-    };
-  }
-  if (status === 'positive') {
-    return {
-      glowColor: heroCard.dark.glow.paid.color,
-      glowOpacity: heroCard.dark.glow.paid.opacity,
-      amountColor: heroCard.dark.stateText.paid,
-      textShadowColor: 'rgba(239, 68, 68, 0.28)',
-      chipBg: heroCard.dark.pill.background,
-      chipText: heroCard.dark.stateText.paid,
-      chipBorder: heroCard.dark.pill.border,
-    };
-  }
-  return {
-    glowColor: heroCard.dark.glow.zero.color,
-    glowOpacity: heroCard.dark.glow.zero.opacity,
-    amountColor: heroCard.dark.text.primary,
-    chipBg: heroCard.dark.pill.background,
-    chipText: heroCard.dark.text.secondary,
-    chipBorder: heroCard.dark.pill.border,
-  };
 }
 
 /**
- * Full-width person detail hero card: identity row with the wallet badge, then "net balance" with
- * the status chip on one row (the chip under the wallet), the derived balance, (when transactions exist) count + last transaction date boxes, and
- * the notes last (Zaki, Dec 24): opening a long one only grows the card downward, so nothing above
- * it moves.
+ * Person detail hero card, in Home's look (Zaki, Dec 24): the identity row with the wallet badge,
+ * then ليك (all that was paid to this person) at the start side and عليك (all that was received
+ * from them) below it at the end side; when the two are equal, Home's خالص, smaller. No net
+ * balance. The note is last: opening a long one only grows the card downward, so nothing above it
+ * moves.
  */
 export function PersonHeroCard({
   name,
   subtitle,
   notes,
-  balanceMinor,
-  status,
+  totals,
   currencyLabel,
-  transactionCount,
-  lastTransactionDate,
 }: PersonHeroCardProps) {
   const styles = useStyles();
   const colors = useColors();
-  const isDark = useElevationScheme() === 'dark';
-  const { t, i18n } = useTranslation('persons');
+  const scheme = useElevationScheme();
+  const isDark = scheme === 'dark';
+  const { t } = useTranslation('persons');
   // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
   const [notesOpen, setNotesOpen] = useState(false);
   // Longer than that: only then "More" shows and the note answers to a tap (Zaki, Dec 24).
   const [notesLong, setNotesLong] = useState<boolean | null>(null); // null until measured
-  const { width } = useWindowDimensions();
-  const language = i18n.language === 'en' ? 'en' : 'ar';
-  const isRtl = i18n.dir() === 'rtl';
-  const glowCx = isRtl ? 90 : width - 90;
-
-  const amount = formatAmount(balanceMinor, language);
-  const statusLabel = t(`common:balance.summary.${status}`);
-  const stateTheme = getStateTheme(status, isDark, colors);
 
   const trimmedNotes = notes?.trim();
-  const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
-  const heroWidth = cardSize?.width ?? width;
-  const gradient = isDark ? heroCard.dark.gradient : heroCard.light.gradient;
-  const tone = isDark
-    ? {
-        primary: heroCard.dark.text.primary,
-        label: heroCard.dark.text.secondary,
-        currency: heroCard.dark.text.currency,
-        icon: heroCard.dark.text.icon,
-        badgeBg: heroCard.dark.badge.background,
-        badgeBorder: heroCard.dark.badge.border,
-        statBg: heroCard.dark.statBox.background,
-        statBorder: heroCard.dark.statBox.border,
-      }
-    : {
-        primary: heroCard.light.text.primary,
-        label: heroCard.light.text.label,
-        currency: heroCard.light.text.currency,
-        icon: heroCard.light.text.icon,
-        badgeBg: colors.surfaceSubtle,
-        badgeBorder: colors.borderDefault,
-        statBg: colors.surfaceSubtle,
-        statBorder: colors.borderDefault,
-      };
+  const settled = totals?.receivedMinor === totals?.paidMinor;
+  const card = heroCard[scheme];
+  const tone = card.text;
 
   return (
     <View
@@ -169,206 +71,59 @@ export function PersonHeroCard({
       ]}
     >
       <View
-        onLayout={(e) => {
-          const { width: w, height: h } = e.nativeEvent.layout;
-          setCardSize((prev) =>
-            prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
-          );
-        }}
         style={[
           styles.card,
-          { backgroundColor: gradient.base },
+          { backgroundColor: card.base },
           isDark
             ? { borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.06)' }
             : heroCard.light.border,
         ]}
       >
-        <Svg
-          style={StyleSheet.absoluteFill}
-          width={cardSize?.width}
-          height={cardSize?.height}
-          accessible={false}
-        >
-          <Defs>
-            <LinearGradient
-              id="personHeroBg"
-              x1={gradient.x1}
-              y1={gradient.y1}
-              x2={gradient.x2}
-              y2={gradient.y2}
-            >
-              {gradient.stops.map((stop) => (
-                <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-              ))}
-            </LinearGradient>
-            {isDark ? (
-              <RadialGradient
-                id="personHeroGlow"
-                cx={glowCx}
-                cy={35}
-                rx={heroCard.dark.glow.rx}
-                ry={heroCard.dark.glow.ry}
-                gradientUnits="userSpaceOnUse"
-              >
-                <Stop
-                  offset="0"
-                  stopColor={stateTheme.glowColor}
-                  stopOpacity={stateTheme.glowOpacity}
-                />
-                <Stop
-                  offset={heroCard.dark.glow.midOffset}
-                  stopColor={stateTheme.glowColor}
-                  stopOpacity={0}
-                />
-                <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
-              </RadialGradient>
-            ) : (
-              <RadialGradient
-                id="personHeroGlow"
-                cx={isRtl ? 0 : heroWidth}
-                cy={0}
-                r={heroWidth * heroCard.light.bloom.radiusFactor}
-                gradientUnits="userSpaceOnUse"
-              >
-                <Stop
-                  offset="0"
-                  stopColor={stateTheme.glowColor}
-                  stopOpacity={stateTheme.glowOpacity}
-                />
-                <Stop offset="1" stopColor={stateTheme.glowColor} stopOpacity={0} />
-              </RadialGradient>
-            )}
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#personHeroBg)" />
-          <Rect width="100%" height="100%" fill="url(#personHeroGlow)" />
-        </Svg>
-
-        <View style={styles.topRow}>
-          <View style={styles.identity}>
-            <Text style={[styles.name, { color: tone.primary }]} numberOfLines={2}>
-              {name}
-            </Text>
-            {subtitle ? (
-              <Text style={[styles.subtitle, { color: tone.label }]} numberOfLines={1}>
-                {subtitle}
+        <View style={styles.main}>
+          {/* Behind this part only: they fade out above the note, whatever its length. */}
+          <HeroBlobs base={card.base} settled={settled} cutTop={BLOBS_CUT_TOP} />
+          <View style={styles.topRow}>
+            <View style={styles.identity}>
+              <Text style={[styles.name, { color: tone.primary }]} numberOfLines={2}>
+                {name}
               </Text>
-            ) : null}
-          </View>
-          <View
-            style={[
-              styles.walletBadge,
-              {
-                backgroundColor: tone.badgeBg,
-                borderColor: tone.badgeBorder,
-              },
-            ]}
-          >
-            <Icon name="wallet" size={22} color={tone.icon} />
-          </View>
-        </View>
-
-        <View testID="person-hero-status" style={styles.statusRow}>
-          <Text style={[styles.balanceLabel, { color: tone.label }]}>
-            {t('common:balance.summaryTitle')}
-          </Text>
-          <View
-            style={[
-              styles.chip,
-              {
-                backgroundColor: stateTheme.chipBg,
-                borderColor: stateTheme.chipBorder,
-              },
-            ]}
-          >
-            <View style={[styles.chipDot, { backgroundColor: stateTheme.chipText }]} />
-            <Text style={[styles.chipText, { color: stateTheme.chipText }]}>{statusLabel}</Text>
-          </View>
-        </View>
-
-        <View
-          accessible
-          accessibilityLabel={`${t('common:balance.summaryTitle')}, ${amount} ${currencyLabel}, ${statusLabel}`}
-          style={styles.amountRow}
-        >
-          <View style={styles.amountGroup}>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.4}
+              {subtitle ? (
+                <Text
+                  // Home's name colour, not its grey: this is small text on the strongest colour.
+                  style={[styles.subtitle, { color: homeHero[scheme].greeting.name }]}
+                  numberOfLines={1}
+                >
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            <View
               style={[
-                styles.amount,
-                { color: stateTheme.amountColor },
-                stateTheme.textShadowColor
+                styles.walletBadge,
+                isDark
                   ? {
-                      textShadowColor: stateTheme.textShadowColor,
-                      textShadowOffset: { width: 0, height: 0 },
-                      textShadowRadius: 18,
+                      backgroundColor: heroCard.dark.badge.background,
+                      borderColor: heroCard.dark.badge.border,
                     }
-                  : undefined,
+                  : { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderDefault },
               ]}
             >
-              {amount}
-            </Text>
-            <Text style={[styles.currency, { color: tone.currency }]}>EGP</Text>
+              <Icon name="wallet" size={22} color={tone.icon} />
+            </View>
           </View>
-        </View>
 
-        {transactionCount > 0 ? (
-          <View style={styles.statsRow}>
-            <View
-              style={[
-                styles.statBox,
-                {
-                  borderColor: tone.statBorder,
-                  backgroundColor: tone.statBg,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.statLabel, { color: tone.label }]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
-                {t('details.statsTransactions')}
-              </Text>
-              <Text
-                style={[styles.statValue, { color: tone.primary }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                ellipsizeMode="tail"
-              >
-                {formatNumber(transactionCount, language)}
-              </Text>
+          {totals && settled ? (
+            <HeroSettled subtitle={t('details.settledSubtitle')} scale={SETTLED_SCALE} />
+          ) : totals ? (
+            <View style={styles.sides}>
+              <HeroSides
+                owedToMeMinor={totals.paidMinor}
+                iOweMinor={totals.receivedMinor}
+                currency={currencyLabel}
+              />
             </View>
-            <View
-              style={[
-                styles.statBox,
-                {
-                  borderColor: tone.statBorder,
-                  backgroundColor: tone.statBg,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.statLabel, { color: tone.label }]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
-                {t('details.statsLastTransaction')}
-              </Text>
-              <Text
-                style={[styles.statValue, { color: tone.primary }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                ellipsizeMode="tail"
-              >
-                {lastTransactionDate ? formatMonthDay(lastTransactionDate, i18n.language) : '—'}
-              </Text>
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
 
         {trimmedNotes ? (
           <Pressable
@@ -416,21 +171,23 @@ export function PersonHeroCard({
 
 const useStyles = createStyles((t) => ({
   shadowShell: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
   card: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     borderTopWidth: 1,
-    paddingTop: 20,
-    paddingHorizontal: 20,
     paddingBottom: 14,
     overflow: 'hidden',
+  },
+  main: {
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    paddingBottom: spacing.space2,
+  },
+  sides: {
+    marginTop: spacing.space4,
   },
   topRow: {
     flexDirection: 'row',
@@ -464,7 +221,8 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
   },
   notesRow: {
-    marginTop: spacing.space4, // sets the note apart from the boxes without a line
+    marginTop: spacing.space2, // sets the note apart from the amounts without a line
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
@@ -496,104 +254,5 @@ const useStyles = createStyles((t) => ({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '500',
-  },
-  // Takes the rest of the row, so at a large text size it wraps instead of reaching the chip.
-  balanceLabel: {
-    flex: 1,
-    fontFamily: t.fontFamily,
-    fontSize: 13.5,
-    lineHeight: 18,
-  },
-  amountRow: {
-    marginTop: 16,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  amountGroup: {
-    flexDirection: 'row',
-    direction: 'ltr',
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-    gap: 6,
-    flex: 1,
-    minWidth: 0,
-  },
-  amount: {
-    fontFamily: t.fontFamily,
-    fontSize: 44,
-    fontWeight: '700',
-    letterSpacing: -1.4,
-    lineHeight: 50,
-    includeFontPadding: false,
-    fontVariant: ['tabular-nums'],
-    flexShrink: 1,
-  },
-  currency: {
-    fontFamily: t.fontFamily,
-    fontSize: 12.5,
-    fontWeight: '500',
-    paddingBottom: 6,
-    flexShrink: 0,
-  },
-  statusRow: {
-    marginTop: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  chip: {
-    flexShrink: 0,
-    minHeight: 26, // grows with a large text size
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chipDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  chipText: {
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 16,
-  },
-  statsRow: {
-    marginTop: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  statBox: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4,
-    overflow: 'hidden',
-  },
-  statLabel: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  statValue: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontFamily: t.fontFamily,
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
   },
 }));

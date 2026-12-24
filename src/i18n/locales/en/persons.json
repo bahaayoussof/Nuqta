@@ -70,11 +70,9 @@
     "notesTitle": "Contact notes",
     "delete": "Delete person",
     "backToList": "Back to people",
-    "balanceFailed": "Couldn't load the balance.",
-    "statsTransactions": "Transactions",
+    "settledSubtitle": "Nothing owed between you",
     "notesMore": "More",
     "notesLess": "Less",
-    "statsLastTransaction": "Last transaction",
     "addTransaction": "Add transaction"
   },
   "history": {

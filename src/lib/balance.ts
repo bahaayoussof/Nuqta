@@ -27,9 +27,10 @@ export function deriveBalanceFromTotals(
   return { balanceMinor, status };
 }
 
-export function deriveBalance(items: Iterable<BalanceInput>): {
-  balanceMinor: bigint;
-  status: BalanceStatus;
+/** What was received and what was paid, each as its own total (a person's عليك and ليك). */
+export function deriveTotals(items: Iterable<BalanceInput>): {
+  receivedMinor: bigint;
+  paidMinor: bigint;
 } {
   let receivedMinor = 0n;
   let paidMinor = 0n;
@@ -38,5 +39,13 @@ export function deriveBalance(items: Iterable<BalanceInput>): {
     if (direction === 'RECEIVED') receivedMinor += amount;
     else paidMinor += amount;
   }
+  return { receivedMinor, paidMinor };
+}
+
+export function deriveBalance(items: Iterable<BalanceInput>): {
+  balanceMinor: bigint;
+  status: BalanceStatus;
+} {
+  const { receivedMinor, paidMinor } = deriveTotals(items);
   return deriveBalanceFromTotals(receivedMinor, paidMinor);
 }

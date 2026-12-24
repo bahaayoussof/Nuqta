@@ -70,11 +70,9 @@
     "notesTitle": "ملاحظات التواصل",
     "delete": "حذف الشخص",
     "backToList": "رجوع للأشخاص",
-    "balanceFailed": "تعذّر تحميل الرصيد.",
-    "statsTransactions": "المعاملات",
+    "settledSubtitle": "مفيش فلوس بينكم",
     "notesMore": "المزيد",
     "notesLess": "أقل",
-    "statsLastTransaction": "آخر معاملة",
     "addTransaction": "إضافة معاملة"
   },
   "history": {

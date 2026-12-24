@@ -1,5 +1,5 @@
 // PR #2 review fixes, on rendered screens against the real local store:
-// 1. Person Details: a failed balances query shows "couldn't load the balance" + retry, never a 0.
+// 1. Person Details: when the transactions can't be read, no total shows, never a 0 or خالص.
 // 2. Renaming a person / occasion refreshes a mounted Transaction Details (personName /
 //    occasionTitle live under transactionsKeys.detail(id), not only the list).
 import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -64,27 +64,61 @@ const texts = (t: ReactTestRenderer) =>
   t.root.findAll((n) => n.type === Text).map((n) => String(n.props.children));
 const newClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 
-test('a failed balances query shows the error state with retry, never a 0 balance', async () => {
+const pay = (personId: string, direction: 'PAID' | 'RECEIVED', amountMinor: number) =>
+  transactionsRepository.createTransaction({
+    direction,
+    amountMinor,
+    personId,
+    occasionId: null,
+    date: '2026-11-02',
+    note: null,
+  });
+
+test('ليك and عليك are the sums of the history, and its count is beside the title', async () => {
   const person = await local.seedPerson({ name: 'محمد' });
-  const balances = jest
-    .spyOn(transactionsRepository, 'personBalances')
-    .mockRejectedValueOnce(new Error('store read failed'));
+  const other = await local.seedPerson({ name: 'منى' });
+  await pay(person.id, 'PAID', 1000000);
+  await pay(person.id, 'PAID', 200000);
+  await pay(person.id, 'RECEIVED', 6200000);
+  await pay(other.id, 'RECEIVED', 999900);
   mockParams.id = person.id;
-  const t = i18n.getFixedT('ar', 'persons');
 
   const screen = await render(<PersonDetailsScreen />, newClient());
-  await waitFor(() => texts(screen).includes(t('details.balanceFailed')));
+  await waitFor(() => screen.root.findAllByType(PersonHeroCard).length === 1);
+  const spoken = screen.root
+    .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
+    .map((n) => String(n.props.accessibilityLabel));
+  expect(spoken.some((l) => l.startsWith('ليك فلوس, 12,000'))).toBe(true);
+  expect(spoken.some((l) => l.startsWith('عليك فلوس, 62,000'))).toBe(true);
+  expect(texts(screen)).toContain(' (3)');
+});
 
-  expect(screen.root.findAllByType(PersonHeroCard)).toHaveLength(0);
+test('a failed read of the transactions shows no total, never a 0 or خالص, until a retry', async () => {
+  const person = await local.seedPerson({ name: 'محمد' });
+  await pay(person.id, 'PAID', 5000);
+  const read = jest
+    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .mockRejectedValueOnce(new Error('store read failed'));
+  mockParams.id = person.id;
+  const t = i18n.getFixedT('ar');
+
+  const screen = await render(<PersonDetailsScreen />, newClient());
+  await waitFor(() => texts(screen).includes(t('transactions:loadFailed')));
+
+  // The card still says who it is; only the amounts are missing.
+  expect(texts(screen)).toContain('محمد');
+  expect(screen.root.findByType(PersonHeroCard).props.totals).toBeNull();
+  expect(texts(screen)).not.toContain(t('persons:details.settledSubtitle'));
   expect(texts(screen).some((s) => /^[0٠]([.,٫][0٠]+)?$/.test(s.trim()))).toBe(false);
-  const retry = screen.root.findAll((n) => n.type === Button && n.props.label === t('retry'));
+  const retry = screen.root.findAll(
+    (n) => n.type === Button && n.props.label === t('persons:retry'),
+  );
   expect(retry).toHaveLength(1);
 
-  // Retry reloads the balance (the read works again): the real summary replaces the error.
   await act(async () => retry[0].props.onPress());
-  await waitFor(() => screen.root.findAllByType(PersonHeroCard).length === 1);
-  expect(balances).toHaveBeenCalledTimes(2);
-  expect(texts(screen)).not.toContain(t('details.balanceFailed'));
+  await waitFor(() => texts(screen).includes('50'));
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(texts(screen)).not.toContain(t('transactions:loadFailed'));
 });
 
 test('renaming a person refreshes a mounted Transaction Details', async () => {
