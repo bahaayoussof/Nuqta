@@ -13,7 +13,7 @@ export function displayNameErrorKey(typed: string, initial = ''): string | null 
   if (name.length > PERSON_NAME_MAX_LENGTH) return 'backup:start.nameTooLong';
   // The name it opened with (an older one, or the Google account's) saves unchanged.
   if (name === cleanName(initial)) return null;
-  const problem = nameProblem(name);
+  const problem = nameProblem(name, 'user');
   if (problem === 'symbols') return 'backup:start.nameSymbols';
   if (problem === 'tooShort') return 'backup:start.nameTooShort';
   return null;
