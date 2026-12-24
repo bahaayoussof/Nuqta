@@ -327,11 +327,6 @@ export function TransactionForm({
                         field.onChange(iso);
                         closeSheet();
                       }}
-                      clearLabel={t('occasions:date.today')}
-                      onClear={() => {
-                        field.onChange(transactionDefaultValues().date);
-                        closeSheet();
-                      }}
                       navigationLabels={{
                         prevMonth: t('occasions:date.prevMonth'),
                         nextMonth: t('occasions:date.nextMonth'),

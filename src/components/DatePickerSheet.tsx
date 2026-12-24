@@ -31,7 +31,7 @@ import {
  * calendar inside the shared `BottomSheet`. Month/year navigation, weekday row starting Saturday
  * (ar) / Sunday (en), today ringed, the selected day filled. Names come from `Intl` in the app
  * language, not the device's. Tapping a day calls `onSelect` (the caller closes); the clear action
- * shows only when a date is selected.
+ * is for an optional date only, and shows only when a date is selected.
  */
 export interface DatePickerSheetProps {
   visible: boolean;
@@ -41,8 +41,8 @@ export interface DatePickerSheetProps {
   /** `YYYY-MM-DD` or `null`. */
   selected: string | null;
   onSelect: (iso: string) => void;
-  clearLabel: string;
-  onClear: () => void;
+  /** For a date that may be empty; without it the sheet has no button. */
+  clear?: { label: string; onPress: () => void };
   navigationLabels: { prevMonth: string; nextMonth: string; prevYear: string; nextYear: string };
   /** Announced after today's date (the ring alone is visual only). */
   todayLabel: string;
@@ -164,8 +164,7 @@ export function DatePickerSheet({
   onClose,
   selected,
   onSelect,
-  clearLabel,
-  onClear,
+  clear,
   navigationLabels,
   todayLabel,
 }: DatePickerSheetProps) {
@@ -214,7 +213,7 @@ export function DatePickerSheet({
       title={title}
       closeAccessibilityLabel={closeAccessibilityLabel}
       onClose={onClose}
-      secondaryAction={opened && selected ? { label: clearLabel, onPress: onClear } : undefined}
+      secondaryAction={opened && selected ? clear : undefined}
     >
       {opened ? (
         <View style={styles.calendar}>

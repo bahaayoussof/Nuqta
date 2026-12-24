@@ -11,7 +11,7 @@ import { FormSelector } from '@/components/FormSelector';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
-import { formatCalendarDate } from '@/lib/dates';
+import { formatCalendarDate, todayIso } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
 import { occasionTypeIcon } from './occasionTypes';
@@ -129,7 +129,12 @@ export function OccasionForm({
                 label={t('form.date')}
                 placeholder={t('form.datePlaceholder')}
                 value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
-                onPress={() => openSheet('date')}
+                onPress={() => {
+                  // An empty date opens on today, and the field takes it (Zaki, Dec 24): what the
+                  // sheet shows chosen is what gets saved, also when it is closed without a tap.
+                  if (!field.value) field.onChange(todayIso());
+                  openSheet('date');
+                }}
                 accessibilityHint={t('form.selectHint')}
               />
               <DatePickerSheet
@@ -142,10 +147,12 @@ export function OccasionForm({
                   field.onChange(iso);
                   closeSheet();
                 }}
-                clearLabel={t('date.clear')}
-                onClear={() => {
-                  field.onChange('');
-                  closeSheet();
+                clear={{
+                  label: t('date.clear'),
+                  onPress: () => {
+                    field.onChange('');
+                    closeSheet();
+                  },
                 }}
                 navigationLabels={{
                   prevMonth: t('date.prevMonth'),

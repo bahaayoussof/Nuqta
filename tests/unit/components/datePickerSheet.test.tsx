@@ -28,8 +28,7 @@ function props(visible: boolean): DatePickerSheetProps {
     selected: '2026-03-14',
     // A new function on every render, as the forms pass it.
     onSelect: () => undefined,
-    clearLabel: 'Clear',
-    onClear: () => undefined,
+    clear: { label: 'Clear', onPress: () => undefined },
     navigationLabels: { prevMonth: 'p', nextMonth: 'n', prevYear: 'py', nextYear: 'ny' },
     todayLabel: 'today',
   };

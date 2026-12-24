@@ -13,7 +13,7 @@ import {
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
-import { formatCalendarDate, todayIso } from '@/lib/dates';
+import { formatCalendarDate } from '@/lib/dates';
 import { cleanName } from '@/lib/names';
 import { type AmountError, amountInputChange, formatAmountInput, parseAmount } from '@/lib/money';
 
@@ -197,11 +197,6 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
         selected={draft?.date ?? null}
         onSelect={(iso) => {
           set({ date: iso });
-          setPicking(false);
-        }}
-        clearLabel={t('occasions:date.today')}
-        onClear={() => {
-          set({ date: todayIso() });
           setPicking(false);
         }}
         navigationLabels={{
