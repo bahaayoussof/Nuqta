@@ -445,6 +445,17 @@ describe('OccasionHeroCard note', () => {
       expect(now(x, y)).toBeCloseTo(before(x, y));
   });
 
+  // Phone report, Dec 24: "Last transaction 24 Decem..." ran past the card at font size 1.3.
+  test('the two boxes wrap instead of being cut, and the date is never shortened', () => {
+    const root = show(null);
+    const date = root.findAllByType(Text).find((n) => n.props.children === '10 ديسمبر 2026')!;
+    expect(date.props.numberOfLines).toBeUndefined();
+    expect(flatStyle(date).flexShrink).toBe(1);
+    const styles = root.findAllByType(View).map(flatStyle);
+    expect(styles.filter((st) => st?.flexWrap === 'wrap' && st.gap === 8)).toHaveLength(1);
+    expect(styles.filter((st) => st?.maxWidth === '100%' && st.borderWidth === 1)).toHaveLength(2);
+  });
+
   test('no note, or only spaces: nothing extra', () => {
     expect(show('  ').findAllByProps({ testID: 'hero-note-measure' })).toHaveLength(0);
   });

@@ -229,7 +229,7 @@ export function OccasionHeroCard({
                 <Text style={[styles.statLabel, { color: mutedColor }]}>
                   {t('details.statsLastTransaction')}
                 </Text>
-                <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
+                <Text style={[styles.statValue, { color: statValueColor }]}>
                   {lastTransactionDate
                     ? formatCalendarDate(lastTransactionDate, i18n.language)
                     : '—'}
@@ -327,9 +327,11 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
     flexShrink: 0,
   },
+  // At a large text size the second box goes under the first instead of past the card's edge.
   statsRow: {
     marginTop: 18,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 8,
   },
@@ -337,6 +339,7 @@ const useStyles = createStyles((t) => ({
     marginTop: spacing.space4,
   },
   statBox: {
+    maxWidth: '100%',
     borderWidth: 1,
     borderRadius: 12,
     paddingVertical: 7,
@@ -351,6 +354,7 @@ const useStyles = createStyles((t) => ({
     lineHeight: 16,
   },
   statValue: {
+    flexShrink: 1,
     fontFamily: t.fontFamily,
     fontSize: 12.5,
     fontWeight: '500',
