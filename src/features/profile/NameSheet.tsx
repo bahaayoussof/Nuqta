@@ -29,7 +29,8 @@ export type NameSheetProps = {
   onClose: () => void;
   /**
    * Called with the cleaned name (`cleanName`) once it follows the name rule (`lib/names`) or is
-   * the unchanged `initial`; otherwise the button shows why under the field.
+   * the unchanged `initial`. Otherwise nothing is saved, the sheet stays open with what was
+   * typed, and the field says why.
    */
   onSave: (name: string) => void;
 };
@@ -48,13 +49,14 @@ export function NameSheet({
   const [name, setName] = useState(initial);
   // Each opening starts from `initial` (adjusting state while rendering, not in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
-  // The error shows once the button was pressed, so typing the first letters shows none.
-  const [tried, setTried] = useState(false);
+  // The error shows as soon as the typed name breaks the rule, and stays while it does, so a
+  // press never looks like a save that then went back to the old name (Zaki, Dec 24).
+  const [edited, setEdited] = useState(false);
   if (visible !== wasVisible) {
     setWasVisible(visible);
     if (visible) {
       setName(initial);
-      setTried(false);
+      setEdited(false);
     }
   }
 
@@ -72,7 +74,7 @@ export function NameSheet({
         label: buttonLabel,
         disabled: cleaned === '',
         onPress: () => {
-          setTried(true);
+          setEdited(true);
           if (errorKey === null) onSave(cleaned);
         },
       }}
@@ -86,8 +88,11 @@ export function NameSheet({
         autoComplete="name"
         textContentType="name"
         value={name}
-        onChangeText={setName}
-        errorText={tried && errorKey ? t(errorKey) : undefined}
+        onChangeText={(text) => {
+          setName(text);
+          setEdited(true);
+        }}
+        errorText={edited && errorKey ? t(errorKey) : undefined}
       />
     </BottomSheet>
   );
