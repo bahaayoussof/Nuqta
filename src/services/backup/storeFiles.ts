@@ -304,6 +304,68 @@ const INVALID_WHERE: Record<RecordTable, { where: string; params: SqlParam[] }> 
   },
 };
 
+/**
+ * Ids of staged transactions whose person or occasion is not in the staged copy itself. For a
+ * restore the staged copy is the whole notebook, so such a row has nothing to point at (a merge
+ * also looks in this device's copy: `ORPHAN_TRANSACTION_IDS`).
+ */
+const RESTORE_ORPHAN_IDS = `
+  SELECT id FROM transactions
+  WHERE person_id NOT IN (SELECT id FROM persons)
+     OR (occasion_id IS NOT NULL AND occasion_id NOT IN (SELECT id FROM occasions))
+`;
+
+/**
+ * Before a restore replaces the store with the staged backup: drops from the staged copy the rows
+ * a merge would skip (`INVALID_WHERE`: lengths, types, the amount range, real dates), then the
+ * transactions left pointing at nothing, and returns them so they are reported like a merge's.
+ * Staging alone only drops what migration 3 refuses, and a backup already at this schema runs no
+ * migration, so without this a restore took its rows on trust (review Dec 24). The backup file on
+ * Drive is never changed; only this staged copy, which the restore then moves into place.
+ */
+export async function dropInvalidIncomingRows(): Promise<SkippedRow[]> {
+  let db;
+  try {
+    db = await openDb(INCOMING);
+  } catch (e) {
+    throw new BackupError('corrupt', e);
+  }
+  const skipped: SkippedRow[] = [];
+  try {
+    await db.withExclusiveTransactionAsync(async (tx) => {
+      const drop = async (table: RecordTable, ids: string[], reason: SkippedReason) => {
+        for (const id of ids) {
+          skipped.push({ table, id, reason });
+          await tx.runAsync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+        }
+      };
+      for (const table of RECORD_TABLES) {
+        const { where, params } = INVALID_WHERE[table];
+        const rows = await tx.getAllAsync<{ id: string }>(
+          `SELECT id FROM ${table} WHERE ${where}`,
+          params,
+        );
+        await drop(
+          table,
+          rows.map((r) => r.id),
+          'invalid_data',
+        );
+      }
+      const orphans = await tx.getAllAsync<{ id: string }>(RESTORE_ORPHAN_IDS);
+      await drop(
+        'transactions',
+        orphans.map((r) => r.id),
+        'orphaned_references',
+      );
+    });
+  } catch (e) {
+    throw toBackupError(e);
+  } finally {
+    await db.closeAsync().catch(() => undefined);
+  }
+  return skipped;
+}
+
 /** Why a merge skipped a row: it breaks the app's limits, or it points at a person or occasion that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
 export type SkippedReason = 'invalid_data' | 'orphaned_references';
 

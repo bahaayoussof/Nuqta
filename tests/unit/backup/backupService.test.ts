@@ -593,6 +593,28 @@ test('restore replaces this device’s data with Drive’s newest backup', async
   expect((await readBackupState()).conflict).toBeNull();
 });
 
+test('restore drops the backup’s bad rows instead of taking them on trust', async () => {
+  // A backup at this schema runs no migration, so before the Dec 24 fix nothing checked its rows.
+  putOnDrive(
+    await otherDeviceBytes([['b', 'Basma', 1]], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+    }),
+    'dev-other',
+    clock - 1000,
+  );
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma']);
+  expect(await ids('occasions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
+  });
+  expect(leftovers()).toEqual([]);
+});
+
 test('a backup from a newer app version is refused and this device’s data stays', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]], 99), 'dev-other', clock);

@@ -160,6 +160,7 @@
       "nameTooLong": "Name longer than 100 characters",
       "badAmount": "The amount isn't a valid number",
       "negativeAmount": "The amount is negative",
+      "badDate": "The date couldn't be read; pick it in Edit",
       "noteTooLong": "Note longer than 500 characters"
     },
     "edit": {

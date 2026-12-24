@@ -4,11 +4,7 @@ import Constants from 'expo-constants';
 
 import { reportError } from '@/services/diagnostics/sentry';
 import { deleteDbFiles } from '@/services/db/dbFiles';
-import {
-  currentStoreOrNull,
-  type LocalStore,
-  requireCurrentStore,
-} from '@/services/db/localStore';
+import { currentStoreOrNull, type LocalStore, requireCurrentStore } from '@/services/db/localStore';
 import { SCHEMA_VERSION } from '@/services/db/schema';
 
 import { exclusive } from './backupQueue';
@@ -29,6 +25,7 @@ import { BackupError, type BackupErrorCode, toBackupError } from './errors';
 import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
+  dropInvalidIncomingRows,
   fileChunkReader,
   mergeIncoming,
   replaceWithIncoming,
@@ -74,7 +71,6 @@ export function setBackupDeps(deps: BackupDeps | null): void {
   resetBackoff();
   lastOnline = null;
 }
-
 
 /**
  * An unexpected backup failure is a bug, not a condition the screens explain: report the
@@ -612,6 +608,13 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
         return { latest: found };
       });
       const stagedSkipped = await stageIncomingFile();
+      // A restore takes the whole staged copy: drop the rows a merge would skip first.
+      stagedSkipped.push(
+        ...(await dropInvalidIncomingRows().catch(async (e) => {
+          await discardIncoming();
+          throw e;
+        })),
+      );
       const store = await replaceWithIncoming().catch(async (e) => {
         await discardIncoming();
         throw e;

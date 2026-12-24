@@ -42,11 +42,35 @@ export type OpenDb = Db & { closeAsync(): Promise<void> };
 export const OPEN_PRAGMAS =
   'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;';
 
+const foreignKeyViolations = async (txn: Db) =>
+  (await txn.getAllAsync<{ n: number }>('SELECT count(*) AS n FROM pragma_foreign_key_check'))[0]
+    ?.n ?? 0;
+
+/**
+ * Runs `fn` inside a transaction that expo-sqlite opened on a connection of its own.
+ *
+ * `withExclusiveTransactionAsync` opens a NEW native connection for every transaction (expo-sqlite
+ * 58 `Transaction.createAsync`), and that connection gets none of `OPEN_PRAGMAS`: foreign keys and
+ * `secure_delete` are off there, and every write of the app goes through it. `secure_delete` can
+ * be turned on inside the transaction, so it is. `foreign_keys` can't (SQLite ignores the pragma
+ * inside a transaction), so the keys are checked by hand instead: the transaction fails, and
+ * rolls back, when it leaves more rows breaking a key than it found. Counting before and after,
+ * not refusing any violation, keeps a store that already holds an orphan (written while the keys
+ * were off) writable.
+ */
+export async function guardedTransaction(txn: Db, fn: (txn: Db) => Promise<void>): Promise<void> {
+  await txn.execAsync('PRAGMA secure_delete = ON');
+  const before = await foreignKeyViolations(txn);
+  await fn(txn);
+  if ((await foreignKeyViolations(txn)) > before) throw new LocalStoreError('orphaned_references');
+}
+
 const wrap = (db: SQLite.SQLiteDatabase): Db => ({
   execAsync: (sql) => db.execAsync(sql),
   runAsync: (sql, params = []) => db.runAsync(sql, params),
   getAllAsync: (sql, params = []) => db.getAllAsync(sql, params),
-  withExclusiveTransactionAsync: (fn) => db.withExclusiveTransactionAsync((txn) => fn(wrap(txn))),
+  withExclusiveTransactionAsync: (fn) =>
+    db.withExclusiveTransactionAsync((txn) => guardedTransaction(wrap(txn), fn)),
 });
 
 /** Opens (creating if missing) `fileName` in expo-sqlite's default directory. */
