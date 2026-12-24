@@ -29,8 +29,10 @@ export const colorsLight = {
   sheetDivider: '#E2E8F0',
 
   textPrimary: '#0F172A',
-  textSecondary: '#667085',
-  textMuted: '#64748B',
+  // The greys, `received`, `success` and `warning` read at 4.5:1 or more on `surface` and on
+  // `background` (audit Dec 24, #16). tests/unit/lib/contrast.test.ts holds them to it.
+  textSecondary: '#5F6C80',
+  textMuted: '#5F6C80',
   textDisabled: '#CBD5E1',
   textInverse: '#FFFFFF',
 
@@ -43,7 +45,7 @@ export const colorsLight = {
   primarySubtle: '#E4E9F0',
   primaryText: '#FFFFFF',
 
-  received: '#16A34A',
+  received: '#15793A',
   receivedSurface: '#DCFCE7',
   paid: '#DC2626',
   paidSurface: '#FEE2E2',
@@ -61,8 +63,8 @@ export const colorsLight = {
   // semantic role is feedback-info, which is what is reused here rather than inventing a new hue.
   focus: '#0284C7',
   error: '#DC2626',
-  success: '#16A34A',
-  warning: '#D97706',
+  success: '#15793A',
+  warning: '#A64B08',
   // 004 blocked-record badge (DESIGN.md §43 Sync state): the warning hue at a subtle surface tone.
   warningSurface: '#FEF3C7',
 
@@ -94,7 +96,7 @@ export const colorsDark = {
 
   textPrimary: '#F8FAFC',
   textSecondary: '#94A3B8',
-  textMuted: '#64748B',
+  textMuted: '#8492A6',
   textDisabled: '#334155',
   textInverse: '#0F172A',
 

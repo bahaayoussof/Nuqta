@@ -1,6 +1,5 @@
-// 005 T041 (US1): Add transaction — the form's real React Hook Form pipeline, the save mutation
-// behind the screen and the screen's view-model helpers (repo precedent: no rendered screens).
-import { MutationObserver, QueryClient } from '@tanstack/react-query';
+// 005 T041 (US1): Add transaction — the form's real React Hook Form pipeline and the screen's
+// view-model helpers (repo precedent: no rendered screens).
 import { createFormControl, type FieldErrors } from 'react-hook-form';
 
 import {
@@ -16,16 +15,9 @@ import {
   personPickerOptions,
   recordScreenState,
 } from '@/features/transactions/TransactionForm';
-import { saveTransactionMutationOptions } from '@/features/transactions/useTransactions';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
-
-import { openLocalHarness } from '../../helpers/localStoreHarness';
-
-jest.mock('expo-crypto', () => ({
-  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
-}));
 
 const person = (id: string, over: Partial<Person> = {}): Person =>
   ({

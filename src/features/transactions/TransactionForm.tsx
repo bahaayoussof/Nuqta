@@ -148,7 +148,7 @@ export function TransactionForm({
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
   const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+  const placeholderColor = colors.textMuted;
   const direction = useWatch({ control, name: 'direction' });
   const directionColor = useDirectionColor(direction);
 
