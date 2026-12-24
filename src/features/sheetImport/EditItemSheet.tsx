@@ -116,6 +116,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   return (
     <>
       <BottomSheet
+        card={false}
         visible={item !== null && draft !== null && !picking}
         title={t('settings:sheetImport.edit.title')}
         closeAccessibilityLabel={t('settings:sheetImport.close')}
@@ -212,8 +213,9 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
 }
 
 const useStyles = createStyles((t) => ({
-  // The sheet's card adds no padding.
-  body: { padding: spacing.space4, gap: spacing.space4 },
+  // The receipt is the sheet's card. It and the segment bring their own margins, the segment's top
+  // one being the gap the header already leaves; the bottom is room for the receipt's shadow.
+  body: { marginTop: -spacing.space4, paddingBottom: spacing.space2 },
   error: {
     marginTop: 8,
     textAlign: 'center',

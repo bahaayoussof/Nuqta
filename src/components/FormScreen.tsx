@@ -25,8 +25,9 @@ export interface FormScreenProps {
   errorText: string | null;
   children: ReactNode;
   /**
-   * Inside a `BottomSheet` with `fill="content"`: as tall as the form, scrolling once the sheet is
-   * at its cap. The sheet itself moves above the keyboard.
+   * Inside a `BottomSheet` with `fill="content"` and `card={false}`: the fields' card and the save
+   * button sit on the sheet itself, as tall as the form, scrolling once the sheet is at its cap.
+   * The sheet itself moves above the keyboard and clears the gesture bar.
    */
   inSheet?: boolean;
 }
@@ -55,7 +56,10 @@ export function FormScreen({
       enabled={!inSheet}
       keyboardVerticalOffset={-insets.bottom}
     >
-      <AppScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <AppScrollView
+        contentContainerStyle={[styles.content, inSheet && styles.sheetContent]}
+        keyboardShouldPersistTaps="handled"
+      >
         {identityIcon ? (
           <View
             style={styles.identity}
@@ -88,11 +92,16 @@ export function FormScreen({
       <View
         style={[
           styles.footer,
-          {
-            backgroundColor: colors.background,
-            borderTopColor: colors.divider,
-            paddingBottom: insets.bottom + spacing.space4,
-          },
+          inSheet
+            ? styles.sheetFooter
+            : [
+                styles.pageFooter,
+                {
+                  backgroundColor: colors.background,
+                  borderTopColor: colors.divider,
+                  paddingBottom: insets.bottom + spacing.space4,
+                },
+              ],
         ]}
       >
         {errorText && !pending ? (
@@ -148,9 +157,21 @@ const useStyles = createStyles((t) => ({
   },
   footer: {
     gap: spacing.space2,
-    paddingTop: spacing.space4,
     paddingHorizontal: spacing.space4,
+  },
+  pageFooter: {
+    paddingTop: spacing.space4,
     borderTopWidth: hairlineWidth,
+  },
+  // The gaps every sheet has: 16 under its title (the header's own), 20 between the card and the
+  // button (12 of it inside the scroll, so the card's shadow is not cut), 24 under the button.
+  sheetContent: {
+    paddingTop: 0,
+    paddingBottom: spacing.space3,
+  },
+  sheetFooter: {
+    paddingTop: spacing.space2,
+    paddingBottom: spacing.space6,
   },
   error: {
     fontFamily: t.fontFamily,

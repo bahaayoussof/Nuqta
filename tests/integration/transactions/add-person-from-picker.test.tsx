@@ -1,17 +1,19 @@
 // Improvement 7: someone new can be added from the person picker without leaving the transaction, and
 // the person form says when the name or the phone number is already in the notebook.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { KeyboardAvoidingView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import EditPersonScreen from '@/app/(app)/person/[id]/edit';
 import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
+import { AppScrollView } from '@/components/AppScrollView';
+import { Card } from '@/components/Card';
 import { FormScreen } from '@/components/FormScreen';
 import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { PersonSearchRow } from '@/features/transactions/PersonSearchRow';
 import i18n from '@/i18n';
-import { colorsLight } from '@/theme/tokens';
+import { colorsLight, radius, spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
@@ -151,7 +153,9 @@ test('the add-person sheet has no icon, no caption and no balance note; the page
   await settle();
   const sheet = tree!.root.findAllByType(AddPersonSheet).find((n) => n.props.visible)!;
   const shown = sheet.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
-  expect(shown).toContain(i18n.t('persons:form.addTitle'));
+  // Zaki: the title is "إضافة شخص" here; the page keeps "إضافة شخص جديد".
+  expect(shown).toContain('إضافة شخص');
+  expect(shown).not.toContain(i18n.t('persons:form.addTitle'));
   for (const extra of extras) expect(shown).not.toContain(extra);
   expect(sheet.findByType(FormScreen).props.identityIcon).toBeUndefined();
 
@@ -178,6 +182,50 @@ test('the add-person sheet has no icon, no caption and no balance note; the page
   await show(<NewPersonScreen />);
   for (const extra of extras) expect(texts()).toContain(extra);
   expect(tree!.root.findByType(FormScreen).props.identityIcon).toBe('user');
+});
+
+// Zaki, Dec 24: one card (the fields), with the save button on the sheet under it.
+test('the add-person sheet is one card on the sheet; the page keeps its own bottom bar', async () => {
+  const flat = (n: ReactTestInstance) => StyleSheet.flatten(n.props.style) as ViewStyle;
+  /** The bar the save button sits in: the nearest view around it with side padding. */
+  const saveBar = (form: ReactTestInstance) => {
+    let node = form.findByProps({ label: i18n.t('persons:form.save') }).parent!;
+    while (node.type !== View || !flat(node)?.paddingHorizontal) node = node.parent!;
+    return flat(node);
+  };
+  await local.seedPerson({ name: 'محمد' });
+  await show(<NewTransactionScreen />);
+  await tap(i18n.t('transactions:form.person'));
+  await act(async () => addButton().props.onPress());
+  await settle();
+  const form = tree!.root
+    .findAllByType(AddPersonSheet)
+    .find((n) => n.props.visible)!
+    .findByType(FormScreen);
+  // The fields' own card, with the sheet card's fill, and no card around it.
+  const [card, ...others] = form.findAllByType(Card);
+  expect(others).toEqual([]);
+  expect(flat(card.findAllByType(View)[0])).toMatchObject({
+    backgroundColor: colorsLight.sheetCard,
+    borderRadius: radius.lg,
+  });
+  for (let node = form.parent; node; node = node.parent) expect(node.type).not.toBe(Card);
+  // Card and button share the sheet's side margin; the bar has no fill and no line of its own.
+  const content = StyleSheet.flatten(
+    form.findByType(AppScrollView).props.contentContainerStyle,
+  ) as ViewStyle;
+  const bar = saveBar(form);
+  expect(content.padding).toBe(spacing.space4);
+  expect(bar.paddingHorizontal).toBe(spacing.space4);
+  expect(bar.backgroundColor).toBeUndefined();
+  expect(bar.borderTopWidth).toBeUndefined();
+
+  await act(async () => tree?.unmount());
+  await show(<NewPersonScreen />);
+  const page = saveBar(tree!.root.findByType(FormScreen));
+  expect(page.backgroundColor).toBe(colorsLight.background);
+  expect(page.borderTopWidth).toBeGreaterThan(0);
+  expect(texts()).toContain(i18n.t('persons:form.addTitle'));
 });
 
 test('a name or a phone number that is already there gets a hint, and still saves', async () => {

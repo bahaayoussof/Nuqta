@@ -18,6 +18,7 @@ import { Icon } from './Icon';
 import { textDirection } from '@/lib/bidi';
 import {
   createStyles,
+  SheetScope,
   spacing,
   useColors,
   useElevationScheme,
@@ -663,8 +664,10 @@ export function ReceiptCard({
     }
   };
 
-  const gradientStart = isDark ? '#151E2A' : colors.surface;
-  const gradientEnd = isDark ? '#111925' : colors.surface;
+  // On a sheet the page's dark receipt is too close to the sheet's own colour: the sheet's card one.
+  const inSheet = useContext(SheetScope);
+  const gradientStart = isDark && !inSheet ? '#151E2A' : colors.surface;
+  const gradientEnd = isDark && !inSheet ? '#111925' : colors.surface;
   const labelColor = colors.textMuted;
   const currencyColor = colors.textMuted;
   const perforationStroke = perforationColor(isDark, colors.textMuted);

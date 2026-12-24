@@ -24,6 +24,7 @@
   "retry": "Try again",
   "form": {
     "addTitle": "Add person",
+    "addSheetTitle": "Add person",
     "context": "People",
     "identityCaption": "Contact details to find and follow up with them",
     "name": "Full name *",

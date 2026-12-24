@@ -53,6 +53,8 @@ export interface BottomSheetProps {
   onClose: () => void;
   /** The body; it sits in one card under the header and scrolls inside it. */
   children?: ReactNode;
+  /** False for a body that is already a card of its own (a form, a receipt): no card in a card. */
+  card?: boolean;
   /** Between the header and the card, outside it (a picker's search). */
   above?: ReactNode;
   /**
@@ -96,6 +98,7 @@ export function BottomSheet({
   closeAccessibilityLabel,
   onClose,
   children,
+  card = true,
   above,
   message,
   fill = false,
@@ -166,6 +169,20 @@ export function BottomSheet({
         disabled={primaryAction.disabled}
       />
     ) : null;
+
+  const body =
+    fill || !scrolls ? (
+      children
+    ) : (
+      <AppScrollView keyboardShouldPersistTaps="handled">
+        {message ? (
+          <View style={styles.message}>
+            <Text style={[styles.messageText, { color: colors.textSecondary }]}>{message}</Text>
+          </View>
+        ) : null}
+        {children}
+      </AppScrollView>
+    );
 
   const footer = hasFooter ? (
     <View
@@ -297,22 +314,11 @@ export function BottomSheet({
             <SheetScope.Provider value>
               <View style={fill === true ? styles.fillBody : styles.body}>
                 {above ? <View style={styles.above}>{above}</View> : null}
-                <Card style={[styles.card, fill === true && styles.cardFill]}>
-                  {fill || !scrolls ? (
-                    children
-                  ) : (
-                    <AppScrollView keyboardShouldPersistTaps="handled">
-                      {message ? (
-                        <View style={styles.message}>
-                          <Text style={[styles.messageText, { color: colors.textSecondary }]}>
-                            {message}
-                          </Text>
-                        </View>
-                      ) : null}
-                      {children}
-                    </AppScrollView>
-                  )}
-                </Card>
+                {card ? (
+                  <Card style={[styles.card, fill === true && styles.cardFill]}>{body}</Card>
+                ) : (
+                  body
+                )}
               </View>
             </SheetScope.Provider>
           ) : null}
