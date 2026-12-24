@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, Text, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import Svg, {
   Defs,
   LinearGradient,
@@ -20,6 +13,7 @@ import Svg, {
 import { formatAmount } from '@/lib/money';
 import { createStyles, homeHero, useElevationScheme } from '@/theme/tokens';
 
+import { FillSvg } from './FillSvg';
 import { KhalisLettering } from './KhalisLettering';
 
 /*
@@ -153,15 +147,8 @@ export function HeroBlobs({
   const { width: windowWidth } = useWindowDimensions();
   const tone = homeHero[useElevationScheme()];
   const isRtl = i18n.dir() === 'rtl';
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-
-  const w = size?.width ?? windowWidth;
-  const h = size?.height ?? 320;
-  const k = w / DESIGN_WIDTH;
-  const startX = (x: number) => (isRtl ? w - x * k : x * k);
   const main: Blob = settled ? tone.blob.settled : tone.blob.received;
   const soft: Blob = settled ? tone.blob.settledSoft : tone.blob.warm;
-  const fadeFrom = h * 0.62;
 
   const blobGradient = (id: string, blob: Blob, cx: number, cy: number, r: number) => (
     <RadialGradient id={id} cx={cx} cy={cy} r={r} gradientUnits="userSpaceOnUse">
@@ -171,47 +158,53 @@ export function HeroBlobs({
   );
 
   return (
-    <View
-      style={StyleSheet.absoluteFill}
-      pointerEvents="none"
-      onLayout={(e) => {
-        const { width: lw, height: lh } = e.nativeEvent.layout;
-        setSize((prev) =>
-          prev && prev.width === lw && prev.height === lh ? prev : { width: lw, height: lh },
+    <FillSvg>
+      {(size) => {
+        const w = size?.width ?? windowWidth;
+        const h = size?.height ?? 320;
+        const k = w / DESIGN_WIDTH;
+        const startX = (x: number) => (isRtl ? w - x * k : x * k);
+        const fadeFrom = h * 0.62;
+        return (
+          <>
+            <Defs>
+              {blobGradient(
+                'heroMain',
+                main,
+                startX(DESIGN_WIDTH * 0.05),
+                -10 * k - cutTop,
+                330 * k,
+              )}
+              {blobGradient('heroSoft', soft, startX(DESIGN_WIDTH * 0.55), h * 0.34, 160 * k)}
+              {settled
+                ? null
+                : blobGradient(
+                    'heroPaid',
+                    tone.blob.paid,
+                    startX(DESIGN_WIDTH + 20),
+                    h * 0.62,
+                    250 * k,
+                  )}
+              <LinearGradient
+                id="heroFade"
+                x1="0"
+                y1={fadeFrom}
+                x2="0"
+                y2={h}
+                gradientUnits="userSpaceOnUse"
+              >
+                <Stop offset="0" stopColor={base} stopOpacity={0} />
+                <Stop offset="1" stopColor={base} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width={w} height={h} fill="url(#heroMain)" />
+            <Rect width={w} height={h} fill="url(#heroSoft)" />
+            {settled ? null : <Rect width={w} height={h} fill="url(#heroPaid)" />}
+            <Rect y={fadeFrom} width={w} height={h - fadeFrom} fill="url(#heroFade)" />
+          </>
         );
       }}
-    >
-      <Svg style={StyleSheet.absoluteFill} width={w} height={h} accessible={false}>
-        <Defs>
-          {blobGradient('heroMain', main, startX(DESIGN_WIDTH * 0.05), -10 * k - cutTop, 330 * k)}
-          {blobGradient('heroSoft', soft, startX(DESIGN_WIDTH * 0.55), h * 0.34, 160 * k)}
-          {settled
-            ? null
-            : blobGradient(
-                'heroPaid',
-                tone.blob.paid,
-                startX(DESIGN_WIDTH + 20),
-                h * 0.62,
-                250 * k,
-              )}
-          <LinearGradient
-            id="heroFade"
-            x1="0"
-            y1={fadeFrom}
-            x2="0"
-            y2={h}
-            gradientUnits="userSpaceOnUse"
-          >
-            <Stop offset="0" stopColor={base} stopOpacity={0} />
-            <Stop offset="1" stopColor={base} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect width={w} height={h} fill="url(#heroMain)" />
-        <Rect width={w} height={h} fill="url(#heroSoft)" />
-        {settled ? null : <Rect width={w} height={h} fill="url(#heroPaid)" />}
-        <Rect y={fadeFrom} width={w} height={h - fadeFrom} fill="url(#heroFade)" />
-      </Svg>
-    </View>
+    </FillSvg>
   );
 }
 

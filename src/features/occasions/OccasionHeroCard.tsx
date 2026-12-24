@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Text, View, useWindowDimensions } from 'react-native';
+import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount, formatNumber } from '@/lib/money';
 import type { OccasionType } from '@/types/occasions';
 
+import { FillSvg } from '@/components/FillSvg';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
@@ -21,6 +23,23 @@ export interface OccasionHeroCardProps {
   currencyLabel: string;
   transactionCount: number;
   lastTransactionDate?: string;
+}
+
+const PADDING = { x: 22, y: 20 } as const;
+
+/**
+ * The card's gradient, a CSS 158deg one, (0.313, 0.036) to (0.687, 0.964) of the card, as points of
+ * a card this wide and high. Fractions of the card itself would stretch it when the card grows.
+ */
+export function gradientAcross(width: number, height: number) {
+  const x1 = 0.313 * width;
+  const y1 = 0.036 * height;
+  const [dx, dy] = [0.687 - 0.313, 0.964 - 0.036];
+  // How fast the colour changes along x and y; the end is one full step from the start.
+  const step = dx * dx + dy * dy;
+  const [ax, ay] = [dx / (step * width), dy / (step * height)];
+  const length = ax * ax + ay * ay;
+  return { x1, y1, x2: x1 + ax / length, y2: y1 + ay / length };
 }
 
 /**
@@ -54,6 +73,10 @@ export function OccasionHeroCard({
   const statValueColor = isDark ? '#D7DEE9' : colors.textPrimary;
   const glowColor = isDark ? '#93A2B8' : colors.neutral;
   const glowOpacity = isDark ? 0.18 : 0.08;
+  // The card without its note: the gradient spans that part and its last colour goes on below it,
+  // so opening the note changes nothing above.
+  const [main, setMain] = useState({ width, height: 240 });
+  const gradient = gradientAcross(main.width, main.height);
 
   return (
     <View
@@ -70,15 +93,16 @@ export function OccasionHeroCard({
         style={[
           styles.card,
           {
+            // Under the gradient, for the moment before it is drawn at a new size.
+            backgroundColor: isDark ? '#121A24' : colors.heroEnd,
             borderTopWidth: isDark ? 1 : 0,
             borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
           },
         ]}
       >
-        <Svg style={StyleSheet.absoluteFill} accessible={false}>
+        <FillSvg>
           <Defs>
-            {/* 158deg CSS linear-gradient: (0.313, 0.036) -> (0.687, 0.964) */}
-            <LinearGradient id="occasionHeroBg" x1="0.313" y1="0.036" x2="0.687" y2="0.964">
+            <LinearGradient id="occasionHeroBg" gradientUnits="userSpaceOnUse" {...gradient}>
               {isDark
                 ? [
                     <Stop key="0" offset="0" stopColor="#1E2A3C" />,
@@ -107,104 +131,113 @@ export function OccasionHeroCard({
           </Defs>
           <Rect width="100%" height="100%" fill="url(#occasionHeroBg)" />
           {isDark ? <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" /> : null}
-        </Svg>
+        </FillSvg>
 
-        <View style={styles.topRow}>
-          <View style={styles.identity}>
-            <Text style={[styles.name, { color: nameColor }]} numberOfLines={2}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
-                {subtitle}
+        <View
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            setMain({ width: w + 2 * PADDING.x, height: h + 2 * PADDING.y });
+          }}
+        >
+          <View style={styles.topRow}>
+            <View style={styles.identity}>
+              <Text style={[styles.name, { color: nameColor }]} numberOfLines={2}>
+                {title}
               </Text>
-            ) : null}
-          </View>
-          <View
-            style={[
-              styles.typeBadge,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.surfaceSubtle,
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : colors.borderDefault,
-              },
-            ]}
-          >
-            <Icon name={occasionTypeIcon[type]} size={22} color={nameColor} />
-          </View>
-        </View>
-
-        {amount === null ? null : (
-          <>
-            <Text style={[styles.totalLabel, { color: mutedColor }]}>
-              {t('details.totalLabel')}
-            </Text>
-
-            <View
-              accessible
-              accessibilityLabel={`${t('details.totalLabel')}, ${amount} ${currencyLabel}`}
-              style={styles.amountRow}
-            >
-              <View style={styles.amountGroup}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.65}
-                  style={[
-                    styles.amount,
-                    { color: nameColor },
-                    isDark
-                      ? {
-                          textShadowColor: 'rgba(244, 247, 251, 0.18)',
-                          textShadowOffset: { width: 0, height: 0 },
-                          textShadowRadius: 18,
-                        }
-                      : undefined,
-                  ]}
-                >
-                  {amount}
+              {subtitle ? (
+                <Text style={[styles.subtitle, { color: mutedColor }]} numberOfLines={1}>
+                  {subtitle}
                 </Text>
-                <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
+              ) : null}
+            </View>
+            <View
+              style={[
+                styles.typeBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.surfaceSubtle,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : colors.borderDefault,
+                },
+              ]}
+            >
+              <Icon name={occasionTypeIcon[type]} size={22} color={nameColor} />
+            </View>
+          </View>
+
+          {amount === null ? null : (
+            <>
+              <Text style={[styles.totalLabel, { color: mutedColor }]}>
+                {t('details.totalLabel')}
+              </Text>
+
+              <View
+                accessible
+                accessibilityLabel={`${t('details.totalLabel')}, ${amount} ${currencyLabel}`}
+                style={styles.amountRow}
+              >
+                <View style={styles.amountGroup}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.65}
+                    style={[
+                      styles.amount,
+                      { color: nameColor },
+                      isDark
+                        ? {
+                            textShadowColor: 'rgba(244, 247, 251, 0.18)',
+                            textShadowOffset: { width: 0, height: 0 },
+                            textShadowRadius: 18,
+                          }
+                        : undefined,
+                    ]}
+                  >
+                    {amount}
+                  </Text>
+                  <Text style={[styles.currency, { color: nameColor }]}>{currencyLabel}</Text>
+                </View>
+              </View>
+            </>
+          )}
+
+          {transactionCount > 0 ? (
+            <View style={styles.statsRow}>
+              <View
+                style={[
+                  styles.statBox,
+                  {
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.statLabel, { color: mutedColor }]}>
+                  {t('details.statsTransactions')}
+                </Text>
+                <Text style={[styles.statValue, { color: statValueColor }]}>
+                  {formatNumber(transactionCount, language)}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statBox,
+                  {
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.statLabel, { color: mutedColor }]}>
+                  {t('details.statsLastTransaction')}
+                </Text>
+                <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
+                  {lastTransactionDate
+                    ? formatCalendarDate(lastTransactionDate, i18n.language)
+                    : '—'}
+                </Text>
               </View>
             </View>
-          </>
-        )}
-
-        {transactionCount > 0 ? (
-          <View style={styles.statsRow}>
-            <View
-              style={[
-                styles.statBox,
-                {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
-                },
-              ]}
-            >
-              <Text style={[styles.statLabel, { color: mutedColor }]}>
-                {t('details.statsTransactions')}
-              </Text>
-              <Text style={[styles.statValue, { color: statValueColor }]}>
-                {formatNumber(transactionCount, language)}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.statBox,
-                {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.borderDefault,
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : colors.surfaceSubtle,
-                },
-              ]}
-            >
-              <Text style={[styles.statLabel, { color: mutedColor }]}>
-                {t('details.statsLastTransaction')}
-              </Text>
-              <Text style={[styles.statValue, { color: statValueColor }]} numberOfLines={1}>
-                {lastTransactionDate ? formatCalendarDate(lastTransactionDate, i18n.language) : '—'}
-              </Text>
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
 
         <HeroNote text={notes} style={styles.note} />
       </View>
@@ -226,9 +259,8 @@ const useStyles = createStyles((t) => ({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     borderTopWidth: 1,
-    paddingTop: 20,
-    paddingHorizontal: 22,
-    paddingBottom: 20,
+    paddingHorizontal: PADDING.x,
+    paddingVertical: PADDING.y,
     overflow: 'hidden',
   },
   topRow: {

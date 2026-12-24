@@ -54,7 +54,7 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
   const styles = useStyles();
   const colors = useColors();
   const shadow = useCardShadow();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [typing, setTyping] = useState(false);
   const [customName, setCustomName] = useState('');
@@ -214,7 +214,7 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
                   {targetLabel(c)}
                 </Text>
                 <Icon
-                  name="chevronLeft"
+                  name={i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight'}
                   size={icon.size - spacing.space2}
                   color={colors.textMuted}
                 />

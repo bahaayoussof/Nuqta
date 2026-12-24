@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { FillSvg } from '@/components/FillSvg';
 import { Icon } from '@/components/Icon';
 import {
   componentSize,
@@ -51,7 +52,7 @@ export function GoogleAccountHero({
   // One tree in both schemes: only the paint below changes with it.
   return (
     <View style={styles.hero}>
-      <Svg style={StyleSheet.absoluteFill} accessible={false}>
+      <FillSvg>
         <Defs>
           {scheme === 'dark' ? (
             <RadialGradient id="hero" cx="50%" cy="35%" rx="75%" ry="65%">
@@ -81,7 +82,7 @@ export function GoogleAccountHero({
         </Defs>
         <Rect width="100%" height="100%" fill="url(#hero)" />
         <Rect width="100%" height="100%" fill="url(#heroBloom)" />
-      </Svg>
+      </FillSvg>
 
       <View
         style={{ width: wordmarkWidth, height: avatarTop + avatar }}

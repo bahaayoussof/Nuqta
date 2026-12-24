@@ -1,11 +1,12 @@
-import { StyleSheet, Text } from 'react-native';
-import { LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
+import { FillSvg } from '@/components/FillSvg';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
 import { KhalisLettering } from '@/components/KhalisLettering';
-import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import { gradientAcross, OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
 import { colorsLight, heroCard, homeHero } from '@/theme/tokens';
 import i18n from '@/i18n';
@@ -388,6 +389,60 @@ describe('OccasionHeroCard note', () => {
       .find((n) => typeof n.props.onPress === 'function')!;
     act(() => press.props.onPress());
     expect(strings(root)).toEqual([...without, NOTE, 'أقل']);
+  });
+
+  // Zaki's screenshot, Dec 24: with the note open, the card's lower part had no background.
+  test.each(['light', 'dark'] as const)(
+    '%s: the background follows the card’s height',
+    (scheme) => {
+      mockScheme.mockReturnValue(scheme);
+      const root = show(NOTE);
+      const fill = root.findByType(FillSvg);
+      const resize = (height: number) =>
+        act(() =>
+          fill
+            .find((n) => typeof n.props.onLayout === 'function')
+            .props.onLayout({ nativeEvent: { layout: { width: 390, height } } }),
+        );
+      const svg = () => {
+        const { width, height } = fill.findByType(Svg).props;
+        return { width, height };
+      };
+      const gradient = () => ({ ...root.findByType(LinearGradient).props, children: null });
+      resize(290);
+      expect(svg()).toEqual({ width: 390, height: 290 });
+      const closed = gradient();
+      resize(420); // opened
+      expect(svg()).toEqual({ width: 390, height: 420 });
+      expect(gradient()).toEqual(closed); // the part above the note keeps its colours
+      resize(290); // closed again
+      expect(svg()).toEqual({ width: 390, height: 290 });
+      // Whatever is not drawn yet has the card's colour, never the page's.
+      const card = root
+        .findAllByType(View)
+        .map(flatStyle)
+        .find((st) => st?.overflow === 'hidden' && st.borderBottomLeftRadius === 32)!;
+      const last = root.findByType(LinearGradient).findAllByType(Stop).at(-1)!;
+      expect(card.backgroundColor).toBe(last.props.stopColor);
+    },
+  );
+
+  test('the gradient across the card without its note is the one it always had', () => {
+    const [w, h] = [390, 260];
+    const { x1, y1, x2, y2 } = gradientAcross(w, h);
+    const now = (x: number, y: number) =>
+      ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2);
+    const [dx, dy] = [0.687 - 0.313, 0.964 - 0.036];
+    const before = (x: number, y: number) =>
+      ((x / w - 0.313) * dx + (y / h - 0.036) * dy) / (dx * dx + dy * dy);
+    for (const [x, y] of [
+      [0, 0],
+      [w, 0],
+      [0, h],
+      [w, h],
+      [100, 77],
+    ])
+      expect(now(x, y)).toBeCloseTo(before(x, y));
   });
 
   test('no note, or only spaces: nothing extra', () => {

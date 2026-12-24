@@ -7,6 +7,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import SheetImportScreen from '@/app/(app)/sheet-import';
 import { Button } from '@/components/Button';
 import { GroupedRow } from '@/components/GroupedRow';
+import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import i18n from '@/i18n';
 import { ReviewHeader, ReviewRow } from '@/features/sheetImport/ReviewStep';
@@ -102,6 +103,25 @@ test('a sheet with a title line: pick, columns, review, and one import on a doub
     ['RECEIVED', 25050, '2024-06-07'],
   ]);
   expect(texts()).toContain(label('done.title'));
+});
+
+// Zaki's screenshot, Dec 24: in English the arrows on "Name" and "Paid" pointed back.
+test.each([
+  ['ar', 'chevronLeft'],
+  ['en', 'chevronRight'],
+])('%s: the arrow beside a column’s meaning is %s', async (language, name) => {
+  await act(async () => void (await i18n.changeLanguage(language)));
+  try {
+    await choose('الاسم,دفعت\nسامي,100');
+    await press(String(i18n.t('settings:sheetImport.pick.next')));
+    const arrows = tree!.root
+      .findAllByType(Icon)
+      .map((n) => n.props.name as string)
+      .filter((n) => n.startsWith('chevron'));
+    expect(arrows).toEqual([name, name]);
+  } finally {
+    await act(async () => void (await i18n.changeLanguage('ar')));
+  }
 });
 
 // Zaki's design, Dec 24: the result is a table, one row per item, and the counts are its rows.
