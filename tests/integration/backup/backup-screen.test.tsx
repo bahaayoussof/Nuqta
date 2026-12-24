@@ -293,6 +293,36 @@ test('the name row shows the saved name and edits it', async () => {
   expect(texts()).toContain('Zaki Youssef');
 });
 
+test('a name that breaks the rule shows why while typing, and a press saves nothing', async () => {
+  await harness.store.setProfile({ displayName: 'Zaki', currency: 'EGP' });
+  await render();
+  const row = tree!.root.find(
+    (n) => typeof n.props?.onPress === 'function' && n.props.label === 'Zaki',
+  );
+  await act(async () => row.props.onPress());
+  const input = () =>
+    tree!.root.find(
+      (n) => n.props?.label === i18n.t('backup:start.nameLabel') && n.props.onChangeText,
+    );
+  await act(async () => input().props.onChangeText('Zaki!'));
+  // The field says why while typing, before any press.
+  expect(texts()).toContain(i18n.t('backup:start.nameSymbols'));
+  const save = tree!.root.find(
+    (n) =>
+      typeof n.props?.onPress === 'function' && n.props.label === i18n.t('backup:screen.nameSave'),
+  );
+  await act(async () => save.props.onPress());
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+  expect((await harness.store.profile()).displayName).toBe('Zaki');
+  expect(texts()).toContain(i18n.t('backup:start.nameSymbols'));
+  expect(input().props.value).toBe('Zaki!');
+  expect(texts()).not.toContain(i18n.t('backup:screen.nameSaved'));
+});
+
 test('the gesture-bar inset pads the screen, not the scroll content, so a long page never ends under it', async () => {
   mockBottomInset = 34;
   try {
