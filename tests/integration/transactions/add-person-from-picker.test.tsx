@@ -1,13 +1,15 @@
 // Improvement 7: someone new can be added from the person picker without leaving the transaction, and
 // the person form says when the name or the phone number is already in the notebook.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import EditPersonScreen from '@/app/(app)/person/[id]/edit';
 import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
+import { PersonSearchRow } from '@/features/transactions/PersonSearchRow';
 import i18n from '@/i18n';
+import { colorsLight } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
@@ -78,13 +80,20 @@ const NAME = (p: Record<string, unknown>) => p.label === i18n.t('persons:form.na
 const PHONE = (p: Record<string, unknown>) =>
   p.label === i18n.t('persons:form.phone') && p.country === undefined;
 
+/** The round button beside the search (Zaki's design, Dec 24). */
+const addButton = () =>
+  tree!.root.find((n) => n.props?.testID === 'add-person' && typeof n.props.onPress === 'function');
+
 test('add a person from the picker: the name searched for is filled in, and the amount stays', async () => {
   await local.seedPerson({ name: 'محمد' });
   await show(<NewTransactionScreen />);
   await type((p) => p.keyboardType === 'decimal-pad', '250');
   await tap(i18n.t('transactions:form.person'));
   await type((p) => p.placeholder === i18n.t('transactions:form.personSearch'), 'سلمى');
-  await tap('ضيف "سلمى"');
+  expect(texts()).toContain(i18n.t('persons:noResults.title'));
+  expect(addButton().props.accessibilityLabel).toBe('ضيف "سلمى"');
+  await act(async () => addButton().props.onPress());
+  await settle();
   expect(input(NAME).value).toBe('سلمى');
 
   const saves = () =>
@@ -101,6 +110,33 @@ test('add a person from the picker: the name searched for is filled in, and the 
   await tap(i18n.t('transactions:form.save'));
   const [tx] = await local.store.list('transaction');
   expect(tx).toMatchObject({ person_id: salma!.id, amount_minor: 25000 });
+});
+
+test('the add button sits after the search, round, as tall as the field, in the primary colours', async () => {
+  await local.seedPerson({ name: 'محمد' });
+  await show(<NewTransactionScreen />);
+  await tap(i18n.t('transactions:form.person'));
+  expect(addButton().props.accessibilityLabel).toBe(i18n.t('persons:form.addTitle'));
+  // The full-width button at the bottom is gone.
+  expect(tree!.root.findAll((n) => n.props?.label === i18n.t('persons:form.addTitle'))).toEqual([]);
+
+  const row = tree!.root.findByType(PersonSearchRow);
+  const style = () => StyleSheet.flatten(addButton().props.style({ pressed: false }));
+  const field = row.find(
+    (n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function',
+  );
+  // A large text size makes the field taller: the button follows it and stays a circle.
+  await act(async () => field.props.onLayout({ nativeEvent: { layout: { height: 57 } } }));
+  expect(style()).toMatchObject({ width: 57, height: 57, borderRadius: 28.5 });
+  expect(style().backgroundColor).toBe(colorsLight.primary);
+  expect(row.findByProps({ name: 'userPlus' }).props.color).toBe(colorsLight.primaryText);
+
+  // Search first, button second: end edge in both languages, through the row's direction.
+  const order = row
+    .findAll((n) => typeof n.type === 'string')
+    .flatMap((n) => [n.props.onLayout && 'search', n.props.testID === 'add-person' && 'add'])
+    .filter(Boolean);
+  expect(order).toEqual(['search', 'add']);
 });
 
 test('a name or a phone number that is already there gets a hint, and still saves', async () => {

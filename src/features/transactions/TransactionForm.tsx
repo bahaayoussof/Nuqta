@@ -16,7 +16,6 @@ import {
   ReceiptRow,
   useDirectionColor,
 } from '@/components/ReceiptCard';
-import { SearchInput } from '@/components/SearchInput';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
@@ -28,6 +27,7 @@ import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
+import { PersonSearchRow } from './PersonSearchRow';
 import {
   transactionDefaultValues,
   transactionResolver,
@@ -244,24 +244,16 @@ export function TransactionForm({
                       scrolls={false}
                       emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
                       above={
-                        <SearchInput
-                          value={personQuery}
-                          onChangeText={setPersonQuery}
-                          placeholder={t('form.personSearch')}
-                          clearAccessibilityLabel={t('form.close')}
+                        <PersonSearchRow
+                          query={personQuery}
+                          onQueryChange={setPersonQuery}
+                          // Someone new, without leaving the transaction (improvement 7).
+                          onAdd={(name) => {
+                            setAddingPerson(name);
+                            closeSheet();
+                          }}
                         />
                       }
-                      // Someone new, without leaving the transaction (improvement 7).
-                      secondaryAction={{
-                        label:
-                          foundPersons.length === 0 && personQuery.trim() !== ''
-                            ? t('form.addPersonNamed', { name: personQuery.trim() })
-                            : t('persons:form.addTitle'),
-                        onPress: () => {
-                          setAddingPerson(personQuery.trim());
-                          closeSheet();
-                        },
-                      }}
                     >
                       <OptionList
                         virtualized
