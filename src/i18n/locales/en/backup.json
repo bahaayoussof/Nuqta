@@ -147,6 +147,16 @@
     "updateRequiredTitle": "Update the app",
     "upgradeFailed": "We couldn't open your data on this device. Nothing was changed."
   },
+  "undoRestore": {
+    "action": "Undo restore",
+    "body": "The notebook that was on this phone before the restore comes back, in place of what is here now.",
+    "cancel": "Cancel",
+    "caption": "Your old notebook stays on this phone until {{date}}.",
+    "changed": "Anything you added after the restore will be lost.",
+    "confirm": "Bring it back",
+    "done": "Your old notebook is back",
+    "title": "Go back to your old notebook?"
+  },
   "unlinkConfirm": {
     "body": "Your data stays on this device and your backups stay on Drive. No new backups are made until you sign in again.",
     "cancel": "Cancel",

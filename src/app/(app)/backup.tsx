@@ -23,9 +23,10 @@ import {
   useConflictSheet,
   useLatestBackup,
   useLinkedAccount,
+  useUndoableRestore,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
-import { formatDateTime } from '@/lib/dates';
+import { formatDateTime, formatLocalDate } from '@/lib/dates';
 import type { BackupResult } from '@/services/backup/backupService';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { backupHealth } from '@/services/backup/backupHealth';
@@ -46,9 +47,10 @@ export default function BackupScreen() {
   const { data: state } = useBackupState();
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
-  const [confirm, setConfirm] = useState<'restore' | 'unlink' | null>(null);
+  const [confirm, setConfirm] = useState<'restore' | 'undo' | 'unlink' | null>(null);
   const [savedVisible, showSaved] = useTimedFlag();
   const [restoredVisible, showRestored] = useTimedFlag();
+  const [undoneVisible, showUndone] = useTimedFlag();
   const [nameSavedVisible, showNameSaved] = useTimedFlag();
   const [editingName, setEditingName] = useState(false);
   const { profile } = useProfile();
@@ -73,12 +75,14 @@ export default function BackupScreen() {
   const { reset: resetBackupNow } = actions.backupNow;
   const { reset: resetEnable } = actions.enable;
   const { reset: resetRestore } = actions.restore;
+  const { reset: resetUndo } = actions.undoRestore;
   const clearErrors = useCallback(() => {
     resetLink();
     resetBackupNow();
     resetEnable();
     resetRestore();
-  }, [resetLink, resetBackupNow, resetEnable, resetRestore]);
+    resetUndo();
+  }, [resetLink, resetBackupNow, resetEnable, resetRestore, resetUndo]);
   const signedOut = state !== undefined && !state.linkedEmail;
   useEffect(() => {
     if (signedOut) clearErrors();
@@ -88,11 +92,13 @@ export default function BackupScreen() {
   const latest = useLatestBackup(linked);
   const account = useLinkedAccount();
   const unsaved = useUnsavedChanges(linked);
+  const undoable = useUndoableRestore();
   const busy =
     actions.link.isPending ||
     actions.backupNow.isPending ||
     actions.enable.isPending ||
     actions.restore.isPending ||
+    actions.undoRestore.isPending ||
     actions.unlink.isPending;
   const actionError = busy
     ? null
@@ -100,7 +106,8 @@ export default function BackupScreen() {
         actions.link.error ??
           actions.backupNow.error ??
           actions.enable.error ??
-          actions.restore.error,
+          actions.restore.error ??
+          actions.undoRestore.error,
       );
   // Drive permission missing (declined at sign-in, or taken back): the "turn on" button says it.
   const needsPermission = state ? backupHealth(state).kind === 'needs_permission' : false;
@@ -194,6 +201,23 @@ export default function BackupScreen() {
           <View style={styles.spacer} />
 
           <View testID="account-actions" style={styles.actions}>
+            {/* The week after a restore: the notebook it replaced is still on the phone. */}
+            {undoable.data ? (
+              <View style={styles.group}>
+                <Button
+                  label={t('backup:undoRestore.action')}
+                  variant="secondary"
+                  loading={actions.undoRestore.isPending}
+                  disabled={busy}
+                  onPress={() => setConfirm('undo')}
+                />
+                <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  {t('backup:undoRestore.caption', {
+                    date: formatLocalDate(undoable.data.until, i18n.language),
+                  })}
+                </Text>
+              </View>
+            ) : null}
             {!linked ? (
               <View style={styles.group}>
                 <GoogleButton
@@ -255,6 +279,7 @@ export default function BackupScreen() {
         <ToastOverlay>
           <Toast visible={savedVisible} message={t('backup:screen.backedUp')} />
           <Toast visible={restoredVisible} message={t('backup:screen.restored')} />
+          <Toast visible={undoneVisible} message={t('backup:undoRestore.done')} />
           <Toast visible={nameSavedVisible} message={t('backup:screen.nameSaved')} />
         </ToastOverlay>
       </View>
@@ -311,6 +336,32 @@ export default function BackupScreen() {
               }
             : undefined
         }
+      />
+      <BottomSheet
+        visible={confirm === 'undo'}
+        title={t('backup:undoRestore.title')}
+        message={[
+          t('backup:undoRestore.body'),
+          undoable.data?.changedSince ? t('backup:undoRestore.changed') : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        closeAccessibilityLabel={t('backup:undoRestore.cancel')}
+        cancelLabel={t('backup:undoRestore.cancel')}
+        onClose={() => setConfirm(null)}
+        primaryAction={{
+          label: t('backup:undoRestore.confirm'),
+          tone: undoable.data?.changedSince ? 'destructive' : 'default',
+          onPress: () => {
+            setConfirm(null);
+            clearErrors();
+            actions.undoRestore.mutate(undefined, {
+              onSuccess: (store) => {
+                if (store) showUndone();
+              },
+            });
+          },
+        }}
       />
       <BottomSheet
         visible={confirm === 'unlink'}

@@ -8,6 +8,7 @@ import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFi
 import { legacyStoreFiles } from '@/services/db/legacyStore';
 import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
 
+import { BEFORE_RESTORE } from './beforeRestore';
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
 import { DOWNLOAD_FILE } from './driveClient';
 import { INCOMING, SNAPSHOT } from './storeFiles';
@@ -32,6 +33,7 @@ export async function eraseDevice(): Promise<void> {
     SNAPSHOT,
     INCOMING,
     DOWNLOAD_FILE,
+    BEFORE_RESTORE,
     ...legacyStoreFiles(),
     ...brokenStoreFiles(),
   ];

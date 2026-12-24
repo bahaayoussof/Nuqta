@@ -8,6 +8,14 @@ import { currentStoreOrNull, type LocalStore, requireCurrentStore } from '@/serv
 import { SCHEMA_VERSION } from '@/services/db/schema';
 
 import { exclusive } from './backupQueue';
+import {
+  dropBeforeRestore,
+  keepBeforeRestore,
+  markRestored,
+  readBeforeRestore,
+  reopenBeforeRestore,
+  UNDO_RESTORE_FOR_MS,
+} from './beforeRestore';
 import { isDeviceOnline } from './connectivity';
 import { warningsShownAt } from './backupHealth';
 import {
@@ -636,7 +644,14 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
           throw e;
         })),
       );
-      const store = await replaceWithIncoming().catch(async (e) => {
+      // The notebook on this phone is kept aside for a week, so the restore can be undone.
+      const before = currentStoreOrNull();
+      const store = await (async () => {
+        if (before) {
+          await keepBeforeRestore(before, deps.now(), (await readBackupState()).lastSuccessAt);
+        }
+        return replaceWithIncoming();
+      })().catch(async (e) => {
         await discardIncoming();
         throw e;
       });
@@ -645,10 +660,12 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
       // now, before the screens read the profile again (otherwise the name row showed the empty
       // placeholder until the next start filled it).
       await keepGoogleName((await readBackupState()).linkedName, false).catch(() => undefined);
+      const restoredStamp = await store.changeStamp();
+      if (before) await markRestored(restoredStamp).catch(() => undefined);
       await writeBackupState({
         lastSyncedFileId: latest.id,
         lastSuccessAt: latest.createdAt,
-        lastStamp: await store.changeStamp(),
+        lastStamp: restoredStamp,
         conflict: null,
         // A restore replaces the store, so a previous merge's skipped rows no longer apply —
         // only the rows this restore's staging dropped, if any.
@@ -662,6 +679,58 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
       reportUnexpected(error);
       throw error;
     }
+  });
+}
+
+/** What the Account screen offers after a restore: until when, and whether undoing loses anything. */
+export type UndoableRestore = { until: number; changedSince: boolean };
+
+/** The last restore, while it can still be undone (a week), else null. */
+export async function undoableRestore(deps = defaultDeps()): Promise<UndoableRestore | null> {
+  const kept = await readBeforeRestore(deps.now());
+  const store = currentStoreOrNull();
+  if (!kept || !store) return null;
+  return {
+    until: kept.at + UNDO_RESTORE_FOR_MS,
+    changedSince: kept.restoredStamp !== (await store.changeStamp()),
+  };
+}
+
+/**
+ * Undoes the last restore: the notebook that was on this phone before it comes back, in place of the
+ * restored one and anything added to it since. Null when there is nothing to undo any more.
+ *
+ * This phone then holds data that Drive's newest backup does not, as before the restore, so it is no
+ * longer in sync with that backup: when another phone made it, the next backup asks what to do
+ * instead of putting this copy on top.
+ */
+export function undoRestore(deps = defaultDeps()): Promise<LocalStore | null> {
+  return exclusive(async () => {
+    try {
+      const kept = await readBeforeRestore(deps.now());
+      if (!kept) return null;
+      const store = await reopenBeforeRestore();
+      await writeBackupState({
+        lastSyncedFileId: null,
+        lastSuccessAt: kept.lastSuccessAt,
+        lastStamp: null,
+        conflict: null,
+        lastMergeSkipped: null,
+        ...SUCCEEDED,
+      });
+      return store;
+    } catch (e) {
+      const error = toBackupError(e);
+      reportUnexpected(error);
+      throw error;
+    }
+  });
+}
+
+/** Deletes the copy kept before a restore once its week is over (called when the app opens). */
+export function dropExpiredRestoreCopy(deps = defaultDeps()): Promise<void> {
+  return exclusive(async () => {
+    if ((await readBeforeRestore(deps.now())) === null) await dropBeforeRestore();
   });
 }
 

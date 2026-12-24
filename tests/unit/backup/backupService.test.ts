@@ -5,7 +5,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -33,6 +41,9 @@ import {
   restoreLatest,
   retryFailedBackup,
   setBackupDeps,
+  dropExpiredRestoreCopy,
+  undoableRestore,
+  undoRestore,
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { backupHealth, dueWarning } from '@/services/backup/backupHealth';
@@ -51,6 +62,7 @@ import type {
 import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import { KEPT_KEYS } from '@/services/backup/eraseDevice';
+import { BEFORE_RESTORE, UNDO_RESTORE_FOR_MS } from '@/services/backup/beforeRestore';
 import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
 import type { Db } from '@/services/db/db';
 import { deleteDbFiles } from '@/services/db/dbFiles';
@@ -1841,4 +1853,85 @@ test('restoring over a notebook that does not open keeps its file until the acco
 
   await deleteAccount();
   expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual([]);
+});
+
+describe('undoing a restore (improvement 1)', () => {
+  const copyKept = () => existsSync(join(mockDir, BEFORE_RESTORE));
+
+  /** This phone holds Amal; Drive's newest backup, from another phone, holds Basma. */
+  async function restoreOverAmal() {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await writeBackupState({ linkedEmail: 'me@example.com', lastSuccessAt: 123 });
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+    await restoreLatest();
+    expect(await names()).toEqual(['Basma']);
+  }
+
+  test('brings back the notebook the restore replaced, once', async () => {
+    await restoreOverAmal();
+    expect(await undoableRestore()).toEqual({
+      until: clock + UNDO_RESTORE_FOR_MS,
+      changedSince: false,
+    });
+    expect(await undoRestore()).not.toBeNull();
+    expect(await names()).toEqual(['Amal']);
+    expect(await readBackupState()).toMatchObject({
+      linkedEmail: 'me@example.com',
+      lastSyncedFileId: null,
+      lastSuccessAt: 123,
+    });
+    expect(copyKept()).toBe(false);
+    expect(leftovers()).toEqual([]);
+    expect(await undoableRestore()).toBeNull();
+    expect(await undoRestore()).toBeNull();
+    expect(await names()).toEqual(['Amal']);
+  });
+
+  test("after it, the other phone's backup is a question again, never written over", async () => {
+    await restoreOverAmal();
+    await undoRestore();
+    await expect(backupNow()).resolves.toEqual({ kind: 'conflict' });
+    expect(files).toHaveLength(1);
+  });
+
+  test('says when something was added after the restore', async () => {
+    await restoreOverAmal();
+    await requireCurrentStore().writeChange('person', 'create', 'c', { name: 'Camal' });
+    expect(await undoableRestore()).toMatchObject({ changedSince: true });
+  });
+
+  test('is offered for a week, then the copy is deleted', async () => {
+    await restoreOverAmal();
+    clock += UNDO_RESTORE_FOR_MS - 1000;
+    await dropExpiredRestoreCopy();
+    expect(copyKept()).toBe(true);
+    clock += 2000;
+    expect(await undoableRestore()).toBeNull();
+    expect(await undoRestore()).toBeNull();
+    await dropExpiredRestoreCopy();
+    expect(copyKept()).toBe(false);
+  });
+
+  test('an empty phone keeps no copy', async () => {
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 1000);
+    await restoreLatest();
+    expect(await undoableRestore()).toBeNull();
+    expect(copyKept()).toBe(false);
+  });
+
+  test('an undo stopped after its commit point is finished by the next open', async () => {
+    await restoreOverAmal();
+    await closeLocalStore();
+    renameSync(join(mockDir, BEFORE_RESTORE), join(mockDir, 'nuqta.db.next'));
+    await openLocalStore();
+    expect(await names()).toEqual(['Amal']);
+    expect(await undoableRestore()).toBeNull();
+  });
+
+  test('delete account removes the copy too', async () => {
+    await restoreOverAmal();
+    expect(copyKept()).toBe(true);
+    await deleteAccount();
+    expect(readdirSync(mockDir)).toEqual([]);
+  });
 });
