@@ -27,7 +27,7 @@ const radios = (tree: ReactTestRenderer) =>
 
 const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
 
-test('paid comes first, the selected one is tinted with a solid border in its colour', () => {
+test('paid comes first, the selected one is tinted with no border', () => {
   const onChange = jest.fn();
   const tree = render(tab('PAID', onChange));
   const [paid, received] = radios(tree);
@@ -38,16 +38,16 @@ test('paid comes first, the selected one is tinted with a solid border in its co
 
   const selected = flat(paid.props.style);
   expect(selected.backgroundColor).toMatch(/^rgba\(.+, 0\.12\)$/);
-  expect(selected.borderColor).not.toBe('transparent');
-  expect(selected.borderWidth).toBe(1);
+  expect(selected.borderColor).toBeUndefined();
+  expect(selected.borderWidth).toBeUndefined();
   const unselected = flat(received.props.style);
   expect(unselected.backgroundColor).toBeUndefined();
-  expect(unselected.borderColor).toBe('transparent');
+  expect(unselected.borderColor).toBeUndefined();
+  expect(unselected.borderWidth).toBeUndefined();
 
   // Selected label takes the state colour, the other one the muted colour.
   const paidLabel = flat(paid.findByType(Text).props.style);
   const receivedLabel = flat(received.findByType(Text).props.style);
-  expect(paidLabel.color).toBe(selected.borderColor);
   expect(paidLabel.fontSize).toBe(13);
   expect(paidLabel.fontWeight).toBe('700');
   expect(receivedLabel.color).not.toBe(paidLabel.color);
@@ -82,5 +82,25 @@ test('the card puts the tab at the bottom of the amount block and the currency b
   expect(typeof box.bottom).toBe('number');
 
   expect(radios(tree)).toHaveLength(2);
+  act(() => tree.unmount());
+});
+
+test('container clips overflow and insets segments by the dashed border width with matching outer radii', () => {
+  const tree = render(tab('RECEIVED'));
+  const container = tree.root.find((n) => n.props?.accessibilityRole === 'radiogroup');
+  const containerStyle = flat(container.props.style);
+  expect(containerStyle.overflow).toBe('hidden');
+  expect(containerStyle.padding).toBe(1);
+  expect(containerStyle.borderTopStartRadius).toBe(12);
+  expect(containerStyle.borderTopEndRadius).toBe(12);
+
+  const [paid, received] = radios(tree);
+  const firstStyle = flat(paid.props.style);
+  const lastStyle = flat(received.props.style);
+  expect(firstStyle.borderTopStartRadius).toBe(12);
+  expect(firstStyle.borderTopEndRadius).toBeUndefined();
+  expect(lastStyle.borderTopEndRadius).toBe(12);
+  expect(lastStyle.borderTopStartRadius).toBeUndefined();
+
   act(() => tree.unmount());
 });

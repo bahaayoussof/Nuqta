@@ -99,9 +99,9 @@ const useStyles = createStyles((t) => ({
   },
   tab: {
     alignItems: 'center',
-    gap: spacing.space2,
+    gap: spacing.space1,
     minWidth: 44,
-    minHeight: 44,
+    minHeight: 38,
   },
   label: {
     fontFamily: t.fontFamily,
