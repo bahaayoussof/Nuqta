@@ -90,7 +90,7 @@ test('ليك and عليك are the sums of the history, and its count is beside t
     .map((n) => String(n.props.accessibilityLabel));
   expect(spoken.some((l) => l.startsWith('ليك فلوس, 12,000'))).toBe(true);
   expect(spoken.some((l) => l.startsWith('عليك فلوس, 62,000'))).toBe(true);
-  // The count is a pill of its own, and a screen reader hears it with the title.
+  // The count is in a badge of its own, and a screen reader hears it with the title.
   expect(texts(screen)).toContain('3');
   expect(spoken).toContain('سجل المعاملات, 3');
 });

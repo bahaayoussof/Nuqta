@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import { formatNumber } from '@/lib/money';
 import {
@@ -9,17 +9,27 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
+/** Tajawal draws this share of the font size above the middle of its line (see SettingsRow). */
+const DIGIT_LIFT_EM = 0.16;
+
+const PADDING_Y = 3;
+
 /**
- * A list's title with how many it holds in a small grey pill beside it (Zaki, Dec 24); no pill for
- * none. The pill has the look of the round sort button at the other end of the row.
+ * A list's title with how many it holds in a small badge beside it (Zaki, Dec 24); no badge for
+ * none. The badge looks like the search and sort buttons at the other end of the row, smaller: their
+ * fill, border and rounded square.
  */
 export function CountedTitle({ title, count }: { title: string; count: number }) {
   const styles = useStyles();
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const { i18n } = useTranslation();
+  const { fontFamily, typography } = useLanguageTokens();
+  const { fontScale } = useWindowDimensions();
+  const { fontSize, lineHeight } = typography.caption;
   const number = formatNumber(count, i18n.language === 'en' ? 'en' : 'ar');
   return (
     <View
@@ -34,11 +44,26 @@ export function CountedTitle({ title, count }: { title: string; count: number })
       {count > 0 ? (
         <View
           style={[
-            styles.pill,
-            { backgroundColor: colors.surface, borderColor: colors.borderDefault },
+            styles.badge,
+            {
+              // As wide as it is high, at any text size.
+              minWidth: lineHeight * fontScale + 2 * (PADDING_Y + hairlineWidth),
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface,
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault,
+            },
           ]}
         >
-          <Text style={[styles.count, { color: colors.textMuted }]}>{number}</Text>
+          <Text
+            style={[
+              styles.count,
+              { color: colors.textMuted },
+              fontFamily === 'Tajawal' && {
+                transform: [{ translateY: fontSize * fontScale * DIGIT_LIFT_EM }],
+              },
+            ]}
+          >
+            {number}
+          </Text>
         </View>
       ) : null}
     </View>
@@ -59,15 +84,13 @@ const useStyles = createStyles((t) => ({
     fontWeight: '500',
     lineHeight: 22,
   },
-  // At least as wide as it is high, so one digit sits in a circle; grows with the digits and the
-  // phone's text size.
-  pill: {
-    minWidth: 24,
+  // The buttons are 44 high with corners of 14: about the same share of this one's 24.
+  badge: {
     alignItems: 'center',
     borderWidth: hairlineWidth,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.space2,
-    paddingVertical: 3,
+    borderRadius: radius.DEFAULT,
+    paddingHorizontal: 6,
+    paddingVertical: PADDING_Y,
   },
   count: {
     fontFamily: t.fontFamily,
