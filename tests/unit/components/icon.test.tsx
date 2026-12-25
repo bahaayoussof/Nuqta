@@ -60,6 +60,7 @@ const NAMES = [
   'refresh',
   // Export result sheets (Zaki, Dec 25, look 2).
   'fileSheet',
+  'share',
   'folder',
   'checkCircle',
   'dangerCircle',
@@ -76,9 +77,9 @@ const render = (el: React.ReactElement) => {
   return r.toJSON() as { type: string; props: Record<string, unknown> };
 };
 
-test('registry holds exactly the 58 approved names, each with a Broken drawing', () => {
+test('registry holds exactly the 59 approved names, each with a Broken drawing', () => {
   expect(Object.keys(iconRegistry).sort()).toEqual([...NAMES].sort());
-  expect(NAMES).toHaveLength(58);
+  expect(NAMES).toHaveLength(59);
   for (const entry of Object.values(iconRegistry)) expect(entry.broken).toBeTruthy();
 });
 

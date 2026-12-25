@@ -14,7 +14,7 @@ import {
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { displayFileName, folderLine } from '@/features/sheetExport/exportFolder';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
@@ -253,7 +253,12 @@ export function useNotebookExport(): {
       titleIcon = <Icon name="checkCircle" size={TITLE_ICON} color={colors.success} />;
       const maybe: (PairButton | null)[] = [
         canShare()
-          ? { key: 'share', label: t('settings:sheetExport.share'), onPress: shareNow }
+          ? {
+              key: 'share',
+              label: t('settings:sheetExport.share'),
+              icon: 'share' as const,
+              onPress: shareNow,
+            }
           : null,
         opens ? { key: 'open', label: t('settings:sheetExport.open'), onPress: openNow } : null,
       ];
@@ -308,6 +313,7 @@ export function useNotebookExport(): {
         {
           key: 'share',
           label: t('settings:sheetExport.share'),
+          icon: 'share',
           onPress: () => undefined,
           disabled: true,
         },
@@ -453,6 +459,7 @@ type PairButton = {
   onPress: () => unknown;
   loading?: boolean;
   disabled?: boolean;
+  icon?: IconName;
 };
 
 function Pair({ buttons }: { buttons: PairButton[] }) {
@@ -463,6 +470,7 @@ function Pair({ buttons }: { buttons: PairButton[] }) {
         <View key={b.key} style={styles.slot}>
           <Button
             label={b.label}
+            icon={b.icon}
             variant={i === 0 ? 'primary' : 'outline'}
             height={PAIR_HEIGHT}
             loading={b.loading}

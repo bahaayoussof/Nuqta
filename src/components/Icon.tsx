@@ -29,6 +29,7 @@ import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
 import { FileSpreadsheetIcon } from '@solar-icons/react-native/broken/file-spreadsheet';
+import { ShareIcon } from '@solar-icons/react-native/broken/share';
 import { FolderIcon } from '@solar-icons/react-native/broken/folder';
 import { ExportIcon } from '@solar-icons/react-native/broken/export';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
@@ -159,6 +160,7 @@ export const iconRegistry = {
   refresh: { broken: RefreshIcon },
   // Export result sheets (Zaki, Dec 25, look 2): the saved file, its folder, saved or not.
   fileSheet: { broken: FileSpreadsheetIcon },
+  share: { broken: ShareIcon },
   folder: { broken: FolderIcon },
   checkCircle: { broken: CheckCircleIcon },
   dangerCircle: { broken: DangerCircleIcon },
