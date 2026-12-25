@@ -14,7 +14,7 @@ export const BACKUP_NOTE_COLORS: Record<BackupNoteTone, string> = {
 const ICON_SIZE = 16;
 
 /** Solar clouds (the app's only icon set): with a check, plain, and crossed out. */
-const ICONS: Record<BackupNoteTone, IconName> = {
+export const BACKUP_NOTE_ICONS: Record<BackupNoteTone, IconName> = {
   ok: 'cloudCheck',
   stale: 'cloud',
   failed: 'cloudOff',
@@ -24,7 +24,7 @@ const ICONS: Record<BackupNoteTone, IconName> = {
 export function BackupCloudIcon({ tone }: { tone: BackupNoteTone }) {
   return (
     <View testID={`backup-note-icon-${tone}`}>
-      <Icon name={ICONS[tone]} size={ICON_SIZE} color={BACKUP_NOTE_COLORS[tone]} />
+      <Icon name={BACKUP_NOTE_ICONS[tone]} size={ICON_SIZE} color={BACKUP_NOTE_COLORS[tone]} />
     </View>
   );
 }

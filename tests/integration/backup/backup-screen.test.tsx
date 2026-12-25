@@ -13,6 +13,8 @@ import { writeBackupState } from '@/services/backup/deviceState';
 import { BackupError } from '@/services/backup/errors';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
+import { Icon } from '@/components/Icon';
+import { BACKUP_NOTE_COLORS } from '@/features/backup/BackupNoteLine';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
@@ -125,12 +127,26 @@ async function render() {
   }
 }
 
+const nameButton = () =>
+  tree!.root.find(
+    (n) => n.props?.testID === 'account-name' && typeof n.props.onPress === 'function',
+  );
+/** The hero's backup line: its text and the icon beside it. */
+const statusLine = () => {
+  const [line] = tree!.root.findAll((n) => n.props?.testID === 'account-backup-status');
+  if (!line) return null;
+  const icon = line.findByType(Icon).props;
+  return { text: String(line.findByType(Text).props.children), icon: icon.name, color: icon.color };
+};
+
 const linked = () => writeBackupState({ linkedEmail: 'me@example.com' });
 
-test('not linked: only the Google button, no account shown', async () => {
+test('not linked: the name to write, no email or backup line, and only the Google button', async () => {
   await render();
   expect(texts()).toContain(label('link'));
-  expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-avatar')).toHaveLength(0);
+  expect(texts()).toContain(label('nameEmpty'));
+  expect(texts().filter((s) => s.includes('@'))).toEqual([]);
+  expect(statusLine()).toBeNull();
   for (const key of ['backupNow', 'restore', 'unlink']) expect(texts()).not.toContain(label(key));
 });
 
@@ -185,7 +201,7 @@ test('data that is already on Drive hides Save a copy', async () => {
 // Phone test, Dec 24: after the backups were deleted elsewhere, the old date stayed and nothing
 // offered to save again.
 describe('this device’s last backup is no longer on Drive', () => {
-  const last = () => texts().filter((s) => s.startsWith(label('lastBackup').split('{{')[0]));
+  const last = () => texts().filter((s) => s.startsWith(i18n.t('backup:note.date').split('{{')[0]));
 
   beforeEach(async () => {
     await harness.seedPerson({ name: 'Amal' });
@@ -260,6 +276,54 @@ test('linked without a name or photo: the email alone and the placeholder avatar
   expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-photo')).toHaveLength(0);
 });
 
+// Zaki, Dec 25: backed up shows an icon and the last date, small and grey.
+describe('the backup line in the hero', () => {
+  const colors = Object.values(BACKUP_NOTE_COLORS);
+  const yesterday = () => Date.now() - 24 * 60 * 60 * 1000;
+
+  test('backed up: a check and the date, with no colour', async () => {
+    await writeBackupState({ linkedEmail: 'me@example.com', lastSuccessAt: yesterday() });
+    await render();
+    const line = statusLine()!;
+    expect(line.text).toContain('امبارح');
+    expect(line.icon).toBe('cloudCheck');
+    expect(colors).not.toContain(line.color);
+  });
+
+  test('nothing backed up yet: says so beside a plain cloud', async () => {
+    await linked();
+    await render();
+    const line = statusLine()!;
+    expect(line).toMatchObject({ text: label('noBackupYet'), icon: 'cloud' });
+    expect(colors).not.toContain(line.color);
+  });
+
+  test('a failed backup keeps the last good date, turns the icon red, and says why above the buttons', async () => {
+    await harness.seedPerson({ name: 'Amal' });
+    await writeBackupState({
+      linkedEmail: 'me@example.com',
+      lastSuccessAt: yesterday(),
+      lastAttemptAt: Date.now(),
+      lastError: 'offline',
+    });
+    await render();
+    expect(statusLine()).toMatchObject({ icon: 'cloudOff', color: BACKUP_NOTE_COLORS.failed });
+    expect(statusLine()!.text).toContain('امبارح');
+    const actions = tree!.root.find((n) => n.props?.testID === 'account-actions');
+    const inActions = actions.findAllByType(Text).map((n) => String(n.props.children));
+    const why = inActions.indexOf(i18n.t('backup:errors.offline'));
+    expect(why).toBeGreaterThan(-1);
+    expect(why).toBeLessThan(inActions.indexOf(label('backupNow')));
+  });
+});
+
+test('sign out is a quiet button, not a red one', async () => {
+  await linked();
+  await render();
+  const signOut = tree!.root.find((n) => n.props?.label === label('unlink') && n.props.variant);
+  expect(signOut.props.variant).toBe('outline');
+});
+
 test('the restore sheet: outlined cancel at the row start, filled restore at its end', async () => {
   await linked();
   await harness.seedPerson({ name: 'Amal' });
@@ -310,13 +374,14 @@ test('an empty phone that links finds the backup on Drive and asks before anythi
   expect(all).toContain(i18n.t('backup:restoreConfirm.confirm'));
 });
 
-test('the name row shows the saved name and edits it', async () => {
+test('the hero shows the saved name once, and its button edits it', async () => {
   await harness.store.setProfile({ displayName: 'Zaki', currency: 'EGP' });
   await render();
-  expect(texts()).toContain('Zaki');
-  const row = tree!.root.find(
-    (n) => typeof n.props?.onPress === 'function' && n.props.label === 'Zaki',
-  );
+  expect(texts().filter((s) => s === 'Zaki')).toHaveLength(1);
+  const row = nameButton();
+  expect(row.props.accessibilityRole).toBe('button');
+  expect(row.props.accessibilityLabel).toBe(`${label('nameEditTitle')}, Zaki`);
+  expect(row.findAllByType(Icon).map((n) => n.props.name)).toEqual(['pen']);
   await act(async () => row.props.onPress());
   const input = tree!.root.find(
     (n) => n.props?.label === i18n.t('backup:start.nameLabel') && n.props.onChangeText,
@@ -340,9 +405,7 @@ test('the name row shows the saved name and edits it', async () => {
 test('a name that breaks the rule shows why while typing, and a press saves nothing', async () => {
   await harness.store.setProfile({ displayName: 'Zaki', currency: 'EGP' });
   await render();
-  const row = tree!.root.find(
-    (n) => typeof n.props?.onPress === 'function' && n.props.label === 'Zaki',
-  );
+  const row = nameButton();
   await act(async () => row.props.onPress());
   const input = () =>
     tree!.root.find(

@@ -50,14 +50,25 @@ export function backupNote(
     };
   }
 
-  const days = calendarDaysBetween(health.at, now);
+  return lastBackupNote(t, health.at, now, language);
+}
+
+/** When the last backup was, in relative words: also the line in the Account screen's hero. */
+export function lastBackupNote(
+  t: TFunction,
+  at: number,
+  now: number,
+  language: string,
+): BackupNote {
+  const days = calendarDaysBetween(at, now);
   const tone: BackupNoteTone = days >= STALE_AFTER_DAYS ? 'stale' : 'ok';
-  if (days === 0)
-    return { tone, text: t('backup:note.today', { time: formatTime(health.at, language) }) };
+  if (days === 0) {
+    return { tone, text: t('backup:note.today', { time: formatTime(at, language) }) };
+  }
   if (days === 1) {
-    return { tone, text: t('backup:note.yesterday', { time: formatTime(health.at, language) }) };
+    return { tone, text: t('backup:note.yesterday', { time: formatTime(at, language) }) };
   }
   if (days === 2) return { tone, text: t('backup:note.twoDays') };
   if (days <= RELATIVE_UP_TO_DAYS) return { tone, text: t('backup:note.days', { days }) };
-  return { tone, text: t('backup:note.date', { date: formatLocalDate(health.at, language) }) };
+  return { tone, text: t('backup:note.date', { date: formatLocalDate(at, language) }) };
 }

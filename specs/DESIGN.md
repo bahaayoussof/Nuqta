@@ -1146,10 +1146,14 @@ Show:
 - email
 - sign-in method if useful
 
-Current MVP behavior:
+Look (Zaki, Dec 25):
 
-- identity fields are view-only
-- display-name editing is deferred to Settings
+- the hero is the Person Details card in the greys of a settled one, over the faint نُقْطة wordmark
+- the name has a visible edit button beside it; the email is under it and Google's photo at the end
+- the last backup is one small grey line with a cloud icon; the icon has colour only when the backup
+  is old or failed
+- the section under the hero holds the action buttons, and a message sits right above the button that
+  fixes it
 
 Bottom action area:
 

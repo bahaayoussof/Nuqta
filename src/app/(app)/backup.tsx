@@ -8,11 +8,10 @@ import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/BottomSheet';
-import { FormGroup } from '@/components/FormGroup';
-import { SettingsRow } from '@/components/SettingsRow';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
-import { GoogleAccountHero } from '@/features/backup/GoogleAccountHero';
+import { AccountHeroCard, type AccountStatus } from '@/features/backup/AccountHeroCard';
+import { lastBackupNote } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import { NameSheet } from '@/features/profile/NameSheet';
 import { useProfile, useSetDisplayName } from '@/features/profile/useProfile';
@@ -53,7 +52,8 @@ export default function BackupScreen() {
   const [editingName, setEditingName] = useState(false);
   const { profile } = useProfile();
   const setDisplayName = useSetDisplayName();
-  const displayName = profile.displayName?.trim() ?? '';
+  // "today" / "yesterday" in the hero, read when the screen opens.
+  const [openedAt] = useState(() => Date.now());
   // A backup Drive already held when an empty phone linked: offered before anything else.
   const [found, setFound] = useState<DriveBackup | null>(null);
   // Saved → the toast; a conflict → its sheet; an empty notebook saves nothing, and a backup
@@ -87,6 +87,10 @@ export default function BackupScreen() {
   const linked = Boolean(state?.linkedEmail);
   const latest = useLatestBackup(linked);
   const account = useLinkedAccount();
+  // The name Home greets with: typed at the start, or Google's on linking; kept after sign-out.
+  const displayName =
+    profile.displayName?.trim() ||
+    (linked ? (account.data?.name ?? state?.linkedName ?? '').trim() : '');
   const unsaved = useUnsavedChanges(linked);
   const busy =
     actions.link.isPending ||
@@ -103,7 +107,17 @@ export default function BackupScreen() {
           actions.restore.error,
       );
   // Drive permission missing (declined at sign-in, or taken back): the "turn on" button says it.
-  const needsPermission = state ? backupHealth(state).kind === 'needs_permission' : false;
+  const health = state ? backupHealth(state).kind : 'unlinked';
+  const needsPermission = health === 'needs_permission';
+  // The hero's small line: when the last backup was, its icon red while backups fail.
+  let status: AccountStatus | null = null;
+  if (linked && state) {
+    const last: AccountStatus =
+      state.lastSuccessAt === null
+        ? { tone: 'none', text: t('backup:screen.noBackupYet') }
+        : lastBackupNote(t, state.lastSuccessAt, openedAt, i18n.language);
+    status = needsPermission || health === 'failing' ? { ...last, tone: 'failed' } : last;
+  }
   // The last failure, also from an automatic backup, until a backup succeeds.
   const errorKey =
     actionError ??
@@ -132,27 +146,22 @@ export default function BackupScreen() {
           contentContainerStyle={[styles.scroll, { paddingBottom: spacing.space6 }]}
           onScrollBeginDrag={hideToasts}
         >
-          {linked && state?.linkedEmail ? (
-            <GoogleAccountHero
-              name={account.data?.name ?? state.linkedName}
-              email={state.linkedEmail}
-              photo={account.data?.photo ?? state.linkedPhoto}
-            />
-          ) : null}
-          <View style={styles.body}>
-            {/* The name Home greets with: typed at the start, or Google's on linking; kept after
-              sign-out, and editable here. */}
-            <FormGroup>
-              <SettingsRow
-                icon="user"
-                label={displayName || t('backup:screen.nameEmpty')}
-                accessibilityLabel={`${t('backup:screen.nameRow')}, ${displayName || t('backup:screen.nameEmpty')}`}
-                onPress={() => setEditingName(true)}
-              />
-            </FormGroup>
-            <Text style={[styles.text, { color: colors.textSecondary }]}>
-              {t('backup:screen.intro')}
-            </Text>
+          <AccountHeroCard
+            name={displayName}
+            namePlaceholder={t('backup:screen.nameEmpty')}
+            onEditName={() => setEditingName(true)}
+            editNameLabel={[t('backup:screen.nameEditTitle'), displayName]
+              .filter(Boolean)
+              .join(', ')}
+            email={state?.linkedEmail ?? null}
+            photo={linked ? (account.data?.photo ?? state?.linkedPhoto ?? null) : null}
+            status={status}
+          />
+
+          <View style={styles.spacer} />
+
+          <View testID="account-actions" style={styles.actions}>
+            {/* What went wrong, right above the button that fixes it. */}
             {errorKey ? (
               <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
                 {t(errorKey)}
@@ -175,27 +184,11 @@ export default function BackupScreen() {
               </View>
             ) : null}
 
-            {linked ? (
-              <View style={styles.group}>
-                <Text style={[styles.text, { color: colors.textSecondary }]}>
-                  {state?.lastSuccessAt
-                    ? t('backup:screen.lastBackup', {
-                        when: formatDateTime(state.lastSuccessAt, i18n.language),
-                      })
-                    : t('backup:screen.noBackupYet')}
-                </Text>
-                <Text style={[styles.text, { color: colors.textMuted }]}>
-                  {t('backup:screen.auto')}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.spacer} />
-
-          <View testID="account-actions" style={styles.actions}>
             {!linked ? (
               <View style={styles.group}>
+                <Text style={[styles.text, { color: colors.textSecondary }]}>
+                  {t('backup:screen.intro')}
+                </Text>
                 <GoogleButton
                   label={t('backup:screen.link')}
                   busy={actions.link.isPending}
@@ -243,7 +236,7 @@ export default function BackupScreen() {
                 ) : null}
                 <Button
                   label={t('backup:screen.unlink')}
-                  variant="destructive-outline"
+                  variant="outline"
                   disabled={busy}
                   onPress={() => setConfirm('unlink')}
                 />
@@ -337,10 +330,10 @@ const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { flex: 1 },
   scroll: { flexGrow: 1 },
-  body: { padding: spacing.space6, gap: spacing.space4 },
   group: { gap: spacing.space3 },
-  spacer: { flexGrow: 1 },
-  actions: { paddingHorizontal: spacing.space6, gap: spacing.space3 },
+  // At least a gap when the content fills the screen; the hero's own 20 at the sides.
+  spacer: { flexGrow: 1, minHeight: spacing.space6 },
+  actions: { paddingHorizontal: spacing.space5, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
