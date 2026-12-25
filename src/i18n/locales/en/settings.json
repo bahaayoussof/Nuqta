@@ -207,6 +207,24 @@
         "few": "Add {{n}} transactions",
         "many": "Add {{n}} transactions"
       },
+      "addPeople": {
+        "one": "Add 1 person",
+        "two": "Add 2 people",
+        "few": "Add {{n}} people",
+        "many": "Add {{n}} people"
+      },
+      "alone": {
+        "one": "Plus 1 person with no transactions",
+        "two": "Plus 2 people with no transactions",
+        "few": "Plus {{n}} people with no transactions",
+        "many": "Plus {{n}} people with no transactions"
+      },
+      "aloneOnly": {
+        "one": "1 person with no transactions will be added",
+        "two": "2 people with no transactions will be added",
+        "few": "{{n}} people with no transactions will be added",
+        "many": "{{n}} people with no transactions will be added"
+      },
       "nothing": "No rows will be added."
     },
     "issues": {

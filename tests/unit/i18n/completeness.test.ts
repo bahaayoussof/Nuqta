@@ -122,6 +122,9 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
   'settings:sheetImport.review.group.*': values(...REVIEW_GROUPS),
   'settings:sheetImport.review.addCount.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.addPeople.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.alone.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.aloneOnly.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
 };
 

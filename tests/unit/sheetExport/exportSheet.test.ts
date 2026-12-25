@@ -11,7 +11,7 @@ import {
   reviewEntries,
   summarize,
 } from '@/features/sheetImport/plan';
-import { workbookTables } from '@/features/sheetImport/workbookTables';
+import { peopleWithoutRows, workbookTables } from '@/features/sheetImport/workbookTables';
 import { readXlsx } from '@/features/sheetImport/xlsxReader';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 import { exportNotebook, SheetExportError } from '@/services/sheetExport/sheetExportService';
@@ -192,7 +192,7 @@ it('goes back through the import: on a fresh phone everything, with the people�
   const { toAdd } = summarize(review, { existing: new Map(), recorded: new Set(), mode: 'add' });
   expect(await importSheet(toAdd, undefined, people!)).toEqual({ persons: 1, transactions: 2 });
 
-  const [hoda] = await store.list('person');
+  const hoda = (await store.list('person')).find((p) => p.name === 'هدى')!;
   expect([hoda.name, hoda.phone, hoda.relationship, hoda.notes]).toEqual([
     'هدى',
     '+201012345678',
@@ -266,4 +266,121 @@ it('Try again that fails again names the same folder; a folder that is gone open
   const out = await exportNotebook('ar', '2026-12-25', { into: NUQTA });
   expect(pick).toHaveBeenCalledTimes(1);
   expect(out).toMatchObject({ status: 'saved', folder: 'Documents' });
+});
+
+// Zaki, Dec 25: everyone comes back, people with no transactions too.
+async function freshPhone() {
+  setCurrentStore(null);
+  db.close();
+  db = openNodeSqliteDb();
+  store = await createLocalStore(db);
+  setCurrentStore(store);
+}
+
+/** The import as the screen runs it, everything ticked, people already here added to. */
+async function importBack(bytes: Uint8Array) {
+  const { table, people } = workbookTables(readXlsx(bytes));
+  const review = buildReview(table!, detectColumns(table!), '2030-01-01');
+  const existing = existingPeople(await store.list('person'));
+  const context = { existing, recorded: await listRecorded(), mode: 'add' as const };
+  const { toAdd } = summarize(review, context);
+  const alone = peopleWithoutRows(people, review.items, existing);
+  return {
+    table: table!,
+    alone,
+    result: await importSheet(toAdd, existing, people!, alone),
+  };
+}
+
+const personRows = async () =>
+  (await store.list('person'))
+    .map((p) => [p.name, p.phone, p.relationship, p.notes])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+const transactionRows = async () => {
+  const names = new Map((await store.list('person')).map((p) => [p.id, p.name]));
+  return (await store.list('transaction'))
+    .map((t) => [names.get(t.person_id), t.direction, t.amount_minor, t.transaction_date, t.note])
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+};
+const totals = async () => {
+  const sum = { PAID: 0, RECEIVED: 0 };
+  for (const t of await store.list('transaction')) sum[t.direction as 'PAID'] += t.amount_minor;
+  return sum;
+};
+
+it.each(['ar', 'en'] as const)(
+  'a full round trip (%s): on an empty phone the same people, details, transactions and totals',
+  async (language) => {
+    await store.writeChange('person', 'create', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000003', {
+      name: 'منى خالد',
+      phone: '+966501234567',
+      relationship: 'صاحبتي',
+      notes: null,
+    });
+    const before = {
+      people: await personRows(),
+      txs: await transactionRows(),
+      sums: await totals(),
+    };
+    await exportNotebook(language, '2026-12-25');
+    const bytes = mockFolders.get(DOCS)![0].bytes;
+    await freshPhone();
+
+    const { alone, result } = await importBack(bytes);
+    // سامي and منى have no transactions: they come back all the same.
+    expect(alone.map((p) => p.name).sort()).toEqual(['سامي', 'منى خالد']);
+    expect(result).toEqual({ persons: 3, transactions: 2 });
+    expect(await personRows()).toEqual(before.people);
+    expect(await transactionRows()).toEqual(before.txs);
+    expect(await totals()).toEqual(before.sums);
+  },
+);
+
+it('someone already in the notebook is never doubled or changed', async () => {
+  await exportNotebook('ar', '2026-12-25');
+  const bytes = mockFolders.get(DOCS)![0].bytes;
+  await freshPhone();
+  await store.writeChange('person', 'create', P2, {
+    name: 'سامى',
+    phone: null,
+    relationship: 'زميلي',
+    notes: null,
+  });
+  const { alone, result } = await importBack(bytes);
+  expect(alone).toEqual([]);
+  expect(result.persons).toBe(1);
+  const people = await personRows();
+  expect(people.map((p) => p[0])).toEqual(['سامى', 'هدى']);
+  expect(people[0]).toEqual(['سامى', null, 'زميلي', null]);
+});
+
+it('a file with only people, no transactions, imports too', async () => {
+  await freshPhone();
+  await store.writeChange('person', 'create', P1, {
+    name: 'هدى',
+    phone: '+201012345678',
+    relationship: 'بنت خالتي',
+    notes: null,
+  });
+  await store.writeChange('person', 'create', P2, {
+    name: 'سامي',
+    phone: null,
+    relationship: null,
+    notes: null,
+  });
+  await exportNotebook('ar', '2026-12-25');
+  const bytes = mockFolders.get(DOCS)![0].bytes;
+  await freshPhone();
+  const { table, alone, result } = await importBack(bytes);
+  expect(table.rows).toHaveLength(0);
+  expect(alone).toHaveLength(2);
+  expect(result).toEqual({ persons: 2, transactions: 0 });
+  expect(await personRows()).toEqual([
+    ['سامي', null, null, null],
+    ['هدى', '+201012345678', 'بنت خالتي', null],
+  ]);
+});
+
+it('a CSV or someone else’s sheet adds no one beyond its rows', () => {
+  expect(peopleWithoutRows(null, [{ name: 'هدى' }], new Map())).toEqual([]);
 });
