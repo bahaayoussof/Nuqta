@@ -340,7 +340,7 @@ Visual reference: the `add_edit_person` export, the `add_edit_occasion_unified_i
 - the error helper text appears under the field's value line inside the same row
 - primary save action sits in a footer pinned to the bottom of the screen (full-width shared `Button`, primary), above the keyboard
 
-`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32), Add/Edit Occasion (§34) and Support: a full-width live hero (`FormHero`, §34) or, in Support, a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an info note (`Info` icon + muted text), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
+`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32), Add/Edit Occasion (§34) and Support: a full-width live hero (`FormHero`, §34) or, in Support, a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an optional info note (`Info` icon + muted text; Add/Edit Person has none), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
 
 ---
 
@@ -1019,7 +1019,7 @@ Structure (top to bottom):
   - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
   - `الصلة (اختياري)` — leading `HeartHandshake` icon — placeholder `مثال: صديق، قريب، زميل عمل`; free text, max 50 (not in the export; same grouped-row style; approved 2026-10-21, DA2)
   - `ملاحظات (اختياري)` — leading `SquarePen` icon aligned to the first line — multiline (2 lines minimum, grows), regular weight — placeholder `العنوان أو تفاصيل إضافية...` (export's `صلة القرابة،` dropped: relationship has its own field); max 500 (DA3)
-- info note under the form: leading `Info` icon + muted caption `سيظهر رصيد الشخص تلقائياً فور تسجيل أول معاملة متبادلة.`
+- no info note under the form (removed Dec 25, 2026)
 - footer pinned to the bottom: full-width primary `Button` with leading `Check` icon: `حفظ الشخص`
 - no separate cancel button (close lives in the header)
 

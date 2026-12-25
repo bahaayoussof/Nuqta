@@ -145,8 +145,7 @@ test('the add button sits after the search, round, as tall as the field, in the 
 });
 
 // Zaki, Dec 24: from inside a transaction the sheet is the fields and the save button only.
-test('the add-person sheet has no hero and no balance note; the page has them', async () => {
-  const extras = [i18n.t('persons:form.heroCaption'), i18n.t('persons:form.balanceNote')];
+test('the add-person sheet has no hero; the page has it', async () => {
   await local.seedPerson({ name: 'محمد' });
   await show(<NewTransactionScreen />);
   await tap(i18n.t('transactions:form.person'));
@@ -155,7 +154,7 @@ test('the add-person sheet has no hero and no balance note; the page has them', 
   const sheet = tree!.root.findAllByType(AddPersonSheet).find((n) => n.props.visible)!;
   const shown = sheet.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
   expect(shown).toContain('إضافة شخص');
-  for (const extra of extras) expect(shown).not.toContain(extra);
+  expect(shown).not.toContain(i18n.t('persons:form.heroCaption'));
   expect(sheet.findAllByType(FormHero)).toEqual([]);
 
   // Only as tall as the form, up to the 90% it always took, and it is the sheet that gives way to
@@ -179,7 +178,7 @@ test('the add-person sheet has no hero and no balance note; the page has them', 
 
   await act(async () => tree?.unmount());
   await show(<NewPersonScreen />);
-  for (const extra of extras) expect(texts()).toContain(extra);
+  expect(texts()).toContain(i18n.t('persons:form.heroCaption'));
   expect(tree!.root.findAllByType(FormHero)).toHaveLength(1);
 });
 
