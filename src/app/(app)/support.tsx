@@ -60,6 +60,7 @@ export default function SupportScreen() {
   const [message, setMessage] = useState('');
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [messageError, setMessageError] = useState(false);
+  const [attempts, setAttempts] = useState(0);
   const [sending, setSending] = useState(false);
   const [noMailApp, setNoMailApp] = useState(false);
   const [result, setResult] = useState<Exclude<SupportSendResult, 'cancelled' | 'unavailable'>>();
@@ -93,6 +94,7 @@ export default function SupportScreen() {
   };
 
   const send = async () => {
+    setAttempts((n) => n + 1);
     if (!message.trim()) {
       setMessageError(true);
       return;
@@ -162,6 +164,7 @@ export default function SupportScreen() {
           onSave={() => void send()}
           pending={sending}
           errorText={null}
+          attempts={attempts}
         >
           <FormGroup>
             <View style={styles.groupedRow}>

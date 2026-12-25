@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
+  Keyboard,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { useErrorInView } from './errorInView';
 import { Icon } from './Icon';
 import { useCentredLabel } from './opticalCentring';
 import { textDirection } from '@/lib/bidi';
@@ -398,6 +400,10 @@ export interface ReceiptAmountInputProps {
  * The grey `0` of an empty, unfocused amount is drawn here, not by the `placeholder` prop: with that prop
  * Android puts the caret of an empty centred input at the trailing edge. Focusing a filled amount
  * puts the caret after it, with nothing selected.
+ *
+ * The field runs left to right in Arabic too. In a right-to-left line the start of a number is at
+ * its right edge: the caret after "300,250" was drawn at its left, and a tap on its right put the
+ * next digit in front (`3,300,250`, phone report Dec 25).
  */
 export function ReceiptAmountInput({
   value,
@@ -411,6 +417,13 @@ export function ReceiptAmountInput({
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const fontSize = fit.fontSize(CARET_ROOM);
+  // Android's Back closes the keyboard but leaves the field focused, so the next tap is no new
+  // focus and the caret stays wherever it landed. Leaving the field makes that tap a fresh start.
+  useEffect(() => {
+    if (!focused) return;
+    const hidden = Keyboard.addListener('keyboardDidHide', () => inputRef.current?.blur());
+    return () => hidden.remove();
+  }, [focused]);
   return (
     <View onLayout={fit.onBoxLayout}>
       {fit.measure}
@@ -610,7 +623,8 @@ export interface ReceiptCardProps {
   /** Shown at the trailing edge of the amount block, vertically centred on the number. */
   currencyLabel: string;
   amountSlot: ReactNode;
-  amountFooter?: ReactNode;
+  /** Under the amount, in its form. */
+  amountError?: string;
   /** Tab under the amount, sitting on the perforation (see `ReceiptDirectionTab`). */
   directionTab?: ReactNode;
   /** Washes the card red (paid) or green (received), cross-fading on change. */
@@ -622,11 +636,33 @@ export interface ReceiptCardProps {
 
 const TONE_FADE_MS = 150;
 
+/**
+ * The amount with its error and tab. A component of its own, before the rows: a save that finds
+ * both an amount and a person missing shows the amount (`errorInView` takes the first to ask).
+ */
+function AmountBlock({
+  errorText,
+  withTab,
+  children,
+}: {
+  errorText?: string;
+  withTab: boolean;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  const field = useErrorInView(errorText);
+  return (
+    <View ref={field} style={[styles.amountBlock, withTab ? styles.amountBlockWithTab : null]}>
+      {children}
+    </View>
+  );
+}
+
 export function ReceiptCard({
   amountLabel,
   currencyLabel,
   amountSlot,
-  amountFooter,
+  amountError,
   directionTab,
   tone,
   toneScope = 'card',
@@ -748,14 +784,18 @@ export function ReceiptCard({
         ) : null}
 
         {/* Amount block */}
-        <View style={[styles.amountBlock, directionTab ? styles.amountBlockWithTab : null]}>
+        <AmountBlock errorText={amountError} withTab={Boolean(directionTab)}>
           <Text style={[styles.amountLabel, { color: labelColor }]}>{amountLabel}</Text>
           <ReceiptCurrencyContext.Provider value={{ label: currencyLabel, color: currencyColor }}>
             <View style={styles.amountLine}>{amountSlot}</View>
           </ReceiptCurrencyContext.Provider>
-          {amountFooter}
+          {amountError ? (
+            <Text accessibilityRole="alert" style={[styles.amountError, { color: colors.error }]}>
+              {amountError}
+            </Text>
+          ) : null}
           {directionTab ? <View style={styles.tabWrap}>{directionTab}</View> : null}
-        </View>
+        </AmountBlock>
 
         {/* Perforation divider (notches are punched directly into the receipt SVG path) */}
         <View onLayout={onPerforationLayout} style={styles.perforationWrap} pointerEvents="none">
@@ -812,6 +852,7 @@ export function ReceiptRow({
 
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const hasChevron = showChevron ?? Boolean(onPress);
+  const field = useErrorInView(errorText);
 
   const labelColor = colors.textMuted;
   const valueColor = isDark ? '#F4F7FB' : colors.textPrimary;
@@ -846,7 +887,7 @@ export function ReceiptRow({
   );
 
   return (
-    <View>
+    <View ref={field}>
       {onPress ? (
         <Pressable
           onPress={onPress}
@@ -993,12 +1034,20 @@ const useStyles = createStyles((t) => ({
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
   },
+  amountError: {
+    marginTop: 8,
+    textAlign: 'center',
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
   // Fixed height, no line height: Android drops the line height when JS sets the text, so the block
   // would jump.
   amountInput: {
     padding: 0,
     lineHeight: undefined,
     textAlignVertical: 'center',
+    direction: 'ltr',
   },
   amountPlaceholder: {
     ...StyleSheet.absoluteFill,
