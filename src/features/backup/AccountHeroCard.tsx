@@ -20,11 +20,11 @@ const isolateLtr = (text: string) => `\u2066${text}\u2069`;
 /** As on a person's card: the colours start above it, as if from the top of the screen. */
 const BLOBS_CUT_TOP = 100;
 const PADDING = 46;
-const AVATAR = 108;
-const AVATAR_GAP = 22;
+const AVATAR = 88;
+const AVATAR_GAP = 20;
 /** The wordmark ends above the name at this width, and gets smaller on a narrow screen. */
-const WORDMARK_MAX = 300;
-const WORDMARK_SHARE = 0.77;
+const WORDMARK_MAX = 270;
+const WORDMARK_SHARE = 0.69;
 /** Fainter than in the other heroes: it is larger here, and behind the photo. */
 const WORDMARK_FADE = 0.75;
 
@@ -183,9 +183,9 @@ const useStyles = createStyles((t) => ({
     alignSelf: 'stretch',
     textAlign: 'center',
     fontFamily: t.fontFamily,
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '500',
-    lineHeight: 34,
+    lineHeight: 28,
   },
   email: {
     alignSelf: 'stretch',
