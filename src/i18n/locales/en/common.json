@@ -64,8 +64,8 @@
       },
       "card": { "title": "Occasion card", "body": "Tap it to see everything paid at it." },
       "count": {
-        "title": "The badge",
-        "body": "How many transactions this occasion has; open it to see the total."
+        "title": "Total and count",
+        "body": "The occasion's total and how many transactions it has."
       }
     },
     "settings": {

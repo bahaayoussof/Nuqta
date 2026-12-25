@@ -4,7 +4,17 @@
   "searchClear": "Clear search",
   "footnote": "Track gifts and money for every occasion",
   "row": {
-    "transactions": "Transactions: {{n}}"
+    "transactions": {
+      "one": "1 transaction",
+      "two": "2 transactions",
+      "few": "{{n}} transactions",
+      "many": "{{n}} transactions"
+    }
+  },
+  "list": {
+    "next": "Next occasion",
+    "latest": "Latest occasion",
+    "heading": "Occasions"
   },
   "types": {
     "wedding": "Wedding",
