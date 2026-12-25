@@ -3,7 +3,7 @@
   "version": "Version {{version}}",
   "done": "Got it",
   "close": "Close",
-  "v102": {
+  "v110": {
     "backup": {
       "title": "Safer backups",
       "desc": "Your changes reach Google Drive even if the phone's date is wrong, and always go to the account you linked."
