@@ -1,12 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
@@ -54,12 +47,9 @@ const OccasionListRow = memo(function OccasionListRow({
     <GroupedRow first={first} last={last}>
       <OccasionRow
         title={occasion.title}
-        caption={[
-          t(`types.${occasion.type}`),
-          occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
-        ]
-          .filter(Boolean)
-          .join(' • ')}
+        type={t(`types.${occasion.type}`)}
+        date={occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null}
+        count={count}
         // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
         countLabel={t('row.transactions', { n: count })}
         icon={occasionTypeIcon[occasion.type]}
@@ -223,7 +213,8 @@ export default function OccasionsScreen() {
             body: t('common:tour.occasions.card.body'),
             radius: radius.lg, // GroupedRow card corners
           },
-          rows.length > 0 && {
+          // The badge is there only when the first occasion has transactions.
+          (rows[0]?.transactionCount ?? 0) > 0 && {
             target: countRef,
             title: t('common:tour.occasions.count.title'),
             body: t('common:tour.occasions.count.body'),
