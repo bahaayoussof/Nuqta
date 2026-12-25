@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from './AppScrollView';
@@ -14,10 +14,21 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@
  * keyboard. A save error shows above the button while not pending. Extracted from `PersonForm`
  * (B2 = A) with identical rendering.
  */
+/**
+ * Where a hero can stay: with the header, the hero, the save button and a keyboard on it, a screen
+ * of 740 still shows a whole field and its error.
+ */
+const HERO_STAYS = { height: 740, fontScale: 1.3 };
+
 export interface FormScreenProps {
   /** Identity header and info note: omitted together for forms without them (005 §26). */
   identityIcon?: IconName;
   identityCaption?: string;
+  /**
+   * In place of the identity header: a full-width one under the app header. It stays in view over
+   * the scrolling fields, or scrolls with them where little room is left above the keyboard.
+   */
+  hero?: ReactNode;
   note?: string;
   saveLabel: string;
   onSave: () => void;
@@ -35,6 +46,7 @@ export interface FormScreenProps {
 export function FormScreen({
   identityIcon,
   identityCaption,
+  hero,
   note,
   saveLabel,
   onSave,
@@ -46,6 +58,8 @@ export function FormScreen({
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
+  const heroStays = height >= HERO_STAYS.height && fontScale < HERO_STAYS.fontScale;
 
   // Edge-to-edge Android ignores adjustResize, so lift the pinned footer above the keyboard on both
   // platforms. The negative offset drops the footer's bottom inset while the keyboard covers it.
@@ -56,10 +70,12 @@ export function FormScreen({
       enabled={!inSheet}
       keyboardVerticalOffset={-insets.bottom}
     >
+      {heroStays ? hero : null}
       <AppScrollView
         contentContainerStyle={[styles.content, inSheet && styles.sheetContent]}
         keyboardShouldPersistTaps="handled"
       >
+        {hero && !heroStays ? <View style={styles.heroInScroll}>{hero}</View> : null}
         {identityIcon ? (
           <View
             style={styles.identity}
@@ -125,6 +141,11 @@ const useStyles = createStyles((t) => ({
   content: {
     gap: spacing.space4,
     padding: spacing.space4,
+  },
+  // From edge to edge and right under the app header.
+  heroInScroll: {
+    marginTop: -spacing.space4,
+    marginHorizontal: -spacing.space4,
   },
   identity: {
     alignItems: 'center',

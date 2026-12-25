@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm, useFormState } from 'react-hook-form';
+import { type Control, Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
@@ -14,15 +14,16 @@ import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
+import { OccasionFormHero } from './OccasionFormHero';
 import { occasionTypeIcon } from './occasionTypes';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';
 
 /**
  * The one Add/Edit Occasion form (DESIGN.md §34 + §10, Stitch `add_edit_occasion_unified_inputs`):
- * `FormScreen` with title, type selector (never preselected, FR-005a), optional date selector and
- * notes in one grouped surface, the link note, and the pinned save button. A failed save keeps
- * every value (FR-018).
+ * `FormScreen` with the hero that shows the occasion as it is written, then title, type selector
+ * (never preselected, FR-005a), optional date selector and notes in one grouped surface, the link
+ * note, and the pinned save button. A failed save keeps every value (FR-018).
  */
 export interface OccasionFormProps {
   initialValues?: OccasionFormValues;
@@ -31,6 +32,12 @@ export interface OccasionFormProps {
   errorKey: OccasionsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
+}
+
+/** On its own, so that a typed letter draws the hero again and not the whole form. */
+function LiveHero({ control }: { control: Control<OccasionFormValues, unknown, OccasionInput> }) {
+  const [title, type, date] = useWatch({ control, name: ['title', 'type', 'date'] });
+  return <OccasionFormHero title={title} type={type} date={date} />;
 }
 
 export function OccasionForm({
@@ -62,8 +69,7 @@ export function OccasionForm({
 
   return (
     <FormScreen
-      identityIcon="cake"
-      identityCaption={t('form.identityCaption')}
+      hero={<LiveHero control={control} />}
       note={t('form.linkNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
