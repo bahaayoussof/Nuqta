@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
+import { type Control, Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { FormGroup } from '@/components/FormGroup';
+import { FormHero, formHeroHeight, useFormHeroNote } from '@/components/FormHero';
 import { FormScreen } from '@/components/FormScreen';
 import { PhoneField } from '@/features/persons/PhoneField';
 import { TextInput } from '@/components/TextInput';
@@ -16,11 +17,12 @@ import {
   personFormOptions,
   type PersonFormValues,
 } from './schemas';
+import { personSubtitle } from './subtitle';
 import type { PersonsErrorKey } from './usePersons';
 
 /**
- * The one Add/Edit Person form (DESIGN.md §32 + §10, Stitch `add_edit_person`): identity header,
- * name, optional phone, relationship (DA2) and notes (DA3) in one grouped surface, the balance
+ * The one Add/Edit Person form (DESIGN.md §32 + §10, Stitch `add_edit_person`): the hero that shows
+ * the person as they are written, name, optional phone, relationship (DA2) and notes (DA3) in one grouped surface, the balance
  * note, and the save button pinned to the bottom. A failed save keeps every value (FR-015).
  */
 export interface PersonFormProps {
@@ -43,6 +45,38 @@ export interface PersonFormProps {
 }
 
 const NO_PEOPLE: readonly Person[] = [];
+
+/** On its own, so that a typed letter draws the hero again and not the whole form. */
+function LiveHero({
+  control,
+  ...note
+}: {
+  control: Control<PersonFormValues, unknown, PersonInput>;
+  noteOpen: boolean;
+  onNoteOpenChange: (open: boolean) => void;
+}) {
+  const [name, relationship, phone, country, notes] = useWatch({
+    control,
+    name: ['name', 'relationship', 'phone', 'phoneCountry', 'notes'],
+  });
+  const { t, i18n } = useTranslation('persons');
+  return (
+    <FormHero
+      title={name}
+      titlePlaceholder={t('form.heroName')}
+      caption={personSubtitle(
+        { relationship, phone },
+        i18n.dir() === 'rtl' ? 'rtl' : 'ltr',
+        country,
+      )}
+      captionPlaceholder={t('form.heroCaption')}
+      icon="user"
+      iconFaded={!name.trim()}
+      notes={notes}
+      {...note}
+    />
+  );
+}
 
 export function PersonForm({
   initialValues,
@@ -70,6 +104,9 @@ export function PersonForm({
   useReportDirty(isDirty, onDirtyChange);
   // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).
   const phoneCountry = useWatch({ control, name: 'phoneCountry' });
+  const { noteOpen, onNoteOpenChange, closeNote } = useFormHeroNote();
+  // Changes with the first and last letter only, not with each one.
+  const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
   // Once saved, the person just added is in the list too: no hint about them as the form closes.
   const known = useMemo(
     () => knownPeople(isSubmitSuccessful ? NO_PEOPLE : people, selfId),
@@ -86,8 +123,12 @@ export function PersonForm({
   return (
     <FormScreen
       inSheet={inSheet}
-      identityIcon={inSheet ? undefined : 'user'}
-      identityCaption={inSheet ? undefined : t('form.identityCaption')}
+      hero={
+        inSheet ? undefined : (
+          <LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />
+        )
+      }
+      heroHeight={formHeroHeight(hasNote, noteOpen)}
       note={inSheet ? undefined : t('form.balanceNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
@@ -110,6 +151,7 @@ export function PersonForm({
               textContentType="name"
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
               helperText={personWithName(known, field.value) ? t('form.nameExists') : undefined}
@@ -127,6 +169,7 @@ export function PersonForm({
                 placeholder={t('form.phonePlaceholder')}
                 value={field.value}
                 onChangeText={field.onChange}
+                onFocus={closeNote}
                 onBlur={field.onBlur}
                 errorText={fieldState.error?.message && t(fieldState.error.message)}
                 country={phoneCountry}
@@ -155,6 +198,7 @@ export function PersonForm({
               placeholder={t('form.relationshipPlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />
@@ -172,6 +216,7 @@ export function PersonForm({
               placeholder={t('form.notesPlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />

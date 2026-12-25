@@ -340,7 +340,7 @@ Visual reference: the `add_edit_person` export, the `add_edit_occasion_unified_i
 - the error helper text appears under the field's value line inside the same row
 - primary save action sits in a footer pinned to the bottom of the screen (full-width shared `Button`, primary), above the keyboard
 
-`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32) and Add/Edit Occasion (§34): a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility) or a full-width `hero` in its place (§34), the grouped form surface, an info note (`Info` icon + muted text), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
+`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32), Add/Edit Occasion (§34) and Support: a full-width live hero (`FormHero`, §34) or, in Support, a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an info note (`Info` icon + muted text), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
 
 ---
 
@@ -1012,8 +1012,8 @@ Visual reference: the `add_edit_person` export (add mode, light, Arabic).
 
 Structure (top to bottom):
 
-- AppHeader, form variant: start close action (`X`, non-directional); title `إضافة شخص جديد`; end muted caption `دفتر الأشخاص`; subtle bottom divider
-- identity header, centered: circular `surfaceSubtle` icon well with Lucide `User` (decorative, hidden from accessibility), caption below `بيانات الشخص للتواصل والمتابعة`
+- AppHeader, form variant: start close action (`X`, non-directional); title `إضافة شخص`; nothing at the end; subtle bottom divider
+- live hero `FormHero`, the one of Add/Edit Occasion (§34; Zaki, 2026-12-25): the name (faded `الاسم` while empty), under it `relationship • phone` on one line as on the person's page (faded `علاقتك بيه والموبايل` with neither; a country code alone is not a number), the `User` icon at the end, faded until the name has a letter, and the note last. Not in the add-person sheet inside a transaction
 - grouped form surface (§10 Grouped form surface):
   - `الاسم بالكامل *` — leading `User` icon — placeholder `مثال: حسام السيد`
   - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
@@ -1087,7 +1087,7 @@ Visual reference: the `add_edit_occasion_unified_inputs` export (add mode, light
 Structure (top to bottom):
 
 - AppHeader, form variant: start close `X`; title `إضافة مناسبة` (edit: `تعديل المناسبة`); nothing at the end
-- live hero `OccasionFormHero` (Zaki, 2026-12-25): full width right under the header, bottom corners 32, on the occasion card's background; the name (24 bold, at most two lines), under it `type • date`, the type's icon at the end. What is empty shows as a faded `اسم المناسبة` / `النوع والتاريخ` / `CalendarMark`, and with only a type or only a date that one alone. Its height fits a two-line name from the start, so the fields never move while typing. The note comes last in it as on the occasion's page (`HeroNote`: 12 with its icon, two lines, then `المزيد` / `أقل`), with no divider, and nothing while it is empty; a one-line note under a one-line name moves no field. An opened note scrolls the hero with the fields, and focusing a field closes it. Decorative: hidden from accessibility but for a long note, which can be opened; no input in it. It stays in view above the scrolling fields; from font scale 1.3, or where the screen has less than 600 left beside it, it scrolls with them
+- live hero `FormHero` (Zaki, 2026-12-25): full width right under the header, bottom corners 32, on the occasion card's background; the name (24 bold, at most two lines), under it `type • date`, the type's icon at the end. What is empty shows as a faded `اسم المناسبة` / `النوع والتاريخ` / `CalendarMark`, and with only a type or only a date that one alone. Its height fits a two-line name from the start, so the fields never move while typing. The note comes last in it as on the occasion's page (`HeroNote`: 12 with its icon, two lines, then `المزيد` / `أقل`), with no divider, and nothing while it is empty; a one-line note under a one-line name moves no field. An opened note scrolls the hero with the fields, and focusing a field closes it. Decorative: hidden from accessibility but for a long note, which can be opened; no input in it. It stays in view above the scrolling fields; from font scale 1.3, or where the screen has less than 600 left beside it, it scrolls with them
 - grouped form surface:
   - `اسم المناسبة *` — grouped `TextInput`, leading `Cake` — placeholder `مثال: فرح أحمد ومنى`; max 100
   - `نوع المناسبة *` — `FormSelector`, leading `Tag` — placeholder `اختر نوع المناسبة`; opens the type picker (§22) with the six types and their icons

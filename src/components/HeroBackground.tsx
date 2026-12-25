@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { FillSvg } from '@/components/FillSvg';
 import { useColors, useElevationScheme } from '@/theme/tokens';
+
+import { FillSvg } from './FillSvg';
 
 /**
  * The card's gradient, a CSS 158deg one, (0.313, 0.036) to (0.687, 0.964) of the card, as points of
@@ -20,10 +21,11 @@ export function gradientAcross(width: number, height: number) {
 }
 
 /**
- * What an occasion's hero is drawn on, on its own page and at the top of the list: the gradient
- * over `width` × `height`, and in dark a soft glow in the top start corner.
+ * What an occasion's hero is drawn on, on its own page and at the top of the list, and the hero of
+ * the forms (`FormHero`): the gradient over `width` × `height`, and in dark a soft glow in a top
+ * corner.
  */
-export function OccasionHeroBackground({ width, height }: { width: number; height: number }) {
+export function HeroBackground({ width, height }: { width: number; height: number }) {
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const { i18n } = useTranslation();
@@ -34,7 +36,7 @@ export function OccasionHeroBackground({ width, height }: { width: number; heigh
     <FillSvg>
       <Defs>
         <LinearGradient
-          id="occasionHeroBg"
+          id="plainHeroBg"
           gradientUnits="userSpaceOnUse"
           {...gradientAcross(width, height)}
         >
@@ -51,7 +53,7 @@ export function OccasionHeroBackground({ width, height }: { width: number; heigh
         </LinearGradient>
         {isDark ? (
           <RadialGradient
-            id="occasionHeroGlow"
+            id="plainHeroGlow"
             cx={glowCx}
             cy={35}
             rx={150}
@@ -64,14 +66,14 @@ export function OccasionHeroBackground({ width, height }: { width: number; heigh
           </RadialGradient>
         ) : null}
       </Defs>
-      <Rect width="100%" height="100%" fill="url(#occasionHeroBg)" />
-      {isDark ? <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" /> : null}
+      <Rect width="100%" height="100%" fill="url(#plainHeroBg)" />
+      {isDark ? <Rect width="100%" height="100%" fill="url(#plainHeroGlow)" /> : null}
     </FillSvg>
   );
 }
 
 /** The colours of the words on it. */
-export function useOccasionHeroText() {
+export function useHeroText() {
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   return {

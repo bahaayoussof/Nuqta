@@ -1,16 +1,11 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { type ReactElement, useState } from 'react';
+import { Keyboard, Text, useWindowDimensions, View } from 'react-native';
 
-import { HeroNote } from '@/components/HeroNote';
-import { Icon } from '@/components/Icon';
-import { formatCalendarDate } from '@/lib/dates';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
-import type { OccasionType } from '@/types/occasions';
 
-import { OccasionCaption } from './OccasionCaption';
-import { OccasionHeroBackground, useOccasionHeroText } from './OccasionHeroBackground';
-import { occasionTypeIcon } from './occasionTypes';
+import { HeroBackground, useHeroText } from './HeroBackground';
+import { HeroNote } from './HeroNote';
+import { Icon, type IconName } from './Icon';
 
 const TITLE_LINE = 32;
 const CAPTION_LINE = 16;
@@ -24,48 +19,68 @@ const NOTE = spacing.space3 + 3 * 17 + spacing.space1;
 const bareHeight = (fontScale: number) =>
   2 * PADDING + (2 * TITLE_LINE + CAPTION_LINE) * Math.max(1, fontScale) + spacing.space1;
 
-/** The most the hero can take of the screen: an opened note can be any length. */
-export const occasionHeroHeight = (hasNote: boolean, noteOpen: boolean) =>
+/** The most the hero can take of the screen (`FormScreen`): an opened note can be any length. */
+export const formHeroHeight = (hasNote: boolean, noteOpen: boolean) =>
   noteOpen ? Infinity : bareHeight(1) + (hasNote ? NOTE : 0);
 
-export interface OccasionFormHeroProps {
+/**
+ * The note of a form's hero, open or closed. The keyboard and an opened note don't fit together, so
+ * each one closes the other: `closeNote` is for the `onFocus` of every field typed in.
+ */
+export function useFormHeroNote() {
+  const [noteOpen, setNoteOpen] = useState(false);
+  return {
+    noteOpen,
+    onNoteOpenChange: (open: boolean) => {
+      if (open) Keyboard.dismiss();
+      setNoteOpen(open);
+    },
+    closeNote: () => setNoteOpen(false),
+  };
+}
+
+export interface FormHeroProps {
   title: string;
-  /** Empty until one is chosen. */
-  type: string;
-  date: string;
+  /** Faded, in place of an empty title. */
+  titlePlaceholder: string;
+  /** Under the title: text on one line, or the caller's own; nothing yet when empty. */
+  caption: string | ReactElement | null;
+  captionPlaceholder: string;
+  icon: IconName;
+  /** The icon is only a stand-in yet. */
+  iconFaded: boolean;
   notes: string;
   noteOpen: boolean;
   onNoteOpenChange: (open: boolean) => void;
 }
 
 /**
- * The occasion as it is being written, at the top of its form (Zaki, Dec 25): the name, type and
- * date take the place of their faded stand-ins the moment they are typed or chosen, and the note
- * comes under them as on the occasion's page. Only a picture of the fields below it, so a screen
- * reader passes over it, but for a long note, which can be opened. It is as tall as a name of two
- * lines from the start, so the fields never move while the name is typed, nor for a short note under
- * a name of one line.
+ * What a form adds or edits as it is being written, at the top of the form (Zaki, Dec 25): an
+ * occasion or a person. Each value takes the place of its faded stand-in the moment it is typed or
+ * chosen, and the note comes last, as on their own pages. Only a picture of the fields below it, so
+ * a screen reader passes over it, but for a long note, which can be opened. It is as tall as a title
+ * of two lines from the start, so the fields never move while the title is typed, nor for a short
+ * note under a title of one line.
  */
-export function OccasionFormHero({
+export function FormHero({
   title,
-  type,
-  date,
+  titlePlaceholder,
+  caption,
+  captionPlaceholder,
+  icon,
+  iconFaded,
   notes,
   noteOpen,
   onNoteOpenChange,
-}: OccasionFormHeroProps) {
+}: FormHeroProps) {
   const styles = useStyles();
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
-  const { t, i18n } = useTranslation('occasions');
-  const { strong } = useOccasionHeroText();
-  // As at the top of the list: the small words sit on the glow.
-  const muted = colors.textSecondary;
+  const { strong } = useHeroText();
   const { width, fontScale } = useWindowDimensions();
   const minHeight = bareHeight(fontScale);
   const [size, setSize] = useState({ width, height: minHeight });
   const name = title.trim();
-  const caption = type || date;
 
   return (
     <View
@@ -90,7 +105,7 @@ export function OccasionFormHero({
           isDark && styles.cardDark,
         ]}
       >
-        <OccasionHeroBackground width={size.width} height={size.height} />
+        <HeroBackground width={size.width} height={size.height} />
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -101,26 +116,23 @@ export function OccasionFormHero({
               style={[styles.title, { color: strong }, !name && styles.faded]}
               numberOfLines={2}
             >
-              {name || t('form.heroTitle')}
+              {name || titlePlaceholder}
             </Text>
-            {caption ? (
-              <OccasionCaption
-                type={type && t(`types.${type}`)}
-                date={date ? formatCalendarDate(date, i18n.language) : null}
-                color={muted}
-              />
-            ) : (
+            {!caption ? (
               <Text style={[styles.caption, styles.faded, { color: strong }]}>
-                {t('form.heroCaption')}
+                {captionPlaceholder}
               </Text>
+            ) : typeof caption === 'string' ? (
+              // The small words sit on the glow, so not the hero's own grey.
+              <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={1}>
+                {caption}
+              </Text>
+            ) : (
+              caption
             )}
           </View>
-          <View style={[styles.icon, !type && styles.faded]}>
-            <Icon
-              name={type ? occasionTypeIcon[type as OccasionType] : 'calendarMark'}
-              size={TITLE_LINE}
-              color={strong}
-            />
+          <View style={[styles.icon, iconFaded && styles.faded]}>
+            <Icon name={icon} size={TITLE_LINE} color={strong} />
           </View>
         </View>
         {/* Mounted with each new note, so nothing of the last one's length is left. */}
