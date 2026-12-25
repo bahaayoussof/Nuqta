@@ -3,6 +3,7 @@
 // About credit line exactly as 009 FR-014 wrote it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import type { ReactElement } from 'react';
 import { Appearance, Linking, Share, StyleSheet, Text } from 'react-native';
 import Svg from 'react-native-svg';
@@ -10,6 +11,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
@@ -428,29 +430,63 @@ describe('About screen', () => {
   const press = (tree: ReactTestRenderer, label: string) =>
     act(async () => pressableWith(tree, label).props.onPress());
 
-  test('(h) name, tagline, maker, the two paragraphs, the exact credit, then the update it runs', async () => {
-    const all = texts(await render(<AboutScreen />));
-    const order = [ar.tagline, ar.maker, ar.p1, ar.p2, CREDIT, ar.updateNone];
+  const longPressable = (tree: ReactTestRenderer) =>
+    tree.root.find((n) => n.props?.testID === 'about-numbers' && n.props.onLongPress);
+
+  test('(h) name, tagline, maker, the two paragraphs, the version, the update, then the credits', async () => {
+    const tree = await render(<AboutScreen />);
+    const all = texts(tree);
+    const order = [
+      'نُقْطَة',
+      ar.tagline,
+      ar.maker,
+      ar.p1,
+      ar.p2,
+      `الإصدار: \u2066${APP_VERSION}\u2069`,
+      'التحديث: \u20660.0.0\u2069',
+      'حقوق الأيقونات',
+    ];
     const at = order.map((line) => all.indexOf(line));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((x, y) => x - y));
-    expect(at[5]).toBe(all.length - 1);
+    expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(1);
+    expect(all).not.toContain(CREDIT);
     expect(ar.maker).toBe('عمله بهاء يوسف');
     expect(en.maker).toBe('Made by Bahaa Youssof');
   });
 
-  test('(h2) the version beside the name is the one in app.json, kept in order in Arabic', async () => {
+  test('(h2) a tap on the icon credits shows the exact line and the licence, and closes', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
     const tree = await render(<AboutScreen />);
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(texts(tree)).toContain(` \u2066${APP_VERSION}\u2069`);
-    const name = tree.root.findAllByType(Text).find((n) => n.props.accessibilityLabel);
-    expect(name?.props.accessibilityLabel).toBe(`نُقْطَة, الإصدار ${APP_VERSION}`);
+    const link = pressableWith(tree, ar.creditsHeading);
+    expect(link.props.accessibilityRole).toBe('button');
+    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    await act(async () => link.props.onPress());
+    expect(tree.root.findByType(BottomSheet).props.visible).toBe(true);
+    expect(texts(tree)).toContain(CREDIT);
+    const license = pressableWith(tree, ar.license);
+    expect(license.props.accessibilityRole).toBe('link');
+    await act(async () => license.props.onPress());
+    expect(open).toHaveBeenCalledWith('https://creativecommons.org/licenses/by/4.0/');
+    await act(async () => tree.root.findByType(BottomSheet).props.onClose());
+    expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
   });
 
-  test('(h3) the update line can be selected, to send it to support', async () => {
+  test('(h3) a long press on the numbers copies them and says so; a failed copy says nothing', async () => {
+    const copy = jest.spyOn(Clipboard, 'setStringAsync').mockRejectedValueOnce(new Error('no'));
     const tree = await render(<AboutScreen />);
-    const selectable = tree.root.findAllByType(Text).filter((n) => n.props.selectable);
-    expect(selectable.map((n) => n.props.children)).toEqual([ar.updateNone]);
+    await act(async () => longPressable(tree).props.onLongPress());
+    expect(texts(tree)).not.toContain(ar.otaCopied);
+    copy.mockResolvedValue(true);
+    // What a screen reader calls, with its own words for it.
+    expect(longPressable(tree).props.accessibilityActions).toEqual([
+      { name: 'longpress', label: 'نسخ رقم التحديث' },
+    ]);
+    await act(async () =>
+      longPressable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'longpress' } }),
+    );
+    expect(copy).toHaveBeenLastCalledWith(`Nuqta ${APP_VERSION} · OTA 0.0.0`);
+    expect(texts(tree)).toContain(ar.otaCopied);
   });
 
   test('(k) three buttons: share the download page, open the site, write to us', async () => {

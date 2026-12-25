@@ -1,39 +1,71 @@
+import * as Clipboard from 'expo-clipboard';
+import Constants from 'expo-constants';
 import { type Href, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Share, Text, View } from 'react-native';
+import { Linking, Pressable, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
+import { BottomSheet } from '@/components/BottomSheet';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { AboutHero } from '@/features/settings/AboutHero';
+import { runningOtaNumber } from '@/features/updates/otaNumber';
 import { runningUpdate } from '@/features/updates/runningUpdate';
-import { formatLocalDate } from '@/lib/dates';
-import { LATEST_RELEASE_URL, SITE_URL } from '@/lib/links';
+import { useTimedFlag } from '@/hooks/useTimedFlag';
+import { ICON_LICENSE_URL, LATEST_RELEASE_URL, SITE_URL } from '@/lib/links';
 import { createStyles, hairlineWidth, spacing, useColors } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2'] as const;
 
+/** With no browser on the phone, a link does nothing. */
+const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+
 /**
- * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark, name and version, who made
- * it, and buttons to share it, open the site or write to us; under them what the app does, the icon
- * credit from 009, and the update it runs, so a user can tell the developer exactly what is on their
- * phone (improvement 8). Pushed on the `(app)` stack, so no tab bar.
+ * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark and name, who made it, and
+ * buttons to share it, open the site or write to us; under them what the app does, the version and
+ * the update's short number, and the icon credit from 009 behind "Icon credits". A long press on the
+ * numbers copies them with the update's full id, so a user can tell the developer exactly what is on their phone
+ * (improvement 8). Pushed on the `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const styles = useStyles();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const update = runningUpdate();
+  const [creditsOpen, setCreditsOpen] = useState(false);
+  const [copiedVisible, showCopied] = useTimedFlag();
+  const version = Constants.expoConfig?.version ?? '';
+  const ota = runningOtaNumber();
 
-  // With nothing on the phone to share with or open a page in, the button does nothing.
+  // With nothing on the phone to share with, the button does nothing.
   const share = () =>
     void Share.share({
       // The address on its own line: it keeps its order inside Arabic text.
       message: `${t('settings:about.shareMessage')}\n${LATEST_RELEASE_URL}`,
     }).catch(() => undefined);
-  const openSite = () => void Linking.openURL(SITE_URL).catch(() => undefined);
+
+  const copyUpdate = async () => {
+    const update = runningUpdate();
+    const text = [
+      `Nuqta ${version}`,
+      `OTA ${ota}`,
+      update?.id,
+      update?.at == null ? null : new Date(update.at).toISOString(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    try {
+      await Clipboard.setStringAsync(text);
+      showCopied();
+    } catch {
+      // Nothing was copied, so nothing says it was.
+    }
+  };
+
+  const small = [styles.small, { color: colors.textMuted }];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -42,39 +74,81 @@ export default function AboutScreen() {
         onBack={() => router.back()}
         backAccessibilityLabel={t('settings:about.back')}
       />
-      <AppScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.space4 }}>
-        <AboutHero
-          onShare={share}
-          onOpenSite={openSite}
-          onContact={() => router.push('/(app)/support' as Href)}
-        />
-        {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
-        <View style={styles.body}>
-          {ABOUT_PARAGRAPHS.map((key) => (
-            <Text key={key} style={[styles.paragraph, { color: colors.textSecondary }]}>
-              {t(`settings:about.${key}`)}
-            </Text>
-          ))}
-          <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+      <View style={styles.screen}>
+        <AppScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          onScrollBeginDrag={hideToasts}
+        >
+          <AboutHero
+            onShare={share}
+            onOpenSite={() => open(SITE_URL)}
+            onContact={() => router.push('/(app)/support' as Href)}
+          />
+          {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
+          <View style={styles.body}>
+            {ABOUT_PARAGRAPHS.map((key) => (
+              <Text key={key} style={[styles.paragraph, { color: colors.textSecondary }]}>
+                {t(`settings:about.${key}`)}
+              </Text>
+            ))}
+            <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+            <Pressable
+              testID="about-numbers"
+              onLongPress={() => void copyUpdate()}
+              // TalkBack reads it as "double-tap and hold to …".
+              accessibilityActions={[{ name: 'longpress', label: t('settings:about.otaCopy') }]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'longpress') void copyUpdate();
+              }}
+              style={[styles.touch, styles.numbers]}
+            >
+              <Text style={small}>{t('settings:about.version', { version })}</Text>
+              <Text style={small}>{t('settings:about.ota', { number: ota })}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setCreditsOpen(true)}
+              accessibilityRole="button"
+              style={styles.touch}
+            >
+              <Text style={[small, styles.underlined]}>{t('settings:about.creditsHeading')}</Text>
+            </Pressable>
+          </View>
+        </AppScrollView>
+        <ToastOverlay>
+          <Toast visible={copiedVisible} message={t('settings:about.otaCopied')} />
+        </ToastOverlay>
+      </View>
+
+      <BottomSheet
+        visible={creditsOpen}
+        title={t('settings:about.creditsHeading')}
+        closeAccessibilityLabel={t('settings:about.creditsClose')}
+        onClose={() => setCreditsOpen(false)}
+      >
+        <View style={styles.credits}>
           {/* The credit reads and wraps left to right in both languages (FR-014). */}
           <View style={styles.ltr}>
-            <Text style={[styles.small, { color: colors.textMuted }]}>
+            <Text style={[styles.paragraph, { color: colors.textPrimary }]}>
               {t('settings:about.credit')}
             </Text>
           </View>
-          <Text selectable style={[styles.small, { color: colors.textMuted }]}>
-            {update
-              ? t('settings:about.update', {
-                  id: update.id,
-                  date: update.at === null ? '' : formatLocalDate(update.at, i18n.language),
-                }).trim()
-              : t('settings:about.updateNone')}
-          </Text>
+          <Pressable
+            onPress={() => open(ICON_LICENSE_URL)}
+            accessibilityRole="link"
+            style={styles.touch}
+          >
+            <Text style={[styles.paragraph, styles.underlined, { color: colors.primary }]}>
+              {t('settings:about.license')}
+            </Text>
+          </Pressable>
         </View>
-      </AppScrollView>
+      </BottomSheet>
     </View>
   );
 }
+
+/** The least height of something to press. */
+const TOUCH = 44;
 
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
@@ -86,6 +160,15 @@ const useStyles = createStyles((t) => ({
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
   divider: { height: hairlineWidth, alignSelf: 'stretch', marginVertical: spacing.space1 },
-  ltr: { direction: 'ltr', alignSelf: 'stretch' },
+  numbers: { gap: spacing.space1 },
   small: { fontFamily: t.fontFamily, ...t.typography.caption },
+  touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
+  underlined: { textDecorationLine: 'underline' },
+  ltr: { direction: 'ltr', alignSelf: 'stretch' },
+  credits: {
+    alignItems: 'flex-start',
+    paddingHorizontal: spacing.space4,
+    paddingTop: spacing.space4,
+    paddingBottom: spacing.space1,
+  },
 }));

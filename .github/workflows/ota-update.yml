@@ -13,6 +13,13 @@ name: OTA update
 # downloaded it applies when the user leaves the app from a tab (never while a form is open).
 # The splash never waits for an update; a banner shows only when a download fails.
 #
+# Every update has a short number, which About shows as "OTA: 0.0.1" (Zaki, Dec 25). Before a run,
+# raise OTA_NUMBER in src/features/updates/otaNumber.ts by hand on the branch: 0.0.1 for the first
+# update after an APK, then 0.0.2, and so on; put it back to 0.0.0 with the next APK. The run stops
+# before it publishes when the number is still 0.0.0, or when an earlier update for the same APKs
+# (the same runtime) already had it. It knows by the number at the start of each update's message on
+# expo.dev, "OTA 0.0.1: ...", which this workflow writes itself (scripts/ota-number.js).
+#
 # What an update can carry: JavaScript and assets (screens, text, translations, images bundled by
 # the JS code). What it cannot: anything native (a new native package, a config plugin, a
 # permission, the app icon or splash, app.config.ts settings). Those change the runtime
@@ -83,6 +90,9 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Stop when the OTA number was not raised
+        run: node scripts/ota-number.js
+
       - name: Install
         run: npm ci --no-audit --no-fund
 
@@ -117,13 +127,21 @@ jobs:
             exit 1
           fi
           echo "Runtime $RUNTIME: an APK can take this update."
+          echo "RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      - name: Stop when an earlier update already has this number
+        run: |
+          OTA_NUMBER=$(node scripts/ota-number.js "$RUNTIME")
+          echo "No update for these APKs has the number $OTA_NUMBER yet."
+          echo "OTA_NUMBER=$OTA_NUMBER" >> "$GITHUB_ENV"
+
+      # The number at the start of the message is what the check above reads next time.
       - name: Publish the update
         env:
           MESSAGE: ${{ inputs.message }}
         run: |
           eas update --channel preview --environment preview --platform android \
-            --message "$MESSAGE" --non-interactive
+            --message "OTA $OTA_NUMBER: $MESSAGE" --non-interactive
 
       # Source maps for the update (audit L8): the Sentry plugin uploads maps for EAS Builds,
       # but EAS Update maps are uploaded here, from the `dist` directory `eas update` leaves

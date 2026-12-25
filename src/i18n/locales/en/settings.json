@@ -34,10 +34,14 @@
     "contact": "Contact",
     "p1": "At every occasion money comes in and goes out, and two years later nobody remembers who paid what. Nuqta records it, and shows who owes you and who you owe.",
     "p2": "Your notebook works offline on your phone. Link Google Drive and we keep a copy there.",
+    "version": "Version: {{version}}",
+    "ota": "OTA: {{number}}",
+    "otaCopy": "copy the update number",
+    "otaCopied": "Update number copied",
+    "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "Version {{version}}",
-    "update": "Update {{id}} {{date}}",
-    "updateNone": "No updates since it was installed"
+    "license": "CC BY 4.0 license",
+    "creditsClose": "Close"
   },
   "privacy": {
     "title": "Privacy policy",

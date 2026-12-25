@@ -34,10 +34,14 @@
     "contact": "راسلنا",
     "p1": "في كل مناسبة فلوس بتدخل وفلوس بتطلع، وبعد سنتين محدش بيفتكر مين دفع كام. نُقْطَة بيسجّلها، ويوريك مين لسه ليك ومين لسه عليك.",
     "p2": "دفترك على موبايلك وشغال من غير نت، ولو ربطت Google Drive بنحفظ نسخة منه هناك.",
+    "version": "الإصدار: ⁦{{version}}⁩",
+    "ota": "التحديث: ⁦{{number}}⁩",
+    "otaCopy": "نسخ رقم التحديث",
+    "otaCopied": "اتنسخ رقم التحديث",
+    "creditsHeading": "حقوق الأيقونات",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "الإصدار {{version}}",
-    "update": "التحديث ⁦{{id}}⁩ {{date}}",
-    "updateNone": "من غير تحديثات بعد التثبيت"
+    "license": "رخصة ⁦CC BY 4.0⁩",
+    "creditsClose": "إغلاق"
   },
   "privacy": {
     "title": "سياسة الخصوصية",
