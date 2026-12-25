@@ -171,6 +171,7 @@ test('while it saves: the sheet shows the lines one after another, then fades in
   expect(shown()).toBe(true);
   // The buttons to come are there already, faded, so nothing moves at the end.
   expect(tree.root.findAllByType(Button).map((b) => b.props.disabled)).toEqual([true, true]);
+  expect(tree.root.findAllByType(Button).map((b) => b.props.icon)).toEqual(['share', undefined]);
   await settle(400);
   expect(texts()).toEqual(expect.arrayContaining([k('stepRead'), k('stepBuild')]));
   expect(texts()).not.toContain(kf('stepWrite', 'Documents'));
@@ -205,6 +206,8 @@ test('export saves at once: the file card, a small Change, Share and Open side b
   // No counts on the card (Zaki): the file's name only.
   expect(texts().join(' ')).not.toMatch(/2 |3 /);
   expect(icons()).toEqual(expect.arrayContaining(['checkCircle', 'fileSheet', 'folder', 'pen']));
+  // Share carries the share icon at its start (Zaki, Dec 25); Open the file stays words only.
+  expect(tree.root.findAllByType(Button).map((b) => b.props.icon)).toEqual(['share', undefined]);
   expect(tree.root.findAllByType(SettingsRow)).toHaveLength(1); // only the export row itself
   expect(buttons()).toEqual([k('share'), k('open')]);
   // Share and Open: one row, each half of it, the filled one first.

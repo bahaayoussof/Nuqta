@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { colorsLight, componentSize } from '@/theme/tokens';
 import '@/i18n';
 
@@ -66,5 +67,30 @@ describe('Button destructive-text (012)', () => {
     expect(buttonNode(disabled).props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
+  });
+});
+
+describe('Button with an icon (export sheet "شارك", Dec 25)', () => {
+  it('puts the icon at the label start, in the label colour, centred with it; the name is the label', async () => {
+    const tree = await render(<Button label="شارك" icon="share" />);
+    const icon = tree.root.findByType(Icon);
+    expect(icon.props).toEqual(expect.objectContaining({ name: 'share', size: 20 }));
+    const label = tree.root.findByType(Text);
+    expect(icon.props.color).toBe(StyleSheet.flatten(label.props.style).color);
+    // Icon first in the row, so it sits at the start: right in Arabic, left in English.
+    const row = icon.parent!.parent!;
+    expect(StyleSheet.flatten(row.props.style)).toEqual(
+      expect.objectContaining({
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+      }),
+    );
+    expect(buttonNode(tree).props.accessibilityLabel).toBe('شارك');
+  });
+
+  it('shows the spinner alone while loading', async () => {
+    const tree = await render(<Button label="شارك" icon="share" loading />);
+    expect(tree.root.findAllByType(Icon)).toHaveLength(0);
   });
 });
