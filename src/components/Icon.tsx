@@ -16,16 +16,20 @@ import { CakeIcon } from '@solar-icons/react-native/broken/cake';
 import { CalendarIcon } from '@solar-icons/react-native/broken/calendar';
 import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark';
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
+import { CheckCircleIcon } from '@solar-icons/react-native/broken/check-circle';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
 import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
 import { CloudIcon } from '@solar-icons/react-native/broken/cloud';
 import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
 import { CopyIcon } from '@solar-icons/react-native/broken/copy';
+import { DangerCircleIcon } from '@solar-icons/react-native/broken/danger-circle';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
+import { FileSpreadsheetIcon } from '@solar-icons/react-native/broken/file-spreadsheet';
+import { FolderIcon } from '@solar-icons/react-native/broken/folder';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
@@ -151,6 +155,11 @@ export const iconRegistry = {
   billPlus: { broken: BillPlusIcon },
   // Home's update banner (Dec 18).
   refresh: { broken: RefreshIcon },
+  // Export result sheets (Zaki, Dec 25, look 2): the saved file, its folder, saved or not.
+  fileSheet: { broken: FileSpreadsheetIcon },
+  folder: { broken: FolderIcon },
+  checkCircle: { broken: CheckCircleIcon },
+  dangerCircle: { broken: DangerCircleIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

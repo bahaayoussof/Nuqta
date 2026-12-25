@@ -48,6 +48,8 @@ export interface BottomSheetProps {
   title: string;
   /** Small muted text beside the title, on its line (What's new: the version). */
   titleNote?: string;
+  /** A small icon at the title's start, centred on its first line (export: saved or not). */
+  titleIcon?: ReactNode;
   subtitle?: string;
   closeAccessibilityLabel: string;
   onClose: () => void;
@@ -94,6 +96,7 @@ export function BottomSheet({
   visible,
   title,
   titleNote,
+  titleIcon,
   subtitle,
   closeAccessibilityLabel,
   onClose,
@@ -282,6 +285,15 @@ export function BottomSheet({
           />
           <View style={styles.header}>
             <View style={styles.headerRow}>
+              {titleIcon ? (
+                <View
+                  style={styles.titleIcon}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  {titleIcon}
+                </View>
+              ) : null}
               <View style={[styles.titleBox, titleNote ? styles.titleWithNote : null]}>
                 <Text
                   accessibilityRole="header"
@@ -388,6 +400,11 @@ const useStyles = createStyles((t) => ({
   },
   // Right in Arabic through the layout direction, not `textAlign: 'right'` (bug-035: under the
   // root `direction: rtl` an explicit textAlign put Arabic text at the far edge).
+  titleIcon: {
+    height: TITLE_LINE,
+    justifyContent: 'center',
+    marginEnd: -spacing.space1,
+  },
   titleBox: {
     flex: 1,
     alignItems: 'flex-start',

@@ -162,10 +162,11 @@ it('closing the picker saves nothing and remembers nothing', async () => {
   expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBeNull();
 });
 
-it('a folder it can’t write to is a write failure, and is not remembered', async () => {
+it('a folder it can’t write to is a write failure that names it, and is not remembered', async () => {
   mockBroken.add(DOCS);
   await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
     category: 'write_failed',
+    folder: 'Documents',
   });
   await expect(exportNotebook('ar', '2026-12-25')).rejects.toBeInstanceOf(SheetExportError);
   expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBeNull();
