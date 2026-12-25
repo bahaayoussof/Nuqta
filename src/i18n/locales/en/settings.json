@@ -108,10 +108,10 @@
     "notSavedHere": "Not saved in that folder",
     "notRead": "Nuqta couldn't read your notebook",
     "pickHint": "Pick another folder, or make a new one.",
+    "retryHint": "Try again, or pick another folder.",
     "readHint": "Nothing was saved. Try again.",
     "pickAnother": "Pick another folder",
-    "retry": "Try again",
-    "back": "Back"
+    "retry": "Try again"
   },
   "sheetImport": {
     "back": "Back",

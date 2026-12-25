@@ -31,10 +31,17 @@ jest.mock('@/services/sheetExport/sheetExportService', () => {
     exportNotebook: async (
       language: string,
       today: string,
-      { pick, onStage }: { pick?: boolean; onStage?: (s: string, f?: string | null) => void },
+      {
+        pick,
+        into,
+        onStage,
+      }: { pick?: boolean; into?: string; onStage?: (s: string, f?: string | null) => void },
     ) => {
       try {
-        const out = await mockExport(language, today, { pick });
+        const out = await mockExport(language, today, {
+          pick: pick ?? false,
+          ...(into ? { into } : {}),
+        });
         if (out?.status === 'saved') {
           onStage?.('read');
           onStage?.('build');
@@ -264,9 +271,11 @@ test('leaving the folder picker shows nothing: back at Settings as it was', asyn
   expect(exportRow().props.onPress).toBeDefined();
 });
 
-test('a failed save: the same frame, a grey file and a red line; another folder first, then Back', async () => {
+const DOCS = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments';
+
+test('a failed save: another folder first, then Try again; no Back (X closes it)', async () => {
   mockExport
-    .mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Documents'))
+    .mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Documents', DOCS))
     .mockResolvedValueOnce(saved);
   await open();
   await press(() => exportRow().props.onPress());
@@ -275,27 +284,70 @@ test('a failed save: the same frame, a grey file and a red line; another folder 
     expect.arrayContaining([
       k('failedTitle'),
       kf('notSavedIn', 'Documents'),
-      k('pickHint'),
+      k('retryHint'),
       expect.stringMatching(/^دفتر النقطة \u2066\d{4}-\d{2}-\d{2}\.xlsx\u2069$/),
     ]),
   );
+  expect(texts()).not.toContain('رجوع');
   expect(icons()).toEqual(expect.arrayContaining(['dangerCircle', 'fileSheet']));
-  expect(buttons()).toEqual([k('pickAnother'), k('back')]);
+  expect(buttons()).toEqual([k('pickAnother'), k('retry')]);
   await press(() => button(k('pickAnother')).props.onPress());
   await settle();
   expect(mockExport).toHaveBeenLastCalledWith('ar', expect.any(String), { pick: true });
   expect(texts()).toContain(k('savedTitle'));
 });
 
-test('a failed read: try again saves where it would have; Back closes', async () => {
-  mockExport.mockRejectedValueOnce(new SheetExportError('read_failed'));
+test('Try again saves in the same folder, no folder screen, through the three lines', async () => {
+  mockExport
+    .mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Documents', DOCS))
+    .mockResolvedValueOnce(saved);
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  await press(() => button(k('retry')).props.onPress());
+  await settle(0);
+  expect(mockExport).toHaveBeenLastCalledWith('ar', expect.any(String), {
+    pick: false,
+    into: DOCS,
+  });
+  expect(texts()).toContain(k('savingTitle'));
+  await settle();
+  expect(texts()).toContain(k('savedTitle'));
+});
+
+test('X closes the failed sheet to Settings', async () => {
+  mockExport.mockRejectedValueOnce(
+    new SheetExportError('write_failed', undefined, 'Documents', DOCS),
+  );
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  await press(() => tree.root.findByType(BottomSheet).props.onClose());
+  expect(shown()).toBe(false);
+});
+
+test('the folder screen itself failed: only another folder, with its own hint', async () => {
+  mockExport.mockRejectedValueOnce(new SheetExportError('write_failed'));
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  expect(texts()).toEqual(expect.arrayContaining([k('notSavedHere'), k('pickHint')]));
+  expect(buttons()).toEqual([k('pickAnother')]);
+});
+
+test('a failed read: one Try again; X closes', async () => {
+  mockExport
+    .mockRejectedValueOnce(new SheetExportError('read_failed'))
+    .mockResolvedValueOnce(saved);
   await open();
   await press(() => exportRow().props.onPress());
   await settle();
   expect(texts()).toEqual(expect.arrayContaining([k('notRead'), k('readHint')]));
-  expect(buttons()).toEqual([k('retry'), k('back')]);
-  await press(() => button(k('back')).props.onPress());
-  expect(shown()).toBe(false);
+  expect(buttons()).toEqual([k('retry')]);
+  await press(() => button(k('retry')).props.onPress());
+  await settle();
+  expect(mockExport).toHaveBeenLastCalledWith('ar', expect.any(String), { pick: false });
+  expect(texts()).toContain(k('savedTitle'));
 });
 
 test('English', async () => {

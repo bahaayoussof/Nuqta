@@ -31,12 +31,20 @@ export class SheetExportError extends Error {
   readonly category: SheetExportErrorCategory;
   /** The folder the save failed in, when its address tells its name. */
   readonly folder: string | null;
+  /** That folder's address, so "Try again" can save there again without the folder screen. */
+  readonly folderUri: string | null;
 
-  constructor(category: SheetExportErrorCategory, cause?: unknown, folder: string | null = null) {
+  constructor(
+    category: SheetExportErrorCategory,
+    cause?: unknown,
+    folder: string | null = null,
+    folderUri: string | null = null,
+  ) {
     super(category, { cause });
     this.name = 'SheetExportError';
     this.category = category;
     this.folder = folder;
+    this.folderUri = folderUri;
   }
 }
 
@@ -123,6 +131,15 @@ async function notebookBytes(language: ExportLanguage, onStage: OnStage) {
   }
 }
 
+/** Whether a folder picked earlier is still there and still allowed. */
+function folderStillThere(uri: string): boolean {
+  try {
+    return new Directory(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
 async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
   // A new file every time: the phone adds " (1)" to a taken name, so an earlier export stays.
   const file = new Directory(folderUri).createFile(name, XLSX_MIME);
@@ -134,14 +151,38 @@ async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
  * Saves the notebook as `دفتر النقطة 2026-12-25.xlsx` (or its English name) in the remembered
  * folder, or in one the user picks now (`pick`, "Change folder", or no folder yet). Nothing is
  * read until there is a folder, so the file holds what's in Nuqta at that moment.
+ * `into`: "Try again" after a failed save (Zaki, Dec 25): the same folder again, no folder screen,
+ * remembered once it works; a folder that is gone or no longer allowed opens the folder screen.
  */
 export async function exportNotebook(
   language: ExportLanguage,
   today: string,
-  { pick = false, onStage = () => undefined }: { pick?: boolean; onStage?: OnStage } = {},
+  {
+    pick = false,
+    into,
+    onStage = () => undefined,
+  }: { pick?: boolean; into?: string; onStage?: OnStage } = {},
 ): Promise<SheetExportOutcome> {
   const asked = exportFileName(language, today);
   const remembered = await loadExportFolder();
+
+  if (into && !pick && folderStillThere(into)) {
+    const data = await notebookBytes(language, onStage);
+    try {
+      onStage('write', folderName(into));
+      const uri = await writeInto(into, asked, data.bytes);
+      await saveExportFolder(into);
+      return {
+        status: 'saved',
+        fileName: savedFileName(uri, asked),
+        folder: folderName(into),
+        uri,
+        ...data,
+      };
+    } catch (e) {
+      throw new SheetExportError('write_failed', e, folderName(into), into);
+    }
+  }
 
   if (remembered && !pick) {
     const data = await notebookBytes(language, onStage);
@@ -181,7 +222,7 @@ export async function exportNotebook(
       ...data,
     };
   } catch (e) {
-    throw new SheetExportError('write_failed', e, folderName(folder.uri));
+    throw new SheetExportError('write_failed', e, folderName(folder.uri), folder.uri);
   }
 }
 
