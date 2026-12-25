@@ -74,6 +74,41 @@ export function phoneForField(stored: string): { text: string; country: CountryC
   return { text: toE164(text, country) === stored ? text : stored, country };
 }
 
+/** Digits typed with no `+` or `00` count as holding a code from here on: a local number is shorter. */
+const WITH_CODE_DIGITS = 11;
+
+/**
+ * A whole number written with its country's code (`+966…`, `00966…` or `966…`), as the phone field
+ * shows it: the number alone and its country, since the code stands beside the field. `null` when it
+ * is not whole yet, or holds no code: a number that is right in `country` as it stands stays there.
+ *
+ * With no `+` or `00` a short number may still be a local one being typed, so it waits until it is
+ * long enough, or until the field is left (`finished`).
+ */
+export function withoutCountryCode(
+  typed: string,
+  country: CountryCode,
+  finished = false,
+): { text: string; country: CountryCode } | null {
+  const ascii = toAsciiDigits(typed);
+  const digits = ascii.replace(/\D/g, '');
+  const marked = /^\D*\+/.test(ascii) || digits.startsWith('00');
+  if (!marked && !finished && digits.length < WITH_CODE_DIGITS) return null;
+  const own = parsePhone(ascii, country);
+  const phone = own?.isValid() ? own : parsePhone(`+${digits.replace(/^00/, '')}`, country);
+  if (!phone?.isValid()) return null;
+  const code = phone.countryCallingCode;
+  const holdsCode =
+    marked ||
+    (digits.startsWith(code) && digits.length >= code.length + phone.nationalNumber.length);
+  if (!holdsCode) return null;
+  // Some numbers belong to a code and to no one country of it (+1 800).
+  const found = phone.country ?? (dialCode(country) === `+${code}` ? country : undefined);
+  if (!found) return null;
+  const text = phone.formatNational();
+  return toE164(text, found) === phone.number ? { text, country: found } : null;
+}
+
 /** While typing: the formatted text and the country the digits point to (a typed `+966…`). */
 export function formatAsYouType(value: string, country: CountryCode) {
   const typer = new AsYouType(country);
