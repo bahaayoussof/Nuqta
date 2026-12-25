@@ -3,6 +3,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
+import { useCentredLabel } from './opticalCentring';
 import {
   type ColorRole,
   componentSize,
@@ -12,6 +13,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
@@ -163,6 +165,11 @@ export function Button({
   const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
   const compact = size === 'compact';
+  const { typography } = useLanguageTokens();
+  // Beside an icon, a label that sits high shows (Zaki, Dec 25).
+  const besideIcon = useCentredLabel(
+    (compact ? typography.secondary : typography.bodyStrong).fontSize,
+  );
 
   return (
     <Pressable
@@ -209,6 +216,7 @@ export function Button({
               styles.label,
               styles.iconLabel,
               compact && styles.compactLabel,
+              besideIcon,
               { color: textColor },
             ]}
           >

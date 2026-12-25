@@ -19,9 +19,11 @@ import { CheckIcon } from '@solar-icons/react-native/broken/check';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
 import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
 import { CloudIcon } from '@solar-icons/react-native/broken/cloud';
+import { CloudDownloadIcon } from '@solar-icons/react-native/broken/cloud-download';
 import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
 import { CopyIcon } from '@solar-icons/react-native/broken/copy';
+import { CopyrightIcon } from '@solar-icons/react-native/broken/copyright';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
@@ -156,6 +158,9 @@ export const iconRegistry = {
   share: { broken: ShareIcon },
   // About's contact button (Zaki, Dec 25).
   letter: { broken: LetterIcon },
+  // About's small lines (Zaki, Dec 25, look A): the icon credits and the update; the version is `tag`.
+  copyright: { broken: CopyrightIcon },
+  cloudDownload: { broken: CloudDownloadIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

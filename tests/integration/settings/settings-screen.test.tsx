@@ -462,6 +462,13 @@ describe('About screen', () => {
     expect(flat(page).flexGrow).toBe(1);
     expect(flat(body.props.style).flexGrow).toBe(1);
     expect(flat(numbers.props.style).marginTop).toBe('auto');
+    // An icon on each of the three lines (Zaki, Dec 25, look A).
+    const icons = body.findAllByType(Icon).map((n) => [n.props.name, n.props.size]);
+    expect(icons).toEqual([
+      ['copyright', 16],
+      ['tag', 16],
+      ['cloudDownload', 16],
+    ]);
     expect(ar.maker).toBe('عمله بهاء يوسف');
     expect(en.maker).toBe('Made by Bahaa Youssof');
   });

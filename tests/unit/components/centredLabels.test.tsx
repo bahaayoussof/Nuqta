@@ -3,7 +3,9 @@
 import { StyleSheet, Text, useWindowDimensions, type ViewStyle } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import AboutScreen from '@/app/(app)/about';
 import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
 import { FilterChips } from '@/components/FilterChips';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
@@ -14,6 +16,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -52,6 +55,9 @@ const PILLS: [string, React.ReactElement, number, boolean][] = [
     13,
     false,
   ],
+  // Beside an icon (Zaki, Dec 25).
+  ['button with an icon', <Button key="6" label="شارك" icon="share" />, 15, true],
+  ['its small size', <Button key="7" label="شارك" icon="share" size="compact" />, 13, true],
 ];
 
 let tree: ReactTestRenderer;
@@ -98,4 +104,16 @@ test('the tag in a list of options and the tab on the receipt', async () => {
   expect((await lifts(list, 'ar', 1)).map((l) => l.move)).toEqual([0, 12 * 0.75 * 0.16]);
   const tab = await lifts(<ReceiptDirectionTab {...direction} />, 'ar', 1);
   expect(tab.map((l) => l.move)).toEqual([13 * 0.75 * 0.16, 13 * 0.75 * 0.16]);
+});
+
+test("About's three small lines sit level with their icons; a button with no icon stays", async () => {
+  for (const [language, share] of [
+    ['ar', 0.12],
+    ['en', 0],
+  ] as const) {
+    const small = (await lifts(<AboutScreen />, language, 1.3)).filter((l) => l.fontSize === 12);
+    expect(small).toHaveLength(3);
+    for (const { move } of small) expect(move).toBeCloseTo(12 * 1.3 * share);
+  }
+  expect((await lifts(<Button label="حفظ" />, 'ar', 1)).map((l) => l.move)).toEqual([0]);
 });
