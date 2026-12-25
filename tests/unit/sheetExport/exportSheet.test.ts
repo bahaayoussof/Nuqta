@@ -26,12 +26,16 @@ jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }]
 
 const mockFolders = new Map<string, { name: string; mime: string | null; bytes: Uint8Array }[]>();
 const mockBroken = new Set<string>();
+const mockGone = new Set<string>();
 jest.mock('expo-file-system', () => {
   class MockDirectory {
     static pickDirectoryAsync = jest.fn();
     uri: string;
     constructor(mockUri: string) {
       this.uri = mockUri;
+    }
+    get exists() {
+      return !mockGone.has(this.uri);
     }
     createFile(name: string, mime: string | null) {
       if (mockBroken.has(this.uri))
@@ -64,6 +68,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockFolders.clear();
   mockBroken.clear();
+  mockGone.clear();
   pick.mockReset();
   pick.mockImplementation(async () => ({ uri: DOCS }));
   db = openNodeSqliteDb();
@@ -167,6 +172,7 @@ it('a folder it can’t write to is a write failure that names it, and is not re
   await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
     category: 'write_failed',
     folder: 'Documents',
+    folderUri: DOCS,
   });
   await expect(exportNotebook('ar', '2026-12-25')).rejects.toBeInstanceOf(SheetExportError);
   expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBeNull();
@@ -229,4 +235,35 @@ it('reports its stages in order, with the folder it writes to, only after a fold
     onStage: (stage, folder) => stages.push(folder === undefined ? stage : `${stage}:${folder}`),
   });
   expect(stages).toEqual(['read', 'build', 'write:Documents']);
+});
+
+// "حاول تاني" on the failed sheet (Zaki, Dec 25): the same folder again, no folder screen.
+it('Try again saves in the folder that failed, without the folder screen, and remembers it', async () => {
+  mockBroken.add(DOCS);
+  const failed = await exportNotebook('ar', '2026-12-25').catch((e: SheetExportError) => e);
+  expect(pick).toHaveBeenCalledTimes(1);
+  mockBroken.delete(DOCS);
+  const stages: string[] = [];
+  const out = await exportNotebook('ar', '2026-12-25', {
+    into: (failed as SheetExportError).folderUri!,
+    onStage: (s) => stages.push(s),
+  });
+  expect(pick).toHaveBeenCalledTimes(1);
+  expect(out).toMatchObject({ status: 'saved', folder: 'Documents' });
+  expect(stages).toEqual(['read', 'build', 'write']);
+  expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBe(DOCS);
+});
+
+it('Try again that fails again names the same folder; a folder that is gone opens the folder screen', async () => {
+  mockBroken.add(NUQTA);
+  await expect(exportNotebook('ar', '2026-12-25', { into: NUQTA })).rejects.toMatchObject({
+    category: 'write_failed',
+    folder: 'Nuqta',
+    folderUri: NUQTA,
+  });
+  expect(pick).not.toHaveBeenCalled();
+  mockGone.add(NUQTA);
+  const out = await exportNotebook('ar', '2026-12-25', { into: NUQTA });
+  expect(pick).toHaveBeenCalledTimes(1);
+  expect(out).toMatchObject({ status: 'saved', folder: 'Documents' });
 });

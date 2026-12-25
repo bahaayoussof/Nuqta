@@ -96,7 +96,8 @@ export function useNotebookExport(): {
 
   const save = useMutation({
     mutationKey: ['sheetExport', 'save'],
-    mutationFn: (pick: boolean) => exportNotebook(language, todayIso(), { pick, onStage }),
+    mutationFn: (how: { pick?: boolean; into?: string }) =>
+      exportNotebook(language, todayIso(), { ...how, onStage }),
     networkMode: 'always',
   });
 
@@ -143,13 +144,13 @@ export function useNotebookExport(): {
     AccessibilityInfo.announceForAccessibility(say);
   }, [open, phase, t]);
 
-  const run = (pick: boolean) => {
+  const run = (how: { pick?: boolean; into?: string }) => {
     if (save.isPending) return;
     setNote(null);
     setReached(0);
     setShown(0);
     setResult(null);
-    save.mutate(pick, {
+    save.mutate(how, {
       onSuccess: (outcome) => {
         // No folder picked: an open "saved" sheet stays as it was; otherwise nothing shows.
         if (outcome.status !== 'saved') return;
@@ -172,7 +173,7 @@ export function useNotebookExport(): {
     if (save.isPending) return;
     setSaved(null);
     save.reset();
-    run(false);
+    run({});
   };
   const saving = open && phase === 'progress';
   // A share's copy goes with the sheet. What it showed stays until the next export, so that it
@@ -203,15 +204,35 @@ export function useNotebookExport(): {
       const read = failure.category === 'read_failed';
       title = t('settings:sheetExport.failedTitle');
       titleIcon = <Icon name="dangerCircle" size={TITLE_ICON} color={colors.error} />;
-      buttons = [
-        {
-          key: 'again',
-          label: t(read ? 'settings:sheetExport.retry' : 'settings:sheetExport.pickAnother'),
-          onPress: () => run(!read),
-          loading: save.isPending,
-        },
-        { key: 'back', label: t('settings:sheetExport.back'), onPress: close },
-      ];
+      // X and back close it; the buttons each do something (Zaki, Dec 25: no "رجوع").
+      // Try again saves in the same folder, no folder screen; another folder is the main one.
+      const again = read || failure.folderUri !== null;
+      buttons = read
+        ? [
+            {
+              key: 'again',
+              label: t('settings:sheetExport.retry'),
+              onPress: () => run({}),
+              loading: save.isPending,
+            },
+          ]
+        : [
+            {
+              key: 'another',
+              label: t('settings:sheetExport.pickAnother'),
+              onPress: () => run({ pick: true }),
+              loading: save.isPending,
+            },
+            ...(again
+              ? [
+                  {
+                    key: 'again',
+                    label: t('settings:sheetExport.retry'),
+                    onPress: () => run({ into: failure.folderUri ?? undefined }),
+                  },
+                ]
+              : []),
+          ];
       body = (
         <FileCard
           name={exportFileName(language, todayIso())}
@@ -228,7 +249,13 @@ export function useNotebookExport(): {
           }
         >
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            {t(read ? 'settings:sheetExport.readHint' : 'settings:sheetExport.pickHint')}
+            {t(
+              read
+                ? 'settings:sheetExport.readHint'
+                : again
+                  ? 'settings:sheetExport.retryHint'
+                  : 'settings:sheetExport.pickHint',
+            )}
           </Text>
         </FileCard>
       );
@@ -282,7 +309,7 @@ export function useNotebookExport(): {
                 </Text>
               </View>
               <Pressable
-                onPress={save.isPending ? undefined : () => run(true)}
+                onPress={save.isPending ? undefined : () => run({ pick: true })}
                 accessibilityRole="button"
                 accessibilityLabel={t('settings:sheetExport.changeFolder')}
                 hitSlop={CHANGE_SLOP}
