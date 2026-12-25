@@ -35,7 +35,7 @@ const ALL = { query: '', filter: 'all' as const };
 beforeEach(async () => {
   local = await openLocalHarness();
   personId = (await local.seedPerson({ name: 'محمد' })).id;
-  occasionId = (await local.seedOccasion({ title: 'فرح' })).id;
+  occasionId = (await local.seedOccasion({ title: 'فرح', occasion_date: '2026-06-15' })).id;
   qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity } } });
 });
 
@@ -66,6 +66,9 @@ async function tabs() {
   const occasions = await qc.fetchInfiniteQuery(occasionsPageQueryOptions({ query: '' }));
   const row = persons.pages.flatMap((p) => p.items).find((p) => p.id === personId);
   const occasion = occasions.pages.flatMap((p) => p.items).find((o) => o.id === occasionId);
+  // The occasion on top comes with the first page, so it is refreshed with it.
+  const { featured } = occasions.pages[0];
+  expect(featured?.totalMinor).toBe(occasion?.totalMinor);
   return { status: row?.status, counts, transactionCount: occasion?.transactionCount };
 }
 

@@ -28,12 +28,14 @@ describe('occasions.json', () => {
     expect(baseKeys(arFlat)).toEqual(baseKeys(enFlat));
   });
 
-  // 005 T051 (P9): plural keys replaced by count-neutral `row.transactions`
-  // with `{{n}}` — no `count` interpolation, no plural forms left.
-  it('count-neutral transaction counts: {{n}}, no plural forms', () => {
+  // 005 T051 (P9): no i18next plural keys and no `count`; the forms are chosen by `countForm`.
+  it('transaction counts by countForm with {{n}}, no plural keys', () => {
     for (const flat of [arFlat, enFlat]) {
       expect(Object.keys(flat).filter((key) => PLURAL_SUFFIX.test(key))).toEqual([]);
-      expect(flat['row.transactions']).toMatch(/{{n}}/);
+      expect(flat['row.transactions.one']).toBeTruthy();
+      expect(flat['row.transactions.two']).toBeTruthy();
+      expect(flat['row.transactions.few']).toMatch(/{{n}}/);
+      expect(flat['row.transactions.many']).toMatch(/{{n}}/);
       expect(Object.values(flat).some((v) => /{{\s*count\s*}}/.test(String(v)))).toBe(false);
     }
   });

@@ -149,9 +149,13 @@ test('toneScope="amountBlock" fades the state gradient to 0 above the perforatio
       );
     });
     // Trigger card layout so the SVG paths render.
-    const cardView = tree.root.findAllByType(View).find((v) => typeof v.props.onLayout === 'function');
+    const cardView = tree.root
+      .findAllByType(View)
+      .find((v) => typeof v.props.onLayout === 'function');
     act(() => {
-      cardView!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } } });
+      cardView!.props.onLayout({
+        nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } },
+      });
     });
     return tree;
   };

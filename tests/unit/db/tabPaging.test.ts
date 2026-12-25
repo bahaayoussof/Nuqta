@@ -6,11 +6,12 @@
 import { normalizeForSearch } from '@/lib/search';
 import { countByStatus, filterPersons } from '@/features/persons/search';
 import type { BalanceStatus } from '@/lib/balance';
+import { countPersonsByStatus, listPersonsPage } from '@/services/persons/personsRepository';
 import {
-  countPersonsByStatus,
-  listPersonsPage,
-} from '@/services/persons/personsRepository';
-import { listOccasionsPage, countActiveOccasions } from '@/services/occasions/occasionsRepository';
+  countActiveOccasions,
+  featuredOccasion,
+  listOccasionsPage,
+} from '@/services/occasions/occasionsRepository';
 import {
   countTransactionsByDirection,
   listTransactionsPage,
@@ -111,9 +112,7 @@ describe('persons page', () => {
     const oracle = [...persons].sort(bySqlOrder);
     const names = async (query: string) =>
       (await listPersonsPage({ query })).items.map((p) => p.name);
-    expect(await names('احمد')).toEqual(
-      filterPersons(oracle, 'احمد', 'all').map((p) => p.name),
-    );
+    expect(await names('احمد')).toEqual(filterPersons(oracle, 'احمد', 'all').map((p) => p.name));
     expect(await names('احمد')).toEqual(['أحمد', 'احمد']);
     expect(await names('صديق')).toEqual(['أحمد', 'آدم']);
     expect(await names('ابن عم')).toEqual(['إبراهيم']);
@@ -150,9 +149,7 @@ describe('persons page', () => {
     );
     expect(await names('positive')).toEqual(['أحمد']);
     expect(await names('negative')).toEqual(['إبراهيم']);
-    expect(await names('settled')).toEqual(
-      filterPersons(oracle, '', 'settled').map((p) => p.name),
-    );
+    expect(await names('settled')).toEqual(filterPersons(oracle, '', 'settled').map((p) => p.name));
     // Search and filter compose; the counts are not narrowed by the search.
     expect(
       (await listPersonsPage({ query: 'صديق', status: 'settled' })).items.map((p) => p.name),
@@ -251,6 +248,54 @@ describe('occasions page', () => {
     expect(counts.get('فرح إسلام')).toBe(2);
     expect(counts.get('عيد ميلاد إسلام')).toBe(1);
     expect(counts.get('سبوع ندى')).toBe(0);
+  });
+
+  it('each total is the one on the occasion’s own page: every amount, received and paid', async () => {
+    const [wedding, , birthday] = await seedOccasions();
+    const person = await local.seedPerson({ name: 'محمد' });
+    const tx = (n: number, over: Partial<LocalRecord>) =>
+      local.store.writeChange('transaction', 'create', `tx-sum-${n}`, {
+        person_id: person.id,
+        occasion_id: wedding.id,
+        direction: 'RECEIVED',
+        amount_minor: 10050,
+        transaction_date: '2026-12-01',
+        note: null,
+        ...over,
+      });
+    await tx(1, {});
+    await tx(2, { direction: 'PAID', amount_minor: 30025000 });
+    await tx(3, { occasion_id: birthday.id, amount_minor: 7550 });
+    await tx(4, { occasion_id: null, amount_minor: 999 });
+    const { items } = await listOccasionsPage({});
+    for (const item of items) {
+      // As the occasion's page adds them up.
+      let sum = 0n;
+      for (const t of await local.store.listTransactionsWithNames({ occasionId: item.id }))
+        sum += BigInt(t.amount_minor as number);
+      expect([item.title, item.totalMinor]).toEqual([item.title, sum]);
+    }
+    expect(items.find((o) => o.id === wedding.id)?.totalMinor).toBe(30035050n);
+    expect(await featuredOccasion('2026-06-01')).toMatchObject({
+      id: wedding.id,
+      totalMinor: 30035050n,
+      transactionCount: 2,
+    });
+  });
+
+  it('on top: the nearest occasion to come, today included, else the latest; undated never', async () => {
+    expect(await featuredOccasion('2026-06-01')).toBeNull();
+    await local.seedOccasion({ title: 'بدون تاريخ' });
+    expect(await featuredOccasion('2026-06-01')).toBeNull();
+    await seedOccasions(); // May 1, June 15, July 12
+    const onTop = async (today: string) => {
+      const o = await featuredOccasion(today);
+      return [o?.title, o?.upcoming];
+    };
+    expect(await onTop('2026-05-01')).toEqual(['خطوبة سارة', true]);
+    expect(await onTop('2026-05-02')).toEqual(['فرح إسلام', true]);
+    expect(await onTop('2026-07-12')).toEqual(['عيد ميلاد إسلام', true]);
+    expect(await onTop('2026-07-13')).toEqual(['عيد ميلاد إسلام', false]);
   });
 
   it('title search folds Arabic and keeps the list order', async () => {
@@ -360,17 +405,14 @@ describe('migration 4', () => {
     await runMigrations(db);
     expect(await userVersion(db)).toBe(SCHEMA_VERSION);
     expect(
-      await db.getAllAsync(
-        'SELECT name_norm, relationship_norm FROM persons WHERE id = ?',
-        ['p1'],
-      ),
+      await db.getAllAsync('SELECT name_norm, relationship_norm FROM persons WHERE id = ?', ['p1']),
     ).toEqual([{ name_norm: 'احمد', relationship_norm: 'صديق' }]);
-    expect(
-      await db.getAllAsync('SELECT title_norm FROM occasions WHERE id = ?', ['o1']),
-    ).toEqual([{ title_norm: 'فرح اسلام' }]);
-    expect(
-      await db.getAllAsync('SELECT note_norm FROM transactions WHERE id = ?', ['t1']),
-    ).toEqual([{ note_norm: 'مبارك' }]);
+    expect(await db.getAllAsync('SELECT title_norm FROM occasions WHERE id = ?', ['o1'])).toEqual([
+      { title_norm: 'فرح اسلام' },
+    ]);
+    expect(await db.getAllAsync('SELECT note_norm FROM transactions WHERE id = ?', ['t1'])).toEqual(
+      [{ note_norm: 'مبارك' }],
+    );
     db.close();
   });
 });
