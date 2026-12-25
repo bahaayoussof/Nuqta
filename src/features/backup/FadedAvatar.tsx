@@ -36,7 +36,8 @@ export function FadedAvatar({ photo, size }: { photo: string | null; size: numbe
       accessible={false}
       importantForAccessibility="no-hide-descendants"
     >
-      <Svg width={size} height={size}>
+      {/* On Android an icon inside another Svg takes the outer one's colour, black without it. */}
+      <Svg width={size} height={size} color={colors.textSecondary}>
         <Defs>
           <LinearGradient id="fade" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={size}>
             <Stop offset={FADE_FROM} stopColor="#FFFFFF" stopOpacity={1} />

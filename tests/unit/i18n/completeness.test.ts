@@ -112,6 +112,10 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:language.*': values('ar', 'en'), // AppLanguage
   'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS
   'common:currency.*': values('EGP'),
+  // lastBackupText, whole and as the Settings row shows it
+  'backup:note.*': values(
+    ...['today', 'yesterday', 'twoDays', 'days', 'date'].flatMap((k) => [k, `short.${k}`]),
+  ),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
   'settings:sheetImport.done.count.*': values('added', 'addedSingle', 'skipped', 'failed'),

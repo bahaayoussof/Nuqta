@@ -5,12 +5,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { Appearance, Linking, StyleSheet, Text } from 'react-native';
+import Svg from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
+import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
@@ -104,11 +107,7 @@ const radio = (tree: ReactTestRenderer, label: string, group = 'المظهر') =
     .find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
 const hero = (tree: ReactTestRenderer) =>
-  tree.root.find((n) => n.props?.testID === 'settings-hero' && n.props.accessible === false);
-const heroAccount = (tree: ReactTestRenderer) =>
-  tree.root.find(
-    (n) => n.props?.testID === 'settings-hero-account' && n.props.onAccessibilityAction,
-  );
+  tree.root.find((n) => n.props?.testID === 'settings-hero' && n.props.onPress);
 
 describe('Settings screen', () => {
   test('(a) every row in order, with no headings', async () => {
@@ -152,13 +151,11 @@ describe('Settings screen', () => {
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
-  test('(b) the hero opens the Google account and backup screen, by touch and by screen reader', async () => {
+  test('(b) the hero opens the Google account and backup screen', async () => {
     const tree = await render(<SettingsScreen />);
+    expect(hero(tree).props.accessibilityRole).toBe('button');
     await act(async () => hero(tree).props.onPress());
-    await act(async () =>
-      heroAccount(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }),
-    );
-    expect(mockPush.mock.calls).toEqual([['/(app)/backup'], ['/(app)/backup']]);
+    expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
   });
 
   test('(c) the header has no screen icon', async () => {
@@ -238,8 +235,8 @@ describe('Settings screen', () => {
   });
 });
 
-// 2026-12-25: the account hero, and in its strip when the last backup was (green / amber) or that it
-// failed (red, with "Try again"). Exact Arabic copy.
+// 2026-12-25: the account hero, one low row: the name, and under it when the last backup was (green /
+// amber) or that it failed (red). Information only, no button. Exact Arabic copy.
 describe('Settings account hero', () => {
   const ATTEMPT = Date.UTC(2026, 11, 16, 20, 5);
   /** Noon, `daysAgo` calendar days before today (no flake around midnight). */
@@ -254,12 +251,6 @@ describe('Settings account hero', () => {
       'nuqta.backup',
       JSON.stringify({ linkedEmail: 'me@example.com', ...state }),
     );
-  const noteOf = (tree: ReactTestRenderer) =>
-    tree.root.findAll((n) => n.props?.testID === 'backup-note' && n.props.accessibilityRole);
-  const retryButton = (tree: ReactTestRenderer) =>
-    tree.root.findAll(
-      (n) => n.type === Button && n.props.accessibilityLabel === i18n.t('backup:note.retryA11y'),
-    );
   const iconTone = (tree: ReactTestRenderer) =>
     tree.root
       .findAll((n) => String(n.props?.testID ?? '').startsWith('backup-note-icon-'))
@@ -269,16 +260,16 @@ describe('Settings account hero', () => {
     const tree = await render(<SettingsScreen />);
     expect(texts(hero(tree))).toEqual(['الحساب', 'اربط حساب Google']);
     expect(iconTone(tree)).toBe('backup-note-icon-none');
-    expect(heroAccount(tree).props.accessibilityLabel).toBe('الحساب');
-    expect(retryButton(tree)).toHaveLength(0);
+    expect(hero(tree).props.accessibilityLabel).toBe('الحساب, اربط حساب Google');
   });
 
-  test('linked: the name, the email on one line, and nothing backed up yet', async () => {
+  test('linked: the name on one line, no email, and nothing backed up yet', async () => {
     await putState({ linkedName: 'زكي' });
     const tree = await render(<SettingsScreen />);
-    expect(texts(hero(tree))).toEqual(['زكي', '\u2066me@example.com\u2069', 'لسه ما اتعملتش نسخة']);
+    expect(texts(hero(tree))).toEqual(['زكي', 'لسه ما اتعملتش نسخة']);
     expect(iconTone(tree)).toBe('backup-note-icon-none');
-    expect(heroAccount(tree).props.accessibilityLabel).toBe('الحساب, زكي, me@example.com');
+    expect(hero(tree).props.accessibilityLabel).toBe('الحساب, زكي, لسه ما اتعملتش نسخة');
+    expect(hero(tree).findAllByType(Text)[0].props.numberOfLines).toBe(1);
   });
 
   test('a name typed without Google shows with the way to link', async () => {
@@ -287,24 +278,21 @@ describe('Settings account hero', () => {
     expect(texts(hero(tree))).toEqual(['منى', 'اربط حساب Google']);
   });
 
-  test('the account has to sign in again: said in red with no button, and the hero opens it', async () => {
+  test('the account has to sign in again: said in red, and the hero opens it', async () => {
     await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ linked: true }));
     const tree = await render(<SettingsScreen />);
     expect(texts(tree)).toContain('النسخ واقف. ادخل بحساب Google تاني');
     expect(iconTone(tree)).toBe('backup-note-icon-failed');
-    expect(retryButton(tree)).toHaveLength(0);
     await act(async () => hero(tree).props.onPress());
     expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
   });
 
-  test('backed up today: green, with the time, and no button', async () => {
+  test('backed up today: green, with the time', async () => {
     const today = noon(0);
     await putState({ lastSuccessAt: today, lastAttemptAt: today });
     const tree = await render(<SettingsScreen />);
     expect(texts(tree)).toContain(`آخر نسخة: النهارده، ${formatTime(today, 'ar')}`);
     expect(iconTone(tree)).toBe('backup-note-icon-ok');
-    expect(noteOf(tree)[0].props.accessibilityRole).toBe('text');
-    expect(retryButton(tree)).toHaveLength(0);
   });
 
   test('nothing new since the last backup: green however old it is', async () => {
@@ -346,43 +334,47 @@ describe('Settings account hero', () => {
     expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
-  test('failed: red, and Try again backs up again', async () => {
-    await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError: 'offline' });
-    const backupNow = jest
-      .spyOn(backupService, 'backupNow')
-      .mockResolvedValue({ kind: 'backed_up' } as never);
-    const tree = await render(<SettingsScreen />);
-    expect(texts(tree)).toContain('النسخة ما اتحفظتش');
-    expect(iconTone(tree)).toBe('backup-note-icon-failed');
-    expect(retryButton(tree)[0].props.label).toBe('حاول تاني');
-    await act(async () => retryButton(tree)[0].props.onPress());
-    await tick();
-    expect(backupNow).toHaveBeenCalledTimes(1);
-    expect(mockPush).not.toHaveBeenCalled();
+  test('in English the row leaves out "Last backup", and a screen reader still hears it', async () => {
+    await i18n.changeLanguage('en');
+    try {
+      const yesterday = noon(1);
+      const time = formatTime(yesterday, 'en');
+      await putState({ linkedName: 'Zaki', lastSuccessAt: yesterday, lastAttemptAt: yesterday });
+      const tree = await render(<SettingsScreen />);
+      expect(texts(hero(tree))).toEqual(['Zaki', `Yesterday, ${time}`]);
+      expect(hero(tree).props.accessibilityLabel).toBe(
+        `Account, Zaki, Last backup: yesterday, ${time}`,
+      );
+    } finally {
+      await i18n.changeLanguage('ar');
+    }
   });
 
-  test('the button is at the end of the strip, across from the cloud', async () => {
-    await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError: 'offline' });
-    const tree = await render(<SettingsScreen />);
-    const strip = retryButton(tree)[0].parent!;
-    expect(StyleSheet.flatten(strip.props.style).justifyContent).toBe('space-between');
-    expect(strip.findAll((n) => n === noteOf(tree)[0] || n.type === Button)[1].type).toBe(Button);
-  });
+  // The Account screen has the retry of each (tests/integration/backup/backup-screen.test.tsx).
+  test.each(['offline', 'permission', 'drive_full'])(
+    'failed (%s): said in red with no button, and the hero opens the Account screen',
+    async (lastError) => {
+      await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError });
+      const backupNow = jest.spyOn(backupService, 'backupNow');
+      const enable = jest.spyOn(backupService, 'enableDrive');
+      const tree = await render(<SettingsScreen />);
+      expect(texts(hero(tree))).toContain('النسخة ما اتحفظتش');
+      expect(iconTone(tree)).toBe('backup-note-icon-failed');
+      expect(hero(tree).findAllByType(Button)).toHaveLength(0);
+      await act(async () => hero(tree).props.onPress());
+      expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
+      expect(backupNow).not.toHaveBeenCalled();
+      expect(enable).not.toHaveBeenCalled();
+    },
+  );
 
-  test('permission missing: the hero and the retry open Google’s consent, never the screen', async () => {
-    await putState({ lastError: 'permission' });
-    const enable = jest
-      .spyOn(backupService, 'enableDrive')
-      .mockResolvedValue({ kind: 'backed_up' } as never);
+  test('the person icon has the colour of the scheme, not black, on Android too', async () => {
     const tree = await render(<SettingsScreen />);
-    expect(iconTone(tree)).toBe('backup-note-icon-failed');
-    await act(async () => hero(tree).props.onPress());
-    await tick();
-    expect(enable).toHaveBeenCalledTimes(1);
-    await act(async () => retryButton(tree)[0].props.onPress());
-    await tick();
-    expect(enable).toHaveBeenCalledTimes(2);
-    expect(mockPush).not.toHaveBeenCalled();
+    const avatar = tree.root.findByType(FadedAvatar);
+    // An icon inside an Svg takes this Svg's colour on Android, whatever its own is.
+    expect(avatar.findAllByType(Svg)[0].props.color).toBe(
+      avatar.findAllByType(Icon)[0].props.color,
+    );
   });
 });
 

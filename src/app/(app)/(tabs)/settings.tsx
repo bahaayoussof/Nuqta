@@ -20,12 +20,10 @@ import {
   useAccountIdentity,
   useBackupActions,
   useBackupState,
-  useConflictSheet,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
 import type { AppearanceChoice } from '@/features/settings/appearance';
-import { backupHealth } from '@/services/backup/backupHealth';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
 import { useSetLanguage } from '@/features/settings/useLanguage';
@@ -53,26 +51,10 @@ export default function SettingsScreen() {
   const { data: backupState } = useBackupState();
   const identity = useAccountIdentity();
   const actions = useBackupActions();
-  const showConflict = useConflictSheet((s) => s.setDismissed);
   const resetTours = useResetTours();
   const themeRef = useRef<ViewInstance>(null);
   const replayRef = useRef<ViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const health = backupState ? backupHealth(backupState).kind : 'unlinked';
-  // Google's screen could not open (offline, setup): said in the note, never silent. Closing it
-  // shows nothing (the hero still offers it).
-  const enableError = actions.enable.isPending ? null : backupActionErrorKey(actions.enable.error);
-  const enable = () =>
-    !actions.enable.isPending &&
-    actions.enable.mutate(undefined, {
-      onSuccess: (r) => r.kind === 'conflict' && showConflict(false),
-    });
-  // Retry: Google's consent when the permission is missing, otherwise a backup now. An account that
-  // has to sign in again has no retry: the hero opens the Account screen.
-  const retry = () => {
-    if (health === 'needs_permission') enable();
-    else if (!actions.backupNow.isPending) actions.backupNow.mutate();
-  };
   // "today" / "N days ago", and whether something here is not backed up yet, are read again each
   // time the tab comes into view: it stays mounted while people and transactions change elsewhere.
   const [now, setNow] = useState(() => Date.now());
@@ -85,15 +67,13 @@ export default function SettingsScreen() {
     }, [linked, refetchUnsaved]),
   );
   // Until the first answer the cloud is green: never amber for a moment with nothing to save. The
-  // strip always says something: linked with nothing backed up yet, or how to start.
-  const note = enableError
-    ? { tone: 'failed' as const, text: t(enableError) }
-    : backupState
-      ? (backupNote(t, backupState, now, i18n.language, unsaved === true) ?? {
-          tone: 'none' as const,
-          text: t(linked ? 'backup:screen.noBackupYet' : 'backup:screen.link'),
-        })
-      : null;
+  // row always says something: linked with nothing backed up yet, or how to start.
+  const note = backupState
+    ? (backupNote(t, backupState, now, i18n.language, unsaved === true) ?? {
+        tone: 'none' as const,
+        text: t(linked ? 'backup:screen.noBackupYet' : 'backup:screen.link'),
+      })
+    : null;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteError = actions.deleteAccount.isPending
     ? null
@@ -108,21 +88,12 @@ export default function SettingsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
       <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        {/* The account leads the page, with the last backup in it (Zaki, Dec 25). Missing Drive
-          permission: it opens Google's consent once instead of the screen, as the retry does. */}
+        {/* The account leads the page, with the last backup in it (Zaki, Dec 25). */}
         <SettingsHero
           title={identity.name || t('settings:rows.account')}
-          email={identity.email}
           photo={identity.photo}
           note={note}
-          retry={
-            note?.tone === 'failed' && health !== 'needs_sign_in'
-              ? { onPress: retry, loading: actions.enable.isPending || actions.backupNow.isPending }
-              : null
-          }
-          onPress={() =>
-            health === 'needs_permission' ? enable() : router.push('/(app)/backup' as Href)
-          }
+          onPress={() => router.push('/(app)/backup' as Href)}
         />
         <View style={styles.groups}>
           <FormGroup>
