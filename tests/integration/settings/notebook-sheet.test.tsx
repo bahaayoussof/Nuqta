@@ -67,6 +67,11 @@ const saved = {
   transactions: 3,
 };
 const k = (key: string, o?: Record<string, unknown>) => i18n.t(`settings:sheetExport.${key}`, o);
+// A line naming a folder, as the screen shows it: the name isolated, the line in the app's direction.
+const RLM = '\u200F';
+const LRM = '\u200E';
+const kf = (key: string, folder: string, mark = RLM) =>
+  `${mark}${k(key, { folder: `\u2068${folder}\u2069` })}`;
 
 let tree: ReactTestRenderer;
 let qc: QueryClient;
@@ -168,9 +173,9 @@ test('while it saves: the sheet shows the lines one after another, then fades in
   expect(tree.root.findAllByType(Button).map((b) => b.props.disabled)).toEqual([true, true]);
   await settle(400);
   expect(texts()).toEqual(expect.arrayContaining([k('stepRead'), k('stepBuild')]));
-  expect(texts()).not.toContain(k('stepWrite', { folder: 'Documents' }));
+  expect(texts()).not.toContain(kf('stepWrite', 'Documents'));
   await settle(400);
-  expect(texts()).toContain(k('stepWrite', { folder: 'Documents' }));
+  expect(texts()).toContain(kf('stepWrite', 'Documents'));
   expect(texts()).not.toContain(k('savedTitle'));
   await settle(400);
   expect(texts()).toContain(k('savedTitle'));
@@ -190,7 +195,7 @@ test('export saves at once: the file card, a small Change, Share and Open side b
       k('savedTitle'),
       // On screen the date and extension are kept left to right; a screen reader gets the name.
       displayFileName(saved.fileName),
-      k('folder', { folder: 'Documents' }),
+      kf('folder', 'Documents'),
       k('change'),
     ]),
   );
@@ -233,7 +238,7 @@ test('Change asks for a folder and saves again there', async () => {
   await press(() => change().props.onPress());
   await settle();
   expect(mockExport).toHaveBeenLastCalledWith('ar', expect.any(String), { pick: true });
-  expect(texts()).toContain(k('folder', { folder: 'Nuqta' }));
+  expect(texts()).toContain(kf('folder', 'Nuqta'));
 });
 
 test('an older build with no share sheet: no Share button; no app for Excel: a plain line, no Open', async () => {
@@ -266,7 +271,7 @@ test('a failed save: the same frame, a grey file and a red line; another folder 
   expect(texts()).toEqual(
     expect.arrayContaining([
       k('failedTitle'),
-      k('notSavedIn', { folder: 'Documents' }),
+      kf('notSavedIn', 'Documents'),
       k('pickHint'),
       expect.stringMatching(/^دفتر النقطة \u2066\d{4}-\d{2}-\d{2}\.xlsx\u2069$/),
     ]),
@@ -300,5 +305,27 @@ test('English', async () => {
   await settle();
   expect(mockExport).toHaveBeenCalledWith('en', expect.any(String), { pick: false });
   expect(buttons()).toEqual(['Share', 'Open the file']);
-  expect(texts()).toEqual(expect.arrayContaining(['Documents folder', 'Change']));
+  expect(texts()).toEqual(expect.arrayContaining([`${LRM}\u2068Documents\u2069 folder`, 'Change']));
 });
+
+// Zaki, Dec 25: the folder's name comes last (the left end in Arabic), whatever it holds.
+test.each([
+  ['ar', 'Nuqta (1)', `${RLM}فولدر \u2068Nuqta (1)\u2069`],
+  ['ar', '2026', `${RLM}فولدر \u20682026\u2069`],
+  ['ar', 'نقطة', `${RLM}فولدر \u2068نقطة\u2069`],
+  ['en', 'نقطة', `${LRM}\u2068نقطة\u2069 folder`],
+  ['en', 'Nuqta (1)', `${LRM}\u2068Nuqta (1)\u2069 folder`],
+])(
+  '%s, folder "%s": the name is kept whole and the line keeps the app\'s direction',
+  async (lang, folder, line) => {
+    if (lang === 'en') {
+      await AsyncStorage.setItem('nuqta.language', 'en');
+      await i18n.changeLanguage('en');
+    }
+    mockExport.mockResolvedValue({ ...saved, folder });
+    await open();
+    await press(() => exportRow().props.onPress());
+    await settle();
+    expect(texts()).toContain(line);
+  },
+);

@@ -78,3 +78,19 @@ export function displayFileName(name: string): string {
   if (!tail || tail.index === undefined) return name;
   return `${name.slice(0, tail.index)}\u2066${tail[0]}\u2069`;
 }
+
+/**
+ * A line that names a folder, as it shows on screen (Zaki, Dec 25: the folder's name comes last,
+ * at the left end in Arabic). The name is isolated (FSI … PDI), so "Nuqta (1)", "2026" or an
+ * Arabic name in English keeps its own order and stays where the sentence puts it; the line starts
+ * with a mark in the app's direction, so a name at its start can't turn the whole line around.
+ * On screen only: never in a file name or a saved value.
+ */
+export function folderLine(
+  say: (folder: string) => string,
+  folder: string,
+  language: 'ar' | 'en',
+): string {
+  const mark = language === 'ar' ? '\u200F' : '\u200E';
+  return `${mark}${say(`\u2068${folder}\u2069`)}`;
+}

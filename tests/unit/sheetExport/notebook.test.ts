@@ -5,6 +5,7 @@ import { join } from 'path';
 
 import {
   displayFileName,
+  folderLine,
   folderName,
   readableFileName,
   savedFileName,
@@ -257,5 +258,13 @@ describe('xlsx helpers', () => {
       'Nuqta notebook 2026-12-25.xlsx',
     );
     expect(displayFileName('نقطة.csv')).toBe(`نقطة${LRI}.csv${PDI}`);
+  });
+});
+
+describe('folderLine', () => {
+  const say = (folder: string) => `فولدر ${folder}`;
+  it('isolates the name and starts the line in the app direction', () => {
+    expect(folderLine(say, 'Nuqta (1)', 'ar')).toBe('\u200Fفولدر \u2068Nuqta (1)\u2069');
+    expect(folderLine((f) => `${f} folder`, 'نقطة', 'en')).toBe('\u200E\u2068نقطة\u2069 folder');
   });
 });
