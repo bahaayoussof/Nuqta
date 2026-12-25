@@ -35,7 +35,7 @@ import {
   toTable,
 } from '@/features/sheetImport/plan';
 import { ReviewHeader, type ReviewFilter, ReviewRow } from '@/features/sheetImport/ReviewStep';
-import { SummaryCounts, SummaryStep } from '@/features/sheetImport/SummaryStep';
+import { SummaryStep } from '@/features/sheetImport/SummaryStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
@@ -206,7 +206,6 @@ export default function SheetImportScreen() {
         variant="detail"
         title={title}
         subtitle={step === 'done' ? undefined : t('settings:sheetImport.step', { n: stepNumber })}
-        marker={step === 'done' && result ? <SummaryCounts rows={result} /> : undefined}
         onBack={back}
         backAccessibilityLabel={t('settings:sheetImport.back')}
       />

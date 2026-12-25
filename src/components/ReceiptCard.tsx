@@ -36,7 +36,6 @@ const CARD_MARGIN_HORIZONTAL = 18;
 const PERFORATION_CIRCLE = 20;
 const NOTCH_RADIUS = PERFORATION_CIRCLE / 2;
 const SHADOW_PAD = 6;
-const SEGMENT_FONT_SIZE = 13.5;
 const TAB_FONT_SIZE = 13;
 
 /**
@@ -142,102 +141,6 @@ export function TransactionHeader({
       >
         {title}
       </Text>
-    </View>
-  );
-}
-
-export interface TransactionDirectionSegmentProps {
-  value: 'RECEIVED' | 'PAID';
-  onChange: (value: 'RECEIVED' | 'PAID') => void;
-  receivedLabel: string;
-  paidLabel: string;
-  accessibilityLabel?: string;
-}
-
-export function TransactionDirectionSegment({
-  value,
-  onChange,
-  receivedLabel,
-  paidLabel,
-  accessibilityLabel,
-}: TransactionDirectionSegmentProps) {
-  const styles = useStyles();
-  const colors = useColors();
-  const centred = useCentredLabel(SEGMENT_FONT_SIZE);
-  const isDark = useElevationScheme() === 'dark';
-
-  const options: {
-    key: 'RECEIVED' | 'PAID';
-    label: string;
-    dotColor: string;
-    selectedBg: string;
-    selectedBorder: string;
-    selectedText: string;
-  }[] = [
-    {
-      key: 'RECEIVED',
-      label: receivedLabel,
-      dotColor: isDark ? '#35D07F' : colors.received,
-      selectedBg: isDark ? 'rgba(53, 208, 127, 0.15)' : colors.receivedSurface,
-      selectedBorder: isDark ? 'rgba(53, 208, 127, 0.28)' : 'rgba(22, 163, 74, 0.25)',
-      selectedText: isDark ? '#35D07F' : colors.received,
-    },
-    {
-      key: 'PAID',
-      label: paidLabel,
-      dotColor: isDark ? '#F26D6D' : colors.paid,
-      selectedBg: isDark ? 'rgba(242, 109, 109, 0.15)' : colors.paidSurface,
-      selectedBorder: isDark ? 'rgba(242, 109, 109, 0.28)' : 'rgba(220, 38, 38, 0.25)',
-      selectedText: isDark ? '#F26D6D' : colors.paid,
-    },
-  ];
-
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.segmentTrack,
-        {
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSubtle,
-        },
-      ]}
-    >
-      {options.map((option) => {
-        const isSelected = value === option.key;
-        return (
-          <Pressable
-            key={option.key}
-            onPress={() => onChange(option.key)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: isSelected }}
-            style={[
-              styles.segmentItem,
-              isSelected && {
-                backgroundColor: option.selectedBg,
-              },
-            ]}
-          >
-            <View style={[styles.segmentDot, { backgroundColor: option.dotColor }]} />
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.segmentLabel,
-                centred,
-                {
-                  color: isSelected
-                    ? option.selectedText
-                    : isDark
-                      ? colors.textMuted
-                      : colors.textSecondary,
-                },
-              ]}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -568,7 +471,7 @@ export function ReceiptDirectionTab({
               },
             ]}
           >
-            <View style={[styles.segmentDot, { backgroundColor: tint }]} />
+            <View style={[styles.tabDot, { backgroundColor: tint }]} />
             <Text numberOfLines={1} style={[styles.tabLabel, centred, { color: tint }]}>
               {option.label}
             </Text>
@@ -941,33 +844,10 @@ const useStyles = createStyles((t) => ({
     lineHeight: 24,
     flexShrink: 1,
   },
-  segmentTrack: {
-    marginTop: 18,
-    marginHorizontal: 18,
-    height: 44,
-    borderRadius: 14,
-    padding: 4,
-    gap: 4,
-    flexDirection: 'row',
-  },
-  segmentItem: {
-    flex: 1,
-    borderRadius: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  segmentDot: {
+  tabDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-  },
-  segmentLabel: {
-    fontFamily: t.fontFamily,
-    fontSize: SEGMENT_FONT_SIZE,
-    fontWeight: '500',
-    lineHeight: 18,
   },
   shadowWrapper: {
     marginTop: CARD_MARGIN_TOP,

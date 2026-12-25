@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import SheetImportScreen from '@/app/(app)/sheet-import';
+import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/Button';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
@@ -168,6 +169,22 @@ describe('the import summary', () => {
     expect(styleOf('\u206660\u2069').textDecorationLine).toBe('line-through');
     expect(styleOf('سامي').textDecorationLine).toBeUndefined();
     expect(styleOf('أحمد').textDecorationLine).toBeUndefined();
+  });
+
+  // Zaki, Dec 25: the counts are above the table, not in the header.
+  test('the header has the title only, and the counts come right before the table', async () => {
+    await run();
+    const header = tree!.root.findByType(AppHeader);
+    expect(header.findAllByType(Text)).toHaveLength(1);
+    const all = texts();
+    const at = all.indexOf('2 اتضافوا');
+    expect(all.slice(at - 1, at + 4)).toEqual([
+      label('done.title'),
+      '2 اتضافوا',
+      '2 متخطي',
+      '1 فشل',
+      label('done.column.name'),
+    ]);
   });
 
   test('the two buttons are on one row, the same height, and work', async () => {

@@ -847,6 +847,8 @@ No BottomNavigation.
 
 This screen is an approved baseline screen.
 
+The import's `تعديل الصف` sheet is the same form (`ReceiptForm`: amount, direction tab, washed card, date, note, save; Zaki, 2026-12-25) with two differences: the person is a typed name, who may not exist yet, and there is no occasion row. Build any later receipt form on it too.
+
 ---
 
 ## 27. Persons List

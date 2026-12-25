@@ -42,8 +42,6 @@ export interface AppHeaderProps {
   trailing?: ReactNode;
   /** Form variant: muted context caption at the end. */
   trailingCaption?: string;
-  /** Detail: element under the title block (004 sync marker, DESIGN.md §43). */
-  marker?: ReactNode;
 }
 
 /** Circular icon action of the detail header (export: back, edit). Visual 36px, hit area ≥ 44px. */
@@ -93,7 +91,6 @@ export function AppHeader({
   subtitle,
   trailing,
   trailingCaption,
-  marker,
 }: AppHeaderProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -156,7 +153,6 @@ export function AppHeader({
                   {subtitle}
                 </Text>
               ) : null}
-              {marker}
             </View>
           </View>
           {trailing ? (
