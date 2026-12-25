@@ -110,7 +110,7 @@ const TEMPLATES: Record<string, string[]> = {
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
   'settings:language.*': values('ar', 'en'), // AppLanguage
-  'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS
+  'settings:about.*': values('p1', 'p2'), // About ABOUT_PARAGRAPHS
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName

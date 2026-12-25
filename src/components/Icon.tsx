@@ -26,6 +26,7 @@ import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-tria
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
+import { ShareIcon } from '@solar-icons/react-native/broken/share';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
@@ -34,6 +35,7 @@ import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
+import { LetterIcon } from '@solar-icons/react-native/broken/letter';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
 import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
@@ -151,6 +153,9 @@ export const iconRegistry = {
   billPlus: { broken: BillPlusIcon },
   // Home's update banner (Dec 18).
   refresh: { broken: RefreshIcon },
+  share: { broken: ShareIcon },
+  // About's contact button (Zaki, Dec 25).
+  letter: { broken: LetterIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

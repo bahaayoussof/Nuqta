@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, Text, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
+import { Icon, type IconName } from './Icon';
 import {
   type ColorRole,
   componentSize,
@@ -29,7 +30,8 @@ import {
  * `outline`: muted text in a 1px `borderDefault` outline, no fill — a sheet's cancel beside its
  * one action.
  *
- * Labelled buttons are text only: no icon slot. Icon-only actions (close, back, FAB) are their own
+ * Labelled buttons are text, with an optional icon at the label's start (the export sheet's
+ * "شارك", Zaki, Dec 25), in the label's colour. Icon-only actions (close, back, FAB) are their own
  * components.
  */
 export type ButtonVariant =
@@ -50,6 +52,8 @@ type ButtonSize = 'default' | 'compact';
 
 export interface ButtonProps {
   label: string;
+  /** A Solar icon at the label's start (right in Arabic, left in English), 20, in the text colour. */
+  icon?: IconName;
   onPress?: (event: GestureResponderEvent) => void;
   variant?: ButtonVariant;
   disabled?: boolean;
@@ -135,6 +139,7 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>,
 
 export function Button({
   label,
+  icon: iconName,
   onPress,
   variant = 'primary',
   disabled = false,
@@ -196,6 +201,20 @@ export function Button({
       ) : null}
       {loading ? (
         <ActivityIndicator color={textColor} />
+      ) : iconName ? (
+        <View style={styles.withIcon}>
+          <Icon name={iconName} size={BUTTON_ICON} color={textColor} />
+          <Text
+            style={[
+              styles.label,
+              styles.iconLabel,
+              compact && styles.compactLabel,
+              { color: textColor },
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
       ) : (
         <Text
           style={[
@@ -212,7 +231,20 @@ export function Button({
   );
 }
 
+const BUTTON_ICON = 20;
+
 const useStyles = createStyles((t) => ({
+  // Icon and label centred together; the label may still wrap at a large font size.
+  withIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.space2,
+    maxWidth: '100%',
+  },
+  iconLabel: {
+    flexShrink: 1,
+  },
   base: {
     // At least: a label that wraps at a large font size makes the button taller, not cut.
     minHeight: componentSize.buttonHeight,
