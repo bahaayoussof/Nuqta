@@ -1016,7 +1016,7 @@ Structure (top to bottom):
 - live hero `FormHero`, the one of Add/Edit Occasion (§34; Zaki, 2026-12-25): the name (faded `الاسم` while empty), under it `relationship • phone` on one line as on the person's page (faded `علاقتك بيه والموبايل` with neither; a country code alone is not a number), the `User` icon at the end, faded until the name has a letter, and the note last. Not in the add-person sheet inside a transaction
 - grouped form surface (§10 Grouped form surface):
   - `الاسم بالكامل *` — leading `User` icon — placeholder `مثال: حسام السيد`
-  - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
+  - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; the country's code stands beside the number and is not repeated in it, also when editing; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
   - `الصلة (اختياري)` — leading `HeartHandshake` icon — placeholder `مثال: صديق، قريب، زميل عمل`; free text, max 50 (not in the export; same grouped-row style; approved 2026-10-21, DA2)
   - `ملاحظات (اختياري)` — leading `SquarePen` icon aligned to the first line — multiline (2 lines minimum, grows), regular weight — placeholder `العنوان أو تفاصيل إضافية...` (export's `صلة القرابة،` dropped: relationship has its own field); max 500 (DA3)
 - no info note under the form (removed Dec 25, 2026)
