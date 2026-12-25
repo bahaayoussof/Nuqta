@@ -285,6 +285,15 @@ export const heroCard = {
   },
 } as const;
 
+/** About's wavy shape behind the app's mark: its gradient and its thin edge. */
+export const aboutShape = {
+  light: { from: '#22304A', to: '#0F172A', edge: 'rgba(255, 255, 255, 0.10)' },
+  dark: { from: '#3A4B66', to: '#1F2C40', edge: 'rgba(255, 255, 255, 0.16)' },
+} as const;
+
+/** The app icon's own colours, the same in both themes (icon-source/nuqta-icon-foreground.svg). */
+export const appMark = { bowl: '#F8FAFC', dotFrom: '#4ADE80', dotTo: '#16A34A' } as const;
+
 /**
  * Home hero (owner, 2026-12-17): soft colour blobs with no card. Green sits in the top
  * start corner, red low on the end side, and the hero fades into the page background. When

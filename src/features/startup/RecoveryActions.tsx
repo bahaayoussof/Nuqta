@@ -6,6 +6,7 @@ import { Linking, Platform, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { foundBackupWords } from '@/features/backup/foundBackup';
 import { backupActionErrorKey, useBackupActions } from '@/features/backup/useBackup';
+import { LATEST_RELEASE_URL } from '@/lib/links';
 import { exportStoreFiles } from '@/services/db/dbFiles';
 import { STORE_FILE } from '@/services/db/localStore';
 import { reportError } from '@/services/diagnostics/sentry';
@@ -13,9 +14,6 @@ import { sendSupportMessage, SUPPORT_EMAIL } from '@/services/support/supportSen
 import { spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 import type { StoreGateState } from './useStoreGate';
-
-/** The page with the newest APK, for a notebook made by a newer app. */
-const LATEST_RELEASE_URL = 'https://github.com/bahaayoussof/Nuqta/releases/latest';
 
 /** What each state can offer. A phone out of space only needs space, then Try again. */
 const OFFERS: Record<

@@ -41,6 +41,7 @@ import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
 import { ImportIcon } from '@solar-icons/react-native/broken/import';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
+import { LetterIcon } from '@solar-icons/react-native/broken/letter';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
 import { Palette2Icon } from '@solar-icons/react-native/broken/palette-2';
@@ -167,6 +168,8 @@ export const iconRegistry = {
   // Settings → Your data (Zaki, Dec 25, look B): import from a sheet, export the sheet.
   import: { broken: ImportIcon },
   export: { broken: ExportIcon },
+  // About's contact button (Zaki, Dec 25).
+  letter: { broken: LetterIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;
