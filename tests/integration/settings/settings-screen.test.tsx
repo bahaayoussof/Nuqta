@@ -11,7 +11,6 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
-import { AppScrollView } from '@/components/AppScrollView';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -462,16 +461,18 @@ describe('About screen', () => {
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(1);
     expect(all).not.toContain(CREDIT);
-    // The page fills the screen, and the numbers sit at its very bottom (Zaki, Dec 25).
+    // The three small lines are one group, 8 apart, right after the text (Zaki, Dec 25).
     const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
-    const numbers = longPressable(tree);
+    const numbers = flat(longPressable(tree).props.style);
+    const credits = flat(pressableWith(tree, ar.creditsHeading).props.style);
     const body = tree.root.find(
       (n) => n.type === View && n.props.children?.[2]?.props?.testID === 'about-numbers',
     );
-    const page = tree.root.findByType(AppScrollView).props.contentContainerStyle;
-    expect(flat(page).flexGrow).toBe(1);
-    expect(flat(body.props.style).flexGrow).toBe(1);
-    expect(flat(numbers.props.style).marginTop).toBe('auto');
+    expect(flat(body.props.style)).toMatchObject({ gap: 8 });
+    expect(flat(body.props.style).flexGrow).toBeUndefined();
+    expect(credits).toMatchObject({ minHeight: 44, justifyContent: 'flex-end' });
+    expect(numbers).toMatchObject({ minHeight: 44, justifyContent: 'flex-start', gap: 8 });
+    expect(numbers.marginTop).toBeUndefined();
     // An icon on each of the three lines (Zaki, Dec 25, look A).
     const icons = body.findAllByType(Icon).map((n) => [n.props.name, n.props.size]);
     expect(icons).toEqual([
