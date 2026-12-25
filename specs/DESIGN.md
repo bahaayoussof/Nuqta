@@ -1154,7 +1154,8 @@ Look (Zaki, Dec 25):
 - the header is the Person Details one: back, and a pen that edits the name only; the email comes from
   Google and is never edited
 - the hero has the Google photo in the middle, the name and the email centred under it, in the greys of
-  a settled person's card, over the faint نُقْطة wordmark, which ends above the name
+  a settled person's card, over the faint نُقْطة wordmark, which ends above the name;
+  the photo's lower half fades to nothing, so the wordmark shows through it
 - under it one sync card, laid out as a transaction's card: a cloud, "Sync" over the last backup, and at
   the end the word "Synced" or the one button needed now (sync, try again, turn on, merge); the reason
   sits inside the card, red for a failure

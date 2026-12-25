@@ -4,7 +4,7 @@
 // whenever Google is linked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { PixelRatio, ScrollView, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import BackupScreen from '@/app/(app)/backup';
@@ -309,14 +309,18 @@ test('linked: the Google account sits on top with its name, email and photo', as
   await writeBackupState({
     linkedEmail: 'me@example.com',
     linkedName: 'Zaki',
-    linkedPhoto: 'https://lh3.googleusercontent.com/a/photo',
+    linkedPhoto: 'https://lh3.googleusercontent.com/a/photo=s96-c',
   });
   await render();
   const all = texts();
   expect(all).toContain('Zaki');
   expect(all).toContain('\u2066me@example.com\u2069');
   const photo = tree!.root.find((n) => n.props?.testID === 'google-account-photo');
-  expect(photo.props.source).toEqual({ uri: 'https://lh3.googleusercontent.com/a/photo' });
+  // Asked for in the size it is drawn at.
+  const px = PixelRatio.getPixelSizeForLayoutSize(88);
+  expect(photo.props.href).toEqual({
+    uri: `https://lh3.googleusercontent.com/a/photo=s${px}-c`,
+  });
 });
 
 test('linked without a name or photo: the email alone and the placeholder avatar', async () => {
