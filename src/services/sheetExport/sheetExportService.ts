@@ -29,11 +29,14 @@ export type SheetExportErrorCategory = 'read_failed' | 'write_failed';
 
 export class SheetExportError extends Error {
   readonly category: SheetExportErrorCategory;
+  /** The folder the save failed in, when its address tells its name. */
+  readonly folder: string | null;
 
-  constructor(category: SheetExportErrorCategory, cause?: unknown) {
+  constructor(category: SheetExportErrorCategory, cause?: unknown, folder: string | null = null) {
     super(category, { cause });
     this.name = 'SheetExportError';
     this.category = category;
+    this.folder = folder;
   }
 }
 
@@ -101,8 +104,8 @@ async function notebookBytes(language: ExportLanguage) {
     const { persons, transactions } = await readExportData();
     const notebook = buildNotebook(persons, transactions, language);
     // The writer (and its zip code) loads only here, never while the app opens.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { buildWorkbook } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('@/features/sheetExport/xlsxWriter') as typeof import('@/features/sheetExport/xlsxWriter');
     return {
       bytes: buildWorkbook(notebook.sheets, notebook.options),
@@ -170,7 +173,7 @@ export async function exportNotebook(
       ...data,
     };
   } catch (e) {
-    throw new SheetExportError('write_failed', e);
+    throw new SheetExportError('write_failed', e, folderName(folder.uri));
   }
 }
 

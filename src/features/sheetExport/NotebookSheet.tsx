@@ -1,11 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
+import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
 import {
   canOpenNotebook,
@@ -23,9 +26,9 @@ import { createStyles, spacing, useColors } from '@/theme/tokens';
 /**
  * Settings → "Your notebook as a sheet" (owner, Dec 25, version 2 of export-flow.png): one small
  * sheet with Import (opens the import screen) and Export, which saves straight away in the
- * remembered folder or asks for one the first time. The same sheet then says where the file went,
- * with Share and Open side by side, and Done and Change folder quieter. A failed save offers
- * another folder and Back, side by side (owner).
+ * remembered folder or asks for one the first time. The same sheet then shows the file and its
+ * folder in one card with a small "Change", and Share and Open side by side; ✕ closes (no Done).
+ * A failed save keeps the same frame, with another folder and Back side by side (owner, Dec 25).
  */
 export function NotebookSheet({
   visible,
@@ -91,28 +94,52 @@ export function NotebookSheet({
     onImport();
   };
 
-  const failed = save.error
+  const failure = save.error
     ? save.error instanceof SheetExportError
-      ? save.error.category
-      : 'write_failed'
+      ? save.error
+      : new SheetExportError('write_failed', save.error)
     : null;
 
-  if (failed && !saved) {
-    const read = failed === 'read_failed';
+  if (failure && !saved) {
+    const read = failure.category === 'read_failed';
     return (
       <BottomSheet
         visible={visible}
         title={t('settings:sheetExport.failedTitle')}
+        titleIcon={<Icon name="dangerCircle" size={TITLE_ICON} color={colors.error} />}
         closeAccessibilityLabel={t('settings:sheetExport.close')}
         onClose={close}
-        message={t(read ? 'settings:sheetExport.readFailed' : 'settings:sheetExport.writeFailed')}
-        primaryAction={{
-          label: t(read ? 'settings:sheetExport.retry' : 'settings:sheetExport.pickAnother'),
-          onPress: () => run(!read),
-          loading: save.isPending,
-        }}
-        cancelLabel={t('settings:sheetExport.back')}
-      />
+        card={false}
+        confirm={
+          <Pair
+            buttons={[
+              {
+                key: 'again',
+                label: t(read ? 'settings:sheetExport.retry' : 'settings:sheetExport.pickAnother'),
+                onPress: () => run(!read),
+                loading: save.isPending,
+              },
+              { key: 'back', label: t('settings:sheetExport.back'), onPress: close },
+            ]}
+          />
+        }
+      >
+        <FileCard
+          name={exportFileName(language, todayIso())}
+          problem={t(
+            read
+              ? 'settings:sheetExport.notRead'
+              : failure.folder
+                ? 'settings:sheetExport.notSavedIn'
+                : 'settings:sheetExport.notSavedHere',
+            { folder: failure.folder },
+          )}
+        >
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>
+            {t(read ? 'settings:sheetExport.readHint' : 'settings:sheetExport.pickHint')}
+          </Text>
+        </FileCard>
+      </BottomSheet>
     );
   }
 
@@ -142,39 +169,49 @@ export function NotebookSheet({
       <BottomSheet
         visible={visible}
         title={t('settings:sheetExport.savedTitle')}
-        subtitle={
-          saved.folder
-            ? t('settings:sheetExport.savedIn', { folder: saved.folder })
-            : t('settings:sheetExport.savedInPicked')
-        }
+        titleIcon={<Icon name="checkCircle" size={TITLE_ICON} color={colors.success} />}
         closeAccessibilityLabel={t('settings:sheetExport.close')}
         onClose={close}
+        card={false}
         errorText={note}
-        confirm={
-          buttons.length > 0 ? (
-            <View style={styles.pair}>
-              {buttons.map((b, i) => (
-                <View key={b.key} style={styles.slot}>
-                  <Button
-                    label={b.label}
-                    variant={i === 0 ? 'primary' : 'outline'}
-                    height={PAIR_HEIGHT}
-                    onPress={() => void b.onPress()}
-                  />
-                </View>
-              ))}
-            </View>
-          ) : undefined
-        }
-        cancelLabel={t('settings:sheetExport.done')}
+        confirm={buttons.length > 0 ? <Pair buttons={buttons} /> : undefined}
       >
-        <SettingsRow icon="notebook" label={saved.fileName} singleLine />
-        <SettingsRow
-          icon="restore"
-          label={t('settings:sheetExport.changeFolder')}
-          caption={save.isPending ? t('settings:sheetExport.saving') : null}
-          onPress={save.isPending ? undefined : () => run(true)}
-        />
+        <FileCard name={saved.fileName}>
+          <View style={styles.folderRow}>
+            <View style={styles.iconSlot}>
+              <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
+            </View>
+            <View style={styles.fileText}>
+              <Text style={[styles.folderText, { color: colors.textPrimary }]} numberOfLines={1}>
+                {saved.folder
+                  ? t('settings:sheetExport.folder', { folder: saved.folder })
+                  : t('settings:sheetExport.folderPicked')}
+              </Text>
+            </View>
+            <Pressable
+              onPress={save.isPending ? undefined : () => run(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('settings:sheetExport.changeFolder')}
+              accessibilityState={{ busy: save.isPending }}
+              hitSlop={CHANGE_SLOP}
+              style={({ pressed }) => [
+                styles.change,
+                { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              {save.isPending ? (
+                <ActivityIndicator size="small" color={colors.textPrimary} />
+              ) : (
+                <>
+                  <Icon name="pen" size={14} color={colors.textPrimary} />
+                  <Text style={[styles.changeText, { color: colors.textPrimary }]}>
+                    {t('settings:sheetExport.change')}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        </FileCard>
         {opens === false ? (
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             {t('settings:sheetExport.noOpener')}
@@ -216,16 +253,151 @@ export function NotebookSheet({
 
 /** The sheets' two-button row height. */
 const PAIR_HEIGHT = 48;
+const TITLE_ICON = 22;
+const FILE_ICON = 22;
+const FOLDER_ICON = 20;
+// "تغيير" draws 28 high; the slop makes its touch area 44 (owner, Dec 25: a small button).
+const CHANGE_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+
+/** Share / Open (or Pick another folder / Back) on one line, the filled one first (owner). */
+function Pair({
+  buttons,
+}: {
+  buttons: { key: string; label: string; onPress: () => unknown; loading?: boolean }[];
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.pair}>
+      {buttons.map((b, i) => (
+        <View key={b.key} style={styles.slot}>
+          <Button
+            label={b.label}
+            variant={i === 0 ? 'primary' : 'outline'}
+            height={PAIR_HEIGHT}
+            loading={b.loading}
+            onPress={() => void b.onPress()}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The file card (look 2 of export-sheets-3-looks.png, made smaller, name only, no square behind
+ * the icon; Zaki, Dec 25): the spreadsheet icon and the file's name, then a line under a divider.
+ * Saved: green icon. Failed: grey icon and a short red line under the name.
+ */
+function FileCard({
+  name,
+  problem,
+  children,
+}: {
+  name: string;
+  problem?: string;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <Card style={styles.card}>
+      <View style={styles.fileRow}>
+        <View style={styles.iconSlot}>
+          <Icon
+            name="fileSheet"
+            size={FILE_ICON}
+            color={problem ? colors.textSecondary : colors.success}
+          />
+        </View>
+        <View style={styles.fileText}>
+          <Text
+            style={[
+              styles.fileName,
+              { color: problem ? colors.textSecondary : colors.textPrimary },
+            ]}
+            numberOfLines={2}
+          >
+            {name}
+          </Text>
+          {problem ? (
+            <Text style={[styles.problem, { color: colors.error }]}>{problem}</Text>
+          ) : null}
+        </View>
+      </View>
+      <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+      {children}
+    </Card>
+  );
+}
 
 const useStyles = createStyles((t) => ({
   pair: { flexDirection: 'row', gap: spacing.space3 },
   slot: { flex: 1 },
+  card: { marginHorizontal: spacing.space4, paddingHorizontal: spacing.space3 },
+  fileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+    paddingVertical: spacing.space3 + 2,
+  },
+  // Both icons in one 24-wide column, so the file and the folder line up.
+  iconSlot: { width: 24, alignItems: 'center' },
+  fileText: { flex: 1, alignItems: 'flex-start' },
+  fileName: {
+    fontFamily: t.fontFamily,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+  },
+  problem: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    marginTop: 2,
+  },
+  divider: { height: StyleSheet.hairlineWidth },
+  // Same space above and below "تغيير".
+  folderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space2,
+    paddingVertical: spacing.space2 + 2,
+  },
+  folderText: {
+    fontFamily: t.fontFamily,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  change: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 28,
+    minWidth: 64,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.space2 + 2,
+    borderWidth: 1,
+    borderRadius: 9,
+  },
+  changeText: {
+    fontFamily: t.fontFamily,
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+  },
+  hint: {
+    fontFamily: t.fontFamily,
+    fontSize: 13,
+    lineHeight: 20,
+    paddingVertical: spacing.space3,
+    alignSelf: 'flex-start',
+  },
   note: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
     paddingHorizontal: spacing.space4,
-    paddingBottom: spacing.space3,
+    paddingTop: spacing.space3,
     alignSelf: 'flex-start',
   },
 }));
