@@ -1,8 +1,22 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { importSheet, SheetImportError } from '@/services/sheetImport/sheetImportRepository';
+import {
+  importSheet,
+  listRecorded,
+  SheetImportError,
+} from '@/services/sheetImport/sheetImportRepository';
+
+import { LOCAL_READ } from '@/features/transactions/queries';
 
 import type { ExistingPeople, ImportItem } from './plan';
+
+/** Read once each time the import opens, and again after an import. */
+export const recordedQueryOptions = queryOptions({
+  queryKey: ['sheetImport', 'recorded'],
+  queryFn: listRecorded,
+  ...LOCAL_READ,
+  gcTime: 0,
+});
 
 /** Saves the chosen import items locally, all at once; every screen's data is refreshed afterwards. */
 export function useImportSheet() {

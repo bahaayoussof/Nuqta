@@ -1,6 +1,11 @@
 import { randomUUID } from 'expo-crypto';
 
-import { type ExistingPeople, foldLabel, type ImportItem } from '@/features/sheetImport/plan';
+import {
+  type ExistingPeople,
+  foldLabel,
+  type ImportItem,
+  recordedKey,
+} from '@/features/sheetImport/plan';
 import { LocalStoreError } from '@/services/db/db';
 import { type Change, openLocalStore } from '@/services/db/localStore';
 
@@ -24,8 +29,8 @@ export interface SheetImportResult {
 /**
  * The writes for the items the user chose: one new person per distinct name (folded, so "أحمد"
  * and "احمد" are one person) and one transaction per item, with its own date and note and no
- * occasion. People already in Nuqta are never changed: whether their names are skipped, made again
- * or given the transactions (`addTo`: the people who get them) was settled on the review screen.
+ * occasion. People already in Nuqta are never changed: whether their names are made again or given
+ * the transactions (`addTo`: the people who get them) was settled on the review screen.
  * Every item must already be valid. The result counts new people only.
  */
 export function planChanges(
@@ -69,6 +74,14 @@ export function planChanges(
   }
 
   return { changes, result: { persons: created, transactions: items.length } };
+}
+
+/** The transactions already in Nuqta, by `recordedKey`; deleted ones don't count. */
+export async function listRecorded(): Promise<ReadonlySet<string>> {
+  const rows = await (await openLocalStore()).recordedTransactions();
+  return new Set(
+    rows.map((r) => recordedKey(r.person_id, r.direction, r.amount_minor, r.transaction_date)),
+  );
 }
 
 /** Saves the items in one transaction: all of them or, when any write fails, none. */

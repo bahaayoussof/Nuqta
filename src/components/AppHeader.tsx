@@ -45,7 +45,7 @@ export interface AppHeaderProps {
 }
 
 /** Circular icon action of the detail header (export: back, edit). Visual 36px, hit area ≥ 44px. */
-function HeaderIconAction({
+export function HeaderIconAction({
   icon: iconName,
   onPress,
   accessibilityLabel,
