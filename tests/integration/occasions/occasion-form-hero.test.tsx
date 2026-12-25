@@ -1,13 +1,14 @@
 // The hero that shows an occasion as it is written (Zaki's drawing, Dec 25; DESIGN.md §34).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Keyboard, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import EditOccasionScreen from '@/app/(app)/occasion/[id]/edit';
 import NewOccasionScreen from '@/app/(app)/occasion/new';
 import { AppHeader } from '@/components/AppHeader';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormSelector } from '@/components/FormSelector';
+import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
 import { OccasionFormHero } from '@/features/occasions/OccasionFormHero';
@@ -76,6 +77,10 @@ const faded = () =>
     .findAllByType(Text)
     .filter((n) => (StyleSheet.flatten(n.props.style).opacity ?? 1) < 1)
     .map((n) => n.props.children);
+/** Whether a screen reader passes over it. */
+const skipped = (node: ReactTestInstance | null): boolean =>
+  node !== null &&
+  (node.props.importantForAccessibility === 'no-hide-descendants' || skipped(node.parent));
 const title = () => tree!.root.findAllByType(TextInput)[0];
 const type = (text: string) => act(async () => title().props.onChangeText(text));
 const pickType = async (value: string) => {
@@ -139,11 +144,7 @@ test('editing starts with the hero filled', async () => {
 
 test('a screen reader passes over it, and a long name keeps to two lines at the same height', async () => {
   await show(<NewOccasionScreen />);
-  const shell = () => hero().children[0] as import('react-test-renderer').ReactTestInstance;
-  expect(shell().props).toMatchObject({
-    accessibilityElementsHidden: true,
-    importantForAccessibility: 'no-hide-descendants',
-  });
+  expect(skipped(hero().findAllByType(Text)[0])).toBe(true);
   const height = () =>
     StyleSheet.flatten(
       hero().findAll((n) => typeof n.type === 'string' && n.props.onLayout)[0].props.style,
@@ -167,6 +168,101 @@ test.each([
   expect(tree!.root.findAllByType(ScrollView)[0].findAllByType(OccasionFormHero).length === 1).toBe(
     scrolls,
   );
+});
+
+describe('the note, last in the hero (Zaki, Dec 25)', () => {
+  const field = () => tree!.root.findAllByType(TextInput)[1];
+  const note = async (text: string, lines: number) => {
+    await act(async () => field().props.onChangeText(text));
+    const measure = hero()
+      .findAllByType(Text)
+      .filter((n) => n.props.testID === 'hero-note-measure');
+    await act(async () =>
+      measure[0]?.props.onTextLayout({ nativeEvent: { lines: Array(lines).fill({}) } }),
+    );
+  };
+  const pressable = () =>
+    hero().findAll((n) => typeof n.props.onPress === 'function' && n.type !== HeroNote)[0];
+  const shown = () =>
+    hero()
+      .findAllByType(Text)
+      .filter((n) => n.props.testID !== 'hero-note-measure');
+  const inScroll = () =>
+    tree!.root.findAllByType(ScrollView)[0].findAllByType(OccasionFormHero).length === 1;
+  const LONG = 'قاعة النيل على الكورنيش، والعيلة كلها رايحة '.repeat(6).trim();
+
+  test('nothing without one, nor for blank spaces; then as it is typed', async () => {
+    await show(<NewOccasionScreen />);
+    const before = words();
+    await note('  \n ', 0);
+    expect(words()).toEqual(before);
+    await note('قاعة', 1);
+    expect(shown().at(-1)!.props.children).toBe('قاعة');
+    // It is in the field too: a screen reader reads it once.
+    expect(skipped(pressable())).toBe(true);
+    await note('', 0);
+    expect(words()).toEqual(before);
+  });
+
+  test('a long one opens and closes, and the keyboard and it close each other', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    await show(<NewOccasionScreen />);
+    await note(LONG, 5);
+    const more = () => shown().at(-1)!.props.children;
+    const lines = () => shown().at(-2)!.props.numberOfLines;
+    expect([lines(), more()]).toEqual([2, 'المزيد']);
+    expect(skipped(pressable())).toBe(false);
+    expect(inScroll()).toBe(false);
+
+    // Opened, it scrolls with the fields, however long.
+    const scrollTo = tree!.root.findAllByType(ScrollView)[0].instance.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await act(async () => pressable().props.onPress());
+    expect(dismiss).toHaveBeenCalled();
+    expect(inScroll()).toBe(true);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    expect(shown().find((n) => n.props.children === LONG)!.props.numberOfLines).toBeUndefined();
+
+    for (const input of [field, title]) {
+      await act(async () => input().props.onFocus({}));
+      expect(inScroll()).toBe(false);
+      expect(shown().find((n) => n.props.children === LONG)!.props.numberOfLines).toBe(2);
+      await act(async () => pressable().props.onPress());
+      expect(inScroll()).toBe(true);
+    }
+    dismiss.mockRestore();
+  });
+
+  test.each([
+    [900, false],
+    [800, false],
+    [760, true],
+  ])('on a screen of %i a note sends the hero into the scroll: %s', async (height, scrolls) => {
+    mockWindow = { ...mockWindow, height };
+    await show(<NewOccasionScreen />);
+    expect(inScroll()).toBe(false);
+    const input = field().instance;
+    await note('قاعة', 1);
+    expect(inScroll()).toBe(scrolls);
+    expect(field().instance).toBe(input); // the field that is typed in stays the same one
+  });
+
+  test('at font 1.3 the fields keep their place while the hero above them grows, not while it opens', async () => {
+    mockWindow = { ...mockWindow, fontScale: 1.3 };
+    await show(<NewOccasionScreen />);
+    await note(LONG, 5);
+    const kept = () => tree!.root.findAllByType(ScrollView)[0].props.maintainVisibleContentPosition;
+    expect(kept()).toMatchObject({ minIndexForVisible: 1 });
+    await act(async () => pressable().props.onPress());
+    expect(kept()).toBeUndefined();
+  });
+
+  test('editing shows the saved note', async () => {
+    const occasion = await local.seedOccasion({ title: 'فرح', notes: 'Hall 2' });
+    mockParams.id = occasion.id;
+    await show(<EditOccasionScreen />);
+    expect(shown().at(-1)!.props.children).toBe('Hall 2');
+  });
 });
 
 // Zaki, Dec 25: a strip of the screen showed between the header's line and the hero.
