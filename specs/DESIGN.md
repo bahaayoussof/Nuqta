@@ -570,8 +570,8 @@ Financial wording must stay consistent with approved domain semantics.
 Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
-- start: rounded (`radius.md`) `surfaceSubtle` icon well with the occasion type's icon (non-directional, `textSecondary`)
-- then title (body strong, `textPrimary`, up to two lines) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
+- no icon well (Zaki, 2026-12-25): the type's icon is on the card on top of the list only (§33)
+- start, at the row's own padding: title (body strong, `textPrimary`, up to two lines) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
 - end, before a direction-aware chevron: the occasion's total (`amountSmall`, bold, `textPrimary`) over the number of its transactions in words (caption, `textMuted`, `12 معاملة`); neither without transactions. When beside them the date would not fit on one line, they go under it
 - accessibility label: title, type, date, `إجمالي المناسبة` with the amount, count in words
 

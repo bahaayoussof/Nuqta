@@ -3,6 +3,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { StyleSheet, Text } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { OccasionListHero } from '@/features/occasions/OccasionListHero';
 import { OccasionRow } from '@/features/occasions/OccasionRow';
 
@@ -19,7 +20,6 @@ const base = {
   totalMinor: 1850050n,
   count: 12,
   countLabel: '12 معاملة',
-  icon: 'calendar' as const,
   onPress: jest.fn(),
 };
 let tree: ReactTestRenderer | undefined;
@@ -55,6 +55,11 @@ describe('the row', () => {
     );
   });
 
+  test('no type icon: the arrow is the only one', () => {
+    const r = render(<OccasionRow {...base} />);
+    expect(r.root.findAllByType(Icon).map((n) => n.props.name)).toEqual(['chevronLeft']);
+  });
+
   test('no transactions: no zero and no count', () => {
     const r = render(<OccasionRow {...base} count={0} totalMinor={0n} date={null} />);
     expect(texts(r)).toEqual(['فرح أحمد', '•', 'زفاف / فرح']);
@@ -81,8 +86,9 @@ describe('the row', () => {
     [360, 1, 1850000n, false],
     [360, 1.3, 30025000n, false],
     [360, 1, 123456750n, false],
-    [360, 1.3, 123456750n, true],
-    [309, 1.3, 1850000n, true],
+    [360, 1.3, 123456750n, false],
+    [309, 1.3, 1850000n, false],
+    [309, 1.3, 123456750n, true],
     [360, 2, 1850000n, true],
   ])('%d wide at %d, %d: under the date %s', (width, fontScale, totalMinor, under) => {
     mockWindow = { width, fontScale };
@@ -96,7 +102,7 @@ describe('the row', () => {
 
 describe('the card on top', () => {
   test('why it is there, the occasion, its total and count', () => {
-    const r = render(<OccasionListHero {...base} label="المناسبة الجاية" />);
+    const r = render(<OccasionListHero {...base} icon="calendar" label="المناسبة الجاية" />);
     expect(texts(r)).toEqual([
       'المناسبة الجاية',
       'فرح أحمد',
@@ -107,13 +113,16 @@ describe('the card on top', () => {
       '18,500.50',
       '12 معاملة',
     ]);
+    expect(r.root.findByType(Icon).props.name).toBe('calendar');
     expect(label(r)).toContain('المناسبة الجاية, فرح أحمد');
     act(() => r.root.findByType(OccasionListHero).props.onPress());
     expect(base.onPress).toHaveBeenCalled();
   });
 
   test('no transactions: says so, with no zero', () => {
-    const r = render(<OccasionListHero {...base} label="آخر مناسبة" count={0} totalMinor={0n} />);
+    const r = render(
+      <OccasionListHero {...base} icon="calendar" label="آخر مناسبة" count={0} totalMinor={0n} />,
+    );
     expect(texts(r).at(-1)).toBe('مفيش معاملات لسه');
     expect(texts(r)).not.toContain('0');
   });
