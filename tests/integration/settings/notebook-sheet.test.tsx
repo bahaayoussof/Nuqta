@@ -27,7 +27,25 @@ jest.mock('@/services/sheetExport/sheetExportService', () => {
   return {
     ...actual,
     readExportData: () => mockRead(),
-    exportNotebook: (...a: unknown[]) => mockExport(...a),
+    // The real export reports its stages as it goes; here they come once the mock answers.
+    exportNotebook: async (
+      language: string,
+      today: string,
+      { pick, onStage }: { pick?: boolean; onStage?: (s: string, f?: string | null) => void },
+    ) => {
+      try {
+        const out = await mockExport(language, today, { pick });
+        if (out?.status === 'saved') {
+          onStage?.('read');
+          onStage?.('build');
+          onStage?.('write', out.folder);
+        }
+        return out;
+      } catch (e) {
+        if ((e as { category?: string }).category === 'read_failed') onStage?.('read');
+        throw e;
+      }
+    },
     shareNotebook: (...a: unknown[]) => mockShare(...a),
     openNotebook: (...a: unknown[]) => mockOpen(...a),
     canOpenNotebook: (...a: unknown[]) => mockCanOpen(...a),
@@ -68,6 +86,7 @@ function Harness() {
 }
 
 beforeEach(async () => {
+  jest.useFakeTimers();
   await AsyncStorage.setItem('nuqta.language', 'ar');
   await i18n.changeLanguage('ar');
   [mockExport, mockShare, mockOpen, mockCanOpen, mockCanShare, mockRead].forEach((m) =>
@@ -80,11 +99,20 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => tree.unmount());
+  jest.useRealTimers();
   qc.clear();
   await i18n.changeLanguage('ar');
 });
 
-const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+// Each line of the saving state stays 400 ms: time is moved on by hand.
+// React renders (and schedules the next line) between small steps of time.
+const settle = async (ms = 2000) => {
+  for (let passed = 0; passed <= ms; passed += 50) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(Math.min(50, ms));
+    });
+  }
+};
 async function open() {
   await act(async () => {
     tree = create(
@@ -115,20 +143,38 @@ test('an empty notebook: the row says so and can’t be pressed', async () => {
   expect(exportRow().props.onPress).toBeUndefined();
 });
 
-test('while it saves the row says so, a second tap does nothing, and no sheet shows yet', async () => {
+test('while it saves: the sheet shows the lines one after another, then fades into the result', async () => {
   let finish!: (v: unknown) => void;
   mockExport.mockReturnValue(new Promise((r) => (finish = r)));
   await open();
-  expect(exportRow().props.caption).toBeNull();
   await press(() => exportRow().props.onPress());
-  expect(exportRow().props.caption).toBe(k('saving'));
+  await settle(0);
+  // No "Saving…" on the row any more; a second tap does nothing.
+  expect(exportRow().props.caption).toBeNull();
   expect(exportRow().props.onPress).toBeUndefined();
   expect(shown()).toBe(false);
   await act(async () => finish(saved));
-  await settle();
-  expect(mockExport).toHaveBeenCalledTimes(1);
+  await settle(0);
   expect(shown()).toBe(true);
-  expect(exportRow().props.caption).toBeNull();
+  expect(texts()).toContain(k('savingTitle'));
+  // One line at first; the next comes under it once the first is ticked.
+  expect(texts()).toContain(k('stepRead'));
+  expect(texts()).not.toContain(k('stepBuild'));
+  // ✕ and Back do nothing while it saves, and ✕ is faded.
+  expect(tree.root.findByType(BottomSheet).props.cancelDisabled).toBe(true);
+  await press(() => tree.root.findByType(BottomSheet).props.onClose());
+  expect(shown()).toBe(true);
+  // The buttons to come are there already, faded, so nothing moves at the end.
+  expect(tree.root.findAllByType(Button).map((b) => b.props.disabled)).toEqual([true, true]);
+  await settle(400);
+  expect(texts()).toEqual(expect.arrayContaining([k('stepRead'), k('stepBuild')]));
+  expect(texts()).not.toContain(k('stepWrite', { folder: 'Documents' }));
+  await settle(400);
+  expect(texts()).toContain(k('stepWrite', { folder: 'Documents' }));
+  expect(texts()).not.toContain(k('savedTitle'));
+  await settle(400);
+  expect(texts()).toContain(k('savedTitle'));
+  expect(tree.root.findByType(BottomSheet).props.cancelDisabled).toBe(false);
 });
 
 test('export saves at once: the file card, a small Change, Share and Open side by side, no Done', async () => {

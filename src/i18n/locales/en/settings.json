@@ -87,7 +87,11 @@
   "sheetExport": {
     "close": "Close",
     "exportEmpty": "Nothing to export yet",
-    "saving": "Saving…",
+    "savingTitle": "Saving your notebook",
+    "stepRead": "Gathering your transactions",
+    "stepBuild": "Making the file",
+    "stepWrite": "Saving it in {{folder}}",
+    "stepWriteHere": "Saving it in the folder",
     "savedTitle": "Notebook saved",
     "folder": "{{folder}} folder",
     "folderPicked": "The folder you picked",

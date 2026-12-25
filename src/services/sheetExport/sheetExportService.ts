@@ -99,9 +99,15 @@ export interface SavedExport {
 
 export type SheetExportOutcome = SavedExport | { status: 'canceled' };
 
-async function notebookBytes(language: ExportLanguage) {
+/** What the export is doing now, for the sheet's three lines (Zaki, Dec 25, look 2). */
+export type ExportStage = 'read' | 'build' | 'write';
+type OnStage = (stage: ExportStage, folder?: string | null) => void;
+
+async function notebookBytes(language: ExportLanguage, onStage: OnStage) {
   try {
+    onStage('read');
     const { persons, transactions } = await readExportData();
+    onStage('build');
     const notebook = buildNotebook(persons, transactions, language);
     // The writer (and its zip code) loads only here, never while the app opens.
     const { buildWorkbook } =
@@ -132,14 +138,15 @@ async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
 export async function exportNotebook(
   language: ExportLanguage,
   today: string,
-  { pick = false }: { pick?: boolean } = {},
+  { pick = false, onStage = () => undefined }: { pick?: boolean; onStage?: OnStage } = {},
 ): Promise<SheetExportOutcome> {
   const asked = exportFileName(language, today);
   const remembered = await loadExportFolder();
 
   if (remembered && !pick) {
-    const data = await notebookBytes(language);
+    const data = await notebookBytes(language, onStage);
     try {
+      onStage('write', folderName(remembered));
       const uri = await writeInto(remembered, asked, data.bytes);
       return {
         status: 'saved',
@@ -161,8 +168,9 @@ export async function exportNotebook(
     if (isPickerCancel(e)) return { status: 'canceled' };
     throw new SheetExportError('write_failed', e);
   }
-  const data = await notebookBytes(language);
+  const data = await notebookBytes(language, onStage);
   try {
+    onStage('write', folderName(folder.uri));
     const uri = await writeInto(folder.uri, asked, data.bytes);
     await saveExportFolder(folder.uri);
     return {
