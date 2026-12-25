@@ -17,7 +17,7 @@ const CloseSheet = () => <Text onPress={useCloseWhatsNew()}>close</Text>;
 
 test("a tour waits until the What's new sheet is closed", async () => {
   await AsyncStorage.clear();
-  jest.spyOn(apkUpdate, 'installedVersion').mockReturnValue('1.0.2');
+  jest.spyOn(apkUpdate, 'installedVersion').mockReturnValue('1.1.0');
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   let tree!: ReactTestRenderer;
   await act(async () => {

@@ -20,6 +20,7 @@ import {
   useBackupActions,
   useBackupState,
   useConflictSheet,
+  useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
 import type { AppearanceChoice } from '@/features/settings/appearance';
@@ -71,10 +72,21 @@ export default function SettingsScreen() {
     else if (health === 'needs_sign_in') router.push('/(app)/backup' as Href);
     else if (!actions.backupNow.isPending) actions.backupNow.mutate();
   };
-  // "today" / "N days ago" are read again each time the tab comes into view.
+  // "today" / "N days ago", and whether something here is not backed up yet, are read again each
+  // time the tab comes into view: it stays mounted while people and transactions change elsewhere.
   const [now, setNow] = useState(() => Date.now());
-  useFocusEffect(useCallback(() => setNow(Date.now()), []));
-  const stateNote = backupState ? backupNote(t, backupState, now, i18n.language) : null;
+  const linked = Boolean(backupState?.linkedEmail);
+  const { data: unsaved, refetch: refetchUnsaved } = useUnsavedChanges(linked);
+  useFocusEffect(
+    useCallback(() => {
+      setNow(Date.now());
+      if (linked) void refetchUnsaved({ cancelRefetch: false });
+    }, [linked, refetchUnsaved]),
+  );
+  // Until the first answer the cloud is green: never amber for a moment with nothing to save.
+  const stateNote = backupState
+    ? backupNote(t, backupState, now, i18n.language, unsaved === true)
+    : null;
   const note = enableError ? { tone: 'failed' as const, text: t(enableError) } : stateNote;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteError = actions.deleteAccount.isPending

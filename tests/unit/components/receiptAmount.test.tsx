@@ -1,5 +1,5 @@
 // Receipt amount (owner, 2026-12-12): one line, 44 down to a 22 floor, never cut.
-import { Text, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { fitAmountFontSize, ReceiptAmountInput, ReceiptCard } from '@/components/ReceiptCard';
@@ -80,6 +80,98 @@ test('empty: no value, no native placeholder, a drawn 0 until focused; filled: n
   act(() => tree.unmount());
 });
 
+// Phone report, Dec 25: 300,250, Back, a tap on the right of the number, 3 → 3,300,250.
+describe('coming back to the amount', () => {
+  const listeners = new Set<() => void>();
+  const hideKeyboard = () => act(() => listeners.forEach((l) => l()));
+  beforeEach(() => {
+    listeners.clear();
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, l: () => void) => {
+      if (event === 'keyboardDidHide') listeners.add(l);
+      return { remove: () => listeners.delete(l) };
+    }) as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('the keyboard closed with Back leaves the field, so the next tap starts at the end', () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <ReceiptAmountInput
+          value="300,250"
+          onChangeText={jest.fn()}
+          color="#000000"
+          placeholderColor="#999999"
+          accessibilityLabel="Amount"
+        />,
+      );
+    });
+    const input = tree.root.findByType(TextInput);
+    // Left to right in Arabic too: a right-to-left line starts at the number's right edge.
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({
+      direction: 'ltr',
+      textAlign: 'center',
+    });
+    const setSelection = jest.fn();
+    const blur = jest.fn(() => input.props.onBlur());
+    Object.assign(input.instance, { setSelection, blur });
+
+    hideKeyboard(); // another field's keyboard: not ours
+    expect(blur).not.toHaveBeenCalled();
+    act(() => input.props.onFocus());
+    hideKeyboard();
+    expect(blur).toHaveBeenCalledTimes(1);
+    act(() => input.props.onFocus());
+    expect(setSelection.mock.calls).toEqual([
+      [7, 7],
+      [7, 7],
+    ]);
+    act(() => tree.unmount());
+    expect(listeners.size).toBe(0);
+  });
+});
+
+// Phone report, Dec 25: a delete in the middle of 3,002,571 did nothing, then left 002,571.
+test('an edit in the middle goes on in the middle; at the end the caret is left to Android', () => {
+  let tree!: ReactTestRenderer;
+  const onChangeText = jest.fn();
+  const el = (value: string) => (
+    <ReceiptAmountInput
+      value={value}
+      onChangeText={onChangeText}
+      color="#000000"
+      placeholderColor="#999999"
+      accessibilityLabel="Amount"
+    />
+  );
+  act(() => {
+    tree = create(el('3,002,571'));
+  });
+  const input = tree.root.findByType(TextInput);
+  const setSelection = jest.fn();
+  Object.assign(input.instance, { setSelection });
+  const caretAt = (n: number) =>
+    act(() => input.props.onSelectionChange({ nativeEvent: { selection: { start: n, end: n } } }));
+
+  caretAt(6);
+  act(() => input.props.onChangeText('3,002571'));
+  expect(onChangeText).toHaveBeenLastCalledWith('300,571');
+  expect(setSelection.mock.calls).toEqual([[3, 3]]);
+
+  act(() => tree.update(el('300,571')));
+  caretAt(7);
+  act(() => input.props.onChangeText('300,57'));
+  expect(onChangeText).toHaveBeenLastCalledWith('30,057');
+  expect(setSelection).toHaveBeenLastCalledWith(6, 6);
+
+  act(() => tree.update(el('12')));
+  caretAt(2);
+  act(() => input.props.onChangeText('123'));
+  expect(onChangeText).toHaveBeenLastCalledWith('123');
+  expect(setSelection).toHaveBeenCalledTimes(2);
+  act(() => tree.unmount());
+});
+
 test('currency sits at the logical end edge, vertically centered, opposite the start-aligned amount label', () => {
   let tree!: ReactTestRenderer;
   act(() => {
@@ -149,9 +241,13 @@ test('toneScope="amountBlock" fades the state gradient to 0 above the perforatio
       );
     });
     // Trigger card layout so the SVG paths render.
-    const cardView = tree.root.findAllByType(View).find((v) => typeof v.props.onLayout === 'function');
+    const cardView = tree.root
+      .findAllByType(View)
+      .find((v) => typeof v.props.onLayout === 'function');
     act(() => {
-      cardView!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } } });
+      cardView!.props.onLayout({
+        nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } },
+      });
     });
     return tree;
   };

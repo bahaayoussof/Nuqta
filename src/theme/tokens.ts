@@ -236,11 +236,6 @@ export const icon = {
 
 export const componentSize = {
   buttonHeight: 52,
-  /**
-   * 012 profile avatar (research R3): 34% of the wordmark width (168/495 px in the references) on
-   * a 390 dp screen. Also the size a later real avatar takes (spec FR-003a).
-   */
-  avatar: 80,
   attachmentTile: 64,
   attachmentRemoveBadge: 22,
   attachmentRemoveIcon: 12,
@@ -253,16 +248,12 @@ export const componentSize = {
 export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
 
 /**
- * The person's hero card: its base under Home's colour blobs (`homeHero`), its texts and badge. The
- * light neutral bloom is also behind the Google account hero.
+ * The person's and the account's hero card: its base under Home's colour blobs (`homeHero`), its
+ * texts and badge.
  */
 export const heroCard = {
   light: {
     base: '#F5F7FB',
-    bloom: {
-      radiusFactor: 0.75,
-      neutral: { color: '#334155', opacity: 0.08 },
-    },
     text: {
       primary: colorsLight.textPrimary,
       label: colorsLight.textMuted,

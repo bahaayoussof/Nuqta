@@ -16,9 +16,13 @@ import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+/** Focus effects of the screen and its tour, to run as when the tab comes into view again. */
+const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
-  useFocusEffect: () => {},
+  useFocusEffect: (effect: () => void) => {
+    mockFocus.add(effect);
+  },
 }));
 // jest-expo's expo-constants mock has no expoConfig.version.
 jest.mock('expo-constants', () => ({
@@ -45,6 +49,7 @@ beforeEach(async () => {
   qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
   });
+  mockFocus.clear();
   mockPush.mockClear();
   mockBack.mockClear();
   setColorScheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
@@ -239,12 +244,43 @@ describe('Settings backup note', () => {
     expect(row.findAllByType(Text)).toHaveLength(1);
   });
 
-  test('older than 3 days: amber', async () => {
+  test('nothing new since the last backup: green however old it is', async () => {
     const old = noon(4);
     await putState({ lastSuccessAt: old, lastAttemptAt: old });
+    jest.spyOn(backupService, 'hasUnsavedChanges').mockResolvedValue(false);
     const tree = await render(<SettingsScreen />);
     expect(texts(tree)).toContain('آخر نسخة: من 4 أيام');
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+  });
+
+  // Zaki, Dec 25. The tab stays mounted while people and transactions change on other screens.
+  test('a change made elsewhere turns it amber on coming back, and a backup turns it green', async () => {
+    const today = noon(0);
+    await putState({ lastSuccessAt: today, lastAttemptAt: today });
+    const unsaved = jest.spyOn(backupService, 'hasUnsavedChanges').mockResolvedValue(false);
+    const tree = await render(<SettingsScreen />);
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+
+    unsaved.mockResolvedValue(true);
+    await act(async () => mockFocus.forEach((effect) => effect()));
+    await tick();
     expect(iconTone(tree)).toBe('backup-note-icon-stale');
+
+    // What every backup does when it ends (`refreshState`).
+    unsaved.mockResolvedValue(false);
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ['backup'] });
+    });
+    await tick();
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+  });
+
+  test('while the check is still running: green, never amber for a moment', async () => {
+    const old = noon(4);
+    await putState({ lastSuccessAt: old, lastAttemptAt: old });
+    jest.spyOn(backupService, 'hasUnsavedChanges').mockReturnValue(new Promise(() => {}));
+    const tree = await render(<SettingsScreen />);
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
   test('failed: red, and a tap backs up again', async () => {

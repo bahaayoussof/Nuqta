@@ -205,11 +205,57 @@ test('an account Google knows under another name still works when its email matc
   await expect(auth.accessToken()).resolves.toBe('token of other@example.com');
 });
 
-test('asking for the permission again asks for the linked account; linking lets the user choose', async () => {
+test('asking for the permission again asks for the linked account; an older build links as before', async () => {
   const native = twoAccounts(['me@example.com']);
   const auth = createGoogleAuth(native, ownerOf, async () => 'me@example.com');
   await auth.reconsent();
   expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'me@example.com');
   await auth.link();
   expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, null);
+});
+
+// --- The list of accounts, every time an account is linked (Zaki, Dec 25) -------------------------
+
+/** A phone with a list of accounts, where `pick` answers it. */
+const withList = (pick: () => Promise<string>) => ({
+  ...twoAccounts(['me@example.com', 'new@example.com']),
+  chooseAccount: jest.fn(pick),
+});
+
+test('linking shows the list every time, also after signing out, and links the chosen account', async () => {
+  let choice = 'me@example.com';
+  let linked: string | null = null;
+  const native = withList(async () => choice);
+  const auth = createGoogleAuth(native, ownerOf, async () => linked);
+  linked = (await auth.link()).email;
+  expect(linked).toBe('me@example.com');
+  await auth.unlink();
+  linked = null;
+  choice = 'new@example.com';
+  linked = (await auth.link()).email;
+  expect(linked).toBe('new@example.com');
+  expect(native.chooseAccount).toHaveBeenCalledTimes(2);
+  expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'new@example.com');
+  // Backups go to the account just chosen.
+  await auth.invalidate('token of new@example.com');
+  await expect(auth.accessToken()).resolves.toBe('token of new@example.com');
+});
+
+test('closing the list is a cancel: nothing is authorized', async () => {
+  const native = withList(() => Promise.reject({ code: 'E_CANCELLED' }));
+  const auth = createGoogleAuth(native, ownerOf);
+  await expect(auth.link()).rejects.toMatchObject({ code: 'cancelled' });
+  expect(native.authorize).not.toHaveBeenCalled();
+});
+
+test('the list is only for linking: not for the permission again, a backup or signing out', async () => {
+  const native = withList(async () => 'new@example.com');
+  const auth = createGoogleAuth(native, ownerOf, async () => 'me@example.com');
+  await auth.reconsent();
+  await auth.invalidate('token of me@example.com');
+  await expect(auth.accessToken()).resolves.toBe('token of me@example.com');
+  await auth.profile();
+  await auth.unlink();
+  expect(native.chooseAccount).not.toHaveBeenCalled();
+  expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'me@example.com');
 });

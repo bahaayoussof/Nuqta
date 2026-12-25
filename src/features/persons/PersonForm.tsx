@@ -66,7 +66,7 @@ export function PersonForm({
     ...options,
     defaultValues: initialValues ?? emptyPersonValues(initialName),
   });
-  const { isDirty, isSubmitSuccessful } = useFormState({ control });
+  const { isDirty, isSubmitSuccessful, submitCount } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
   // useWatch, not watch(): the React Compiler can't memoize watch() safely (react-hooks/incompatible-library).
   const phoneCountry = useWatch({ control, name: 'phoneCountry' });
@@ -93,6 +93,7 @@ export function PersonForm({
       onSave={handleSubmit(onSubmit)}
       pending={pending}
       errorText={errorKey ? t(errorKey) : null}
+      attempts={submitCount}
     >
       <FormGroup>
         <Controller

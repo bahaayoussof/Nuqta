@@ -38,8 +38,9 @@ const REQUEST_TIMEOUT_MS = 30 * 1000;
 
 export type GoogleAuth = {
   /**
-   * Sign-in: Google's account and consent screens, asking for the email and Drive together. A user
-   * who unticks Drive is still signed in (`driveGranted: false`).
+   * Sign-in: the list of Google accounts on the phone every time, then Google's consent screen for
+   * the chosen one, asking for the email and Drive together. A user who unticks Drive is still
+   * signed in (`driveGranted: false`); closing either screen is `cancelled`.
    */
   link(): Promise<LinkedAccount>;
   /** The linked account's email, name and photo, read without asking the user. */
@@ -160,7 +161,7 @@ export function createGoogleAuth(
   /**
    * Google's account and consent screens for every scope the app uses. The token is kept for
    * backup only when Drive was allowed; an older native build reports no scopes: all granted.
-   * `account` is null when linking (the user chooses), and the linked email when asking again.
+   * `account` is the one chosen from the list when linking, and the linked email when asking again.
    */
   const authorize = async (account: string | null) => {
     let result: { accessToken: string; grantedScopes?: string[] };
@@ -174,9 +175,24 @@ export function createGoogleAuth(
     return { bearer: result.accessToken, driveGranted };
   };
 
+  /**
+   * Which account to link. Asked every time: left to itself Google goes back to the account it used
+   * last, so after signing out there was no way to another one (Zaki, Dec 25). An older native
+   * build has no list: null, and Google picks as before.
+   */
+  const chooseAccount = async (): Promise<string | null> => {
+    const source = requireNative();
+    if (!source.chooseAccount) return null;
+    try {
+      return await source.chooseAccount();
+    } catch (e) {
+      throw fromNative(e);
+    }
+  };
+
   return {
     async link() {
-      const { bearer, driveGranted } = await authorize(null);
+      const { bearer, driveGranted } = await authorize(await chooseAccount());
       return { ...(await readAccount(bearer)), driveGranted };
     },
     async reconsent() {
