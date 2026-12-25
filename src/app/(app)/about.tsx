@@ -15,7 +15,7 @@ import { runningOtaNumber } from '@/features/updates/otaNumber';
 import { runningUpdate } from '@/features/updates/runningUpdate';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 import { ICON_LICENSE_URL, LATEST_RELEASE_URL, SITE_URL } from '@/lib/links';
-import { createStyles, hairlineWidth, spacing, useColors } from '@/theme/tokens';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2'] as const;
 
@@ -91,7 +91,6 @@ export default function AboutScreen() {
                 {t(`settings:about.${key}`)}
               </Text>
             ))}
-            <View style={[styles.divider, { backgroundColor: colors.divider }]} />
             <Pressable
               testID="about-numbers"
               onLongPress={() => void copyUpdate()}
@@ -110,7 +109,7 @@ export default function AboutScreen() {
               accessibilityRole="button"
               style={styles.touch}
             >
-              <Text style={[small, styles.underlined]}>{t('settings:about.creditsHeading')}</Text>
+              <Text style={small}>{t('settings:about.creditsHeading')}</Text>
             </Pressable>
           </View>
         </AppScrollView>
@@ -159,8 +158,8 @@ const useStyles = createStyles((t) => ({
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  divider: { height: hairlineWidth, alignSelf: 'stretch', marginVertical: spacing.space1 },
-  numbers: { gap: spacing.space1 },
+  // No line above it (Zaki, Dec 25): the gap alone sets it apart from the text.
+  numbers: { gap: spacing.space1, marginTop: spacing.space3 },
   small: { fontFamily: t.fontFamily, ...t.typography.caption },
   touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
   underlined: { textDecorationLine: 'underline' },
