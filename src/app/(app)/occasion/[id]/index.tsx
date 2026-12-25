@@ -23,6 +23,12 @@ import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import {
+  LIST_BUTTON,
+  listButtonSlop,
+  SortButton,
+  useListButtonColors,
+} from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { TransactionCard } from '@/components/TransactionCard';
@@ -44,8 +50,8 @@ import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
 
-const HISTORY_BUTTON = 44;
-const HISTORY_GAP = 8;
+/** The open search field; the title's row is as high from the start, so opening moves nothing. */
+const SEARCH_FIELD = { height: 44, radius: 14 };
 const SEARCH_ANIMATION_MS = 240;
 
 /**
@@ -80,9 +86,7 @@ function HistoryHeader({
   const [progress] = useState(() => new Animated.Value(0));
   const inputRef = useRef<TextInputInstance>(null);
 
-  const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
-  const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
-  const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
+  const { background: buttonBg, border: buttonBorder, icon: iconColor } = useListButtonColors();
   const mutedColor = colors.textMuted;
 
   // Width can't use the native driver, so nothing else heavy runs during the slide: the keyboard
@@ -114,33 +118,12 @@ function HistoryHeader({
     return () => sub.remove();
   });
 
-  const openWidth = Math.max(HISTORY_BUTTON, rowWidth - HISTORY_BUTTON - HISTORY_GAP);
-  const fieldWidth = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [HISTORY_BUTTON, openWidth],
-  });
+  const openWidth = Math.max(LIST_BUTTON.size, rowWidth - LIST_BUTTON.size - LIST_BUTTON.gap);
+  const grow = (from: number, to: number) =>
+    progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const titleOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   // The field's contents wait until it is mostly open, so they never show squeezed.
   const contentOpacity = progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
-
-  const sortButton = (
-    <Pressable
-      onPress={onToggleSort}
-      accessibilityRole="button"
-      accessibilityLabel={t(sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest')}
-      style={({ pressed }) => [
-        styles.historyButton,
-        {
-          backgroundColor: buttonBg,
-          borderColor: buttonBorder,
-          opacity: pressed ? 0.75 : 1,
-          transform: [{ scale: pressed ? 0.95 : 1 }],
-        },
-      ]}
-    >
-      <Icon name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'} size={16} color={iconColor} />
-    </Pressable>
-  );
 
   return (
     <View style={styles.historyHeader} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
@@ -156,7 +139,15 @@ function HistoryHeader({
         <Animated.View
           style={[
             styles.searchBox,
-            { width: fieldWidth, backgroundColor: buttonBg, borderColor: buttonBorder },
+            {
+              width: grow(LIST_BUTTON.size, openWidth),
+              height: grow(LIST_BUTTON.size, SEARCH_FIELD.height),
+              borderRadius: grow(LIST_BUTTON.radius, SEARCH_FIELD.radius),
+              // Closed, the button is pressed from outside its box too (`hitSlop`).
+              overflow: open ? 'hidden' : 'visible',
+              backgroundColor: buttonBg,
+              borderColor: buttonBorder,
+            },
           ]}
         >
           {open ? (
@@ -203,17 +194,23 @@ function HistoryHeader({
               onPress={openSearch}
               accessibilityRole="button"
               accessibilityLabel={t('history.search')}
+              hitSlop={listButtonSlop('end', i18n.dir() === 'rtl')}
               style={({ pressed }) => [
                 styles.searchOpen,
                 { opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
               ]}
             >
-              <Icon name="search" size={16} color={iconColor} />
+              <Icon name="search" size={LIST_BUTTON.icon} color={iconColor} />
             </Pressable>
           )}
         </Animated.View>
       ) : null}
-      {sortButton}
+      <SortButton
+        order={sortOrder}
+        onPress={onToggleSort}
+        accessibilityLabel={t(sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest')}
+        besideAnother={searchable}
+      />
     </View>
   );
 }
@@ -468,39 +465,30 @@ const useStyles = createStyles((t) => ({
   // The buttons sit at the end edge; the title lies under the row, so the field can take all of it.
   historyHeader: {
     marginTop: 24,
-    marginHorizontal: 20,
-    minHeight: HISTORY_BUTTON,
+    marginStart: 20,
+    // The last button lines up with the cards below.
+    marginEnd: spacing.space4,
+    minHeight: SEARCH_FIELD.height,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: HISTORY_GAP,
+    gap: LIST_BUTTON.gap,
   },
   historyTitleWrap: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     start: 0,
-    end: 2 * (HISTORY_BUTTON + HISTORY_GAP),
-    justifyContent: 'center',
-  },
-  historyButton: {
-    width: HISTORY_BUTTON,
-    height: HISTORY_BUTTON,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
+    end: 2 * (LIST_BUTTON.size + LIST_BUTTON.gap),
     justifyContent: 'center',
   },
   // The search button, and the field it grows into: glyph at the start, × at the end.
   searchBox: {
-    height: HISTORY_BUTTON,
-    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 13,
-    overflow: 'hidden',
   },
   searchRow: {
     flex: 1,
