@@ -165,6 +165,7 @@
       "existingCreateHint": "Makes another person with the same name",
       "sharedName": "Several people have this name, will be skipped",
       "recorded": "You already have this transaction",
+      "recordedAmount": "You already have one with this amount",
       "empty": "This sheet has no amounts.",
       "noName": "No name",
       "include": "Add",

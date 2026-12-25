@@ -186,6 +186,11 @@ export const ReviewRow = memo(function ReviewRow({
     item.amountMinor !== null
       ? formatAmount(item.amountMinor, language)
       : item.amountText.trim() || '-';
+  const recordedText = t(
+    recorded === 'amount'
+      ? 'settings:sheetImport.review.recordedAmount'
+      : 'settings:sheetImport.review.recorded',
+  );
   const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
 
   return (
@@ -197,7 +202,7 @@ export const ReviewRow = memo(function ReviewRow({
         accessibilityLabel={[
           t('settings:sheetImport.review.include'),
           name,
-          recorded ? t('settings:sheetImport.review.recorded') : null,
+          recorded ? recordedText : null,
         ]
           .filter(Boolean)
           .join(', ')}
@@ -247,11 +252,7 @@ export const ReviewRow = memo(function ReviewRow({
         </Text>
         {sharedName || recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>
-            {t(
-              sharedName
-                ? 'settings:sheetImport.review.sharedName'
-                : 'settings:sheetImport.review.recorded',
-            )}
+            {sharedName ? t('settings:sheetImport.review.sharedName') : recordedText}
           </Text>
         ) : null}
       </View>

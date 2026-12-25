@@ -48,9 +48,9 @@ afterEach(() => {
 const people = async () =>
   existingPeople((await store.list('person')).map((p) => ({ id: p.id, name: String(p.name) })));
 
-async function itemsFor(csv: string, mode: DuplicateMode = 'add') {
+async function itemsFor(csv: string, mode: DuplicateMode = 'add', today = '2026-12-14') {
   const table = toTable(parseCsv(csv))!;
-  const review = buildReview(table, detectColumns(table), '2026-12-14');
+  const review = buildReview(table, detectColumns(table), today);
   return summarize(review, { existing: await people(), recorded: await listRecorded(), mode })
     .toAdd;
 }
@@ -102,6 +102,8 @@ it('the same file a second time: every row is already there, a deleted one is no
   const csv = 'الاسم,دفعت,استلمت\nسامي,500,250\nهدى,,1000';
   await importSheet(await itemsFor(csv), await people());
   expect(await itemsFor(csv)).toEqual([]);
+  // No date in the file: on another day it is still the same file.
+  expect(await itemsFor(csv, 'add', '2026-12-20')).toEqual([]);
   expect(await itemsFor(csv, 'create')).toHaveLength(3);
 
   const gone = (await store.list('transaction')).find((t) => t.amount_minor === 25000)!;

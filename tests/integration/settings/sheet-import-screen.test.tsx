@@ -378,6 +378,22 @@ describe('the review in groups', () => {
     expect(toAdd()).toEqual(['سامي', 'سامي']);
   });
 
+  test('no date in the file: an older transaction with the same amount leaves the row unticked', async () => {
+    const sami = await local.seedPerson({ name: 'سامي' });
+    await local.store.writeChange('transaction', 'create', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', {
+      person_id: sami.id,
+      occasion_id: null,
+      direction: 'PAID',
+      amount_minor: 4000,
+      transaction_date: '2020-01-05',
+      note: null,
+    });
+    await review('الاسم,دفعت,استلمت\nسامي,40,40');
+    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي ✓']);
+    expect(texts()).toContain(label('review.recordedAmount'));
+    expect(texts()).not.toContain(label('review.recorded'));
+  });
+
   test('a filter works across the groups, and an edited name moves its row', async () => {
     await local.seedPerson({ name: 'سامي' });
     await review('الاسم,دفعت,استلمت\nسامي,40,5\nمنى,,10');

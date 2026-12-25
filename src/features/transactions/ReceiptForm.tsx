@@ -198,7 +198,16 @@ export function ReceiptTextInput(props: RNTextInputProps & { value: string }) {
 }
 
 /** The calendar of a receipt form's date row; a sheet of its own, so it goes beside the form. */
-export function ReceiptDateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function ReceiptDateSheet({
+  visible,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  /** A day was chosen, the one already there included. */
+  onPick?: () => void;
+}) {
   const { t } = useTranslation('transactions');
   const { control } = useFormContext<ReceiptFormValues>();
   return (
@@ -214,6 +223,7 @@ export function ReceiptDateSheet({ visible, onClose }: { visible: boolean; onClo
           selected={field.value || null}
           onSelect={(iso) => {
             field.onChange(iso);
+            onPick?.();
             onClose();
           }}
           navigationLabels={{

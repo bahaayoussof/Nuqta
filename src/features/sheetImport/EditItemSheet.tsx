@@ -82,6 +82,7 @@ function RowSheet({
   const { t } = useTranslation();
   /** The calendar replaces this sheet while it is open (two sheets can't stack). */
   const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(false);
   const form = useForm<RowValues, unknown, RowInput>({
     resolver: rowResolver,
     defaultValues: {
@@ -102,6 +103,7 @@ function RowSheet({
       name,
       date,
       dateProblem: false,
+      dateAssumed: item.dateAssumed && !picked,
       note: note ?? '',
       // Their own tick stays; else the edited row is judged afresh.
       included: item.included || null,
@@ -145,7 +147,11 @@ function RowSheet({
           />
         </ReceiptForm>
       </BottomSheet>
-      <ReceiptDateSheet visible={visible && picking} onClose={() => setPicking(false)} />
+      <ReceiptDateSheet
+        visible={visible && picking}
+        onClose={() => setPicking(false)}
+        onPick={() => setPicked(true)}
+      />
     </FormProvider>
   );
 }
