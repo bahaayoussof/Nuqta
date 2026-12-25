@@ -8,6 +8,7 @@ import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
 import { Button } from '@/components/Button';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { SaveAttempts } from '@/components/errorInView';
 import { OptionList, type OptionListItem } from '@/components/OptionList';
 import {
   ReceiptAmountInput,
@@ -21,7 +22,6 @@ import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
-import { amountInputChange } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
@@ -144,7 +144,8 @@ export function TransactionForm({
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
 
-  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
+  const { isDirty, submitCount } = useFormState({ control });
+  useReportDirty(isDirty, onDirtyChange);
 
   // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
   const personOptions = useMemo(() => personPickerOptions(persons), [persons]);
@@ -175,202 +176,193 @@ export function TransactionForm({
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <Controller
-          control={control}
-          name="amount"
-          render={({ field: amountField, fieldState: amountFieldState }) => (
-            <ReceiptCard
-              amountLabel={t('form.amount')}
-              currencyLabel={t('form.currency')}
-              tone={directionView(direction).tone}
-              amountSlot={
-                <ReceiptAmountInput
-                  value={amountField.value}
-                  onChangeText={(text) =>
-                    amountField.onChange(amountInputChange(amountField.value, text))
-                  }
-                  color={directionColor}
-                  placeholderColor={placeholderColor}
-                  accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
-                />
-              }
-              amountFooter={
-                amountFieldState.error?.message ? (
-                  <Text
-                    accessibilityRole="alert"
-                    style={[styles.amountError, { color: colors.error }]}
-                  >
-                    {fieldError(amountFieldState.error.message)}
-                  </Text>
-                ) : null
-              }
-              directionTab={
+        <SaveAttempts.Provider value={submitCount}>
+          <Controller
+            control={control}
+            name="amount"
+            render={({ field: amountField, fieldState: amountFieldState }) => (
+              <ReceiptCard
+                amountLabel={t('form.amount')}
+                currencyLabel={t('form.currency')}
+                tone={directionView(direction).tone}
+                amountSlot={
+                  <ReceiptAmountInput
+                    value={amountField.value}
+                    onChangeText={amountField.onChange}
+                    color={directionColor}
+                    placeholderColor={placeholderColor}
+                    accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
+                  />
+                }
+                amountError={fieldError(amountFieldState.error?.message)}
+                directionTab={
+                  <Controller
+                    control={control}
+                    name="direction"
+                    render={({ field }) => (
+                      <ReceiptDirectionTab
+                        value={field.value}
+                        onChange={field.onChange}
+                        receivedLabel={t('direction.received')}
+                        paidLabel={t('direction.paid')}
+                      />
+                    )}
+                  />
+                }
+              >
                 <Controller
                   control={control}
-                  name="direction"
-                  render={({ field }) => (
-                    <ReceiptDirectionTab
-                      value={field.value}
-                      onChange={field.onChange}
-                      receivedLabel={t('direction.received')}
-                      paidLabel={t('direction.paid')}
-                    />
-                  )}
-                />
-              }
-            >
-              <Controller
-                control={control}
-                name="personId"
-                render={({ field, fieldState }) => (
-                  <>
-                    <ReceiptRow
-                      label={t('form.person')}
-                      placeholder={t('form.personPlaceholder')}
-                      value={selectorLabel(
-                        field.value,
-                        personOptions,
-                        archivedPerson,
-                        t('form.archivedSuffix'),
-                      )}
-                      onPress={() => openSheet('person')}
-                      errorText={fieldError(fieldState.error?.message)}
-                    />
-                    <CardSheet
-                      visible={sheet === 'person'}
-                      title={t('form.person')}
-                      closeAccessibilityLabel={t('form.close')}
-                      onClose={closeSheet}
-                      scrolls={false}
-                      emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
-                      above={
-                        <PersonSearchRow
-                          query={personQuery}
-                          onQueryChange={setPersonQuery}
-                          // Someone new, without leaving the transaction (improvement 7).
-                          onAdd={(name) => {
-                            setAddingPerson(name);
+                  name="personId"
+                  render={({ field, fieldState }) => (
+                    <>
+                      <ReceiptRow
+                        label={t('form.person')}
+                        placeholder={t('form.personPlaceholder')}
+                        value={selectorLabel(
+                          field.value,
+                          personOptions,
+                          archivedPerson,
+                          t('form.archivedSuffix'),
+                        )}
+                        onPress={() => openSheet('person')}
+                        errorText={fieldError(fieldState.error?.message)}
+                      />
+                      <CardSheet
+                        visible={sheet === 'person'}
+                        title={t('form.person')}
+                        closeAccessibilityLabel={t('form.close')}
+                        onClose={closeSheet}
+                        scrolls={false}
+                        emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
+                        above={
+                          <PersonSearchRow
+                            query={personQuery}
+                            onQueryChange={setPersonQuery}
+                            // Someone new, without leaving the transaction (improvement 7).
+                            onAdd={(name) => {
+                              setAddingPerson(name);
+                              closeSheet();
+                            }}
+                          />
+                        }
+                      >
+                        <OptionList
+                          virtualized
+                          options={foundPersons}
+                          selected={field.value || null}
+                          onSelect={(id) => {
+                            field.onChange(id);
                             closeSheet();
                           }}
                         />
-                      }
-                    >
-                      <OptionList
-                        virtualized
-                        options={foundPersons}
+                      </CardSheet>
+                    </>
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="occasionId"
+                  render={({ field }) => (
+                    <>
+                      <ReceiptRow
+                        label={t('form.occasion')}
+                        placeholder={t('form.noOccasion')}
+                        value={selectorLabel(
+                          field.value,
+                          occasionOptions,
+                          archivedOccasion,
+                          t('form.archivedSuffix'),
+                        )}
+                        onPress={() => openSheet('occasion')}
+                      />
+                      <CardSheet
+                        visible={sheet === 'occasion'}
+                        title={t('form.occasion')}
+                        closeAccessibilityLabel={t('form.close')}
+                        onClose={closeSheet}
+                        scrolls={false}
+                      >
+                        <OptionList
+                          virtualized
+                          options={occasionOptions}
+                          selected={field.value}
+                          onSelect={(id) => {
+                            field.onChange(id);
+                            closeSheet();
+                          }}
+                        />
+                      </CardSheet>
+                    </>
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="date"
+                  render={({ field }) => (
+                    <>
+                      <ReceiptRow
+                        label={t('form.date')}
+                        placeholder={t('form.date')}
+                        value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
+                        onPress={() => openSheet('date')}
+                      />
+                      <DatePickerSheet
+                        visible={sheet === 'date'}
+                        title={t('form.date')}
+                        closeAccessibilityLabel={t('form.close')}
+                        onClose={closeSheet}
                         selected={field.value || null}
-                        onSelect={(id) => {
-                          field.onChange(id);
+                        onSelect={(iso) => {
+                          field.onChange(iso);
                           closeSheet();
                         }}
+                        navigationLabels={{
+                          prevMonth: t('occasions:date.prevMonth'),
+                          nextMonth: t('occasions:date.nextMonth'),
+                          prevYear: t('occasions:date.prevYear'),
+                          nextYear: t('occasions:date.nextYear'),
+                        }}
+                        todayLabel={t('occasions:date.today')}
                       />
-                    </CardSheet>
-                  </>
-                )}
-              />
+                    </>
+                  )}
+                />
 
-              <Controller
-                control={control}
-                name="occasionId"
-                render={({ field }) => (
-                  <>
+                <Controller
+                  control={control}
+                  name="note"
+                  render={({ field, fieldState }) => (
                     <ReceiptRow
-                      label={t('form.occasion')}
-                      placeholder={t('form.noOccasion')}
-                      value={selectorLabel(
-                        field.value,
-                        occasionOptions,
-                        archivedOccasion,
-                        t('form.archivedSuffix'),
-                      )}
-                      onPress={() => openSheet('occasion')}
-                    />
-                    <CardSheet
-                      visible={sheet === 'occasion'}
-                      title={t('form.occasion')}
-                      closeAccessibilityLabel={t('form.close')}
-                      onClose={closeSheet}
-                      scrolls={false}
+                      label={t('form.note')}
+                      isLast
+                      errorText={fieldError(fieldState.error?.message)}
                     >
-                      <OptionList
-                        virtualized
-                        options={occasionOptions}
-                        selected={field.value}
-                        onSelect={(id) => {
-                          field.onChange(id);
-                          closeSheet();
-                        }}
+                      <RNTextInput
+                        multiline
+                        placeholder={t('form.notePlaceholder')}
+                        placeholderTextColor={placeholderColor}
+                        value={field.value}
+                        onChangeText={field.onChange}
+                        onBlur={field.onBlur}
+                        accessibilityLabel={t('form.note')}
+                        style={[
+                          styles.noteInput,
+                          {
+                            color: primaryTextColor,
+                            textAlign: rtl ? 'right' : 'left',
+                            fontWeight: field.value ? '500' : '400',
+                          },
+                        ]}
                       />
-                    </CardSheet>
-                  </>
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="date"
-                render={({ field }) => (
-                  <>
-                    <ReceiptRow
-                      label={t('form.date')}
-                      placeholder={t('form.date')}
-                      value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
-                      onPress={() => openSheet('date')}
-                    />
-                    <DatePickerSheet
-                      visible={sheet === 'date'}
-                      title={t('form.date')}
-                      closeAccessibilityLabel={t('form.close')}
-                      onClose={closeSheet}
-                      selected={field.value || null}
-                      onSelect={(iso) => {
-                        field.onChange(iso);
-                        closeSheet();
-                      }}
-                      navigationLabels={{
-                        prevMonth: t('occasions:date.prevMonth'),
-                        nextMonth: t('occasions:date.nextMonth'),
-                        prevYear: t('occasions:date.prevYear'),
-                        nextYear: t('occasions:date.nextYear'),
-                      }}
-                      todayLabel={t('occasions:date.today')}
-                    />
-                  </>
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="note"
-                render={({ field, fieldState }) => (
-                  <ReceiptRow
-                    label={t('form.note')}
-                    isLast
-                    errorText={fieldError(fieldState.error?.message)}
-                  >
-                    <RNTextInput
-                      multiline
-                      placeholder={t('form.notePlaceholder')}
-                      placeholderTextColor={placeholderColor}
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      accessibilityLabel={t('form.note')}
-                      style={[
-                        styles.noteInput,
-                        {
-                          color: primaryTextColor,
-                          textAlign: rtl ? 'right' : 'left',
-                          fontWeight: field.value ? '500' : '400',
-                        },
-                      ]}
-                    />
-                  </ReceiptRow>
-                )}
-              />
-            </ReceiptCard>
-          )}
-        />
+                    </ReceiptRow>
+                  )}
+                />
+              </ReceiptCard>
+            )}
+          />
+        </SaveAttempts.Provider>
       </AppScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
@@ -408,13 +400,6 @@ const useStyles = createStyles((t) => ({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: spacing.space4,
-  },
-  amountError: {
-    marginTop: 8,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    lineHeight: t.typography.secondary.lineHeight,
   },
   noteInput: {
     marginTop: 4,
