@@ -18,8 +18,8 @@ const PADDING_Y = 3;
 
 /**
  * A list's title with how many it holds in a small badge beside it (Zaki, Dec 24); no badge for
- * none. The badge looks like the search and sort buttons at the other end of the row, smaller: their
- * fill, border and rounded square.
+ * none. The badge looks like the search and sort buttons at the other end of the row (`SortButton`):
+ * their fill, border and rounded square.
  */
 export function CountedTitle({ title, count }: { title: string; count: number }) {
   const styles = useStyles();
@@ -74,7 +74,7 @@ const useStyles = createStyles((t) => ({
     fontWeight: '500',
     lineHeight: 22,
   },
-  // The buttons are 44 high with corners of 14: about the same share of this one's 24.
+  // The buttons are 28 with corners of 9: about the same share of this one's 24.
   badge: {
     alignItems: 'center',
     borderWidth: hairlineWidth,
