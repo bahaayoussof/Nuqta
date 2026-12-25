@@ -54,6 +54,7 @@ import {
 } from '@/features/sheetImport/useSheetImport';
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
+import { displayFileName, readableFileName } from '@/features/sheetExport/exportFolder';
 import { todayIso } from '@/lib/dates';
 
 /** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
@@ -189,7 +190,12 @@ export default function SheetImportScreen() {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
-      setFile({ name: picked.result.name, table, people });
+      // The phone's file address may only number the file ("document:2247", phone test Dec 25).
+      const name =
+        readableFileName(picked.result.uri) ??
+        (/\.(csv|xlsx|txt)$/i.test(picked.result.name) ? picked.result.name : null) ??
+        t('settings:sheetImport.pick.pickedFile');
+      setFile({ name, table, people });
       setColumns(detectColumns(table));
       setReview(null);
       setReviewFor(null);
@@ -308,7 +314,8 @@ export default function SheetImportScreen() {
               <FormGroup>
                 <SettingsRow
                   icon="notebook"
-                  label={file.name}
+                  label={displayFileName(file.name)}
+                  accessibilityLabel={file.name}
                   value={t(`settings:sheetImport.pick.rows.${countForm(file.table.rows.length)}`, {
                     n: file.table.rows.length,
                   })}

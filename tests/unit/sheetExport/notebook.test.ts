@@ -3,7 +3,12 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { folderName, savedFileName } from '@/features/sheetExport/exportFolder';
+import {
+  displayFileName,
+  folderName,
+  readableFileName,
+  savedFileName,
+} from '@/features/sheetExport/exportFolder';
 import {
   buildNotebook,
   type ExportPerson,
@@ -202,5 +207,55 @@ describe('xlsx helpers', () => {
       ),
     ).toBe('دفتر النقطة 2026-12-25 (1).xlsx');
     expect(savedFileName('content://x/document/12345', 'a.xlsx')).toBe('a.xlsx');
+  });
+
+  // Phone test on edb2931 (Dec 25): the sheet said "الفولدر اللي اخترته" for every folder, because
+  // Android's Directory.uri ends with "/".
+  it('names the folder from the shapes Android really gives', () => {
+    const base = 'content://com.android.externalstorage.documents/tree/';
+    expect(folderName(`${base}primary%3ADocuments%2FNuqtaTest/`)).toBe('NuqtaTest');
+    expect(folderName(`${base}primary%3ADocuments/`)).toBe('Documents');
+    expect(folderName(`${base}primary%3ADocuments%2FA%2FB%20C/`)).toBe('B C');
+    expect(
+      folderName(`${base}primary%3ADocuments%2FNuqtaTest/document/primary%3ADocuments%2FNuqtaTest`),
+    ).toBe('NuqtaTest');
+    expect(folderName(`${base}primary%3ADocuments/document/primary%3ADocuments%2FNuqtaTest/`)).toBe(
+      'NuqtaTest',
+    );
+    expect(folderName(`${base}primary%3A/`)).toBeNull();
+    expect(folderName(`${base}1A2B-3C4D%3A/`)).toBeNull();
+  });
+
+  it('reads a picked file’s name only when its address holds it', () => {
+    expect(
+      readableFileName(
+        'content://com.android.externalstorage.documents/document/primary%3ADownload%2Fsample.csv',
+      ),
+    ).toBe('sample.csv');
+    expect(
+      readableFileName(
+        `content://com.android.externalstorage.documents/document/primary%3ADocuments%2F${encodeURIComponent('دفتر النقطة 2026-12-25.xlsx')}`,
+      ),
+    ).toBe('دفتر النقطة 2026-12-25.xlsx');
+    // The Downloads app numbers its files: no name to show.
+    expect(
+      readableFileName('content://com.android.providers.downloads.documents/document/msf%3A2247'),
+    ).toBeNull();
+    expect(readableFileName('content://media/external/file/2247')).toBeNull();
+  });
+
+  it('keeps the date and extension of an Arabic file name left to right, on screen only', () => {
+    const LRI = '\u2066';
+    const PDI = '\u2069';
+    expect(displayFileName('دفتر النقطة 2026-12-25.xlsx')).toBe(
+      `دفتر النقطة ${LRI}2026-12-25.xlsx${PDI}`,
+    );
+    expect(displayFileName('دفتر النقطة 2026-12-25 (1).xlsx')).toBe(
+      `دفتر النقطة ${LRI}2026-12-25 (1).xlsx${PDI}`,
+    );
+    expect(displayFileName('Nuqta notebook 2026-12-25.xlsx')).toBe(
+      'Nuqta notebook 2026-12-25.xlsx',
+    );
+    expect(displayFileName('نقطة.csv')).toBe(`نقطة${LRI}.csv${PDI}`);
   });
 });

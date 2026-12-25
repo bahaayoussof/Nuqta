@@ -134,7 +134,8 @@
         "few": "{{n}} rows",
         "many": "{{n}} rows"
       },
-      "next": "Continue"
+      "next": "Continue",
+      "pickedFile": "The file you picked"
     },
     "columns": {
       "title": "Match the columns",

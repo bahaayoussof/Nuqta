@@ -11,6 +11,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
+import { displayFileName } from '@/features/sheetExport/exportFolder';
 import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
 import i18n from '@/i18n';
 import { SheetExportError } from '@/services/sheetExport/sheetExportService';
@@ -141,11 +142,15 @@ test('export saves at once: the file card, a small Change, Share and Open side b
   expect(texts()).toEqual(
     expect.arrayContaining([
       k('savedTitle'),
-      saved.fileName,
+      // On screen the date and extension are kept left to right; a screen reader gets the name.
+      displayFileName(saved.fileName),
       k('folder', { folder: 'Documents' }),
       k('change'),
     ]),
   );
+  expect(
+    tree.root.findAll((n) => n.props.accessibilityLabel === saved.fileName && n.type === Text),
+  ).toHaveLength(1);
   // No counts on the card (Zaki): the file's name only.
   expect(texts().join(' ')).not.toMatch(/2 |3 /);
   expect(icons()).toEqual(expect.arrayContaining(['checkCircle', 'fileSheet', 'folder', 'pen']));
@@ -217,7 +222,7 @@ test('a failed save: the same frame, a grey file and a red line; another folder 
       k('failedTitle'),
       k('notSavedIn', { folder: 'Documents' }),
       k('pickHint'),
-      expect.stringMatching(/^دفتر النقطة \d{4}-\d{2}-\d{2}\.xlsx$/),
+      expect.stringMatching(/^دفتر النقطة \u2066\d{4}-\d{2}-\d{2}\.xlsx\u2069$/),
     ]),
   );
   expect(icons()).toEqual(expect.arrayContaining(['dangerCircle', 'fileSheet']));
