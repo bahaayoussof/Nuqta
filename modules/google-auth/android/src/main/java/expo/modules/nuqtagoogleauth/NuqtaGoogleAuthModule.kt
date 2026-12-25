@@ -1,20 +1,25 @@
 package expo.modules.nuqtagoogleauth
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.AccountPicker
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val REQUEST_AUTHORIZE = 47_201
+private const val REQUEST_CHOOSE_ACCOUNT = 47_202
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 
 private class GoogleAuthException(code: String, message: String, cause: Throwable? = null) :
@@ -27,6 +32,7 @@ private class GoogleAuthException(code: String, message: String, cause: Throwabl
  */
 class NuqtaGoogleAuthModule : Module() {
   private var pending: Promise? = null
+  private var pendingChoice: Promise? = null
 
   private val context
     get() = appContext.reactContext ?: throw GoogleAuthException("E_UNAVAILABLE", "No context")
@@ -43,6 +49,36 @@ class NuqtaGoogleAuthModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("NuqtaGoogleAuth")
+
+    // Google's list of the accounts on the phone, shown every time, also with one account: without
+    // it `authorize` goes straight back to the account it used last. It only answers the chosen
+    // email: nothing is signed in or allowed until `authorize` is called for it.
+    AsyncFunction("chooseAccount") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject(GoogleAuthException("E_NO_ACTIVITY", "No foreground activity"))
+        return@AsyncFunction
+      }
+      val options = AccountPicker.AccountChooserOptions.Builder()
+        .setAllowableAccountsTypes(listOf(GOOGLE_ACCOUNT_TYPE))
+        .setAlwaysShowAccountPicker(true)
+        .build()
+      // A list that never answered (its screen was destroyed) must not block the next one.
+      pendingChoice?.reject(GoogleAuthException("E_CANCELLED", "Another account list was opened"))
+      pendingChoice = promise
+      try {
+        activity.startActivityForResult(
+          AccountPicker.newChooseAccountIntent(options),
+          REQUEST_CHOOSE_ACCOUNT
+        )
+      } catch (e: ActivityNotFoundException) {
+        pendingChoice = null
+        promise.reject(GoogleAuthException("E_UNAVAILABLE", "Google Play services unavailable", e))
+      } catch (e: Exception) {
+        pendingChoice = null
+        promise.reject(GoogleAuthException("E_FAILED", "Could not show the account list", e))
+      }
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("authorize") { scopes: List<String>, account: String?, promise: Promise ->
       val activity = appContext.currentActivity
@@ -91,6 +127,17 @@ class NuqtaGoogleAuthModule : Module() {
     }
 
     OnActivityResult { activity, payload ->
+      if (payload.requestCode == REQUEST_CHOOSE_ACCOUNT) {
+        val choice = pendingChoice ?: return@OnActivityResult
+        pendingChoice = null
+        val email = payload.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (payload.resultCode == Activity.RESULT_OK && !email.isNullOrBlank()) {
+          choice.resolve(email)
+        } else {
+          choice.reject(GoogleAuthException("E_CANCELLED", "No account chosen"))
+        }
+        return@OnActivityResult
+      }
       if (payload.requestCode != REQUEST_AUTHORIZE) return@OnActivityResult
       val promise = pending ?: return@OnActivityResult
       pending = null
