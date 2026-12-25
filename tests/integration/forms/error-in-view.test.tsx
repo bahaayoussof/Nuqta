@@ -191,6 +191,29 @@ test('how far: nothing when it is in view, the field’s top, or its end when it
   expect(scrolls.map((s) => s.y)).toEqual([384, 140]);
 });
 
+test('a hint that comes up while typing is brought into view, once; focusing does not', async () => {
+  const { name } = await local.seedPerson({ name: 'محمد' });
+  await show(<NewPersonScreen />);
+  place = { y: 450, height: 90, contentY: 400 }; // its end is under the keyboard
+  const label = i18n.t('persons:form.name');
+  const field = () =>
+    tree!.root.findAll(
+      (n) => n.props?.accessibilityLabel === label && typeof n.props.onFocus === 'function',
+    )[0].props;
+  await act(async () => field().onFocus({}));
+  await act(async () => input(label).onChangeText('محم'));
+  await settle();
+  expect(scrolls).toEqual([]);
+  await act(async () => input(label).onChangeText(name as string));
+  await settle();
+  expect(scrolls).toHaveLength(1);
+  expect(scrolls[0].field).toContain(i18n.t('persons:form.nameExists'));
+  await act(async () => field().onBlur({}));
+  await act(async () => field().onFocus({}));
+  await settle();
+  expect(scrolls).toHaveLength(1);
+});
+
 test('leaving a field with an error, or fixing one, never moves the form', async () => {
   await show(sheet);
   const name = i18n.t('persons:form.name');

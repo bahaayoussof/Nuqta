@@ -77,7 +77,12 @@ export function TextInput({
   const [isFocused, setIsFocused] = useState(false);
   const [uncontrolledEmpty, setUncontrolledEmpty] = useState(true);
   const hasError = Boolean(errorText);
-  const field = useErrorInView(errorText);
+  // Focusing a field scrolls to it already; only a hint that comes up after that asks again.
+  const [focusedWithHint, setFocusedWithHint] = useState(false);
+  const field = useErrorInView(
+    errorText,
+    isFocused && !focusedWithHint && !hasError && Boolean(helperText),
+  );
   const isControlled = value !== undefined;
   const isEmpty = isControlled ? value.length === 0 : uncontrolledEmpty;
 
@@ -107,6 +112,7 @@ export function TextInput({
         ]}
         onFocus={(e) => {
           setIsFocused(true);
+          setFocusedWithHint(Boolean(helperText));
           onFocus?.(e);
         }}
         onBlur={(e) => {
