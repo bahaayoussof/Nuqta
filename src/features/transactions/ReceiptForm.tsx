@@ -21,7 +21,6 @@ import {
   useDirectionColor,
 } from '@/components/ReceiptCard';
 import { formatCalendarDate } from '@/lib/dates';
-import { amountInputChange } from '@/lib/money';
 import { createStyles, SheetScope, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
 /** The fields every receipt form has. */
@@ -89,9 +88,7 @@ export function ReceiptForm({
                   amountSlot={
                     <ReceiptAmountInput
                       value={amountField.value}
-                      onChangeText={(text) =>
-                        amountField.onChange(amountInputChange(amountField.value, text))
-                      }
+                      onChangeText={amountField.onChange}
                       color={directionColor}
                       placeholderColor={colors.textMuted}
                       accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
