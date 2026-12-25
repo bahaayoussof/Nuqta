@@ -1,6 +1,6 @@
 import { amountInputChange, formatAmount, parseAmount } from '@/lib/money';
 
-/** T008 — research R9: absolute value, grouping, 0–2 fraction digits, Latin digits. */
+/** T008 — research R9: absolute value, grouping, none or two fraction digits, Latin digits. */
 
 describe('formatAmount', () => {
   it('zero is "0", the same format as any other amount (no "0.00")', () => {
@@ -12,8 +12,11 @@ describe('formatAmount', () => {
     expect(formatAmount(100000, 'en')).toBe('1,000');
   });
 
-  it('shows up to two fraction digits without trailing zeros', () => {
-    expect(formatAmount(150, 'en')).toBe('1.5');
+  // Zaki, Dec 25: 100.50 was shown as 100.5.
+  it('shows piasters as two digits, and none for a whole amount', () => {
+    expect(formatAmount(150, 'en')).toBe('1.50');
+    expect(formatAmount(10050, 'ar')).toMatch(/^100.50$/);
+    expect(formatAmount(30025000, 'en')).toBe('300,250');
     expect(formatAmount(105, 'en')).toBe('1.05');
     expect(formatAmount(123456, 'en')).toBe('1,234.56');
   });
@@ -44,7 +47,7 @@ function formatAmount004(amountMinor: number, language: 'ar' | 'en'): string {
   const whole = format.format(major);
   if (minor === 0) return whole;
   const decimal = format.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-  return `${whole}${decimal}${String(minor).padStart(2, '0').replace(/0$/, '')}`;
+  return `${whole}${decimal}${String(minor).padStart(2, '0')}`;
 }
 
 describe('formatAmount (bigint, 005)', () => {
@@ -62,7 +65,7 @@ describe('formatAmount (bigint, 005)', () => {
   });
 
   it('bigint and number give the same text; negative → absolute', () => {
-    expect(formatAmount(-150050n, 'en')).toBe('1,500.5');
+    expect(formatAmount(-150050n, 'en')).toBe('1,500.50');
     expect(formatAmount(0n, 'ar')).toBe('0');
   });
 

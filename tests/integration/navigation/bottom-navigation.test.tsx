@@ -11,10 +11,10 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-let mockFontScale = 1;
+let mockWindow = { width: 360, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
-  default: () => ({ width: 360, height: 800, scale: 3, fontScale: mockFontScale }),
+  default: () => ({ height: 800, scale: 3, ...mockWindow }),
 }));
 
 const NAMES: BottomTabName[] = ['home', 'persons', 'transactions', 'occasions', 'settings'];
@@ -63,9 +63,25 @@ test('active tab is Bold, the rest Broken; labels and states unchanged', () => {
   act(() => r.unmount());
 });
 
-// Phone test, Dec 24: English at the largest text cut "Transactions" and "Occasions".
-describe('tab widths', () => {
-  const shares = () => {
+// Phone tests: English at the largest text cut "Transactions" (Dec 24), and at 1.3 the Arabic labels
+// touched each other, more so with a large display size (Dec 25).
+describe('the labels at larger sizes', () => {
+  /** Widths as a share of the font size: Tajawal Medium shaped with HarfBuzz, English in a wide font. */
+  const EM: Record<string, number> = {
+    الرئيسية: 3.53,
+    الأشخاص: 4.2,
+    المعاملات: 4.34,
+    المناسبات: 4.4,
+    الإعدادات: 3.84,
+    Home: 2.6,
+    People: 3.2,
+    Transactions: 6,
+    Occasions: 4.9,
+    Settings: 4.1,
+  };
+  const labels = async (language: string, width: number, fontScale: number) => {
+    mockWindow = { width, fontScale };
+    await act(async () => void (await i18n.changeLanguage(language)));
     let r!: ReactTestRenderer;
     act(() => {
       r = create(
@@ -74,35 +90,57 @@ describe('tab widths', () => {
         />,
       );
     });
-    const tabs = r.root.findAll(
-      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tab',
-    );
-    const out = tabs.map((n) => {
-      const style = StyleSheet.flatten(n.props.style);
-      return style.flexGrow ?? style.flex;
-    });
-    for (const label of r.root.findAllByType(Text)) {
-      expect(label.props.adjustsFontSizeToFit).toBe(true);
-    }
+    const tabs = r.root
+      .findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tab')
+      .map((n) => {
+        const text = n.findByType(Text);
+        // Its size already holds the phone's; a font wider than expected shrinks, never loses letters.
+        expect(text.props).toMatchObject({ allowFontScaling: false, adjustsFontSizeToFit: true });
+        return {
+          tab: StyleSheet.flatten(n.props.style),
+          fontSize: StyleSheet.flatten(text.props.style).fontSize as number,
+          em: EM[text.props.children as string],
+        };
+      });
     act(() => r.unmount());
-    return out;
+    return tabs;
   };
-
-  beforeAll(async () => {
-    await i18n.changeLanguage('en');
-  });
   afterAll(async () => {
-    mockFontScale = 1;
-    await i18n.changeLanguage('ar');
+    mockWindow = { width: 360, fontScale: 1 };
+    await act(async () => void (await i18n.changeLanguage('ar')));
   });
 
-  test('are equal at the normal text size', () => {
-    mockFontScale = 1;
-    expect(shares()).toEqual([1, 1, 1, 1, 1]);
+  test.each(['ar', 'en'])(
+    '%s: as before at the normal size: equal shares, 12',
+    async (language) => {
+      for (const { tab, fontSize } of await labels(language, 360, 1)) {
+        expect(tab.flex).toBe(1);
+        expect(tab.paddingHorizontal).toBeUndefined();
+        expect(fontSize).toBe(12);
+      }
+    },
+  );
+
+  test.each([
+    ['ar', 360, 1.3],
+    ['ar', 360, 2],
+    ['ar', 309, 1.3],
+    ['ar', 309, 1],
+    ['en', 360, 1.3],
+    ['en', 309, 1.3],
+  ])('%s, %d wide at %d: all at one size, a gap between every two', async (...args) => {
+    const tabs = await labels(...args);
+    expect(new Set(tabs.map((t) => t.fontSize)).size).toBe(1);
+    for (const { tab } of tabs) {
+      expect(tab).toMatchObject({ flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 4 });
+    }
+    // Each label with its padding on both sides fits the bar together with the others.
+    const together = tabs.reduce((sum, t) => sum + t.em * t.fontSize + 8, 0);
+    expect(together).toBeLessThanOrEqual(args[1] - 8);
+    expect(tabs[0].fontSize).toBeGreaterThan(11);
   });
 
-  test('follow the label length at a larger text size', () => {
-    mockFontScale = 1.3;
-    expect(shares()).toEqual([6, 6, 12, 9, 8]);
+  test('at 1.3 the labels still grow by a quarter in Arabic', async () => {
+    expect((await labels('ar', 360, 1.3))[0].fontSize).toBeGreaterThan(15);
   });
 });
