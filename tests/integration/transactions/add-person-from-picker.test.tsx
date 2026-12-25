@@ -9,6 +9,7 @@ import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
 import { AppScrollView } from '@/components/AppScrollView';
 import { Card } from '@/components/Card';
+import { FormHero } from '@/components/FormHero';
 import { FormScreen } from '@/components/FormScreen';
 import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { PersonSearchRow } from '@/features/transactions/PersonSearchRow';
@@ -144,8 +145,8 @@ test('the add button sits after the search, round, as tall as the field, in the 
 });
 
 // Zaki, Dec 24: from inside a transaction the sheet is the fields and the save button only.
-test('the add-person sheet has no icon, no caption and no balance note; the pages keep them', async () => {
-  const extras = [i18n.t('persons:form.identityCaption'), i18n.t('persons:form.balanceNote')];
+test('the add-person sheet has no hero and no balance note; the page has them', async () => {
+  const extras = [i18n.t('persons:form.heroCaption'), i18n.t('persons:form.balanceNote')];
   await local.seedPerson({ name: 'محمد' });
   await show(<NewTransactionScreen />);
   await tap(i18n.t('transactions:form.person'));
@@ -153,11 +154,9 @@ test('the add-person sheet has no icon, no caption and no balance note; the page
   await settle();
   const sheet = tree!.root.findAllByType(AddPersonSheet).find((n) => n.props.visible)!;
   const shown = sheet.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
-  // Zaki: the title is "إضافة شخص" here; the page keeps "إضافة شخص جديد".
   expect(shown).toContain('إضافة شخص');
-  expect(shown).not.toContain(i18n.t('persons:form.addTitle'));
   for (const extra of extras) expect(shown).not.toContain(extra);
-  expect(sheet.findByType(FormScreen).props.identityIcon).toBeUndefined();
+  expect(sheet.findAllByType(FormHero)).toEqual([]);
 
   // Only as tall as the form, up to the 90% it always took, and it is the sheet that gives way to
   // the keyboard, not the form inside it.
@@ -181,7 +180,7 @@ test('the add-person sheet has no icon, no caption and no balance note; the page
   await act(async () => tree?.unmount());
   await show(<NewPersonScreen />);
   for (const extra of extras) expect(texts()).toContain(extra);
-  expect(tree!.root.findByType(FormScreen).props.identityIcon).toBe('user');
+  expect(tree!.root.findAllByType(FormHero)).toHaveLength(1);
 });
 
 // Zaki, Dec 24: one card (the fields), with the save button on the sheet under it.

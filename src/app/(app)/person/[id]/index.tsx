@@ -19,16 +19,12 @@ import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/toke
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
+import { personSubtitle } from '@/features/persons/subtitle';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
-import { joinIsolated } from '@/lib/bidi';
 import { deriveTotals } from '@/lib/balance';
-import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
-
-/** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
-const ltr = (text: string) => `⁦${text}⁩`;
 
 /**
  * Person Details: minimal circle-action header, full-width hero card with ليك and عليك,
@@ -57,11 +53,7 @@ export default function PersonDetailsScreen() {
   const call = async () => {
     if (phone && !(await callPerson(phone))) showCallFailed();
   };
-  // Each part isolated: a relationship typed in Latin letters must not reorder the phone digits.
-  const subtitle = joinIsolated(
-    [person?.relationship, phone ? ltr(formatPhoneDisplay(phone)) : null],
-    i18n.dir() === 'rtl' ? 'rtl' : 'ltr',
-  );
+  const subtitle = personSubtitle(person ?? {}, i18n.dir() === 'rtl' ? 'rtl' : 'ltr');
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/persons' as Href);
