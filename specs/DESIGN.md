@@ -1110,19 +1110,17 @@ Dec 25). From top to bottom:
 - the account hero, full width under the header, on the background of the forms' hero: the Google photo
   (60, fading downward), the name, the email, and in a strip of its own the last backup. A tap opens the
   Account screen
-- المظهر, اللغة
-- استيراد من شيت, المساعدة وعن التطبيق
+- المظهر, اللغة, استيراد من شيت
+- عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة, سياسة الخصوصية
 - حذف الحساب, alone and red
-
-`المساعدة وعن التطبيق` opens a sheet with عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة and سياسة الخصوصية.
 
 Rules:
 
-- no headings over the cards, 16 between them
+- no headings over the cards, 16 between them; rows of 50, and 56 for المظهر and اللغة
 - subtle dividers
 - no card-per-row
 - no excessive helper copy
-- after a failed backup the strip has "حاول تاني" (`Button` `small`: 26 high, 44 to touch). An account
+- after a failed backup the strip has "حاول تاني" at its end (`Button` `small`: 26 high, 44 to touch). An account
   that has to sign in again has no button: the hero opens the Account screen. Without Google the strip
   says how to link it
 - the strip's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is

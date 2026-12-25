@@ -13,7 +13,6 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
 import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
-import { HelpSheet } from '@/features/settings/HelpSheet';
 import { SettingsHero } from '@/features/settings/SettingsHero';
 import { backupNote } from '@/features/backup/backupNote';
 import {
@@ -36,10 +35,10 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
- * last backup in it, the preferences, the import from a sheet with "Help and about" (a sheet: about,
- * the app tour again, support, privacy policy), and last, on its own, a red "Delete account" row (a
- * sheet whose confirm is held for two seconds). No headings, and short enough not to scroll on a
- * common phone (Zaki, Dec 25).
+ * last backup in it, the preferences with the import from a sheet, the rows about the app (with its
+ * tour again), and last, on its own, a red "Delete account" row (a sheet whose confirm is held for
+ * two seconds). No headings, and rows of 50, so that it shows whole on a 360 × 800 dp phone (Zaki,
+ * Dec 25).
  * Language switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google
  * account and backup screen.
  */
@@ -57,7 +56,7 @@ export default function SettingsScreen() {
   const showConflict = useConflictSheet((s) => s.setDismissed);
   const resetTours = useResetTours();
   const themeRef = useRef<ViewInstance>(null);
-  const helpRef = useRef<ViewInstance>(null);
+  const replayRef = useRef<ViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   // Google's screen could not open (offline, setup): said in the note, never silent. Closing it
@@ -95,7 +94,6 @@ export default function SettingsScreen() {
           text: t(linked ? 'backup:screen.noBackupYet' : 'backup:screen.link'),
         })
       : null;
-  const [helpOpen, setHelpOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteError = actions.deleteAccount.isPending
     ? null
@@ -167,28 +165,57 @@ export default function SettingsScreen() {
                   />
                 }
               />,
-            ]}
-          </FormGroup>
-          <FormGroup>
-            {[
               <SettingsRow
+                short
                 key="sheetImport"
                 icon="notebook"
                 label={t('settings:rows.import')}
                 onPress={() => router.push('/(app)/sheet-import' as Href)}
               />,
-              <View key="help" ref={helpRef} collapsable={false}>
+            ]}
+          </FormGroup>
+          <FormGroup>
+            {[
+              <SettingsRow
+                short
+                key="about"
+                icon="book"
+                label={t('settings:rows.about')}
+                onPress={() => router.push('/(app)/about' as Href)}
+              />,
+              // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
+              <View key="homeTour" ref={replayRef} collapsable={false}>
                 <SettingsRow
+                  short
                   icon="info"
-                  label={t('settings:rows.help')}
-                  onPress={() => setHelpOpen(true)}
+                  label={t('settings:rows.homeTour')}
+                  onPress={() => {
+                    // Every section's tour shows again; Home's runs first.
+                    resetTours();
+                    router.navigate('/(app)/(tabs)' as Href);
+                  }}
                 />
               </View>,
+              <SettingsRow
+                short
+                key="support"
+                icon="support"
+                label={t('settings:rows.support')}
+                onPress={() => router.push('/(app)/support' as Href)}
+              />,
+              <SettingsRow
+                short
+                key="privacy"
+                icon="shield"
+                label={t('settings:rows.privacy')}
+                onPress={() => router.push('/(app)/privacy' as Href)}
+              />,
             ]}
           </FormGroup>
           {/* Danger zone: one red row on its own at the very bottom, no heading (owner, Dec 17). */}
           <FormGroup>
             <SettingsRow
+              short
               icon="alert"
               destructive
               label={t('settings:rows.deleteAccount')}
@@ -197,18 +224,6 @@ export default function SettingsScreen() {
           </FormGroup>
         </View>
       </AppScrollView>
-      <HelpSheet
-        visible={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        onAbout={() => router.push('/(app)/about' as Href)}
-        onTour={() => {
-          // Every section's tour shows again; Home's runs first.
-          resetTours();
-          router.navigate('/(app)/(tabs)' as Href);
-        }}
-        onSupport={() => router.push('/(app)/support' as Href)}
-        onPrivacy={() => router.push('/(app)/privacy' as Href)}
-      />
       <BottomSheet
         visible={confirmDelete}
         title={t('settings:deleteAccount.title')}
@@ -270,7 +285,7 @@ export default function SettingsScreen() {
             scroll: 'top',
           },
           {
-            target: helpRef,
+            target: replayRef,
             title: t('common:tour.settings.replay.title'),
             body: t('common:tour.settings.replay.body'),
             radius: radius.lg,

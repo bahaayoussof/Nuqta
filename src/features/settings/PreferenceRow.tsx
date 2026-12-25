@@ -132,7 +132,8 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
 const useStyles = createStyles((t) => ({
   row: {
     minHeight: 44,
-    padding: spacing.space4,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space3,
     justifyContent: 'center',
   },
   inner: {

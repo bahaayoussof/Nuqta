@@ -4,12 +4,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
-import { Appearance, Linking, Text } from 'react-native';
+import { Appearance, Linking, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import { Button } from '@/components/Button';
+import { SettingsRow } from '@/components/SettingsRow';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
@@ -109,15 +110,8 @@ const heroAccount = (tree: ReactTestRenderer) =>
     (n) => n.props?.testID === 'settings-hero-account' && n.props.onAccessibilityAction,
   );
 
-/** About, the tour, support and the privacy policy are behind one row (Zaki, Dec 25). */
-const openHelp = async (tree: ReactTestRenderer) => {
-  await act(async () => pressableWith(tree, i18n.t('settings:rows.help')).props.onPress());
-  await tick();
-};
-const helpIsOpen = (tree: ReactTestRenderer) => texts(tree).includes(i18n.t('settings:rows.about'));
-
 describe('Settings screen', () => {
-  test('(a) every row in order, with no headings; the rows about the app wait in their sheet', async () => {
+  test('(a) every row in order, with no headings', async () => {
     const tree = await render(<SettingsScreen />);
     // Labels via i18n so a copy change does not break the order check.
     const k = (key: string) => i18n.t(`settings:${key}`);
@@ -133,22 +127,19 @@ describe('Settings screen', () => {
       k('language.ar'),
       k('language.en'),
       k('rows.import'),
-      k('rows.help'),
+      k('rows.about'),
+      k('rows.homeTour'),
+      k('rows.support'),
+      k('rows.privacy'),
       k('rows.deleteAccount'),
     ]);
-
-    await openHelp(tree);
-    const inSheet = [k('rows.about'), k('rows.homeTour'), k('rows.support'), k('rows.privacy')];
-    expect(texts(tree).filter((s) => inSheet.includes(s))).toEqual(inSheet);
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
   test('(b) the privacy policy opens the in-app policy screen, not the browser', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const tree = await render(<SettingsScreen />);
-    await openHelp(tree);
     await act(async () => pressableWith(tree, 'سياسة الخصوصية').props.onPress());
-    expect(helpIsOpen(tree)).toBe(false);
     expect(mockPush.mock.calls).toEqual([['/(app)/privacy']]);
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
@@ -156,9 +147,7 @@ describe('Settings screen', () => {
 
   test('(b) Help and support opens the support form', async () => {
     const tree = await render(<SettingsScreen />);
-    await openHelp(tree);
     await act(async () => pressableWith(tree, 'الدعم والمساعدة').props.onPress());
-    expect(helpIsOpen(tree)).toBe(false);
     expect(mockPush.mock.calls).toEqual([['/(app)/support']]);
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
@@ -179,33 +168,35 @@ describe('Settings screen', () => {
 
   test('(d) About row opens About', async () => {
     const tree = await render(<SettingsScreen />);
-    await openHelp(tree);
     await act(async () => pressableWith(tree, i18n.t('settings:rows.about')).props.onPress());
-    expect(helpIsOpen(tree)).toBe(false);
     expect(mockPush).toHaveBeenCalledWith('/(app)/about');
   });
 
-  test('(d) the app tour starts again on Home, with the sheet gone at once', async () => {
+  test('(d) the app tour starts again on Home', async () => {
     await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
     await AsyncStorage.setItem('onboarding.settingsTour.v1', '1');
     const tree = await render(<SettingsScreen />);
-    await openHelp(tree);
     await act(async () => pressableWith(tree, i18n.t('settings:rows.homeTour')).props.onPress());
-    expect(helpIsOpen(tree)).toBe(false);
     expect(mockNavigate.mock.calls).toEqual([['/(app)/(tabs)']]);
     expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
     expect(await AsyncStorage.getItem('onboarding.settingsTour.v1')).toBeNull();
   });
 
-  test('(d) after a choice the sheet opens again', async () => {
+  test('(d) the rows are 50 high, so that the screen shows whole; the same row elsewhere keeps its 54', async () => {
     const tree = await render(<SettingsScreen />);
-    await openHelp(tree);
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.about')).props.onPress());
-    await openHelp(tree);
-    expect(helpIsOpen(tree)).toBe(true);
+    const rows = tree.root.findAllByType(SettingsRow);
+    expect(rows).toHaveLength(6);
+    const heightOf = (row: ReactTestInstance) => {
+      const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
+      const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);
+      return 22 + 2 * (paddingVertical ?? padding);
+    };
+    expect(new Set(rows.map(heightOf))).toEqual(new Set([50]));
+    const elsewhere = await render(<SettingsRow icon="book" label="x" onPress={() => {}} />);
+    expect(heightOf(elsewhere.root.findByType(SettingsRow))).toBe(54);
   });
 
-  test('(d) the tour points at the appearance row, then at the row the replay is behind', async () => {
+  test('(d) the tour points at the appearance row, then at the replay row', async () => {
     const tree = await render(<SettingsScreen />);
     const { steps } = tree.root.findByType(SectionTour).props;
     const inside = (ref: { current: unknown }, label: string) =>
@@ -214,7 +205,7 @@ describe('Settings screen', () => {
         .some((n) => hasText(n, label));
     expect(steps).toHaveLength(2);
     expect(inside(steps[0].target, i18n.t('settings:rows.appearance'))).toBe(true);
-    expect(inside(steps[1].target, i18n.t('settings:rows.help'))).toBe(true);
+    expect(inside(steps[1].target, i18n.t('settings:rows.homeTour'))).toBe(true);
   });
 
   test('(e) no Version row in Settings (the version is on About)', async () => {
@@ -370,6 +361,14 @@ describe('Settings account hero', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  test('the button is at the end of the strip, across from the cloud', async () => {
+    await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError: 'offline' });
+    const tree = await render(<SettingsScreen />);
+    const strip = retryButton(tree)[0].parent!;
+    expect(StyleSheet.flatten(strip.props.style).justifyContent).toBe('space-between');
+    expect(strip.findAll((n) => n === noteOf(tree)[0] || n.type === Button)[1].type).toBe(Button);
+  });
+
   test('permission missing: the hero and the retry open Google’s consent, never the screen', async () => {
     await putState({ lastError: 'permission' });
     const enable = jest
@@ -397,7 +396,7 @@ describe('Settings danger zone', () => {
     const tree = await render(<SettingsScreen />);
     const rows = texts(tree);
     expect(rows.indexOf(i18n.t('settings:rows.deleteAccount'))).toBeGreaterThan(
-      rows.indexOf(i18n.t('settings:rows.help')),
+      rows.indexOf(i18n.t('settings:rows.privacy')),
     );
     expect(texts(tree)).not.toContain(sheetTitle());
 

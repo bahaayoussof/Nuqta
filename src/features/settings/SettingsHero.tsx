@@ -197,13 +197,14 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
   },
-  // The round corners cut into the strip, so its words start a little further in.
+  // The cloud and its words at the start, the button at the end (Zaki, Dec 25).
   strip: {
     minHeight: STRIP,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.space3,
-    paddingHorizontal: spacing.space8,
+    paddingHorizontal: spacing.space6,
     paddingVertical: spacing.space2,
   },
   note: {
