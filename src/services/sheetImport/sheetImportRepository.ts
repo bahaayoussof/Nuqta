@@ -6,8 +6,25 @@ import {
   type ImportItem,
   recordedKey,
 } from '@/features/sheetImport/plan';
+import type { PeopleDetails } from '@/features/sheetImport/workbookTables';
+import { toE164 } from '@/lib/phone';
 import { LocalStoreError } from '@/services/db/db';
+import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
 import { type Change, openLocalStore } from '@/services/db/localStore';
+
+/** A detail from the file, left out when it's longer than the app keeps (the form's own limit). */
+const fit = (value: string | null | undefined, max: number): string | null =>
+  value && value.length <= max ? value : null;
+
+/** A phone from the file in the one form the app stores, or none when it isn't a valid number. */
+const storedPhone = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  try {
+    return toE164(value);
+  } catch {
+    return null;
+  }
+};
 
 export type SheetImportErrorCategory = 'storage_full' | 'failed';
 
@@ -31,12 +48,15 @@ export interface SheetImportResult {
  * and "احمد" are one person) and one transaction per item, with its own date and note and no
  * occasion. People already in Nuqta are never changed: whether their names are made again or given
  * the transactions (`addTo`: the people who get them) was settled on the review screen.
- * Every item must already be valid. The result counts new people only.
+ * A new person takes the relationship, phone and notes the file's People tab gives for that name
+ * (`details`, Nuqta's own export). Every item must already be valid. The result counts new
+ * people only.
  */
 export function planChanges(
   items: readonly ImportItem[],
   newId: () => string = randomUUID,
   addTo: ExistingPeople = new Map(),
+  details: PeopleDetails = new Map(),
 ): { changes: Change[]; result: SheetImportResult } {
   const changes: Change[] = [];
   const people = new Map<string, string>();
@@ -54,7 +74,12 @@ export function planChanges(
         entity: 'person',
         kind: 'create',
         id: personId,
-        values: { name, phone: null, relationship: null, notes: null },
+        values: {
+          name,
+          phone: storedPhone(details.get(key)?.phone),
+          relationship: fit(details.get(key)?.relationship, PERSON_RELATIONSHIP_MAX_LENGTH),
+          notes: fit(details.get(key)?.notes, PERSON_NOTES_MAX_LENGTH),
+        },
       });
     }
     const note = item.note.trim();
@@ -92,8 +117,9 @@ export async function listRecorded(): Promise<ReadonlySet<string>> {
 export async function importSheet(
   items: readonly ImportItem[],
   addTo?: ExistingPeople,
+  details?: PeopleDetails,
 ): Promise<SheetImportResult> {
-  const { changes, result } = planChanges(items, randomUUID, addTo);
+  const { changes, result } = planChanges(items, randomUUID, addTo, details);
   try {
     await (await openLocalStore()).writeMany(changes);
   } catch (e) {

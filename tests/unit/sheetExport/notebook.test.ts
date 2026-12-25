@@ -1,0 +1,206 @@
+// The notebook export as an Excel file (Zaki, Dec 25): two tabs in the app's language, and the
+// sheet import reads it back whole, in Arabic and English, also after LibreOffice saved it again.
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { folderName, savedFileName } from '@/features/sheetExport/exportFolder';
+import {
+  buildNotebook,
+  type ExportPerson,
+  type ExportTransaction,
+  exportFileName,
+} from '@/features/sheetExport/notebookExport';
+import {
+  buildWorkbook,
+  columnLetter,
+  excelSerial,
+  xmlText,
+} from '@/features/sheetExport/xlsxWriter';
+import { buildReview, detectColumns, itemState } from '@/features/sheetImport/plan';
+import { workbookTables } from '@/features/sheetImport/workbookTables';
+import { isDateFormat, readXlsx, serialToIso } from '@/features/sheetImport/xlsxReader';
+import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
+
+jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }] }));
+
+const P = (
+  id: string,
+  name: string,
+  relationship: string | null,
+  phone: string | null,
+  notes: string | null = null,
+): ExportPerson => ({ id, name, relationship, phone, notes });
+let n = 0;
+const T = (
+  pid: string,
+  direction: 'RECEIVED' | 'PAID',
+  minor: number,
+  date: string,
+  occasion: string | null,
+  note: string | null,
+): ExportTransaction => ({
+  id: String(++n),
+  person_id: pid,
+  person_name: null,
+  occasion_title: occasion,
+  direction,
+  amount_minor: minor,
+  transaction_date: date,
+  note,
+  created_at: `${date}T10:00:00Z`,
+});
+
+const persons = [
+  P('1', 'أحمد سامي', 'أخويا', '+201012345678', 'ساكن جنبنا'),
+  P('2', 'منى خالد', 'بنت خالتي', '+966501234567'),
+  P('3', 'مصطفى علي', 'صاحبي', null),
+  P('4', 'هدى محمود', 'جارتنا', '+201223344556'),
+  P('5', 'يوسف رامي', 'زميل الشغل', null, '=SUM(A1) جرّب'),
+];
+const transactions = [
+  T('1', 'PAID', 50000, '2025-02-14', 'فرح أحمد', null),
+  T('1', 'RECEIVED', 150000, '2026-05-02', 'فرحي', 'قال مبروك وجه بدري، وقعد معانا لآخر الفرح'),
+  T('2', 'RECEIVED', 200000, '2026-06-20', 'فرحي', null),
+  T('3', 'PAID', 100000, '2026-01-10', 'سبوع مصطفى', null),
+  T('4', 'RECEIVED', 75050, '2026-03-03', null, 'نقطة في الإيد,\nسطر تاني'),
+];
+
+const file = (language: 'ar' | 'en') => {
+  const nb = buildNotebook(persons, transactions, language);
+  return buildWorkbook(nb.sheets, nb.options);
+};
+const context = { existing: new Map(), recorded: new Set<string>(), mode: 'add' as const };
+const EXPECTED = [
+  ['أحمد سامي', 'PAID', 50000, '2025-02-14', ''],
+  ['أحمد سامي', 'RECEIVED', 150000, '2026-05-02', 'قال مبروك وجه بدري، وقعد معانا لآخر الفرح'],
+  ['مصطفى علي', 'PAID', 100000, '2026-01-10', ''],
+  ['منى خالد', 'RECEIVED', 200000, '2026-06-20', ''],
+  ['هدى محمود', 'RECEIVED', 75050, '2026-03-03', 'نقطة في الإيد,\nسطر تاني'],
+];
+
+function readBack(bytes: Uint8Array) {
+  const { table, people } = workbookTables(readXlsx(bytes));
+  const columns = detectColumns(table!);
+  const review = buildReview(table!, columns, '2030-01-01');
+  return {
+    targets: columns.map((c) => c.target),
+    items: review.items.map((i) => {
+      const s = itemState(i, context);
+      expect(s.ticked).toBe(true);
+      return [i.name, i.direction, i.amountMinor, i.date, i.note];
+    }),
+    people,
+  };
+}
+
+describe('the Excel file', () => {
+  it.each(['ar', 'en'] as const)('is read back by the import, whole (%s)', (language) => {
+    const bytes = file(language);
+    expect(looksLikeXlsx(bytes)).toBe(true);
+    const back = readBack(bytes);
+    expect(back.targets).toEqual([
+      'name',
+      'date',
+      'received',
+      'paid',
+      'ignore',
+      'notes',
+      'ignore',
+      'ignore',
+    ]);
+    expect(back.items).toEqual(EXPECTED);
+    // The People tab: details for every person, the totals row never one of them.
+    expect([...back.people!.keys()]).toHaveLength(5);
+    expect(back.people!.get('احمدسامي')).toEqual({
+      relationship: 'أخويا',
+      phone: '010 12345678',
+      notes: 'ساكن جنبنا',
+    });
+    expect(back.people!.get('مني خالد'.replace(' ', ''))?.phone).toBe('+966 50 123 4567');
+    expect(back.people!.get('يوسفرامي')?.notes).toBe('=SUM(A1) جرّب');
+    expect([...back.people!.keys()].some((k) => k.includes('اجمالي') || k === 'total')).toBe(false);
+  });
+
+  it.each(['ar', 'en'] as const)(
+    'is still read whole after LibreOffice saved it again (%s)',
+    (language) => {
+      const bytes = new Uint8Array(
+        readFileSync(
+          join(__dirname, `../../fixtures/sheetExport/${language}-resaved-libreoffice.xlsx`),
+        ),
+      );
+      const back = readBack(bytes);
+      // The fixture is the same notebook, saved again by LibreOffice (shared strings, its styles).
+      expect(back.items).toEqual(EXPECTED);
+      expect(back.people!.get('يوسفرامي')?.notes).toBe('=SUM(A1) جرّب');
+    },
+  );
+
+  it('opens right to left in Arabic, with Arabic tab names and dates as days', () => {
+    const sheets = readXlsx(file('ar'));
+    expect(sheets.map((s) => s.name)).toEqual(['المعاملات', 'الأشخاص']);
+    expect(sheets[0].rows[0]).toEqual([
+      'الاسم',
+      'التاريخ',
+      'استلمت',
+      'دفعت',
+      'المناسبة',
+      'ملاحظات',
+      'القرابة',
+      'الموبايل',
+    ]);
+    expect(sheets[1].rows.at(-1)!.slice(0, 6)).toEqual(['الإجمالي', '', '', '5', '4250.5', '1500']);
+    expect(readXlsx(file('en')).map((s) => s.name)).toEqual(['Transactions', 'People']);
+  });
+
+  it('names the file in the app’s language', () => {
+    expect(exportFileName('ar', '2026-12-25')).toBe('دفتر النقطة 2026-12-25.xlsx');
+    expect(exportFileName('en', '2026-12-25')).toBe('Nuqta notebook 2026-12-25.xlsx');
+  });
+
+  it('keeps a cell that looks like a formula as text', () => {
+    const { buildWorkbook: build } = jest.requireActual('@/features/sheetExport/xlsxWriter');
+    const bytes = build(
+      [
+        {
+          name: 'x',
+          columns: [{ header: 'a', kind: 'text' }],
+          rows: [[{ kind: 'text', value: '=1+1' }]],
+        },
+      ],
+      { rtl: false, dateFormat: 'd mmm yyyy' },
+    );
+    expect(readXlsx(bytes)[0].rows[1]).toEqual(['=1+1']);
+  });
+});
+
+describe('xlsx helpers', () => {
+  it('writes columns, dates and text safely', () => {
+    expect([0, 25, 26, 701].map(columnLetter)).toEqual(['A', 'Z', 'AA', 'ZZ']);
+    expect(excelSerial('2026-12-25')).toBe(46381);
+    expect(serialToIso(46381)).toBe('2026-12-25');
+    expect(xmlText('a<b & "c"\u0001')).toBe('a&lt;b &amp; &quot;c&quot;');
+  });
+
+  it('tells date formats from number formats', () => {
+    expect(
+      ['dd/mm/yyyy', 'd mmm yyyy', 'yyyy-mm-dd', '[$-ar-EG]dd/mm/yyyy'].every(isDateFormat),
+    ).toBe(true);
+    expect(['#,##0', '#,##0.00', 'General', '0%', 'mm:ss', '0.00'].some(isDateFormat)).toBe(false);
+  });
+
+  it('reads the folder and file names from Android’s addresses', () => {
+    const tree = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNuqta';
+    expect(folderName(tree)).toBe('Nuqta');
+    expect(
+      folderName('content://com.android.externalstorage.documents/tree/primary%3A'),
+    ).toBeNull();
+    expect(
+      savedFileName(
+        `${tree}/document/primary%3ADocuments%2FNuqta%2F${encodeURIComponent('دفتر النقطة 2026-12-25 (1).xlsx')}`,
+        'دفتر النقطة 2026-12-25.xlsx',
+      ),
+    ).toBe('دفتر النقطة 2026-12-25 (1).xlsx');
+    expect(savedFileName('content://x/document/12345', 'a.xlsx')).toBe('a.xlsx');
+  });
+});

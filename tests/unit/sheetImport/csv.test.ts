@@ -22,6 +22,12 @@ describe('parseCsv', () => {
     ]);
   });
 
+  it('drops the invisible direction marks around a cell', () => {
+    expect(parseCsv('\u200e01012345678,\u2066سامي\u2069,"\u200f=1"')).toEqual([
+      ['01012345678', 'سامي', '=1'],
+    ]);
+  });
+
   it('returns no rows for empty text', () => {
     expect(parseCsv('')).toEqual([]);
   });
