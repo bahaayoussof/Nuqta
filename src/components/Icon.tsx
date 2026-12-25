@@ -30,6 +30,7 @@ import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
 import { FileSpreadsheetIcon } from '@solar-icons/react-native/broken/file-spreadsheet';
 import { FolderIcon } from '@solar-icons/react-native/broken/folder';
+import { ExportIcon } from '@solar-icons/react-native/broken/export';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
@@ -37,6 +38,7 @@ import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
 import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones-round';
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
+import { ImportIcon } from '@solar-icons/react-native/broken/import';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
 import { NotebookIcon } from '@solar-icons/react-native/broken/notebook';
@@ -160,6 +162,9 @@ export const iconRegistry = {
   folder: { broken: FolderIcon },
   checkCircle: { broken: CheckCircleIcon },
   dangerCircle: { broken: DangerCircleIcon },
+  // Settings → Your data (Zaki, Dec 25, look B): import from a sheet, export the sheet.
+  import: { broken: ImportIcon },
+  export: { broken: ExportIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

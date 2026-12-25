@@ -1,16 +1,17 @@
-// Settings → "دفتر النقطة في شيت" (Zaki, Dec 25, version 2 of export-flow.png): one small sheet
-// with Import and Export; Export saves straight away. The result sheets are look 2, smaller, name
-// only (Zaki, Dec 25 18:13Z): a state icon by the title, one file card with the folder and a small
-// "تغيير", Share and Open side by side, no Done; a failed save keeps the frame, filled button first.
+// Settings → "بياناتك" → "تصدير الشيت" (Zaki, Dec 25, look B): the row saves straight away (no
+// small sheet in between) and says so while it saves; then one result sheet, look 2: a state icon
+// by the title, one file card with the folder and a small "تغيير", Share and Open side by side, no
+// Done; a failed save keeps the frame, filled button first. Leaving the picker shows nothing.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet, Text, View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
-import { NotebookSheet } from '@/features/sheetExport/NotebookSheet';
+import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
 import i18n from '@/i18n';
 import { SheetExportError } from '@/services/sheetExport/sheetExportService';
 
@@ -50,14 +51,26 @@ const k = (key: string, o?: Record<string, unknown>) => i18n.t(`settings:sheetEx
 
 let tree: ReactTestRenderer;
 let qc: QueryClient;
-const onImport = jest.fn();
-const onClose = jest.fn();
+function Harness() {
+  const { exportRow, sheet } = useNotebookExport();
+  return (
+    <>
+      <SettingsRow
+        icon="export"
+        label={i18n.t('settings:rows.export')}
+        caption={exportRow.caption}
+        onPress={exportRow.onPress}
+      />
+      {sheet}
+    </>
+  );
+}
 
 beforeEach(async () => {
   await AsyncStorage.setItem('nuqta.language', 'ar');
   await i18n.changeLanguage('ar');
-  [mockExport, mockShare, mockOpen, mockCanOpen, mockCanShare, mockRead, onImport, onClose].forEach(
-    (m) => m.mockReset(),
+  [mockExport, mockShare, mockOpen, mockCanOpen, mockCanShare, mockRead].forEach((m) =>
+    m.mockReset(),
   );
   mockRead.mockResolvedValue({ persons: [{}, {}], transactions: [{}] });
   mockCanShare.mockReturnValue(true);
@@ -75,15 +88,15 @@ async function open() {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={qc}>
-        <NotebookSheet visible onClose={onClose} onImport={onImport} />
+        <Harness />
       </QueryClientProvider>,
     );
   });
   await settle();
 }
 const texts = () => tree.root.findAllByType(Text).map((n) => String(n.props.children));
-const row = (label: string) =>
-  tree.root.findAllByType(SettingsRow).find((r) => r.props.label === label)!;
+const exportRow = () => tree.root.findByType(SettingsRow);
+const shown = () => tree.root.findAllByType(BottomSheet).some((b) => b.props.visible);
 const buttons = () => tree.root.findAllByType(Button).map((b) => b.props.label as string);
 const button = (label: string) =>
   tree.root.findAllByType(Button).find((b) => b.props.label === label)!;
@@ -94,33 +107,33 @@ const change = () =>
 const icons = () => tree.root.findAllByType(Icon).map((i) => i.props.name as string);
 const press = (fn: () => unknown) => act(async () => void (await fn()));
 
-test('two rows: import opens the import screen, export says what the file holds', async () => {
-  await open();
-  expect(texts()).toEqual(
-    expect.arrayContaining([
-      k('title'),
-      k('import'),
-      k('importCaption'),
-      k('export'),
-      k('exportCaption'),
-    ]),
-  );
-  await press(() => row(k('import')).props.onPress());
-  expect(onImport).toHaveBeenCalled();
-  expect(mockExport).not.toHaveBeenCalled();
-});
-
-test('an empty notebook: export says so and can’t be pressed', async () => {
+test('an empty notebook: the row says so and can’t be pressed', async () => {
   mockRead.mockResolvedValue({ persons: [], transactions: [] });
   await open();
-  expect(row(k('export')).props.caption).toBe(k('exportEmpty'));
-  expect(row(k('export')).props.onPress).toBeUndefined();
+  expect(exportRow().props.caption).toBe(k('exportEmpty'));
+  expect(exportRow().props.onPress).toBeUndefined();
+});
+
+test('while it saves the row says so, a second tap does nothing, and no sheet shows yet', async () => {
+  let finish!: (v: unknown) => void;
+  mockExport.mockReturnValue(new Promise((r) => (finish = r)));
+  await open();
+  expect(exportRow().props.caption).toBeNull();
+  await press(() => exportRow().props.onPress());
+  expect(exportRow().props.caption).toBe(k('saving'));
+  expect(exportRow().props.onPress).toBeUndefined();
+  expect(shown()).toBe(false);
+  await act(async () => finish(saved));
+  await settle();
+  expect(mockExport).toHaveBeenCalledTimes(1);
+  expect(shown()).toBe(true);
+  expect(exportRow().props.caption).toBeNull();
 });
 
 test('export saves at once: the file card, a small Change, Share and Open side by side, no Done', async () => {
   mockExport.mockResolvedValue(saved);
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
   expect(mockExport).toHaveBeenCalledWith('ar', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), {
     pick: false,
@@ -136,7 +149,7 @@ test('export saves at once: the file card, a small Change, Share and Open side b
   // No counts on the card (Zaki): the file's name only.
   expect(texts().join(' ')).not.toMatch(/2 |3 /);
   expect(icons()).toEqual(expect.arrayContaining(['checkCircle', 'fileSheet', 'folder', 'pen']));
-  expect(tree.root.findAllByType(SettingsRow)).toHaveLength(0);
+  expect(tree.root.findAllByType(SettingsRow)).toHaveLength(1); // only the export row itself
   expect(buttons()).toEqual([k('share'), k('open')]);
   // Share and Open: one row, each half of it, the filled one first.
   const pair = tree.root
@@ -156,12 +169,15 @@ test('export saves at once: the file card, a small Change, Share and Open side b
   expect(mockShare).toHaveBeenCalledWith(saved, k('shareTitle'));
   await press(() => button(k('open')).props.onPress());
   expect(mockOpen).toHaveBeenCalledWith(saved);
+  // ✕ closes; the next export starts from nothing on screen.
+  await press(() => tree.root.findByType(BottomSheet).props.onClose());
+  expect(shown()).toBe(false);
 });
 
 test('Change asks for a folder and saves again there', async () => {
   mockExport.mockResolvedValueOnce(saved).mockResolvedValueOnce({ ...saved, folder: 'Nuqta' });
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
   await press(() => change().props.onPress());
   await settle();
@@ -174,19 +190,19 @@ test('an older build with no share sheet: no Share button; no app for Excel: a p
   mockCanOpen.mockResolvedValue(false);
   mockExport.mockResolvedValue(saved);
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
   expect(buttons()).toEqual([]);
   expect(texts()).toContain(k('noOpener'));
 });
 
-test('closing the folder picker leaves the two rows as they were', async () => {
+test('leaving the folder picker shows nothing: back at Settings as it was', async () => {
   mockExport.mockResolvedValue({ status: 'canceled' });
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
-  expect(texts()).toContain(k('title'));
-  expect(texts()).not.toContain(k('failedTitle'));
+  expect(shown()).toBe(false);
+  expect(exportRow().props.onPress).toBeDefined();
 });
 
 test('a failed save: the same frame, a grey file and a red line; another folder first, then Back', async () => {
@@ -194,7 +210,7 @@ test('a failed save: the same frame, a grey file and a red line; another folder 
     .mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Documents'))
     .mockResolvedValueOnce(saved);
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
   expect(texts()).toEqual(
     expect.arrayContaining([
@@ -215,12 +231,12 @@ test('a failed save: the same frame, a grey file and a red line; another folder 
 test('a failed read: try again saves where it would have; Back closes', async () => {
   mockExport.mockRejectedValueOnce(new SheetExportError('read_failed'));
   await open();
-  await press(() => row(k('export')).props.onPress());
+  await press(() => exportRow().props.onPress());
   await settle();
   expect(texts()).toEqual(expect.arrayContaining([k('notRead'), k('readHint')]));
   expect(buttons()).toEqual([k('retry'), k('back')]);
   await press(() => button(k('back')).props.onPress());
-  expect(onClose).toHaveBeenCalled();
+  expect(shown()).toBe(false);
 });
 
 test('English', async () => {
@@ -228,8 +244,8 @@ test('English', async () => {
   await i18n.changeLanguage('en');
   mockExport.mockResolvedValue(saved);
   await open();
-  expect(texts()).toContain('Your notebook as a sheet');
-  await press(() => row('Export your notebook').props.onPress());
+  expect(exportRow().props.label).toBe('Export to a sheet');
+  await press(() => exportRow().props.onPress());
   await settle();
   expect(mockExport).toHaveBeenCalledWith('en', expect.any(String), { pick: false });
   expect(buttons()).toEqual(['Share', 'Open the file']);
