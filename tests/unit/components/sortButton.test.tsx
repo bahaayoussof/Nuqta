@@ -13,5 +13,5 @@ test.each([true, false])('rtl %s: the sides that meet share the gap, each is 44 
 });
 
 test('alone, the touch area is even on all sides', () => {
-  expect(listButtonSlop(null, true)).toEqual({ top: 8, bottom: 8, left: 8, right: 8 });
+  expect(listButtonSlop(null, true)).toEqual({ top: 6, bottom: 6, left: 6, right: 6 });
 });

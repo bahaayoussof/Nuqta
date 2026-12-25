@@ -5,8 +5,8 @@ import { createStyles, useColors, useElevationScheme } from '@/theme/tokens';
 
 import { Icon } from './Icon';
 
-/** The small buttons at the end of a list's title row (Zaki, Dec 25): close to its count badge. */
-export const LIST_BUTTON = { size: 28, icon: 14, radius: 9, gap: 8 } as const;
+/** The small buttons at the end of a list's title row (Zaki, Dec 25): a bit larger than its count badge. */
+export const LIST_BUTTON = { size: 32, icon: 16, radius: 10, gap: 8 } as const;
 
 const TOUCH = 44;
 
