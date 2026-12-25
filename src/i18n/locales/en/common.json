@@ -17,21 +17,31 @@
   "currency": {
     "EGP": "EGP"
   },
+  "note": {
+    "more": "More",
+    "less": "Less"
+  },
   "balance": {
-    "summaryTitle": "Net balance",
     "row": {
       "positive": "You owe",
       "negative": "Owes you",
-      "settled": "Settled"
-    },
-    "summary": {
-      "positive": "You owe",
-      "negative": "You're owed",
       "settled": "Settled"
     }
   },
   "toast": {
     "dismiss": "Dismiss"
+  },
+  "crash": {
+    "title": "Something went wrong on this screen",
+    "body": "Your data is safe. Try again, or go back to Home if it keeps happening.",
+    "retry": "Try again",
+    "home": "Go home"
+  },
+  "discard": {
+    "body": "What you typed here is not saved yet. It will be lost if you close.",
+    "confirm": "Discard",
+    "stay": "Keep editing",
+    "title": "Close without saving?"
   },
   "tour": {
     "persons": {
@@ -54,13 +64,13 @@
       },
       "card": { "title": "Occasion card", "body": "Tap it to see everything paid at it." },
       "count": {
-        "title": "The badge",
-        "body": "How many transactions this occasion has; open it to see the total."
+        "title": "Total and count",
+        "body": "The occasion's total and how many transactions it has."
       }
     },
     "settings": {
       "theme": { "title": "Appearance", "body": "Pick light or dark, or follow your phone." },
-      "replay": { "title": "Show the tour again", "body": "See these tips again in every section." }
+      "replay": { "title": "App tour", "body": "See these tips again in every section." }
     }
   }
 }

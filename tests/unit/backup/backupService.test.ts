@@ -50,18 +50,21 @@ import type {
 } from '@/services/backup/driveClient';
 import { DOWNLOAD_FILE, UPLOAD_CHUNK_BYTES } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
-import { KEPT_KEYS } from '@/services/backup/eraseDevice';
+import { eraseDevice, KEPT_KEYS } from '@/services/backup/eraseDevice';
 import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
-import type { Db } from '@/services/local/db';
-import { deleteDbFiles } from '@/services/local/dbFiles';
+import type { Db } from '@/services/db/db';
+import * as dbFiles from '@/services/db/dbFiles';
+import { deleteDbFiles } from '@/services/db/dbFiles';
 import {
   closeLocalStore,
   createLocalStore,
   openLocalStore,
   type LocalStore,
   requireCurrentStore,
-} from '@/services/local/localStore';
-import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/local/schema';
+} from '@/services/db/localStore';
+import * as sentry from '@/services/diagnostics/sentry';
+import * as personsRepository from '@/services/persons/personsRepository';
+import { migrations, runMigrations, SCHEMA_VERSION } from '@/services/db/schema';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
@@ -95,6 +98,8 @@ let files: Stored[];
 let clock: number;
 let corruptNextUpload: boolean;
 let nextId: number;
+/** Drive's own clock; null = Drive gives no time and the phone's stamp stands in for it. */
+let driveClock: (() => number) | null;
 
 const md5 = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex');
 
@@ -132,6 +137,7 @@ const drive: DriveClient = {
     }
     const stored = {
       ...props,
+      createdAt: driveClock ? driveClock() : props.createdAt,
       id: `f${++nextId}`,
       name: 'x',
       md5: md5(bytes),
@@ -154,6 +160,10 @@ const drive: DriveClient = {
   remove: async (id) => {
     files = files.filter((x) => x.id !== id);
   },
+  exists: jest.fn(async (id: string) => {
+    requireDrive();
+    return files.some((x) => x.id === id);
+  }),
   removeFolder: jest.fn(async () => {
     requireDrive();
     files = [];
@@ -309,6 +319,7 @@ beforeEach(async () => {
   files = [];
   clock = Date.UTC(2026, 11, 12, 10);
   corruptNextUpload = false;
+  driveClock = null;
   driveAllowed = true;
   folderAmbiguous = false;
   online = true;
@@ -578,6 +589,101 @@ test('this device’s own copy on top hides Restore', async () => {
   expect(await findRestorableBackup()).toBeNull();
 });
 
+// --- The last backup is gone from Drive (phone test, Dec 24) -----------------------------------
+
+describe('Drive lost this device’s last backup', () => {
+  beforeEach(async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    clock += 1000;
+  });
+
+  test('back up now uploads again though nothing changed here', async () => {
+    files = [];
+    expect((await backupNow()).kind).toBe('backed_up');
+    expect(files).toHaveLength(1);
+    expect(await readBackupState()).toMatchObject({
+      lastSyncedFileId: files[0].id,
+      lastSuccessAt: clock,
+    });
+  });
+
+  test('opening the backup screen forgets it: no last backup, and the data is unsaved', async () => {
+    files = [];
+    expect(await hasUnsavedChanges()).toBe(false);
+    expect(await findRestorableBackup()).toBeNull();
+    expect(await hasUnsavedChanges()).toBe(true);
+    expect(await readBackupState()).toMatchObject({
+      linkedEmail: 'me@example.com',
+      lastSyncedFileId: null,
+      lastSuccessAt: null,
+      lastError: null,
+    });
+  });
+
+  test('an older backup of this phone is still there: that is the last one', async () => {
+    const older = files[0];
+    await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+    await backupNow();
+    files = [older];
+    expect((await findRestorableBackup())?.id).toBe(older.id);
+    expect((await readBackupState()).lastSuccessAt).toBe(older.createdAt);
+    expect((await backupNow()).kind).toBe('backed_up');
+  });
+
+  test.each(['offline', 'busy', 'generic'] as const)(
+    'a Drive that did not answer (%s) is not an empty Drive',
+    async (code) => {
+      const before = await readBackupState();
+      const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError(code));
+      await expect(findRestorableBackup()).rejects.toMatchObject({ code });
+      list.mockRestore();
+      expect(await readBackupState()).toEqual(before);
+
+      // Listed as empty, but the question about the file itself got no answer.
+      const empty = jest.spyOn(drive, 'list').mockResolvedValue([]);
+      jest.mocked(drive.exists).mockRejectedValueOnce(new BackupError(code));
+      await expect(findRestorableBackup()).rejects.toMatchObject({ code });
+      empty.mockRestore();
+      expect(await readBackupState()).toEqual(before);
+      expect(await hasUnsavedChanges()).toBe(false);
+    },
+  );
+
+  test('offline: back up now says so and keeps the last backup', async () => {
+    files = [];
+    online = false;
+    const before = await readBackupState();
+    await expect(backupNow()).rejects.toMatchObject({ code: 'offline' });
+    expect(await readBackupState()).toEqual(before);
+  });
+
+  test('a list that lags behind the upload changes nothing: the file itself is still there', async () => {
+    const before = await readBackupState();
+    const list = jest.spyOn(drive, 'list').mockResolvedValue([]);
+    await findRestorableBackup();
+    list.mockRestore();
+    expect(await readBackupState()).toEqual(before);
+  });
+
+  test('another phone’s backup on top stays a conflict for the user', async () => {
+    files = [];
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+    await expect(backupNow()).resolves.toEqual({ kind: 'conflict' });
+    expect(files).toHaveLength(1);
+  });
+
+  test('the permission was taken back (account deleted on another phone): turning Drive on backs up', async () => {
+    files = [];
+    driveAllowed = false;
+    await expect(findRestorableBackup()).rejects.toMatchObject({ code: 'permission' });
+    expect(await readBackupState()).toMatchObject({ lastError: 'permission', failingSince: clock });
+    expect((await enableDrive()).kind).toBe('backed_up');
+    expect(files).toHaveLength(1);
+    expect((await readBackupState()).lastError).toBeNull();
+  });
+});
+
 // --- Restore ----------------------------------------------------------------------------------
 
 test('restore replaces this device’s data with Drive’s newest backup', async () => {
@@ -591,6 +697,28 @@ test('restore replaces this device’s data with Drive’s newest backup', async
   await writeBackupState({ linkedEmail: 'me@example.com' });
   await expect(backupNow()).resolves.toEqual({ kind: 'nothing_to_save' });
   expect((await readBackupState()).conflict).toBeNull();
+});
+
+test('restore drops the backup’s bad rows instead of taking them on trust', async () => {
+  // A backup at this schema runs no migration, so before the Dec 24 fix nothing checked its rows.
+  putOnDrive(
+    await otherDeviceBytes([['b', 'Basma', 1]], undefined, async (other) => {
+      await other.db.runAsync(
+        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        [iso(0), iso(1)],
+      );
+    }),
+    'dev-other',
+    clock - 1000,
+  );
+  await restoreLatest();
+  expect(await names()).toEqual(['Basma']);
+  expect(await ids('occasions')).toEqual([]);
+  expect(await readBackupState()).toMatchObject({
+    lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0, restored: true },
+  });
+  expect(leftovers()).toEqual([]);
 });
 
 test('a backup from a newer app version is refused and this device’s data stays', async () => {
@@ -614,6 +742,21 @@ test('a damaged backup is refused and this device’s data stays', async () => {
   await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
   const bytes = await otherDeviceBytes([['b', 'Basma', 1]]);
   putOnDrive(bytes.slice(0, 100), 'dev-other', clock);
+  await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
+  expect(await names()).toEqual(['Amal']);
+  expect(leftovers()).toEqual([]);
+});
+
+// Review Dec 23, item 8: the app's schema has no triggers or views, so a backup with one was not
+// made by it, and its SQL would run inside the app once restored.
+test('a backup carrying a trigger is refused and this device’s data stays', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  const bytes = await otherDeviceBytes([['b', 'Basma', 1]], undefined, (store) =>
+    store.db.execAsync(
+      'CREATE TRIGGER sneaky AFTER INSERT ON persons BEGIN DELETE FROM transactions; END;',
+    ),
+  );
+  putOnDrive(bytes, 'dev-other', clock);
   await expect(restoreLatest()).rejects.toMatchObject({ code: 'corrupt' });
   expect(await names()).toEqual(['Amal']);
   expect(leftovers()).toEqual([]);
@@ -643,6 +786,61 @@ test('restore: a store open that arrives during the swap never empties the resto
   await openLocalStore();
   expect(await names()).toEqual(['Basma']);
   expect(leftovers()).toEqual([]);
+});
+
+// Zaki's phone, Dec 24: a person's page said the people could not be loaded, and "try again" did not
+// help: the store was not open and nothing opened it but a restart.
+describe('the store is gone while the app is up', () => {
+  test('the next read opens it again', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await closeLocalStore();
+    expect(await personsRepository.getPerson('a')).toMatchObject({ name: 'Amal' });
+  });
+
+  test('Fast Refresh: the module runs again with no store of its own, and reads still work', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    let again!: typeof personsRepository;
+    jest.isolateModules(() => {
+      again = jest.requireActual('@/services/persons/personsRepository');
+    });
+    expect(await again.getPerson('a')).toMatchObject({ name: 'Amal' });
+  });
+
+  test('a restore that fails after closing it: the next read finishes the restore', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+    const swap = jest
+      .spyOn(dbFiles, 'finishPendingSwap')
+      .mockRejectedValueOnce(new Error('rename failed'));
+    await expect(restoreLatest()).rejects.toMatchObject({ code: 'generic' });
+    swap.mockRestore();
+    expect((await personsRepository.listActivePersons()).map((p) => p.name)).toEqual(['Basma']);
+    expect(leftovers()).toEqual([]);
+  });
+
+  test('a read during delete account waits for it, and finds nothing', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    const erasing = eraseDevice();
+    const read = personsRepository.listActivePersons();
+    await erasing;
+    expect(await read).toEqual([]);
+  });
+
+  test('a read that fails says why to Sentry, and not when the person is just not there', async () => {
+    await closeLocalStore();
+    const report = jest.spyOn(sentry, 'reportError').mockReturnValue();
+    await expect(personsRepository.getPerson('nobody')).rejects.toMatchObject({
+      category: 'not_found',
+    });
+    expect(report).not.toHaveBeenCalled();
+    const cause = new Error('disk I/O error');
+    jest.spyOn(requireCurrentStore(), 'get').mockRejectedValueOnce(cause);
+    await expect(personsRepository.getPerson('a')).rejects.toMatchObject({
+      category: 'server_error',
+    });
+    expect(report).toHaveBeenCalledWith('store', cause);
+    report.mockRestore();
+  });
 });
 
 // Phone test (Dec 20): right after a restore the name row showed the empty placeholder, and only
@@ -1580,4 +1778,224 @@ describe('delete account', () => {
     expect(auth.unlink).not.toHaveBeenCalled();
     expect(erase).toHaveBeenCalledTimes(1);
   });
+});
+
+// --- Audit Dec 24 -------------------------------------------------------------------------------
+
+describe("the phone's clock was wrong (audit #1)", () => {
+  const HOUR = 60 * 60 * 1000;
+  let real: number;
+  beforeEach(() => {
+    real = clock;
+    driveClock = () => (real += 1000);
+  });
+
+  /** One change and one tap on "Back up now", with the phone's clock at `at`. */
+  async function change(id: string, minute: number, at: number) {
+    await putPerson(requireCurrentStore().db, id, `Person ${id}`, minute);
+    clock = at;
+    return backupNow();
+  }
+
+  test.each([
+    ['Drive gives its own time', true],
+    ['Drive gives no time', false],
+  ])('an hour ahead for three backups: the next one stays on Drive (%s)', async (_n, hasClock) => {
+    if (!hasClock) driveClock = null;
+    await linkDrive();
+    for (let i = 1; i <= 3; i++) await change(`p${i}`, i, real + HOUR + i);
+    const result = await change('new', 9, real + 5000);
+    expect(result).toMatchObject({ kind: 'backed_up' });
+    const uploaded = (result as { backup: DriveBackup }).backup.id;
+    expect(files.map((f) => f.id)).toContain(uploaded);
+    expect(files).toHaveLength(KEEP_BACKUPS);
+  });
+
+  test('a year ahead for one backup: automatic backups go on once it is right again', async () => {
+    await linkDrive();
+    await change('a', 1, real + 365 * DAY);
+    clock = real + DAY;
+    await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+    expect(await autoBackupIfDue()).toMatchObject({ kind: 'backed_up' });
+    expect((await readBackupState()).lastSuccessAt).toBe(clock);
+  });
+
+  test('restored from a phone that was 60 days ahead: automatic backups run here', async () => {
+    putOnDrive(await otherDeviceBytes([['a', 'Amal', 1]]), 'dev-other', real + 60 * DAY);
+    await linkForRestore();
+    await restoreLatest();
+    await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+    expect(await autoBackupIfDue()).toMatchObject({ kind: 'backed_up' });
+  });
+
+  test('a failure recorded a year ahead still warns, and counts its days from now', async () => {
+    await linkDrive();
+    await change('a', 1, real);
+    await writeBackupState({ lastError: 'generic', failingSince: clock + 365 * DAY });
+    expect(dueWarning(await readBackupState(), clock)).toBe('error');
+    await markWarningShown();
+    expect(dueWarning(await readBackupState(), clock)).toBeNull();
+    await putPerson(requireCurrentStore().db, 'b', 'Basma', 2);
+    clock += AUTO_BACKUP_GAP_MS + 1;
+    jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('generic'));
+    await autoBackupIfDue();
+    (drive.list as jest.Mock).mockRestore();
+    expect((await readBackupState()).failingSince).toBe(clock);
+    expect(dueWarning(await readBackupState(), clock + 7 * DAY)).toBe('error');
+  });
+
+  test('moved back during the backoff: the retry does not wait for the old time', async () => {
+    await failedOnLeaving(new BackupError('offline'));
+    jest.spyOn(drive, 'list').mockRejectedValueOnce(new BackupError('offline'));
+    await retryFailedBackup();
+    (drive.list as jest.Mock).mockRestore();
+    clock -= 365 * DAY;
+    expect(nextRetryDelayMs('offline', clock, true)).toBe(0);
+    expect(await retryFailedBackup()).toMatchObject({ kind: 'backed_up' });
+  });
+});
+
+describe('what counts as a change (audit #9)', () => {
+  test('an edit below a stamp from the future is uploaded', async () => {
+    const { db } = requireCurrentStore();
+    await putPerson(db, 'future', 'Fatma', 60 * 24 * 365);
+    await putPerson(db, 'a', 'Amal', 1);
+    await linkDrive();
+    await putPerson(db, 'a', 'Amal Samy', 2);
+    expect(await hasUnsavedChanges()).toBe(true);
+    expect(await backupNow()).toMatchObject({ kind: 'backed_up' });
+    expect(await hasUnsavedChanges()).toBe(false);
+  });
+
+  test("a new name for the notebook's owner is uploaded", async () => {
+    const store = requireCurrentStore();
+    await putPerson(store.db, 'a', 'Amal', 1);
+    await linkDrive();
+    await store.setProfile({ ...(await store.profile()), displayName: 'Bahaa' });
+    expect(await backupNow()).toMatchObject({ kind: 'backed_up' });
+  });
+
+  test('a name on an empty notebook is still nothing to save', async () => {
+    const store = requireCurrentStore();
+    await linkDrive();
+    await store.setProfile({ ...(await store.profile()), displayName: 'Bahaa' });
+    expect(await hasUnsavedChanges()).toBe(false);
+    expect(await backupNow()).toEqual({ kind: 'nothing_to_save' });
+  });
+});
+
+describe('Drive is busy (audit #10)', () => {
+  afterEach(() => {
+    if (jest.isMockFunction(drive.list)) (drive.list as jest.Mock).mockRestore();
+  });
+
+  test('it is tried again on return, and never reported as a bug', async () => {
+    const capture = Sentry.captureException as jest.Mock;
+    capture.mockClear();
+    await failedOnLeaving(new BackupError('busy'));
+    expect(capture).not.toHaveBeenCalled();
+    expect(await retryFailedBackup()).toMatchObject({ kind: 'backed_up' });
+    expect((await readBackupState()).lastError).toBeNull();
+  });
+
+  test('an old failure is cleared once Drive answers and nothing is left to upload', async () => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    await linkDrive();
+    await writeBackupState({ lastError: 'generic', failingSince: clock, lastAttemptAt: clock });
+    expect(await backupNow()).toEqual({ kind: 'nothing_to_save' });
+    expect(await readBackupState()).toMatchObject({ lastError: null, failingSince: null });
+  });
+
+  test('on an empty notebook too, but a missing permission stays', async () => {
+    await linkDrive();
+    await writeBackupState({ lastError: 'generic', failingSince: clock });
+    await backupNow();
+    expect((await readBackupState()).lastError).toBeNull();
+    await writeBackupState({ lastError: 'permission' });
+    await backupNow();
+    expect((await readBackupState()).lastError).toBe('permission');
+  });
+});
+
+describe('an occasion with a damaged row keeps its transactions (audit #14)', () => {
+  const damaged = (occasion: boolean) =>
+    otherDeviceBytes([['b', 'Basma', 1]], undefined, async (other) => {
+      await other.db.execAsync('PRAGMA foreign_keys = OFF');
+      if (occasion) {
+        await other.db.runAsync(
+          `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+             VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+          [iso(0), iso(1)],
+        );
+      }
+      for (const id of ['t1', 't2', 't3']) {
+        await other.db.runAsync(
+          `INSERT INTO transactions (id, person_id, occasion_id, direction, amount_minor,
+               transaction_date, note, archived_at, created_at, updated_at)
+             VALUES (?, 'b', 'o1', 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
+          [id, iso(0), iso(1)],
+        );
+      }
+    });
+  const transactions = () =>
+    requireCurrentStore().db.getAllAsync('SELECT id, occasion_id FROM transactions ORDER BY id');
+  const UNLINKED = ['t1', 't2', 't3'].map((id) => ({ id, occasion_id: null }));
+
+  test.each([
+    ['the occasion row is damaged', true, 1],
+    ['the occasion row is missing', false, 0],
+  ])('restore: %s', async (_name, occasion, skipped) => {
+    putOnDrive(await damaged(occasion), 'dev-other', clock - 1000);
+    await restoreLatest();
+    expect(await transactions()).toEqual(UNLINKED);
+    expect((await readBackupState()).lastMergeSkipped?.total ?? 0).toBe(skipped);
+  });
+
+  test.each([
+    ['the occasion row is damaged', true, 1],
+    ['the occasion row is missing', false, 0],
+  ])('merge: %s', async (_name, occasion, skipped) => {
+    await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+    putOnDrive(await damaged(occasion), 'dev-other', clock - 1000);
+    await linkDrive();
+    await mergeWithLatest();
+    expect(await transactions()).toEqual(UNLINKED);
+    expect((await readBackupState()).lastMergeSkipped?.total ?? 0).toBe(skipped);
+  });
+
+  test('restore: a version-2 backup keeps them too', async () => {
+    const bytes = await oldVersionBytes(2, async (db) => {
+      await oldPerson(db, 'b', 'Basma', 1);
+      await oldTransaction(db, 't1', 'b', 1);
+      await db.execAsync("UPDATE transactions SET occasion_id = 'gone'");
+    });
+    putOnDrive(bytes, 'dev-other', clock - 1000);
+    await restoreLatest();
+    expect(await transactions()).toEqual([{ id: 't1', occasion_id: null }]);
+  });
+});
+
+// Audit Dec 24, #13: a notebook that does not open can be replaced by a Drive backup. The file that
+// did not open stays on the phone (its records may still be saved from it), and goes with the
+// account.
+test('restoring over a notebook that does not open keeps its file until the account is deleted', async () => {
+  await linkDrive(deps);
+  await putPerson(requireCurrentStore().db, 'a', 'علي', 1);
+  await backupNow();
+  await closeLocalStore();
+  for (const side of ['-wal', '-shm']) rmSync(join(mockDir, `nuqta.db${side}`), { force: true });
+  writeFileSync(join(mockDir, 'nuqta.db'), 'not a database');
+  await expect(openLocalStore()).rejects.toMatchObject({ category: 'unreadable' });
+
+  await restoreLatest();
+  expect(await names()).toEqual(['علي']);
+  const kept = readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'));
+  expect(kept).toHaveLength(1);
+  expect(readFileSync(join(mockDir, kept[0]), 'utf8')).toBe('not a database');
+
+  await restoreLatest(); // a notebook that opens leaves no copy behind
+  expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual(kept);
+
+  await deleteAccount();
+  expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual([]);
 });

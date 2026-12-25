@@ -1,13 +1,13 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
-import { Icon, type IconName } from '@/design-system/Icon';
-import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/design-system/tokens';
-
-/** Same optical lift rule as `SettingsRow` so inline icons align with Tajawal labels. */
-const iconOpticalLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
+import { Icon, type IconName } from '@/components/Icon';
+import { textLiftEm } from '@/components/opticalCentring';
+import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 const DEFAULT_ICON_WIDTH = icon.size - spacing.space1;
+/** The least room between the label and its control on one line; more whenever the row has it. */
+const CONTROL_GAP = spacing.space2;
 
 type MeasuredWidths = {
   inner?: number;
@@ -39,7 +39,9 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
     (key: keyof MeasuredWidths) => (event: LayoutChangeEvent) => {
       const next = event.nativeEvent.layout.width;
       setWidths((prev) =>
-        prev[key] !== undefined && Math.abs(prev[key] - next) <= 0.5 ? prev : { ...prev, [key]: next },
+        prev[key] !== undefined && Math.abs(prev[key] - next) <= 0.5
+          ? prev
+          : { ...prev, [key]: next },
       );
     },
     [],
@@ -56,9 +58,9 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
     widths.label !== undefined &&
     widths.control !== undefined &&
     (widths.icon ?? DEFAULT_ICON_WIDTH) +
-      spacing.space3 +
+      spacing.space2 +
       widths.label +
-      spacing.space3 +
+      CONTROL_GAP +
       widths.control >
       widths.inner;
 
@@ -68,7 +70,7 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
       : {
           transform: [
             {
-              translateY: -typography.bodyStrong.fontSize * fontScale * iconOpticalLiftEm(fontFamily),
+              translateY: -typography.bodyStrong.fontSize * fontScale * textLiftEm(fontFamily),
             },
           ],
         };
@@ -130,7 +132,8 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
 const useStyles = createStyles((t) => ({
   row: {
     minHeight: 44,
-    padding: spacing.space4,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space3,
     justifyContent: 'center',
   },
   inner: {
@@ -140,7 +143,7 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.space3,
+    gap: CONTROL_GAP,
   },
   stackedCol: {
     gap: spacing.space2,
@@ -148,7 +151,7 @@ const useStyles = createStyles((t) => ({
   headerGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.space3,
+    gap: spacing.space2,
   },
   label: {
     fontFamily: t.fontFamily,

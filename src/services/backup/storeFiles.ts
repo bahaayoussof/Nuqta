@@ -6,21 +6,24 @@ import { FileMode, type File } from 'expo-file-system';
 
 import {
   deleteDbFiles,
-  finishPendingSwap,
+  keepBrokenStore,
   NEXT_SUFFIX,
+  readSchemaVersion,
+  type SchemaVersion,
   schemaVersionFromBytes,
   sqlitePath,
   storeFile,
-} from '@/services/local/dbFiles';
-import { openDb, type Db, type SqlParam } from '@/services/local/db';
+} from '@/services/db/dbFiles';
+import { openDb, type Db, type SqlParam } from '@/services/db/db';
 import {
   closeLocalStore,
   createLocalStore,
+  currentStoreOrNull,
   type LocalStore,
   openLocalStore,
   STORE_FILE,
   tidyReferences,
-} from '@/services/local/localStore';
+} from '@/services/db/localStore';
 import {
   backfillSearchText,
   MIGRATION_3_BLOCKERS,
@@ -29,7 +32,7 @@ import {
   SCHEMA_VERSION,
   TABLE_COLUMNS,
   type RecordTable,
-} from '@/services/local/schema';
+} from '@/services/db/schema';
 import {
   OCCASION_NOTES_MAX_LENGTH,
   OCCASION_TITLE_MAX_LENGTH,
@@ -91,11 +94,19 @@ export function fileChunkReader(file: File): UploadSource {
 }
 
 /**
+ * A transaction whose occasion is gone keeps its person, amount and date, and only loses the
+ * occasion, like after deleting an occasion in the app. Dropping it lost real money records: one
+ * occasion with a damaged date took every gift of that wedding with it (audit Dec 24, #14).
+ */
+const UNLINK_MISSING_OCCASIONS = `UPDATE transactions SET occasion_id = NULL
+  WHERE occasion_id IS NOT NULL AND occasion_id NOT IN (SELECT id FROM occasions)`;
+
+/**
  * The rows migration 3 would refuse in the staged copy, dropped so the migration can run
  * instead of refusing the whole backup: rows that break the app's limits, and transactions
- * pointing at a person or occasion that is not there. The predicates are migration 3's own
- * (`MIGRATION_3_BLOCKERS`), so the cleanup drops exactly what the migration refuses — no
- * more, no less. Invalid rows go first: a transaction for a person dropped as invalid is an
+ * pointing at a person that is not there (one pointing at a missing occasion only loses the
+ * occasion). The predicates are migration 3's own (`MIGRATION_3_BLOCKERS`), so nothing the
+ * migration accepts is dropped. Invalid rows go first: a transaction for a person dropped as invalid is an
  * orphan, so the orphan pass runs after the invalid rows are gone. The dropped rows are
  * reported like a merge's skipped rows — never deleted from the backup file itself, only
  * from this staged copy, which is deleted after the merge or restore.
@@ -114,6 +125,7 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
     for (const blocker of MIGRATION_3_BLOCKERS) {
       if (blocker.reason === 'invalid_data') await drop(tx, blocker);
     }
+    await tx.execAsync(UNLINK_MISSING_OCCASIONS);
     for (const blocker of MIGRATION_3_BLOCKERS) {
       if (blocker.reason === 'orphaned_references') await drop(tx, blocker);
     }
@@ -123,23 +135,37 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
 
 /**
  * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file by
- * its bytes (backups are plain SQLite files, as every released version made them), a schema this app knows, SQLite's own integrity check, then any migrations to the
- * current schema. An old backup whose rows migration 3 would refuse is migrated anyway: the
- * rows are dropped from the staged copy and returned, so the caller can report them. Leaves
- * the checked file closed in place. Returns the rows dropped at stage time (empty when none).
+ * its bytes (backups are plain SQLite files, as every released version made them), a schema this
+ * app knows, then `checkStagedIncoming`. Returns the rows dropped at stage time (empty when none).
  */
 export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
-  const version = schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null });
-  if (version === 'absent' || version === 'unreadable' || version.version === 0) {
-    throw new BackupError('corrupt');
-  }
-  if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
+  assertKnownBackupVersion(
+    schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null }),
+  );
   await deleteDbFiles(INCOMING);
   try {
     storeFile(INCOMING).write(bytes);
   } catch (e) {
     throw toBackupError(e);
   }
+  return checkStagedIncoming();
+}
+
+function assertKnownBackupVersion(version: SchemaVersion): void {
+  if (version === 'absent' || version === 'unreadable' || version.version === 0) {
+    throw new BackupError('corrupt');
+  }
+  if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
+}
+
+/**
+ * Checks the file staged at `INCOMING`: no triggers or views (the app's schema has none, so a
+ * backup with one was not made by it, and their SQL would run inside this app; review Dec 23,
+ * item 8), SQLite's own integrity check, then any migrations to the current schema. An old backup
+ * whose rows migration 3 would refuse is migrated anyway: the rows are dropped from the staged
+ * copy and returned, so the caller can report them. Leaves the checked file closed in place.
+ */
+async function checkStagedIncoming(): Promise<SkippedRow[]> {
   let db;
   try {
     db = await openDb(INCOMING);
@@ -149,6 +175,10 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
   }
   let stagedSkipped: SkippedRow[] = [];
   try {
+    const [{ n: schemaCode }] = await db.getAllAsync<{ n: number }>(
+      "SELECT count(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')",
+    );
+    if (schemaCode > 0) throw new BackupError('corrupt');
     const check = await db.getAllAsync<{ integrity_check: string }>('PRAGMA integrity_check');
     if (check.length !== 1 || check[0].integrity_check !== 'ok') throw new BackupError('corrupt');
     try {
@@ -185,19 +215,20 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
 
 /**
  * Stages the downloaded backup (`DOWNLOAD_FILE`, written by `DriveClient.download`) for a
- * restore or merge, then deletes it. The file is read once — bounded by the download cap — and
- * never held in memory as a whole download. Returns the rows the staging dropped from the
- * staged copy (empty when none), for the caller to report.
+ * restore or merge. The file is moved into place, not read into memory: only its 100-byte header
+ * is read to learn its schema (review Dec 23, item 14). The download is gone afterwards, whatever
+ * happened. Returns the rows the staging dropped from the staged copy (empty when none).
  */
 export async function stageIncomingFile(): Promise<SkippedRow[]> {
-  let bytes: Uint8Array;
   try {
-    bytes = await storeFile(DOWNLOAD_FILE).bytes();
-  } catch (e) {
-    throw toBackupError(e);
-  }
-  try {
-    return await stageIncoming(bytes);
+    assertKnownBackupVersion(await readSchemaVersion(DOWNLOAD_FILE));
+    await deleteDbFiles(INCOMING);
+    try {
+      await storeFile(DOWNLOAD_FILE).move(storeFile(INCOMING));
+    } catch (e) {
+      throw toBackupError(e);
+    }
+    return await checkStagedIncoming();
   } finally {
     await deleteDbFiles(DOWNLOAD_FILE).catch(() => undefined);
   }
@@ -209,6 +240,8 @@ export async function stageIncomingFile(): Promise<SkippedRow[]> {
  */
 export async function replaceWithIncoming(): Promise<LocalStore> {
   try {
+    // No store is open: this one did not open (audit Dec 24, #13). Its file is kept.
+    if (currentStoreOrNull() === null) await keepBrokenStore(STORE_FILE);
     await deleteDbFiles(STORE_FILE + NEXT_SUFFIX);
     // `move` is an async native call (expo-file-system 57): without the await, the swap below
     // ran before the file was in place and a restore could end on an empty store.
@@ -217,7 +250,7 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
     throw toBackupError(e);
   }
   await closeLocalStore();
-  await finishPendingSwap(STORE_FILE);
+  // The open finishes the swap. If it fails here, the next read of any screen tries again.
   return openLocalStore();
 }
 
@@ -283,7 +316,69 @@ const INVALID_WHERE: Record<RecordTable, { where: string; params: SqlParam[] }> 
   },
 };
 
-/** Why a merge skipped a row: it breaks the app's limits, or it points at a person or occasion that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
+/**
+ * Ids of staged transactions whose person is not in the staged copy itself. For a restore the
+ * staged copy is the whole notebook, so such a row belongs to nobody (a merge also looks in this
+ * device's copy: `ORPHAN_TRANSACTION_IDS`).
+ */
+const RESTORE_ORPHAN_IDS = `
+  SELECT id FROM transactions WHERE person_id NOT IN (SELECT id FROM persons)
+`;
+
+/**
+ * Before a restore replaces the store with the staged backup: drops from the staged copy the rows
+ * a merge would skip (`INVALID_WHERE`: lengths, types, the amount range, real dates), then the
+ * transactions left with no person, and returns them so they are reported like a merge's. A
+ * transaction whose occasion was dropped stays, without the occasion.
+ * Staging alone only drops what migration 3 refuses, and a backup already at this schema runs no
+ * migration, so without this a restore took its rows on trust (review Dec 24). The backup file on
+ * Drive is never changed; only this staged copy, which the restore then moves into place.
+ */
+export async function dropInvalidIncomingRows(): Promise<SkippedRow[]> {
+  let db;
+  try {
+    db = await openDb(INCOMING);
+  } catch (e) {
+    throw new BackupError('corrupt', e);
+  }
+  const skipped: SkippedRow[] = [];
+  try {
+    await db.withExclusiveTransactionAsync(async (tx) => {
+      const drop = async (table: RecordTable, ids: string[], reason: SkippedReason) => {
+        for (const id of ids) {
+          skipped.push({ table, id, reason });
+          await tx.runAsync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+        }
+      };
+      for (const table of RECORD_TABLES) {
+        const { where, params } = INVALID_WHERE[table];
+        const rows = await tx.getAllAsync<{ id: string }>(
+          `SELECT id FROM ${table} WHERE ${where}`,
+          params,
+        );
+        await drop(
+          table,
+          rows.map((r) => r.id),
+          'invalid_data',
+        );
+      }
+      await tx.execAsync(UNLINK_MISSING_OCCASIONS);
+      const orphans = await tx.getAllAsync<{ id: string }>(RESTORE_ORPHAN_IDS);
+      await drop(
+        'transactions',
+        orphans.map((r) => r.id),
+        'orphaned_references',
+      );
+    });
+  } catch (e) {
+    throw toBackupError(e);
+  } finally {
+    await db.closeAsync().catch(() => undefined);
+  }
+  return skipped;
+}
+
+/** Why a merge skipped a row: it breaks the app's limits, or it points at a person that is in neither copy (an old backup or corrupt data — deleting a person deletes their transactions, so a live backup never holds one). */
 export type SkippedReason = 'invalid_data' | 'orphaned_references';
 
 /** One row a merge skipped: excluded from this merge, never deleted from the backup. */
@@ -293,9 +388,10 @@ export type SkippedRow = { table: RecordTable; id: string; reason: SkippedReason
 export type MergeResult = { changed: boolean; skipped: SkippedRow[] };
 
 /**
- * Ids of incoming transactions that point at a person or occasion in neither copy and deleted
- * in neither. A person or occasion the merge skips as invalid does not count as existing: a
- * transaction for it is an orphan too, not a row to merge and then delete.
+ * Ids of incoming transactions that point at a person in neither copy and deleted in neither. A
+ * person the merge skips as invalid does not count as existing: a transaction for them is an
+ * orphan too, not a row to merge and then delete. One whose occasion is missing or skipped is
+ * merged, and `tidyReferences` takes the occasion off it.
  */
 const ORPHAN_TRANSACTION_IDS = `
   SELECT t.id AS id FROM incoming.transactions t
@@ -303,11 +399,6 @@ const ORPHAN_TRANSACTION_IDS = `
     t.person_id NOT IN (SELECT id FROM main.persons UNION SELECT id FROM incoming.persons WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'persons'))
     AND t.person_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'persons')
     AND t.person_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'persons')
-  ) OR (
-    t.occasion_id IS NOT NULL
-    AND t.occasion_id NOT IN (SELECT id FROM main.occasions UNION SELECT id FROM incoming.occasions WHERE id NOT IN (SELECT id FROM temp.merge_skipped WHERE tbl = 'occasions'))
-    AND t.occasion_id NOT IN (SELECT id FROM incoming.deleted_records WHERE record_table = 'occasions')
-    AND t.occasion_id NOT IN (SELECT id FROM main.deleted_records WHERE record_table = 'occasions')
   );
 `;
 
@@ -316,8 +407,8 @@ const ORPHAN_TRANSACTION_IDS = `
  * deleted, a record only in one copy is kept, a record in both keeps the copy with the newer
  * `updated_at` (a tie keeps this device's). One transaction: all of it or nothing.
  *
- * A row that breaks the app's limits, or a transaction that points at a person or occasion in
- * neither copy, does not abort the merge: it is skipped (collected aside first, then excluded
+ * A row that breaks the app's limits, or a transaction that points at a person in neither copy,
+ * does not abort the merge: it is skipped (collected aside first, then excluded
  * from the merge) and reported in the returned `skipped` list, so the user can fix the source
  * and retry. A skipped row is never deleted from the backup — the backup file itself is never
  * modified; only this merge leaves it out. A transaction for a person the other copy deleted is
@@ -374,7 +465,7 @@ export async function mergeIncoming(store: LocalStore): Promise<MergeResult> {
           );
         }
       }
-      // Phase (a): transactions pointing at a person or occasion in neither copy. A row already
+      // Phase (a): transactions pointing at a person in neither copy. A row already
       // skipped as invalid keeps that reason (it is not counted twice).
       const orphans = await db.getAllAsync<{ id: string }>(ORPHAN_TRANSACTION_IDS);
       for (const row of orphans) {

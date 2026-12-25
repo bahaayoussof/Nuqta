@@ -4,7 +4,7 @@
 
 | Device | Details | Used for |
 |---|---|---|
-| **Physical phone** | OnePlus NE2215 (10T), Android 15 / API 35, build NE2215_15.0.0.1302(EX01), 1080×2412 @480 dpi, USB serial `6f0d74d8`; Wi-Fi 5 GHz (RSSI −51 dBm, 866 Mbps, validated). Offline = Wi-Fi disabled **and** airplane mode (this phone keeps Wi-Fi on in airplane mode). | 2026-12-02: performance (release), §3 English, F1, F3, F4, F6, F7, F9, F10, F11, F12 (en), F14 |
+| **Physical phone** | OnePlus NE2215 (10T), Android 15 / API 35, build NE2215_15.0.0.1302(EX01), 1080×2412 @480 dpi, USB serial `<serial>`; Wi-Fi 5 GHz (RSSI −51 dBm, 866 Mbps, validated). Offline = Wi-Fi disabled **and** airplane mode (this phone keeps Wi-Fi on in airplane mode). | 2026-12-02: performance (release), §3 English, F1, F3, F4, F6, F7, F9, F10, F11, F12 (en), F14 |
 | Emulator `Nuqta_API_34` | API 34, software GPU (swiftshader) | earlier runs (marked "emulator"); A/B byte-identity checks |
 
 Builds on the phone: `assembleRelease` (debug keystore). Temporary instrumented release builds for

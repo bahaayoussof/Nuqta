@@ -10,14 +10,12 @@ import { setBackupDeps } from '@/services/backup/backupService';
 import { readBackupState } from '@/services/backup/deviceState';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
-import * as gateModule from '@/features/store/useStoreGate';
+import * as sentry from '@/services/diagnostics/sentry';
+import * as gateModule from '@/features/startup/useStoreGate';
 import i18n from '@/i18n';
 
 import { openLocalHarness } from '../../helpers/localStoreHarness';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
-
-// Rendered screens over a real local store: 5 s timed out under full-suite load.
-jest.setTimeout(15_000);
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
@@ -202,6 +200,10 @@ test('"Backup found" uses the singular for one, in English and in Arabic', async
 
   await act(async () => tree?.unmount());
   qc.clear();
+  // Signed out again: a start that finds the account offers the backup by itself, without the button
+  // pressed below, and which of the two came first depended on the machine's load.
+  await AsyncStorage.clear();
+  resetSecureStoreMock();
   onDrive = [{ ...backup, persons: 1, occasions: 2, transactions: 3 }];
   await act(async () => {
     await i18n.changeLanguage('ar');
@@ -267,4 +269,18 @@ test('closing Google’s screen shows no error and stays on the welcome screen',
   await press(i18n.t('backup:start.continueWithGoogle'));
   expect(mockReplace).not.toHaveBeenCalled();
   expect(tree!.root.findAll((n) => n.props?.accessibilityRole === 'alert')).toHaveLength(0);
+});
+
+// Audit Dec 24, #26: the start button did nothing, with no message.
+test('a phone that cannot store the step says so, and the next tap tries again', async () => {
+  jest.spyOn(sentry, 'reportError').mockImplementation(() => undefined);
+  markStarted.mockRejectedValueOnce(new Error('disk'));
+  await render();
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(texts()).toContain(i18n.t('backup:errors.generic'));
+  expect(sentry.reportError).toHaveBeenCalledWith('start', expect.any(Error));
+
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(mockReplace).toHaveBeenCalledTimes(1);
 });

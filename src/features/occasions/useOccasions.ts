@@ -11,16 +11,23 @@ import {
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
-import { guardedMutate } from '@/features/persons/usePersons';
 import {
   invalidateTransactionNames,
   LOCAL_READ,
   occasionCountsQueryOptions,
-  transactionsListQueryOptions,
+  occasionTransactionsQueryOptions,
 } from '@/features/transactions/queries';
-import { LIST_PAGE_SIZE } from '@/services/local/localStore';
+import { useTapLock } from '@/hooks/useTapLock';
+import { todayIso } from '@/lib/dates';
+import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { OccasionInput } from '@/types/occasions';
+
+interface OccasionsPageParams {
+  query: string;
+  /** `YYYY-MM-DD`; part of the key, so the occasion on top is chosen again on a new day. */
+  today?: string;
+}
 
 /** TanStack Query keys for occasions. Every occasions mutation invalidates `all` (persons untouched). */
 export const occasionsKeys = {
@@ -28,7 +35,7 @@ export const occasionsKeys = {
   list: ['occasions', 'list'] as const,
   /** Every Occasions tab page, whatever the search. */
   pages: ['occasions', 'page'] as const,
-  page: (params: { query: string }) => ['occasions', 'page', params] as const,
+  page: (params: OccasionsPageParams) => ['occasions', 'page', params] as const,
   count: ['occasions', 'count'] as const,
   detail: (id: string) => ['occasions', 'detail', id] as const,
 };
@@ -56,14 +63,21 @@ export const occasionDetailQueryOptions = (id: string) =>
 
 /**
  * The Occasions tab page: SQL-paged occasions for one title search, newest date first, undated
- * last, each with its transaction count. The next offset comes from the matching total, so a
- * full last page costs no empty fetch.
+ * last, each with its transaction count and total. The next offset comes from the matching total,
+ * so a full last page costs no empty fetch. Without a search the first page also brings the
+ * occasion shown on top, so the two are always read together.
  */
-export const occasionsPageQueryOptions = (params: { query: string }) =>
+export const occasionsPageQueryOptions = (params: OccasionsPageParams) =>
   infiniteQueryOptions({
     queryKey: occasionsKeys.page(params),
-    queryFn: ({ pageParam }) =>
-      occasionsRepository.listOccasionsPage({ query: params.query, offset: pageParam }),
+    queryFn: async ({ pageParam }) => {
+      const onTop = pageParam === 0 && params.query.trim() === '';
+      const [page, featured] = await Promise.all([
+        occasionsRepository.listOccasionsPage({ query: params.query, offset: pageParam }),
+        onTop ? occasionsRepository.featuredOccasion(params.today ?? todayIso()) : null,
+      ]);
+      return { ...page, featured };
+    },
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.length * LIST_PAGE_SIZE;
@@ -112,7 +126,10 @@ export function saveOccasionMutationOptions(queryClient: QueryClient) {
       id
         ? occasionsRepository.updateOccasion(id, input)
         : occasionsRepository.createOccasion(input),
-    onSuccess: () => afterLocalWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterLocalWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -122,7 +139,10 @@ export function archiveOccasionMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: occasionsMutationKeys.archive,
     mutationFn: (id: string) => occasionsRepository.archiveOccasion(id),
-    onSuccess: () => afterLocalWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterLocalWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -148,12 +168,16 @@ export function useOccasions() {
  * the tab never holds more than its loaded pages. The full-list `useOccasions` stays for the
  * transaction forms' occasion picker, which must show every occasion.
  */
-export function useOccasionsPage({ query }: { query: string }) {
-  const pages = useInfiniteQuery(occasionsPageQueryOptions({ query }));
+export function useOccasionsPage(params: OccasionsPageParams) {
+  const pages = useInfiniteQuery(occasionsPageQueryOptions(params));
   const countQuery = useQuery(occasionsCountQueryOptions);
+  const featured = pages.data?.pages[0]?.featured ?? null;
   const occasions = useMemo(
-    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
-    [pages.data],
+    () =>
+      (pages.data?.pages ?? [])
+        .flatMap((page) => page.items)
+        .filter((occasion) => occasion.id !== featured?.id),
+    [pages.data, featured],
   );
   const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
   const failed = pages.isError ? pages.error : countQuery.error;
@@ -164,6 +188,9 @@ export function useOccasionsPage({ query }: { query: string }) {
     void refetchCount();
   }, [refetchPages, refetchCount]);
   return {
+    /** The occasion on top; null while searching, or when none has a date. */
+    featured,
+    /** The others. */
     occasions,
     total,
     totalAll: countQuery.data ?? 0,
@@ -191,18 +218,20 @@ const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 export function useOccasion(id: string) {
   const query = useQuery(occasionDetailQueryOptions(id));
   const counts = useQuery(occasionCountsQueryOptions);
-  const list = useQuery(transactionsListQueryOptions);
+  const list = useQuery(occasionTransactionsQueryOptions(id));
   const { refetch } = query;
+  const { refetch: refetchList } = list;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const transactions = useMemo(
-    () => (list.data ?? []).filter((t) => t.occasionId === id),
-    [list.data, id],
-  );
+  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
+  const transactions = useMemo(() => list.data ?? [], [list.data]);
   return {
     occasion: query.data ?? null,
     transactions,
+    // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #25).
+    transactionsFailed: list.isError && list.data === undefined,
+    retryTransactions,
     transactionCount: counts.data?.get(id) ?? 0,
-    loading: query.isPending && !query.isError,
+    loading: (query.isPending || (list.isPending && !list.isError)) && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
   };
@@ -218,14 +247,14 @@ export function useSaveOccasion(id?: string) {
   const router = useRouter();
   const mutation = useMutation(saveOccasionMutationOptions(queryClient));
   const { isPending, mutate } = mutation;
+  const lock = useTapLock();
 
   const save = useCallback(
     (input: OccasionInput) =>
-      guardedMutate(
-        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => router.back() }) },
-        { id, input },
+      lock.run(() =>
+        mutate({ id, input }, { onSuccess: () => router.back(), onError: lock.release }),
       ),
-    [id, isPending, mutate, router],
+    [id, lock, mutate, router],
   );
 
   return {
@@ -241,18 +270,17 @@ export function useArchiveOccasion(id: string) {
   const router = useRouter();
   const mutation = useMutation(archiveOccasionMutationOptions(queryClient));
   const { isPending, mutate, reset } = mutation;
+  const lock = useTapLock();
 
   const archive = useCallback(
     () =>
-      guardedMutate(
-        {
-          isPending,
-          mutate: (variables) =>
-            mutate(variables, { onSuccess: () => router.dismissTo('/occasions' as Href) }),
-        },
-        id,
+      lock.run(() =>
+        mutate(id, {
+          onSuccess: () => router.dismissTo('/occasions' as Href),
+          onError: lock.release,
+        }),
       ),
-    [id, isPending, mutate, router],
+    [id, lock, mutate, router],
   );
 
   return {

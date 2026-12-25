@@ -1,6 +1,6 @@
 // In-app privacy policy (Dec 12): the published policy, bundled for offline reading, in the app's
 // language; its links open, and the last line opens the public page Google and Play link to.
-import { Linking, Text } from 'react-native';
+import { Linking, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PrivacyPolicyScreen from '@/app/(app)/privacy';
@@ -79,6 +79,27 @@ test('English follows the app language', async () => {
   expect(all.join('\n')).toContain('except photos you choose to attach to a support message');
   expect(all).not.toContain(PRIVACY_POLICY.ar.title);
 });
+
+// Zaki, Dec 24: the Arabic sat at the left edge. In a right-to-left layout Android reads
+// `textAlign: 'right'` as the end edge, so the screen sets none and lets the layout align it.
+test.each([
+  ['ar', '\u200F'],
+  ['en', '\u200E'],
+] as const)(
+  '%s: no text sets its own side, and every line opens in the language',
+  async (lng, mark) => {
+    await i18n.changeLanguage(lng);
+    const tree = await render();
+    for (const node of tree.root.findAllByType(Text)) {
+      const { textAlign } = StyleSheet.flatten(node.props.style) ?? {};
+      expect([undefined, 'center']).toContain(textAlign); // the header's title is centred
+    }
+    const contact = texts(tree).find((s) => s.includes('Bahaa Youssof\n'))!;
+    const lines = contact.split('\n');
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) expect(line.startsWith(mark)).toBe(true);
+  },
+);
 
 test('links in the text open; the last line opens the public page', async () => {
   const tree = await render();

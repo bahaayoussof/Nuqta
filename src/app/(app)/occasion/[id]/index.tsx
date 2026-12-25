@@ -14,26 +14,31 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { Button } from '@/design-system/Button';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { Fab, FAB_CLEARANCE } from '@/design-system/Fab';
-import { Icon, type IconName } from '@/design-system/Icon';
-import { NotesCard } from '@/design-system/NotesCard';
-import { OccasionHeroCard } from '@/design-system/OccasionHeroCard';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { TransactionRow } from '@/design-system/TransactionRow';
+import { AppFlatList } from '@/components/AppFlatList';
+import { Button } from '@/components/Button';
+import { BottomSheet } from '@/components/BottomSheet';
+import { CountedTitle } from '@/components/CountedTitle';
+import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { HeaderCircleButton } from '@/components/HeaderCircleButton';
+import { Icon, type IconName } from '@/components/Icon';
+import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import {
+  LIST_BUTTON,
+  listButtonSlop,
+  SortButton,
+  useListButtonColors,
+} from '@/components/SortButton';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { TransactionCard } from '@/components/TransactionCard';
 import {
   createStyles,
-  icon,
   spacing,
   useColors,
   useElevationScheme,
   useHeaderDivider,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
 import {
@@ -41,60 +46,22 @@ import {
   useArchiveOccasion,
   useOccasion,
 } from '@/features/occasions/useOccasions';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
 
-function HeaderCircleButton({
-  icon: iconName,
-  accessibilityLabel,
-  onPress,
-  isDark,
-  iconColor,
-  borderColor,
-  backgroundColor,
-}: {
-  icon: IconName;
-  accessibilityLabel: string;
-  onPress: () => void;
-  isDark: boolean;
-  iconColor: string;
-  borderColor: string;
-  backgroundColor: string;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={spacing.space1}
-      style={({ pressed }) => [
-        styles.headerCircle,
-        {
-          backgroundColor,
-          borderColor,
-          opacity: pressed ? (isDark ? 0.75 : 0.85) : 1,
-          transform: [{ scale: pressed ? 0.95 : 1 }],
-        },
-      ]}
-    >
-      <Icon name={iconName} size={icon.size - spacing.space1} color={iconColor} />
-    </Pressable>
-  );
-}
-
-const HISTORY_BUTTON = 44;
-const HISTORY_GAP = 8;
+/** The open search field; the title's row is as high from the start, so opening moves nothing. */
+const SEARCH_FIELD = { height: 44, radius: 14 };
 const SEARCH_ANIMATION_MS = 240;
 
 /**
- * The «المعاملات» header: title, search and sort buttons. Search opens a field on the same row:
+ * The «المعاملات» header: title with its count, search and sort buttons. Search opens a field on the same row:
  * the title fades out, the field grows over its place and the sort button stays at the end edge.
  * Its × clears the query and closes it; so does Android back, before leaving the screen.
  */
 function HistoryHeader({
   title,
+  count,
   sortOrder,
   onToggleSort,
   query,
@@ -102,6 +69,8 @@ function HistoryHeader({
   searchable,
 }: {
   title: string;
+  /** Every transaction of the occasion, also while a search shows fewer. */
+  count: number;
   sortOrder: 'newest' | 'oldest';
   onToggleSort: () => void;
   query: string;
@@ -117,10 +86,8 @@ function HistoryHeader({
   const [progress] = useState(() => new Animated.Value(0));
   const inputRef = useRef<TextInputInstance>(null);
 
-  const buttonBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
-  const buttonBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
-  const iconColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const mutedColor = isDark ? '#748094' : colors.textMuted;
+  const { background: buttonBg, border: buttonBorder, icon: iconColor } = useListButtonColors();
+  const mutedColor = colors.textMuted;
 
   // Width can't use the native driver, so nothing else heavy runs during the slide: the keyboard
   // comes up once the field is open, and closing clears the query (re-filtering the list) after.
@@ -151,33 +118,12 @@ function HistoryHeader({
     return () => sub.remove();
   });
 
-  const openWidth = Math.max(HISTORY_BUTTON, rowWidth - HISTORY_BUTTON - HISTORY_GAP);
-  const fieldWidth = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [HISTORY_BUTTON, openWidth],
-  });
+  const openWidth = Math.max(LIST_BUTTON.size, rowWidth - LIST_BUTTON.size - LIST_BUTTON.gap);
+  const grow = (from: number, to: number) =>
+    progress.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   const titleOpacity = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   // The field's contents wait until it is mostly open, so they never show squeezed.
   const contentOpacity = progress.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
-
-  const sortButton = (
-    <Pressable
-      onPress={onToggleSort}
-      accessibilityRole="button"
-      accessibilityLabel={t(sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest')}
-      style={({ pressed }) => [
-        styles.historyButton,
-        {
-          backgroundColor: buttonBg,
-          borderColor: buttonBorder,
-          opacity: pressed ? 0.75 : 1,
-          transform: [{ scale: pressed ? 0.95 : 1 }],
-        },
-      ]}
-    >
-      <Icon name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'} size={16} color={iconColor} />
-    </Pressable>
-  );
 
   return (
     <View style={styles.historyHeader} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
@@ -187,19 +133,21 @@ function HistoryHeader({
         accessibilityElementsHidden={open}
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[styles.sectionTitle, { color: iconColor }]}
-        >
-          {title}
-        </Text>
+        <CountedTitle title={title} count={count} />
       </Animated.View>
       {searchable ? (
         <Animated.View
           style={[
             styles.searchBox,
-            { width: fieldWidth, backgroundColor: buttonBg, borderColor: buttonBorder },
+            {
+              width: grow(LIST_BUTTON.size, openWidth),
+              height: grow(LIST_BUTTON.size, SEARCH_FIELD.height),
+              borderRadius: grow(LIST_BUTTON.radius, SEARCH_FIELD.radius),
+              // Closed, the button is pressed from outside its box too (`hitSlop`).
+              overflow: open ? 'hidden' : 'visible',
+              backgroundColor: buttonBg,
+              borderColor: buttonBorder,
+            },
           ]}
         >
           {open ? (
@@ -246,25 +194,31 @@ function HistoryHeader({
               onPress={openSearch}
               accessibilityRole="button"
               accessibilityLabel={t('history.search')}
+              hitSlop={listButtonSlop('end', i18n.dir() === 'rtl')}
               style={({ pressed }) => [
                 styles.searchOpen,
                 { opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
               ]}
             >
-              <Icon name="search" size={16} color={iconColor} />
+              <Icon name="search" size={LIST_BUTTON.icon} color={iconColor} />
             </Pressable>
           )}
         </Animated.View>
       ) : null}
-      {sortButton}
+      <SortButton
+        order={sortOrder}
+        onPress={onToggleSort}
+        accessibilityLabel={t(sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest')}
+        besideAnother={searchable}
+      />
     </View>
   );
 }
 
 /**
- * Occasion Details: minimal circle-action header, full-width hero card with total amount and stats,
- * sortable transaction history in card surfaces, floating add-transaction FAB, notes, and delete
- * action at the bottom. No BottomNavigation.
+ * Occasion Details: minimal circle-action header, full-width hero card with the total and the
+ * note, sortable transaction history in card surfaces, floating add-transaction FAB, and
+ * delete action at the bottom. No BottomNavigation.
  */
 export default function OccasionDetailsScreen() {
   const styles = useStyles();
@@ -272,12 +226,11 @@ export default function OccasionDetailsScreen() {
   const { t, i18n } = useTranslation('occasions');
   const colors = useColors();
   const headerDividerStyle = useHeaderDivider();
-  const scheme = useElevationScheme();
-  const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { occasion, transactions, loading, error, retry } = useOccasion(id);
+  const { occasion, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
+    useOccasion(id);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -324,9 +277,6 @@ export default function OccasionDetailsScreen() {
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   const rows = !loading && !error && occasion ? foundTransactions : [];
 
-  const circleBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
-  const circleBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
-  const headerIconColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
   let body;
@@ -352,37 +302,48 @@ export default function OccasionDetailsScreen() {
           title={occasion.title}
           subtitle={subtitle || undefined}
           type={occasion.type}
-          totalMinor={totalMinor}
+          notes={occasion.notes}
+          totalMinor={transactionsFailed ? null : totalMinor}
           currencyLabel={currencyLabel}
-          transactionCount={transactions.length}
-          lastTransactionDate={transactions[0]?.date}
         />
 
-        <HistoryHeader
-          title={t('history.title')}
-          sortOrder={sortOrder}
-          onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-          query={query}
-          onQueryChange={setQuery}
-          searchable={transactions.length > 0}
-        />
-        {transactions.length === 0 ? (
-          <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
-        ) : foundTransactions.length === 0 ? (
+        {/* Transactions that could not be read: say so, never show a total of zero. */}
+        {transactionsFailed ? (
           <StateView
-            icon="search"
-            title={t('history.noResults.title')}
-            body={t('history.noResults.body')}
+            icon="alert"
+            title={t('transactions:loadFailed')}
+            action={{ label: t('retry'), onPress: retryTransactions }}
           />
-        ) : null}
+        ) : (
+          <>
+            <HistoryHeader
+              title={t('history.title')}
+              count={transactions.length}
+              sortOrder={sortOrder}
+              onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+              query={query}
+              onQueryChange={setQuery}
+              searchable={transactions.length > 0}
+            />
+            {transactions.length === 0 ? (
+              <StateView
+                icon="bill"
+                title={t('history.empty.title')}
+                body={t('history.empty.body')}
+              />
+            ) : foundTransactions.length === 0 ? (
+              <StateView
+                icon="search"
+                title={t('history.noResults.title')}
+                body={t('history.noResults.body')}
+              />
+            ) : null}
+          </>
+        )}
       </>
     );
     footer = (
       <View style={styles.footer}>
-        {occasion.notes ? (
-          <NotesCard title={t('details.notesTitle')} text={occasion.notes} />
-        ) : null}
-
         {occasion.archivedAt ? null : (
           <View style={styles.delete}>
             <Button
@@ -413,20 +374,12 @@ export default function OccasionDetailsScreen() {
           icon={backArrow}
           accessibilityLabel={t('details.back')}
           onPress={back}
-          isDark={isDark}
-          iconColor={headerIconColor}
-          borderColor={circleBorder}
-          backgroundColor={circleBg}
         />
         {occasion && !occasion.archivedAt ? (
           <HeaderCircleButton
             icon="pen"
             accessibilityLabel={t('details.edit')}
             onPress={() => router.push(`/occasion/${id}/edit` as Href)}
-            isDark={isDark}
-            iconColor={headerIconColor}
-            borderColor={circleBorder}
-            backgroundColor={circleBg}
           />
         ) : null}
       </View>
@@ -444,48 +397,17 @@ export default function OccasionDetailsScreen() {
           onScrollBeginDrag={hideToasts}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !occasion ? styles.grow : undefined}
           renderItem={({ item: tx }) => (
-            <View
-              style={[
-                styles.txCardShell,
-                {
-                  boxShadow: isDark
-                    ? '0 10px 24px rgba(0, 0, 0, 0.32)'
-                    : '0 4px 12px rgba(15, 23, 42, 0.06)',
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.txCard,
-                  {
-                    borderWidth: isDark ? 1 : 0,
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.045)' : 'transparent',
-                    backgroundColor: isDark ? '#121A24' : colors.surface,
-                  },
-                ]}
-              >
-                {isDark ? (
-                  <Svg style={StyleSheet.absoluteFill} accessible={false}>
-                    <Defs>
-                      <LinearGradient id="occasionTxCardBg" x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0" stopColor="#151E2A" />
-                        <Stop offset="1" stopColor="#121A24" />
-                      </LinearGradient>
-                    </Defs>
-                    <Rect width="100%" height="100%" fill="url(#occasionTxCardBg)" />
-                  </Svg>
-                ) : null}
-                <TransactionRow
-                  personName={tx.personName}
-                  amountMinor={tx.amountMinor}
-                  direction={tx.direction}
-                  occasionTitle={tx.occasionTitle}
-                  date={tx.date}
-                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-                />
-              </View>
-            </View>
+            <TransactionCard
+              personName={tx.personName}
+              amountMinor={tx.amountMinor}
+              direction={tx.direction}
+              occasionTitle={tx.occasionTitle}
+              date={tx.date}
+              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+            />
           )}
           ListFooterComponent={footer ?? undefined}
           ListFooterComponentStyle={styles.grow}
@@ -537,59 +459,36 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     paddingHorizontal: spacing.space4,
   },
-  headerCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     flexGrow: 1,
   },
   // The buttons sit at the end edge; the title lies under the row, so the field can take all of it.
   historyHeader: {
     marginTop: 24,
-    marginHorizontal: 20,
-    minHeight: HISTORY_BUTTON,
+    marginStart: 20,
+    // The last button lines up with the cards below.
+    marginEnd: spacing.space4,
+    minHeight: SEARCH_FIELD.height,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: HISTORY_GAP,
+    gap: LIST_BUTTON.gap,
   },
   historyTitleWrap: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     start: 0,
-    end: 2 * (HISTORY_BUTTON + HISTORY_GAP),
-    justifyContent: 'center',
-  },
-  sectionTitle: {
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 22,
-  },
-  historyButton: {
-    width: HISTORY_BUTTON,
-    height: HISTORY_BUTTON,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
+    end: 2 * (LIST_BUTTON.size + LIST_BUTTON.gap),
     justifyContent: 'center',
   },
   // The search button, and the field it grows into: glyph at the start, × at the end.
   searchBox: {
-    height: HISTORY_BUTTON,
-    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 13,
-    overflow: 'hidden',
   },
   searchRow: {
     flex: 1,
@@ -627,17 +526,7 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  txCardShell: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    borderRadius: 20,
-  },
-  txCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
+  // Delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {
     flexGrow: 1,
     gap: spacing.space4,
@@ -648,7 +537,7 @@ const useStyles = createStyles((t) => ({
     flexGrow: 1,
   },
   // Pinned to the bottom when the content is short; after the history when it is long.
-  // The padding keeps the last row or the notes clear of the FAB, which sits above this button.
+  // The padding keeps the last row clear of the FAB, which sits above this button.
   delete: {
     marginTop: 'auto',
     paddingTop: FAB_CLEARANCE - spacing.space4,

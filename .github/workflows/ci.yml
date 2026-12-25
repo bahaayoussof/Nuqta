@@ -7,6 +7,11 @@ on:
   pull_request:
   push:
     branches: [master]
+  # Weekly run, so a new advisory against packages we already have shows up
+  # even in a week with no pull requests.
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,19 +36,6 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-      # Audit L10: reports high (and above) vulnerabilities, but does NOT fail the build.
-      # `npm ci` above skips the audit, so this is the only place the count shows up.
-      # It used to be a hard gate (`npm audit --audit-level=high` without
-      # continue-on-error), which blocked typecheck/lint/tests from ever running while
-      # 46 vulnerabilities were open (7 high, 2 critical — e.g. zod <4.6.6 and ws
-      # inside React Native/Metro/Expo). With continue-on-error the findings stay
-      # visible in every run, but they no longer hide whether the code itself passes.
-      # The vulnerabilities are tracked separately and fixed in their own step
-      # (npm audit fix for the safe ones; zod/ws need manual decisions).
-      - name: Audit
-        continue-on-error: true
-        run: npm audit --audit-level=high
-
       - name: Typecheck
         run: npm run typecheck
 
@@ -52,3 +44,22 @@ jobs:
 
       - name: Tests
         run: npm test -- --ci
+
+  # Hard gate: any known vulnerability (low and up) fails this job. It runs as its own
+  # job, so typecheck, lint and tests above still report on their own. It reads only
+  # package-lock.json, so it needs no install. When a package has no fixed release in
+  # its chain, pin a patched version in package.json "overrides" (see css-select,
+  # parse5) instead of `npm audit fix --force`, which can downgrade jest-expo.
+  audit:
+    name: npm audit (no vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Audit
+        run: npm audit

@@ -3,10 +3,17 @@
 import { Directory } from 'expo-file-system';
 
 import { parseCsv } from '@/features/sheetImport/csv';
-import { buildReview, detectColumns, summarize, toTable } from '@/features/sheetImport/plan';
-import { exportSheet, SheetExportError } from '@/services/export/sheetExportService';
-import { importSheet } from '@/services/import/sheetImportRepository';
-import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/local/localStore';
+import {
+  buildReview,
+  detectColumns,
+  existingPeople,
+  reviewEntries,
+  summarize,
+  toTable,
+} from '@/features/sheetImport/plan';
+import { exportSheet, SheetExportError } from '@/services/sheetExport/sheetExportService';
+import { importSheet, listRecorded } from '@/services/sheetImport/sheetImportRepository';
+import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -112,7 +119,7 @@ it('saves one CSV in the picked folder and brings it back through the import', a
   setCurrentStore(store);
   const table = toTable(parseCsv(written[0].text))!;
   const review = buildReview(table, detectColumns(table), '2030-01-01');
-  const { toAdd } = summarize(review, new Set(), 'skip');
+  const { toAdd } = summarize(review, { existing: new Map(), recorded: new Set(), mode: 'add' });
   expect(await importSheet(toAdd)).toEqual({ persons: 1, transactions: 2 });
   const txs = await store.list('transaction');
   expect(txs.map((t) => [t.direction, t.amount_minor, t.transaction_date, t.note]).sort()).toEqual(
@@ -121,6 +128,27 @@ it('saves one CSV in the picked folder and brings it back through the import', a
       ['RECEIVED', 50000, '2026-06-01', 'نقطة الفرح'],
     ].sort(),
   );
+});
+
+it('on the same phone, every exported transaction starts unticked as already in the app', async () => {
+  const written = folder();
+  await exportSheet('ar', '2026-12-22');
+  const table = toTable(parseCsv(written[0].text))!;
+  const review = buildReview(table, detectColumns(table), '2030-01-01');
+  const people = (await store.list('person')).map((p) => ({ id: p.id, name: String(p.name) }));
+  const context = {
+    existing: existingPeople(people),
+    recorded: await listRecorded(),
+    mode: 'add' as const,
+  };
+  const rows = reviewEntries(review.items, context).filter((e) => e.kind === 'row');
+  expect(
+    rows.map((e) => e.kind === 'row' && [e.state.group, e.state.recorded, e.state.ticked]),
+  ).toEqual([
+    ['existing', 'same', false],
+    ['existing', 'same', false],
+  ]);
+  expect(summarize(review, context).toAdd).toEqual([]);
 });
 
 it('leaves out what was deleted', async () => {

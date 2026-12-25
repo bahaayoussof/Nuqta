@@ -5,15 +5,12 @@ import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import { countForm, DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import i18n from '@/i18n';
 import * as transactionsRepository from '@/services/transactions/transactionsRepository';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
-
-// Rendered screens over a real local store: 5 s timed out under full-suite load.
-jest.setTimeout(15_000);
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -164,4 +161,33 @@ test('English: the card names how many transactions go', async () => {
     'Delete Ali and 5 transactions',
   ]);
   expect(en('delete.withTransactionsHint')).toBe("They'll be removed for good");
+});
+
+// Audit Dec 24, #24: the warning about their transactions was missing when the list did not load.
+test('transactions that could not be read: no Delete until they are counted', async () => {
+  const { id } = await local.seedPerson({ name: 'محمد' });
+  await transactionsRepository.createTransaction({
+    direction: 'PAID',
+    amountMinor: 1000,
+    personId: id,
+    occasionId: null,
+    date: '2026-12-01',
+    note: null,
+  });
+  const read = jest
+    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .mockRejectedValue(new Error('disk'));
+  const { buttons, shown } = await openDelete(id);
+  const labels = () => buttons().map((b) => b.props.label);
+  expect(shown()).toContain(t('delete.countFailed'));
+  expect(labels()).not.toContain(t('delete.confirm'));
+
+  read.mockRestore();
+  await act(async () =>
+    buttons()
+      .find((b) => b.props.label === t('retry'))!
+      .props.onPress(),
+  );
+  await waitFor(() => labels().includes(t('delete.confirm')));
+  expect(shown()).toContain(t('delete.withTransactions.one', vars('محمد', 1)));
 });

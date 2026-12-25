@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 
 /**
  * Google authorization through Play Services' AuthorizationClient (Android). Tokens stay with
@@ -8,12 +8,25 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
  */
 export type NuqtaGoogleAuthNative = {
   /**
+   * Google's list of the accounts on the phone (`AccountPicker`), shown every time, also with one
+   * account. Resolves with the chosen email and signs nothing in; E_CANCELLED when it is closed.
+   * Missing from an older build.
+   */
+  chooseAccount?(): Promise<string>;
+  /**
    * Interactive: shows Google's account and consent screens when needed. `grantedScopes` is what
    * the user allowed (Google's consent lets them untick Drive); missing from an older build.
+   * With `account` (an email) Google asks for that account and skips the account chooser.
    */
-  authorize(scopes: string[]): Promise<{ accessToken: string; grantedScopes?: string[] }>;
-  /** Silent: null when the user must be asked again (consent removed, account gone). */
-  getAccessToken(scopes: string[]): Promise<string | null>;
+  authorize(
+    scopes: string[],
+    account?: string | null,
+  ): Promise<{ accessToken: string; grantedScopes?: string[] }>;
+  /**
+   * Silent: null when the user must be asked again (consent removed, account gone). With `account`
+   * the token is for that account; without it Google picks one, which may be another on the phone.
+   */
+  getAccessToken(scopes: string[], account?: string | null): Promise<string | null>;
   /** Drops a cached token so the next request gets a fresh one. */
   clearToken(token: string): Promise<void>;
 };

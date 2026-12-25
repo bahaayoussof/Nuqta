@@ -29,19 +29,22 @@
 // Sentry build, the privacy policy (bundled + published page) and the Play Data Safety form
 // must be updated — see the PR.
 import * as Sentry from '@sentry/react-native';
-import type { Event } from '@sentry/react-native';
+import type { Breadcrumb, Event } from '@sentry/react-native';
 
 /** The Nuqta Sentry project's DSN (public client key). Overridden by `EXPO_PUBLIC_SENTRY_DSN`. */
 export const DEFAULT_SENTRY_DSN =
   'https://55f474fca146b9bfbf0834c0cc3f3674@o4507870991351808.ingest.de.sentry.io/4512629321564240';
 
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-const PHONE_RE = /\+\d{7,15}|01[0-9]\d{8}/g;
-const LONG_NUMBER_RE = /\d{6,}/g;
+/** With or without spaces, dashes, dots or brackets between the digits: "+20 100 123-4567". */
+const PHONE_RE = /\(?(?:\+\d|(?<!\d)0\d)(?:[\s\-.)]{0,2}\d){7,13}/g;
+const LONG_NUMBER_RE = /\d{6,}|\d(?:[\s\-]?\d){8,}/g;
+const EASTERN_DIGITS_RE = /[٠-٩۰-۹]/g;
 
 function redact(text: string | undefined): string | undefined {
   if (!text) return text;
   return text
+    .replace(EASTERN_DIGITS_RE, (digit) => String(digit.charCodeAt(0) & 0xf))
     .replace(EMAIL_RE, '[email]')
     .replace(PHONE_RE, '[phone]')
     .replace(LONG_NUMBER_RE, '[number]');
@@ -71,21 +74,46 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
   return event;
 }
 
+/**
+ * Strips a breadcrumb as it is recorded, not only when an event is sent: the SDK copies JS
+ * breadcrumbs to the native side, and a native crash report is sent from there without passing
+ * `beforeSend` (review Dec 23, item 6). Its data (request URLs with Drive file ids, touch paths)
+ * goes, and its message is redacted like an event's. Exported for tests.
+ */
+export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
+  return { ...crumb, data: undefined, message: redact(crumb.message) };
+}
+
 /** Starts Sentry error reporting with the configured DSN (`EXPO_PUBLIC_SENTRY_DSN` wins). */
 export function initSentry(): void {
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
+    // Test noise from a debug build would hide real crashes (audit Dec 24, #27).
+    enabled: !__DEV__,
+    environment: __DEV__ ? 'development' : 'production',
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
   });
+}
+
+/** "local store: io ← no local store open": an error's message and those of its causes. */
+export function errorChain(error: unknown): string {
+  const messages: string[] = [];
+  for (let e = error; e != null && messages.length < 5; e = (e as { cause?: unknown }).cause) {
+    messages.push(e instanceof Error ? e.message : String(e));
+  }
+  return messages.join(' ← ');
 }
 
 /**
  * Reports an unexpected error (a programming error, or a store failure the user only sees as a
  * generic failure). Expected, user-facing failures (offline, drive_full, permission, ...) are NOT
  * reported: they are not bugs and would spam the project. Reporting never throws.
+ * A debug build sends nothing, so there it writes the error, with what caused it, to the console.
  */
 export function reportError(scope: string, error: unknown): void {
+  if (__DEV__ && process.env.NODE_ENV !== 'test') console.warn(`[${scope}] ${errorChain(error)}`);
   try {
     Sentry.captureException(error instanceof Error ? error : new Error(String(error)), {
       tags: { scope },

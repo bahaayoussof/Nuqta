@@ -61,6 +61,19 @@ export function formatPhoneDisplay(value: string, country?: CountryCode): string
   }
 }
 
+/**
+ * A stored number as the phone field shows it: the number alone, since its country's code stands
+ * beside it (`+201012345678` → `010 12345678`). As it is stored when it is not a whole `+` number, or
+ * when the short form would not read back as the very same number.
+ */
+export function phoneForField(stored: string): { text: string; country: CountryCode } {
+  const phone = parsePhone(stored);
+  const country = phone?.country;
+  if (!country) return { text: stored, country: defaultCountry() };
+  const text = stored.startsWith('+') && phone.isValid() ? phone.formatNational() : stored;
+  return { text: toE164(text, country) === stored ? text : stored, country };
+}
+
 /** While typing: the formatted text and the country the digits point to (a typed `+966…`). */
 export function formatAsYouType(value: string, country: CountryCode) {
   const typer = new AsYouType(country);

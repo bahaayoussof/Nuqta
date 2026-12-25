@@ -1,9 +1,7 @@
-// 005 T041 (US1): Add transaction — the form's real React Hook Form pipeline, the save mutation
-// behind the screen and the screen's view-model helpers (repo precedent: no rendered screens).
-import { MutationObserver, QueryClient } from '@tanstack/react-query';
+// 005 T041 (US1): Add transaction — the form's real React Hook Form pipeline and the screen's
+// view-model helpers (repo precedent: no rendered screens).
 import { createFormControl, type FieldErrors } from 'react-hook-form';
 
-import { guardedMutate } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
@@ -17,16 +15,9 @@ import {
   personPickerOptions,
   recordScreenState,
 } from '@/features/transactions/TransactionForm';
-import { saveTransactionMutationOptions } from '@/features/transactions/useTransactions';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
-
-import { openLocalHarness } from '../../helpers/localStoreHarness';
-
-jest.mock('expo-crypto', () => ({
-  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
-}));
 
 const person = (id: string, over: Partial<Person> = {}): Person =>
   ({
@@ -95,35 +86,6 @@ test('valid values reach onSubmit as minor units', async () => {
     personId: 'p1',
     occasionId: null,
   });
-});
-
-test('double tap on save → one transaction (US1 #10)', async () => {
-  const local = await openLocalHarness();
-  const personId = (await local.seedPerson({ name: 'Ali' })).id;
-  const qc = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
-  });
-  const observer = new MutationObserver(qc, saveTransactionMutationOptions(qc));
-  const input: TransactionInput = {
-    direction: 'PAID',
-    amountMinor: 500,
-    personId,
-    occasionId: null,
-    date: '2026-12-01',
-    note: null,
-  };
-  const mutation = {
-    get isPending() {
-      return observer.getCurrentResult().isPending;
-    },
-    mutate: (v: { input: TransactionInput }) => void observer.mutate(v),
-  };
-  guardedMutate(mutation, { input });
-  guardedMutate(mutation, { input });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(await local.store.list('transaction')).toHaveLength(1);
-  expect((await local.writes()).filter((o) => o.entity === 'transaction')).toHaveLength(1);
-  local.close();
 });
 
 test('no active persons → noPersons state; any active person → form', () => {

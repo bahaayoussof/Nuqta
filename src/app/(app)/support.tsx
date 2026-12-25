@@ -6,14 +6,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { FormGroup } from '@/design-system/FormGroup';
-import { FormScreen } from '@/design-system/FormScreen';
-import { Icon } from '@/design-system/Icon';
-import { SegmentedControl } from '@/design-system/SegmentedControl';
-import { TextInput } from '@/design-system/TextInput';
-import { Toast, ToastOverlay } from '@/design-system/Toast';
+import { AppHeader } from '@/components/AppHeader';
+import { BottomSheet } from '@/components/BottomSheet';
+import { FormGroup } from '@/components/FormGroup';
+import { FormScreen } from '@/components/FormScreen';
+import { Icon } from '@/components/Icon';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { TextInput } from '@/components/TextInput';
+import { Toast, ToastOverlay } from '@/components/Toast';
 import {
   componentSize,
   createStyles,
@@ -22,7 +22,7 @@ import {
   radius,
   spacing,
   useColors,
-} from '@/design-system/tokens';
+} from '@/theme/tokens';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
 import {
@@ -31,7 +31,7 @@ import {
   supportKindLabel,
   type SupportKind,
 } from '@/features/support/supportEmail';
-import { useTimedFlag } from '@/lib/useTimedFlag';
+import { useTimedFlag } from '@/hooks/useTimedFlag';
 import {
   sendSupportMessage,
   SUPPORT_EMAIL,
@@ -60,6 +60,7 @@ export default function SupportScreen() {
   const [message, setMessage] = useState('');
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [messageError, setMessageError] = useState(false);
+  const [attempts, setAttempts] = useState(0);
   const [sending, setSending] = useState(false);
   const [noMailApp, setNoMailApp] = useState(false);
   const [result, setResult] = useState<Exclude<SupportSendResult, 'cancelled' | 'unavailable'>>();
@@ -93,6 +94,7 @@ export default function SupportScreen() {
   };
 
   const send = async () => {
+    setAttempts((n) => n + 1);
     if (!message.trim()) {
       setMessageError(true);
       return;
@@ -162,6 +164,7 @@ export default function SupportScreen() {
           onSave={() => void send()}
           pending={sending}
           errorText={null}
+          attempts={attempts}
         >
           <FormGroup>
             <View style={styles.groupedRow}>

@@ -4,11 +4,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
-import { Appearance, Linking, Text } from 'react-native';
+import { Appearance, Linking, StyleSheet, Text } from 'react-native';
+import Svg from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { SettingsRow } from '@/components/SettingsRow';
+import { Wordmark } from '@/components/Wordmark';
+import { FadedAvatar } from '@/features/backup/FadedAvatar';
+import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
@@ -16,9 +23,14 @@ import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
+/** Focus effects of the screen and its tour, to run as when the tab comes into view again. */
+const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack }),
-  useFocusEffect: () => {},
+  useRouter: () => ({ push: mockPush, back: mockBack, navigate: mockNavigate }),
+  useFocusEffect: (effect: () => void) => {
+    mockFocus.add(effect);
+  },
 }));
 // jest-expo's expo-constants mock has no expoConfig.version.
 jest.mock('expo-constants', () => ({
@@ -28,12 +40,6 @@ jest.mock('expo-constants', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-
-// The first test pays for the screen's first render (React, i18n's settings copy, the backup
-// and delete sheets). On a CI runner this file already took about 11.5 s on master, and on
-// Dec 19 the first test went past Jest's default 5 s and the rest failed after it. Locally the
-// whole file runs in about 3 s, so nothing hangs; this only gives that cold start room.
-jest.setTimeout(15_000);
 
 const APP_VERSION: string = jest.requireActual('../../../app.json').expo.version;
 const CREDIT = 'Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.';
@@ -51,8 +57,10 @@ beforeEach(async () => {
   qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
   });
+  mockFocus.clear();
   mockPush.mockClear();
   mockBack.mockClear();
+  mockNavigate.mockClear();
   setColorScheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
 });
 
@@ -79,8 +87,8 @@ const render = async (el: ReactElement) => {
   return tree;
 };
 
-const texts = (tree: ReactTestRenderer) =>
-  tree.root.findAllByType(Text).map((n) => String(n.props.children));
+const texts = (tree: ReactTestRenderer | ReactTestInstance) =>
+  ('root' in tree ? tree.root : tree).findAllByType(Text).map((n) => String(n.props.children));
 
 const hasText = (node: ReactTestInstance, text: string) =>
   node.findAllByType(Text).some((n) => n.props.children === text);
@@ -99,14 +107,19 @@ const radio = (tree: ReactTestRenderer, label: string, group = 'المظهر') =
     )
     .find((n) => n.props?.accessibilityRole === 'radio' && hasText(n, label));
 
+const hero = (tree: ReactTestRenderer) =>
+  tree.root.find((n) => n.props?.testID === 'settings-hero' && n.props.onPress);
+
 describe('Settings screen', () => {
-  test('(a) every row in order, labels only over 2+ rows; no account or sync rows', async () => {
+  test('(a) every row in order, under its heading', async () => {
     const tree = await render(<SettingsScreen />);
     // Labels via i18n so a copy change does not break the order check.
     const k = (key: string) => i18n.t(`settings:${key}`);
-    const expected = [
+    expect(texts(tree)).toEqual([
+      i18n.t('common:nav.settings'),
       k('rows.account'),
-      k('sections.preferences'),
+      i18n.t('backup:screen.link'),
+      'التفضيلات',
       k('rows.appearance'),
       k('appearance.system'),
       k('appearance.light'),
@@ -114,18 +127,19 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
-      k('sections.privacy'),
-      k('rows.privacy'),
-      k('sections.about'),
+      k('rows.import'),
+      'المساعدة',
       k('rows.about'),
-      // The app tour again sits under About, not in the first card (owner, Dec 17).
-      k('rows.homeTour'),
+      'شرح التطبيق',
       k('rows.support'),
+      k('rows.privacy'),
       k('rows.deleteAccount'),
-    ];
-    expect(texts(tree).filter((s) => expected.includes(s))).toEqual(expected);
-    expect(texts(tree)).not.toContain('تصدير البيانات');
-    expect(texts(tree)).not.toContain('لسه هيتعمل');
+    ]);
+    const headings = tree.root
+      .findAllByType(Text)
+      .filter((n) => n.props.accessibilityRole === 'header')
+      .map((n) => n.props.children);
+    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'المساعدة']));
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
@@ -145,32 +159,58 @@ describe('Settings screen', () => {
     expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
-  test('(b) the Account row opens the Google account and backup screen', async () => {
+  test('(b) the hero opens the Google account and backup screen', async () => {
     const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
+    expect(hero(tree).props.accessibilityRole).toBe('button');
+    await act(async () => hero(tree).props.onPress());
     expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
-    expect(texts(tree)).not.toContain('لسه هيتعمل');
   });
 
-  test('(c) the header has no screen icon and no account button', async () => {
+  test('(c) the header has no screen icon', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
-    // The one control labelled "Account" is the Account row in the list, not a header button.
-    const accountButtons = tree.root.findAll(
-      (n) =>
-        n.props?.accessibilityLabel === i18n.t('settings:rows.account') &&
-        typeof n.props?.onPress === 'function',
-    );
-    const handlers = new Set(accountButtons.map((n) => n.props.onPress));
-    expect(handlers.size).toBe(1);
-    await act(async () => accountButtons[0].props.onPress());
-    expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
   });
 
   test('(d) About row opens About', async () => {
     const tree = await render(<SettingsScreen />);
     await act(async () => pressableWith(tree, i18n.t('settings:rows.about')).props.onPress());
     expect(mockPush).toHaveBeenCalledWith('/(app)/about');
+  });
+
+  test('(d) the app tour starts again on Home', async () => {
+    await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
+    await AsyncStorage.setItem('onboarding.settingsTour.v1', '1');
+    const tree = await render(<SettingsScreen />);
+    await act(async () => pressableWith(tree, i18n.t('settings:rows.homeTour')).props.onPress());
+    expect(mockNavigate.mock.calls).toEqual([['/(app)/(tabs)']]);
+    expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
+    expect(await AsyncStorage.getItem('onboarding.settingsTour.v1')).toBeNull();
+  });
+
+  test('(d) the rows are 50 high, so that the screen shows whole; the same row elsewhere keeps its 54', async () => {
+    const tree = await render(<SettingsScreen />);
+    const rows = tree.root.findAllByType(SettingsRow);
+    expect(rows).toHaveLength(6);
+    const heightOf = (row: ReactTestInstance) => {
+      const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
+      const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);
+      return 22 + 2 * (paddingVertical ?? padding);
+    };
+    expect(new Set(rows.map(heightOf))).toEqual(new Set([50]));
+    const elsewhere = await render(<SettingsRow icon="book" label="x" onPress={() => {}} />);
+    expect(heightOf(elsewhere.root.findByType(SettingsRow))).toBe(54);
+  });
+
+  test('(d) the tour points at the appearance row, then at the replay row', async () => {
+    const tree = await render(<SettingsScreen />);
+    const { steps } = tree.root.findByType(SectionTour).props;
+    const inside = (ref: { current: unknown }, label: string) =>
+      tree.root
+        .findAll((n) => typeof n.type !== 'string' && n.instance === ref.current && n.instance)
+        .some((n) => hasText(n, label));
+    expect(steps).toHaveLength(2);
+    expect(inside(steps[0].target, i18n.t('settings:rows.appearance'))).toBe(true);
+    expect(inside(steps[1].target, i18n.t('settings:rows.homeTour'))).toBe(true);
   });
 
   test('(e) no Version row in Settings (the version is on About)', async () => {
@@ -203,9 +243,9 @@ describe('Settings screen', () => {
   });
 });
 
-// 2026-12-18: the Account row is its title only; a one-line note above the card says when the
-// last backup was (green / amber) or that it failed (red, tap to retry). Exact Arabic copy.
-describe('Settings backup note', () => {
+// 2026-12-25: the account hero, one low row: the name, and under it when the last backup was (green /
+// amber) or that it failed (red). Information only, no button. Exact Arabic copy.
+describe('Settings account hero', () => {
   const ATTEMPT = Date.UTC(2026, 11, 16, 20, 5);
   /** Noon, `daysAgo` calendar days before today (no flake around midnight). */
   const noon = (daysAgo: number) => {
@@ -219,68 +259,119 @@ describe('Settings backup note', () => {
       'nuqta.backup',
       JSON.stringify({ linkedEmail: 'me@example.com', ...state }),
     );
-  const noteOf = (tree: ReactTestRenderer) =>
-    tree.root.findAll((n) => n.props?.testID === 'backup-note' && n.props.accessibilityRole);
   const iconTone = (tree: ReactTestRenderer) =>
     tree.root
       .findAll((n) => String(n.props?.testID ?? '').startsWith('backup-note-icon-'))
       .map((n) => n.props.testID)[0];
 
-  test('no Google account: no note, and the row shows its title only', async () => {
+  test('no Google account: the word Account, a grey cloud and how to link', async () => {
     const tree = await render(<SettingsScreen />);
-    expect(noteOf(tree)).toHaveLength(0);
-    const row = pressableWith(tree, i18n.t('settings:rows.account'));
-    expect(row.findAllByType(Text)).toHaveLength(1);
+    expect(texts(hero(tree))).toEqual(['الحساب', 'اربط حساب Google']);
+    expect(iconTone(tree)).toBe('backup-note-icon-none');
+    expect(hero(tree).props.accessibilityLabel).toBe('الحساب, اربط حساب Google');
   });
 
-  test('backed up today: green, with the time, and not tappable', async () => {
+  test('linked: the name on one line, no email, and nothing backed up yet', async () => {
+    await putState({ linkedName: 'زكي' });
+    const tree = await render(<SettingsScreen />);
+    expect(texts(hero(tree))).toEqual(['زكي', 'لسه ما اتعملتش نسخة']);
+    expect(iconTone(tree)).toBe('backup-note-icon-none');
+    expect(hero(tree).props.accessibilityLabel).toBe('الحساب, زكي, لسه ما اتعملتش نسخة');
+    expect(hero(tree).findAllByType(Text)[0].props.numberOfLines).toBe(1);
+  });
+
+  test('a name typed without Google shows with the way to link', async () => {
+    qc.setQueryData(['profile'], { displayName: ' منى ', currency: 'EGP' });
+    const tree = await render(<SettingsScreen />);
+    expect(texts(hero(tree))).toEqual(['منى', 'اربط حساب Google']);
+  });
+
+  test('the account has to sign in again: said in red, and the hero opens it', async () => {
+    await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ linked: true }));
+    const tree = await render(<SettingsScreen />);
+    expect(texts(tree)).toContain('النسخ واقف. ادخل بحساب Google تاني');
+    expect(iconTone(tree)).toBe('backup-note-icon-failed');
+    await act(async () => hero(tree).props.onPress());
+    expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
+  });
+
+  test('backed up today: green, with the time', async () => {
     const today = noon(0);
     await putState({ lastSuccessAt: today, lastAttemptAt: today });
     const tree = await render(<SettingsScreen />);
     expect(texts(tree)).toContain(`آخر نسخة: النهارده، ${formatTime(today, 'ar')}`);
     expect(iconTone(tree)).toBe('backup-note-icon-ok');
-    expect(noteOf(tree)[0].props.accessibilityRole).toBe('text');
-    // The row keeps its title only.
-    const row = pressableWith(tree, i18n.t('settings:rows.account'));
-    expect(row.findAllByType(Text)).toHaveLength(1);
   });
 
-  test('older than 3 days: amber', async () => {
+  test('nothing new since the last backup: green however old it is', async () => {
     const old = noon(4);
     await putState({ lastSuccessAt: old, lastAttemptAt: old });
+    jest.spyOn(backupService, 'hasUnsavedChanges').mockResolvedValue(false);
     const tree = await render(<SettingsScreen />);
     expect(texts(tree)).toContain('آخر نسخة: من 4 أيام');
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+  });
+
+  // Zaki, Dec 25. The tab stays mounted while people and transactions change on other screens.
+  test('a change made elsewhere turns it amber on coming back, and a backup turns it green', async () => {
+    const today = noon(0);
+    await putState({ lastSuccessAt: today, lastAttemptAt: today });
+    const unsaved = jest.spyOn(backupService, 'hasUnsavedChanges').mockResolvedValue(false);
+    const tree = await render(<SettingsScreen />);
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
+
+    unsaved.mockResolvedValue(true);
+    await act(async () => mockFocus.forEach((effect) => effect()));
+    await tick();
     expect(iconTone(tree)).toBe('backup-note-icon-stale');
+
+    // What every backup does when it ends (`refreshState`).
+    unsaved.mockResolvedValue(false);
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ['backup'] });
+    });
+    await tick();
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
-  test('failed: red, and a tap backs up again', async () => {
-    await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError: 'offline' });
-    const backupNow = jest
-      .spyOn(backupService, 'backupNow')
-      .mockResolvedValue({ kind: 'backed_up' } as never);
+  test('while the check is still running: green, never amber for a moment', async () => {
+    const old = noon(4);
+    await putState({ lastSuccessAt: old, lastAttemptAt: old });
+    jest.spyOn(backupService, 'hasUnsavedChanges').mockReturnValue(new Promise(() => {}));
     const tree = await render(<SettingsScreen />);
-    expect(texts(tree)).toContain('النسخة ما اتحفظتش. دوس عشان تحاول تاني');
-    expect(iconTone(tree)).toBe('backup-note-icon-failed');
-    await act(async () => noteOf(tree)[0].props.onPress());
-    await tick();
-    expect(backupNow).toHaveBeenCalledTimes(1);
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
-  test('permission missing: the row and the retry open Google’s consent, never the screen', async () => {
-    await putState({ lastError: 'permission' });
-    const enable = jest
-      .spyOn(backupService, 'enableDrive')
-      .mockResolvedValue({ kind: 'backed_up' } as never);
+  test('no نُقْطة wordmark in the row: it stays on the Account screen (Zaki, Dec 25)', async () => {
     const tree = await render(<SettingsScreen />);
-    expect(iconTone(tree)).toBe('backup-note-icon-failed');
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.account')).props.onPress());
-    await tick();
-    expect(enable).toHaveBeenCalledTimes(1);
-    await act(async () => noteOf(tree)[0].props.onPress());
-    await tick();
-    expect(enable).toHaveBeenCalledTimes(2);
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(tree.root.findAllByType(Wordmark)).toHaveLength(0);
+  });
+
+  // The Account screen has the retry of each (tests/integration/backup/backup-screen.test.tsx).
+  test.each(['offline', 'permission', 'drive_full'])(
+    'failed (%s): said in red with no button, and the hero opens the Account screen',
+    async (lastError) => {
+      await putState({ lastSuccessAt: ATTEMPT - 1000, lastAttemptAt: ATTEMPT, lastError });
+      const backupNow = jest.spyOn(backupService, 'backupNow');
+      const enable = jest.spyOn(backupService, 'enableDrive');
+      const tree = await render(<SettingsScreen />);
+      expect(texts(hero(tree))).toContain('النسخة ما اتحفظتش');
+      expect(iconTone(tree)).toBe('backup-note-icon-failed');
+      expect(hero(tree).findAllByType(Button)).toHaveLength(0);
+      await act(async () => hero(tree).props.onPress());
+      expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
+      expect(backupNow).not.toHaveBeenCalled();
+      expect(enable).not.toHaveBeenCalled();
+    },
+  );
+
+  test('the person icon has the colour of the scheme, not black, on Android too', async () => {
+    const tree = await render(<SettingsScreen />);
+    const avatar = tree.root.findByType(FadedAvatar);
+    // An icon inside an Svg takes this Svg's colour on Android, whatever its own is.
+    expect(avatar.findAllByType(Svg)[0].props.color).toBe(
+      avatar.findAllByType(Icon)[0].props.color,
+    );
   });
 });
 
@@ -294,7 +385,7 @@ describe('Settings danger zone', () => {
     const tree = await render(<SettingsScreen />);
     const rows = texts(tree);
     expect(rows.indexOf(i18n.t('settings:rows.deleteAccount'))).toBeGreaterThan(
-      rows.indexOf(i18n.t('settings:rows.support')),
+      rows.indexOf(i18n.t('settings:rows.privacy')),
     );
     expect(texts(tree)).not.toContain(sheetTitle());
 
@@ -352,12 +443,14 @@ describe('About screen', () => {
     expect(en.about.p4).toBe('Nuqta is your gift-money book.');
   });
 
-  test('(h3) the app version, x.y.z only, is the last line, under the credit', async () => {
+  test('(h3) the app version, x.y.z only, sits under the credit, then the update it runs', async () => {
     const all = texts(await render(<AboutScreen />));
-    expect(all[all.length - 1]).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
-    expect(all[all.length - 1]).toContain(APP_VERSION);
+    const version = all[all.length - 2];
+    expect(version).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
+    expect(version).toContain(APP_VERSION);
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(all.indexOf(CREDIT)).toBe(all.length - 2);
+    expect(all[all.length - 1]).toBe(i18n.t('settings:about.updateNone'));
+    expect(all.indexOf(CREDIT)).toBe(all.length - 3);
   });
 
   test('(i) Back returns', async () => {

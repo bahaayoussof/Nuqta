@@ -1,15 +1,13 @@
 {
   "sections": {
-    "data": "Data",
     "preferences": "Preferences",
-    "privacy": "Privacy",
-    "about": "About the app"
+    "help": "Help"
   },
   "rows": {
     "import": "Import from a sheet",
     "export": "Export to a sheet",
     "account": "Account",
-    "homeTour": "Show the app tour again",
+    "homeTour": "App tour",
     "appearance": "Appearance",
     "language": "Language",
     "privacy": "Privacy policy",
@@ -35,7 +33,9 @@
     "p4": "Nuqta is your gift-money book.",
     "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "update": "Update {{id}} {{date}}",
+    "updateNone": "No updates since it was installed"
   },
   "privacy": {
     "title": "Privacy policy",
@@ -114,6 +114,8 @@
     "back": "Back",
     "close": "Close",
     "readFailed": "We couldn't read this file. Make sure it's a CSV file.",
+    "tooBig": "This file is too big. The limit is 5 MB.",
+    "badLetters": "The letters in this file can't be read. Save it as CSV in UTF-8 (Google Sheets does this by itself) and choose it again.",
     "empty": "The file is empty.",
     "noRows": "The file only has a header row, with no rows under it.",
     "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
@@ -127,7 +129,12 @@
       "hint": "Usual columns: Name, Paid, Received, Notes.",
       "button": "Choose a CSV file",
       "another": "Choose another file",
-      "rows": "{{n}} rows",
+      "rows": {
+        "one": "1 row",
+        "two": "2 rows",
+        "few": "{{n}} rows",
+        "many": "{{n}} rows"
+      },
       "next": "Continue"
     },
     "columns": {
@@ -163,24 +170,39 @@
     },
     "review": {
       "title": "Review the import",
-      "total": "To add: paid {{paid}} · received {{received}}",
+      "toAdd": "To add",
+      "paidTotal": "Paid {{amount}}",
+      "receivedTotal": "Received {{amount}}",
       "totalsMatch": "Matches the sheet's totals row.",
       "totalsMismatch": "Differs from the sheet's totals row.",
       "columns": "Columns",
-      "columnsValue": "Matched",
       "all": "All ({{n}})",
       "paid": "Paid ({{n}})",
       "received": "Received ({{n}})",
-      "existing": "Names you already have: {{names}} ({{rows}} rows)",
-      "skipExisting": "Skip them",
-      "createExisting": "New person",
-      "willSkip": "Already there, will be skipped",
-      "flagged": "Rows to fix before they can be added: {{n}}",
+      "group": {
+        "fix": "Need fixing ({{n}})",
+        "existing": "Already in Nuqta ({{n}})",
+        "new": "New people ({{n}})"
+      },
+      "existingTitle": "People already in Nuqta",
+      "existingAdd": "Add to them",
+      "existingAddHint": "The transactions go to the same people",
+      "existingCreate": "New person",
+      "existingCreateHint": "Makes another person with the same name",
+      "sharedName": "Several people have this name, will be skipped",
+      "recorded": "You already have this transaction",
+      "recordedAmount": "You already have one with this amount",
       "empty": "This sheet has no amounts.",
       "noName": "No name",
       "include": "Add",
       "edit": "Edit",
       "add": "Add",
+      "addCount": {
+        "one": "Add 1 transaction",
+        "two": "Add 2 transactions",
+        "few": "Add {{n}} transactions",
+        "many": "Add {{n}} transactions"
+      },
       "nothing": "No rows will be added."
     },
     "issues": {
@@ -188,6 +210,7 @@
       "nameTooLong": "Name longer than 100 characters",
       "badAmount": "The amount isn't a valid number",
       "negativeAmount": "The amount is negative",
+      "badDate": "The date couldn't be read; pick it in Edit",
       "noteTooLong": "Note longer than 500 characters"
     },
     "edit": {
@@ -198,12 +221,23 @@
       "save": "Save"
     },
     "done": {
-      "title": "Import finished",
-      "added": "Added: {{n}}",
-      "people": "New people: {{n}}",
-      "skipped": "Skipped: {{n}}",
-      "failed": "Failed: {{n}}",
-      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "title": "Import summary",
+      "count": {
+        "added": "{{n}} added",
+        "addedSingle": "{{n}} added",
+        "skipped": "{{n}} skipped",
+        "failed": "{{n}} failed"
+      },
+      "column": {
+        "name": "Name",
+        "amount": "Amount",
+        "status": "Status"
+      },
+      "status": {
+        "added": "Added",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
       "finish": "Done",
       "again": "Import another file"
     }

@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { Button } from '@/design-system/Button';
-import { FormGroup } from '@/design-system/FormGroup';
-import { SettingsRow } from '@/design-system/SettingsRow';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { Button } from '@/components/Button';
+import { FormGroup } from '@/components/FormGroup';
+import { SettingsRow } from '@/components/SettingsRow';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { countForm } from '@/lib/countForm';
 import { todayIso } from '@/lib/dates';
 import {
@@ -17,7 +17,7 @@ import {
   readExportData,
   SheetExportError,
   type SheetExportOutcome,
-} from '@/services/export/sheetExportService';
+} from '@/services/sheetExport/sheetExportService';
 
 /**
  * Settings → Export to a sheet (owner, Dec 22): one button picks a folder on the phone and saves

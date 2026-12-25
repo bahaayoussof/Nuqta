@@ -1,50 +1,41 @@
 import { useState } from 'react';
+import { Controller, FormProvider, type Resolver, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { TextInput as RNTextInput, Text, View } from 'react-native';
+import { Keyboard } from 'react-native';
+import { z } from 'zod';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { DatePickerSheet } from '@/design-system/DatePickerSheet';
-import {
-  ReceiptAmountInput,
-  ReceiptCard,
-  ReceiptRow,
-  TransactionDirectionSegment,
-} from '@/design-system/ReceiptCard';
-import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { ReceiptRow } from '@/components/ReceiptCard';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
-import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
-import { formatCalendarDate, todayIso } from '@/lib/dates';
-import { type AmountError, amountInputChange, formatAmountInput, parseAmount } from '@/lib/money';
+import {
+  ReceiptDateSheet,
+  ReceiptForm,
+  type ReceiptFormValues,
+  ReceiptTextInput,
+} from '@/features/transactions/ReceiptForm';
+import { receiptFields } from '@/features/transactions/schemas';
+import { formatAmountInput } from '@/lib/money';
+import { cleanName } from '@/lib/names';
+import { zodFormResolver } from '@/lib/zodFormResolver';
 
-import { amountInputText, type Direction, type ImportItem } from './plan';
+import { amountInputText, type ImportItem } from './plan';
 
-const AMOUNT_MESSAGE: Record<AmountError, string> = {
-  required: 'transactions:validation.amountRequired',
-  invalid: 'transactions:validation.amountInvalid',
-  tooSmall: 'transactions:validation.amountTooSmall',
-  tooLarge: 'transactions:validation.amountTooLarge',
-  decimals: 'transactions:validation.amountDecimals',
-};
-
-interface Draft {
-  direction: Direction;
-  amount: string;
-  name: string;
-  date: string;
-  note: string;
-}
-
-const draftOf = (item: ImportItem | null): Draft | null =>
-  item
-    ? {
-        direction: item.direction,
-        amount:
-          item.amountMinor !== null ? formatAmountInput(amountInputText(item.amountMinor)) : '',
-        name: item.name,
-        date: item.date,
-        note: item.note,
-      }
-    : null;
+/** The transaction form's checks, with a typed name in place of a chosen person. */
+const rowSchema = z.object({
+  ...receiptFields,
+  name: z
+    .string()
+    .transform(cleanName)
+    .pipe(
+      z
+        .string()
+        .min(1, 'settings:sheetImport.edit.nameRequired')
+        .max(PERSON_NAME_MAX_LENGTH, 'settings:sheetImport.edit.nameTooLong'),
+    ),
+});
+type RowValues = ReceiptFormValues & { name: string };
+type RowInput = z.output<typeof rowSchema>;
+const rowResolver = zodFormResolver(rowSchema) as unknown as Resolver<RowValues, unknown, RowInput>;
 
 interface EditItemSheetProps {
   item: ImportItem | null;
@@ -53,183 +44,114 @@ interface EditItemSheetProps {
 }
 
 /**
- * Step 4 (owner spec, figure 7): one review row in the transaction card's language — the type
- * segment, the big amount with ج.م, then الشخص، التاريخ، ملاحظة — and حفظ. A row the sheet left
- * unreadable is fixed here; saving checks it the way the transaction form does. The date picker
- * replaces this sheet while it is open (two sheets can't stack), and the draft stays.
+ * Step 4 (owner spec, figure 7): one review row in the add-transaction form itself (`ReceiptForm`;
+ * Zaki, Dec 25), on a sheet. Two rows differ, because of what an import row is: the person is a
+ * typed name, who may not exist yet, and there is no occasion. A row the sheet left unreadable is
+ * fixed here.
  */
 export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
-  const styles = useStyles();
-  const colors = useColors();
-  const isDark = useElevationScheme() === 'dark';
-  const { t, i18n } = useTranslation();
-  const rtl = i18n.dir() === 'rtl';
-  const [draft, setDraft] = useState<Draft | null>(() => draftOf(item));
-  const [picking, setPicking] = useState(false);
-  const [tried, setTried] = useState(false);
-  // A new row starts a fresh draft (state reset while rendering, not in an effect).
-  const [draftFor, setDraftFor] = useState(item);
-  if (draftFor !== item) {
-    setDraftFor(item);
-    setDraft(draftOf(item));
-    setPicking(false);
-    setTried(false);
+  // Every opening is a new form; the last one stays while its sheet slides out.
+  const [last, setLast] = useState({ item, open: item !== null, opening: 0 });
+  if (item !== null && !(last.open && last.item === item)) {
+    setLast({ item, open: true, opening: last.opening + 1 });
+  } else if (item === null && last.open) {
+    setLast({ ...last, open: false });
   }
+  return last.item ? (
+    <RowSheet
+      key={last.opening}
+      item={last.item}
+      visible={last.open}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  ) : null;
+}
 
-  const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = isDark ? '#5C6678' : colors.textMuted;
+function RowSheet({
+  item,
+  visible,
+  onClose,
+  onSave,
+}: {
+  item: ImportItem;
+  visible: boolean;
+  onClose: () => void;
+  onSave: (item: ImportItem) => void;
+}) {
+  const { t } = useTranslation();
+  /** The calendar replaces this sheet while it is open (two sheets can't stack). */
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(false);
+  const form = useForm<RowValues, unknown, RowInput>({
+    resolver: rowResolver,
+    defaultValues: {
+      direction: item.direction,
+      amount: formatAmountInput(amountInputText(item.amountMinor)),
+      name: item.name,
+      date: item.date,
+      note: item.note,
+    },
+  });
 
-  const parsed = draft ? parseAmount(draft.amount) : null;
-  const name = draft?.name.trim() ?? '';
-  const nameError =
-    name === ''
-      ? t('settings:sheetImport.edit.nameRequired')
-      : name.length > PERSON_NAME_MAX_LENGTH
-        ? t('settings:sheetImport.edit.nameTooLong')
-        : undefined;
-  const amountError = parsed && !parsed.ok ? t(AMOUNT_MESSAGE[parsed.error]) : undefined;
-  const noteError =
-    (draft?.note.trim().length ?? 0) > TRANSACTION_NOTE_MAX_LENGTH
-      ? t('transactions:validation.noteTooLong')
-      : undefined;
-  const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-
-  const save = () => {
-    setTried(true);
-    if (!item || !draft || !parsed?.ok || nameError || noteError) return;
+  const save = ({ direction, amount, name, date, note }: RowInput) =>
     onSave({
       ...item,
-      direction: draft.direction,
-      amountMinor: parsed.minor,
+      direction,
+      amountMinor: amount,
       amountProblem: null,
-      name: name.replace(/\s+/g, ' '),
-      date: draft.date,
-      note: draft.note.trim(),
-      included: true,
+      name,
+      date,
+      dateProblem: false,
+      dateAssumed: item.dateAssumed && !picked,
+      note: note ?? '',
+      // Their own tick stays; else the edited row is judged afresh.
+      included: item.included || null,
     });
-  };
-
-  const show = (error?: string) => (tried ? error : undefined);
 
   return (
-    <>
+    <FormProvider {...form}>
       <BottomSheet
-        visible={item !== null && draft !== null && !picking}
+        fill="content"
+        card={false}
+        visible={visible && !picking}
         title={t('settings:sheetImport.edit.title')}
         closeAccessibilityLabel={t('settings:sheetImport.close')}
         onClose={onClose}
-        primaryAction={
-          draft ? { label: t('settings:sheetImport.edit.save'), onPress: save } : undefined
-        }
       >
-        {draft ? (
-          <View style={styles.body}>
-            <TransactionDirectionSegment
-              value={draft.direction}
-              onChange={(direction) => set({ direction })}
-              receivedLabel={t('transactions:direction.received')}
-              paidLabel={t('transactions:direction.paid')}
-            />
-            <ReceiptCard
-              amountLabel={t('transactions:form.amount')}
-              currencyLabel={t('transactions:form.currency')}
-              amountSlot={
-                <ReceiptAmountInput
-                  value={draft.amount}
-                  onChangeText={(text) => set({ amount: amountInputChange(draft.amount, text) })}
-                  color={primaryTextColor}
-                  placeholderColor={placeholderColor}
-                  accessibilityLabel={`${t('transactions:form.amount')}, ${t('transactions:form.currency')}`}
-                />
-              }
-              amountFooter={
-                show(amountError) ? (
-                  <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-                    {amountError}
-                  </Text>
-                ) : null
-              }
-            >
-              <ReceiptRow label={t('transactions:form.person')} errorText={show(nameError)}>
-                <RNTextInput
-                  placeholder={t('settings:sheetImport.edit.personPlaceholder')}
-                  placeholderTextColor={placeholderColor}
-                  value={draft.name}
-                  onChangeText={(text) => set({ name: text })}
-                  accessibilityLabel={t('transactions:form.person')}
-                  style={[
-                    styles.input,
-                    { color: primaryTextColor, textAlign: rtl ? 'right' : 'left' },
-                  ]}
-                />
-              </ReceiptRow>
+        <ReceiptForm
+          onOpenDate={() => {
+            Keyboard.dismiss();
+            setPicking(true);
+          }}
+          saveLabel={t('settings:sheetImport.edit.save')}
+          onSave={() => void form.handleSubmit(save)()}
+        >
+          <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
               <ReceiptRow
-                label={t('transactions:form.date')}
-                value={formatCalendarDate(draft.date, i18n.language)}
-                onPress={() => setPicking(true)}
-              />
-              <ReceiptRow label={t('transactions:form.note')} isLast errorText={show(noteError)}>
-                <RNTextInput
-                  multiline
-                  placeholder={t('transactions:form.notePlaceholder')}
-                  placeholderTextColor={placeholderColor}
-                  value={draft.note}
-                  onChangeText={(text) => set({ note: text })}
-                  accessibilityLabel={t('transactions:form.note')}
-                  style={[
-                    styles.input,
-                    { color: primaryTextColor, textAlign: rtl ? 'right' : 'left' },
-                  ]}
+                label={t('transactions:form.person')}
+                errorText={fieldState.error?.message ? t(fieldState.error.message) : undefined}
+              >
+                <ReceiptTextInput
+                  placeholder={t('settings:sheetImport.edit.personPlaceholder')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  accessibilityLabel={t('transactions:form.person')}
                 />
               </ReceiptRow>
-            </ReceiptCard>
-          </View>
-        ) : null}
+            )}
+          />
+        </ReceiptForm>
       </BottomSheet>
-
-      <DatePickerSheet
-        visible={picking}
-        title={t('transactions:form.date')}
-        closeAccessibilityLabel={t('settings:sheetImport.close')}
+      <ReceiptDateSheet
+        visible={visible && picking}
         onClose={() => setPicking(false)}
-        selected={draft?.date ?? null}
-        onSelect={(iso) => {
-          set({ date: iso });
-          setPicking(false);
-        }}
-        clearLabel={t('occasions:date.today')}
-        onClear={() => {
-          set({ date: todayIso() });
-          setPicking(false);
-        }}
-        navigationLabels={{
-          prevMonth: t('occasions:date.prevMonth'),
-          nextMonth: t('occasions:date.nextMonth'),
-          prevYear: t('occasions:date.prevYear'),
-          nextYear: t('occasions:date.nextYear'),
-        }}
-        todayLabel={t('occasions:date.today')}
+        onPick={() => setPicked(true)}
       />
-    </>
+    </FormProvider>
   );
 }
-
-const useStyles = createStyles((t) => ({
-  // The sheet's card adds no padding.
-  body: { padding: spacing.space4, gap: spacing.space4 },
-  error: {
-    marginTop: 8,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    lineHeight: t.typography.secondary.lineHeight,
-  },
-  input: {
-    marginTop: 4,
-    padding: 0,
-    fontFamily: t.fontFamily,
-    fontSize: 14.5,
-    lineHeight: 20,
-    fontWeight: '500',
-  },
-}));

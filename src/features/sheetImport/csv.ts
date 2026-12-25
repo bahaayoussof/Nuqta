@@ -1,9 +1,10 @@
 /**
  * Reads a spreadsheet saved as CSV (Google Sheets: File → Download → CSV) into rows of cells.
  * Quoted cells may hold the separator, line breaks and doubled quotes (RFC 4180). The separator is
- * a comma, a semicolon or a tab, whichever the first line uses most outside quotes. A leading
- * byte-order mark is dropped and every cell is trimmed, of spaces and of the invisible direction
- * marks a sheet (or Nuqta's own export) puts around a value.
+ * a comma, a semicolon or a tab, whichever the first line that has any uses most outside quotes (a
+ * title line above the headers can have none). A leading byte-order mark is dropped and every
+ * cell is trimmed, of spaces and of the invisible direction marks a sheet (or Nuqta's own export)
+ * puts around a value.
  */
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^﻿/, '');
@@ -64,10 +65,21 @@ function detectSeparator(text: string): string {
   let quoted = false;
   for (const ch of text) {
     if (ch === '"') quoted = !quoted;
-    else if (!quoted && (ch === '\n' || ch === '\r')) break;
-    else if (!quoted && counts.has(ch)) counts.set(ch, counts.get(ch)! + 1);
+    else if (!quoted && (ch === '\n' || ch === '\r')) {
+      if ([...counts.values()].some((n) => n > 0)) break;
+    } else if (!quoted && counts.has(ch)) counts.set(ch, counts.get(ch)! + 1);
   }
   let best = ',';
   for (const [sep, n] of counts) if (n > counts.get(best)!) best = sep;
   return best;
+}
+
+/**
+ * The file isn't UTF-8 (an old Excel saves Arabic as Windows-1256): its letters came out as the
+ * replacement character, or with a zero byte between them (UTF-16). A stray one in a good file is
+ * let through.
+ */
+export function hasUnreadableLetters(text: string): boolean {
+  const bad = text.match(/[\uFFFD\u0000]/g)?.length ?? 0;
+  return bad > 0 && bad * 100 > text.length;
 }

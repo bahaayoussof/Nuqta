@@ -1,6 +1,6 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 
-import { BottomNavigation, type BottomTabName } from '@/design-system/BottomNavigation';
+import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 
 /** Route name → canonical tab. All five canonical tabs have a route (010). */
 const tabNames: Record<string, BottomTabName> = {

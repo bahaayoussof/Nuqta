@@ -13,6 +13,7 @@ const NAMESPACES = [
   'transactions',
   'home',
   'settings',
+  'changelog',
 ] as const;
 
 type Namespace = (typeof NAMESPACES)[number];
@@ -28,6 +29,7 @@ const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {
     transactions: () => require('./locales/ar/transactions.json'),
     home: () => require('./locales/ar/home.json'),
     settings: () => require('./locales/ar/settings.json'),
+    changelog: () => require('./locales/ar/changelog.json'),
   },
   en: {
     backup: () => require('./locales/en/backup.json'),
@@ -37,6 +39,7 @@ const LOCALES: Record<'ar' | 'en', Record<Namespace, () => ResourceKey>> = {
     transactions: () => require('./locales/en/transactions.json'),
     home: () => require('./locales/en/home.json'),
     settings: () => require('./locales/en/settings.json'),
+    changelog: () => require('./locales/en/changelog.json'),
   },
 };
 

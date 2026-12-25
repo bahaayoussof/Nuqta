@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { TransactionHeader } from '@/design-system/ReceiptCard';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { DiscardSheet } from '@/components/DiscardSheet';
+import { TransactionHeader } from '@/components/ReceiptCard';
+import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
-import { PersonForm } from '@/features/persons/PersonForm';
-import { usePersons, useSavePerson } from '@/features/persons/usePersons';
+import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
+import { usePersons } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
@@ -33,23 +35,32 @@ export default function NewTransactionScreen() {
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
-  const { persons, loading: personsLoading } = usePersons();
-  const { occasions, loading: occasionsLoading } = useOccasions();
+  const {
+    persons,
+    loading: personsLoading,
+    error: personsError,
+    retry: retryPersons,
+  } = usePersons();
+  const {
+    occasions,
+    loading: occasionsLoading,
+    error: occasionsError,
+    retry: retryOccasions,
+  } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(undefined, () => router.back());
 
   const [addingPerson, setAddingPerson] = useState(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string | undefined>(undefined);
-  const {
-    save: savePerson,
-    saving: savingPerson,
-    errorKey: personErrorKey,
-  } = useSavePerson(undefined, (person) => {
-    setSelectedPersonId(person.id);
-    setAddingPerson(false);
-  });
+  const guard = useLeaveGuard(() => router.back());
 
   const isLoading = personsLoading || occasionsLoading;
-  const showEmptySheet = isLoading || recordScreenState(persons) === 'noPersons';
+  // A list that could not be read is not "no people yet" (audit Dec 24, #25).
+  const failed = personsError !== null || occasionsError !== null;
+  const retry = () => {
+    if (personsError) retryPersons();
+    if (occasionsError) retryOccasions();
+  };
+  const showEmptySheet = isLoading || failed || recordScreenState(persons) === 'noPersons';
 
   return (
     <>
@@ -61,6 +72,13 @@ export default function NewTransactionScreen() {
       >
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.state} />
+        ) : failed ? (
+          <StateView
+            compact
+            icon="alert"
+            title={t('form.loadFailed')}
+            action={{ label: t('retry'), onPress: retry }}
+          />
         ) : (
           <StateView
             compact
@@ -76,7 +94,7 @@ export default function NewTransactionScreen() {
           <TransactionHeader
             variant="close"
             title={t('form.titleNew')}
-            onPress={() => router.back()}
+            onPress={guard.close}
             accessibilityLabel={t('form.close')}
           />
           <TransactionForm
@@ -90,19 +108,20 @@ export default function NewTransactionScreen() {
             onSubmit={save}
             pending={saving}
             errorKey={errorKey}
+            onDirtyChange={guard.onDirtyChange}
           />
+          <DiscardSheet {...guard.sheet} />
         </View>
       )}
 
-      <BottomSheet
-        fill
+      <AddPersonSheet
         visible={addingPerson}
-        title={t('persons:form.addTitle')}
-        closeAccessibilityLabel={t('persons:form.close')}
         onClose={() => setAddingPerson(false)}
-      >
-        <PersonForm onSubmit={savePerson} pending={savingPerson} errorKey={personErrorKey} />
-      </BottomSheet>
+        onAdded={(person) => {
+          setSelectedPersonId(person.id);
+          setAddingPerson(false);
+        }}
+      />
     </>
   );
 }

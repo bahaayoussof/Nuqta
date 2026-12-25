@@ -10,17 +10,17 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { AppHeader } from '@/design-system/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/design-system/Fab';
-import { FilterChips } from '@/design-system/FilterChips';
-import { SearchInput } from '@/design-system/SearchInput';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { TransactionRow } from '@/design-system/TransactionRow';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { AppFlatList } from '@/components/AppFlatList';
+import { AppHeader } from '@/components/AppHeader';
+import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
+import { FilterChips } from '@/components/FilterChips';
+import { SearchInput } from '@/components/SearchInput';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { TransactionRow } from '@/components/TransactionRow';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { SectionTour } from '@/features/onboarding/SectionTour';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import {
   filterReducer,
   INITIAL_FILTER_STATE,

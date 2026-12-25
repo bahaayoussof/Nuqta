@@ -9,7 +9,8 @@ import {
 import { useCallback, useMemo } from 'react';
 
 import { occasionsKeys } from '@/features/occasions/useOccasions';
-import { guardedMutate, personsKeys } from '@/features/persons/usePersons';
+import { personsKeys } from '@/features/persons/usePersons';
+import { useTapLock } from '@/hooks/useTapLock';
 import * as repository from '@/services/transactions/transactionsRepository';
 import type { TransactionInput } from '@/types/transactions';
 
@@ -78,7 +79,10 @@ export function saveTransactionMutationOptions(queryClient: QueryClient) {
     mutationKey: transactionsMutationKeys.save,
     mutationFn: ({ id, input }: SaveTransactionVariables) =>
       id ? repository.updateTransaction(id, input) : repository.createTransaction(input),
-    onSuccess: () => afterTransactionWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterTransactionWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -87,7 +91,10 @@ export function archiveTransactionMutationOptions(queryClient: QueryClient) {
   return {
     mutationKey: transactionsMutationKeys.archive,
     mutationFn: (id: string) => repository.archiveTransaction(id),
-    onSuccess: () => afterTransactionWrite(queryClient),
+    onSuccess: () => {
+      // Not returned: the screen closes without waiting for every list to read again.
+      void afterTransactionWrite(queryClient);
+    },
     networkMode: 'always' as const,
   };
 }
@@ -165,10 +172,13 @@ export function useRecentTransactions() {
 
 export function useTransaction(id: string) {
   const query = useQuery(transactionDetailQueryOptions(id));
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
   return {
     transaction: query.data ?? null,
     loading: query.isPending && !query.isError,
     error: query.isError ? transactionsErrorKey(query.error) : null,
+    retry,
   };
 }
 
@@ -177,13 +187,13 @@ export function useSaveTransaction(id?: string, onSaved?: () => void) {
   const queryClient = useQueryClient();
   const mutation = useMutation(saveTransactionMutationOptions(queryClient));
   const { isPending, mutate } = mutation;
+  const lock = useTapLock();
   const save = useCallback(
     (input: TransactionInput) =>
-      guardedMutate(
-        { isPending, mutate: (variables) => mutate(variables, { onSuccess: () => onSaved?.() }) },
-        { id, input },
+      lock.run(() =>
+        mutate({ id, input }, { onSuccess: () => onSaved?.(), onError: lock.release }),
       ),
-    [id, isPending, mutate, onSaved],
+    [id, lock, mutate, onSaved],
   );
   return {
     save,
@@ -196,13 +206,10 @@ export function useArchiveTransaction(id: string, onArchived?: () => void) {
   const queryClient = useQueryClient();
   const mutation = useMutation(archiveTransactionMutationOptions(queryClient));
   const { isPending, mutate, reset } = mutation;
+  const lock = useTapLock();
   const archive = useCallback(
-    () =>
-      guardedMutate(
-        { isPending, mutate: (v) => mutate(v, { onSuccess: () => onArchived?.() }) },
-        id,
-      ),
-    [id, isPending, mutate, onArchived],
+    () => lock.run(() => mutate(id, { onSuccess: () => onArchived?.(), onError: lock.release })),
+    [id, lock, mutate, onArchived],
   );
   return {
     archive,

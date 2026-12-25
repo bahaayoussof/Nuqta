@@ -2,12 +2,14 @@
 // so the next start is a first run (the start screen). The language and appearance stay: they set
 // how the phone shows the app, not what the user wrote in it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 
-import { deleteDbFiles, NEXT_SUFFIX } from '@/services/local/dbFiles';
-import { legacyStoreFiles } from '@/services/local/legacyStore';
-import { closeLocalStore, STORE_FILE } from '@/services/local/localStore';
+import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
+import { legacyStoreFiles } from '@/services/db/legacyStore';
+import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
 
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
+import { DOWNLOAD_FILE } from './driveClient';
 import { INCOMING, SNAPSHOT } from './storeFiles';
 
 /** Kept: `LANGUAGE_KEY` (features/settings/language) and `APPEARANCE_KEY` (…/appearance). */
@@ -21,11 +23,36 @@ export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance'];
  * backups themselves first.
  */
 export async function eraseDevice(): Promise<void> {
-  await closeLocalStore();
-  const files = [STORE_FILE, STORE_FILE + NEXT_SUFFIX, SNAPSHOT, INCOMING, ...legacyStoreFiles()];
-  for (const file of files) await deleteDbFiles(file);
-  await eraseSecureState();
-  const keys = await AsyncStorage.getAllKeys();
-  await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
-  resetDeviceIdCache();
+  await closeLocalStore(async () => {
+    // DOWNLOAD_FILE: a restore stopped between Drive's download and staging leaves a plain copy of
+    // the backup behind (review Dec 23, item 7).
+    const files = [
+      STORE_FILE,
+      STORE_FILE + NEXT_SUFFIX,
+      SNAPSHOT,
+      INCOMING,
+      DOWNLOAD_FILE,
+      ...legacyStoreFiles(),
+      ...brokenStoreFiles(),
+    ];
+    for (const file of files) await deleteDbFiles(file);
+    await deletePickedImages();
+    await eraseSecureState();
+    const keys = await AsyncStorage.getAllKeys();
+    await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
+    resetDeviceIdCache();
+  });
+}
+
+/**
+ * The photos picked for a support message: the image picker copies each one into the app's cache
+ * and never deletes it. Best effort: the cache is the phone's to clear too.
+ */
+async function deletePickedImages(): Promise<void> {
+  try {
+    const cache = FileSystem.cacheDirectory;
+    if (cache) await FileSystem.deleteAsync(`${cache}ImagePicker`, { idempotent: true });
+  } catch {
+    // Nothing to tell the user: the account is erased either way.
+  }
 }

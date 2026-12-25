@@ -1,11 +1,12 @@
-// Generated from the published policy page (bahaa.qzz.io/nuqta/privacy/, nuqta-site.zip, Dec 17).
+// From the published policy page (bahaa.qzz.io/nuqta/privacy/, nuqta-site.zip, Dec 17), with the crash
+// report and update section added Dec 24 (audit #2). The page needs the same text.
 // Keep the two in step: change the page and this file together. Links are written [text](url).
 import type { PrivacyPolicy } from './privacyPolicyTypes';
 
 export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   ar: {
     title: 'سياسة الخصوصية لتطبيق نُقْطَة',
-    effective: 'تاريخ السريان: 17 ديسمبر 2026',
+    effective: 'تاريخ السريان: 24 ديسمبر 2026',
     intro: [
       {
         kind: 'p',
@@ -19,9 +20,9 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           {
             kind: 'list',
             items: [
-              'دفترك محفوظ على موبايلك. ليس لدينا أي خوادم، ولا يصلنا دفترك ولا بيانات حسابك على Google. الشيء الوحيد الذي قد يصلنا هو رسالة تختار أنت إرسالها لنا من صفحة التواصل في التطبيق.',
+              'دفترك محفوظ على موبايلك. ليس لدينا أي خوادم، ولا يصلنا دفترك ولا بيانات حسابك على Google. ما قد يصلنا شيئان فقط: رسالة تختار أنت إرسالها لنا من صفحة التواصل في التطبيق، وتقرير تقني قصير إذا حدث خطأ في التطبيق.',
               'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد اسمه «Nuqta» داخل Google Drive الخاص بك. المجلد ظاهر لك في Drive، ولا يكتب التطبيق في أي مكان غيره. لا نستطيع نحن الاطلاع عليه.',
-              'لا يحتوي نُقْطَة على إعلانات، ولا أدوات تحليلات، ولا تقارير أعطال، ولا أي تتبع.',
+              'لا يحتوي نُقْطَة على إعلانات، ولا يتتبع ما تفعله داخل التطبيق. تفاصيل ما يُرسله عن الأعطال والتحديثات في قسم «تقارير الأعطال والتحديثات».',
               'يمكنك حذف حسابك وكل بياناتك في أي وقت من «حذف الحساب» في آخر الإعدادات.',
             ],
           },
@@ -91,7 +92,21 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: 'بيانات دفترك لا تصل إلينا أصلًا، ولا نبيع أي بيانات ولا نؤجرها ولا ننقلها لأحد، بما فيها رسائل التواصل. الخدمة الخارجية الوحيدة التي يتصل بها التطبيق هي Google، وفقط بعد أن تربط حسابك، لإجراء النسخ الاحتياطي الذي طلبته وعرض اسم حسابك وصورته.',
+            text: 'بيانات دفترك لا تصل إلينا أصلًا، ولا نبيع أي بيانات ولا نؤجرها ولا ننقلها لأحد، بما فيها رسائل التواصل. يتصل التطبيق بخدمة Google فقط بعد أن تربط حسابك، لإجراء النسخ الاحتياطي الذي طلبته وعرض اسم حسابك وصورته. ويتصل بخدمات Sentry وExpo وGitHub للأعطال والتحديثات فقط، كما هو موضح في القسم التالي.',
+          },
+        ],
+      },
+      {
+        heading: 'تقارير الأعطال والتحديثات',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'إذا توقف التطبيق أو حدث فيه خطأ غير متوقع، يرسل تقريرًا تقنيًا قصيرًا إلى Sentry، وهي الخدمة التي نستخدمها لاكتشاف الأعطال وإصلاحها. يحتوي التقرير على الخطأ، وإصدار التطبيق، وطراز الموبايل، وإصدار أندرويد، ويُحفظ في الاتحاد الأوروبي. لا يضع التطبيق فيه أسماء أو مبالغ أو ملاحظات.',
+              'عند فتح التطبيق، يرسل إلى Sentry أيضًا إصدار التطبيق ورقمًا عشوائيًا يخص هذا التثبيت، لنعرف عدد الأجهزة التي تعمل على كل إصدار وكم منها تعطّل فيه التطبيق.',
+              'يسأل التطبيق خدمة Expo عن التحديثات وخدمة GitHub عن الإصدارات الجديدة، ويرسل إلى Expo رقمًا عشوائيًا يخص هذا التثبيت، لا يخصك أنت.',
+              'مثل أي موقع تزوره، ترى هذه الخدمات عنوان الإنترنت (IP) الخاص بك عند الاتصال بها. يحدث هذا سواء ربطت حساب Google أم لا، ولا يُرسل إليها أي شيء من دفترك.',
+            ],
           },
         ],
       },
@@ -164,7 +179,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   },
   en: {
     title: 'Nuqta Privacy Policy',
-    effective: 'Effective date: 17 December 2026',
+    effective: 'Effective date: 24 December 2026',
     intro: [
       {
         kind: 'p',
@@ -178,9 +193,9 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           {
             kind: 'list',
             items: [
-              "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. The only thing that can reach us is a message you choose to send from the app's contact page.",
+              "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. Only two things can reach us: a message you choose to send from the app's contact page, and a short technical report when the app hits an error.",
               'If you link Google Drive, the app saves copies of your notebook in a folder named "Nuqta" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else. We can\'t see it.',
-              'Nuqta has no ads, no analytics, no crash reporting and no tracking.',
+              'Nuqta has no ads and doesn\'t track what you do in the app. What it sends about errors and updates is described under "Crash reports and updates".',
               'You can delete your account and all your data at any time with Delete account at the bottom of Settings.',
             ],
           },
@@ -253,7 +268,21 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: "Your notebook data never reaches us, and we don't sell, rent or transfer any data to anyone, support messages included. The only outside service the app talks to is Google, and only after you link your account, to run the backup you asked for and to show your account's name and photo.",
+            text: "Your notebook data never reaches us, and we don't sell, rent or transfer any data to anyone, support messages included. The app talks to Google only after you link your account, to run the backup you asked for and to show your account's name and photo. It talks to Sentry, Expo and GitHub only for errors and updates, as described in the next section.",
+          },
+        ],
+      },
+      {
+        heading: 'Crash reports and updates',
+        blocks: [
+          {
+            kind: 'list',
+            items: [
+              'If the app stops or hits an unexpected error, it sends a short technical report to Sentry, the service we use to find and fix faults. The report holds the error, the app version, the phone model and the Android version, and is stored in the EU. The app does not put names, amounts or notes in it.',
+              'When the app opens, it also sends Sentry the app version and a random number for this install, so we know how many phones run each version and on how many of them it crashed.',
+              'The app asks Expo for updates and GitHub for new versions. Expo gets a random number that stands for this install, not for you.',
+              'Like any website you visit, these services see your IP address when the app connects to them. This happens whether or not you link a Google account, and nothing from your notebook is sent to them.',
+            ],
           },
         ],
       },

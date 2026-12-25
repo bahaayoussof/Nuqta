@@ -1,7 +1,7 @@
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { HOLD_MS } from '@/design-system/HoldToConfirmButton';
+import { HOLD_MS } from '@/components/HoldToConfirmButton';
 import { ConflictSheet } from '@/features/backup/ConflictSheet';
 import i18n from '@/i18n';
 

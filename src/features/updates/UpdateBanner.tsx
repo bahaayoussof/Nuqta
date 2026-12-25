@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Text, View } from 'react-native';
 
-import { Button } from '@/design-system/Button';
-import { Icon } from '@/design-system/Icon';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {
   downloadLargeUpdate,
@@ -105,7 +106,10 @@ function RestartOnLeave() {
   }, [pathname]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') void restartOnLeave(pathnameRef.current);
+      // After the automatic backup that leaving the app starts: a restart now would cut it off.
+      if (next === 'background') {
+        void backupsSettled().then(() => restartOnLeave(pathnameRef.current));
+      }
     });
     return () => sub.remove();
   }, []);

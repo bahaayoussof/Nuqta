@@ -14,7 +14,7 @@ const SOLAR_BARRELS = [
   '@solar-icons/react-native/bold-duotone',
 ];
 const FR003 =
-  'FR-003: barrel/root import pulls ~1,747 modules / 4.6 MB; import @solar-icons/react-native/<style>/<name> in src/design-system/Icon.tsx';
+  'FR-003: barrel/root import pulls ~1,747 modules / 4.6 MB; import @solar-icons/react-native/<style>/<name> in src/components/Icon.tsx';
 
 module.exports = defineConfig([
   expoConfig,
@@ -28,7 +28,7 @@ module.exports = defineConfig([
           patterns: [
             {
               group: ['@solar-icons/*'],
-              message: 'FR-001: icons only through src/design-system/Icon.tsx',
+              message: 'FR-001: icons only through src/components/Icon.tsx',
             },
           ],
         },
@@ -36,7 +36,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['src/design-system/Icon.tsx'],
+    files: ['src/components/Icon.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',

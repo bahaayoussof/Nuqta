@@ -22,6 +22,7 @@
     "clear": "Clear search and filters"
   },
   "form": {
+    "loadFailed": "We couldn't load your data. It's still on the phone.",
     "titleNew": "Add transaction",
     "titleEdit": "Edit transaction",
     "close": "Close",
@@ -32,6 +33,7 @@
     "person": "Person",
     "personPlaceholder": "Choose a person",
     "personSearch": "Search by name...",
+    "addPersonNamed": "Add \"{{name}}\"",
     "occasion": "Occasion",
     "noOccasion": "No occasion",
     "date": "Date",

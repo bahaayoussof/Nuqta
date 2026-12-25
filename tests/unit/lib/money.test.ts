@@ -1,6 +1,6 @@
-import { amountInputChange, formatAmount, parseAmount } from '@/lib/money';
+import { amountEdit, amountInputChange, formatAmount, parseAmount } from '@/lib/money';
 
-/** T008 — research R9: absolute value, grouping, 0–2 fraction digits, Latin digits. */
+/** T008 — research R9: absolute value, grouping, none or two fraction digits, Latin digits. */
 
 describe('formatAmount', () => {
   it('zero is "0", the same format as any other amount (no "0.00")', () => {
@@ -12,8 +12,11 @@ describe('formatAmount', () => {
     expect(formatAmount(100000, 'en')).toBe('1,000');
   });
 
-  it('shows up to two fraction digits without trailing zeros', () => {
-    expect(formatAmount(150, 'en')).toBe('1.5');
+  // Zaki, Dec 25: 100.50 was shown as 100.5.
+  it('shows piasters as two digits, and none for a whole amount', () => {
+    expect(formatAmount(150, 'en')).toBe('1.50');
+    expect(formatAmount(10050, 'ar')).toMatch(/^100.50$/);
+    expect(formatAmount(30025000, 'en')).toBe('300,250');
     expect(formatAmount(105, 'en')).toBe('1.05');
     expect(formatAmount(123456, 'en')).toBe('1,234.56');
   });
@@ -44,7 +47,7 @@ function formatAmount004(amountMinor: number, language: 'ar' | 'en'): string {
   const whole = format.format(major);
   if (minor === 0) return whole;
   const decimal = format.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-  return `${whole}${decimal}${String(minor).padStart(2, '0').replace(/0$/, '')}`;
+  return `${whole}${decimal}${String(minor).padStart(2, '0')}`;
 }
 
 describe('formatAmount (bigint, 005)', () => {
@@ -62,7 +65,7 @@ describe('formatAmount (bigint, 005)', () => {
   });
 
   it('bigint and number give the same text; negative → absolute', () => {
-    expect(formatAmount(-150050n, 'en')).toBe('1,500.5');
+    expect(formatAmount(-150050n, 'en')).toBe('1,500.50');
     expect(formatAmount(0n, 'ar')).toBe('0');
   });
 
@@ -149,5 +152,70 @@ describe('amountInputChange', () => {
 
   test('a comma typed after the decimal point is dropped', () => {
     expect(type(',', '12.5')).toBe('12.5');
+  });
+});
+
+/** A text with its caret drawn as `|`. */
+const at = (marked: string) => ({ text: marked.replace('|', ''), caret: marked.indexOf('|') });
+
+describe('amountEdit: an edit at the caret', () => {
+  /** What the keyboard does to the text at the caret, then what the field makes of it. */
+  const press = (from: string, key: string) => {
+    const { text, caret } = at(from);
+    const typed =
+      key === '⌫'
+        ? text.slice(0, caret - 1) + text.slice(caret)
+        : text.slice(0, caret) + key + text.slice(caret);
+    const next = amountEdit(text, typed, caret);
+    return `${next.text.slice(0, next.caret)}|${next.text.slice(next.caret)}`;
+  };
+  const presses = (from: string, keys: string) => [...keys].reduce(press, from);
+
+  // Phone report, Dec 25: the first delete did nothing, the second left 002,571.
+  test('a delete right after a comma deletes the digit before it, and no zeros stay in front', () => {
+    expect(press('3,|002,571', '⌫')).toBe('|2,571');
+    expect(press('3,002,|571', '⌫')).toBe('300|,571');
+    expect(press('12,|345', '⌫')).toBe('1|,345');
+  });
+
+  test.each([
+    ['3|,002,571', '⌫', '|2,571'],
+    ['300,2|50', '⌫', '30,0|50'],
+    ['1,234|', '⌫', '123|'],
+    ['5|', '⌫', '|'],
+    ['300,2|50', '7', '3,002,7|50'],
+    ['123|,567', '4', '1,234|,567'],
+    ['1,235|', '5', '12,355|'],
+    ['1,3|33', '3', '13,3|33'],
+    ['1,33|3', '⌫', '13|3'],
+    ['|500', '1', '1|,500'],
+  ])('%s and %s is %s', (from, key, to) => {
+    expect(press(from, key)).toBe(to);
+  });
+
+  test('several presses in a row stay at their place', () => {
+    expect(presses('3,002,5|71', '⌫⌫⌫')).toBe('3,0|71');
+    expect(presses('300|,250', '12')).toBe('30,012|,250');
+  });
+
+  test('zeros: 0, 0.5 and a point typed after 0 stay', () => {
+    expect(presses('|', '0')).toBe('0|');
+    expect(presses('|', '00')).toBe('0|');
+    expect(presses('|', '05')).toBe('5|');
+    expect(presses('|', '0.5')).toBe('0.5|');
+    expect(presses('|', '0.05')).toBe('0.05|');
+    expect(press('10|.50', '⌫')).toBe('1|.50');
+    expect(press('1|0.50', '⌫')).toBe('|0.50');
+  });
+
+  test('the decimal comma still works, at the end and in the middle', () => {
+    expect(presses('|', '1234,75')).toBe('1,234.75|');
+    expect(press('12|5', ',')).toBe('12.|5');
+    expect(press('12.5|', ',')).toBe('12.5|');
+  });
+
+  test('a selection typed over, and one deleted', () => {
+    expect(amountEdit('3,002,571', '3,9571', 5)).toEqual(at('39|,571'));
+    expect(amountEdit('3,002,571', '71', 7)).toEqual(at('|71'));
   });
 });

@@ -8,8 +8,8 @@ import { Image, Text } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import SupportScreen from '@/app/(app)/support';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { TextInput } from '@/design-system/TextInput';
+import { BottomSheet } from '@/components/BottomSheet';
+import { TextInput } from '@/components/TextInput';
 import i18n from '@/i18n';
 import { sendSupportMessage } from '@/services/support/supportSender';
 
@@ -36,11 +36,6 @@ jest.mock('@/services/support/supportSender', () => ({
 }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
-
-// The first test pays for the screen's first render (React, i18n's settings copy, the sheets),
-// which takes about 5 s on a CI runner and went past Jest's default 5 s twice on Dec 19. The
-// whole file finishes in about 7 s, so nothing hangs; this only gives that cold start room.
-jest.setTimeout(15_000);
 
 const send = sendSupportMessage as jest.Mock;
 const pick = ImagePicker.launchImageLibraryAsync as jest.Mock;

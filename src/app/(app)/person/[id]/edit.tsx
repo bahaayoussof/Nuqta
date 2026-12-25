@@ -1,13 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { DiscardSheet } from '@/components/DiscardSheet';
+import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PersonForm } from '@/features/persons/PersonForm';
 import { personFormValues } from '@/features/persons/schemas';
-import { usePerson, useSavePerson } from '@/features/persons/usePersons';
+import { personsListQueryOptions, usePerson, useSavePerson } from '@/features/persons/usePersons';
 
 /**
  * Edit Person (spec US4, DESIGN.md §32): the same `PersonForm` as Add, pre-filled. A person that
@@ -22,6 +25,9 @@ export default function EditPersonScreen() {
   const router = useRouter();
   const { person, loading, error, retry } = usePerson(id);
   const { save, saving, errorKey } = useSavePerson(id);
+
+  const { data: people } = useQuery(personsListQueryOptions);
+  const guard = useLeaveGuard(() => router.back());
 
   const notFound =
     error === 'errors.notFound' || errorKey === 'errors.notFound' || Boolean(person?.archivedAt);
@@ -44,9 +50,12 @@ export default function EditPersonScreen() {
     body = (
       <PersonForm
         initialValues={personFormValues(person)}
+        people={people}
+        selfId={id}
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
+        onDirtyChange={guard.onDirtyChange}
       />
     );
   }
@@ -56,11 +65,11 @@ export default function EditPersonScreen() {
       <AppHeader
         variant="form"
         title={t('form.editTitle')}
-        trailingCaption={t('form.context')}
-        onClose={() => router.back()}
+        onClose={guard.close}
         closeAccessibilityLabel={t('form.close')}
       />
       {body}
+      <DiscardSheet {...guard.sheet} />
     </View>
   );
 }

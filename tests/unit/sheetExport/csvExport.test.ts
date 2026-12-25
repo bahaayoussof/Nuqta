@@ -5,7 +5,7 @@ import {
   exportFileName,
 } from '@/features/sheetExport/csvExport';
 import { parseCsv } from '@/features/sheetImport/csv';
-import { buildReview, detectColumns, toTable } from '@/features/sheetImport/plan';
+import { buildReview, detectColumns, itemState, toTable } from '@/features/sheetImport/plan';
 
 const person = (id: string, name: string, extra: Partial<ExportPerson> = {}): ExportPerson => ({
   id,
@@ -132,8 +132,19 @@ describe('buildExportCsv', () => {
     ]);
     const review = buildReview(table, columns, '2030-01-01');
     expect(review.totals).toBeNull();
+    const context = { existing: new Map(), recorded: new Set<string>(), mode: 'add' as const };
     expect(
-      review.items.map((i) => [i.name, i.direction, i.amountMinor, i.date, i.note, i.included]),
+      review.items.map((i) => {
+        const state = itemState(i, context);
+        return [
+          i.name,
+          i.direction,
+          i.amountMinor,
+          i.date,
+          i.note,
+          state.group === 'new' && state.ticked,
+        ];
+      }),
     ).toEqual([
       ['أحمد', 'PAID', 12550, '2025-01-10', 'قال "مبروك"\nوبعدين مشي', true],
       ['أحمد', 'RECEIVED', 50000, '2026-05-02', '', true],

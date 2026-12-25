@@ -1,0 +1,28 @@
+{
+  "title": "What's new",
+  "version": "Version {{version}}",
+  "done": "Got it",
+  "close": "Close",
+  "v110": {
+    "backup": {
+      "title": "Safer backups",
+      "desc": "Your changes reach Google Drive even if the phone's date is wrong, and always go to the account you linked."
+    },
+    "recovery": {
+      "title": "If your data doesn't open",
+      "desc": "Restore it from Google Drive, save a copy of the file, or contact us, all from the same screen."
+    },
+    "saving": {
+      "title": "Faster saving, no duplicates",
+      "desc": "The screen closes as soon as you save, and a quick double tap records the transaction once."
+    },
+    "sheet": {
+      "title": "Clearer sheet import",
+      "desc": "Check the date of every transaction before you add it. If something is wrong with the file, we tell you what."
+    },
+    "reading": {
+      "title": "Easier to read",
+      "desc": "Clearer amount colors in light and dark, larger small text, and long notes you can read in full."
+    }
+  }
+}

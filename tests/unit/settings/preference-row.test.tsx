@@ -55,7 +55,7 @@ describe('PreferenceRow', () => {
     layout(label, 50);
     layout(control, 150);
 
-    // 20 + 12 + 50 + 12 + 150 = 244 <= 340 -> inline
+    // 20 + 8 + 50 + 8 + 150 = 236 <= 340 -> inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 
@@ -68,10 +68,27 @@ describe('PreferenceRow', () => {
     layout(label, 90);
     layout(control, 180);
 
-    // 20 + 12 + 90 + 12 + 180 = 314 > 280 -> stacked, control aligned to flex-end (not stretched)
+    // 20 + 8 + 90 + 8 + 180 = 306 > 280 -> stacked, control aligned to flex-end (not stretched)
     const stackedControl = findLayoutNodes(tree).control;
     expect(stackedControl.props.style).toEqual({ flexShrink: 0, alignSelf: 'flex-end' });
     expect(findLayoutNodes(tree).label.props.numberOfLines).toBe(2);
+  });
+
+  // Appearance in English on Zaki's phone (360 dp wide, 296 inside the card): label 79, control 166.
+  test.each([
+    [360, 1, true],
+    [412, 1.3, true],
+    [360, 1.3, false],
+    [320, 1, false],
+  ])('a %i dp screen at font scale %f: on one line is %s', (screen, fontScale, oneLine) => {
+    const tree = renderRow();
+    const { inner, icon, label, control } = findLayoutNodes(tree);
+    layout(inner, screen - 64);
+    layout(icon, 20);
+    layout(label, 79 * fontScale);
+    layout(control, 64 + 102 * fontScale);
+    const { alignSelf } = findLayoutNodes(tree).control.props.style;
+    expect(alignSelf === undefined).toBe(oneLine);
   });
 
   test('returns to inline if new measurements fit (e.g. after switching language)', () => {
@@ -89,7 +106,7 @@ describe('PreferenceRow', () => {
     nodes = findLayoutNodes(tree);
     layout(nodes.label, 50);
     layout(nodes.control, 140);
-    // 20 + 12 + 50 + 12 + 140 = 234 <= 280 -> back to inline
+    // 20 + 8 + 50 + 8 + 140 = 226 <= 280 -> back to inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 });

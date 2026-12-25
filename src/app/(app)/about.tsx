@@ -3,22 +3,26 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { runningUpdate } from '@/features/updates/runningUpdate';
+import { formatLocalDate } from '@/lib/dates';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2', 'p3', 'p4'] as const;
 
 /**
  * About (010 FR-014/FR-015, contracts/settings-ui.md §4): app name, the owner's four-paragraph
- * description, the icon credit from 009, then the app version (x.y.z, moved from Settings).
+ * description, the icon credit from 009, then the app version (x.y.z, moved from Settings) and the
+ * update it runs, so a user can tell the developer exactly what is on their phone (improvement 8).
  * Pushed on the `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const styles = useStyles();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
+  const update = runningUpdate();
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -49,6 +53,14 @@ export default function AboutScreen() {
         <Text style={[styles.version, { color: colors.textMuted }]}>
           {t('settings:about.version', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
+        <Text selectable style={[styles.update, { color: colors.textMuted }]}>
+          {update
+            ? t('settings:about.update', {
+                id: update.id,
+                date: update.at === null ? '' : formatLocalDate(update.at, i18n.language),
+              }).trim()
+            : t('settings:about.updateNone')}
+        </Text>
       </AppScrollView>
     </View>
   );
@@ -63,4 +75,5 @@ const useStyles = createStyles((t) => ({
   ltr: { direction: 'ltr', alignSelf: 'stretch' },
   credit: { fontFamily: t.fontFamily, ...t.typography.body },
   version: { fontFamily: t.fontFamily, ...t.typography.caption, marginTop: spacing.space3 },
+  update: { fontFamily: t.fontFamily, ...t.typography.caption },
 }));

@@ -1,5 +1,5 @@
-// The Settings backup note (owner, Dec 18): relative wording, the 3-day amber step, the full date
-// past 7 days, and failed (permission included) in red.
+// The Settings backup note (owner, Dec 18): relative wording, the full date past 7 days, amber
+// only with data that is not on Drive yet, and failed (permission included) in red.
 import i18n from '@/i18n';
 import { backupNote } from '@/features/backup/backupNote';
 import { calendarDaysBetween, formatLocalDate, formatTime } from '@/lib/dates';
@@ -14,8 +14,8 @@ const state = (patch: Partial<BackupState>): BackupState => ({
   ...patch,
 });
 
-const note = (patch: Partial<BackupState>, language = 'en') =>
-  backupNote(i18n.getFixedT(language), state(patch), NOW, language);
+const note = (patch: Partial<BackupState>, language = 'en', unsaved = false) =>
+  backupNote(i18n.getFixedT(language), state(patch), NOW, language, unsaved);
 
 // English copy loads on first use (src/i18n/index.ts); the app starts in Arabic.
 beforeAll(async () => {
@@ -49,13 +49,13 @@ describe('backupNote', () => {
     });
   });
 
-  test('2 days still green; 3 days and more amber', () => {
+  test('nothing new since: green however old it is', () => {
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) })).toEqual({
       tone: 'ok',
       text: 'Last backup: 2 days ago',
     });
     expect(note({ lastSuccessAt: at(2026, 12, 15, 9) })).toEqual({
-      tone: 'stale',
+      tone: 'ok',
       text: 'Last backup: 3 days ago',
     });
     expect(note({ lastSuccessAt: at(2026, 12, 11, 9) })?.text).toBe('Last backup: 7 days ago');
@@ -64,13 +64,26 @@ describe('backupNote', () => {
   test('past 7 days: the full date', () => {
     const old = at(2026, 12, 10, 9);
     expect(note({ lastSuccessAt: old })).toEqual({
-      tone: 'stale',
+      tone: 'ok',
       text: `Last backup: ${formatLocalDate(old, 'en')}`,
     });
   });
 
-  test('failed or permission missing: red, tap to retry', () => {
-    const failed = { tone: 'failed', text: 'Backup failed. Tap to retry' };
+  // Zaki, Dec 25: syncing goes by changes, not by time.
+  test('data that is not on Drive yet: amber, even after a backup today', () => {
+    const today = at(2026, 12, 18, 8, 11);
+    expect(note({ lastSuccessAt: today }, 'en', true)).toEqual({
+      tone: 'stale',
+      text: `Last backup: today, ${formatTime(today, 'en')}`,
+    });
+    // A failure still wins.
+    expect(note({ lastSuccessAt: today, lastError: 'permission' }, 'en', true)?.tone).toBe(
+      'failed',
+    );
+  });
+
+  test('failed or permission missing: in red', () => {
+    const failed = { tone: 'failed', text: 'Backup failed' };
     expect(
       note({ lastSuccessAt: at(2026, 12, 18, 8), lastAttemptAt: NOW, lastError: 'offline' }),
     ).toEqual(failed);
@@ -85,11 +98,15 @@ describe('backupNote', () => {
       text,
     });
     // It takes precedence over the date note, even for an old backup.
-    expect(
-      note({ lastSuccessAt: at(2026, 12, 13, 9), lastMergeSkipped: skipped })?.text,
-    ).toBe(text);
+    expect(note({ lastSuccessAt: at(2026, 12, 13, 9), lastMergeSkipped: skipped })?.text).toBe(
+      text,
+    );
     // A clean merge clears it: the date note shows again.
     const today = at(2026, 12, 18, 8, 11);
+    // A restore says so in its own words (audit Dec 24, #28).
+    expect(
+      note({ lastSuccessAt: today, lastMergeSkipped: { ...skipped, restored: true } })?.text,
+    ).toMatch(/^The backup is back except 3/);
     expect(note({ lastSuccessAt: today, lastMergeSkipped: null })).toEqual({
       tone: 'ok',
       text: `Last backup: today, ${formatTime(today, 'en')}`,
@@ -104,14 +121,14 @@ describe('backupNote', () => {
         lastError: 'offline',
         lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
       }),
-    ).toEqual({ tone: 'failed', text: 'Backup failed. Tap to retry' });
+    ).toEqual({ tone: 'failed', text: 'Backup failed' });
   });
 
   test('Arabic wording', () => {
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) }, 'ar')?.text).toBe('آخر نسخة: من يومين');
     expect(note({ lastSuccessAt: at(2026, 12, 13, 9) }, 'ar')?.text).toBe('آخر نسخة: من 5 أيام');
     expect(note({ lastError: 'unavailable', lastAttemptAt: NOW }, 'ar')?.text).toBe(
-      'النسخة ما اتحفظتش. دوس عشان تحاول تاني',
+      'النسخة ما اتحفظتش',
     );
     expect(
       note(

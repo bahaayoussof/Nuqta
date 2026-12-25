@@ -42,7 +42,7 @@ Root tab screen, `background` colour, canonical BottomNavigation with Settings s
   (no label) Account · التفضيلات (Appearance, Language) · البيانات (Backup toggle, Restore, Export) ·
   الخصوصية (Privacy policy, Delete account — red) · عن التطبيق (About, Support).
 - A section label shows only over a group of two or more rows (owner 2026-12-10): the one-row
-  Account group has none. The version is not a Settings row; it is the last line of About (§4).
+  Account group has none. The version is not a Settings row; it is at the end of About (§4).
 - **Coming-soon rows** (Language, Backup, Restore, Export, Privacy policy, Support): normal row look
   (icon + chevron; Backup shows an RN `Switch`, always off), tap → the app's `Toast` with
   `settings:comingSoon` for `TOAST_MS` (3 s, `useTimedFlag`), above the content at the bottom of the
@@ -141,8 +141,9 @@ Content (padding `space6`, start-aligned):
    the line reads and wraps left-to-right in both languages (FR-014). Text, exactly:
    `Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.`
 4. Version — `settings:about.version` ("الإصدار {{version}}" / "Version {{version}}") with
-   `Constants.expoConfig?.version`, x.y.z only, no build number; caption style, `textMuted`, last line
-   under the credit (moved from the Settings Version row, owner 2026-12-10).
+   `Constants.expoConfig?.version`, x.y.z only, no build number; caption style, `textMuted`, under
+   the credit (moved from the Settings Version row, owner 2026-12-10). The last line, in the same
+   style, says which over-the-air update runs, or that none was installed (owner, 2026-12-24).
 
 Nothing else (FR-015): no other text, links, ratings or contact.
 
