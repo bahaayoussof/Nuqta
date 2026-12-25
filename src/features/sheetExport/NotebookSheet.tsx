@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -189,7 +189,10 @@ export function useNotebookExport(): {
     caption: empty ? t('settings:sheetExport.exportEmpty') : null,
     onPress: empty || save.isPending || !contents.isSuccess ? undefined : exportNow,
   };
-  const refresh = () => void contents.refetch();
+  // The same function on every render: Settings runs it from a focus effect that lists it, and a
+  // new one each time ran that effect again on every render ("Maximum update depth", Dec 25).
+  const { refetch } = contents;
+  const refresh = useCallback(() => void refetch({ cancelRefetch: false }), [refetch]);
   const failure = result instanceof SheetExportError ? result : null;
 
   return { exportRow, refresh, sheet: renderSheet() };
