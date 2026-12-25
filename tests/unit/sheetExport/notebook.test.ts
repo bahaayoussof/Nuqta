@@ -118,6 +118,7 @@ describe('the Excel file', () => {
     // The People tab: details for every person, the totals row never one of them.
     expect([...back.people!.keys()]).toHaveLength(5);
     expect(back.people!.get('احمدسامي')).toEqual({
+      name: 'أحمد سامي',
       relationship: 'أخويا',
       phone: '010 12345678',
       notes: 'ساكن جنبنا',

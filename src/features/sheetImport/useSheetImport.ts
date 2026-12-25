@@ -9,7 +9,7 @@ import {
 import { LOCAL_READ } from '@/features/transactions/queries';
 
 import type { ExistingPeople, ImportItem } from './plan';
-import type { PeopleDetails } from './workbookTables';
+import type { PeopleDetails, PersonDetails } from './workbookTables';
 
 /** Read once each time the import opens, and again after an import. */
 export const recordedQueryOptions = queryOptions({
@@ -28,11 +28,13 @@ export function useImportSheet() {
       items,
       addTo,
       details,
+      alone,
     }: {
       items: readonly ImportItem[];
       addTo?: ExistingPeople;
       details?: PeopleDetails;
-    }) => importSheet(items, addTo, details),
+      alone?: readonly PersonDetails[];
+    }) => importSheet(items, addTo, details, alone),
     // Local writes never wait for the network (cerebrum: local mutations need 'always').
     networkMode: 'always',
     onSuccess: () => {

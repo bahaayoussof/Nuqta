@@ -20,7 +20,7 @@ import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
 import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
-import type { PeopleDetails } from '@/features/sheetImport/workbookTables';
+import { type PeopleDetails, peopleWithoutRows } from '@/features/sheetImport/workbookTables';
 import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
   buildReview,
@@ -116,6 +116,11 @@ export default function SheetImportScreen() {
     [existing, recorded.data, duplicateMode],
   );
   const summary = useMemo(() => (review ? summarize(review, context) : null), [review, context]);
+  // Nuqta's own file: its people with no transactions are added too (Zaki, Dec 25).
+  const alone = useMemo(
+    () => peopleWithoutRows(file?.people, review?.items ?? NO_ITEMS, existing),
+    [file?.people, review?.items, existing],
+  );
   const items = review?.items ?? NO_ITEMS;
   const entries = useMemo(
     () =>
@@ -186,7 +191,8 @@ export default function SheetImportScreen() {
         setReadError(t('settings:sheetImport.empty'));
         return;
       }
-      if (table.rows.length === 0) {
+      // A file of only people (Nuqta's own, with no transactions yet) still goes on.
+      if (table.rows.length === 0 && !(people && people.size > 0)) {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
@@ -221,13 +227,23 @@ export default function SheetImportScreen() {
   const add = () => {
     if (!review || !summary) return;
     // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
-    const rows = resultRows(review, context);
+    const rows = [
+      ...resultRows(review, context),
+      ...alone.map((p, i) => ({
+        id: `person-${i}`,
+        name: p.name,
+        amountMinor: null,
+        amountText: '',
+        outcome: 'added' as const,
+      })),
+    ];
     lock.run(() =>
       save.mutate(
         {
           items: summary.toAdd,
           addTo: duplicateMode === 'add' ? existing : undefined,
           details: file?.people ?? undefined,
+          alone,
         },
         {
           onSuccess: () => {
@@ -401,7 +417,7 @@ export default function SheetImportScreen() {
             }
             renderItem={renderEntry}
           />
-          <ReviewFooter summary={summary} bottomInset={insets.bottom}>
+          <ReviewFooter summary={summary} alone={alone.length} bottomInset={insets.bottom}>
             {known.some((q) => q.isError) ? (
               <>
                 <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
@@ -422,11 +438,19 @@ export default function SheetImportScreen() {
             ) : null}
             <Button
               label={
-                toAdd === 0
-                  ? t('settings:sheetImport.review.add')
-                  : t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
+                toAdd > 0
+                  ? t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
+                  : alone.length > 0
+                    ? t(`settings:sheetImport.review.addPeople.${countForm(alone.length)}`, {
+                        n: alone.length,
+                      })
+                    : t('settings:sheetImport.review.add')
               }
-              disabled={toAdd === 0 || !known.every((q) => q.isSuccess) || save.isPending}
+              disabled={
+                (toAdd === 0 && alone.length === 0) ||
+                !known.every((q) => q.isSuccess) ||
+                save.isPending
+              }
               loading={save.isPending}
               onPress={add}
             />

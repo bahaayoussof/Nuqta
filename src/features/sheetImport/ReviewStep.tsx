@@ -8,6 +8,7 @@ import { OptionList } from '@/components/OptionList';
 import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
+import { countForm } from '@/lib/countForm';
 
 import type { DuplicateMode, ImportItem, ItemState, ReviewGroup, ReviewSummary } from './plan';
 
@@ -92,10 +93,13 @@ export function GroupHeading({
  */
 export function ReviewFooter({
   summary,
+  alone = 0,
   bottomInset,
   children,
 }: {
   summary: ReviewSummary;
+  /** People from Nuqta's own file with no transactions, added too. */
+  alone?: number;
   bottomInset: number;
   children: ReactNode;
 }) {
@@ -112,7 +116,7 @@ export function ReviewFooter({
       ]}
     >
       <View>
-        {nothing && summary.counts.all > 0 ? (
+        {nothing && summary.counts.all > 0 && alone === 0 ? (
           <Text style={[styles.caption, { color: colors.textSecondary }]}>
             {t('sheetImport.review.nothing')}
           </Text>
@@ -133,6 +137,16 @@ export function ReviewFooter({
             </Text>
           </View>
         )}
+        {alone > 0 ? (
+          <Text style={[styles.caption, { color: colors.textSecondary }]}>
+            {t(
+              nothing
+                ? `sheetImport.review.aloneOnly.${countForm(alone)}`
+                : `sheetImport.review.alone.${countForm(alone)}`,
+              { n: alone },
+            )}
+          </Text>
+        ) : null}
         {summary.totals !== 'none' ? (
           <Text
             style={[
