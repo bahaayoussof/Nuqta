@@ -1,14 +1,29 @@
-import { Directory } from 'expo-file-system';
+import { requireOptionalNativeModule } from 'expo';
+import { Directory, File, Paths } from 'expo-file-system';
 
 import {
-  buildExportCsv,
+  folderName,
+  loadExportFolder,
+  saveExportFolder,
+  savedFileName,
+} from '@/features/sheetExport/exportFolder';
+import {
+  buildNotebook,
   type ExportLanguage,
   type ExportPerson,
-  type ExportResult,
   type ExportTransaction,
   exportFileName,
-} from '@/features/sheetExport/csvExport';
+  XLSX_MIME,
+} from '@/features/sheetExport/notebookExport';
 import { openLocalStore } from '@/services/db/localStore';
+
+/**
+ * Settings → Your notebook as a sheet → Export (owner, Dec 25, version 2 of export-flow.png): no
+ * screen of its own. The first export asks for a folder (Android's own picker, so no storage
+ * permission) and remembers it; later ones save there straight away. A folder that's gone or no
+ * longer allowed opens the picker again. The file can then be opened, or shared from a copy in the
+ * app's cache (the share sheet takes only the app's own files).
+ */
 
 export type SheetExportErrorCategory = 'read_failed' | 'write_failed';
 
@@ -65,41 +80,143 @@ function isPickerCancel(e: unknown): boolean {
   );
 }
 
-export type SheetExportOutcome =
-  { status: 'saved'; fileName: string; result: ExportResult } | { status: 'canceled' };
+export interface SavedExport {
+  status: 'saved';
+  /** The name the phone gave the file. */
+  fileName: string;
+  /** The folder's name, when its address tells it. */
+  folder: string | null;
+  /** The saved file's address, for opening it. */
+  uri: string;
+  /** The file's bytes, for the copy a share sends. */
+  bytes: Uint8Array;
+  people: number;
+  transactions: number;
+}
+
+export type SheetExportOutcome = SavedExport | { status: 'canceled' };
+
+async function notebookBytes(language: ExportLanguage) {
+  try {
+    const { persons, transactions } = await readExportData();
+    const notebook = buildNotebook(persons, transactions, language);
+    // The writer (and its zip code) loads only here, never while the app opens.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { buildWorkbook } =
+      require('@/features/sheetExport/xlsxWriter') as typeof import('@/features/sheetExport/xlsxWriter');
+    return {
+      bytes: buildWorkbook(notebook.sheets, notebook.options),
+      people: notebook.people,
+      transactions: notebook.transactions,
+    };
+  } catch (e) {
+    throw new SheetExportError('read_failed', e);
+  }
+}
+
+async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
+  // A new file every time: the phone adds " (1)" to a taken name, so an earlier export stays.
+  const file = new Directory(folderUri).createFile(name, XLSX_MIME);
+  await file.write(bytes);
+  return file.uri;
+}
 
 /**
- * Asks for a folder (Android's own folder picker, so no storage permission), then writes the CSV
- * there. The phone names the file `nuqta-YYYY-MM-DD.csv`, or adds " (1)" when that name is taken.
- * Nothing is read until a folder is picked, so the file holds what's in Nuqta at that moment.
+ * Saves the notebook as `دفتر النقطة 2026-12-25.xlsx` (or its English name) in the remembered
+ * folder, or in one the user picks now (`pick`, "Change folder", or no folder yet). Nothing is
+ * read until there is a folder, so the file holds what's in Nuqta at that moment.
  */
-export async function exportSheet(
+export async function exportNotebook(
   language: ExportLanguage,
   today: string,
+  { pick = false }: { pick?: boolean } = {},
 ): Promise<SheetExportOutcome> {
+  const asked = exportFileName(language, today);
+  const remembered = await loadExportFolder();
+
+  if (remembered && !pick) {
+    const data = await notebookBytes(language);
+    try {
+      const uri = await writeInto(remembered, asked, data.bytes);
+      return {
+        status: 'saved',
+        fileName: savedFileName(uri, asked),
+        folder: folderName(remembered),
+        uri,
+        ...data,
+      };
+    } catch {
+      // Gone, or no longer allowed: forget it and ask for a folder.
+      await saveExportFolder(null);
+    }
+  }
+
   let folder: Directory;
   try {
-    folder = await Directory.pickDirectoryAsync();
+    folder = await Directory.pickDirectoryAsync(remembered ?? undefined);
   } catch (e) {
     if (isPickerCancel(e)) return { status: 'canceled' };
     throw new SheetExportError('write_failed', e);
   }
-
-  let result: ExportResult;
+  const data = await notebookBytes(language);
   try {
-    const { persons, transactions } = await readExportData();
-    result = buildExportCsv(persons, transactions, language);
-  } catch (e) {
-    throw new SheetExportError('read_failed', e);
-  }
-
-  try {
-    const fileName = exportFileName(today);
-    const file = folder.createFile(fileName, 'text/csv');
-    await file.write(result.text);
-    // The asked-for name: a folder picked this way gives the file a content URI, not a path.
-    return { status: 'saved', fileName, result };
+    const uri = await writeInto(folder.uri, asked, data.bytes);
+    await saveExportFolder(folder.uri);
+    return {
+      status: 'saved',
+      fileName: savedFileName(uri, asked),
+      folder: folderName(folder.uri),
+      uri,
+      ...data,
+    };
   } catch (e) {
     throw new SheetExportError('write_failed', e);
   }
+}
+
+/** Whether this build has the share sheet (a build from before it hides the button). */
+export function canShare(): boolean {
+  return requireOptionalNativeModule('ExpoSharing') !== null;
+}
+
+const SHARE_DIR = 'notebook-share';
+
+/** Removes the copies made for sharing. */
+export function clearShareCopies(): void {
+  try {
+    const dir = new Directory(Paths.cache, SHARE_DIR);
+    if (dir.exists) dir.delete();
+  } catch {
+    // The phone clears the cache by itself in time.
+  }
+}
+
+/**
+ * Opens the phone's share sheet (WhatsApp, Gmail, Drive) with a copy of the saved file. Closing
+ * the share sheet is not an error.
+ */
+export async function shareNotebook(saved: SavedExport, dialogTitle: string): Promise<void> {
+  clearShareCopies();
+  const dir = new Directory(Paths.cache, SHARE_DIR);
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, saved.fileName);
+  await file.write(saved.bytes);
+  // Only once a build with the share sheet is known (canShare): loading it otherwise would throw.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Sharing = require('expo-sharing') as typeof import('expo-sharing');
+  await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, dialogTitle });
+}
+
+/** Whether an app on the phone opens the saved file. */
+export async function canOpenNotebook(saved: SavedExport): Promise<boolean> {
+  try {
+    return await new File(saved.uri).canPreview();
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the saved file in the app that opens Excel files (Sheets, Excel). */
+export async function openNotebook(saved: SavedExport): Promise<void> {
+  await new File(saved.uri).preview();
 }

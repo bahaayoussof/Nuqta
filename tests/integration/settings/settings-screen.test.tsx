@@ -127,7 +127,7 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
-      k('rows.import'),
+      k('rows.sheets'),
       'المساعدة',
       k('rows.about'),
       'شرح التطبيق',

@@ -81,7 +81,12 @@ const press = async (name: string, times = 1) => {
 async function choose(text: string, size = text.length) {
   mockPick.mockResolvedValueOnce({
     canceled: false,
-    result: { name: 'sheet.csv', size, text: async () => text },
+    result: {
+      name: 'sheet.csv',
+      size,
+      text: async () => text,
+      bytes: async () => new TextEncoder().encode(text),
+    },
   });
   const qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -360,7 +365,12 @@ describe('the review in groups', () => {
     await press(label('done.again'));
     mockPick.mockResolvedValueOnce({
       canceled: false,
-      result: { name: 'sheet.csv', size: 9, text: async () => file },
+      result: {
+        name: 'sheet.csv',
+        size: 9,
+        text: async () => file,
+        bytes: async () => new TextEncoder().encode(file),
+      },
     });
     await press(label('pick.button'));
     await press(label('pick.next'));

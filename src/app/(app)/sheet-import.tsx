@@ -20,6 +20,8 @@ import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
 import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
+import type { PeopleDetails } from '@/features/sheetImport/workbookTables';
+import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
   buildReview,
   columnsReady,
@@ -56,7 +58,8 @@ import { todayIso } from '@/lib/dates';
 
 /** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const CSV_TYPES = [
+const SHEET_TYPES = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv',
   'text/comma-separated-values',
   'application/csv',
@@ -91,7 +94,11 @@ export default function SheetImportScreen() {
   const lock = useTapLock();
 
   const [step, setStep] = useState<Step>('pick');
-  const [file, setFile] = useState<{ name: string; table: SheetTable } | null>(null);
+  const [file, setFile] = useState<{
+    name: string;
+    table: SheetTable;
+    people: PeopleDetails | null;
+  } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [columns, setColumns] = useState<ImportColumn[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -148,18 +155,32 @@ export default function SheetImportScreen() {
   const pick = async () => {
     setReadError(null);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: CSV_TYPES });
+      const picked = await File.pickFileAsync({ mimeTypes: SHEET_TYPES });
       if (picked.canceled) return;
       if (picked.result.size > MAX_FILE_BYTES) {
         setReadError(t('settings:sheetImport.tooBig'));
         return;
       }
-      const text = await picked.result.text();
-      if (hasUnreadableLetters(text)) {
-        setReadError(t('settings:sheetImport.badLetters'));
-        return;
+      const bytes = await picked.result.bytes();
+      let table: SheetTable | null;
+      let people: PeopleDetails | null = null;
+      if (looksLikeXlsx(bytes)) {
+        // An Excel file (Nuqta's own export among them); its reader loads only here.
+        /* eslint-disable @typescript-eslint/no-require-imports */
+        const { readXlsx } =
+          require('@/features/sheetImport/xlsxReader') as typeof import('@/features/sheetImport/xlsxReader');
+        const { workbookTables } =
+          require('@/features/sheetImport/workbookTables') as typeof import('@/features/sheetImport/workbookTables');
+        /* eslint-enable @typescript-eslint/no-require-imports */
+        ({ table, people } = workbookTables(readXlsx(bytes)));
+      } else {
+        const text = await picked.result.text();
+        if (hasUnreadableLetters(text)) {
+          setReadError(t('settings:sheetImport.badLetters'));
+          return;
+        }
+        table = toTable(parseCsv(text));
       }
-      const table = toTable(parseCsv(text));
       if (!table) {
         setReadError(t('settings:sheetImport.empty'));
         return;
@@ -168,7 +189,7 @@ export default function SheetImportScreen() {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
-      setFile({ name: picked.result.name, table });
+      setFile({ name: picked.result.name, table, people });
       setColumns(detectColumns(table));
       setReview(null);
       setReviewFor(null);
@@ -197,7 +218,11 @@ export default function SheetImportScreen() {
     const rows = resultRows(review, context);
     lock.run(() =>
       save.mutate(
-        { items: summary.toAdd, addTo: duplicateMode === 'add' ? existing : undefined },
+        {
+          items: summary.toAdd,
+          addTo: duplicateMode === 'add' ? existing : undefined,
+          details: file?.people ?? undefined,
+        },
         {
           onSuccess: () => {
             setResult(rows);

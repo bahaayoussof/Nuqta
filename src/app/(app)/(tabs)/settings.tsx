@@ -23,6 +23,7 @@ import {
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
+import { NotebookSheet } from '@/features/sheetExport/NotebookSheet';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
@@ -33,7 +34,8 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
- * last backup in it, the preferences with the import from a sheet, the rows about the app (with its
+ * last backup in it, the preferences with the notebook as a sheet (import and export, in a small
+ * sheet), the rows about the app (with its
  * tour again), and last, on its own, a red "Delete account" row (a sheet whose confirm is held for
  * two seconds). Rows of 50, so that it shows whole on a 360 × 800 dp phone, and a heading over the two
  * groups (Zaki, Dec 25).
@@ -75,6 +77,7 @@ export default function SettingsScreen() {
       })
     : null;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sheets, setSheets] = useState(false);
   const deleteError = actions.deleteAccount.isPending
     ? null
     : backupActionErrorKey(actions.deleteAccount.error);
@@ -137,12 +140,14 @@ export default function SettingsScreen() {
                     />
                   }
                 />,
+                // Import and export behind one row and a small sheet, so the page still fits
+                // a 360 × 800 dp phone (Zaki, Dec 25).
                 <SettingsRow
                   short
-                  key="sheetImport"
+                  key="sheets"
                   icon="notebook"
-                  label={t('settings:rows.import')}
-                  onPress={() => router.push('/(app)/sheet-import' as Href)}
+                  label={t('settings:rows.sheets')}
+                  onPress={() => setSheets(true)}
                 />,
               ]}
             </FormGroup>
@@ -199,6 +204,14 @@ export default function SettingsScreen() {
           </FormGroup>
         </View>
       </AppScrollView>
+      <NotebookSheet
+        visible={sheets}
+        onClose={() => setSheets(false)}
+        onImport={() => {
+          setSheets(false);
+          router.push('/(app)/sheet-import' as Href);
+        }}
+      />
       <BottomSheet
         visible={confirmDelete}
         title={t('settings:deleteAccount.title')}
