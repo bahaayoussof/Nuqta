@@ -129,7 +129,6 @@ export function PersonForm({
         )
       }
       heroHeight={formHeroHeight(hasNote, noteOpen)}
-      note={inSheet ? undefined : t('form.balanceNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
       pending={pending}

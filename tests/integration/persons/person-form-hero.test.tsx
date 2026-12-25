@@ -69,6 +69,8 @@ const icon = () => hero().findAllByType(Icon)[0];
 const iconFaded = () =>
   (StyleSheet.flatten(icon().parent!.props.style as object) as { opacity?: number }).opacity !==
   undefined;
+/** The page ends at its fields: no info line under them (Zaki, Dec 25). */
+const infoLines = () => tree!.root.findAllByType(Icon).filter((n) => n.props.name === 'info');
 const type = (field: 'name' | 'phone' | 'relationship' | 'notes', text: string) =>
   act(async () =>
     tree!.root
@@ -93,6 +95,7 @@ test.each([
   expect(words()).toEqual([name, caption]);
   expect(icon().props.name).toBe('user');
   expect(iconFaded()).toBe(true);
+  expect(infoLines()).toEqual([]);
 
   await type('name', 'ح');
   expect(words()).toEqual(['ح', caption]);
@@ -120,6 +123,7 @@ test('editing starts with the hero filled, as the page of the person shows them'
   mockParams.id = person.id;
   await show(<EditPersonScreen />);
   expect(words()).toEqual(['حسام السيد', 'Cousin • +20 10 12345678', 'Maadi']);
+  expect(infoLines()).toEqual([]);
   const header = tree!.root.findByType(AppHeader);
   expect(header.findAllByType(Text).map((n) => n.props.children)).toEqual([
     i18n.t('persons:form.editTitle'),

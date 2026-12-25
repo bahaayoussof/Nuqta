@@ -41,7 +41,6 @@
     "notes": "Notes (optional)",
     "notesPlaceholder": "Address or other details...",
     "notesTooLong": "The notes are too long.",
-    "balanceNote": "Their balance appears after your first transaction together.",
     "save": "Save",
     "close": "Close",
     "nameRequired": "Enter the person's name.",
