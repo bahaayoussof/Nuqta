@@ -21,15 +21,15 @@ export interface SyncCardProps {
   reason?: { text: string; error: boolean } | null;
   /** A longer warning, on lines of its own under the rest. */
   warning?: string | null;
-  /** The word at the end when all is saved; the button takes its place when there is a step. */
+  /** All is saved: only read out, after the title. The green cloud says it on screen. */
   done?: string | null;
   action?: { label: string; onPress: () => void; loading: boolean; disabled: boolean } | null;
 }
 
 /**
  * The Account screen's sync card (Zaki, Dec 25), laid out as a transaction's card: a cloud, "Sync"
- * over the last backup, and at the end one word when everything is saved, or the one button that is
- * needed now.
+ * over the last backup, and at the end the one button that is needed now. When everything is saved
+ * the end stays empty (Zaki, Dec 26).
  */
 export function SyncCard({ title, tone, last, reason, warning, done, action }: SyncCardProps) {
   const styles = useStyles();
@@ -51,7 +51,13 @@ export function SyncCard({ title, tone, last, reason, warning, done, action }: S
               />
             </View>
             <View style={styles.texts}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+              <Text
+                testID="sync-title"
+                accessibilityLabel={done ? `${title}, ${done}` : undefined}
+                style={[styles.title, { color: colors.textPrimary }]}
+              >
+                {title}
+              </Text>
               <Text testID="sync-last" style={[styles.small, { color: colors.textMuted }]}>
                 {last}
               </Text>
@@ -79,10 +85,6 @@ export function SyncCard({ title, tone, last, reason, warning, done, action }: S
               disabled={action.disabled}
               onPress={action.onPress}
             />
-          ) : done ? (
-            <Text testID="sync-done" style={[styles.done, { color: colors.textPrimary }]}>
-              {done}
-            </Text>
           ) : null}
         </View>
         {warning ? (
@@ -146,11 +148,4 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.caption.lineHeight,
   },
   reason: { marginTop: spacing.space1 },
-  done: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.bodyStrong.fontSize,
-    fontWeight: '700',
-    lineHeight: t.typography.bodyStrong.lineHeight,
-    flexShrink: 0,
-  },
 }));
