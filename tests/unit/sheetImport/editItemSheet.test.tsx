@@ -162,6 +162,17 @@ test('a row the file left unreadable: nothing is saved until it is right', async
   });
 });
 
+test('a day counts as given once it is picked, the same day included', async () => {
+  const assumed = { ...item, dateAssumed: true };
+  await show(sheet(assumed));
+  await save();
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ dateAssumed: true }));
+  await act(async () => row('date').props.onPress());
+  await act(async () => tree.root.findByType(DatePickerSheet).props.onSelect(item.date));
+  await save();
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ dateAssumed: false }));
+});
+
 test('closed without saving, the same row opens again as it was', async () => {
   await show(sheet(item));
   await type(t('transactions:form.person'), 'سامي');

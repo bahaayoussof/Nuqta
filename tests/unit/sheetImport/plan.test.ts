@@ -276,17 +276,40 @@ describe('the groups and the repeats', () => {
     ]);
   });
 
+  // Zaki, Dec 25: a row with no date takes the day of the import, which says nothing about it.
+  it('a row the sheet gives no date is compared without one', () => {
+    const recorded = new Set(
+      ['2026-01-05', null].map((date) => recordedKey('h', 'PAID', 2000, date)),
+    );
+    const context = { ...known, recorded };
+    const [blank, dated, unread] = review(
+      'الاسم,دفعت,التاريخ\nهدى,20,\nهدى,20,2026-01-06\nهدى,20,بكرة',
+    ).items;
+    expect(itemState(blank, context)).toMatchObject({ recorded: 'amount', ticked: false });
+    expect(itemState(dated, context)).toMatchObject({ recorded: null, ticked: true });
+    // A day picked by hand counts, for a blank cell and for one that could not be read.
+    expect(itemState({ ...blank, dateAssumed: false }, context).recorded).toBeNull();
+    expect(itemState({ ...unread, dateProblem: false }, context).recorded).toBeNull();
+    expect(itemState({ ...blank, dateAssumed: false, date: '2026-01-05' }, context).recorded).toBe(
+      'same',
+    );
+    expect(itemState({ ...blank, amountMinor: 2100 }, context).recorded).toBeNull();
+    // No date column at all.
+    const [bare] = review('الاسم,دفعت\nهدى,20').items;
+    expect(itemState(bare, context).recorded).toBe('amount');
+  });
+
   it('the user’s own tick wins, and an edit judges the row again', () => {
     const [, huda, , sami] = review(csv).items;
     expect(itemState({ ...huda, included: true }, known)).toMatchObject({
       ticked: true,
-      recorded: true,
+      recorded: 'same',
     });
     expect(itemState({ ...huda, amountMinor: 2100 }, known)).toMatchObject({
       ticked: true,
-      recorded: false,
+      recorded: null,
     });
-    expect(itemState({ ...huda, direction: 'RECEIVED' }, known).recorded).toBe(false);
+    expect(itemState({ ...huda, direction: 'RECEIVED' }, known).recorded).toBeNull();
     expect(itemState({ ...huda, name: 'كريم' }, known)).toMatchObject({
       group: 'new',
       ticked: true,

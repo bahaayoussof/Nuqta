@@ -268,6 +268,8 @@ export interface ImportItem {
    * cell is not a problem: it takes today, as before.
    */
   dateProblem?: boolean;
+  /** The sheet gives no date: `date` is only the day of the import, until the user picks one. */
+  dateAssumed?: boolean;
   note: string;
   /**
    * The user's own tick. `null` until they touch the checkbox: ticked, unless the transaction is
@@ -378,6 +380,7 @@ export function buildReview(
         amountText: text,
         date,
         dateProblem,
+        dateAssumed: dateCell === '',
         note,
         included: null,
       });
@@ -404,12 +407,12 @@ export interface ReviewContext {
   mode: DuplicateMode;
 }
 
-/** A transaction as far as an import can tell two of them apart. */
+/** A transaction as far as an import can tell two of them apart; `null`: on any date. */
 export function recordedKey(
   personId: string,
   direction: Direction,
   amountMinor: number,
-  date: string,
+  date: string | null,
 ): string {
   return [personId, direction, amountMinor, date].join('|');
 }
@@ -424,8 +427,12 @@ export interface ItemState {
   issue: ItemIssue | null;
   /** It should go to the person with that name, and there is more than one: nobody can tell whose. */
   sharedName: boolean;
-  /** Its person already has a transaction with this type, amount and date. */
-  recorded: boolean;
+  /**
+   * Its person already has a transaction with this type and amount: on this date (`same`), or, when
+   * the sheet gives no date, on any (`amount`; Zaki, Dec 25). The day of the import says nothing
+   * about when it happened, so the same file on another day would add everything again.
+   */
+  recorded: 'same' | 'amount' | null;
   /** Will be added. */
   ticked: boolean;
 }
@@ -439,15 +446,16 @@ export function itemState(
   const group = issue ? 'fix' : person === undefined ? 'new' : 'existing';
   const joins = group === 'existing' && mode === 'add';
   const sharedName = joins && person === null;
+  const date = item.dateAssumed ? null : item.date;
   const known =
     joins &&
     typeof person === 'string' &&
-    recorded.has(recordedKey(person, item.direction, item.amountMinor!, item.date));
+    recorded.has(recordedKey(person, item.direction, item.amountMinor!, date));
   return {
     group,
     issue,
     sharedName,
-    recorded: known,
+    recorded: known ? (item.dateAssumed ? 'amount' : 'same') : null,
     ticked: issue === null && !sharedName && (item.included ?? !known),
   };
 }

@@ -76,11 +76,15 @@ export function planChanges(
   return { changes, result: { persons: created, transactions: items.length } };
 }
 
-/** The transactions already in Nuqta, by `recordedKey`; deleted ones don't count. */
+/** The transactions already in Nuqta, by `recordedKey`, with and without the date; no deleted ones. */
 export async function listRecorded(): Promise<ReadonlySet<string>> {
   const rows = await (await openLocalStore()).recordedTransactions();
   return new Set(
-    rows.map((r) => recordedKey(r.person_id, r.direction, r.amount_minor, r.transaction_date)),
+    rows.flatMap((r) =>
+      [r.transaction_date, null].map((date) =>
+        recordedKey(r.person_id, r.direction, r.amount_minor, date),
+      ),
+    ),
   );
 }
 
