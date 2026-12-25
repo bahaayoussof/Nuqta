@@ -14,31 +14,48 @@ const NOTE_LINES = 2;
  * The user's note, last in a hero card (Zaki, Dec 24): the person's and the occasion's. Two lines
  * until tapped; opening a long one only grows the card downward, so nothing above it moves. Nothing
  * at all without a note. `style` gives its place in the card.
+ *
+ * `open` with `onOpenChange` lets the screen around it open and close it. `repeated`: the whole note
+ * is also in a field of the screen, so a screen reader passes over a short one; a long one stays
+ * reachable, since it can be pressed.
  */
 export function HeroNote({
   text,
   style,
+  open: openFromOutside,
+  onOpenChange,
+  repeated = false,
 }: {
   text: string | null | undefined;
   style?: StyleProp<ViewStyle>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  repeated?: boolean;
 }) {
   const styles = useStyles();
   const { t, i18n } = useTranslation();
   const tone = heroCard[useElevationScheme()].text;
   // Two lines until tapped: a long note could not be read here at all (audit Dec 24, #30).
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
+  const open = openFromOutside ?? openHere;
   // Longer than that: only then "More" shows and the note answers to a tap (Zaki, Dec 24).
   const [long, setLong] = useState<boolean | null>(null); // null until measured
 
   const note = text?.trim();
   if (!note) return null;
+  const skipped = repeated && !long;
   return (
     <Pressable
-      onPress={() => setOpen((was) => !was)}
+      onPress={() => {
+        setOpenHere(!open);
+        onOpenChange?.(!open);
+      }}
       disabled={long === false}
       accessibilityRole={long === false ? undefined : 'button'}
       accessibilityLabel={note}
       accessibilityState={long === false ? undefined : { expanded: open }}
+      accessibilityElementsHidden={skipped}
+      importantForAccessibility={skipped ? 'no-hide-descendants' : 'auto'}
       hitSlop={spacing.space2}
       // The note's own language decides its side; the icon and "More" go with it.
       style={[styles.row, style, { direction: textDirection(note, i18n.dir()) }]}

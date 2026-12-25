@@ -150,7 +150,6 @@ export function OccasionHeroCard({
 
 const useStyles = createStyles((t) => ({
   shadowShell: {
-    marginTop: 14,
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 32,

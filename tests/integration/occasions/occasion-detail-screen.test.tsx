@@ -3,6 +3,7 @@ import { Text, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
+import { LIST_BUTTON } from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
 import { Fab } from '@/components/Fab';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
@@ -132,7 +133,8 @@ test('occasion with transactions: shows the total, the count beside the title, a
   const sortBtn = screen.root.findAll(
     (n) =>
       n.props.accessibilityLabel === t('history.sortNewest') &&
-      typeof n.props.onPress === 'function',
+      typeof n.props.onPress === 'function' &&
+      n.props.accessibilityRole === 'button',
   );
   expect(sortBtn).toHaveLength(1);
   await act(async () => sortBtn[0].props.onPress());
@@ -143,7 +145,8 @@ test('occasion with transactions: shows the total, the count beside the title, a
     screen.root.findAll(
       (n) =>
         n.props.accessibilityLabel === t('history.sortOldest') &&
-        typeof n.props.onPress === 'function',
+        typeof n.props.onPress === 'function' &&
+        n.props.accessibilityRole === 'button',
     ),
   ).toHaveLength(1);
 });
@@ -180,7 +183,7 @@ test('the note shows once, in the hero card, also when the transactions cannot b
 
   const retry = screen.root
     .findAll((n) => n.props.accessibilityLabel === t('retry'))
-    .find((n) => typeof n.props.onPress === 'function')!;
+    .find((n) => typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button')!;
   await act(async () => retry.props.onPress());
   await waitFor(() => texts(screen).includes(t('details.totalLabel')));
   expect(texts(screen)).toContain('0');
@@ -211,7 +214,10 @@ test('history search: filters by person or note, keeps the sort, shows no result
 
   const button = (label: string) =>
     screen.root.findAll(
-      (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+      (n) =>
+        n.props.accessibilityLabel === label &&
+        typeof n.props.onPress === 'function' &&
+        n.props.accessibilityRole === 'button',
     );
   const input = () =>
     screen.root
@@ -220,6 +226,15 @@ test('history search: filters by person or note, keeps the sort, shows no result
   const dates = () => screen.root.findAllByType(TransactionRow).map((r) => r.props.date);
 
   expect(input()).toHaveLength(0);
+  // Small boxes that are 44 to touch, without covering each other over the gap of 8 (Arabic: the
+  // sort button is on the left).
+  const [searchSlop, sortSlop] = [t('history.search'), t('history.sortNewest')].map(
+    (label) => button(label)[0].props.hitSlop,
+  );
+  expect(LIST_BUTTON.size + sortSlop.left + sortSlop.right).toBe(44);
+  expect(LIST_BUTTON.size + searchSlop.left + searchSlop.right).toBe(44);
+  expect(LIST_BUTTON.size + sortSlop.top + sortSlop.bottom).toBe(44);
+  expect(sortSlop.right + searchSlop.left).toBeLessThanOrEqual(LIST_BUTTON.gap);
   await act(async () => button(t('history.search'))[0].props.onPress());
   expect(input()).toHaveLength(1);
   // The sort button stays.

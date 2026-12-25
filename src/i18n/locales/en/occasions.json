@@ -37,9 +37,9 @@
   "form": {
     "addTitle": "Add occasion",
     "editTitle": "Edit occasion",
-    "context": "Occasions",
     "close": "Close",
-    "identityCaption": "Add an occasion to group its gift transactions",
+    "heroTitle": "Occasion name",
+    "heroCaption": "Type and date",
     "title": "Occasion name *",
     "titlePlaceholder": "e.g. Ahmed & Mona's wedding",
     "type": "Occasion type *",
