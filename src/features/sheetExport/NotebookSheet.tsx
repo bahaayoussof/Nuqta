@@ -15,7 +15,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
-import { displayFileName } from '@/features/sheetExport/exportFolder';
+import { displayFileName, folderLine } from '@/features/sheetExport/exportFolder';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
 import {
@@ -215,14 +215,17 @@ export function useNotebookExport(): {
       body = (
         <FileCard
           name={exportFileName(language, todayIso())}
-          problem={t(
+          problem={
             read
-              ? 'settings:sheetExport.notRead'
+              ? t('settings:sheetExport.notRead')
               : failure.folder
-                ? 'settings:sheetExport.notSavedIn'
-                : 'settings:sheetExport.notSavedHere',
-            { folder: failure.folder },
-          )}
+                ? folderLine(
+                    (folder) => t('settings:sheetExport.notSavedIn', { folder }),
+                    failure.folder,
+                    language,
+                  )
+                : t('settings:sheetExport.notSavedHere')
+          }
         >
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             {t(read ? 'settings:sheetExport.readHint' : 'settings:sheetExport.pickHint')}
@@ -265,7 +268,11 @@ export function useNotebookExport(): {
               <View style={styles.fileText}>
                 <Text style={[styles.folderText, { color: colors.textPrimary }]} numberOfLines={1}>
                   {saved.folder
-                    ? t('settings:sheetExport.folder', { folder: saved.folder })
+                    ? folderLine(
+                        (folder) => t('settings:sheetExport.folder', { folder }),
+                        saved.folder,
+                        language,
+                      )
                     : t('settings:sheetExport.folderPicked')}
                 </Text>
               </View>
@@ -315,7 +322,11 @@ export function useNotebookExport(): {
         t('settings:sheetExport.stepRead'),
         t('settings:sheetExport.stepBuild'),
         writeFolder
-          ? t('settings:sheetExport.stepWrite', { folder: writeFolder })
+          ? folderLine(
+              (folder) => t('settings:sheetExport.stepWrite', { folder }),
+              writeFolder,
+              language,
+            )
           : t('settings:sheetExport.stepWriteHere'),
       ];
       body = (
