@@ -23,10 +23,11 @@ const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
 /**
  * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark and name, who made it, and
- * buttons to share it, open the site or write to us; under them what the app does, the version and
- * the update's short number, and the icon credit from 009 behind "Icon credits". A long press on the
- * numbers copies them with the update's full id, so a user can tell the developer exactly what is on their phone
- * (improvement 8). Pushed on the `(app)` stack, so no tab bar.
+ * buttons to share it, open the site or write to us; under them what the app does and the icon
+ * credit from 009 behind "Icon credits". The version and the update's short number are the last
+ * thing, at the bottom of the screen. A long press on them copies both with the update's full id,
+ * so a user can tell the developer exactly what is on their phone (improvement 8). Pushed on the
+ * `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const styles = useStyles();
@@ -75,7 +76,7 @@ export default function AboutScreen() {
       />
       <View style={styles.screen}>
         <AppScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + spacing.space4 }}
           onScrollBeginDrag={hideToasts}
         >
           <AboutHero
@@ -91,6 +92,13 @@ export default function AboutScreen() {
               </Text>
             ))}
             <Pressable
+              onPress={() => setCreditsOpen(true)}
+              accessibilityRole="button"
+              style={styles.touch}
+            >
+              <Text style={small}>{t('settings:about.creditsHeading')}</Text>
+            </Pressable>
+            <Pressable
               testID="about-numbers"
               onLongPress={() => void copyUpdate()}
               // TalkBack reads it as "double-tap and hold to …".
@@ -102,13 +110,6 @@ export default function AboutScreen() {
             >
               <Text style={small}>{t('settings:about.version', { version })}</Text>
               <Text style={small}>{t('settings:about.ota', { number: ota })}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setCreditsOpen(true)}
-              accessibilityRole="button"
-              style={styles.touch}
-            >
-              <Text style={small}>{t('settings:about.creditsHeading')}</Text>
             </Pressable>
           </View>
         </AppScrollView>
@@ -151,14 +152,15 @@ const TOUCH = 44;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   body: {
+    flexGrow: 1,
     paddingHorizontal: spacing.space6,
     paddingTop: spacing.space5,
     gap: spacing.space2,
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  // No line above it (Zaki, Dec 25): the gap alone sets it apart from the text.
-  numbers: { gap: spacing.space1, marginTop: spacing.space3 },
+  // At the bottom of the screen; last in the page when it scrolls (Zaki, Dec 25).
+  numbers: { gap: spacing.space1, marginTop: 'auto' },
   small: { fontFamily: t.fontFamily, ...t.typography.caption },
   touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
   underlined: { textDecorationLine: 'underline' },

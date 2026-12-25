@@ -5,12 +5,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactElement } from 'react';
-import { Appearance, Linking, Share, StyleSheet, Text } from 'react-native';
+import { Appearance, Linking, Share, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { AppScrollView } from '@/components/AppScrollView';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -433,7 +434,7 @@ describe('About screen', () => {
   const longPressable = (tree: ReactTestRenderer) =>
     tree.root.find((n) => n.props?.testID === 'about-numbers' && n.props.onLongPress);
 
-  test('(h) name, tagline, maker, the two paragraphs, the version, the update, then the credits', async () => {
+  test('(h) name, tagline, maker, the two paragraphs, the credits, then the version and the update', async () => {
     const tree = await render(<AboutScreen />);
     const all = texts(tree);
     const order = [
@@ -442,15 +443,25 @@ describe('About screen', () => {
       ar.maker,
       ar.p1,
       ar.p2,
+      'حقوق الأيقونات',
       `الإصدار: \u2066${APP_VERSION}\u2069`,
       'التحديث: \u20660.0.0\u2069',
-      'حقوق الأيقونات',
     ];
     const at = order.map((line) => all.indexOf(line));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(1);
     expect(all).not.toContain(CREDIT);
+    // The page fills the screen, and the numbers sit at its very bottom (Zaki, Dec 25).
+    const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
+    const numbers = longPressable(tree);
+    const body = tree.root.find(
+      (n) => n.type === View && n.props.children?.[2]?.props?.testID === 'about-numbers',
+    );
+    const page = tree.root.findByType(AppScrollView).props.contentContainerStyle;
+    expect(flat(page).flexGrow).toBe(1);
+    expect(flat(body.props.style).flexGrow).toBe(1);
+    expect(flat(numbers.props.style).marginTop).toBe('auto');
     expect(ar.maker).toBe('عمله بهاء يوسف');
     expect(en.maker).toBe('Made by Bahaa Youssof');
   });
