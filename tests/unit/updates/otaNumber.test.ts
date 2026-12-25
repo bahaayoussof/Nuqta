@@ -1,55 +1,57 @@
-// The check that ota-update.yml makes before it publishes (Zaki, Dec 25): a raised number that no
-// earlier update for the same APKs had.
+// The number that ota-update.yml gives an update by itself before it publishes (Zaki, Dec 25): the
+// last one for the same APKs plus one, written into the file that About reads.
 import fs from 'fs';
 import path from 'path';
 
-import { OTA_NUMBER, runningOtaNumber } from '@/features/updates/otaNumber';
+import { OTA_NUMBER } from '@/features/updates/otaNumber';
 
-const { FILE, PAGE, assertUnused, readNumber } = jest.requireActual('../../../scripts/ota-number');
+const { FILE, PAGE, nextNumber, writeNumber } = jest.requireActual('../../../scripts/ota-number');
 
 const ROOT = path.join(__dirname, '../../..');
-const source = (number: string) => `/** 0.0.9 */\nexport const OTA_NUMBER = '${number}';\n`;
+const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 /** A message as `eas update:list --json` gives it (eas-cli 28.5.0, `formatUpdateMessage`). */
 const listed = (message: string) => ({ message: `"${message}" (2 days ago by zokavic)` });
+const next = (...messages: string[]) => nextNumber(() => messages.map(listed));
 
-test('the script reads the number the app shows', () => {
-  expect(OTA_NUMBER).toMatch(/^\d+\.\d+\.\d+$/);
-  const file = fs.readFileSync(path.join(ROOT, FILE), 'utf8');
-  if (OTA_NUMBER === '0.0.0') expect(() => readNumber(file)).toThrow('still 0.0.0');
-  else expect(readNumber(file)).toBe(OTA_NUMBER);
-  // No update runs in the tests: this is the code inside the APK.
-  expect(runningOtaNumber()).toBe('0.0.0');
+test('one more than the highest number so far, whatever the order', () => {
+  expect(next()).toBe('0.0.1');
+  expect(next('OTA 0.0.1: first')).toBe('0.0.2');
+  expect(next('OTA 0.0.9: ninth', 'OTA 0.0.10: tenth', 'OTA 0.0.2: second')).toBe('0.0.11');
+  expect(next('OTA 0.0.12: x', 'OTA 0.1.3: y')).toBe('0.1.4');
 });
 
-test('0.0.0, or no number at all, stops the run', () => {
-  expect(readNumber(source('0.0.1'))).toBe('0.0.1');
-  expect(() => readNumber(source('0.0.0'))).toThrow('Raise it');
-  expect(() => readNumber(source('1.2'))).toThrow('No OTA_NUMBER');
-  expect(() => readNumber('')).toThrow('No OTA_NUMBER');
+test('updates with no number are not counted', () => {
+  expect(next('fix: a note about OTA 0.0.7: x', 'OTA 0.0.8 with no colon')).toBe('0.0.1');
+  expect(nextNumber(() => [{ message: '(3 days ago by zokavic)' }, {}])).toBe('0.0.1');
 });
 
-test('a number that an earlier update had stops it, on any page of the list', () => {
-  const old = Array.from({ length: PAGE }, () => listed('fix: a note about OTA 0.0.1: x'));
-  const pages = [old, [listed('OTA 0.0.1: first'), { message: '(3 days ago by zokavic)' }]];
+test('every page of the list is read', () => {
+  const pages = [Array.from({ length: PAGE }, () => listed('old')), [listed('OTA 0.0.4: x')]];
   const list = jest.fn((offset: number) => pages[offset / PAGE]);
-  expect(() => assertUnused('0.0.1', list)).toThrow('already has the number 0.0.1');
+  expect(nextNumber(list)).toBe('0.0.5');
   expect(list.mock.calls).toEqual([[0], [PAGE]]);
-  expect(() => assertUnused('0.0.2', list)).not.toThrow();
-  expect(() => assertUnused('0.0.10', () => [listed('OTA 0.0.1: first')])).not.toThrow();
-  expect(() => assertUnused('0.0.1', () => [listed('OTA 0.0.10: tenth')])).not.toThrow();
-  expect(() => assertUnused('0.0.1', () => [])).not.toThrow();
 });
 
-test('a list that could not be read never passes as unused', () => {
-  expect(() => assertUnused('0.0.1', () => undefined)).toThrow('Could not read');
+test('a list that could not be read never passes as empty', () => {
+  expect(() => nextNumber(() => undefined)).toThrow('Could not read');
 });
 
-test('the workflow checks before it publishes, and writes the number where the check looks', () => {
-  const steps = fs.readFileSync(path.join(ROOT, '.github/workflows/ota-update.yml'), 'utf8');
-  const early = steps.indexOf('run: node scripts/ota-number.js\n');
-  const used = steps.indexOf('node scripts/ota-number.js "$RUNTIME"');
-  const publish = steps.indexOf('--message "OTA $OTA_NUMBER: $MESSAGE"');
-  expect(early).toBeGreaterThan(-1);
-  expect(used).toBeGreaterThan(early);
-  expect(publish).toBeGreaterThan(used);
+test('it writes the number into the file the app reads, and only the number', () => {
+  const file = read(FILE);
+  const line = (number: string) => `export const OTA_NUMBER = '${number}';`;
+  expect(file).toContain(line(OTA_NUMBER));
+  expect(writeNumber(file, '0.0.31')).toBe(file.replace(line(OTA_NUMBER), line('0.0.31')));
+  expect(() => writeNumber('', '0.0.1')).toThrow('No OTA_NUMBER');
+});
+
+test('the workflow writes the number after the checks and before it publishes', () => {
+  const steps = read('.github/workflows/ota-update.yml');
+  const order = [
+    'run: npm test -- --ci',
+    'echo "RUNTIME=$RUNTIME" >> "$GITHUB_ENV"',
+    'OTA_NUMBER=$(node scripts/ota-number.js "$RUNTIME")',
+    '--message "OTA $OTA_NUMBER: $MESSAGE"',
+  ].map((text) => steps.indexOf(text));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
 });
