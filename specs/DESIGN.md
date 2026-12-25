@@ -1055,7 +1055,7 @@ Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem
 Pushed from an `OccasionRow`; same pattern as Person Details (§28, `person_details_canonical`), without a balance.
 
 - AppHeader, detail variant: back (mirrored); title = occasion title; subtitle `type • date` (date omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
-- at the end of the transactions' title, here and on Person Details, the search and sort buttons (`SortButton`, Zaki, 2026-12-25): 28 boxes, radius 9, a 14 icon, 8 apart, the last one on the cards' edge, each 44 to touch without covering the other. The open search field is 44 high
+- at the end of the transactions' title, here and on Person Details, the search and sort buttons (`SortButton`, Zaki, 2026-12-25): 32 boxes (a bit larger than the count badge), radius 10, a 16 icon, 8 apart, the last one on the cards' edge, each 44 to touch without covering the other. The open search field is 44 high
 - section title `المعاملات المرتبطة` (caption bold) + shared `EmptyState` `لا توجد معاملات بعد` while there are none (always, until Transactions)
 - shared `NotesCard` titled `ملاحظات`, only when notes exist
 - delete at the bottom: full-width `destructive-outline` `Button` `حذف المناسبة` (hidden when archived) → shared `BottomSheet` `حذف المناسبة؟` (§23)

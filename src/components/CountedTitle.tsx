@@ -74,7 +74,7 @@ const useStyles = createStyles((t) => ({
     fontWeight: '500',
     lineHeight: 22,
   },
-  // The buttons are 28 with corners of 9: about the same share of this one's 24.
+  // The buttons are 32 with corners of 10: about the same share of this one's 24.
   badge: {
     alignItems: 'center',
     borderWidth: hairlineWidth,
