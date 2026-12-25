@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -30,7 +29,7 @@ export interface AboutHeroProps {
 
 /**
  * The top of About (Zaki, Dec 25, look 2 of about-2-looks.png): Nuqta's mark in a wavy shape, the
- * name with the version, the tagline, who made it, and the three buttons.
+ * name, the tagline, who made it, and the three buttons.
  */
 export function AboutHero({ onShare, onOpenSite, onContact }: AboutHeroProps) {
   const styles = useStyles();
@@ -39,8 +38,6 @@ export function AboutHero({ onShare, onOpenSite, onContact }: AboutHeroProps) {
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
   const card = heroCard[scheme];
-  const appName = t('home:header.title');
-  const version = Constants.expoConfig?.version ?? '';
 
   return (
     <View
@@ -62,16 +59,8 @@ export function AboutHero({ onShare, onOpenSite, onContact }: AboutHeroProps) {
 
         <WavyMark />
 
-        {/* One line of text, so the name and the version wrap and centre together at any font size. */}
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={`${appName}, ${t('settings:about.version', { version })}`}
-          style={[styles.name, { color: card.text.primary }]}
-        >
-          {appName}
-          <Text style={[styles.version, { color: homeHero[scheme].greeting.name }]}>
-            {` \u2066${version}\u2069`}
-          </Text>
+        <Text accessibilityRole="header" style={[styles.name, { color: card.text.primary }]}>
+          {t('home:header.title')}
         </Text>
         <Text style={[styles.tagline, { color: homeHero[scheme].greeting.name }]}>
           {t('settings:about.tagline')}
@@ -192,11 +181,6 @@ const useStyles = createStyles((t) => ({
     ...t.typography.displayMobile,
     letterSpacing: 0,
     marginTop: spacing.space3,
-  },
-  version: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.headline.fontSize,
-    fontWeight: '400',
   },
   tagline: {
     alignSelf: 'stretch',
