@@ -7,11 +7,11 @@ import EditOccasionScreen from '@/app/(app)/occasion/[id]/edit';
 import NewOccasionScreen from '@/app/(app)/occasion/new';
 import { AppHeader } from '@/components/AppHeader';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
+import { FormHero } from '@/components/FormHero';
 import { FormSelector } from '@/components/FormSelector';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
-import { OccasionFormHero } from '@/features/occasions/OccasionFormHero';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import i18n from '@/i18n';
 import { formatCalendarDate } from '@/lib/dates';
@@ -59,12 +59,12 @@ async function show(screen: React.ReactElement) {
   await act(async () => {
     tree = create(<QueryClientProvider client={client}>{screen}</QueryClientProvider>);
   });
-  for (let i = 0; i < 100 && tree!.root.findAllByType(OccasionFormHero).length === 0; i++) {
+  for (let i = 0; i < 100 && tree!.root.findAllByType(FormHero).length === 0; i++) {
     await act(() => new Promise((r) => setTimeout(r, 10)));
   }
 }
 
-const hero = () => tree!.root.findByType(OccasionFormHero);
+const hero = () => tree!.root.findByType(FormHero);
 const words = () =>
   hero()
     .findAllByType(Text)
@@ -124,9 +124,8 @@ test.each(['ar', 'en'] as const)('%s: it fills as the form does', async (languag
 
 test('the add header says only what the screen is', async () => {
   await show(<NewOccasionScreen />);
-  const { title: heading, trailingCaption } = tree!.root.findByType(AppHeader).props;
-  expect(heading).toBe('إضافة مناسبة');
-  expect(trailingCaption).toBeUndefined();
+  const header = tree!.root.findByType(AppHeader);
+  expect(header.findAllByType(Text).map((n) => n.props.children)).toEqual(['إضافة مناسبة']);
 });
 
 test('editing starts with the hero filled', async () => {
@@ -164,8 +163,8 @@ test.each([
 ])('it %s', async (_name, size, scrolls) => {
   mockWindow = { ...mockWindow, ...size };
   await show(<NewOccasionScreen />);
-  expect(tree!.root.findAllByType(OccasionFormHero)).toHaveLength(1);
-  expect(tree!.root.findAllByType(ScrollView)[0].findAllByType(OccasionFormHero).length === 1).toBe(
+  expect(tree!.root.findAllByType(FormHero)).toHaveLength(1);
+  expect(tree!.root.findAllByType(ScrollView)[0].findAllByType(FormHero).length === 1).toBe(
     scrolls,
   );
 });
@@ -188,7 +187,7 @@ describe('the note, last in the hero (Zaki, Dec 25)', () => {
       .findAllByType(Text)
       .filter((n) => n.props.testID !== 'hero-note-measure');
   const inScroll = () =>
-    tree!.root.findAllByType(ScrollView)[0].findAllByType(OccasionFormHero).length === 1;
+    tree!.root.findAllByType(ScrollView)[0].findAllByType(FormHero).length === 1;
   const LONG = 'قاعة النيل على الكورنيش، والعيلة كلها رايحة '.repeat(6).trim();
 
   test('nothing without one, nor for blank spaces; then as it is typed', async () => {

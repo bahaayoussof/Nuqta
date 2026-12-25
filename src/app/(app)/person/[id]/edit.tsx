@@ -65,7 +65,6 @@ export default function EditPersonScreen() {
       <AppHeader
         variant="form"
         title={t('form.editTitle')}
-        trailingCaption={t('form.context')}
         onClose={guard.close}
         closeAccessibilityLabel={t('form.close')}
       />

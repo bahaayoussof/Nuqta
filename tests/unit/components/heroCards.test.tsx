@@ -6,7 +6,7 @@ import { FillSvg } from '@/components/FillSvg';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
 import { KhalisLettering } from '@/components/KhalisLettering';
-import { gradientAcross } from '@/features/occasions/OccasionHeroBackground';
+import { gradientAcross } from '@/components/HeroBackground';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
 import { colorsLight, heroCard, homeHero } from '@/theme/tokens';

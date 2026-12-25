@@ -24,7 +24,7 @@ import {
  *
  * `variant` adds the three exported Persons layouts (DESIGN.md §27/§28/§32, Stitch exports):
  * `root` (title, trailing action), `detail` (circular back + title/subtitle,
- * trailing icon actions), `form` (close + title, trailing caption, bottom divider). Without
+ * trailing icon actions), `form` (close + title, bottom divider). Without
  * `variant` the header renders exactly as before (centered title, plain back/close).
  */
 type AppHeaderVariant = 'default' | 'root' | 'detail' | 'form';
@@ -40,8 +40,6 @@ export interface AppHeaderProps {
   subtitle?: string;
   /** Root/detail: actions at the end (a compact `Button`, `HeaderIconAction`s). */
   trailing?: ReactNode;
-  /** Form variant: muted context caption at the end. */
-  trailingCaption?: string;
   /** Detail: element under the title block (004 sync marker, DESIGN.md §43). */
   marker?: ReactNode;
 }
@@ -92,7 +90,6 @@ export function AppHeader({
   variant = 'default',
   subtitle,
   trailing,
-  trailingCaption,
   marker,
 }: AppHeaderProps) {
   const styles = useStyles();
@@ -163,9 +160,6 @@ export function AppHeader({
             <View style={[styles.trailing, variant === 'root' && styles.trailingRoot]}>
               {trailing}
             </View>
-          ) : null}
-          {trailingCaption ? (
-            <Text style={[styles.caption, { color: colors.textMuted }]}>{trailingCaption}</Text>
           ) : null}
         </View>
       </View>

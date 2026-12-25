@@ -37,7 +37,7 @@ export function AddPersonSheet({ visible, initialName, onClose, onAdded }: AddPe
         fill="content"
         card={false}
         visible={visible}
-        title={t('form.addSheetTitle')}
+        title={t('form.addTitle')}
         closeAccessibilityLabel={t('form.close')}
         onClose={guard.close}
       >

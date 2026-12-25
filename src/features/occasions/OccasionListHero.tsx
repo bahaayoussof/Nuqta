@@ -2,12 +2,12 @@ import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
+import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { Icon, type IconName } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, radius, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
 import { OccasionCaption } from './OccasionCaption';
-import { OccasionHeroBackground, useOccasionHeroText } from './OccasionHeroBackground';
 
 export interface OccasionListHeroProps {
   /** Why this one is on top: the next occasion, or the latest. */
@@ -47,7 +47,7 @@ export function OccasionListHero({
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   // The small words are lighter than on the occasion's page: here they sit on the glow.
-  const text = { ...useOccasionHeroText(), muted: colors.textSecondary };
+  const text = { ...useHeroText(), muted: colors.textSecondary };
   const { t, i18n } = useTranslation('occasions');
   const { width } = useWindowDimensions();
   const [size, setSize] = useState({ width, height: 180 });
@@ -92,7 +92,7 @@ export function OccasionListHero({
           isDark && styles.cardDark,
         ]}
       >
-        <OccasionHeroBackground width={size.width} height={size.height} />
+        <HeroBackground width={size.width} height={size.height} />
         <View style={styles.top}>
           <View style={styles.identity}>
             <Text style={[styles.small, { color: text.muted }]}>{label}</Text>

@@ -6,15 +6,17 @@ import { Keyboard } from 'react-native';
 import { CardSheet } from '@/components/CardSheet';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormGroup } from '@/components/FormGroup';
+import { FormHero, formHeroHeight, useFormHeroNote } from '@/components/FormHero';
 import { FormScreen } from '@/components/FormScreen';
 import { FormSelector } from '@/components/FormSelector';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
+import { useColors } from '@/theme/tokens';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
-import { OccasionFormHero, occasionHeroHeight } from './OccasionFormHero';
+import { OccasionCaption } from './OccasionCaption';
 import { occasionTypeIcon } from './occasionTypes';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';
@@ -47,7 +49,29 @@ function LiveHero({
     control,
     name: ['title', 'type', 'date', 'notes'],
   });
-  return <OccasionFormHero title={title} type={type} date={date} notes={notes} {...note} />;
+  const { t, i18n } = useTranslation('occasions');
+  const colors = useColors();
+  return (
+    <FormHero
+      title={title}
+      titlePlaceholder={t('form.heroTitle')}
+      caption={
+        type || date ? (
+          <OccasionCaption
+            type={type && t(`types.${type}`)}
+            date={date ? formatCalendarDate(date, i18n.language) : null}
+            // As at the top of the list: the small words sit on the glow.
+            color={colors.textSecondary}
+          />
+        ) : null
+      }
+      captionPlaceholder={t('form.heroCaption')}
+      icon={type ? occasionTypeIcon[type as OccasionType] : 'calendarMark'}
+      iconFaded={!type}
+      notes={notes}
+      {...note}
+    />
+  );
 }
 
 export function OccasionForm({
@@ -72,15 +96,9 @@ export function OccasionForm({
   });
   const { isDirty, submitCount } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
-  const [noteOpen, setNoteOpen] = useState(false);
+  const { noteOpen, onNoteOpenChange, closeNote } = useFormHeroNote();
   // Changes with the first and last letter only, not with each one.
   const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
-  // The keyboard and an opened note don't fit together: each one closes the other.
-  const openNote = (open: boolean) => {
-    if (open) Keyboard.dismiss();
-    setNoteOpen(open);
-  };
-  const closeNote = () => setNoteOpen(false);
   const typeOptions = OCCASION_TYPES.map((type) => ({
     value: type,
     label: t(`types.${type}`),
@@ -89,8 +107,8 @@ export function OccasionForm({
 
   return (
     <FormScreen
-      hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={openNote} />}
-      heroHeight={occasionHeroHeight(hasNote, noteOpen)}
+      hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />}
+      heroHeight={formHeroHeight(hasNote, noteOpen)}
       note={t('form.linkNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}

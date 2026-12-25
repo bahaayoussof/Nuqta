@@ -6,11 +6,10 @@ import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { formatAmount } from '@/lib/money';
 import type { OccasionType } from '@/types/occasions';
 
+import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
-
-import { OccasionHeroBackground, useOccasionHeroText } from './OccasionHeroBackground';
 
 export interface OccasionHeroCardProps {
   title: string;
@@ -46,7 +45,7 @@ export function OccasionHeroCard({
   const language = i18n.language === 'en' ? 'en' : 'ar';
 
   const amount = totalMinor === null ? null : formatAmount(totalMinor, language);
-  const { strong: nameColor, muted: mutedColor } = useOccasionHeroText();
+  const { strong: nameColor, muted: mutedColor } = useHeroText();
   // The card without its note: the gradient spans that part and its last colour goes on below it,
   // so opening the note changes nothing above.
   const [main, setMain] = useState({ width, height: 240 });
@@ -73,7 +72,7 @@ export function OccasionHeroCard({
           },
         ]}
       >
-        <OccasionHeroBackground width={main.width} height={main.height} />
+        <HeroBackground width={main.width} height={main.height} />
 
         <View
           onLayout={(e) => {
