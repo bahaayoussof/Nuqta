@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
+import { useErrorInView } from './errorInView';
 import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
@@ -38,12 +39,14 @@ export function FormSelector({
   const styles = useStyles();
   const colors = useColors();
   const edgeRadii = useGroupEdgeRadii();
+  const field = useErrorInView(errorText);
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
 
   return (
     <Pressable
+      ref={field}
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}

@@ -53,7 +53,8 @@ export function OccasionForm({
     ...occasionFormOptions,
     defaultValues: initialValues ?? occasionFormOptions.defaultValues,
   });
-  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
+  const { isDirty, submitCount } = useFormState({ control });
+  useReportDirty(isDirty, onDirtyChange);
   const typeOptions = OCCASION_TYPES.map((type) => ({
     value: type,
     label: t(`types.${type}`),
@@ -69,6 +70,7 @@ export function OccasionForm({
       onSave={handleSubmit(onSubmit)}
       pending={pending}
       errorText={errorKey ? t(errorKey) : null}
+      attempts={submitCount}
     >
       <FormGroup>
         <Controller

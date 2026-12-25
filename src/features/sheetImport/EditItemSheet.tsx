@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput as RNTextInput, Text, View } from 'react-native';
+import { TextInput as RNTextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { SaveAttempts } from '@/components/errorInView';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import {
   ReceiptAmountInput,
@@ -67,14 +68,15 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   const rtl = i18n.dir() === 'rtl';
   const [draft, setDraft] = useState<Draft | null>(() => draftOf(item));
   const [picking, setPicking] = useState(false);
-  const [tried, setTried] = useState(false);
+  /** Save presses on this row: its errors show from the first one. */
+  const [attempts, setAttempts] = useState(0);
   // A new row starts a fresh draft (state reset while rendering, not in an effect).
   const [draftFor, setDraftFor] = useState(item);
   if (draftFor !== item) {
     setDraftFor(item);
     setDraft(draftOf(item));
     setPicking(false);
-    setTried(false);
+    setAttempts(0);
   }
 
   const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
@@ -96,7 +98,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const save = () => {
-    setTried(true);
+    setAttempts((n) => n + 1);
     if (!item || !draft || !parsed?.ok || nameError || noteError) return;
     onSave({
       ...item,
@@ -111,10 +113,10 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
     });
   };
 
-  const show = (error?: string) => (tried ? error : undefined);
+  const show = (error?: string) => (attempts > 0 ? error : undefined);
 
   return (
-    <>
+    <SaveAttempts.Provider value={attempts}>
       <BottomSheet
         card={false}
         visible={item !== null && draft !== null && !picking}
@@ -145,13 +147,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
                   accessibilityLabel={`${t('transactions:form.amount')}, ${t('transactions:form.currency')}`}
                 />
               }
-              amountFooter={
-                show(amountError) ? (
-                  <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-                    {amountError}
-                  </Text>
-                ) : null
-              }
+              amountError={show(amountError)}
             >
               <ReceiptRow label={t('transactions:form.person')} errorText={show(nameError)}>
                 <RNTextInput
@@ -208,7 +204,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
         }}
         todayLabel={t('occasions:date.today')}
       />
-    </>
+    </SaveAttempts.Provider>
   );
 }
 
@@ -216,13 +212,6 @@ const useStyles = createStyles((t) => ({
   // The receipt is the sheet's card. It and the segment bring their own margins, the segment's top
   // one being the gap the header already leaves; the bottom is room for the receipt's shadow.
   body: { marginTop: -spacing.space4, paddingBottom: spacing.space2 },
-  error: {
-    marginTop: 8,
-    textAlign: 'center',
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    lineHeight: t.typography.secondary.lineHeight,
-  },
   input: {
     marginTop: 4,
     padding: 0,
