@@ -16,7 +16,7 @@ import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
 import { formatCalendarDate } from '@/lib/dates';
 import { cleanName } from '@/lib/names';
-import { type AmountError, amountInputChange, formatAmountInput, parseAmount } from '@/lib/money';
+import { type AmountError, formatAmountInput, parseAmount } from '@/lib/money';
 
 import { amountInputText, type Direction, type ImportItem } from './plan';
 
@@ -141,7 +141,7 @@ export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
               amountSlot={
                 <ReceiptAmountInput
                   value={draft.amount}
-                  onChangeText={(text) => set({ amount: amountInputChange(draft.amount, text) })}
+                  onChangeText={(amount) => set({ amount })}
                   color={primaryTextColor}
                   placeholderColor={placeholderColor}
                   accessibilityLabel={`${t('transactions:form.amount')}, ${t('transactions:form.currency')}`}

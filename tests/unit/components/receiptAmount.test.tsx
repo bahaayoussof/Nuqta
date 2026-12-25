@@ -131,6 +131,47 @@ describe('coming back to the amount', () => {
   });
 });
 
+// Phone report, Dec 25: a delete in the middle of 3,002,571 did nothing, then left 002,571.
+test('an edit in the middle goes on in the middle; at the end the caret is left to Android', () => {
+  let tree!: ReactTestRenderer;
+  const onChangeText = jest.fn();
+  const el = (value: string) => (
+    <ReceiptAmountInput
+      value={value}
+      onChangeText={onChangeText}
+      color="#000000"
+      placeholderColor="#999999"
+      accessibilityLabel="Amount"
+    />
+  );
+  act(() => {
+    tree = create(el('3,002,571'));
+  });
+  const input = tree.root.findByType(TextInput);
+  const setSelection = jest.fn();
+  Object.assign(input.instance, { setSelection });
+  const caretAt = (n: number) =>
+    act(() => input.props.onSelectionChange({ nativeEvent: { selection: { start: n, end: n } } }));
+
+  caretAt(6);
+  act(() => input.props.onChangeText('3,002571'));
+  expect(onChangeText).toHaveBeenLastCalledWith('300,571');
+  expect(setSelection.mock.calls).toEqual([[3, 3]]);
+
+  act(() => tree.update(el('300,571')));
+  caretAt(7);
+  act(() => input.props.onChangeText('300,57'));
+  expect(onChangeText).toHaveBeenLastCalledWith('30,057');
+  expect(setSelection).toHaveBeenLastCalledWith(6, 6);
+
+  act(() => tree.update(el('12')));
+  caretAt(2);
+  act(() => input.props.onChangeText('123'));
+  expect(onChangeText).toHaveBeenLastCalledWith('123');
+  expect(setSelection).toHaveBeenCalledTimes(2);
+  act(() => tree.unmount());
+});
+
 test('currency sits at the logical end edge, vertically centered, opposite the start-aligned amount label', () => {
   let tree!: ReactTestRenderer;
   act(() => {

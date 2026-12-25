@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
@@ -19,6 +27,7 @@ import { useErrorInView } from './errorInView';
 import { Icon } from './Icon';
 import { useCentredLabel } from './opticalCentring';
 import { textDirection } from '@/lib/bidi';
+import { amountEdit } from '@/lib/money';
 import {
   createStyles,
   SheetScope,
@@ -387,6 +396,7 @@ export function ReceiptAmount({ value, color }: { value: string; color: string }
 
 export interface ReceiptAmountInputProps {
   value: string;
+  /** Told the amount as the field shows it: grouped, with no zeros in front (`amountEdit`). */
   onChangeText: (text: string) => void;
   color: string;
   placeholderColor: string;
@@ -404,6 +414,9 @@ export interface ReceiptAmountInputProps {
  * The field runs left to right in Arabic too. In a right-to-left line the start of a number is at
  * its right edge: the caret after "300,250" was drawn at its left, and a tap on its right put the
  * next digit in front (`3,300,250`, phone report Dec 25).
+ *
+ * When the field shows something else than what was typed, Android guesses where the caret goes, so
+ * it is put back at the edit by hand. Not by a `selection` prop, which would fight every tap.
  */
 export function ReceiptAmountInput({
   value,
@@ -416,6 +429,18 @@ export function ReceiptAmountInput({
   const fit = useAmountFit(value || '0');
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
+  const caretBefore = useRef(value.length);
+  const [caret, setCaret] = useState<{ at: number } | null>(null);
+  // After `TextInput`'s own layout effect, which writes the new text.
+  useLayoutEffect(() => {
+    if (caret) inputRef.current?.setSelection(caret.at, caret.at);
+  }, [caret]);
+  const edit = (typed: string) => {
+    const next = amountEdit(value, typed, caretBefore.current);
+    caretBefore.current = next.caret;
+    onChangeText(next.text);
+    if (next.text !== typed) setCaret({ at: next.caret });
+  };
   const fontSize = fit.fontSize(CARET_ROOM);
   // Android's Back closes the keyboard but leaves the field focused, so the next tap is no new
   // focus and the caret stays wherever it landed. Leaving the field makes that tap a fresh start.
@@ -445,7 +470,10 @@ export function ReceiptAmountInput({
       <TextInput
         ref={inputRef}
         value={value}
-        onChangeText={onChangeText}
+        onChangeText={edit}
+        onSelectionChange={(e) => {
+          caretBefore.current = e.nativeEvent.selection.end;
+        }}
         onFocus={() => {
           setFocused(true);
           inputRef.current?.setSelection(value.length, value.length);

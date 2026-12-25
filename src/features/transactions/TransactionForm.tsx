@@ -22,7 +22,6 @@ import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
 import { formatCalendarDate } from '@/lib/dates';
-import { amountInputChange } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
@@ -189,9 +188,7 @@ export function TransactionForm({
                 amountSlot={
                   <ReceiptAmountInput
                     value={amountField.value}
-                    onChangeText={(text) =>
-                      amountField.onChange(amountInputChange(amountField.value, text))
-                    }
+                    onChangeText={amountField.onChange}
                     color={directionColor}
                     placeholderColor={placeholderColor}
                     accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
