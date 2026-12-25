@@ -26,8 +26,8 @@ const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 /**
  * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark and name, who made it, and
  * buttons to share it, open the site or write to us; under them what the app does and the icon
- * credit from 009 behind "Icon credits". The version and the update's short number are the last
- * thing, at the bottom of the screen. A long press on them copies both with the update's full id,
+ * credit from 009 behind "Icon credits", then right under it the version and the update's short
+ * number, the last thing on the page. A long press on them copies both with the update's full id,
  * so a user can tell the developer exactly what is on their phone (improvement 8). Pushed on the
  * `(app)` stack, so no tab bar.
  */
@@ -76,7 +76,7 @@ export default function AboutScreen() {
       />
       <View style={styles.screen}>
         <AppScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + spacing.space4 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + spacing.space4 }}
           onScrollBeginDrag={hideToasts}
         >
           <AboutHero
@@ -94,7 +94,7 @@ export default function AboutScreen() {
             <Pressable
               onPress={() => setCreditsOpen(true)}
               accessibilityRole="button"
-              style={styles.touch}
+              style={[styles.touch, styles.creditsLine]}
             >
               <SmallLine icon="copyright" text={t('settings:about.creditsHeading')} />
             </Pressable>
@@ -167,15 +167,16 @@ const TOUCH = 44;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   body: {
-    flexGrow: 1,
     paddingHorizontal: spacing.space6,
     paddingTop: spacing.space5,
     gap: spacing.space2,
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  // At the bottom of the screen; last in the page when it scrolls (Zaki, Dec 25).
-  numbers: { gap: spacing.space1, marginTop: 'auto' },
+  // The three small lines are one group, 8 apart (Zaki, Dec 25). To keep 44 to press, the credits
+  // take the space above them, up to the paragraph, and the numbers start right at their top.
+  creditsLine: { justifyContent: 'flex-end', marginTop: -spacing.space2 },
+  numbers: { justifyContent: 'flex-start', gap: spacing.space2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   // `flexShrink`: a long line wraps beside its icon at a large font size.
   small: { flexShrink: 1, fontFamily: t.fontFamily, ...t.typography.caption },
