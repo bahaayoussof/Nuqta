@@ -14,7 +14,7 @@ import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
-import { OccasionFormHero } from './OccasionFormHero';
+import { OccasionFormHero, occasionHeroHeight } from './OccasionFormHero';
 import { occasionTypeIcon } from './occasionTypes';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';
@@ -35,9 +35,19 @@ export interface OccasionFormProps {
 }
 
 /** On its own, so that a typed letter draws the hero again and not the whole form. */
-function LiveHero({ control }: { control: Control<OccasionFormValues, unknown, OccasionInput> }) {
-  const [title, type, date] = useWatch({ control, name: ['title', 'type', 'date'] });
-  return <OccasionFormHero title={title} type={type} date={date} />;
+function LiveHero({
+  control,
+  ...note
+}: {
+  control: Control<OccasionFormValues, unknown, OccasionInput>;
+  noteOpen: boolean;
+  onNoteOpenChange: (open: boolean) => void;
+}) {
+  const [title, type, date, notes] = useWatch({
+    control,
+    name: ['title', 'type', 'date', 'notes'],
+  });
+  return <OccasionFormHero title={title} type={type} date={date} notes={notes} {...note} />;
 }
 
 export function OccasionForm({
@@ -61,6 +71,15 @@ export function OccasionForm({
     defaultValues: initialValues ?? occasionFormOptions.defaultValues,
   });
   useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
+  const [noteOpen, setNoteOpen] = useState(false);
+  // Changes with the first and last letter only, not with each one.
+  const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
+  // The keyboard and an opened note don't fit together: each one closes the other.
+  const openNote = (open: boolean) => {
+    if (open) Keyboard.dismiss();
+    setNoteOpen(open);
+  };
+  const closeNote = () => setNoteOpen(false);
   const typeOptions = OCCASION_TYPES.map((type) => ({
     value: type,
     label: t(`types.${type}`),
@@ -69,7 +88,8 @@ export function OccasionForm({
 
   return (
     <FormScreen
-      hero={<LiveHero control={control} />}
+      hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={openNote} />}
+      heroHeight={occasionHeroHeight(hasNote, noteOpen)}
       note={t('form.linkNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
@@ -88,6 +108,7 @@ export function OccasionForm({
               placeholder={t('form.titlePlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />
@@ -183,6 +204,7 @@ export function OccasionForm({
               placeholder={t('form.notesPlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />

@@ -1,5 +1,11 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Text, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import {
+  KeyboardAvoidingView,
+  type ScrollViewInstance,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from './AppScrollView';
@@ -15,10 +21,12 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@
  * (B2 = A) with identical rendering.
  */
 /**
- * Where a hero can stay: with the header, the hero, the save button and a keyboard on it, a screen
- * of 740 still shows a whole field and its error.
+ * Where a hero can stay. `room` is what the rest of the screen needs beside it: the header, a whole
+ * field with its error, the save button and a keyboard.
  */
-const HERO_STAYS = { height: 740, fontScale: 1.3 };
+const HERO_STAYS = { room: 600, fontScale: 1.3 };
+/** Closer to the top than this the hero is what is looked at: it grows downward. */
+const KEEP_FIELDS = { minIndexForVisible: 1, autoscrollToTopThreshold: 1 };
 
 export interface FormScreenProps {
   /** Identity header and info note: omitted together for forms without them (005 §26). */
@@ -29,6 +37,11 @@ export interface FormScreenProps {
    * the scrolling fields, or scrolls with them where little room is left above the keyboard.
    */
   hero?: ReactNode;
+  /**
+   * The most the hero can take of the screen now. `Infinity` while it is opened to any length: it
+   * then scrolls with the fields, from its top.
+   */
+  heroHeight?: number;
   note?: string;
   saveLabel: string;
   onSave: () => void;
@@ -47,6 +60,7 @@ export function FormScreen({
   identityIcon,
   identityCaption,
   hero,
+  heroHeight = 0,
   note,
   saveLabel,
   onSave,
@@ -59,7 +73,23 @@ export function FormScreen({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { height, fontScale } = useWindowDimensions();
-  const heroStays = height >= HERO_STAYS.height && fontScale < HERO_STAYS.fontScale;
+  const heroStays = height - heroHeight >= HERO_STAYS.room && fontScale < HERO_STAYS.fontScale;
+  // A hero in the scroll that grows while a field under it is typed in would push that field behind
+  // the keyboard. Only where it never stays: going into the scroll already keeps the fields' place.
+  const keepFields =
+    hero != null &&
+    heroHeight !== Infinity &&
+    (fontScale >= HERO_STAYS.fontScale || height < HERO_STAYS.room);
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Going into the scroll moves nothing on the screen, as the scroll grows by what the hero leaves.
+  // An opened hero is read from its top, wherever the fields were scrolled to.
+  const stayed = useRef(heroStays);
+  useLayoutEffect(() => {
+    if (stayed.current && heroHeight === Infinity) {
+      scroller.current?.scrollTo({ y: 0, animated: false });
+    }
+    stayed.current = heroStays;
+  }, [heroStays, heroHeight]);
 
   // Edge-to-edge Android ignores adjustResize, so lift the pinned footer above the keyboard on both
   // platforms. The negative offset drops the footer's bottom inset while the keyboard covers it.
@@ -72,8 +102,10 @@ export function FormScreen({
     >
       {heroStays ? hero : null}
       <AppScrollView
+        ref={scroller}
         contentContainerStyle={[styles.content, inSheet && styles.sheetContent]}
         keyboardShouldPersistTaps="handled"
+        maintainVisibleContentPosition={keepFields ? KEEP_FIELDS : undefined}
       >
         {hero && !heroStays ? <View style={styles.heroInScroll}>{hero}</View> : null}
         {identityIcon ? (
