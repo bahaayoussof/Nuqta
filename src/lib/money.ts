@@ -37,8 +37,8 @@ function separators(language: 'ar' | 'en') {
 
 /**
  * Display string for an amount in minor units (research R9): absolute value (the sign is carried
- * by the badge label and color), grouping, 0–2 fraction digits, Latin digits in both languages
- * (as in DESIGN.md's `1,000 ج.م`). Number only — the currency label is a separate, smaller text.
+ * by the badge label and color), grouping, Latin digits in both languages (as in DESIGN.md's
+ * `1,000 ج.م`), and piasters as two digits when there are any: `100.50`, `100` (Zaki, Dec 25). Number only — the currency label is a separate, smaller text.
  * 005: a `bigint` balance is formatted exactly (no `Number` conversion, no float): the integer part
  * is grouped from its decimal digits with the locale's separators.
  */
@@ -52,7 +52,7 @@ export function formatAmount(amountMinor: number | bigint, language: 'ar' | 'en'
   if (minor === 0n) {
     return whole;
   }
-  return `${whole}${decimal}${minor.toString().padStart(2, '0').replace(/0$/, '')}`;
+  return `${whole}${decimal}${minor.toString().padStart(2, '0')}`;
 }
 
 /**

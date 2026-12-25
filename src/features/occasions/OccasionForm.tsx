@@ -1,28 +1,31 @@
 import { useState } from 'react';
-import { Controller, useForm, useFormState } from 'react-hook-form';
+import { type Control, Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
 import { CardSheet } from '@/components/CardSheet';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormGroup } from '@/components/FormGroup';
+import { FormHero, formHeroHeight, useFormHeroNote } from '@/components/FormHero';
 import { FormScreen } from '@/components/FormScreen';
 import { FormSelector } from '@/components/FormSelector';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
+import { useColors } from '@/theme/tokens';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
+import { OccasionCaption } from './OccasionCaption';
 import { occasionTypeIcon } from './occasionTypes';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';
 
 /**
  * The one Add/Edit Occasion form (DESIGN.md §34 + §10, Stitch `add_edit_occasion_unified_inputs`):
- * `FormScreen` with title, type selector (never preselected, FR-005a), optional date selector and
- * notes in one grouped surface, the link note, and the pinned save button. A failed save keeps
- * every value (FR-018).
+ * `FormScreen` with the hero that shows the occasion as it is written, then title, type selector
+ * (never preselected, FR-005a), optional date selector and notes in one grouped surface, the link
+ * note, and the pinned save button. A failed save keeps every value (FR-018).
  */
 export interface OccasionFormProps {
   initialValues?: OccasionFormValues;
@@ -31,6 +34,44 @@ export interface OccasionFormProps {
   errorKey: OccasionsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
+}
+
+/** On its own, so that a typed letter draws the hero again and not the whole form. */
+function LiveHero({
+  control,
+  ...note
+}: {
+  control: Control<OccasionFormValues, unknown, OccasionInput>;
+  noteOpen: boolean;
+  onNoteOpenChange: (open: boolean) => void;
+}) {
+  const [title, type, date, notes] = useWatch({
+    control,
+    name: ['title', 'type', 'date', 'notes'],
+  });
+  const { t, i18n } = useTranslation('occasions');
+  const colors = useColors();
+  return (
+    <FormHero
+      title={title}
+      titlePlaceholder={t('form.heroTitle')}
+      caption={
+        type || date ? (
+          <OccasionCaption
+            type={type && t(`types.${type}`)}
+            date={date ? formatCalendarDate(date, i18n.language) : null}
+            // As at the top of the list: the small words sit on the glow.
+            color={colors.textSecondary}
+          />
+        ) : null
+      }
+      captionPlaceholder={t('form.heroCaption')}
+      icon={type ? occasionTypeIcon[type as OccasionType] : 'calendarMark'}
+      iconFaded={!type}
+      notes={notes}
+      {...note}
+    />
+  );
 }
 
 export function OccasionForm({
@@ -55,6 +96,9 @@ export function OccasionForm({
   });
   const { isDirty, submitCount } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
+  const { noteOpen, onNoteOpenChange, closeNote } = useFormHeroNote();
+  // Changes with the first and last letter only, not with each one.
+  const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
   const typeOptions = OCCASION_TYPES.map((type) => ({
     value: type,
     label: t(`types.${type}`),
@@ -63,8 +107,8 @@ export function OccasionForm({
 
   return (
     <FormScreen
-      identityIcon="cake"
-      identityCaption={t('form.identityCaption')}
+      hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />}
+      heroHeight={formHeroHeight(hasNote, noteOpen)}
       note={t('form.linkNote')}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}
@@ -84,6 +128,7 @@ export function OccasionForm({
               placeholder={t('form.titlePlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />
@@ -179,6 +224,7 @@ export function OccasionForm({
               placeholder={t('form.notesPlaceholder')}
               value={field.value}
               onChangeText={field.onChange}
+              onFocus={closeNote}
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />

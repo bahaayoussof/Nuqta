@@ -253,6 +253,11 @@ export function DatePickerSheet({
             />
             <Text
               accessibilityRole="header"
+              // One line: with the phone's largest display size the longer months are a little
+              // smaller instead of dropping the year under them (phone report, Dec 25).
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
               style={[styles.monthLabel, { color: colors.textPrimary }]}
             >
               {monthLabel}

@@ -340,7 +340,7 @@ Visual reference: the `add_edit_person` export, the `add_edit_occasion_unified_i
 - the error helper text appears under the field's value line inside the same row
 - primary save action sits in a footer pinned to the bottom of the screen (full-width shared `Button`, primary), above the keyboard
 
-`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32) and Add/Edit Occasion (§34): a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an info note (`Info` icon + muted text), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
+`FormScreen` is the shared Add/Edit layout around this surface, used by Add/Edit Person (§32), Add/Edit Occasion (§34) and Support: a full-width live hero (`FormHero`, §34) or, in Support, a centered decorative identity header (circular `surfaceSubtle` icon well + muted caption, hidden from accessibility), the grouped form surface, an optional info note (`Info` icon + muted text; Add/Edit Person has none), and the pinned footer (save error text announced as an alert, primary `Button` with `Check`), lifted above the keyboard. Only the icon, the copy and the fields differ between forms.
 
 ---
 
@@ -570,10 +570,10 @@ Financial wording must stay consistent with approved domain semantics.
 Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
-- start: rounded (`radius.md`) `surfaceSubtle` icon well with the occasion type's icon (non-directional, `textSecondary`)
-- then title (body strong, `textPrimary`, one line, ellipsis) over the caption `type • date` (caption, `textMuted`, one line; date part omitted when the occasion has none)
-- end, stacked and end-aligned: shared `Badge` tone `info` with the linked-transaction count (`لا معاملات` / `معاملة واحدة` / `3 معاملات` — derived, never sample numbers) above a direction-aware chevron
-- accessibility label: title, caption, count
+- no icon well (Zaki, 2026-12-25): the type's icon is on the card on top of the list only (§33)
+- start, at the row's own padding: title (body strong, `textPrimary`, up to two lines) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
+- end, before a direction-aware chevron: the occasion's total (`amountSmall`, bold, `textPrimary`) over the number of its transactions in words (caption, `textMuted`, `12 معاملة`); neither without transactions. When beside them the date would not fit on one line, they go under it
+- accessibility label: title, type, date, `إجمالي المناسبة` with the amount, count in words
 
 ---
 
@@ -1012,14 +1012,14 @@ Visual reference: the `add_edit_person` export (add mode, light, Arabic).
 
 Structure (top to bottom):
 
-- AppHeader, form variant: start close action (`X`, non-directional); title `إضافة شخص جديد`; end muted caption `دفتر الأشخاص`; subtle bottom divider
-- identity header, centered: circular `surfaceSubtle` icon well with Lucide `User` (decorative, hidden from accessibility), caption below `بيانات الشخص للتواصل والمتابعة`
+- AppHeader, form variant: start close action (`X`, non-directional); title `إضافة شخص`; nothing at the end; subtle bottom divider
+- live hero `FormHero`, the one of Add/Edit Occasion (§34; Zaki, 2026-12-25): the name (faded `الاسم` while empty), under it `relationship • phone` on one line as on the person's page (faded `علاقتك بيه والموبايل` with neither; a country code alone is not a number), the `User` icon at the end, faded until the name has a letter, and the note last. Not in the add-person sheet inside a transaction
 - grouped form surface (§10 Grouped form surface):
   - `الاسم بالكامل *` — leading `User` icon — placeholder `مثال: حسام السيد`
   - `رقم الموبايل (اختياري)` — leading `Phone` icon — placeholder `010XXXXXXXX`; phone digits keep left-to-right order while the field aligns to the start edge like the other fields
   - `الصلة (اختياري)` — leading `HeartHandshake` icon — placeholder `مثال: صديق، قريب، زميل عمل`; free text, max 50 (not in the export; same grouped-row style; approved 2026-10-21, DA2)
   - `ملاحظات (اختياري)` — leading `SquarePen` icon aligned to the first line — multiline (2 lines minimum, grows), regular weight — placeholder `العنوان أو تفاصيل إضافية...` (export's `صلة القرابة،` dropped: relationship has its own field); max 500 (DA3)
-- info note under the form: leading `Info` icon + muted caption `سيظهر رصيد الشخص تلقائياً فور تسجيل أول معاملة متبادلة.`
+- no info note under the form (removed Dec 25, 2026)
 - footer pinned to the bottom: full-width primary `Button` with leading `Check` icon: `حفظ الشخص`
 - no separate cancel button (close lives in the header)
 
@@ -1046,20 +1046,22 @@ Structure (top to bottom):
 
 - AppHeader, root variant: title `سجل المناسبات`; end compact primary `Button` `أضف مناسبة` with `Plus` → Add Occasion; no subtitle, no leading badge
 - shared `SearchInput`, placeholder `بحث في المناسبات...`, clear action; no filter action (no filter approved for occasions); searches the title only
-- section header row (only when occasions exist): start `إجمالي المناسبات (n)` = all active occasions, not narrowed by search; end `مرتبة حسب الأحدث` (both caption, muted)
-- `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
+- `OccasionListHero` (Zaki, 2026-12-25), not while searching: the nearest occasion to come (`المناسبة الجاية`, today included), else the latest (`آخر مناسبة`), on the background of its own page's hero: label, name, `type • date`, the total in large digits, the count in words, the type icon. None when no occasion has a date
+- under it the heading `المناسبات`, only when there are other occasions
+- the other `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
 - centered muted footnote `توثيق النقطة والواجب لكل مناسبة اجتماعية` (only when occasions exist)
 - canonical BottomNavigation with `المناسبات` active
 
 States (§43): loading indicator; load error + retry; empty `EmptyState` + add action; no results `EmptyState` + clear search. Toasts `تم حفظ المناسبة` / `تم حذف المناسبة`.
 
-Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count badge shows the real count, `لا معاملات` until Transactions exists.
+Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count is the real one.
 
 ### Occasion Details
 
 Pushed from an `OccasionRow`; same pattern as Person Details (§28, `person_details_canonical`), without a balance.
 
 - AppHeader, detail variant: back (mirrored); title = occasion title; subtitle `type • date` (date omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
+- at the end of the transactions' title, here and on Person Details, the search and sort buttons (`SortButton`, Zaki, 2026-12-25): 32 boxes (a bit larger than the count badge), radius 10, a 16 icon, 8 apart, the last one on the cards' edge, each 44 to touch without covering the other. The open search field is 44 high
 - section title `المعاملات المرتبطة` (caption bold) + shared `EmptyState` `لا توجد معاملات بعد` while there are none (always, until Transactions)
 - shared `NotesCard` titled `ملاحظات`, only when notes exist
 - delete at the bottom: full-width `destructive-outline` `Button` `حذف المناسبة` (hidden when archived) → shared `BottomSheet` `حذف المناسبة؟` (§23)
@@ -1084,8 +1086,8 @@ Visual reference: the `add_edit_occasion_unified_inputs` export (add mode, light
 
 Structure (top to bottom):
 
-- AppHeader, form variant: start close `X`; title `إضافة مناسبة جديدة` (edit: `تعديل المناسبة`); end muted caption `دفتر المناسبات`
-- identity header: `surfaceSubtle` well with `Cake`, caption `توثيق مناسبة لجمع وحصر معاملات النقطة`
+- AppHeader, form variant: start close `X`; title `إضافة مناسبة` (edit: `تعديل المناسبة`); nothing at the end
+- live hero `FormHero` (Zaki, 2026-12-25): full width right under the header, bottom corners 32, on the occasion card's background; the name (24 bold, at most two lines), under it `type • date`, the type's icon at the end. What is empty shows as a faded `اسم المناسبة` / `النوع والتاريخ` / `CalendarMark`, and with only a type or only a date that one alone. Its height fits a two-line name from the start, so the fields never move while typing. The note comes last in it as on the occasion's page (`HeroNote`: 12 with its icon, two lines, then `المزيد` / `أقل`), with no divider, and nothing while it is empty; a one-line note under a one-line name moves no field. An opened note scrolls the hero with the fields, and focusing a field closes it. Decorative: hidden from accessibility but for a long note, which can be opened; no input in it. It stays in view above the scrolling fields; from font scale 1.3, or where the screen has less than 600 left beside it, it scrolls with them
 - grouped form surface:
   - `اسم المناسبة *` — grouped `TextInput`, leading `Cake` — placeholder `مثال: فرح أحمد ومنى`; max 100
   - `نوع المناسبة *` — `FormSelector`, leading `Tag` — placeholder `اختر نوع المناسبة`; opens the type picker (§22) with the six types and their icons
@@ -1138,6 +1140,9 @@ Rules:
 - subtle dividers
 - no card-per-row
 - no excessive helper copy
+- the backup note's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
+  on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
+  screen's sync card; red after a failure
 - canonical BottomNavigation
 
 ---
@@ -1152,14 +1157,24 @@ Show:
 - email
 - sign-in method if useful
 
-Current MVP behavior:
+Look (Zaki, Dec 25):
 
-- identity fields are view-only
-- display-name editing is deferred to Settings
+- the header is the Person Details one: back, and a pen that edits the name only; the email comes from
+  Google and is never edited
+- the hero has the Google photo in the middle, the name and the email centred under it, in the greys of
+  a settled person's card, over the faint نُقْطة wordmark, which ends above the name;
+  the photo's lower half fades to nothing, so the wordmark shows through it
+- under it one sync card, laid out as a transaction's card: a cloud, "Sync" over the last backup, and at
+  the end the word "Synced" or the one button needed now (sync, try again, turn on, merge); the reason
+  sits inside the card, red for a failure
+- without a linked account there is no sync card
 
 Bottom action area:
 
+- restore, only when Drive has a backup to bring back
 - sign out
+- two buttons share a row and a single one takes the full width; they stack at large font sizes
+- a message sits right above the button that fixes it
 - delete account
 
 Rules:

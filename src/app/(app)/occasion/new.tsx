@@ -23,7 +23,6 @@ export default function NewOccasionScreen() {
       <AppHeader
         variant="form"
         title={t('form.addTitle')}
-        trailingCaption={t('form.context')}
         onClose={guard.close}
         closeAccessibilityLabel={t('form.close')}
       />

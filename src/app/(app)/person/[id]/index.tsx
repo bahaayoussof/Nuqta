@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFlatList } from '@/components/AppFlatList';
@@ -9,31 +9,22 @@ import { Button } from '@/components/Button';
 import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
-import { Icon, type IconName } from '@/components/Icon';
+import { type IconName } from '@/components/Icon';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
+import { SortButton } from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { TransactionCard } from '@/components/TransactionCard';
-import {
-  createStyles,
-  spacing,
-  useColors,
-  useElevationScheme,
-  useHeaderDivider,
-} from '@/theme/tokens';
+import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
+import { personSubtitle } from '@/features/persons/subtitle';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
-import { joinIsolated } from '@/lib/bidi';
 import { deriveTotals } from '@/lib/balance';
-import { formatPhoneDisplay } from '@/lib/phone';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
-
-/** Keeps a phone number's digits and `+` left-to-right inside RTL text (Unicode LRI … PDI). */
-const ltr = (text: string) => `⁦${text}⁩`;
 
 /**
  * Person Details: minimal circle-action header, full-width hero card with ليك and عليك,
@@ -46,8 +37,6 @@ export default function PersonDetailsScreen() {
   const { t, i18n } = useTranslation('persons');
   const colors = useColors();
   const headerDividerStyle = useHeaderDivider();
-  const scheme = useElevationScheme();
-  const isDark = scheme === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
@@ -64,11 +53,7 @@ export default function PersonDetailsScreen() {
   const call = async () => {
     if (phone && !(await callPerson(phone))) showCallFailed();
   };
-  // Each part isolated: a relationship typed in Latin letters must not reorder the phone digits.
-  const subtitle = joinIsolated(
-    [person?.relationship, phone ? ltr(formatPhoneDisplay(phone)) : null],
-    i18n.dir() === 'rtl' ? 'rtl' : 'ltr',
-  );
+  const subtitle = personSubtitle(person ?? {}, i18n.dir() === 'rtl' ? 'rtl' : 'ltr');
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/persons' as Href);
@@ -91,9 +76,6 @@ export default function PersonDetailsScreen() {
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   const rows = !loading && !error && person ? sortedTransactions : [];
 
-  const circleBg = isDark ? 'rgba(255, 255, 255, 0.045)' : colors.surface;
-  const circleBorder = isDark ? 'rgba(255, 255, 255, 0.07)' : colors.borderDefault;
-  const headerIconColor = isDark ? '#F4F7FB' : colors.textPrimary;
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
   let body;
@@ -126,29 +108,13 @@ export default function PersonDetailsScreen() {
 
         <View style={styles.historyHeader}>
           <CountedTitle title={t('history.title')} count={transactions.length} />
-          <Pressable
+          <SortButton
+            order={sortOrder}
             onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
-            accessibilityRole="button"
             accessibilityLabel={t(
               sortOrder === 'newest' ? 'history.sortNewest' : 'history.sortOldest',
             )}
-            hitSlop={spacing.space2}
-            style={({ pressed }) => [
-              styles.sortButton,
-              {
-                backgroundColor: circleBg,
-                borderColor: circleBorder,
-                opacity: pressed ? 0.75 : 1,
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-              },
-            ]}
-          >
-            <Icon
-              name={sortOrder === 'newest' ? 'arrowDown' : 'arrowUp'}
-              size={16}
-              color={headerIconColor}
-            />
-          </Pressable>
+          />
         </View>
         {transactionsFailed ? (
           <StateView
@@ -296,19 +262,14 @@ const useStyles = createStyles((t) => ({
   },
   historyHeader: {
     marginTop: 24,
-    paddingHorizontal: 20,
+    paddingStart: 20,
+    // The button lines up with the cards below.
+    paddingEnd: spacing.space4,
+    minHeight: 32,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.space3,
-  },
-  sortButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // Notes and delete; grows so the delete stays pinned to the bottom of a short screen.
   footer: {

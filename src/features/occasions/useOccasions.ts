@@ -18,9 +18,16 @@ import {
   occasionTransactionsQueryOptions,
 } from '@/features/transactions/queries';
 import { useTapLock } from '@/hooks/useTapLock';
+import { todayIso } from '@/lib/dates';
 import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { OccasionInput } from '@/types/occasions';
+
+interface OccasionsPageParams {
+  query: string;
+  /** `YYYY-MM-DD`; part of the key, so the occasion on top is chosen again on a new day. */
+  today?: string;
+}
 
 /** TanStack Query keys for occasions. Every occasions mutation invalidates `all` (persons untouched). */
 export const occasionsKeys = {
@@ -28,7 +35,7 @@ export const occasionsKeys = {
   list: ['occasions', 'list'] as const,
   /** Every Occasions tab page, whatever the search. */
   pages: ['occasions', 'page'] as const,
-  page: (params: { query: string }) => ['occasions', 'page', params] as const,
+  page: (params: OccasionsPageParams) => ['occasions', 'page', params] as const,
   count: ['occasions', 'count'] as const,
   detail: (id: string) => ['occasions', 'detail', id] as const,
 };
@@ -56,14 +63,21 @@ export const occasionDetailQueryOptions = (id: string) =>
 
 /**
  * The Occasions tab page: SQL-paged occasions for one title search, newest date first, undated
- * last, each with its transaction count. The next offset comes from the matching total, so a
- * full last page costs no empty fetch.
+ * last, each with its transaction count and total. The next offset comes from the matching total,
+ * so a full last page costs no empty fetch. Without a search the first page also brings the
+ * occasion shown on top, so the two are always read together.
  */
-export const occasionsPageQueryOptions = (params: { query: string }) =>
+export const occasionsPageQueryOptions = (params: OccasionsPageParams) =>
   infiniteQueryOptions({
     queryKey: occasionsKeys.page(params),
-    queryFn: ({ pageParam }) =>
-      occasionsRepository.listOccasionsPage({ query: params.query, offset: pageParam }),
+    queryFn: async ({ pageParam }) => {
+      const onTop = pageParam === 0 && params.query.trim() === '';
+      const [page, featured] = await Promise.all([
+        occasionsRepository.listOccasionsPage({ query: params.query, offset: pageParam }),
+        onTop ? occasionsRepository.featuredOccasion(params.today ?? todayIso()) : null,
+      ]);
+      return { ...page, featured };
+    },
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.length * LIST_PAGE_SIZE;
@@ -154,12 +168,16 @@ export function useOccasions() {
  * the tab never holds more than its loaded pages. The full-list `useOccasions` stays for the
  * transaction forms' occasion picker, which must show every occasion.
  */
-export function useOccasionsPage({ query }: { query: string }) {
-  const pages = useInfiniteQuery(occasionsPageQueryOptions({ query }));
+export function useOccasionsPage(params: OccasionsPageParams) {
+  const pages = useInfiniteQuery(occasionsPageQueryOptions(params));
   const countQuery = useQuery(occasionsCountQueryOptions);
+  const featured = pages.data?.pages[0]?.featured ?? null;
   const occasions = useMemo(
-    () => (pages.data?.pages ?? []).flatMap((page) => page.items),
-    [pages.data],
+    () =>
+      (pages.data?.pages ?? [])
+        .flatMap((page) => page.items)
+        .filter((occasion) => occasion.id !== featured?.id),
+    [pages.data, featured],
   );
   const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? 0;
   const failed = pages.isError ? pages.error : countQuery.error;
@@ -170,6 +188,9 @@ export function useOccasionsPage({ query }: { query: string }) {
     void refetchCount();
   }, [refetchPages, refetchCount]);
   return {
+    /** The occasion on top; null while searching, or when none has a date. */
+    featured,
+    /** The others. */
     occasions,
     total,
     totalAll: countQuery.data ?? 0,

@@ -1,12 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
@@ -14,6 +7,7 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
+import { OccasionListHero } from '@/features/occasions/OccasionListHero';
 import { OccasionRow } from '@/features/occasions/OccasionRow';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
@@ -23,8 +17,26 @@ import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/hooks/useMutationToast';
-import { formatCalendarDate } from '@/lib/dates';
+import { countForm } from '@/lib/countForm';
+import { formatCalendarDate, todayIso } from '@/lib/dates';
 import type { OccasionPageItem } from '@/services/occasions/occasionsRepository';
+
+/** What the row and the card on top both show of an occasion. */
+function useOccasionProps() {
+  const { t, i18n } = useTranslation('occasions');
+  return (occasion: OccasionPageItem) => ({
+    title: occasion.title,
+    type: t(`types.${occasion.type}`),
+    date: occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
+    icon: occasionTypeIcon[occasion.type],
+    totalMinor: occasion.totalMinor,
+    count: occasion.transactionCount,
+    // `countForm`, never i18next plurals (Hermes has no Intl.PluralRules).
+    countLabel: t(`row.transactions.${countForm(occasion.transactionCount)}`, {
+      n: occasion.transactionCount,
+    }),
+  });
+}
 
 /**
  * One list row. Memoized with a stable `onOpen`, so a keystroke or a toast does not re-render every
@@ -33,39 +45,24 @@ import type { OccasionPageItem } from '@/services/occasions/occasionsRepository'
  */
 const OccasionListRow = memo(function OccasionListRow({
   occasion,
-  count,
   first,
   last,
   onOpen,
   cardRef,
-  countRef,
+  totalRef,
 }: {
   occasion: OccasionPageItem;
-  count: number;
   first: boolean;
   last: boolean;
   onOpen: (id: string) => void;
-  /** Tour targets, on the first row only: the card and its count badge. */
+  /** Tour targets, on the first row when no occasion is on top: the card, its total and count. */
   cardRef?: RefObject<ViewInstance | null>;
-  countRef?: RefObject<ViewInstance | null>;
+  totalRef?: RefObject<ViewInstance | null>;
 }) {
-  const { t, i18n } = useTranslation('occasions');
+  const shown = useOccasionProps()(occasion);
   const row = (
     <GroupedRow first={first} last={last}>
-      <OccasionRow
-        title={occasion.title}
-        caption={[
-          t(`types.${occasion.type}`),
-          occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
-        ]
-          .filter(Boolean)
-          .join(' • ')}
-        // 005 P9: count-neutral copy with `n` — never i18next plurals (Hermes Intl.PluralRules).
-        countLabel={t('row.transactions', { n: count })}
-        icon={occasionTypeIcon[occasion.type]}
-        onPress={() => onOpen(occasion.id)}
-        countRef={countRef}
-      />
+      <OccasionRow {...shown} onPress={() => onOpen(occasion.id)} totalRef={totalRef} />
     </GroupedRow>
   );
   return cardRef ? (
@@ -79,8 +76,9 @@ const OccasionListRow = memo(function OccasionListRow({
 
 /**
  * Occasions List (spec US2, DESIGN.md §33, Stitch `occasions_list`): title-only root header,
- * the add-occasion FAB (owner, 2026-12-10), title search (no filter action), total + sort caption, occasions (newest date first,
- * undated last) on one grouped surface, footnote. Loading / error / empty / no-results follow the
+ * the add-occasion FAB (owner, 2026-12-10), title search (no filter action), the next or latest
+ * occasion on a card of its own, then the others (newest date first, undated last) on one grouped
+ * surface, footnote. A search shows its results as rows only. Loading / error / empty / no-results follow the
  * shared states (§43).
  */
 export default function OccasionsScreen() {
@@ -91,8 +89,12 @@ export default function OccasionsScreen() {
   const [query, setQuery] = useState('');
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
+  // Read again when the tab comes into view: a new day can bring another occasion to the top.
+  const [today, setToday] = useState(() => todayIso());
+  useFocusEffect(useCallback(() => setToday(todayIso()), []));
   // SQL-paged occasions for this search: the screen holds the loaded pages only.
   const {
+    featured,
     occasions,
     total,
     totalAll,
@@ -102,7 +104,8 @@ export default function OccasionsScreen() {
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
-  } = useOccasionsPage({ query: deferredQuery });
+  } = useOccasionsPage({ query: deferredQuery, today });
+  const occasionProps = useOccasionProps();
 
   // "تم حفظ المناسبة" / "تم حذف المناسبة" after returning from a save or a delete.
   const saved = useMutationToast(occasionsMutationKeys.save);
@@ -111,7 +114,7 @@ export default function OccasionsScreen() {
   const addOccasion = () => router.push('/occasion/new' as Href);
   const addRef = useRef<ViewInstance>(null);
   const cardRef = useRef<ViewInstance>(null);
-  const countRef = useRef<ViewInstance>(null);
+  const totalRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -140,6 +143,11 @@ export default function OccasionsScreen() {
   // Virtualized like the Persons list: only the rows on screen (and a few around them) are mounted,
   // instead of every occasion inside one ScrollView.
   const rows = !loading && !error && occasions.length > 0 ? occasions : [];
+  const onTop = !loading && !error ? featured : null;
+  const nothing = !onTop && rows.length === 0;
+  // The tour points at the card on top, or at the first row when there is none.
+  const firstShown = onTop ?? rows[0];
+  const rowsFirst = !onTop;
   const lastIndex = rows.length - 1;
   const openOccasion = useCallback(
     (id: string) => router.push(`/occasion/${id}` as Href),
@@ -149,15 +157,14 @@ export default function OccasionsScreen() {
     ({ item, index }: { item: OccasionPageItem; index: number }) => (
       <OccasionListRow
         occasion={item}
-        count={item.transactionCount}
         first={index === 0}
         last={index === lastIndex}
         onOpen={openOccasion}
-        cardRef={index === 0 ? cardRef : undefined}
-        countRef={index === 0 ? countRef : undefined}
+        cardRef={rowsFirst && index === 0 ? cardRef : undefined}
+        totalRef={rowsFirst && index === 0 ? totalRef : undefined}
       />
     ),
-    [lastIndex, openOccasion],
+    [lastIndex, openOccasion, rowsFirst],
   );
 
   return (
@@ -167,7 +174,7 @@ export default function OccasionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          contentContainerStyle={[styles.content, !loading && nothing && styles.centered]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -177,20 +184,38 @@ export default function OccasionsScreen() {
           }}
           onEndReachedThreshold={0.5}
           ListHeaderComponent={
-            <View style={styles.header}>
+            <View style={[styles.header, onTop && rows.length > 0 && styles.headerTitled]}>
               <SearchInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder={t('searchPlaceholder')}
                 clearAccessibilityLabel={t('searchClear')}
               />
+              {onTop ? (
+                <OccasionListHero
+                  {...occasionProps(onTop)}
+                  label={t(onTop.upcoming ? 'list.next' : 'list.latest')}
+                  onPress={() => openOccasion(onTop.id)}
+                  ref={cardRef}
+                  totalRef={totalRef}
+                />
+              ) : null}
+              {onTop && rows.length > 0 ? (
+                <Text
+                  testID="occasions-heading"
+                  accessibilityRole="header"
+                  style={[styles.heading, { color: colors.textSecondary }]}
+                >
+                  {t('list.heading')}
+                </Text>
+              ) : null}
             </View>
           }
           ListEmptyComponent={body ?? undefined}
           renderItem={renderItem}
           ListFooterComponent={
             <>
-              {rows.length > 0 ? (
+              {!nothing ? (
                 <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
                   {t('footnote')}
                 </Text>
@@ -217,17 +242,18 @@ export default function OccasionsScreen() {
             body: t('common:tour.occasions.add.body'),
             radius: FAB_SIZE / 2,
           },
-          rows.length > 0 && {
+          firstShown !== undefined && {
             target: cardRef,
             title: t('common:tour.occasions.card.title'),
             body: t('common:tour.occasions.card.body'),
             radius: radius.lg, // GroupedRow card corners
           },
-          rows.length > 0 && {
-            target: countRef,
+          // Shown only when that occasion has transactions.
+          (firstShown?.transactionCount ?? 0) > 0 && {
+            target: totalRef,
             title: t('common:tour.occasions.count.title'),
             body: t('common:tour.occasions.count.body'),
-            radius: radius.badge,
+            radius: radius.sm,
           },
         ]}
       />
@@ -254,6 +280,16 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
+  },
+  headerTitled: {
+    paddingBottom: spacing.space2,
+  },
+  heading: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+    alignSelf: 'flex-start',
+    marginBottom: -spacing.space1,
   },
   caption: {
     fontFamily: t.fontFamily,

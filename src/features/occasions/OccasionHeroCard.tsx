@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View, useWindowDimensions } from 'react-native';
-import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { formatAmount } from '@/lib/money';
 import type { OccasionType } from '@/types/occasions';
 
-import { FillSvg } from '@/components/FillSvg';
+import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
@@ -23,21 +22,6 @@ export interface OccasionHeroCardProps {
 }
 
 const PADDING = { x: 22, y: 20 } as const;
-
-/**
- * The card's gradient, a CSS 158deg one, (0.313, 0.036) to (0.687, 0.964) of the card, as points of
- * a card this wide and high. Fractions of the card itself would stretch it when the card grows.
- */
-export function gradientAcross(width: number, height: number) {
-  const x1 = 0.313 * width;
-  const y1 = 0.036 * height;
-  const [dx, dy] = [0.687 - 0.313, 0.964 - 0.036];
-  // How fast the colour changes along x and y; the end is one full step from the start.
-  const step = dx * dx + dy * dy;
-  const [ax, ay] = [dx / (step * width), dy / (step * height)];
-  const length = ax * ax + ay * ay;
-  return { x1, y1, x2: x1 + ax / length, y2: y1 + ay / length };
-}
 
 /**
  * Full-width occasion detail hero card: title, type and date with the occasion type badge, then the
@@ -59,18 +43,12 @@ export function OccasionHeroCard({
   const { t, i18n } = useTranslation('occasions');
   const { width } = useWindowDimensions();
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const isRtl = i18n.dir() === 'rtl';
-  const glowCx = isRtl ? 90 : width - 90;
 
   const amount = totalMinor === null ? null : formatAmount(totalMinor, language);
-  const nameColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const mutedColor = isDark ? '#78859A' : colors.textSecondary;
-  const glowColor = isDark ? '#93A2B8' : colors.neutral;
-  const glowOpacity = isDark ? 0.18 : 0.08;
+  const { strong: nameColor, muted: mutedColor } = useHeroText();
   // The card without its note: the gradient spans that part and its last colour goes on below it,
   // so opening the note changes nothing above.
   const [main, setMain] = useState({ width, height: 240 });
-  const gradient = gradientAcross(main.width, main.height);
 
   return (
     <View
@@ -94,38 +72,7 @@ export function OccasionHeroCard({
           },
         ]}
       >
-        <FillSvg>
-          <Defs>
-            <LinearGradient id="occasionHeroBg" gradientUnits="userSpaceOnUse" {...gradient}>
-              {isDark
-                ? [
-                    <Stop key="0" offset="0" stopColor="#1E2A3C" />,
-                    <Stop key="0.45" offset="0.45" stopColor="#17212E" />,
-                    <Stop key="1" offset="1" stopColor="#121A24" />,
-                  ]
-                : [
-                    <Stop key="0" offset="0" stopColor={colors.heroStart} />,
-                    <Stop key="1" offset="1" stopColor={colors.heroEnd} />,
-                  ]}
-            </LinearGradient>
-            {isDark ? (
-              <RadialGradient
-                id="occasionHeroGlow"
-                cx={glowCx}
-                cy={35}
-                rx={150}
-                ry={125}
-                gradientUnits="userSpaceOnUse"
-              >
-                <Stop offset="0" stopColor={glowColor} stopOpacity={glowOpacity} />
-                <Stop offset="0.68" stopColor={glowColor} stopOpacity={0} />
-                <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
-              </RadialGradient>
-            ) : null}
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#occasionHeroBg)" />
-          {isDark ? <Rect width="100%" height="100%" fill="url(#occasionHeroGlow)" /> : null}
-        </FillSvg>
+        <HeroBackground width={main.width} height={main.height} />
 
         <View
           onLayout={(e) => {
@@ -202,7 +149,6 @@ export function OccasionHeroCard({
 
 const useStyles = createStyles((t) => ({
   shadowShell: {
-    marginTop: 14,
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 32,
