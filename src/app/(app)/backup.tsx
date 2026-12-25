@@ -240,11 +240,7 @@ export default function BackupScreen() {
             email={state?.linkedEmail ?? null}
             photo={linked ? (account.data?.photo ?? state?.linkedPhoto ?? null) : null}
           />
-          {syncCard ? (
-            <View style={styles.sync}>
-              <SyncCard {...syncCard} />
-            </View>
-          ) : null}
+          {syncCard ? <SyncCard {...syncCard} /> : null}
 
           <View style={styles.spacer} />
 
@@ -393,8 +389,6 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     paddingBottom: spacing.space2,
   },
-  // With the card's own 12: the space under the hero.
-  sync: { marginTop: spacing.space3 },
   pair: { flexDirection: 'row', gap: spacing.space3 },
   half: { flex: 1 },
   group: { gap: spacing.space3 },

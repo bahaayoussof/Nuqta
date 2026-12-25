@@ -369,6 +369,15 @@ describe('the sync card', () => {
     expect(useConflictSheet.getState().dismissed).toBe(false);
   });
 
+  test('it sits 12 under the hero, with the radius of the Settings cards', async () => {
+    await linked();
+    await render();
+    const [card] = tree!.root.findAll(
+      (n) => n.props?.testID === 'sync-card' && n.props.style !== undefined,
+    );
+    expect(flat(card)).toMatchObject({ marginTop: 12, borderRadius: 16 });
+  });
+
   test('two Nuqta folders on Drive: the warning is in the card, beside its normal state', async () => {
     await harness.seedPerson({ name: 'Amal' });
     await writeBackupState({ linkedEmail: 'me@example.com', driveFolderDuplicate: true });
