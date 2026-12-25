@@ -22,7 +22,7 @@ import {
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { currentStoreOrNull } from '@/services/db/localStore';
-import { profileKey } from '@/features/profile/useProfile';
+import { profileKey, useProfile } from '@/features/profile/useProfile';
 import { storeGateKey } from '@/features/startup/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
 import { reportError } from '@/services/diagnostics/sentry';
@@ -47,6 +47,24 @@ export function useLinkedAccount() {
     retry: false,
     ...LOCAL,
   });
+}
+
+/**
+ * Who the account is, for the Account screen and the top of Settings. The name is the one Home
+ * greets with: typed at the start, or Google's on linking; kept after sign-out.
+ */
+export function useAccountIdentity() {
+  const { data: state } = useBackupState();
+  const { data: account } = useLinkedAccount();
+  const { profile } = useProfile();
+  const email = state?.linkedEmail ?? null;
+  return {
+    email,
+    name:
+      profile.displayName?.trim() ||
+      (email ? (account?.name ?? state?.linkedName ?? '').trim() : ''),
+    photo: email ? (account?.photo ?? state?.linkedPhoto ?? null) : null,
+  };
 }
 
 /** Start screen: the backup found before the app was stopped, offered again (no Google screen). */

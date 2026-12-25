@@ -67,4 +67,13 @@ describe('Button destructive-text (012)', () => {
       expect.objectContaining({ disabled: true }),
     );
   });
+
+  it('small is 26 high, its label 12, and still 44 to touch', async () => {
+    const tree = await render(<Button label="حاول تاني" size="small" fullWidth={false} />);
+    const { hitSlop } = buttonNode(tree).props;
+    const { minHeight } = pressableStyle(tree);
+    expect(minHeight).toBe(26);
+    expect(Number(minHeight) + hitSlop.top + hitSlop.bottom).toBe(44);
+    expect(StyleSheet.flatten(tree.root.findByType(Text).props.style).fontSize).toBe(12);
+  });
 });

@@ -83,7 +83,7 @@ describe('backupNote', () => {
   });
 
   test('failed or permission missing: red, tap to retry', () => {
-    const failed = { tone: 'failed', text: 'Backup failed. Tap to retry' };
+    const failed = { tone: 'failed', text: 'Backup failed' };
     expect(
       note({ lastSuccessAt: at(2026, 12, 18, 8), lastAttemptAt: NOW, lastError: 'offline' }),
     ).toEqual(failed);
@@ -121,14 +121,14 @@ describe('backupNote', () => {
         lastError: 'offline',
         lastMergeSkipped: { total: 1, invalid: 1, orphaned: 0 },
       }),
-    ).toEqual({ tone: 'failed', text: 'Backup failed. Tap to retry' });
+    ).toEqual({ tone: 'failed', text: 'Backup failed' });
   });
 
   test('Arabic wording', () => {
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) }, 'ar')?.text).toBe('آخر نسخة: من يومين');
     expect(note({ lastSuccessAt: at(2026, 12, 13, 9) }, 'ar')?.text).toBe('آخر نسخة: من 5 أيام');
     expect(note({ lastError: 'unavailable', lastAttemptAt: NOW }, 'ar')?.text).toBe(
-      'النسخة ما اتحفظتش. دوس عشان تحاول تاني',
+      'النسخة ما اتحفظتش',
     );
     expect(
       note(

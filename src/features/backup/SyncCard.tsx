@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon';
 import { RowCard } from '@/components/RowCard';
 import { createStyles, icon, radius, spacing, useColors } from '@/theme/tokens';
 
-import { BACKUP_NOTE_COLORS, BACKUP_NOTE_ICONS } from './BackupNoteLine';
+import { BACKUP_NOTE_COLORS, BACKUP_NOTE_ICONS } from './backupCloud';
 import type { BackupNoteTone } from './backupNote';
 
 /** From this font scale the button goes under the texts, so they keep a readable width. */

@@ -15,14 +15,14 @@ import { lastBackupText } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import { SyncCard, type SyncCardProps } from '@/features/backup/SyncCard';
 import { NameSheet } from '@/features/profile/NameSheet';
-import { useProfile, useSetDisplayName } from '@/features/profile/useProfile';
+import { useSetDisplayName } from '@/features/profile/useProfile';
 import {
   backupActionErrorKey,
+  useAccountIdentity,
   useBackupActions,
   useBackupState,
   useConflictSheet,
   useLatestBackup,
-  useLinkedAccount,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { formatDateTime } from '@/lib/dates';
@@ -62,7 +62,6 @@ export default function BackupScreen() {
   const [restoredVisible, showRestored] = useTimedFlag();
   const [nameSavedVisible, showNameSaved] = useTimedFlag();
   const [editingName, setEditingName] = useState(false);
-  const { profile } = useProfile();
   const setDisplayName = useSetDisplayName();
   // "today" / "yesterday" in the sync card, read when the screen opens.
   const [openedAt] = useState(() => Date.now());
@@ -98,11 +97,7 @@ export default function BackupScreen() {
   const insets = useSafeAreaInsets();
   const linked = Boolean(state?.linkedEmail);
   const latest = useLatestBackup(linked);
-  const account = useLinkedAccount();
-  // The name Home greets with: typed at the start, or Google's on linking; kept after sign-out.
-  const displayName =
-    profile.displayName?.trim() ||
-    (linked ? (account.data?.name ?? state?.linkedName ?? '').trim() : '');
+  const { name: displayName, email, photo } = useAccountIdentity();
   const unsaved = useUnsavedChanges(linked);
   const busy =
     actions.link.isPending ||
@@ -237,8 +232,8 @@ export default function BackupScreen() {
             name={displayName}
             namePlaceholder={t('backup:screen.nameEmpty')}
             onAddName={() => setEditingName(true)}
-            email={state?.linkedEmail ?? null}
-            photo={linked ? (account.data?.photo ?? state?.linkedPhoto ?? null) : null}
+            email={email}
+            photo={photo}
           />
           {syncCard ? <SyncCard {...syncCard} /> : null}
 

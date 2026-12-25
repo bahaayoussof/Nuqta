@@ -1,10 +1,4 @@
 {
-  "sections": {
-    "data": "Data",
-    "preferences": "Preferences",
-    "privacy": "Privacy",
-    "about": "About the app"
-  },
   "rows": {
     "import": "Import from a sheet",
     "account": "Account",
@@ -14,6 +8,7 @@
     "privacy": "Privacy policy",
     "about": "About Nuqta",
     "support": "Support and help",
+    "help": "Help and about",
     "deleteAccount": "Delete account"
   },
   "appearance": {

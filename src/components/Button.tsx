@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, Text, type GestureResponderEvent } from '
 import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
+import { useCentredLabel } from './opticalCentring';
 import {
   type ColorRole,
   componentSize,
@@ -11,6 +12,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
@@ -44,9 +46,22 @@ export type ButtonVariant =
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
- * via `hitSlop`. `default` is every existing button, unchanged.
+ * via `hitSlop`. `small` sits on a line of 12 px text, at the top of Settings (Zaki, Dec 25: a little
+ * smaller than in its drawing): 26 high, 44 to touch. `default` is every existing button, unchanged.
  */
-type ButtonSize = 'default' | 'compact';
+type ButtonSize = 'default' | 'compact' | 'small';
+
+const SMALL = { height: 26, spinner: 16 } as const;
+const HIT_SLOP = {
+  default: undefined,
+  compact: spacing.space2,
+  small: {
+    top: (44 - SMALL.height) / 2,
+    bottom: (44 - SMALL.height) / 2,
+    left: spacing.space2,
+    right: spacing.space2,
+  },
+} as const;
 
 export interface ButtonProps {
   label: string;
@@ -150,6 +165,7 @@ export function Button({
 }: ButtonProps) {
   const styles = useStyles();
   const colors = useColors();
+  const { typography } = useLanguageTokens();
   const isLight = useElevationScheme() === 'light';
   const variantStyles = variantStyle(variant, colors, isLight);
   const backgroundColor = gradientColors ? 'transparent' : variantStyles.backgroundColor;
@@ -158,6 +174,9 @@ export function Button({
   const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
   const compact = size === 'compact';
+  const small = size === 'small';
+  // In a box this low, Tajawal's lift off the middle of its line shows.
+  const centred = useCentredLabel(typography.caption.fontSize);
 
   return (
     <Pressable
@@ -166,15 +185,16 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
-      hitSlop={compact ? spacing.space2 : undefined}
+      hitSlop={HIT_SLOP[size]}
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
+        small && styles.small,
         {
           backgroundColor,
           borderColor,
           borderWidth,
-          borderRadius: borderRadius ?? radius.md,
+          borderRadius: borderRadius ?? (small ? radius.DEFAULT : radius.md),
           ...(height ? { minHeight: height } : null),
           overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
@@ -195,13 +215,14 @@ export function Button({
         </FillSvg>
       ) : null}
       {loading ? (
-        <ActivityIndicator color={textColor} />
+        <ActivityIndicator color={textColor} size={small ? SMALL.spinner : undefined} />
       ) : (
         <Text
           style={[
             styles.label,
             fullWidth && styles.fill,
             compact && styles.compactLabel,
+            small && [styles.smallLabel, centred],
             { color: textColor },
           ]}
         >
@@ -227,6 +248,10 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space2,
   },
+  small: {
+    minHeight: SMALL.height,
+    paddingHorizontal: spacing.space2,
+  },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,
@@ -245,5 +270,9 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
+  },
+  smallLabel: {
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
 }));
