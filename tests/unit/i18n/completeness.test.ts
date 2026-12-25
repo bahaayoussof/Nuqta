@@ -14,7 +14,12 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
 import { OCCASION_TYPES } from '@/types/occasions';
-import { COLUMN_TARGETS, COLUMN_TYPES, ITEM_ISSUES } from '@/features/sheetImport/plan';
+import {
+  COLUMN_TARGETS,
+  COLUMN_TYPES,
+  ITEM_ISSUES,
+  REVIEW_GROUPS,
+} from '@/features/sheetImport/plan';
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
@@ -113,6 +118,8 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:sheetImport.done.status.*': values('added', 'skipped', 'failed'),
   'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
+  'settings:sheetImport.review.group.*': values(...REVIEW_GROUPS),
+  'settings:sheetImport.review.addCount.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
 };
 

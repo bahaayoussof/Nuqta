@@ -157,7 +157,8 @@ test('a row the file left unreadable: nothing is saved until it is right', async
     date: '2026-02-01',
     dateProblem: false,
     note: 'نقطة',
-    included: true,
+    // Ticked again, unless it is in Nuqta already.
+    included: null,
   });
 });
 

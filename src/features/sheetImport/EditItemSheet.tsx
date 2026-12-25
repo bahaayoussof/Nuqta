@@ -103,7 +103,8 @@ function RowSheet({
       date,
       dateProblem: false,
       note: note ?? '',
-      included: true,
+      // Their own tick stays; else the edited row is judged afresh.
+      included: item.included || null,
     });
 
   return (

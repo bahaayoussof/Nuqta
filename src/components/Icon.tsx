@@ -2,6 +2,7 @@
 // 480 Design (CC BY 4.0), imported per icon from its own subpath. Never import a style barrel or
 // the package root (FR-003); ESLint enforces both rules.
 import { AddIcon } from '@solar-icons/react-native/broken/add';
+import { AltArrowDownIcon } from '@solar-icons/react-native/broken/alt-arrow-down';
 import { AltArrowLeftIcon } from '@solar-icons/react-native/broken/alt-arrow-left';
 import { AltArrowRightIcon } from '@solar-icons/react-native/broken/alt-arrow-right';
 import { ArrowDownIcon } from '@solar-icons/react-native/broken/arrow-down';
@@ -104,6 +105,7 @@ export const iconRegistry = {
   calendar: { broken: CalendarIcon },
   calendarMark: { broken: CalendarMarkIcon },
   check: { broken: CheckIcon },
+  chevronDown: { broken: AltArrowDownIcon },
   chevronLeft: { broken: AltArrowLeftIcon },
   chevronRight: { broken: AltArrowRightIcon },
   chevronsLeft: { broken: DoubleAltArrowLeftIcon },
