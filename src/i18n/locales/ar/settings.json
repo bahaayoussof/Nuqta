@@ -1,4 +1,8 @@
 {
+  "sections": {
+    "preferences": "التفضيلات",
+    "help": "المساعدة"
+  },
   "rows": {
     "import": "استيراد من شيت",
     "account": "الحساب",

@@ -1110,13 +1110,13 @@ Dec 25). From top to bottom:
 - the account, one full-width row of 76 under the header, on the background of the forms' hero: the
   Google photo (48, fading downward), the name on one line, and under it the last backup. No
   email, and no نُقْطة (that is the Account screen's). A tap opens the Account screen
-- المظهر, اللغة, استيراد من شيت
-- عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة, سياسة الخصوصية
-- حذف الحساب, alone and red
+- under the heading `التفضيلات`: المظهر, اللغة, استيراد من شيت
+- under the heading `المساعدة`: عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة, سياسة الخصوصية
+- حذف الحساب, alone and red, with no heading
 
 Rules:
 
-- no headings over the cards, 16 between them; rows of 50, and 56 for المظهر and اللغة
+- the two headings are the occasions list's (13, `textSecondary`), 8 over the card; 16 between groups; rows of 50, and 56 for المظهر and اللغة
 - subtle dividers
 - no card-per-row
 - no excessive helper copy

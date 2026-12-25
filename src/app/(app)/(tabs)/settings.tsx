@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
@@ -35,8 +35,8 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
  * last backup in it, the preferences with the import from a sheet, the rows about the app (with its
  * tour again), and last, on its own, a red "Delete account" row (a sheet whose confirm is held for
- * two seconds). No headings, and rows of 50, so that it shows whole on a 360 × 800 dp phone (Zaki,
- * Dec 25).
+ * two seconds). Rows of 50, so that it shows whole on a 360 × 800 dp phone, and a heading over the two
+ * groups (Zaki, Dec 25).
  * Language switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google
  * account and backup screen.
  */
@@ -96,93 +96,97 @@ export default function SettingsScreen() {
           onPress={() => router.push('/(app)/backup' as Href)}
         />
         <View style={styles.groups}>
-          <FormGroup>
-            {[
-              <View key="appearance" ref={themeRef} collapsable={false}>
+          <Section title={t('settings:sections.preferences')}>
+            <FormGroup>
+              {[
+                <View key="appearance" ref={themeRef} collapsable={false}>
+                  <PreferenceRow
+                    icon="palette"
+                    label={t('settings:rows.appearance')}
+                    control={
+                      <SegmentedControl<AppearanceChoice>
+                        size="compact"
+                        allowFontScaling
+                        options={APPEARANCE_CHOICES.map((value) => ({
+                          value,
+                          label: t(`settings:appearance.${value}`),
+                        }))}
+                        selected={appearance.data ?? 'system'}
+                        onSelect={(choice) => setAppearance.mutate(choice)}
+                        accessibilityLabel={t('settings:rows.appearance')}
+                      />
+                    }
+                  />
+                </View>,
                 <PreferenceRow
-                  icon="palette"
-                  label={t('settings:rows.appearance')}
+                  key="language"
+                  icon="language"
+                  label={t('settings:rows.language')}
                   control={
-                    <SegmentedControl<AppearanceChoice>
+                    <SegmentedControl<AppLanguage>
                       size="compact"
                       allowFontScaling
-                      options={APPEARANCE_CHOICES.map((value) => ({
+                      options={LANGUAGES.map((value) => ({
                         value,
-                        label: t(`settings:appearance.${value}`),
+                        label: t(`settings:language.${value}`),
                       }))}
-                      selected={appearance.data ?? 'system'}
-                      onSelect={(choice) => setAppearance.mutate(choice)}
-                      accessibilityLabel={t('settings:rows.appearance')}
+                      // The applied language, never a pending or stored value.
+                      selected={i18n.language === 'en' ? 'en' : 'ar'}
+                      onSelect={(choice) => setLanguage.mutate(choice)}
+                      accessibilityLabel={t('settings:rows.language')}
                     />
                   }
-                />
-              </View>,
-              <PreferenceRow
-                key="language"
-                icon="language"
-                label={t('settings:rows.language')}
-                control={
-                  <SegmentedControl<AppLanguage>
-                    size="compact"
-                    allowFontScaling
-                    options={LANGUAGES.map((value) => ({
-                      value,
-                      label: t(`settings:language.${value}`),
-                    }))}
-                    // The applied language, never a pending or stored value.
-                    selected={i18n.language === 'en' ? 'en' : 'ar'}
-                    onSelect={(choice) => setLanguage.mutate(choice)}
-                    accessibilityLabel={t('settings:rows.language')}
-                  />
-                }
-              />,
-              <SettingsRow
-                short
-                key="sheetImport"
-                icon="notebook"
-                label={t('settings:rows.import')}
-                onPress={() => router.push('/(app)/sheet-import' as Href)}
-              />,
-            ]}
-          </FormGroup>
-          <FormGroup>
-            {[
-              <SettingsRow
-                short
-                key="about"
-                icon="book"
-                label={t('settings:rows.about')}
-                onPress={() => router.push('/(app)/about' as Href)}
-              />,
-              // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
-              <View key="homeTour" ref={replayRef} collapsable={false}>
+                />,
                 <SettingsRow
                   short
-                  icon="info"
-                  label={t('settings:rows.homeTour')}
-                  onPress={() => {
-                    // Every section's tour shows again; Home's runs first.
-                    resetTours();
-                    router.navigate('/(app)/(tabs)' as Href);
-                  }}
-                />
-              </View>,
-              <SettingsRow
-                short
-                key="support"
-                icon="support"
-                label={t('settings:rows.support')}
-                onPress={() => router.push('/(app)/support' as Href)}
-              />,
-              <SettingsRow
-                short
-                key="privacy"
-                icon="shield"
-                label={t('settings:rows.privacy')}
-                onPress={() => router.push('/(app)/privacy' as Href)}
-              />,
-            ]}
-          </FormGroup>
+                  key="sheetImport"
+                  icon="notebook"
+                  label={t('settings:rows.import')}
+                  onPress={() => router.push('/(app)/sheet-import' as Href)}
+                />,
+              ]}
+            </FormGroup>
+          </Section>
+          <Section title={t('settings:sections.help')}>
+            <FormGroup>
+              {[
+                <SettingsRow
+                  short
+                  key="about"
+                  icon="book"
+                  label={t('settings:rows.about')}
+                  onPress={() => router.push('/(app)/about' as Href)}
+                />,
+                // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
+                <View key="homeTour" ref={replayRef} collapsable={false}>
+                  <SettingsRow
+                    short
+                    icon="info"
+                    label={t('settings:rows.homeTour')}
+                    onPress={() => {
+                      // Every section's tour shows again; Home's runs first.
+                      resetTours();
+                      router.navigate('/(app)/(tabs)' as Href);
+                    }}
+                  />
+                </View>,
+                <SettingsRow
+                  short
+                  key="support"
+                  icon="support"
+                  label={t('settings:rows.support')}
+                  onPress={() => router.push('/(app)/support' as Href)}
+                />,
+                <SettingsRow
+                  short
+                  key="privacy"
+                  icon="shield"
+                  label={t('settings:rows.privacy')}
+                  onPress={() => router.push('/(app)/privacy' as Href)}
+                />,
+              ]}
+            </FormGroup>
+          </Section>
           {/* Danger zone: one red row on its own at the very bottom, no heading (owner, Dec 17). */}
           <FormGroup>
             <SettingsRow
@@ -268,6 +272,23 @@ export default function SettingsScreen() {
   );
 }
 
+/** A group of rows under its small heading. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View>
+      <Text
+        accessibilityRole="header"
+        style={[styles.sectionTitle, { color: colors.textSecondary }]}
+      >
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 /** The two buttons side by side in the delete sheet (the sheets' two-button row height). */
 const SHEET_BUTTON_HEIGHT = 48;
 
@@ -276,6 +297,15 @@ const useStyles = createStyles((t) => ({
   // The hero meets the header and the screen's sides; the cards keep the usual margin.
   content: { gap: spacing.space4, paddingBottom: spacing.space4 },
   groups: { gap: spacing.space4, paddingHorizontal: spacing.space4 },
+  // The occasions list's heading. `flex-start`: RTL start alignment follows the app language (bug-035).
+  sectionTitle: {
+    alignSelf: 'flex-start',
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+    marginBottom: spacing.space2,
+    paddingHorizontal: spacing.space2,
+  },
   // The sheet's body card, laid out like a sheet `message` (start-aligned, bug-035).
   deleteBody: { padding: spacing.space4, alignItems: 'flex-start' },
   deleteText: {

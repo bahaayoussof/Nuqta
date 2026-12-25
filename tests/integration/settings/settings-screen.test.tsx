@@ -111,7 +111,7 @@ const hero = (tree: ReactTestRenderer) =>
   tree.root.find((n) => n.props?.testID === 'settings-hero' && n.props.onPress);
 
 describe('Settings screen', () => {
-  test('(a) every row in order, with no headings', async () => {
+  test('(a) every row in order, under its heading', async () => {
     const tree = await render(<SettingsScreen />);
     // Labels via i18n so a copy change does not break the order check.
     const k = (key: string) => i18n.t(`settings:${key}`);
@@ -119,6 +119,7 @@ describe('Settings screen', () => {
       i18n.t('common:nav.settings'),
       k('rows.account'),
       i18n.t('backup:screen.link'),
+      'التفضيلات',
       k('rows.appearance'),
       k('appearance.system'),
       k('appearance.light'),
@@ -127,12 +128,18 @@ describe('Settings screen', () => {
       k('language.ar'),
       k('language.en'),
       k('rows.import'),
+      'المساعدة',
       k('rows.about'),
       k('rows.homeTour'),
       k('rows.support'),
       k('rows.privacy'),
       k('rows.deleteAccount'),
     ]);
+    const headings = tree.root
+      .findAllByType(Text)
+      .filter((n) => n.props.accessibilityRole === 'header')
+      .map((n) => n.props.children);
+    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'المساعدة']));
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
