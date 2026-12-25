@@ -9,13 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { BottomSheet } from '@/components/BottomSheet';
+import { Icon, type IconName } from '@/components/Icon';
+import { useCentredLabel } from '@/components/opticalCentring';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { AboutHero } from '@/features/settings/AboutHero';
-import { runningOtaNumber } from '@/features/updates/otaNumber';
-import { runningUpdate } from '@/features/updates/runningUpdate';
+import { runningOtaNumber, runningUpdate } from '@/features/updates/runningUpdate';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 import { ICON_LICENSE_URL, LATEST_RELEASE_URL, SITE_URL } from '@/lib/links';
-import { createStyles, spacing, useColors } from '@/theme/tokens';
+import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2'] as const;
 
@@ -24,10 +25,11 @@ const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
 /**
  * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark and name, who made it, and
- * buttons to share it, open the site or write to us; under them what the app does, the version and
- * the update's short number, and the icon credit from 009 behind "Icon credits". A long press on the
- * numbers copies them with the update's full id, so a user can tell the developer exactly what is on their phone
- * (improvement 8). Pushed on the `(app)` stack, so no tab bar.
+ * buttons to share it, open the site or write to us; under them what the app does and the icon
+ * credit from 009 behind "Icon credits". The version and the update's short number are the last
+ * thing, at the bottom of the screen. A long press on them copies both with the update's full id,
+ * so a user can tell the developer exactly what is on their phone (improvement 8). Pushed on the
+ * `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const styles = useStyles();
@@ -65,8 +67,6 @@ export default function AboutScreen() {
     }
   };
 
-  const small = [styles.small, { color: colors.textMuted }];
-
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader
@@ -76,7 +76,7 @@ export default function AboutScreen() {
       />
       <View style={styles.screen}>
         <AppScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + spacing.space4 }}
           onScrollBeginDrag={hideToasts}
         >
           <AboutHero
@@ -92,6 +92,13 @@ export default function AboutScreen() {
               </Text>
             ))}
             <Pressable
+              onPress={() => setCreditsOpen(true)}
+              accessibilityRole="button"
+              style={styles.touch}
+            >
+              <SmallLine icon="copyright" text={t('settings:about.creditsHeading')} />
+            </Pressable>
+            <Pressable
               testID="about-numbers"
               onLongPress={() => void copyUpdate()}
               // TalkBack reads it as "double-tap and hold to …".
@@ -101,15 +108,8 @@ export default function AboutScreen() {
               }}
               style={[styles.touch, styles.numbers]}
             >
-              <Text style={small}>{t('settings:about.version', { version })}</Text>
-              <Text style={small}>{t('settings:about.ota', { number: ota })}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setCreditsOpen(true)}
-              accessibilityRole="button"
-              style={styles.touch}
-            >
-              <Text style={small}>{t('settings:about.creditsHeading')}</Text>
+              <SmallLine icon="tag" text={t('settings:about.version', { version })} />
+              <SmallLine icon="cloudDownload" text={t('settings:about.ota', { number: ota })} />
             </Pressable>
           </View>
         </AppScrollView>
@@ -146,21 +146,39 @@ export default function AboutScreen() {
   );
 }
 
+/** A small muted line with its icon at the start, the two centred on each other (Zaki, Dec 25). */
+function SmallLine({ icon, text }: { icon: IconName; text: string }) {
+  const styles = useStyles();
+  const { textMuted } = useColors();
+  const { typography } = useLanguageTokens();
+  const centred = useCentredLabel(typography.caption.fontSize);
+  return (
+    <View style={styles.line}>
+      <Icon name={icon} size={SMALL_ICON} color={textMuted} />
+      <Text style={[styles.small, centred, { color: textMuted }]}>{text}</Text>
+    </View>
+  );
+}
+
+const SMALL_ICON = 16;
 /** The least height of something to press. */
 const TOUCH = 44;
 
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   body: {
+    flexGrow: 1,
     paddingHorizontal: spacing.space6,
     paddingTop: spacing.space5,
     gap: spacing.space2,
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  // No line above it (Zaki, Dec 25): the gap alone sets it apart from the text.
-  numbers: { gap: spacing.space1, marginTop: spacing.space3 },
-  small: { fontFamily: t.fontFamily, ...t.typography.caption },
+  // At the bottom of the screen; last in the page when it scrolls (Zaki, Dec 25).
+  numbers: { gap: spacing.space1, marginTop: 'auto' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
+  // `flexShrink`: a long line wraps beside its icon at a large font size.
+  small: { flexShrink: 1, fontFamily: t.fontFamily, ...t.typography.caption },
   touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
   underlined: { textDecorationLine: 'underline' },
   ltr: { direction: 'ltr', alignSelf: 'stretch' },

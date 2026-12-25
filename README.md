@@ -63,9 +63,9 @@ never a float, and a balance is always worked out from the transactions, never s
   `release-notes/v<version>.md` in the same pull request to `master`. The merge tags it, builds the
   APK on EAS and drafts the GitHub release.
 - **An over-the-air update** (`.github/workflows/ota-update.yml`): JavaScript, text and images only.
-  Raise `OTA_NUMBER` in `src/features/updates/otaNumber.ts` first. The update reaches APKs with the
-  same native side; the workflow stops when none has it, or when the number was not raised. It waits for an
-  approval once the `ota-release` environment has a required reviewer.
+  The update reaches APKs with the same native side; the workflow stops when none has it. It gives
+  the update its number (the last one plus one, shown in About) by itself, and waits for an approval
+  once the `ota-release` environment has a required reviewer.
 
 Each workflow file explains itself and the secrets it needs at the top.
 

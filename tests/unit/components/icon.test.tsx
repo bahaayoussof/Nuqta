@@ -69,6 +69,8 @@ const NAMES = [
   'export',
   // About's contact button (Zaki, Dec 25).
   'letter',
+  'copyright',
+  'cloudDownload',
 ];
 
 const render = (el: React.ReactElement) => {
@@ -79,9 +81,9 @@ const render = (el: React.ReactElement) => {
   return r.toJSON() as { type: string; props: Record<string, unknown> };
 };
 
-test('registry holds exactly the 60 approved names, each with a Broken drawing', () => {
+test('registry holds exactly the 62 approved names, each with a Broken drawing', () => {
   expect(Object.keys(iconRegistry).sort()).toEqual([...NAMES].sort());
-  expect(NAMES).toHaveLength(60);
+  expect(NAMES).toHaveLength(62);
   for (const entry of Object.values(iconRegistry)) expect(entry.broken).toBeTruthy();
 });
 
