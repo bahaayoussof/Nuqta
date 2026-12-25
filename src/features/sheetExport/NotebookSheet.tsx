@@ -7,7 +7,6 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
-import { SettingsRow } from '@/components/SettingsRow';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
 import {
@@ -24,21 +23,18 @@ import {
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 /**
- * Settings → "Your notebook as a sheet" (owner, Dec 25, version 2 of export-flow.png): one small
- * sheet with Import (opens the import screen) and Export, which saves straight away in the
- * remembered folder or asks for one the first time. The same sheet then shows the file and its
- * folder in one card with a small "Change", and Share and Open side by side; ✕ closes (no Done).
- * A failed save keeps the same frame, with another folder and Back side by side (owner, Dec 25).
+ * Settings → "بياناتك" → "تصدير الشيت" (Zaki, Dec 25, look B): the row saves straight away, in the
+ * remembered folder or one asked for the first time; there is no small sheet in between. While it
+ * saves, the row says so and a second tap does nothing. Then one sheet says what happened: the file
+ * and its folder in one card with a small "Change", Share and Open side by side, ✕ to close (no
+ * Done); or, when it failed, the same frame with another folder and Back side by side. Leaving the
+ * folder picker without a folder shows nothing.
  */
-export function NotebookSheet({
-  visible,
-  onClose,
-  onImport,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onImport: () => void;
-}) {
+export function useNotebookExport(): {
+  exportRow: { caption: string | null; onPress: (() => void) | undefined };
+  refresh: () => void;
+  sheet: ReactNode;
+} {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
   const colors = useColors();
@@ -50,7 +46,6 @@ export function NotebookSheet({
       const { persons, transactions } = await readExportData();
       return persons.length + transactions.length;
     },
-    enabled: visible,
     networkMode: 'always',
     gcTime: 0,
   });
@@ -59,6 +54,7 @@ export function NotebookSheet({
     mutationFn: (pick: boolean) => exportNotebook(language, todayIso(), { pick }),
     networkMode: 'always',
   });
+  const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedExport | null>(null);
   const [opens, setOpens] = useState<boolean | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -68,31 +64,49 @@ export function NotebookSheet({
     setNote(null);
     save.mutate(pick, {
       onSuccess: (outcome) => {
-        // Closing the folder picker without a folder leaves the sheet as it was.
-        if (outcome.status !== 'saved') return;
+        // No folder picked: an open "saved" sheet stays as it was; otherwise nothing shows.
+        if (outcome.status !== 'saved') {
+          if (!saved) setOpen(false);
+          return;
+        }
         setSaved(outcome);
         setOpens(null);
+        setOpen(true);
         void canOpenNotebook(outcome).then(setOpens);
+      },
+      onError: () => {
+        setSaved(null);
+        setOpen(true);
       },
     });
   };
-
-  // Every opening starts at the two choices; a share's copy goes with the sheet.
-  const reset = () => {
+  // The row: a fresh export each time, from nothing on screen.
+  const exportNow = () => {
+    if (save.isPending) return;
     setSaved(null);
-    setNote(null);
     save.reset();
-    clearShareCopies();
+    run(false);
   };
+  // A share's copy goes with the sheet. What it showed stays until the next export, so that it
+  // slides out as it was.
   const close = () => {
     if (save.isPending) return;
-    reset();
-    onClose();
+    setOpen(false);
+    clearShareCopies();
   };
-  const importNow = () => {
-    reset();
-    onImport();
+
+  const empty = contents.data === 0;
+  const exportRow = {
+    caption:
+      save.isPending && !open
+        ? t('settings:sheetExport.saving')
+        : empty
+          ? t('settings:sheetExport.exportEmpty')
+          : null,
+    onPress: empty || save.isPending || !contents.isSuccess ? undefined : exportNow,
   };
+  const refresh = () => void contents.refetch();
+  const visible = open;
 
   const failure = save.error
     ? save.error instanceof SheetExportError
@@ -100,155 +114,134 @@ export function NotebookSheet({
       : new SheetExportError('write_failed', save.error)
     : null;
 
-  if (failure && !saved) {
-    const read = failure.category === 'read_failed';
-    return (
-      <BottomSheet
-        visible={visible}
-        title={t('settings:sheetExport.failedTitle')}
-        titleIcon={<Icon name="dangerCircle" size={TITLE_ICON} color={colors.error} />}
-        closeAccessibilityLabel={t('settings:sheetExport.close')}
-        onClose={close}
-        card={false}
-        confirm={
-          <Pair
-            buttons={[
-              {
-                key: 'again',
-                label: t(read ? 'settings:sheetExport.retry' : 'settings:sheetExport.pickAnother'),
-                onPress: () => run(!read),
-                loading: save.isPending,
-              },
-              { key: 'back', label: t('settings:sheetExport.back'), onPress: close },
-            ]}
-          />
-        }
-      >
-        <FileCard
-          name={exportFileName(language, todayIso())}
-          problem={t(
-            read
-              ? 'settings:sheetExport.notRead'
-              : failure.folder
-                ? 'settings:sheetExport.notSavedIn'
-                : 'settings:sheetExport.notSavedHere',
-            { folder: failure.folder },
-          )}
-        >
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>
-            {t(read ? 'settings:sheetExport.readHint' : 'settings:sheetExport.pickHint')}
-          </Text>
-        </FileCard>
-      </BottomSheet>
-    );
-  }
+  return { exportRow, refresh, sheet: renderSheet() };
 
-  if (saved) {
-    const share = canShare();
-    const shareNow = async () => {
-      setNote(null);
-      try {
-        await shareNotebook(saved, t('settings:sheetExport.shareTitle'));
-      } catch {
-        setNote(t('settings:sheetExport.shareFailed'));
-      }
-    };
-    const openNow = async () => {
-      setNote(null);
-      try {
-        await openNotebook(saved);
-      } catch {
-        setNote(t('settings:sheetExport.openFailed'));
-      }
-    };
-    const buttons = [
-      share ? { key: 'share', label: t('settings:sheetExport.share'), onPress: shareNow } : null,
-      opens ? { key: 'open', label: t('settings:sheetExport.open'), onPress: openNow } : null,
-    ].filter((b): b is NonNullable<typeof b> => b !== null);
-    return (
-      <BottomSheet
-        visible={visible}
-        title={t('settings:sheetExport.savedTitle')}
-        titleIcon={<Icon name="checkCircle" size={TITLE_ICON} color={colors.success} />}
-        closeAccessibilityLabel={t('settings:sheetExport.close')}
-        onClose={close}
-        card={false}
-        errorText={note}
-        confirm={buttons.length > 0 ? <Pair buttons={buttons} /> : undefined}
-      >
-        <FileCard name={saved.fileName}>
-          <View style={styles.folderRow}>
-            <View style={styles.iconSlot}>
-              <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
-            </View>
-            <View style={styles.fileText}>
-              <Text style={[styles.folderText, { color: colors.textPrimary }]} numberOfLines={1}>
-                {saved.folder
-                  ? t('settings:sheetExport.folder', { folder: saved.folder })
-                  : t('settings:sheetExport.folderPicked')}
-              </Text>
-            </View>
-            <Pressable
-              onPress={save.isPending ? undefined : () => run(true)}
-              accessibilityRole="button"
-              accessibilityLabel={t('settings:sheetExport.changeFolder')}
-              accessibilityState={{ busy: save.isPending }}
-              hitSlop={CHANGE_SLOP}
-              style={({ pressed }) => [
-                styles.change,
-                { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
+  function renderSheet(): ReactNode {
+    if (failure && !saved) {
+      const read = failure.category === 'read_failed';
+      return (
+        <BottomSheet
+          visible={visible}
+          title={t('settings:sheetExport.failedTitle')}
+          titleIcon={<Icon name="dangerCircle" size={TITLE_ICON} color={colors.error} />}
+          closeAccessibilityLabel={t('settings:sheetExport.close')}
+          onClose={close}
+          card={false}
+          confirm={
+            <Pair
+              buttons={[
+                {
+                  key: 'again',
+                  label: t(
+                    read ? 'settings:sheetExport.retry' : 'settings:sheetExport.pickAnother',
+                  ),
+                  onPress: () => run(!read),
+                  loading: save.isPending,
+                },
+                { key: 'back', label: t('settings:sheetExport.back'), onPress: close },
               ]}
-            >
-              {save.isPending ? (
-                <ActivityIndicator size="small" color={colors.textPrimary} />
-              ) : (
-                <>
-                  <Icon name="pen" size={14} color={colors.textPrimary} />
-                  <Text style={[styles.changeText, { color: colors.textPrimary }]}>
-                    {t('settings:sheetExport.change')}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-        </FileCard>
-        {opens === false ? (
-          <Text style={[styles.note, { color: colors.textSecondary }]}>
-            {t('settings:sheetExport.noOpener')}
-          </Text>
-        ) : null}
-      </BottomSheet>
-    );
-  }
+            />
+          }
+        >
+          <FileCard
+            name={exportFileName(language, todayIso())}
+            problem={t(
+              read
+                ? 'settings:sheetExport.notRead'
+                : failure.folder
+                  ? 'settings:sheetExport.notSavedIn'
+                  : 'settings:sheetExport.notSavedHere',
+              { folder: failure.folder },
+            )}
+          >
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              {t(read ? 'settings:sheetExport.readHint' : 'settings:sheetExport.pickHint')}
+            </Text>
+          </FileCard>
+        </BottomSheet>
+      );
+    }
 
-  const empty = contents.data === 0;
-  return (
-    <BottomSheet
-      visible={visible}
-      title={t('settings:sheetExport.title')}
-      closeAccessibilityLabel={t('settings:sheetExport.close')}
-      onClose={close}
-    >
-      <SettingsRow
-        icon="notebook"
-        label={t('settings:sheetExport.import')}
-        caption={t('settings:sheetExport.importCaption')}
-        onPress={save.isPending ? undefined : importNow}
-      />
-      <SettingsRow
-        icon="bill"
-        label={t('settings:sheetExport.export')}
-        caption={t(
-          save.isPending
-            ? 'settings:sheetExport.saving'
-            : empty
-              ? 'settings:sheetExport.exportEmpty'
-              : 'settings:sheetExport.exportCaption',
-        )}
-        onPress={empty || save.isPending || !contents.isSuccess ? undefined : () => run(false)}
-      />
-    </BottomSheet>
-  );
+    if (saved) {
+      const share = canShare();
+      const shareNow = async () => {
+        setNote(null);
+        try {
+          await shareNotebook(saved, t('settings:sheetExport.shareTitle'));
+        } catch {
+          setNote(t('settings:sheetExport.shareFailed'));
+        }
+      };
+      const openNow = async () => {
+        setNote(null);
+        try {
+          await openNotebook(saved);
+        } catch {
+          setNote(t('settings:sheetExport.openFailed'));
+        }
+      };
+      const buttons = [
+        share ? { key: 'share', label: t('settings:sheetExport.share'), onPress: shareNow } : null,
+        opens ? { key: 'open', label: t('settings:sheetExport.open'), onPress: openNow } : null,
+      ].filter((b): b is NonNullable<typeof b> => b !== null);
+      return (
+        <BottomSheet
+          visible={visible}
+          title={t('settings:sheetExport.savedTitle')}
+          titleIcon={<Icon name="checkCircle" size={TITLE_ICON} color={colors.success} />}
+          closeAccessibilityLabel={t('settings:sheetExport.close')}
+          onClose={close}
+          card={false}
+          errorText={note}
+          confirm={buttons.length > 0 ? <Pair buttons={buttons} /> : undefined}
+        >
+          <FileCard name={saved.fileName}>
+            <View style={styles.folderRow}>
+              <View style={styles.iconSlot}>
+                <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
+              </View>
+              <View style={styles.fileText}>
+                <Text style={[styles.folderText, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {saved.folder
+                    ? t('settings:sheetExport.folder', { folder: saved.folder })
+                    : t('settings:sheetExport.folderPicked')}
+                </Text>
+              </View>
+              <Pressable
+                onPress={save.isPending ? undefined : () => run(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('settings:sheetExport.changeFolder')}
+                accessibilityState={{ busy: save.isPending }}
+                hitSlop={CHANGE_SLOP}
+                style={({ pressed }) => [
+                  styles.change,
+                  { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                {save.isPending ? (
+                  <ActivityIndicator size="small" color={colors.textPrimary} />
+                ) : (
+                  <>
+                    <Icon name="pen" size={14} color={colors.textPrimary} />
+                    <Text style={[styles.changeText, { color: colors.textPrimary }]}>
+                      {t('settings:sheetExport.change')}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </FileCard>
+          {opens === false ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              {t('settings:sheetExport.noOpener')}
+            </Text>
+          ) : null}
+        </BottomSheet>
+      );
+    }
+
+    return null;
+  }
 }
 
 /** The sheets' two-button row height. */

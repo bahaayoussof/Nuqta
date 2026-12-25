@@ -1,10 +1,12 @@
 {
   "sections": {
     "preferences": "Preferences",
+    "data": "Your data",
     "help": "Help"
   },
   "rows": {
-    "sheets": "Your notebook as a sheet",
+    "import": "Import from a sheet",
+    "export": "Export to a sheet",
     "account": "Account",
     "homeTour": "App tour",
     "appearance": "Appearance",
@@ -83,12 +85,7 @@
     }
   },
   "sheetExport": {
-    "title": "Your notebook as a sheet",
     "close": "Close",
-    "import": "Import from a sheet",
-    "importCaption": "From Excel or Google Sheets",
-    "export": "Export your notebook",
-    "exportCaption": "An Excel file with people and transactions",
     "exportEmpty": "Nothing to export yet",
     "saving": "Saving…",
     "savedTitle": "Notebook saved",
