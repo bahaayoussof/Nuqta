@@ -1,5 +1,14 @@
-import { useState } from 'react';
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { PixelRatio, Text, View, useWindowDimensions } from 'react-native';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  Image as SvgImage,
+  LinearGradient,
+  Mask,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 
 import { HeroBlobs } from '@/components/BalanceHero';
 import { Icon } from '@/components/Icon';
@@ -20,11 +29,14 @@ const isolateLtr = (text: string) => `\u2066${text}\u2069`;
 /** As on a person's card: the colours start above it, as if from the top of the screen. */
 const BLOBS_CUT_TOP = 100;
 const PADDING = 46;
-const AVATAR = 108;
-const AVATAR_GAP = 22;
+const AVATAR = 88;
+const AVATAR_GAP = 20;
+/** Where the photo starts to fade, from its top. Higher than half, and a face loses its mouth. */
+const FADE_FROM = 0.5;
+const AVATAR_ICON = AVATAR * 0.43;
 /** The wordmark ends above the name at this width, and gets smaller on a narrow screen. */
-const WORDMARK_MAX = 300;
-const WORDMARK_SHARE = 0.77;
+const WORDMARK_MAX = 270;
+const WORDMARK_SHARE = 0.69;
 /** Fainter than in the other heroes: it is larger here, and behind the photo. */
 const WORDMARK_FADE = 0.75;
 
@@ -51,12 +63,9 @@ export function AccountHeroCard({
   photo,
 }: AccountHeroCardProps) {
   const styles = useStyles();
-  const colors = useColors();
   const scheme = useElevationScheme();
   const isDark = scheme === 'dark';
   const card = heroCard[scheme];
-  // A photo that failed to load shows the icon instead (a new URL tries again).
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
 
   return (
     <View
@@ -78,25 +87,7 @@ export function AccountHeroCard({
         {/* To drop the word, remove this line and `HeroWordmark`. */}
         <HeroWordmark />
 
-        <View
-          testID="account-avatar"
-          style={[
-            styles.avatar,
-            { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderDefault },
-          ]}
-        >
-          {/* The icon stays under the photo: no blank circle while it loads or with no internet. */}
-          <Icon name="account" color={colors.textSecondary} size={AVATAR * 0.43} />
-          {photo && photo !== failedPhoto ? (
-            <Image
-              testID="google-account-photo"
-              source={{ uri: photo }}
-              onError={() => setFailedPhoto(photo)}
-              style={[StyleSheet.absoluteFill, styles.photo]}
-              accessible={false}
-            />
-          ) : null}
-        </View>
+        <FadedAvatar photo={photo} />
 
         <Text
           testID="account-name"
@@ -120,6 +111,62 @@ export function AccountHeroCard({
       </View>
     </View>
   );
+}
+
+/**
+ * The photo as a circle that fades to nothing toward its bottom, so the wordmark shows through it
+ * (Zaki, Dec 25). A real mask over everything in the circle: the icon stays under the photo, so
+ * the circle is never blank while the photo loads, or when it fails.
+ */
+function FadedAvatar({ photo }: { photo: string | null }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const center = AVATAR / 2;
+  const iconAt = center - AVATAR_ICON / 2;
+  return (
+    <View
+      testID="account-avatar"
+      style={styles.avatar}
+      pointerEvents="none"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Svg width={AVATAR} height={AVATAR}>
+        <Defs>
+          <LinearGradient id="fade" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={AVATAR}>
+            <Stop offset={FADE_FROM} stopColor="#FFFFFF" stopOpacity={1} />
+            <Stop offset={1} stopColor="#FFFFFF" stopOpacity={0} />
+          </LinearGradient>
+          <Mask id="circle" maskUnits="userSpaceOnUse" x={0} y={0} width={AVATAR} height={AVATAR}>
+            <Circle cx={center} cy={center} r={center} fill="url(#fade)" />
+          </Mask>
+        </Defs>
+        <G mask="url(#circle)">
+          <Rect width={AVATAR} height={AVATAR} fill={colors.surfaceSubtle} />
+          {/* Its own group: an icon is an Svg, and moves what is drawn after it. */}
+          <G x={iconAt} y={iconAt}>
+            <Icon name="account" color={colors.textSecondary} size={AVATAR_ICON} />
+          </G>
+          {photo ? (
+            <SvgImage
+              // A new photo needs a new image: a changed address alone is not drawn on Android.
+              key={photo}
+              testID="google-account-photo"
+              href={{ uri: photoAtSize(photo) }}
+              width={AVATAR}
+              height={AVATAR}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          ) : null}
+        </G>
+      </Svg>
+    </View>
+  );
+}
+
+/** Google's photo in the size it is drawn at: its default is 96px, and Svg enlarges it roughly. */
+function photoAtSize(photo: string) {
+  return photo.replace(/=s\d+(-c)?$/, `=s${PixelRatio.getPixelSizeForLayoutSize(AVATAR)}-c`);
 }
 
 /** The faint نُقْطة behind the photo, whole, ending above the name. */
@@ -170,22 +217,16 @@ const useStyles = createStyles((t) => ({
   avatar: {
     width: AVATAR,
     height: AVATAR,
-    borderRadius: AVATAR / 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
     marginBottom: AVATAR_GAP,
   },
-  photo: { borderRadius: AVATAR / 2 },
   // Both take the card's width: a centred Tajawal line measured to its own width can lose a word.
   name: {
     alignSelf: 'stretch',
     textAlign: 'center',
     fontFamily: t.fontFamily,
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '500',
-    lineHeight: 34,
+    lineHeight: 28,
   },
   email: {
     alignSelf: 'stretch',

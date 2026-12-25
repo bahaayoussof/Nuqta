@@ -3,7 +3,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { RowCard } from '@/components/RowCard';
-import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
+import { createStyles, icon, radius, spacing, useColors } from '@/theme/tokens';
 
 import { BACKUP_NOTE_COLORS, BACKUP_NOTE_ICONS } from './BackupNoteLine';
 import type { BackupNoteTone } from './backupNote';
@@ -38,7 +38,8 @@ export function SyncCard({ title, tone, last, reason, warning, done, action }: S
   const stacked = fontScale >= STACK_FROM_SCALE;
 
   return (
-    <RowCard testID="sync-card">
+    // The radius of the Settings cards: 20 looked too round on this one card (Zaki, Dec 25).
+    <RowCard testID="sync-card" borderRadius={radius.lg}>
       <View style={styles.body}>
         <View style={[styles.row, stacked && styles.stacked]}>
           <View style={[styles.leading, stacked && styles.leadingStacked]}>
