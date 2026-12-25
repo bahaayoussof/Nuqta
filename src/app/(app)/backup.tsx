@@ -1,18 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/BottomSheet';
+import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { createStyles, spacing, useColors } from '@/theme/tokens';
-import { AccountHeroCard, type AccountStatus } from '@/features/backup/AccountHeroCard';
+import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/tokens';
+import { AccountHeroCard } from '@/features/backup/AccountHeroCard';
 import { lastBackupNote } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
+import { SyncCard, type SyncCardProps } from '@/features/backup/SyncCard';
 import { NameSheet } from '@/features/profile/NameSheet';
 import { useProfile, useSetDisplayName } from '@/features/profile/useProfile';
 import {
@@ -32,16 +33,27 @@ import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
 /**
- * Backup (Settings → Backup): link Google Drive, see the last backup and why one failed. The
- * actions end the scrolling content, kept at the bottom by a spacer when it is short: "Save a
- * copy" only while this device has unsaved data, "Restore" only when Drive holds a backup (after
- * a confirmation), and "Sign out" (unlink) always.
+ * The screen's width in units of the font size: from the first the two bottom buttons are equal
+ * halves, from the second the longer label gets more room, below it they stack.
+ */
+const EQUAL_FROM = 380;
+const SIDE_BY_SIDE_FROM = 340;
+/** "رجّع من Google Drive" beside "تسجيل الخروج" on a narrow phone, each on one line. */
+const LONGER_LABEL_SHARE = 1.3;
+
+/**
+ * Account (Settings → the account card): the Google account in the hero, the header's pen for the
+ * name, then the sync card with the one step syncing needs now: "Sync" while this device has
+ * unsaved data, "Try again" after a failure, "Turn on" without Drive permission, or the merge. The
+ * bottom of the screen has "Restore" only when Drive holds a backup (after a confirmation), and
+ * "Sign out" (unlink) always; a spacer keeps them there when the content is short.
  */
 export default function BackupScreen() {
   const styles = useStyles();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
+  const headerDividerStyle = useHeaderDivider();
   const { data: state } = useBackupState();
   const actions = useBackupActions();
   const showConflict = useConflictSheet((s) => s.setDismissed);
@@ -52,7 +64,7 @@ export default function BackupScreen() {
   const [editingName, setEditingName] = useState(false);
   const { profile } = useProfile();
   const setDisplayName = useSetDisplayName();
-  // "today" / "yesterday" in the hero, read when the screen opens.
+  // "today" / "yesterday" in the sync card, read when the screen opens.
   const [openedAt] = useState(() => Date.now());
   // A backup Drive already held when an empty phone linked: offered before anything else.
   const [found, setFound] = useState<DriveBackup | null>(null);
@@ -98,43 +110,118 @@ export default function BackupScreen() {
     actions.enable.isPending ||
     actions.restore.isPending ||
     actions.unlink.isPending;
-  const actionError = busy
+  // A failed sync shows in its card, and the rest at the bottom, above the button that fixes it.
+  const syncError = busy
     ? null
     : backupActionErrorKey(
-        actions.link.error ??
-          actions.backupNow.error ??
-          actions.enable.error ??
-          actions.restore.error,
+        (linked ? actions.link.error : null) ?? actions.backupNow.error ?? actions.enable.error,
       );
-  // Drive permission missing (declined at sign-in, or taken back): the "turn on" button says it.
-  const health = state ? backupHealth(state).kind : 'unlinked';
-  const needsPermission = health === 'needs_permission';
-  // The hero's small line: when the last backup was, its icon red while backups fail.
-  let status: AccountStatus | null = null;
-  if (linked && state) {
-    const last: AccountStatus =
-      state.lastSuccessAt === null
-        ? { tone: 'none', text: t('backup:screen.noBackupYet') }
-        : lastBackupNote(t, state.lastSuccessAt, openedAt, i18n.language);
-    status = needsPermission || health === 'failing' ? { ...last, tone: 'failed' } : last;
-  }
-  // The last failure, also from an automatic backup, until a backup succeeds.
-  const errorKey =
-    actionError ??
-    (state?.linkLost
-      ? 'backup:screen.signInAgain'
-      : state?.lastError && !needsPermission
-        ? backupErrorKey(state.lastError)
-        : null);
+  const bottomError = busy
+    ? null
+    : (backupActionErrorKey((linked ? null : actions.link.error) ?? actions.restore.error) ??
+      (state?.linkLost ? 'backup:screen.signInAgain' : null));
+
+  const sync = (): SyncCardProps | null => {
+    if (!linked || !state) return null;
+    const health = backupHealth(state).kind;
+    const at = state.lastSuccessAt;
+    const base = {
+      title: t('backup:sync.title'),
+      last:
+        at === null
+          ? t('backup:screen.noBackupYet')
+          : // A backup made after the screen opened is from today, not from the future.
+            lastBackupNote(t, at, Math.max(openedAt, at), i18n.language).text,
+      // More than one "Nuqta" folder on Drive (L6): backups may land in the wrong one.
+      warning: state.driveFolderDuplicate ? t('backup:screen.folderDuplicate') : null,
+    };
+    const backUp = (label: string) => ({
+      label,
+      loading: actions.backupNow.isPending,
+      disabled: busy,
+      onPress: () => {
+        clearErrors();
+        actions.backupNow.mutate(undefined, { onSuccess: afterBackup });
+      },
+    });
+    const failed = (text: string) => ({
+      tone: 'failed' as const,
+      reason: { text, error: true },
+    });
+    if (state.conflict) {
+      return {
+        ...base,
+        tone: 'stale',
+        reason: { text: t('backup:conflict.title'), error: false },
+        action: {
+          label: t('backup:conflict.merge'),
+          loading: false,
+          disabled: busy,
+          onPress: () => showConflict(false),
+        },
+      };
+    }
+    // Drive permission missing (declined at sign-in, or taken back): Google's consent turns it on.
+    if (health === 'needs_permission') {
+      return {
+        ...base,
+        ...failed(t(syncError ?? 'backup:reasons.permission')),
+        action: {
+          label: t('backup:sync.enable'),
+          loading: actions.enable.isPending,
+          disabled: busy,
+          onPress: () => {
+            clearErrors();
+            actions.enable.mutate(undefined, { onSuccess: afterBackup });
+          },
+        },
+      };
+    }
+    // The last failure, also from an automatic backup, until a backup succeeds.
+    const errorKey = syncError ?? (state.lastError ? backupErrorKey(state.lastError) : null);
+    if (errorKey) {
+      return { ...base, ...failed(t(errorKey)), action: backUp(t('backup:sync.retry')) };
+    }
+    if (unsaved.data) {
+      return {
+        ...base,
+        tone: at === null ? 'none' : 'stale',
+        action: backUp(t('backup:sync.now')),
+      };
+    }
+    // Nothing backed up and nothing to back up (an empty notebook): no word and no button.
+    if (at === null) return { ...base, tone: 'none' };
+    return { ...base, tone: 'ok', done: unsaved.data === false ? t('backup:sync.done') : null };
+  };
+  const syncCard = sync();
+
+  // Two buttons at the bottom share a row; a single one takes it all.
+  const { width, fontScale } = useWindowDimensions();
+  const units = width / fontScale;
+  const restoreShown = linked && Boolean(latest.data);
+  const sideBySide = restoreShown && units >= SIDE_BY_SIDE_FROM;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader
-        variant="detail"
-        title={t('backup:screen.title')}
-        onBack={() => router.back()}
-        backAccessibilityLabel={t('backup:screen.back')}
-      />
+      {/* The person page's header: back, and the pen. It edits the name; the email is Google's. */}
+      <View
+        style={[
+          styles.topBar,
+          { paddingTop: insets.top + spacing.space2, backgroundColor: colors.background },
+          headerDividerStyle,
+        ]}
+      >
+        <HeaderCircleButton
+          icon={i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft'}
+          accessibilityLabel={t('backup:screen.back')}
+          onPress={() => router.back()}
+        />
+        <HeaderCircleButton
+          icon="pen"
+          accessibilityLabel={t('backup:screen.nameEditTitle')}
+          onPress={() => setEditingName(true)}
+        />
+      </View>
       {/* Below the header, so the toast shows at the top like every other screen. The actions end
         the scrolling content; the spacer before them only opens a gap when the content is shorter
         than the screen. */}
@@ -149,39 +236,24 @@ export default function BackupScreen() {
           <AccountHeroCard
             name={displayName}
             namePlaceholder={t('backup:screen.nameEmpty')}
-            onEditName={() => setEditingName(true)}
-            editNameLabel={[t('backup:screen.nameEditTitle'), displayName]
-              .filter(Boolean)
-              .join(', ')}
+            onAddName={() => setEditingName(true)}
             email={state?.linkedEmail ?? null}
             photo={linked ? (account.data?.photo ?? state?.linkedPhoto ?? null) : null}
-            status={status}
           />
+          {syncCard ? (
+            <View style={styles.sync}>
+              <SyncCard {...syncCard} />
+            </View>
+          ) : null}
 
           <View style={styles.spacer} />
 
           <View testID="account-actions" style={styles.actions}>
             {/* What went wrong, right above the button that fixes it. */}
-            {errorKey ? (
+            {bottomError ? (
               <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
-                {t(errorKey)}
+                {t(bottomError)}
               </Text>
-            ) : null}
-
-            {/* More than one "Nuqta" folder on Drive (L6): backups may land in the wrong one. */}
-            {state?.driveFolderDuplicate ? (
-              <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
-                {t('backup:screen.folderDuplicate')}
-              </Text>
-            ) : null}
-
-            {state?.conflict ? (
-              <View style={styles.group}>
-                <Text style={[styles.strong, { color: colors.textPrimary }]}>
-                  {t('backup:conflict.title')}
-                </Text>
-                <Button label={t('backup:conflict.merge')} onPress={() => showConflict(false)} />
-              </View>
             ) : null}
 
             {!linked ? (
@@ -202,45 +274,29 @@ export default function BackupScreen() {
                 </Text>
               </View>
             ) : (
-              <>
-                {needsPermission ? (
-                  <Button
-                    label={t('backup:status.enable')}
-                    loading={actions.enable.isPending}
-                    disabled={busy}
-                    onPress={() => {
-                      clearErrors();
-                      actions.enable.mutate(undefined, { onSuccess: afterBackup });
-                    }}
-                  />
+              <View testID="account-buttons" style={sideBySide ? styles.pair : styles.group}>
+                {restoreShown ? (
+                  <View
+                    style={sideBySide && { flex: units >= EQUAL_FROM ? 1 : LONGER_LABEL_SHARE }}
+                  >
+                    <Button
+                      label={t('backup:screen.restore')}
+                      variant="secondary"
+                      loading={actions.restore.isPending}
+                      disabled={busy}
+                      onPress={() => setConfirm('restore')}
+                    />
+                  </View>
                 ) : null}
-                {unsaved.data && !needsPermission ? (
+                <View style={sideBySide && styles.half}>
                   <Button
-                    label={t('backup:screen.backupNow')}
-                    loading={actions.backupNow.isPending}
+                    label={t('backup:screen.unlink')}
+                    variant="outline"
                     disabled={busy}
-                    onPress={() => {
-                      clearErrors();
-                      actions.backupNow.mutate(undefined, { onSuccess: afterBackup });
-                    }}
+                    onPress={() => setConfirm('unlink')}
                   />
-                ) : null}
-                {latest.data ? (
-                  <Button
-                    label={t('backup:screen.restore')}
-                    variant="secondary"
-                    loading={actions.restore.isPending}
-                    disabled={busy}
-                    onPress={() => setConfirm('restore')}
-                  />
-                ) : null}
-                <Button
-                  label={t('backup:screen.unlink')}
-                  variant="outline"
-                  disabled={busy}
-                  onPress={() => setConfirm('unlink')}
-                />
-              </>
+                </View>
+              </View>
             )}
           </View>
         </AppScrollView>
@@ -330,11 +386,21 @@ const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { flex: 1 },
   scroll: { flexGrow: 1 },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.space4,
+    paddingBottom: spacing.space2,
+  },
+  // With the card's own 12: the space under the hero.
+  sync: { marginTop: spacing.space3 },
+  pair: { flexDirection: 'row', gap: spacing.space3 },
+  half: { flex: 1 },
   group: { gap: spacing.space3 },
-  // At least a gap when the content fills the screen; the hero's own 20 at the sides.
+  // At least a gap when the content fills the screen; the sync card's sides.
   spacer: { flexGrow: 1, minHeight: spacing.space6 },
-  actions: { paddingHorizontal: spacing.space5, gap: spacing.space3 },
+  actions: { paddingHorizontal: spacing.space4, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'center' },
-  strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
 }));

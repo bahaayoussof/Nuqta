@@ -53,7 +53,7 @@ export function backupNote(
   return lastBackupNote(t, health.at, now, language);
 }
 
-/** When the last backup was, in relative words: also the line in the Account screen's hero. */
+/** When the last backup was, in relative words: also the line in the Account screen's sync card. */
 export function lastBackupNote(
   t: TFunction,
   at: number,

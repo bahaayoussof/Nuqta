@@ -65,7 +65,6 @@
   "screen": {
     "back": "Back",
     "backedUp": "Backup saved",
-    "backupNow": "Back up your data",
     "folderDuplicate": "There is more than one folder named Nuqta on Google Drive. Delete the extras from Drive so backups go to the right folder.",
     "intro": "Your data lives on this device. Link Google Drive and we'll keep a copy in a folder named Nuqta in your Drive, so you can restore it on a new phone.",
     "link": "Link Google Account",
@@ -76,10 +75,9 @@
     "nameSave": "Save",
     "nameSaved": "Name saved",
     "noBackupYet": "No backup yet",
-    "restore": "Restore from Google Drive",
+    "restore": "Restore",
     "restored": "Your data is back",
     "signInAgain": "We can't read your Google account on this device, so backups are off. Sign in again to turn them on. Your data is safe on this device.",
-    "title": "Account",
     "unlink": "Sign out"
   },
   "start": {
@@ -143,6 +141,13 @@
     "updateRequiredBody": "Your data on this device was made by a newer version of the app. Update the app to open it. Your data is unchanged.",
     "updateRequiredTitle": "Update the app",
     "upgradeFailed": "We couldn't open your data on this device. Nothing was changed."
+  },
+  "sync": {
+    "done": "Synced",
+    "enable": "Turn on",
+    "now": "Sync",
+    "retry": "Try again",
+    "title": "Sync"
   },
   "unlinkConfirm": {
     "body": "Your data stays on this device and your backups stay on Drive. No new backups are made until you sign in again.",

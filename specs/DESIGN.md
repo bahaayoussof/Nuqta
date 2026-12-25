@@ -1148,16 +1148,21 @@ Show:
 
 Look (Zaki, Dec 25):
 
-- the hero is the Person Details card in the greys of a settled one, over the faint نُقْطة wordmark
-- the name has a visible edit button beside it; the email is under it and Google's photo at the end
-- the last backup is one small grey line with a cloud icon; the icon has colour only when the backup
-  is old or failed
-- the section under the hero holds the action buttons, and a message sits right above the button that
-  fixes it
+- the header is the Person Details one: back, and a pen that edits the name only; the email comes from
+  Google and is never edited
+- the hero has the Google photo in the middle, the name and the email centred under it, in the greys of
+  a settled person's card, over the faint نُقْطة wordmark, which ends above the name
+- under it one sync card, laid out as a transaction's card: a cloud, "Sync" over the last backup, and at
+  the end the word "Synced" or the one button needed now (sync, try again, turn on, merge); the reason
+  sits inside the card, red for a failure
+- without a linked account there is no sync card
 
 Bottom action area:
 
+- restore, only when Drive has a backup to bring back
 - sign out
+- two buttons share a row and a single one takes the full width; they stack at large font sizes
+- a message sits right above the button that fixes it
 - delete account
 
 Rules:
