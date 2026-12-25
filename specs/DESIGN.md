@@ -1111,7 +1111,7 @@ Dec 25). From top to bottom:
   Google photo (48, fading downward), the name on one line, and under it the last backup. No
   email, and no نُقْطة (that is the Account screen's). A tap opens the Account screen
 - under the heading `التفضيلات`: المظهر, اللغة, استيراد من شيت
-- under the heading `المساعدة`: عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة, سياسة الخصوصية
+- under the heading `المساعدة`: عن نُقْطَة, شرح التطبيق, الدعم والمساعدة, سياسة الخصوصية
 - حذف الحساب, alone and red, with no heading
 
 Rules:

@@ -130,7 +130,7 @@ describe('Settings screen', () => {
       k('rows.import'),
       'المساعدة',
       k('rows.about'),
-      k('rows.homeTour'),
+      'شرح التطبيق',
       k('rows.support'),
       k('rows.privacy'),
       k('rows.deleteAccount'),
