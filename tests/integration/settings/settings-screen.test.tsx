@@ -471,11 +471,16 @@ describe('About screen', () => {
     const link = pressableWith(tree, ar.creditsHeading);
     expect(link.props.accessibilityRole).toBe('button');
     expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    // Plain text (Zaki, Dec 25); only the licence's link inside the sheet is underlined.
+    const line = (node: ReactTestInstance) =>
+      StyleSheet.flatten(node.findByType(Text).props.style).textDecorationLine;
+    expect(line(link)).toBeUndefined();
     await act(async () => link.props.onPress());
     expect(tree.root.findByType(BottomSheet).props.visible).toBe(true);
     expect(texts(tree)).toContain(CREDIT);
     const license = pressableWith(tree, ar.license);
     expect(license.props.accessibilityRole).toBe('link');
+    expect(line(license)).toBe('underline');
     await act(async () => license.props.onPress());
     expect(open).toHaveBeenCalledWith('https://creativecommons.org/licenses/by/4.0/');
     await act(async () => tree.root.findByType(BottomSheet).props.onClose());
