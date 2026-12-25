@@ -78,11 +78,15 @@ const press = async (name: string, times = 1) => {
   await settle();
 };
 
-async function choose(text: string, size = text.length) {
+async function choose(
+  text: string,
+  size = text.length,
+  where: { name: string; uri?: string } = { name: 'sheet.csv' },
+) {
   mockPick.mockResolvedValueOnce({
     canceled: false,
     result: {
-      name: 'sheet.csv',
+      ...where,
       size,
       text: async () => text,
       bytes: async () => new TextEncoder().encode(text),
@@ -122,6 +126,24 @@ test('a sheet with a title line: pick, columns, review, and one import on a doub
     ['RECEIVED', 25050, '2024-06-07'],
   ]);
   expect(texts()).toContain(label('done.title'));
+});
+
+// Phone test on edb2931 (Dec 25): a file from the Downloads app showed as "document:2247".
+test('the picked file shows by its name, or as "the file you picked" when the phone only numbers it', async () => {
+  const csv = 'الاسم,دفعت\nسامي,100';
+  await choose(csv, csv.length, {
+    name: 'document:2247',
+    uri: 'content://com.android.providers.downloads.documents/document/msf%3A2247',
+  });
+  expect(texts()).toContain(label('pick.pickedFile'));
+  expect(texts().some((s) => s.includes('2247'))).toBe(false);
+  await act(async () => tree.unmount());
+  const name = 'دفتر النقطة 2026-12-25.xlsx';
+  await choose(csv, csv.length, {
+    name: 'x',
+    uri: `content://com.android.externalstorage.documents/document/primary%3ADocuments%2F${encodeURIComponent(name.replace('.xlsx', '.csv'))}`,
+  });
+  expect(texts()).toContain('دفتر النقطة \u20662026-12-25.csv\u2069');
 });
 
 // Zaki's screenshot, Dec 24: in English the arrows on "Name" and "Paid" pointed back.

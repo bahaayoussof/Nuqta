@@ -24,15 +24,23 @@ export async function saveExportFolder(uri: string | null): Promise<void> {
   }
 }
 
+/** The last useful part of a content address: after `document/` when there is one, else the last. */
+function lastPart(uri: string): string {
+  // Android's Directory.uri ends with "/" (phone test, Dec 25), and a tree address can carry the
+  // folder's own document after `/document/`.
+  const parts = uri.replace(/\/+$/, '').split('/');
+  const at = parts.lastIndexOf('document');
+  return (at >= 0 && at < parts.length - 1 ? parts[at + 1] : parts[parts.length - 1]) ?? '';
+}
+
 /**
- * The folder's own name from its address: `…/tree/primary%3ADocuments%2FNuqta` → `Nuqta`; `null`
- * when the address doesn't say (a cloud folder, for one).
+ * The folder's own name from its address: `…/tree/primary%3ADocuments%2FNuqta/` → `Nuqta`; `null`
+ * when the address doesn't say (a volume's top folder, a cloud folder).
  */
 export function folderName(uri: string): string | null {
-  const segment = uri.split('/').pop() ?? '';
   let path: string;
   try {
-    path = decodeURIComponent(segment);
+    path = decodeURIComponent(lastPart(uri));
   } catch {
     return null;
   }
@@ -43,13 +51,30 @@ export function folderName(uri: string): string | null {
 
 /** The saved file's own name from its address (the phone adds " (1)" to a name that's taken). */
 export function savedFileName(uri: string, asked: string): string {
+  return readableFileName(uri, /\.xlsx$/i) ?? asked;
+}
+
+/**
+ * A picked file's name from its address, when the address holds it (`primary:Download/x.csv`);
+ * `null` for an address that only numbers the file (`msf:2247`, shown as "document:2247").
+ */
+export function readableFileName(uri: string, ends: RegExp = /\.(csv|xlsx|txt)$/i): string | null {
   try {
-    const name =
-      decodeURIComponent(uri.split('/').pop() ?? '')
-        .split(/[:/]/)
-        .pop() ?? '';
-    return name.endsWith('.xlsx') ? name : asked;
+    const name = decodeURIComponent(lastPart(uri)).split(/[:/]/).pop() ?? '';
+    return ends.test(name) ? name : null;
   } catch {
-    return asked;
+    return null;
   }
+}
+
+/**
+ * A file name to show in an Arabic line: the date, " (1)" and ".xlsx" kept left to right, so that
+ * "دفتر النقطة 2026-12-25.xlsx" doesn't read "xlsx.25-12-2026" (phone test, Dec 25). On screen only;
+ * the saved name and what a screen reader says stay as they are.
+ */
+export function displayFileName(name: string): string {
+  if (!/[\u0600-\u06FF]/.test(name)) return name;
+  const tail = name.match(/\.?[0-9A-Za-z(][^\u0600-\u06FF]*$/);
+  if (!tail || tail.index === undefined) return name;
+  return `${name.slice(0, tail.index)}\u2066${tail[0]}\u2069`;
 }

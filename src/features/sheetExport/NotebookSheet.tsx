@@ -7,6 +7,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
+import { displayFileName } from '@/features/sheetExport/exportFolder';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
 import {
@@ -309,8 +310,9 @@ function FileCard({
               { color: problem ? colors.textSecondary : colors.textPrimary },
             ]}
             numberOfLines={2}
+            accessibilityLabel={name}
           >
-            {name}
+            {displayFileName(name)}
           </Text>
           {problem ? (
             <Text style={[styles.problem, { color: colors.error }]}>{problem}</Text>
