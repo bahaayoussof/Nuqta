@@ -13,8 +13,6 @@ export type BackupNoteTone = 'ok' | 'stale' | 'failed';
 export interface BackupNote {
   tone: BackupNoteTone;
   text: string;
-  /** The last backup's date as the Settings row shows it: shorter where its cloud says the rest. */
-  short?: string;
 }
 
 /** Past this many days the note gives the date instead of "N days ago". */
@@ -61,26 +59,15 @@ export function backupNote(
   return {
     tone: unsaved ? 'stale' : 'ok',
     text: lastBackupText(t, health.at, now, language),
-    short: lastBackupText(t, health.at, now, language, true),
   };
 }
 
 /** When the last backup was, in relative words: also the line in the Account screen's sync card. */
-export function lastBackupText(
-  t: TFunction,
-  at: number,
-  now: number,
-  language: string,
-  short = false,
-): string {
-  const say = (when: 'today' | 'yesterday' | 'twoDays' | 'days' | 'date', values = {}) => {
-    const key = short ? (`short.${when}` as const) : when;
-    return t(`backup:note.${key}`, values);
-  };
+export function lastBackupText(t: TFunction, at: number, now: number, language: string): string {
   const days = calendarDaysBetween(at, now);
-  if (days === 0) return say('today', { time: formatTime(at, language) });
-  if (days === 1) return say('yesterday', { time: formatTime(at, language) });
-  if (days === 2) return say('twoDays');
-  if (days <= RELATIVE_UP_TO_DAYS) return say('days', { days });
-  return say('date', { date: formatLocalDate(at, language) });
+  if (days === 0) return t('backup:note.today', { time: formatTime(at, language) });
+  if (days === 1) return t('backup:note.yesterday', { time: formatTime(at, language) });
+  if (days === 2) return t('backup:note.twoDays');
+  if (days <= RELATIVE_UP_TO_DAYS) return t('backup:note.days', { days });
+  return t('backup:note.date', { date: formatLocalDate(at, language) });
 }

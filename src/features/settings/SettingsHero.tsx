@@ -5,13 +5,11 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { Icon } from '@/components/Icon';
 import { useCentredLabel } from '@/components/opticalCentring';
-import { Wordmark } from '@/components/Wordmark';
 import { BACKUP_NOTE_COLORS, BACKUP_NOTE_ICONS } from '@/features/backup/backupCloud';
 import type { BackupNoteTone } from '@/features/backup/backupNote';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import {
   createStyles,
-  heroWordmarkOpacity,
   homeHero,
   icon,
   spacing,
@@ -25,27 +23,20 @@ const AVATAR = 48;
 const CLOUD = 16;
 const ARROW = icon.size - spacing.space2;
 const RADIUS = 28;
-/** Ends just before the arrow, and starts after the longest date of the last backup. */
-const WORDMARK = { width: 84, end: spacing.space6 + ARROW + spacing.space1 } as const;
-/** As faint as on the Account screen. */
-const WORDMARK_FADE = 0.75;
 
 export interface SettingsHeroProps {
   /** The name Home greets with, or the word "Account" without one. */
   title: string;
   photo: string | null;
-  /**
-   * The line under the name: `none` is a grey cloud. A screen reader says `text`, and `short` is
-   * what shows when it is there. Null until the state is read, and the line keeps its place.
-   */
-  note: { tone: BackupNoteTone | 'none'; text: string; short?: string } | null;
+  /** The line under the name: `none` is a grey cloud. Null until the state is read: its place stays. */
+  note: { tone: BackupNoteTone | 'none'; text: string } | null;
   onPress: () => void;
 }
 
 /**
- * The account at the top of Settings, one low row (Zaki's drawing, Dec 25): the photo, the name over
- * the last backup or what stopped it, and the faint نُقْطة by the arrow. Information only: a tap
- * opens the Account screen, which has the email and every retry.
+ * The account at the top of Settings, one low row (Zaki's drawing, Dec 25): the photo, and the name
+ * over the last backup or what stopped it. Information only: a tap opens the Account screen, which has
+ * the email, the faint نُقْطة and every retry.
  */
 export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps) {
   const styles = useStyles();
@@ -90,13 +81,6 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
         ]}
       >
         <HeroBackground width={size.width} height={size.height} />
-        <View testID="settings-hero-wordmark" style={styles.wordmark} pointerEvents="none">
-          <Wordmark
-            width={WORDMARK.width}
-            color={colors.wordmark}
-            opacity={heroWordmarkOpacity[scheme] * WORDMARK_FADE}
-          />
-        </View>
         <View style={styles.row}>
           <FadedAvatar photo={photo} size={AVATAR} />
           <View style={styles.texts}>
@@ -116,10 +100,10 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
                     />
                   </View>
                   <Text
-                    // Home's name colour: small words, and a long line runs over the wordmark.
+                    // Home's name colour: small words on the glow, so not the hero's own grey.
                     style={[styles.noteText, centred, { color: homeHero[scheme].greeting.name }]}
                   >
-                    {note.short ?? note.text}
+                    {note.text}
                   </Text>
                 </>
               ) : null}
@@ -149,13 +133,6 @@ const useStyles = createStyles((t) => ({
   cardDark: {
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  wordmark: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    end: WORDMARK.end,
-    justifyContent: 'center',
   },
   // Grows for a message of several lines, and at a large font size.
   row: {

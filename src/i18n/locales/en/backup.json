@@ -37,13 +37,6 @@
     "failed": "Backup failed",
     "mergeSkipped": "The merge skipped {{total}} rows (invalid: {{invalid}}, pointing at missing data: {{orphaned}}).",
     "restoreSkipped": "The backup is back except {{total}} rows (outside the limits: {{invalid}}, pointing at missing data: {{orphaned}}).",
-    "short": {
-      "date": "{{date}}",
-      "days": "{{days}} days ago",
-      "today": "Today, {{time}}",
-      "twoDays": "2 days ago",
-      "yesterday": "Yesterday, {{time}}"
-    },
     "signInAgain": "Backup is off. Sign in to Google again",
     "today": "Last backup: today, {{time}}",
     "twoDays": "Last backup: 2 days ago",

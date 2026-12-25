@@ -1108,8 +1108,8 @@ Short enough to show whole, without scrolling, on a 360 × 800 dp phone at the n
 Dec 25). From top to bottom:
 
 - the account, one full-width row of 76 under the header, on the background of the forms' hero: the
-  Google photo (48, fading downward), the name on one line, under it the last backup, and the faint
-  نُقْطة by the arrow. No email. A tap opens the Account screen
+  Google photo (48, fading downward), the name on one line, and under it the last backup. No
+  email, and no نُقْطة (that is the Account screen's). A tap opens the Account screen
 - المظهر, اللغة, استيراد من شيت
 - عن نُقْطَة, شرح التطبيق تاني, الدعم والمساعدة, سياسة الخصوصية
 - حذف الحساب, alone and red
@@ -1122,8 +1122,6 @@ Rules:
 - no excessive helper copy
 - the account row is information only, with no button: after a failed backup it says so in red, and the
   Account screen has the retry. Without Google it says how to link it
-- in English the row leaves out "Last backup:" (the cloud says it), so that the words end before the
-  نُقْطة; a screen reader still hears it
 - the row's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
   on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
   screen's sync card; red after a failure

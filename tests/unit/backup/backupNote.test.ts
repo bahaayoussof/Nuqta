@@ -41,13 +41,11 @@ describe('backupNote', () => {
     expect(note({ lastSuccessAt: today })).toEqual({
       tone: 'ok',
       text: `Last backup: today, ${formatTime(today, 'en')}`,
-      short: `Today, ${formatTime(today, 'en')}`,
     });
     const yesterday = at(2026, 12, 17, 20, 11);
     expect(note({ lastSuccessAt: yesterday })).toEqual({
       tone: 'ok',
       text: `Last backup: yesterday, ${formatTime(yesterday, 'en')}`,
-      short: `Yesterday, ${formatTime(yesterday, 'en')}`,
     });
   });
 
@@ -55,12 +53,10 @@ describe('backupNote', () => {
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) })).toEqual({
       tone: 'ok',
       text: 'Last backup: 2 days ago',
-      short: '2 days ago',
     });
     expect(note({ lastSuccessAt: at(2026, 12, 15, 9) })).toEqual({
       tone: 'ok',
       text: 'Last backup: 3 days ago',
-      short: '3 days ago',
     });
     expect(note({ lastSuccessAt: at(2026, 12, 11, 9) })?.text).toBe('Last backup: 7 days ago');
   });
@@ -70,7 +66,6 @@ describe('backupNote', () => {
     expect(note({ lastSuccessAt: old })).toEqual({
       tone: 'ok',
       text: `Last backup: ${formatLocalDate(old, 'en')}`,
-      short: formatLocalDate(old, 'en'),
     });
   });
 
@@ -80,7 +75,6 @@ describe('backupNote', () => {
     expect(note({ lastSuccessAt: today }, 'en', true)).toEqual({
       tone: 'stale',
       text: `Last backup: today, ${formatTime(today, 'en')}`,
-      short: `Today, ${formatTime(today, 'en')}`,
     });
     // A failure still wins.
     expect(note({ lastSuccessAt: today, lastError: 'permission' }, 'en', true)?.tone).toBe(
@@ -116,7 +110,6 @@ describe('backupNote', () => {
     expect(note({ lastSuccessAt: today, lastMergeSkipped: null })).toEqual({
       tone: 'ok',
       text: `Last backup: today, ${formatTime(today, 'en')}`,
-      short: `Today, ${formatTime(today, 'en')}`,
     });
   });
 
@@ -132,12 +125,6 @@ describe('backupNote', () => {
   });
 
   test('Arabic wording', () => {
-    // The Settings row says the same in Arabic; only English is shorter there (Zaki, Dec 25).
-    for (const day of [18, 17, 16, 13, 1]) {
-      const arabic = note({ lastSuccessAt: at(2026, 12, day, 9) }, 'ar');
-      expect(arabic?.text).toMatch(/^آخر نسخة: /);
-      expect(arabic?.short).toBe(arabic?.text);
-    }
     expect(note({ lastSuccessAt: at(2026, 12, 16, 9) }, 'ar')?.text).toBe('آخر نسخة: من يومين');
     expect(note({ lastSuccessAt: at(2026, 12, 13, 9) }, 'ar')?.text).toBe('آخر نسخة: من 5 أيام');
     expect(note({ lastError: 'unavailable', lastAttemptAt: NOW }, 'ar')?.text).toBe(

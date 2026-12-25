@@ -13,6 +13,7 @@ import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
+import { Wordmark } from '@/components/Wordmark';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
@@ -334,20 +335,9 @@ describe('Settings account hero', () => {
     expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
-  test('in English the row leaves out "Last backup", and a screen reader still hears it', async () => {
-    await i18n.changeLanguage('en');
-    try {
-      const yesterday = noon(1);
-      const time = formatTime(yesterday, 'en');
-      await putState({ linkedName: 'Zaki', lastSuccessAt: yesterday, lastAttemptAt: yesterday });
-      const tree = await render(<SettingsScreen />);
-      expect(texts(hero(tree))).toEqual(['Zaki', `Yesterday, ${time}`]);
-      expect(hero(tree).props.accessibilityLabel).toBe(
-        `Account, Zaki, Last backup: yesterday, ${time}`,
-      );
-    } finally {
-      await i18n.changeLanguage('ar');
-    }
+  test('no نُقْطة wordmark in the row: it stays on the Account screen (Zaki, Dec 25)', async () => {
+    const tree = await render(<SettingsScreen />);
+    expect(tree.root.findAllByType(Wordmark)).toHaveLength(0);
   });
 
   // The Account screen has the retry of each (tests/integration/backup/backup-screen.test.tsx).
