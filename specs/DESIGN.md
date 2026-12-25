@@ -570,10 +570,10 @@ Financial wording must stay consistent with approved domain semantics.
 Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
-- start: rounded (`radius.md`) `surfaceSubtle` icon well with the occasion type's icon (non-directional, `textSecondary`)
-- then title (body strong, `textPrimary`, one line, ellipsis) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
-- end: shared `Badge` tone `info` with the linked-transaction count, the number alone and none at zero, before a direction-aware chevron
-- accessibility label: title, caption, count in words
+- no icon well (Zaki, 2026-12-25): the type's icon is on the card on top of the list only (§33)
+- start, at the row's own padding: title (body strong, `textPrimary`, up to two lines) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
+- end, before a direction-aware chevron: the occasion's total (`amountSmall`, bold, `textPrimary`) over the number of its transactions in words (caption, `textMuted`, `12 معاملة`); neither without transactions. When beside them the date would not fit on one line, they go under it
+- accessibility label: title, type, date, `إجمالي المناسبة` with the amount, count in words
 
 ---
 
@@ -1040,14 +1040,15 @@ Structure (top to bottom):
 
 - AppHeader, root variant: title `سجل المناسبات`; end compact primary `Button` `أضف مناسبة` with `Plus` → Add Occasion; no subtitle, no leading badge
 - shared `SearchInput`, placeholder `بحث في المناسبات...`, clear action; no filter action (no filter approved for occasions); searches the title only
-- section header row (only when occasions exist): start `إجمالي المناسبات (n)` = all active occasions, not narrowed by search; end `مرتبة حسب الأحدث` (both caption, muted)
-- `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
+- `OccasionListHero` (Zaki, 2026-12-25), not while searching: the nearest occasion to come (`المناسبة الجاية`, today included), else the latest (`آخر مناسبة`), on the background of its own page's hero: label, name, `type • date`, the total in large digits, the count in words, the type icon. None when no occasion has a date
+- under it the heading `المناسبات`, only when there are other occasions
+- the other `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
 - centered muted footnote `توثيق النقطة والواجب لكل مناسبة اجتماعية` (only when occasions exist)
 - canonical BottomNavigation with `المناسبات` active
 
 States (§43): loading indicator; load error + retry; empty `EmptyState` + add action; no results `EmptyState` + clear search. Toasts `تم حفظ المناسبة` / `تم حذف المناسبة`.
 
-Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count badge shows the real count, `لا معاملات` until Transactions exists.
+Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count is the real one.
 
 ### Occasion Details
 

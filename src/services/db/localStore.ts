@@ -37,6 +37,17 @@ export type LocalProfile = { displayName: string | null; currency: string };
 
 export const DEFAULT_PROFILE: LocalProfile = { displayName: null, currency: 'EGP' };
 
+/** An occasion with the count and the sum of its transactions; the sum as text, for `BigInt`. */
+type OccasionSumsRecord = LocalRecord & { transaction_count: number; total_minor: string };
+const OCCASION_SUMS = `o.*, COALESCE(c.n, 0) AS transaction_count,
+                COALESCE(c.total_minor, '0') AS total_minor`;
+const OCCASION_SUMS_FROM = `occasions o
+           LEFT JOIN (SELECT occasion_id, count(*) AS n,
+                             CAST(sum(amount_minor) AS TEXT) AS total_minor
+                        FROM transactions
+                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
+                       GROUP BY occasion_id) c ON c.occasion_id = o.id`;
+
 /** What a backup's description shows ("12 people, 80 transactions"). */
 export type StoreCounts = { persons: number; occasions: number; transactions: number };
 
@@ -478,14 +489,15 @@ export async function createLocalStore(db: Db) {
     },
 
     /**
-     * Occasions tab page: active occasions with their transaction count, newest date first,
+     * Occasions tab page: active occasions with their transaction count and total (every amount,
+     * received and paid: "إجمالي المناسبة" on the occasion's own page), newest date first,
      * undated last, then newest created first — the SQL equivalent of the client `byDateDesc`
      * (plus `id`, so the order is stable across pages). `total` counts every match.
      */
     listOccasionsPage: async (
       params: { query?: string; limit?: number; offset?: number } = {},
     ): Promise<{
-      items: (LocalRecord & { transaction_count: number; total: number })[];
+      items: (OccasionSumsRecord & { total: number })[];
       total: number;
     }> => {
       const search = normalizeForSearch(params.query ?? '');
@@ -497,12 +509,9 @@ export async function createLocalStore(db: Db) {
         where += ` AND o.title_norm LIKE ? ESCAPE '\\'`;
         args.push(`%${escapeLikePattern(search)}%`);
       }
-      const rows = await db.getAllAsync<LocalRecord & { transaction_count: number; total: number }>(
-        `SELECT o.*, COALESCE(c.n, 0) AS transaction_count, COUNT(*) OVER() AS total
-           FROM occasions o
-           LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
-                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
-                       GROUP BY occasion_id) c ON c.occasion_id = o.id
+      const rows = await db.getAllAsync<OccasionSumsRecord & { total: number }>(
+        `SELECT ${OCCASION_SUMS}, COUNT(*) OVER() AS total
+           FROM ${OCCASION_SUMS_FROM}
           WHERE ${where}
           ORDER BY (o.occasion_date IS NULL), o.occasion_date DESC, o.created_at DESC, o.id ASC
           LIMIT ? OFFSET ?`,
@@ -513,15 +522,28 @@ export async function createLocalStore(db: Db) {
       // the total — count the matches directly instead of reporting 0 (a 0 total would make
       // the tab think the search matches nothing and corrupt its paging state).
       const [countRow] = await db.getAllAsync<{ n: number }>(
-        `SELECT count(*) AS n
-           FROM occasions o
-           LEFT JOIN (SELECT occasion_id, count(*) AS n FROM transactions
-                       WHERE archived_at IS NULL AND occasion_id IS NOT NULL
-                       GROUP BY occasion_id) c ON c.occasion_id = o.id
-          WHERE ${where}`,
+        `SELECT count(*) AS n FROM occasions o WHERE ${where}`,
         args,
       );
       return { items: rows, total: countRow.n };
+    },
+
+    /**
+     * The occasion at the top of the Occasions tab: the nearest one from `today` on, else the
+     * latest one before it; null when no active occasion has a date.
+     */
+    featuredOccasion: async (today: string): Promise<OccasionSumsRecord | null> => {
+      const [row] = await db.getAllAsync<OccasionSumsRecord>(
+        `SELECT ${OCCASION_SUMS}
+           FROM ${OCCASION_SUMS_FROM}
+          WHERE o.archived_at IS NULL AND o.occasion_date IS NOT NULL
+          ORDER BY (o.occasion_date < ?),
+                   CASE WHEN o.occasion_date >= ? THEN o.occasion_date END ASC,
+                   o.occasion_date DESC, o.created_at DESC, o.id ASC
+          LIMIT 1`,
+        [today, today],
+      );
+      return row ?? null;
     },
 
     /**
