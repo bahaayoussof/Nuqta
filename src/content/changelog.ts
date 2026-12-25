@@ -16,11 +16,11 @@ export interface ChangelogItem {
 export type Changelog = Readonly<Record<string, readonly ChangelogItem[]>>;
 
 export const CHANGELOG: Changelog = {
-  '1.0.2': [
-    { titleKey: 'changelog:v102.backup.title', descKey: 'changelog:v102.backup.desc' },
-    { titleKey: 'changelog:v102.recovery.title', descKey: 'changelog:v102.recovery.desc' },
-    { titleKey: 'changelog:v102.saving.title', descKey: 'changelog:v102.saving.desc' },
-    { titleKey: 'changelog:v102.sheet.title', descKey: 'changelog:v102.sheet.desc' },
-    { titleKey: 'changelog:v102.reading.title', descKey: 'changelog:v102.reading.desc' },
+  '1.1.0': [
+    { titleKey: 'changelog:v110.backup.title', descKey: 'changelog:v110.backup.desc' },
+    { titleKey: 'changelog:v110.recovery.title', descKey: 'changelog:v110.recovery.desc' },
+    { titleKey: 'changelog:v110.saving.title', descKey: 'changelog:v110.saving.desc' },
+    { titleKey: 'changelog:v110.sheet.title', descKey: 'changelog:v110.sheet.desc' },
+    { titleKey: 'changelog:v110.reading.title', descKey: 'changelog:v110.reading.desc' },
   ],
 };

@@ -16,8 +16,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/content/changelog', () => {
   const item = (name: string) => ({
-    titleKey: `changelog:v102.${name}.title`,
-    descKey: `changelog:v102.${name}.desc`,
+    titleKey: `changelog:v110.${name}.title`,
+    descKey: `changelog:v110.${name}.desc`,
   });
   return { CHANGELOG: { '1.0.2': [item('backup'), item('sheet')], '1.0.3': [item('saving')] } };
 });
@@ -102,10 +102,10 @@ test('from 1.0.1 (started, no version saved): shows once, until the button close
   expect(texts()).toEqual([
     'إيه الجديد',
     '1.0.2',
-    i18n.t('changelog:v102.backup.title'),
-    i18n.t('changelog:v102.backup.desc'),
-    i18n.t('changelog:v102.sheet.title'),
-    i18n.t('changelog:v102.sheet.desc'),
+    i18n.t('changelog:v110.backup.title'),
+    i18n.t('changelog:v110.backup.desc'),
+    i18n.t('changelog:v110.sheet.title'),
+    i18n.t('changelog:v110.sheet.desc'),
     'تمام',
   ]);
   await act(async () => button('تمام').props.onPress());

@@ -1134,6 +1134,9 @@ Rules:
 - subtle dividers
 - no card-per-row
 - no excessive helper copy
+- the backup note's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
+  on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
+  screen's sync card; red after a failure
 - canonical BottomNavigation
 
 ---
@@ -1148,14 +1151,24 @@ Show:
 - email
 - sign-in method if useful
 
-Current MVP behavior:
+Look (Zaki, Dec 25):
 
-- identity fields are view-only
-- display-name editing is deferred to Settings
+- the header is the Person Details one: back, and a pen that edits the name only; the email comes from
+  Google and is never edited
+- the hero has the Google photo in the middle, the name and the email centred under it, in the greys of
+  a settled person's card, over the faint نُقْطة wordmark, which ends above the name;
+  the photo's lower half fades to nothing, so the wordmark shows through it
+- under it one sync card, laid out as a transaction's card: a cloud, "Sync" over the last backup, and at
+  the end the word "Synced" or the one button needed now (sync, try again, turn on, merge); the reason
+  sits inside the card, red for a failure
+- without a linked account there is no sync card
 
 Bottom action area:
 
+- restore, only when Drive has a backup to bring back
 - sign out
+- two buttons share a row and a single one takes the full width; they stack at large font sizes
+- a message sits right above the button that fixes it
 - delete account
 
 Rules:

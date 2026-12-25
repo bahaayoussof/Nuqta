@@ -11,7 +11,7 @@ import {
 } from '@/features/updates/whatsNew';
 import * as sentry from '@/services/diagnostics/sentry';
 
-const item = { titleKey: 'changelog:v102.backup.title', descKey: 'changelog:v102.backup.desc' };
+const item = { titleKey: 'changelog:v110.backup.title', descKey: 'changelog:v110.backup.desc' };
 // Out of order on purpose; 1.0.10 sorts after 1.0.9 as a version, before it as text.
 const changelog: Changelog = {
   '1.0.9': [item],
@@ -27,7 +27,7 @@ const versions = (lastSeen: string | null, installed: string) =>
 let installed: jest.SpyInstance;
 beforeEach(async () => {
   await AsyncStorage.clear();
-  installed = jest.spyOn(apkUpdate, 'installedVersion').mockReturnValue('1.0.2');
+  installed = jest.spyOn(apkUpdate, 'installedVersion').mockReturnValue('1.1.0');
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -57,10 +57,10 @@ describe('newReleases', () => {
 describe('loadWhatsNew', () => {
   const seen = () => AsyncStorage.getItem(LAST_SEEN_KEY);
 
-  test('from 1.0.1, which saved nothing: 1.0.2 shows, and is not seen until it is closed', async () => {
+  test('from 1.0.1, which saved nothing: 1.1.0 shows, and is not seen until it is closed', async () => {
     expect(await loadWhatsNew()).toEqual({
-      version: '1.0.2',
-      releases: [{ version: '1.0.2', items: CHANGELOG['1.0.2'] }],
+      version: '1.1.0',
+      releases: [{ version: '1.1.0', items: CHANGELOG['1.1.0'] }],
       open: true,
     });
     expect(await seen()).toBeNull();
@@ -70,15 +70,15 @@ describe('loadWhatsNew', () => {
 
   test('after the version is saved: nothing', async () => {
     await saveSeenVersion();
-    expect(await seen()).toBe('1.0.2');
+    expect(await seen()).toBe('1.1.0');
     expect(await loadWhatsNew()).toBeNull();
   });
 
   test('an update with no block is remembered without a sheet', async () => {
     await saveSeenVersion();
-    installed.mockReturnValue('1.0.3');
+    installed.mockReturnValue('1.1.1');
     expect(await loadWhatsNew()).toBeNull();
-    expect(await seen()).toBe('1.0.3');
+    expect(await seen()).toBe('1.1.1');
   });
 
   test('an unreadable saved version counts as none', async () => {
@@ -89,7 +89,7 @@ describe('loadWhatsNew', () => {
   test('no installed version, or a storage error: no sheet, and nothing is written', async () => {
     installed.mockReturnValue(null);
     expect(await loadWhatsNew()).toBeNull();
-    installed.mockReturnValue('1.0.2');
+    installed.mockReturnValue('1.1.0');
     const report = jest.spyOn(sentry, 'reportError').mockImplementation(() => undefined);
     (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('disk'));
     expect(await loadWhatsNew()).toBeNull();
@@ -100,8 +100,8 @@ describe('loadWhatsNew', () => {
   test('in development a stand-in version shows the sheet before the bump', async () => {
     installed.mockReturnValue('1.0.1');
     expect(await loadWhatsNew()).toBeNull();
-    process.env.EXPO_PUBLIC_WHATS_NEW_VERSION = '1.0.2';
-    expect((await loadWhatsNew())?.version).toBe('1.0.2');
+    process.env.EXPO_PUBLIC_WHATS_NEW_VERSION = '1.1.0';
+    expect((await loadWhatsNew())?.version).toBe('1.1.0');
   });
 });
 

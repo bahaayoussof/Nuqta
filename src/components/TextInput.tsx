@@ -7,6 +7,7 @@ import {
   type TextInputProps as RNTextInputProps,
 } from 'react-native';
 
+import { useErrorInView } from './errorInView';
 import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
@@ -76,6 +77,12 @@ export function TextInput({
   const [isFocused, setIsFocused] = useState(false);
   const [uncontrolledEmpty, setUncontrolledEmpty] = useState(true);
   const hasError = Boolean(errorText);
+  // Focusing a field scrolls to it already; only a hint that comes up after that asks again.
+  const [focusedWithHint, setFocusedWithHint] = useState(false);
+  const field = useErrorInView(
+    errorText,
+    isFocused && !focusedWithHint && !hasError && Boolean(helperText),
+  );
   const isControlled = value !== undefined;
   const isEmpty = isControlled ? value.length === 0 : uncontrolledEmpty;
 
@@ -105,6 +112,7 @@ export function TextInput({
         ]}
         onFocus={(e) => {
           setIsFocused(true);
+          setFocusedWithHint(Boolean(helperText));
           onFocus?.(e);
         }}
         onBlur={(e) => {
@@ -135,6 +143,7 @@ export function TextInput({
   if (presentation === 'grouped') {
     return (
       <View
+        ref={field}
         style={[
           styles.groupedRow,
           edgeRadii,
@@ -161,7 +170,7 @@ export function TextInput({
   }
 
   return (
-    <View style={styles.container}>
+    <View ref={field} style={styles.container}>
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       <View
         style={[

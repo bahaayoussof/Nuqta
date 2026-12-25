@@ -94,7 +94,8 @@ export function OccasionForm({
     ...occasionFormOptions,
     defaultValues: initialValues ?? occasionFormOptions.defaultValues,
   });
-  useReportDirty(useFormState({ control }).isDirty, onDirtyChange);
+  const { isDirty, submitCount } = useFormState({ control });
+  useReportDirty(isDirty, onDirtyChange);
   const { noteOpen, onNoteOpenChange, closeNote } = useFormHeroNote();
   // Changes with the first and last letter only, not with each one.
   const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
@@ -113,6 +114,7 @@ export function OccasionForm({
       onSave={handleSubmit(onSubmit)}
       pending={pending}
       errorText={errorKey ? t(errorKey) : null}
+      attempts={submitCount}
     >
       <FormGroup>
         <Controller

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
+import { SaveAttempts } from './errorInView';
 import { Icon, type IconName } from './Icon';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
 
@@ -47,6 +48,8 @@ export interface FormScreenProps {
   onSave: () => void;
   pending: boolean;
   errorText: string | null;
+  /** How many times save was pressed: each press with a wrong field scrolls to that field. */
+  attempts: number;
   children: ReactNode;
   /**
    * Inside a `BottomSheet` with `fill="content"` and `card={false}`: the fields' card and the save
@@ -66,6 +69,7 @@ export function FormScreen({
   onSave,
   pending,
   errorText,
+  attempts,
   children,
   inSheet = false,
 }: FormScreenProps) {
@@ -125,7 +129,7 @@ export function FormScreen({
           </View>
         ) : null}
 
-        {children}
+        <SaveAttempts.Provider value={attempts}>{children}</SaveAttempts.Provider>
 
         {note ? (
           <View style={styles.note}>

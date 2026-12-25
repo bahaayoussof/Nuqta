@@ -8,6 +8,12 @@ import { requireOptionalNativeModule } from 'expo';
  */
 export type NuqtaGoogleAuthNative = {
   /**
+   * Google's list of the accounts on the phone (`AccountPicker`), shown every time, also with one
+   * account. Resolves with the chosen email and signs nothing in; E_CANCELLED when it is closed.
+   * Missing from an older build.
+   */
+  chooseAccount?(): Promise<string>;
+  /**
    * Interactive: shows Google's account and consent screens when needed. `grantedScopes` is what
    * the user allowed (Google's consent lets them untick Drive); missing from an older build.
    * With `account` (an email) Google asks for that account and skips the account chooser.
