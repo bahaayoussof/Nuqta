@@ -15,7 +15,7 @@ import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
 import { Icon } from '@/components/Icon';
 import { useConflictSheet } from '@/features/backup/useBackup';
-import { BACKUP_NOTE_COLORS } from '@/features/backup/BackupNoteLine';
+import { BACKUP_NOTE_COLORS } from '@/features/backup/backupCloud';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 import { resetSecureStoreMock } from '../../mocks/secureStore';

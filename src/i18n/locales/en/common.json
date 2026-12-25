@@ -70,7 +70,7 @@
     },
     "settings": {
       "theme": { "title": "Appearance", "body": "Pick light or dark, or follow your phone." },
-      "replay": { "title": "Show the tour again", "body": "See these tips again in every section." }
+      "replay": { "title": "App tour", "body": "See these tips again in every section." }
     }
   }
 }

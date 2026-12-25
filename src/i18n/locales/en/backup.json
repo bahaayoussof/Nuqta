@@ -34,10 +34,9 @@
   "note": {
     "date": "Last backup: {{date}}",
     "days": "Last backup: {{days}} days ago",
-    "failed": "Backup failed. Tap to retry",
+    "failed": "Backup failed",
     "mergeSkipped": "The merge skipped {{total}} rows (invalid: {{invalid}}, pointing at missing data: {{orphaned}}).",
     "restoreSkipped": "The backup is back except {{total}} rows (outside the limits: {{invalid}}, pointing at missing data: {{orphaned}}).",
-    "retryA11y": "Try the backup again",
     "signInAgain": "Backup is off. Sign in to Google again",
     "today": "Last backup: today, {{time}}",
     "twoDays": "Last backup: 2 days ago",

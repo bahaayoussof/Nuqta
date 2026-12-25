@@ -19,10 +19,11 @@ export interface BackupNote {
 const RELATIVE_UP_TO_DAYS = 7;
 
 /**
- * The note above the Settings Account card (owner, Dec 18): when the last backup was, in relative
- * words, or that it failed (tap to retry). Null when there is nothing to say: no Google account,
- * or linked with nothing backed up and nothing failed. Missing Drive permission counts as failed:
- * its retry is Google's consent. A merge or restore that skipped rows shows that instead of the date (amber).
+ * The line under the name at the top of Settings (owner, Dec 18): when the last backup was, in
+ * relative words, or that it failed (the Account screen has the retry). Null when there is nothing to
+ * say: no Google account, or linked with nothing backed up and nothing failed. Missing Drive
+ * permission counts as failed: its retry is Google's consent. A merge or restore that skipped rows
+ * shows that instead of the date (amber).
  *
  * `unsaved`: this device has data Drive does not have yet. Only that makes the date amber, never its
  * age: a month with nothing new is still fully backed up (Zaki, Dec 25).

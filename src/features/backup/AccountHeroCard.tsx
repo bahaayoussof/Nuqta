@@ -1,17 +1,6 @@
-import { PixelRatio, Text, View, useWindowDimensions } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  G,
-  Image as SvgImage,
-  LinearGradient,
-  Mask,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import { HeroBlobs } from '@/components/BalanceHero';
-import { Icon } from '@/components/Icon';
 import { WORDMARK_ASPECT, Wordmark } from '@/components/Wordmark';
 import {
   createStyles,
@@ -23,6 +12,8 @@ import {
   useElevationScheme,
 } from '@/theme/tokens';
 
+import { FadedAvatar } from './FadedAvatar';
+
 /** Keeps an email left-to-right inside Arabic text. */
 const isolateLtr = (text: string) => `\u2066${text}\u2069`;
 
@@ -31,9 +22,6 @@ const BLOBS_CUT_TOP = 100;
 const PADDING = 46;
 const AVATAR = 88;
 const AVATAR_GAP = 20;
-/** Where the photo starts to fade, from its top. Higher than half, and a face loses its mouth. */
-const FADE_FROM = 0.5;
-const AVATAR_ICON = AVATAR * 0.43;
 /** The wordmark ends above the name at this width, and gets smaller on a narrow screen. */
 const WORDMARK_MAX = 270;
 const WORDMARK_SHARE = 0.69;
@@ -87,7 +75,9 @@ export function AccountHeroCard({
         {/* To drop the word, remove this line and `HeroWordmark`. */}
         <HeroWordmark />
 
-        <FadedAvatar photo={photo} />
+        <View style={styles.avatar}>
+          <FadedAvatar photo={photo} size={AVATAR} />
+        </View>
 
         <Text
           testID="account-name"
@@ -111,62 +101,6 @@ export function AccountHeroCard({
       </View>
     </View>
   );
-}
-
-/**
- * The photo as a circle that fades to nothing toward its bottom, so the wordmark shows through it
- * (Zaki, Dec 25). A real mask over everything in the circle: the icon stays under the photo, so
- * the circle is never blank while the photo loads, or when it fails.
- */
-function FadedAvatar({ photo }: { photo: string | null }) {
-  const styles = useStyles();
-  const colors = useColors();
-  const center = AVATAR / 2;
-  const iconAt = center - AVATAR_ICON / 2;
-  return (
-    <View
-      testID="account-avatar"
-      style={styles.avatar}
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Svg width={AVATAR} height={AVATAR}>
-        <Defs>
-          <LinearGradient id="fade" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={AVATAR}>
-            <Stop offset={FADE_FROM} stopColor="#FFFFFF" stopOpacity={1} />
-            <Stop offset={1} stopColor="#FFFFFF" stopOpacity={0} />
-          </LinearGradient>
-          <Mask id="circle" maskUnits="userSpaceOnUse" x={0} y={0} width={AVATAR} height={AVATAR}>
-            <Circle cx={center} cy={center} r={center} fill="url(#fade)" />
-          </Mask>
-        </Defs>
-        <G mask="url(#circle)">
-          <Rect width={AVATAR} height={AVATAR} fill={colors.surfaceSubtle} />
-          {/* Its own group: an icon is an Svg, and moves what is drawn after it. */}
-          <G x={iconAt} y={iconAt}>
-            <Icon name="account" color={colors.textSecondary} size={AVATAR_ICON} />
-          </G>
-          {photo ? (
-            <SvgImage
-              // A new photo needs a new image: a changed address alone is not drawn on Android.
-              key={photo}
-              testID="google-account-photo"
-              href={{ uri: photoAtSize(photo) }}
-              width={AVATAR}
-              height={AVATAR}
-              preserveAspectRatio="xMidYMid slice"
-            />
-          ) : null}
-        </G>
-      </Svg>
-    </View>
-  );
-}
-
-/** Google's photo in the size it is drawn at: its default is 96px, and Svg enlarges it roughly. */
-function photoAtSize(photo: string) {
-  return photo.replace(/=s\d+(-c)?$/, `=s${PixelRatio.getPixelSizeForLayoutSize(AVATAR)}-c`);
 }
 
 /** The faint نُقْطة behind the photo, whole, ending above the name. */
@@ -215,8 +149,6 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
   },
   avatar: {
-    width: AVATAR,
-    height: AVATAR,
     marginBottom: AVATAR_GAP,
   },
   // Both take the card's width: a centred Tajawal line measured to its own width can lose a word.

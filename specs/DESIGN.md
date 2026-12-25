@@ -1104,43 +1104,25 @@ Approved deviations from the export: the type starts unselected (placeholder; th
 
 Settings should feel calm and scan-friendly.
 
-Use grouped sections with shared rows.
+Short enough to show whole, without scrolling, on a 360 × 800 dp phone at the normal text size (Zaki,
+Dec 25). From top to bottom:
 
-Recommended sections:
-
-### الحساب
-
-- الحساب والملف الشخصي
-
-### التفضيلات
-
-- المظهر
-- اللغة
-
-### البيانات
-
-- النسخ الاحتياطي
-- استعادة البيانات
-- تصدير البيانات
-
-### الخصوصية
-
-- سياسة الخصوصية
-- حذف الحساب
-
-### عن التطبيق
-
-- عن نُقْطَة
-- الإصدار
-- الدعم
+- the account, one full-width row of 76 under the header, on the background of the forms' hero: the
+  Google photo (48, fading downward), the name on one line, and under it the last backup. No
+  email, and no نُقْطة (that is the Account screen's). A tap opens the Account screen
+- under the heading `التفضيلات`: المظهر, اللغة, استيراد من شيت
+- under the heading `المساعدة`: عن نُقْطَة, شرح التطبيق, الدعم والمساعدة, سياسة الخصوصية
+- حذف الحساب, alone and red, with no heading
 
 Rules:
 
-- one grouped surface per section where needed
+- the two headings are the occasions list's (13, `textSecondary`), 8 over the card; 16 between groups; rows of 50, and 56 for المظهر and اللغة
 - subtle dividers
 - no card-per-row
 - no excessive helper copy
-- the backup note's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
+- the account row is information only, with no button: after a failed backup it says so in red, and the
+  Account screen has the retry. Without Google it says how to link it
+- the row's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
   on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
   screen's sync card; red after a failure
 - canonical BottomNavigation

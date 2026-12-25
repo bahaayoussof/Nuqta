@@ -1,14 +1,12 @@
 {
   "sections": {
-    "data": "البيانات",
     "preferences": "التفضيلات",
-    "privacy": "الخصوصية",
-    "about": "عن التطبيق"
+    "help": "المساعدة"
   },
   "rows": {
     "import": "استيراد من شيت",
     "account": "الحساب",
-    "homeTour": "شرح التطبيق تاني",
+    "homeTour": "شرح التطبيق",
     "appearance": "المظهر",
     "language": "اللغة",
     "privacy": "سياسة الخصوصية",

@@ -39,6 +39,8 @@ export interface SettingsRowProps {
   height?: number;
   /** Label on one line with an ellipsis instead of wrapping to two. */
   singleLine?: boolean;
+  /** 50 high with a one-line label, not 54, so that Settings shows whole (Zaki, Dec 25). */
+  short?: boolean;
 }
 
 export function SettingsRow({
@@ -55,6 +57,7 @@ export function SettingsRow({
   designSizeText = false,
   height,
   singleLine = false,
+  short = false,
 }: SettingsRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -97,6 +100,7 @@ export function SettingsRow({
       accessibilityLabel={accessibilityLabel ?? [label, caption, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [
         styles.row,
+        short && styles.short,
         height !== undefined ? { height, paddingVertical: 0 } : null,
         // Read-only rows have no `disabled` (TalkBack would say "disabled") and no pressed style.
         pressed && onPress ? { backgroundColor: colors.surfaceSubtle } : null,
@@ -167,6 +171,9 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     gap: spacing.space3,
     padding: spacing.space4,
+  },
+  short: {
+    paddingVertical: spacing.space3 + 2,
   },
   labelSlot: {
     flex: 1,
