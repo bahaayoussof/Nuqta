@@ -6,6 +6,8 @@ import { textLiftEm } from '@/components/opticalCentring';
 import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 const DEFAULT_ICON_WIDTH = icon.size - spacing.space1;
+/** The least room between the label and its control on one line; more whenever the row has it. */
+const CONTROL_GAP = spacing.space2;
 
 type MeasuredWidths = {
   inner?: number;
@@ -58,7 +60,7 @@ export function PreferenceRow({ icon: iconName, label, control }: PreferenceRowP
     (widths.icon ?? DEFAULT_ICON_WIDTH) +
       spacing.space2 +
       widths.label +
-      spacing.space3 +
+      CONTROL_GAP +
       widths.control >
       widths.inner;
 
@@ -140,7 +142,7 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.space3,
+    gap: CONTROL_GAP,
   },
   stackedCol: {
     gap: spacing.space2,

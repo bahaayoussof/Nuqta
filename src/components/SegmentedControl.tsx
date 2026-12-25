@@ -99,8 +99,15 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-// Export `px-2.5 py-1 text-xs` (10 / 4 / 12-16 px); 24 px segment + 10 + 10 hitSlop = 44 touch target.
-const COMPACT_HIT_SLOP = { top: spacing.space2 + 2, bottom: spacing.space2 + 2 };
+// Export `px-2.5 py-1 text-xs`, with 8 at the sides so that the Appearance row stays on one line on a
+// 360 dp phone in English (Zaki, Dec 25). 24 px segment + 10 + 10 hitSlop = 44 touch target; at the
+// sides each segment takes its half of the gap to the next.
+const COMPACT_HIT_SLOP = {
+  top: spacing.space2 + 2,
+  bottom: spacing.space2 + 2,
+  left: spacing.space1 / 2,
+  right: spacing.space1 / 2,
+};
 
 const useStyles = createStyles((t) => ({
   track: {
@@ -121,7 +128,7 @@ const useStyles = createStyles((t) => ({
   segmentCompact: {
     flex: 0,
     minHeight: 0,
-    paddingHorizontal: spacing.space2 + 2,
+    paddingHorizontal: spacing.space2,
     paddingVertical: spacing.space1,
   },
   dot: {

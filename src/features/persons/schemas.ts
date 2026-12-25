@@ -2,7 +2,7 @@ import type { Resolver } from 'react-hook-form';
 import { z } from 'zod';
 
 import { cleanName, nameProblem, type NameProblem } from '@/lib/names';
-import { defaultCountry, isValidPhone, parsePhone, toE164, type CountryCode } from '@/lib/phone';
+import { defaultCountry, isValidPhone, phoneForField, toE164, type CountryCode } from '@/lib/phone';
 import { zodFormResolver } from '@/lib/zodFormResolver';
 import {
   PERSON_NAME_MAX_LENGTH,
@@ -86,18 +86,18 @@ export interface PersonFormValues {
   notes: string;
 }
 
-/** Form values of a stored person: the phone as stored, its country from the `+` code if any. */
+/** Form values of a stored person: the phone's `+` code is its country, not repeated in the number. */
 export function personFormValues(person: {
   name: string;
   phone: string | null;
   relationship: string | null;
   notes: string | null;
 }): PersonFormValues {
-  const phone = person.phone ?? '';
+  const phone = phoneForField(person.phone ?? '');
   return {
     name: person.name,
-    phone,
-    phoneCountry: (phone && parsePhone(phone)?.country) || defaultCountry(),
+    phone: phone.text,
+    phoneCountry: phone.country,
     relationship: person.relationship ?? '',
     notes: person.notes ?? '',
   };

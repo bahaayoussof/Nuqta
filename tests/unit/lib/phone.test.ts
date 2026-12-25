@@ -1,10 +1,15 @@
+import { getCountries, getExampleNumber } from 'libphonenumber-js/max';
+import examples from 'libphonenumber-js/mobile/examples';
+
 import {
   countryFlag,
   countryList,
+  defaultCountry,
   formatAsYouType,
   formatPhoneDisplay,
   invalidStoredPhones,
   isValidPhone,
+  phoneForField,
   searchCountries,
   toE164,
 } from '@/lib/phone';
@@ -139,5 +144,34 @@ describe('invalidStoredPhones', () => {
       { name: 'd', phone: null },
     ];
     expect(invalidStoredPhones(persons, 'EG').map((p) => p.name)).toEqual(['c']);
+  });
+});
+
+// The country's code stands beside the field, so the number in it does not repeat it (Zaki, Dec 25).
+describe('phoneForField', () => {
+  it.each([
+    ['+201012345678', '010 12345678', 'EG'],
+    ['+20225551234', '02 25551234', 'EG'],
+    ['+966501234567', '050 123 4567', 'SA'],
+    ['+12125550198', '(212) 555-0198', 'US'],
+    // Not whole, or not a `+` number: as it is stored.
+    ['+2010123', '+2010123', 'EG'],
+    ['01012345678', '01012345678', defaultCountry()],
+    ['12ab', '12ab', defaultCountry()],
+    ['', '', defaultCountry()],
+  ])('%s shows as %s', (stored, text, country) => {
+    expect(phoneForField(stored)).toEqual({ text, country });
+  });
+
+  it('reads back as the very same number, for every country', () => {
+    let short = 0;
+    for (const country of getCountries()) {
+      const stored = getExampleNumber(country, examples)?.number;
+      if (!stored || !isValidPhone(stored)) continue;
+      const field = phoneForField(stored);
+      expect([country, toE164(field.text, field.country)]).toEqual([country, stored]);
+      if (!field.text.includes('+')) short++;
+    }
+    expect(short).toBeGreaterThan(230);
   });
 });
