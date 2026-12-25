@@ -1132,6 +1132,9 @@ Rules:
 - subtle dividers
 - no card-per-row
 - no excessive helper copy
+- the backup note's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
+  on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
+  screen's sync card; red after a failure
 - canonical BottomNavigation
 
 ---

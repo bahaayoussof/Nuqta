@@ -11,7 +11,7 @@ import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/tokens';
 import { AccountHeroCard } from '@/features/backup/AccountHeroCard';
-import { lastBackupNote } from '@/features/backup/backupNote';
+import { lastBackupText } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
 import { SyncCard, type SyncCardProps } from '@/features/backup/SyncCard';
 import { NameSheet } from '@/features/profile/NameSheet';
@@ -131,7 +131,7 @@ export default function BackupScreen() {
         at === null
           ? t('backup:screen.noBackupYet')
           : // A backup made after the screen opened is from today, not from the future.
-            lastBackupNote(t, at, Math.max(openedAt, at), i18n.language).text,
+            lastBackupText(t, at, Math.max(openedAt, at), i18n.language),
       // More than one "Nuqta" folder on Drive (L6): backups may land in the wrong one.
       warning: state.driveFolderDuplicate ? t('backup:screen.folderDuplicate') : null,
     };
