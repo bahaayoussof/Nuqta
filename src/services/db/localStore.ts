@@ -621,6 +621,18 @@ export async function createLocalStore(db: Db) {
       return { items: rows, total: countRow.n };
     },
 
+    /** What tells one active transaction from another, for the sheet import's review. */
+    recordedTransactions: () =>
+      db.getAllAsync<{
+        person_id: string;
+        direction: 'RECEIVED' | 'PAID';
+        amount_minor: number;
+        transaction_date: string;
+      }>(
+        `SELECT DISTINCT person_id, direction, amount_minor, transaction_date
+           FROM transactions WHERE archived_at IS NULL`,
+      ),
+
     /** Transactions chip counts over every active transaction (not narrowed by search). */
     countTransactionsByDirection: async (): Promise<{
       all: number;

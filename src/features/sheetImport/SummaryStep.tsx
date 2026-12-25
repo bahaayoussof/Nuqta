@@ -1,34 +1,86 @@
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { formatAmount } from '@/lib/money';
-import { createStyles, hairlineWidth, radius, spacing, useColors } from '@/theme/tokens';
+import {
+  createStyles,
+  hairlineWidth,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from '@/theme/tokens';
 
 import type { ImportOutcome, ImportResultRow } from './plan';
 
 const OUTCOMES: readonly ImportOutcome[] = ['added', 'skipped', 'failed'];
 
-/** Under the header's title: how many rows were added, skipped and failed. */
-export function SummaryCounts({ rows }: { rows: readonly ImportResultRow[] }) {
+/** Faded where the colour still reads at 4.5:1 on the card; the others are only just there. */
+const FADED = 0.8;
+
+/**
+ * Above the table (Zaki's drawing, Dec 25): a card each for the rows added, skipped and failed.
+ * Pressing one leaves its rows only in the table; pressing it again brings them all back.
+ */
+function SummaryCards({
+  rows,
+  selected,
+  onSelect,
+}: {
+  rows: readonly ImportResultRow[];
+  selected: ImportOutcome | null;
+  onSelect: (outcome: ImportOutcome | null) => void;
+}) {
   const styles = useStyles();
   const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
   const { t } = useTranslation('settings');
-  const dot = { added: colors.success, skipped: colors.warning, failed: colors.error };
+  const color = { added: colors.success, skipped: colors.warning, failed: colors.error };
   return (
-    <View style={styles.counts}>
+    <View style={styles.cards}>
       {OUTCOMES.map((outcome) => {
         const n = rows.filter((row) => row.outcome === outcome).length;
         const form = outcome === 'added' && n === 1 ? 'addedSingle' : outcome;
+        const isSelected = selected === outcome;
         return (
-          <View key={outcome} style={styles.count}>
-            <View style={[styles.dot, { backgroundColor: dot[outcome] }]} />
-            <Text style={[styles.countText, { color: colors.textMuted }]}>
-              {t(`sheetImport.done.count.${form}`, { n })}
-            </Text>
-          </View>
+          <Card
+            key={outcome}
+            style={[styles.count, isSelected && { backgroundColor: colors.surfaceSubtle }]}
+          >
+            <Pressable
+              onPress={() => onSelect(isSelected ? null : outcome)}
+              disabled={n === 0}
+              accessibilityRole="button"
+              accessibilityLabel={t(`sheetImport.done.count.${form}`, { n })}
+              accessibilityState={{ selected: isSelected, disabled: n === 0 }}
+              style={styles.countInner}
+            >
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                style={[
+                  styles.countLabel,
+                  { color: color[outcome] },
+                  isDark && outcome !== 'failed' && { opacity: FADED },
+                ]}
+              >
+                {t(`sheetImport.done.status.${outcome}`)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.5}
+                style={[styles.countNumber, { color: colors.textPrimary }]}
+              >
+                {String(n)}
+              </Text>
+            </Pressable>
+          </Card>
         );
       })}
     </View>
@@ -36,7 +88,7 @@ export function SummaryCounts({ rows }: { rows: readonly ImportResultRow[] }) {
 }
 
 /**
- * The import's result (Zaki's design, Dec 24): one card with a row per item, what happened to it in
+ * The import's result (Zaki's design, Dec 24): the counts, one card with a row per item, what happened to it in
  * words and colour, and the two buttons under it. Only the rows on screen are drawn, and they scroll
  * inside the card, so its column names and the buttons stay in reach with hundreds of rows.
  */
@@ -54,10 +106,16 @@ export function SummaryStep({
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation('settings');
+  const [only, setOnly] = useState<ImportOutcome | null>(null);
+  const shown = useMemo(
+    () => (only ? rows.filter((row) => row.outcome === only) : rows),
+    [rows, only],
+  );
   const heading = [styles.heading, { color: colors.textMuted }];
   return (
     <View style={styles.screen}>
       <View style={styles.body}>
+        <SummaryCards rows={rows} selected={only} onSelect={setOnly} />
         <Card style={styles.card}>
           <View style={[styles.header, { backgroundColor: colors.surfaceSubtle }]}>
             <View style={styles.name}>
@@ -71,7 +129,9 @@ export function SummaryStep({
             </View>
           </View>
           <AppFlatList
-            data={rows}
+            // Another choice starts at its own top.
+            key={only ?? 'all'}
+            data={shown}
             keyExtractor={(row) => row.id}
             renderItem={({ item, index }) => <SummaryRow row={item} first={index === 0} />}
             initialNumToRender={14}
@@ -171,7 +231,7 @@ const BUTTON_HEIGHT = 54;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   // The card is as tall as its rows, up to the space above the buttons; then the rows scroll.
-  body: { flex: 1, padding: spacing.space4 },
+  body: { flex: 1, padding: spacing.space4, gap: spacing.space4 },
   card: { flexShrink: 1, borderRadius: 18 },
   header: {
     flexDirection: 'row',
@@ -201,10 +261,22 @@ const useStyles = createStyles((t) => ({
     ...t.typography.secondary,
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
-  counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.space3 },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  countText: { fontFamily: t.fontFamily, ...t.typography.caption },
+  cards: { flexDirection: 'row', gap: spacing.space2 },
+  count: { flex: 1 },
+  countInner: {
+    paddingHorizontal: spacing.space3,
+    paddingVertical: spacing.space2,
+    gap: 2,
+  },
+  // The word at the start, its number under it at the end: mirrored in English.
+  countLabel: { alignSelf: 'flex-start', fontFamily: t.fontFamily, ...t.typography.caption },
+  countNumber: {
+    alignSelf: 'flex-end',
+    fontFamily: t.fontFamily,
+    ...t.typography.headline,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   buttons: {
     flexDirection: 'row',
     gap: 10,

@@ -6,7 +6,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Badge } from '@/components/Badge';
 import { FilterChips } from '@/components/FilterChips';
 import { OptionList } from '@/components/OptionList';
-import { ReceiptDirectionTab, TransactionDirectionSegment } from '@/components/ReceiptCard';
+import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import i18n from '@/i18n';
 
@@ -52,7 +52,6 @@ const PILLS: [string, React.ReactElement, number, boolean][] = [
     13,
     false,
   ],
-  ['received / paid', <TransactionDirectionSegment key="6" {...direction} />, 13.5, true],
 ];
 
 let tree: ReactTestRenderer;

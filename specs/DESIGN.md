@@ -847,6 +847,12 @@ No BottomNavigation.
 
 This screen is an approved baseline screen.
 
+The import's `تعديل الصف` sheet is the same form (`ReceiptForm`: amount, direction tab, washed card, date, note, save; Zaki, 2026-12-25) with two differences: the person is a typed name, who may not exist yet, and there is no occasion row. Build any later receipt form on it too.
+
+The import's review (Zaki, 2026-12-25): the columns button is an icon at the header's end; FilterChips; then the rows in groups, each with a heading and count, a group with none not shown: `محتاجة تعديل` (each row with its reason), `موجودين عندك` with one choice for all of them at the heading's end (`هيتضاف عليهم`, the default, or `شخص جديد`), `أشخاص جداد`. A tick means the row will be added. A transaction already in the app (same person, type, amount and date) starts without one, with `المعاملة دي متسجلة عندك` in `warning`; a row the sheet gives no date is compared without one, and says `فيه معاملة بنفس المبلغ عندك`. Pinned footer: `هيتضاف` with the paid and received totals, then the button with the count.
+
+The import's summary: above the table, three cards (`اتضاف`, `متخطي`, `فشل`), the word at the start in its colour, its number under it at the end; pressing one filters the table, pressing it again shows all.
+
 ---
 
 ## 27. Persons List

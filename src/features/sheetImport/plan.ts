@@ -268,9 +268,14 @@ export interface ImportItem {
    * cell is not a problem: it takes today, as before.
    */
   dateProblem?: boolean;
+  /** The sheet gives no date: `date` is only the day of the import, until the user picks one. */
+  dateAssumed?: boolean;
   note: string;
-  /** The checkbox: will be added. */
-  included: boolean;
+  /**
+   * The user's own tick. `null` until they touch the checkbox: ticked, unless the transaction is
+   * already in Nuqta (`itemState`).
+   */
+  included: boolean | null;
 }
 
 /** What keeps an item out until it is edited; `null` when it can be added. */
@@ -317,8 +322,7 @@ export interface ReviewData {
 
 /**
  * Review items from the sheet: one per amount, in the row order, amounts in column order. Blank
- * and zero amounts give no item; a negative or unreadable one gives a flagged item that starts
- * unchecked. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`); a blank cell is `today`, and a
+ * and zero amounts give no item; a negative or unreadable one gives a flagged item. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`); a blank cell is `today`, and a
  * cell that isn't a date is `today` flagged (`dateProblem`) until edited. The
  * notes column and every named column (in column order) make the note.
  */
@@ -366,7 +370,7 @@ export function buildReview(
       const text = cell(cells, column.index);
       const amount = readAmount(text);
       if (amount.ok && amount.minor === 0) continue;
-      const item: ImportItem = {
+      items.push({
         id: `${line}:${column.target}`,
         line,
         name,
@@ -376,69 +380,105 @@ export function buildReview(
         amountText: text,
         date,
         dateProblem,
+        dateAssumed: dateCell === '',
         note,
-        included: true,
-      };
-      item.included = itemIssue(item) === null;
-      items.push(item);
+        included: null,
+      });
     }
   }
   return { items, totals };
 }
 
 /**
- * What to do with names that already exist in Nuqta (owner: ask, default skip): leave their rows out,
- * add the transactions to the person who is there, or make another person with that name.
+ * What happens to names that already exist in Nuqta (one choice for all of them): the transactions
+ * go to the person who is there (the default; Zaki, Dec 25), or another person gets made with that
+ * name. To skip one, the user unticks its row.
  */
-export type DuplicateMode = 'skip' | 'add' | 'create';
+export type DuplicateMode = 'add' | 'create';
 
 /** The people already in Nuqta by folded name: the person's id, or null when several share it. */
 export type ExistingPeople = ReadonlyMap<string, string | null>;
 
-/**
- * Why a row stays out because of its name, or null: existing names are skipped, or its transactions
- * should go to the person with that name and there is more than one (nobody can tell whose they are).
- */
-export function leftOutByName(
-  name: string,
-  existing: ExistingPeople,
-  mode: DuplicateMode,
-): 'exists' | 'sharedName' | null {
-  const person = existing.get(foldLabel(name));
-  if (person === undefined || mode === 'create') return null;
-  if (mode === 'skip') return 'exists';
-  return person === null ? 'sharedName' : null;
+/** What the review checks the sheet against. */
+export interface ReviewContext {
+  existing: ExistingPeople;
+  /** The transactions already in Nuqta, by `recordedKey`. */
+  recorded: ReadonlySet<string>;
+  mode: DuplicateMode;
 }
 
-/** What an import does with an item: its issue first, then the checkbox and the name. */
-export type ImportOutcome = 'added' | 'skipped' | 'failed';
+/** A transaction as far as an import can tell two of them apart; `null`: on any date. */
+export function recordedKey(
+  personId: string,
+  direction: Direction,
+  amountMinor: number,
+  date: string | null,
+): string {
+  return [personId, direction, amountMinor, date].join('|');
+}
 
-export function itemOutcome(
+/** The review's groups, in the order they show. */
+export const REVIEW_GROUPS = ['fix', 'existing', 'new'] as const;
+export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
+
+export interface ItemState {
+  group: ReviewGroup;
+  /** Why it waits for an edit. */
+  issue: ItemIssue | null;
+  /** It should go to the person with that name, and there is more than one: nobody can tell whose. */
+  sharedName: boolean;
+  /**
+   * Its person already has a transaction with this type and amount: on this date (`same`), or, when
+   * the sheet gives no date, on any (`amount`; Zaki, Dec 25). The day of the import says nothing
+   * about when it happened, so the same file on another day would add everything again.
+   */
+  recorded: 'same' | 'amount' | null;
+  /** Will be added. */
+  ticked: boolean;
+}
+
+export function itemState(
   item: ImportItem,
-  existing: ExistingPeople,
-  mode: DuplicateMode,
-): ImportOutcome {
-  if (itemIssue(item)) return 'failed';
-  return !item.included || leftOutByName(item.name, existing, mode) !== null ? 'skipped' : 'added';
+  { existing, recorded, mode }: ReviewContext,
+): ItemState {
+  const issue = itemIssue(item);
+  const person = existing.get(foldLabel(item.name));
+  const group = issue ? 'fix' : person === undefined ? 'new' : 'existing';
+  const joins = group === 'existing' && mode === 'add';
+  const sharedName = joins && person === null;
+  const date = item.dateAssumed ? null : item.date;
+  const known =
+    joins &&
+    typeof person === 'string' &&
+    recorded.has(recordedKey(person, item.direction, item.amountMinor!, date));
+  return {
+    group,
+    issue,
+    sharedName,
+    recorded: known ? (item.dateAssumed ? 'amount' : 'same') : null,
+    ticked: issue === null && !sharedName && (item.included ?? !known),
+  };
 }
+
+/** What an import does with an item. */
+export type ImportOutcome = 'added' | 'skipped' | 'failed';
 
 /** One line of the import's result, kept as it was when the user pressed إضافة. */
 export type ImportResultRow = Pick<ImportItem, 'id' | 'name' | 'amountMinor' | 'amountText'> & {
   outcome: ImportOutcome;
 };
 
-export function resultRows(
-  review: ReviewData,
-  existing: ExistingPeople,
-  mode: DuplicateMode,
-): ImportResultRow[] {
-  return review.items.map((item) => ({
-    id: item.id,
-    name: item.name,
-    amountMinor: item.amountMinor,
-    amountText: item.amountText,
-    outcome: itemOutcome(item, existing, mode),
-  }));
+export function resultRows(review: ReviewData, context: ReviewContext): ImportResultRow[] {
+  return review.items.map((item) => {
+    const { issue, ticked } = itemState(item, context);
+    return {
+      id: item.id,
+      name: item.name,
+      amountMinor: item.amountMinor,
+      amountText: item.amountText,
+      outcome: issue ? 'failed' : ticked ? 'added' : 'skipped',
+    };
+  });
 }
 
 export interface ReviewSummary {
@@ -448,67 +488,51 @@ export interface ReviewSummary {
   receivedMinor: bigint;
   /** Items per type, for the filter chips. */
   counts: { all: number; PAID: number; RECEIVED: number };
-  /** Distinct sheet names that already exist, and the items they hold. */
-  existingNames: number;
-  existingItems: number;
-  /** Left out by the checkbox or the duplicate choice. */
-  skipped: number;
-  /** Still flagged, so they can't be added. */
-  flagged: number;
   totals: 'match' | 'mismatch' | 'none';
 }
 
-export function summarize(
-  review: ReviewData,
-  existing: ExistingPeople,
-  mode: DuplicateMode,
-): ReviewSummary {
-  const toAdd: ImportItem[] = [];
-  let paidMinor = 0n;
-  let receivedMinor = 0n;
-  let skipped = 0;
-  let flagged = 0;
-  let existingItems = 0;
-  const matchedNames = new Set<string>();
+export function summarize(review: ReviewData, context: ReviewContext): ReviewSummary {
+  const toAdd = review.items.filter((item) => itemState(item, context).ticked);
   const counts = { all: review.items.length, PAID: 0, RECEIVED: 0 };
-
-  for (const item of review.items) {
-    counts[item.direction]++;
-    const key = foldLabel(item.name);
-    if (existing.has(key)) {
-      matchedNames.add(key);
-      existingItems++;
-    }
-    const outcome = itemOutcome(item, existing, mode);
-    if (outcome === 'failed') flagged++;
-    if (outcome === 'skipped') skipped++;
-    if (outcome !== 'added') continue;
-    toAdd.push(item);
-    if (item.direction === 'PAID') paidMinor += BigInt(item.amountMinor!);
-    else receivedMinor += BigInt(item.amountMinor!);
-  }
+  for (const item of review.items) counts[item.direction]++;
+  const sum = (direction: Direction) =>
+    toAdd.reduce((n, i) => (i.direction === direction ? n + BigInt(i.amountMinor!) : n), 0n);
+  const paidMinor = sum('PAID');
+  const receivedMinor = sum('RECEIVED');
 
   let totals: ReviewSummary['totals'] = 'none';
   if (review.totals) {
     // A blank cell isn't checked; one that can't be read doesn't count as a match.
-    const fits = (sheet: SheetTotal, sum: bigint) => sheet === null || sheet === sum;
+    const fits = (sheet: SheetTotal, total: bigint) => sheet === null || sheet === total;
     totals =
       fits(review.totals.paidMinor, paidMinor) && fits(review.totals.receivedMinor, receivedMinor)
         ? 'match'
         : 'mismatch';
   }
+  return { toAdd, paidMinor, receivedMinor, counts, totals };
+}
 
-  return {
-    toAdd,
-    paidMinor,
-    receivedMinor,
-    counts,
-    existingNames: matchedNames.size,
-    existingItems,
-    skipped,
-    flagged,
-    totals,
-  };
+/** One cell of the review list: a group's heading, or a row and where it stands in its group. */
+export type ReviewEntry =
+  | { kind: 'heading'; group: ReviewGroup; count: number }
+  | { kind: 'row'; item: ImportItem; state: ItemState; first: boolean; last: boolean };
+
+/** The items by group, in the sheet's order inside each; a group with none has no heading. */
+export function reviewEntries(items: readonly ImportItem[], context: ReviewContext): ReviewEntry[] {
+  const rows = items.map((item) => ({ item, state: itemState(item, context) }));
+  return REVIEW_GROUPS.flatMap((group): ReviewEntry[] => {
+    const own = rows.filter((row) => row.state.group === group);
+    if (own.length === 0) return [];
+    return [
+      { kind: 'heading', group, count: own.length },
+      ...own.map((row, i) => ({
+        kind: 'row' as const,
+        ...row,
+        first: i === 0,
+        last: i === own.length - 1,
+      })),
+    ];
+  });
 }
 
 /** The people already in Nuqta, by folded name. */

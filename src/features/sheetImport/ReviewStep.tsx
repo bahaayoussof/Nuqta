@@ -1,71 +1,138 @@
+import { memo, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { FilterChips } from '@/components/FilterChips';
-import { FormGroup } from '@/components/FormGroup';
+import { CardSheet } from '@/components/CardSheet';
 import { Icon } from '@/components/Icon';
-import { SegmentedControl } from '@/components/SegmentedControl';
-import { SettingsRow } from '@/components/SettingsRow';
-import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
-import { countForm } from '@/lib/countForm';
+import { OptionList } from '@/components/OptionList';
+import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
-import {
-  type DuplicateMode,
-  type ImportItem,
-  itemIssue,
-  type leftOutByName,
-  type ReviewSummary,
-} from './plan';
+import type { DuplicateMode, ImportItem, ItemState, ReviewGroup, ReviewSummary } from './plan';
 
 export type ReviewFilter = 'all' | 'PAID' | 'RECEIVED';
 
-const LTR = (text: string) => `⁦${text}⁩`;
+const LTR = (text: string) => `\u2066${text}\u2069`;
 
-interface ReviewHeaderProps {
-  summary: ReviewSummary;
-  filter: ReviewFilter;
-  onFilter: (filter: ReviewFilter) => void;
-  duplicateMode: DuplicateMode;
-  onDuplicateMode: (mode: DuplicateMode) => void;
-  onColumns: () => void;
+/** A group's name and count; the people already in Nuqta also say what happens to all of them. */
+export function GroupHeading({
+  group,
+  count,
+  mode,
+  onMode,
+}: {
+  group: ReviewGroup;
+  count: number;
+  mode: DuplicateMode;
+  onMode: (mode: DuplicateMode) => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { t } = useTranslation('settings');
+  const [choosing, setChoosing] = useState(false);
+  const title = t(`sheetImport.review.group.${group}`, { n: count });
+  const labels = {
+    add: t('sheetImport.review.existingAdd'),
+    create: t('sheetImport.review.existingCreate'),
+  };
+  const choiceColor = mode === 'add' ? colors.success : colors.textPrimary;
+  return (
+    <View style={styles.heading}>
+      <Text accessibilityRole="header" style={[styles.caption, { color: colors.textSecondary }]}>
+        {title}
+      </Text>
+      {group === 'existing' ? (
+        <>
+          <Pressable
+            onPress={() => setChoosing(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${labels[mode]}`}
+            hitSlop={{ top: 14, bottom: 14, left: spacing.space3, right: spacing.space3 }}
+            style={({ pressed }) => [styles.choice, pressed && styles.dim]}
+          >
+            <Text style={[styles.caption, { color: choiceColor }]}>{labels[mode]}</Text>
+            <Icon name="chevronDown" size={icon.size - spacing.space2} color={choiceColor} />
+          </Pressable>
+          <CardSheet
+            visible={choosing}
+            title={t('sheetImport.review.existingTitle')}
+            closeAccessibilityLabel={t('sheetImport.close')}
+            onClose={() => setChoosing(false)}
+          >
+            <OptionList
+              options={[
+                {
+                  value: 'add',
+                  label: labels.add,
+                  caption: t('sheetImport.review.existingAddHint'),
+                },
+                {
+                  value: 'create',
+                  label: labels.create,
+                  caption: t('sheetImport.review.existingCreateHint'),
+                },
+              ]}
+              selected={mode}
+              onSelect={(next) => {
+                onMode(next);
+                setChoosing(false);
+              }}
+            />
+          </CardSheet>
+        </>
+      ) : null}
+    </View>
+  );
 }
 
 /**
- * Step 3's top (owner spec, figure 6): the totals line (what will be added, and whether it agrees
- * with the sheet's totals row), the way back to the columns, the existing-names choice (skip by
- * default, add to them, or new people) and the type filter.
+ * Above the button: what will be added, and whether it agrees with the sheet's own totals row.
+ * `children`: the button, and anything that failed.
  */
-export function ReviewHeader({
+export function ReviewFooter({
   summary,
-  filter,
-  onFilter,
-  duplicateMode,
-  onDuplicateMode,
-  onColumns,
-}: ReviewHeaderProps) {
+  bottomInset,
+  children,
+}: {
+  summary: ReviewSummary;
+  bottomInset: number;
+  children: ReactNode;
+}) {
   const styles = useStyles();
   const colors = useColors();
-  const { t, i18n } = useTranslation();
-  const language = i18n.language === 'en' ? 'en' : 'ar';
-  const money = (minor: bigint) =>
-    LTR(`${formatAmount(minor, language)} ${t('transactions:form.currency')}`);
-
+  const { t, i18n } = useTranslation('settings');
+  const amount = (minor: bigint) => LTR(formatAmount(minor, i18n.language === 'en' ? 'en' : 'ar'));
+  const nothing = summary.toAdd.length === 0;
   return (
-    <View style={styles.body}>
-      <View style={styles.totals}>
-        <Text
-          style={[styles.strong, { color: colors.textPrimary }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-        >
-          {t('settings:sheetImport.review.total', {
-            paid: money(summary.paidMinor),
-            received: money(summary.receivedMinor),
-          })}
-        </Text>
+    <View
+      style={[
+        styles.footer,
+        { borderTopColor: colors.divider, paddingBottom: bottomInset + spacing.space6 },
+      ]}
+    >
+      <View>
+        {nothing && summary.counts.all > 0 ? (
+          <Text style={[styles.caption, { color: colors.textSecondary }]}>
+            {t('sheetImport.review.nothing')}
+          </Text>
+        ) : null}
+        {nothing ? null : (
+          <View style={styles.totals}>
+            <Text style={[styles.caption, { color: colors.textMuted }]}>
+              {t('sheetImport.review.toAdd')}
+            </Text>
+            <Text style={[styles.caption, styles.totalsEnd, { color: colors.textMuted }]}>
+              <Text style={{ color: colors.paid }}>
+                {t('sheetImport.review.paidTotal', { amount: amount(summary.paidMinor) })}
+              </Text>
+              {' · '}
+              <Text style={{ color: colors.received }}>
+                {t('sheetImport.review.receivedTotal', { amount: amount(summary.receivedMinor) })}
+              </Text>
+            </Text>
+          </View>
+        )}
         {summary.totals !== 'none' ? (
           <Text
             style={[
@@ -75,104 +142,70 @@ export function ReviewHeader({
           >
             {t(
               summary.totals === 'match'
-                ? 'settings:sheetImport.review.totalsMatch'
-                : 'settings:sheetImport.review.totalsMismatch',
+                ? 'sheetImport.review.totalsMatch'
+                : 'sheetImport.review.totalsMismatch',
             )}
           </Text>
         ) : null}
-        {summary.flagged > 0 ? (
-          <Text style={[styles.caption, { color: colors.error }]}>
-            {t('settings:sheetImport.review.flagged', { n: summary.flagged })}
-          </Text>
-        ) : null}
       </View>
-
-      <FormGroup>
-        <SettingsRow
-          icon="filter"
-          label={t('settings:sheetImport.review.columns')}
-          value={t('settings:sheetImport.review.columnsValue')}
-          onPress={onColumns}
-        />
-      </FormGroup>
-
-      {summary.existingNames > 0 ? (
-        <View style={styles.existing}>
-          <Text style={[styles.text, { color: colors.textSecondary }]}>
-            {t('settings:sheetImport.review.existing', {
-              names: summary.existingNames,
-              rows: t(`settings:sheetImport.pick.rows.${countForm(summary.existingItems)}`, {
-                n: summary.existingItems,
-              }),
-            })}
-          </Text>
-          <SegmentedControl
-            options={[
-              { value: 'skip', label: t('settings:sheetImport.review.skipExisting') },
-              { value: 'add', label: t('settings:sheetImport.review.addExisting') },
-              { value: 'create', label: t('settings:sheetImport.review.createExisting') },
-            ]}
-            selected={duplicateMode}
-            onSelect={onDuplicateMode}
-          />
-        </View>
-      ) : null}
-
-      <FilterChips
-        options={[
-          { value: 'all', label: t('settings:sheetImport.review.all', { n: summary.counts.all }) },
-          {
-            value: 'PAID',
-            label: t('settings:sheetImport.review.paid', { n: summary.counts.PAID }),
-          },
-          {
-            value: 'RECEIVED',
-            label: t('settings:sheetImport.review.received', { n: summary.counts.RECEIVED }),
-          },
-        ]}
-        selected={filter}
-        onSelect={onFilter}
-      />
+      {children}
     </View>
   );
 }
 
-interface ReviewRowProps {
+/** The state as single values, so an unchanged row stays as it is when another one changes. */
+interface ReviewRowProps extends ItemState {
   item: ImportItem;
-  /** Why its name keeps it out (`leftOutByName`), else null. */
-  willSkip: ReturnType<typeof leftOutByName>;
-  onToggle: () => void;
-  onEdit: () => void;
+  onTick: (id: string, included: boolean) => void;
+  onEdit: (id: string) => void;
 }
 
 /**
- * One review row: checkbox, name, type, amount and the pencil (figure 6). The tick means "will be
- * added", so a row that stays out whatever its checkbox says (an issue, or its name) has none and
- * can't be ticked (Zaki, Dec 24). The user's own choice is kept in `included` and shows again once
- * the reason is gone.
+ * One review row: checkbox, name, type, date, amount and the pencil (Zaki's drawing 2, Dec 25). The
+ * tick means "will be added": a row that can't be, whatever the user wants (an issue, or a name
+ * several people have), has none and can't be ticked (Zaki, Dec 24). A transaction already in Nuqta
+ * says so and starts without a tick; the user can tick it. Memoized: a tick draws its row again, not
+ * every row on screen.
  */
-export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) {
+export const ReviewRow = memo(function ReviewRow({
+  item,
+  issue,
+  sharedName,
+  recorded,
+  ticked,
+  onTick,
+  onEdit,
+}: ReviewRowProps) {
   const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const issue = itemIssue(item);
-  const blocked = issue !== null || willSkip !== null;
-  const ticked = item.included && !blocked;
-  const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
+  const blocked = issue !== null || sharedName;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
   const amount =
     item.amountMinor !== null
       ? formatAmount(item.amountMinor, language)
       : item.amountText.trim() || '-';
+  const recordedText = t(
+    recorded === 'amount'
+      ? 'settings:sheetImport.review.recordedAmount'
+      : 'settings:sheetImport.review.recorded',
+  );
+  const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
 
   return (
     <View style={styles.row}>
       <Pressable
-        onPress={onToggle}
+        onPress={() => onTick(item.id, !ticked)}
         disabled={blocked}
         accessibilityRole="checkbox"
-        accessibilityLabel={`${t('settings:sheetImport.review.include')}, ${name}`}
+        accessibilityLabel={[
+          t('settings:sheetImport.review.include'),
+          name,
+          recorded ? recordedText : null,
+        ]
+          .filter(Boolean)
+          .join(', ')}
         accessibilityState={{ checked: ticked, disabled: blocked }}
         hitSlop={spacing.space2}
         style={[
@@ -189,27 +222,27 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
         ) : null}
       </Pressable>
 
-      <View style={[styles.rowText, !ticked && styles.dim]}>
+      <View style={styles.rowText}>
         <Text
           numberOfLines={1}
-          style={[styles.strong, { color: colors.textPrimary }, !item.included && styles.struck]}
+          style={[styles.strong, { color: colors.textPrimary }, !ticked && styles.dim]}
         >
           {name}
         </Text>
-        <Text style={[styles.caption, { color: issue ? colors.error : typeColor }]}>
+        <Text
+          style={[
+            styles.caption,
+            { color: issue ? colors.error : typeColor },
+            !ticked && !issue && styles.dim,
+          ]}
+        >
           {issue
             ? t(`settings:sheetImport.issues.${issue}`)
-            : willSkip
-              ? t(
-                  willSkip === 'exists'
-                    ? 'settings:sheetImport.review.willSkip'
-                    : 'settings:sheetImport.review.sharedName',
-                )
-              : t(
-                  item.direction === 'PAID'
-                    ? 'transactions:direction.paid'
-                    : 'transactions:direction.received',
-                )}
+            : t(
+                item.direction === 'PAID'
+                  ? 'transactions:direction.paid'
+                  : 'transactions:direction.received',
+              )}
           {item.dateProblem ? null : (
             // The month by its name: "05/06" read the wrong way round shows here (audit #31).
             <Text style={{ color: colors.textSecondary }}>
@@ -217,6 +250,11 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
             </Text>
           )}
         </Text>
+        {sharedName || recorded ? (
+          <Text style={[styles.caption, { color: colors.warning }]}>
+            {sharedName ? t('settings:sheetImport.review.sharedName') : recordedText}
+          </Text>
+        ) : null}
       </View>
 
       <Text
@@ -233,7 +271,7 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
       </Text>
 
       <Pressable
-        onPress={onEdit}
+        onPress={() => onEdit(item.id)}
         accessibilityRole="button"
         accessibilityLabel={`${t('settings:sheetImport.review.edit')}, ${name}`}
         hitSlop={spacing.space2}
@@ -243,13 +281,34 @@ export function ReviewRow({ item, willSkip, onToggle, onEdit }: ReviewRowProps) 
       </Pressable>
     </View>
   );
-}
+});
 
 const useStyles = createStyles((t) => ({
-  // The list it heads brings the side margin.
-  body: { paddingVertical: spacing.space4, gap: spacing.space4 },
-  totals: { gap: spacing.space1, alignItems: 'flex-start' },
-  existing: { gap: spacing.space2 },
+  // The choice goes under the name when a large font leaves no room beside it.
+  heading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: spacing.space3,
+    rowGap: spacing.space1,
+    paddingTop: spacing.space4,
+    paddingBottom: spacing.space2,
+  },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
+  footer: {
+    gap: spacing.space3,
+    paddingHorizontal: spacing.space6,
+    paddingTop: spacing.space3,
+    borderTopWidth: hairlineWidth,
+  },
+  totals: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: spacing.space3,
+  },
+  totalsEnd: { fontVariant: ['tabular-nums'] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -268,7 +327,6 @@ const useStyles = createStyles((t) => ({
   // Stretched text, start-aligned under the root direction (bug-007 / bug-035).
   rowText: { flex: 1, gap: 2, alignItems: 'flex-start' },
   dim: { opacity: 0.45 },
-  struck: { textDecorationLine: 'line-through' },
   amount: {
     maxWidth: '35%',
     fontFamily: t.fontFamily,
@@ -277,7 +335,6 @@ const useStyles = createStyles((t) => ({
     writingDirection: 'ltr',
   },
   pen: { padding: spacing.space1 },
-  text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
   caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
 }));

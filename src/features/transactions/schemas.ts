@@ -14,11 +14,7 @@ import {
 } from '@/types/transactions';
 
 /** The form limits, one source: the types own them, the schema re-exports them. */
-export {
-  TRANSACTION_AMOUNT_MAX_MINOR,
-  TRANSACTION_AMOUNT_MIN_MINOR,
-  TRANSACTION_NOTE_MAX_LENGTH,
-};
+export { TRANSACTION_AMOUNT_MAX_MINOR, TRANSACTION_AMOUNT_MIN_MINOR, TRANSACTION_NOTE_MAX_LENGTH };
 
 const AMOUNT_MESSAGE: Record<AmountError, string> = {
   required: 'validation.amountRequired',
@@ -29,28 +25,34 @@ const AMOUNT_MESSAGE: Record<AmountError, string> = {
 };
 
 /**
- * Record/Edit Transaction (005 data-model §3). Messages are i18next keys in the `transactions`
- * namespace. The amount is typed text, parsed to minor units by `parseAmount` (no floats).
+ * The fields of `ReceiptForm`, shared with an import row. Messages are i18next keys in the
+ * `transactions` namespace. The amount is typed text, parsed to minor units by `parseAmount` (no
+ * floats).
  */
+export const receiptFields = {
+  direction: z.enum(['RECEIVED', 'PAID']),
+  amount: z.string().transform((value, ctx) => {
+    const parsed = parseAmount(value);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: 'custom', message: AMOUNT_MESSAGE[parsed.error] });
+      return z.NEVER;
+    }
+    return parsed.minor;
+  }),
+  date: z.string().refine((value) => parseIsoDate(value) !== null),
+  note: z
+    .string()
+    .trim()
+    .max(TRANSACTION_NOTE_MAX_LENGTH, 'validation.noteTooLong')
+    .transform((value) => (value === '' ? null : value)),
+};
+
+/** Record/Edit Transaction (005 data-model §3). */
 export const transactionSchema = z
   .object({
-    direction: z.enum(['RECEIVED', 'PAID']),
-    amount: z.string().transform((value, ctx) => {
-      const parsed = parseAmount(value);
-      if (!parsed.ok) {
-        ctx.addIssue({ code: 'custom', message: AMOUNT_MESSAGE[parsed.error] });
-        return z.NEVER;
-      }
-      return parsed.minor;
-    }),
+    ...receiptFields,
     personId: z.string().min(1, 'validation.personRequired'),
     occasionId: z.string().transform((value) => (value === '' ? null : value)),
-    date: z.string().refine((value) => parseIsoDate(value) !== null),
-    note: z
-      .string()
-      .trim()
-      .max(TRANSACTION_NOTE_MAX_LENGTH, 'validation.noteTooLong')
-      .transform((value) => (value === '' ? null : value)),
   })
   .transform(({ amount, ...rest }) => ({ ...rest, amountMinor: amount })) satisfies z.ZodType<
   TransactionInput,

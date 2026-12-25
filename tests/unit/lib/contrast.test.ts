@@ -38,3 +38,20 @@ test('the greeting reads on the screen', () => {
   );
   expect(contrast(homeHero.dark.greeting.lead, colorsDark.background)).toBeGreaterThanOrEqual(4.5);
 });
+
+// Zaki's drawing, Dec 25: the import summary's labels are faded, but only as far as they still read.
+test('the faded labels of the import summary read on their card', () => {
+  const faded = (hex: string) =>
+    `#${[1, 3, 5]
+      .map((i) => {
+        const [front, back] = [hex, colorsDark.surface].map((c) => parseInt(c.slice(i, i + 2), 16));
+        return Math.round(front * 0.8 + back * 0.2)
+          .toString(16)
+          .padStart(2, '0');
+      })
+      .join('')}`;
+  for (const color of [colorsDark.success, colorsDark.warning])
+    expect(contrast(faded(color), colorsDark.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(colorsDark.error, colorsDark.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(colorsLight.error, colorsLight.surface)).toBeGreaterThanOrEqual(4.5);
+});
