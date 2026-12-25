@@ -14,8 +14,12 @@ export const SaveAttempts = createContext(0);
 /** Set by `AppScrollView`: scrolls a view inside it into sight, when it is not already. */
 export const BringIntoView = createContext<((view: ViewInstance) => void) | null>(null);
 
-/** For the view that holds a field and its error. An error from leaving a field never scrolls. */
-export function useErrorInView(errorText: string | null | undefined) {
+/**
+ * For the view that holds a field and its error. An error from leaving a field never scrolls.
+ * `typingHint`: a hint that comes up under the field while it is typed in (a name or number someone
+ * already has) is brought into view too, as the keyboard could cover it.
+ */
+export function useErrorInView(errorText: string | null | undefined, typingHint = false) {
   const attempts = useContext(SaveAttempts);
   const bringIntoView = useContext(BringIntoView);
   const view = useRef<ViewInstance>(null);
@@ -26,5 +30,8 @@ export function useErrorInView(errorText: string | null | undefined) {
     answered.current = attempts;
     if (hasError && view.current) bringIntoView?.(view.current);
   }, [attempts, hasError, bringIntoView]);
+  useEffect(() => {
+    if (typingHint && view.current) bringIntoView?.(view.current);
+  }, [typingHint, bringIntoView]);
   return view;
 }
