@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DatePickerSheet, type DatePickerSheetProps } from '@/components/DatePickerSheet';
 import i18n from '@/i18n';
-import { formatCalendarDate, weekdayNames } from '@/lib/dates';
+import { formatCalendarDate, formatMonthYear, weekdayNames } from '@/lib/dates';
 
 // Counts the per-day `Intl` formats (one spoken label per day cell) without changing them.
 jest.mock('@/lib/dates', () => {
@@ -198,4 +198,17 @@ describe('the weekday names', () => {
     expect((await names('en', 360, 1))[0].style).toMatchObject({ fontSize: 12, lineHeight: 16 });
     expect((await names('en', 320, 1.3))[0].style.fontSize).toBeCloseTo(15.6);
   });
+});
+
+// Phone report, Dec 25: with the largest display size "ديسمبر 2026" dropped to two lines.
+test('the month and its year stay on one line, smaller when they do not fit', () => {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(sheet(true));
+  });
+  const label = renderer.root.find(
+    (n) => n.type === Text && n.props.children === formatMonthYear(2026, 3, i18n.language),
+  );
+  expect(label.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+  act(() => renderer.unmount());
 });

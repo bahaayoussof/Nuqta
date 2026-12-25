@@ -571,9 +571,9 @@ Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
 - start: rounded (`radius.md`) `surfaceSubtle` icon well with the occasion type's icon (non-directional, `textSecondary`)
-- then title (body strong, `textPrimary`, one line, ellipsis) over the caption `type • date` (caption, `textMuted`, one line; date part omitted when the occasion has none)
-- end, stacked and end-aligned: shared `Badge` tone `info` with the linked-transaction count (`لا معاملات` / `معاملة واحدة` / `3 معاملات` — derived, never sample numbers) above a direction-aware chevron
-- accessibility label: title, caption, count
+- then title (body strong, `textPrimary`, one line, ellipsis) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
+- end: shared `Badge` tone `info` with the linked-transaction count, the number alone and none at zero, before a direction-aware chevron
+- accessibility label: title, caption, count in words
 
 ---
 
