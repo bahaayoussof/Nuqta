@@ -221,3 +221,12 @@ it('on the same phone, every exported transaction starts unticked as already in 
   ]);
   expect(summarize(review, context).toAdd).toEqual([]);
 });
+
+// The saving sheet's three lines follow these (Zaki, Dec 25, look 2 of export-saving-2-ideas.png).
+it('reports its stages in order, with the folder it writes to, only after a folder is picked', async () => {
+  const stages: string[] = [];
+  await exportNotebook('ar', '2026-12-25', {
+    onStage: (stage, folder) => stages.push(folder === undefined ? stage : `${stage}:${folder}`),
+  });
+  expect(stages).toEqual(['read', 'build', 'write:Documents']);
+});

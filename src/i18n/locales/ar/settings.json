@@ -87,7 +87,11 @@
   "sheetExport": {
     "close": "إغلاق",
     "exportEmpty": "لسه مفيش حاجة تتصدّر",
-    "saving": "بيحفظ…",
+    "savingTitle": "بنحفظ دفتر النقطة",
+    "stepRead": "بنجمع المعاملات",
+    "stepBuild": "بنعمل الملف",
+    "stepWrite": "بنحفظه في فولدر {{folder}}",
+    "stepWriteHere": "بنحفظه في الفولدر",
     "savedTitle": "اتحفظ دفتر النقطة",
     "folder": "فولدر {{folder}}",
     "folderPicked": "الفولدر اللي اخترته",
