@@ -11,8 +11,8 @@ import type { ImportOutcome, ImportResultRow } from './plan';
 
 const OUTCOMES: readonly ImportOutcome[] = ['added', 'skipped', 'failed'];
 
-/** Under the header's title: how many rows were added, skipped and failed. */
-export function SummaryCounts({ rows }: { rows: readonly ImportResultRow[] }) {
+/** Above the table: how many rows were added, skipped and failed. */
+function SummaryCounts({ rows }: { rows: readonly ImportResultRow[] }) {
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation('settings');
@@ -36,8 +36,9 @@ export function SummaryCounts({ rows }: { rows: readonly ImportResultRow[] }) {
 }
 
 /**
- * The import's result (Zaki's design, Dec 24): one card with a row per item, what happened to it in
- * words and colour, and the two buttons under it. Only the rows on screen are drawn, and they scroll
+ * The import's result (Zaki's design, Dec 24): the counts (above the table, not in the header:
+ * Zaki, Dec 25), one card with a row per item, what happened to it in words and colour, and the two
+ * buttons under it. Only the rows on screen are drawn, and they scroll
  * inside the card, so its column names and the buttons stay in reach with hundreds of rows.
  */
 export function SummaryStep({
@@ -58,6 +59,7 @@ export function SummaryStep({
   return (
     <View style={styles.screen}>
       <View style={styles.body}>
+        <SummaryCounts rows={rows} />
         <Card style={styles.card}>
           <View style={[styles.header, { backgroundColor: colors.surfaceSubtle }]}>
             <View style={styles.name}>
@@ -171,7 +173,7 @@ const BUTTON_HEIGHT = 54;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   // The card is as tall as its rows, up to the space above the buttons; then the rows scroll.
-  body: { flex: 1, padding: spacing.space4 },
+  body: { flex: 1, padding: spacing.space4, gap: spacing.space3 },
   card: { flexShrink: 1, borderRadius: 18 },
   header: {
     flexDirection: 'row',

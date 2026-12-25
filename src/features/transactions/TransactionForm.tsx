@@ -1,34 +1,23 @@
 import { useMemo, useState } from 'react';
-import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, KeyboardAvoidingView, Text, TextInput as RNTextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
-import { Button } from '@/components/Button';
-import { DatePickerSheet } from '@/components/DatePickerSheet';
-import { SaveAttempts } from '@/components/errorInView';
 import { OptionList, type OptionListItem } from '@/components/OptionList';
-import {
-  ReceiptAmountInput,
-  ReceiptCard,
-  ReceiptDirectionTab,
-  ReceiptRow,
-  useDirectionColor,
-} from '@/components/ReceiptCard';
-import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { ReceiptRow } from '@/components/ReceiptCard';
+import { createStyles } from '@/theme/tokens';
 import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { normalizeForSearch } from '@/features/persons/search';
-import { formatCalendarDate } from '@/lib/dates';
-import { amountInputChange } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
 import { PersonSearchRow } from './PersonSearchRow';
+import { ReceiptDateSheet, ReceiptForm } from './ReceiptForm';
 import {
   transactionDefaultValues,
   transactionResolver,
@@ -100,9 +89,8 @@ export interface TransactionFormProps {
 }
 
 /**
- * The one Record/Edit Transaction form on the shared ReceiptCard: editable amount in the receipt
- * header, in the direction's colour, with the direction tab under it (`استلمت` default; the card
- * washes red or green with it), person / occasion / date / note rows, and pinned save button.
+ * The one Record/Edit Transaction form: the shared `ReceiptForm` with the person and occasion rows
+ * (`استلمت` default).
  * Every sheet first dismisses the keyboard. A failed save keeps every value (SC-009); errors show
  * inline under their field.
  */
@@ -119,11 +107,8 @@ export function TransactionForm({
   onDirtyChange,
 }: TransactionFormProps) {
   const styles = useStyles();
-  const colors = useColors();
-  const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
-  const { t, i18n } = useTranslation('transactions');
-  const rtl = i18n.dir() === 'rtl';
+  const { t } = useTranslation('transactions');
 
   const [sheet, setSheet] = useState<'person' | 'occasion' | 'date' | null>(null);
   const [personQuery, setPersonQuery] = useState('');
@@ -136,16 +121,13 @@ export function TransactionForm({
   /** The add-person form over this one, starting with the name searched for; null = closed. */
   const [addingPerson, setAddingPerson] = useState<string | null>(null);
 
-  const { control, handleSubmit, setValue } = useForm<
-    TransactionFormValues,
-    unknown,
-    TransactionInput
-  >({
+  const form = useForm<TransactionFormValues, unknown, TransactionInput>({
     resolver: transactionResolver,
     defaultValues: initialValues ?? transactionDefaultValues(),
   });
 
-  const { isDirty, submitCount } = useFormState({ control });
+  const { control, handleSubmit, setValue } = form;
+  const { isDirty } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
 
   // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
@@ -162,264 +144,124 @@ export function TransactionForm({
   const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
-  const primaryTextColor = isDark ? '#F4F7FB' : colors.textPrimary;
-  const placeholderColor = colors.textMuted;
-  const direction = useWatch({ control, name: 'direction' });
-  const directionColor = useDirectionColor(direction);
-
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior="padding"
-      keyboardVerticalOffset={-insets.bottom}
-    >
-      <AppScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+    <FormProvider {...form}>
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior="padding"
+        keyboardVerticalOffset={-insets.bottom}
       >
-        <SaveAttempts.Provider value={submitCount}>
+        <ReceiptForm
+          onOpenDate={() => openSheet('date')}
+          saveLabel={saveLabel}
+          onSave={() => void handleSubmit(onSubmit)()}
+          pending={pending}
+          errorText={errorKey ? t(errorKey) : null}
+        >
           <Controller
             control={control}
-            name="amount"
-            render={({ field: amountField, fieldState: amountFieldState }) => (
-              <ReceiptCard
-                amountLabel={t('form.amount')}
-                currencyLabel={t('form.currency')}
-                tone={directionView(direction).tone}
-                amountSlot={
-                  <ReceiptAmountInput
-                    value={amountField.value}
-                    onChangeText={(text) =>
-                      amountField.onChange(amountInputChange(amountField.value, text))
-                    }
-                    color={directionColor}
-                    placeholderColor={placeholderColor}
-                    accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
+            name="personId"
+            render={({ field, fieldState }) => (
+              <>
+                <ReceiptRow
+                  label={t('form.person')}
+                  placeholder={t('form.personPlaceholder')}
+                  value={selectorLabel(
+                    field.value,
+                    personOptions,
+                    archivedPerson,
+                    t('form.archivedSuffix'),
+                  )}
+                  onPress={() => openSheet('person')}
+                  errorText={fieldError(fieldState.error?.message)}
+                />
+                <CardSheet
+                  visible={sheet === 'person'}
+                  title={t('form.person')}
+                  closeAccessibilityLabel={t('form.close')}
+                  onClose={closeSheet}
+                  scrolls={false}
+                  emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
+                  above={
+                    <PersonSearchRow
+                      query={personQuery}
+                      onQueryChange={setPersonQuery}
+                      // Someone new, without leaving the transaction (improvement 7).
+                      onAdd={(name) => {
+                        setAddingPerson(name);
+                        closeSheet();
+                      }}
+                    />
+                  }
+                >
+                  <OptionList
+                    virtualized
+                    options={foundPersons}
+                    selected={field.value || null}
+                    onSelect={(id) => {
+                      field.onChange(id);
+                      closeSheet();
+                    }}
                   />
-                }
-                amountError={fieldError(amountFieldState.error?.message)}
-                directionTab={
-                  <Controller
-                    control={control}
-                    name="direction"
-                    render={({ field }) => (
-                      <ReceiptDirectionTab
-                        value={field.value}
-                        onChange={field.onChange}
-                        receivedLabel={t('direction.received')}
-                        paidLabel={t('direction.paid')}
-                      />
-                    )}
-                  />
-                }
-              >
-                <Controller
-                  control={control}
-                  name="personId"
-                  render={({ field, fieldState }) => (
-                    <>
-                      <ReceiptRow
-                        label={t('form.person')}
-                        placeholder={t('form.personPlaceholder')}
-                        value={selectorLabel(
-                          field.value,
-                          personOptions,
-                          archivedPerson,
-                          t('form.archivedSuffix'),
-                        )}
-                        onPress={() => openSheet('person')}
-                        errorText={fieldError(fieldState.error?.message)}
-                      />
-                      <CardSheet
-                        visible={sheet === 'person'}
-                        title={t('form.person')}
-                        closeAccessibilityLabel={t('form.close')}
-                        onClose={closeSheet}
-                        scrolls={false}
-                        emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
-                        above={
-                          <PersonSearchRow
-                            query={personQuery}
-                            onQueryChange={setPersonQuery}
-                            // Someone new, without leaving the transaction (improvement 7).
-                            onAdd={(name) => {
-                              setAddingPerson(name);
-                              closeSheet();
-                            }}
-                          />
-                        }
-                      >
-                        <OptionList
-                          virtualized
-                          options={foundPersons}
-                          selected={field.value || null}
-                          onSelect={(id) => {
-                            field.onChange(id);
-                            closeSheet();
-                          }}
-                        />
-                      </CardSheet>
-                    </>
-                  )}
-                />
-
-                <Controller
-                  control={control}
-                  name="occasionId"
-                  render={({ field }) => (
-                    <>
-                      <ReceiptRow
-                        label={t('form.occasion')}
-                        placeholder={t('form.noOccasion')}
-                        value={selectorLabel(
-                          field.value,
-                          occasionOptions,
-                          archivedOccasion,
-                          t('form.archivedSuffix'),
-                        )}
-                        onPress={() => openSheet('occasion')}
-                      />
-                      <CardSheet
-                        visible={sheet === 'occasion'}
-                        title={t('form.occasion')}
-                        closeAccessibilityLabel={t('form.close')}
-                        onClose={closeSheet}
-                        scrolls={false}
-                      >
-                        <OptionList
-                          virtualized
-                          options={occasionOptions}
-                          selected={field.value}
-                          onSelect={(id) => {
-                            field.onChange(id);
-                            closeSheet();
-                          }}
-                        />
-                      </CardSheet>
-                    </>
-                  )}
-                />
-
-                <Controller
-                  control={control}
-                  name="date"
-                  render={({ field }) => (
-                    <>
-                      <ReceiptRow
-                        label={t('form.date')}
-                        placeholder={t('form.date')}
-                        value={field.value ? formatCalendarDate(field.value, i18n.language) : null}
-                        onPress={() => openSheet('date')}
-                      />
-                      <DatePickerSheet
-                        visible={sheet === 'date'}
-                        title={t('form.date')}
-                        closeAccessibilityLabel={t('form.close')}
-                        onClose={closeSheet}
-                        selected={field.value || null}
-                        onSelect={(iso) => {
-                          field.onChange(iso);
-                          closeSheet();
-                        }}
-                        navigationLabels={{
-                          prevMonth: t('occasions:date.prevMonth'),
-                          nextMonth: t('occasions:date.nextMonth'),
-                          prevYear: t('occasions:date.prevYear'),
-                          nextYear: t('occasions:date.nextYear'),
-                        }}
-                        todayLabel={t('occasions:date.today')}
-                      />
-                    </>
-                  )}
-                />
-
-                <Controller
-                  control={control}
-                  name="note"
-                  render={({ field, fieldState }) => (
-                    <ReceiptRow
-                      label={t('form.note')}
-                      isLast
-                      errorText={fieldError(fieldState.error?.message)}
-                    >
-                      <RNTextInput
-                        multiline
-                        placeholder={t('form.notePlaceholder')}
-                        placeholderTextColor={placeholderColor}
-                        value={field.value}
-                        onChangeText={field.onChange}
-                        onBlur={field.onBlur}
-                        accessibilityLabel={t('form.note')}
-                        style={[
-                          styles.noteInput,
-                          {
-                            color: primaryTextColor,
-                            textAlign: rtl ? 'right' : 'left',
-                            fontWeight: field.value ? '500' : '400',
-                          },
-                        ]}
-                      />
-                    </ReceiptRow>
-                  )}
-                />
-              </ReceiptCard>
+                </CardSheet>
+              </>
             )}
           />
-        </SaveAttempts.Provider>
-      </AppScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        {errorKey && !pending ? (
-          <Text accessibilityRole="alert" style={[styles.footerError, { color: colors.error }]}>
-            {t(errorKey)}
-          </Text>
-        ) : null}
-        <Button
-          label={saveLabel}
-          loading={pending}
-          onPress={() => void handleSubmit(onSubmit)()}
-          borderRadius={16}
-          gradientColors={isDark ? ['#FFFFFF', '#E8EEF6'] : undefined}
-          textColor={isDark ? '#0B0F17' : undefined}
+          <Controller
+            control={control}
+            name="occasionId"
+            render={({ field }) => (
+              <>
+                <ReceiptRow
+                  label={t('form.occasion')}
+                  placeholder={t('form.noOccasion')}
+                  value={selectorLabel(
+                    field.value,
+                    occasionOptions,
+                    archivedOccasion,
+                    t('form.archivedSuffix'),
+                  )}
+                  onPress={() => openSheet('occasion')}
+                />
+                <CardSheet
+                  visible={sheet === 'occasion'}
+                  title={t('form.occasion')}
+                  closeAccessibilityLabel={t('form.close')}
+                  onClose={closeSheet}
+                  scrolls={false}
+                >
+                  <OptionList
+                    virtualized
+                    options={occasionOptions}
+                    selected={field.value}
+                    onSelect={(id) => {
+                      field.onChange(id);
+                      closeSheet();
+                    }}
+                  />
+                </CardSheet>
+              </>
+            )}
+          />
+        </ReceiptForm>
+        <ReceiptDateSheet visible={sheet === 'date'} onClose={closeSheet} />
+        <AddPersonSheet
+          visible={addingPerson !== null}
+          initialName={addingPerson ?? undefined}
+          onClose={() => setAddingPerson(null)}
+          onAdded={(person) => {
+            setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
+            setAddingPerson(null);
+          }}
         />
-      </View>
-      <AddPersonSheet
-        visible={addingPerson !== null}
-        initialName={addingPerson ?? undefined}
-        onClose={() => setAddingPerson(null)}
-        onAdded={(person) => {
-          setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
-          setAddingPerson(null);
-        }}
-      />
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </FormProvider>
   );
 }
 
-const useStyles = createStyles((t) => ({
+const useStyles = createStyles(() => ({
   screen: {
     flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: spacing.space4,
-  },
-  noteInput: {
-    marginTop: 4,
-    padding: 0,
-    fontFamily: t.fontFamily,
-    fontSize: 14.5,
-    lineHeight: 20,
-  },
-  footer: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    gap: spacing.space2,
-  },
-  footerError: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
-    lineHeight: t.typography.secondary.lineHeight,
-    textAlign: 'center',
   },
 }));
