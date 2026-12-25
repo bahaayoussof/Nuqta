@@ -46,7 +46,8 @@ export function OccasionListHero({
   const styles = useStyles();
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
-  const text = useOccasionHeroText();
+  // The small words are lighter than on the occasion's page: here they sit on the glow.
+  const text = { ...useOccasionHeroText(), muted: colors.textSecondary };
   const { t, i18n } = useTranslation('occasions');
   const { width } = useWindowDimensions();
   const [size, setSize] = useState({ width, height: 180 });
