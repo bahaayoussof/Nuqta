@@ -5,6 +5,7 @@ import {
   useDeferredValue,
   useReducer,
   useRef,
+  useState,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +20,7 @@ import { StateView } from '@/design-system/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
 import { TransactionRow } from '@/design-system/TransactionRow';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import { useMutationToast } from '@/features/persons/useMutationToast';
 import {
@@ -100,7 +102,11 @@ export default function TransactionsScreen() {
 
   const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
-  const record = () => router.push('/transaction/new' as Href);
+  const openRecord = () => router.push('/transaction/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const empty = !loading && !error && counts.all === 0;
+  const record = () => (empty ? setAdding(true) : openRecord());
   const addRef = useRef<ViewInstance>(null);
   const searchRef = useRef<ViewInstance>(null);
   const rowRef = useRef<ViewInstance>(null);
@@ -200,6 +206,13 @@ export default function TransactionsScreen() {
         </ToastOverlay>
         <Fab ref={addRef} accessibilityLabel={t('common:add.transaction')} onPress={record} />
       </View>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="billPlus"
+        label={t('common:add.transaction')}
+        onAdd={openRecord}
+      />
       <SectionTour
         id="transactions"
         ready={!loading && !error}

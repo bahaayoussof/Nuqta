@@ -1,17 +1,11 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
 
 import { AppFlatList } from '@/design-system/AppFlatList';
 import { AppHeader } from '@/design-system/AppHeader';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/design-system/Fab';
 import { FilterChips } from '@/design-system/FilterChips';
 import { PersonRow } from '@/design-system/PersonRow';
@@ -119,7 +113,11 @@ export default function PersonsScreen() {
   const saved = useMutationToast(personsMutationKeys.save);
   const deleted = useMutationToast(personsMutationKeys.archive);
 
-  const addPerson = () => router.push('/person/new' as Href);
+  const openAddPerson = () => router.push('/person/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const empty = !loading && !error && counts.all === 0;
+  const addPerson = () => (empty ? setAdding(true) : openAddPerson());
   const addRef = useRef<ViewInstance>(null);
   const searchRef = useRef<ViewInstance>(null);
   const cardRef = useRef<ViewInstance>(null);
@@ -137,14 +135,8 @@ export default function PersonsScreen() {
       />
     );
   } else if (counts.all === 0) {
-    body = (
-      <StateView
-        icon="users"
-        title={t('empty.title')}
-        body={t('empty.body')}
-        action={{ label: t('empty.action'), onPress: addPerson }}
-      />
-    );
+    // No buttons here: the FAB adds, or imports from a sheet (Zaki, Dec 26).
+    body = <StateView icon="users" title={t('empty.title')} body={t('empty.body')} />;
   } else if (total === 0) {
     body = (
       <StateView
@@ -221,6 +213,13 @@ export default function PersonsScreen() {
         </ToastOverlay>
         <Fab ref={addRef} accessibilityLabel={t('common:add.person')} onPress={addPerson} />
       </View>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="userPlus"
+        label={t('common:add.person')}
+        onAdd={openAddPerson}
+      />
       <SectionTour
         id="persons"
         ready={!loading && !error}

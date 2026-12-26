@@ -9,8 +9,7 @@
   "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {
     "title": "No people yet",
-    "body": "Add your first person and start recording what you're owed and what you owe.",
-    "action": "Add person"
+    "body": "Tap + to add your first person and track what you're owed and what you owe."
   },
   "listError": {
     "title": "Couldn't get your people",

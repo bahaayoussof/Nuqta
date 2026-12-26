@@ -12,7 +12,8 @@
     "any": "إضافة",
     "person": "شخص",
     "transaction": "معاملة",
-    "occasion": "مناسبة"
+    "occasion": "مناسبة",
+    "import": "استورد من شيت"
   },
   "currency": {
     "EGP": "ج.م"
