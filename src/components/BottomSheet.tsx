@@ -46,6 +46,8 @@ export interface SheetAction {
 export interface BottomSheetProps {
   visible: boolean;
   title: string;
+  /** A smaller title (the update sheet: Zaki, Dec 26). */
+  smallTitle?: boolean;
   /** Small muted text beside the title, on its line (What's new: the version). */
   titleNote?: string;
   /** A small icon at the title's start, centred on its first line (export: saved or not). */
@@ -97,6 +99,7 @@ const FADE_MS = 200;
 export function BottomSheet({
   visible,
   title,
+  smallTitle = false,
   titleNote,
   titleIcon,
   subtitle,
@@ -301,7 +304,11 @@ export function BottomSheet({
               <View style={[styles.titleBox, titleNote ? styles.titleWithNote : null]}>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.title, { color: colors.textPrimary }]}
+                  style={[
+                    styles.title,
+                    smallTitle && styles.titleSmall,
+                    { color: colors.textPrimary },
+                  ]}
                 >
                   {title}
                 </Text>
@@ -420,6 +427,10 @@ const useStyles = createStyles((t) => ({
     fontSize: 18,
     lineHeight: TITLE_LINE,
     fontWeight: t.typography.headline.fontWeight,
+  },
+  // The same line height, so the ✕ stays centred on it.
+  titleSmall: {
+    fontSize: 15,
   },
   // Baselines line up; a note that does not fit beside the title (large fonts) goes under it.
   titleWithNote: {

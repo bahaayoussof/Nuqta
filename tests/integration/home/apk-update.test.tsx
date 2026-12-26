@@ -139,14 +139,14 @@ const mockHttp = jest.fn(async (url: string, init?: { method?: string }) => {
   };
 });
 
-const AVAILABLE = ['تحديث متاح', 'النسخة', 'من 1.0.1 إلى 1.0.2', '26 ميجا', 'تحديث'];
+const AVAILABLE = ['تحديث متاح', 'الإصدار', '\u2066v1.0.2 • 26 MB\u2069', 'تحديث'];
 const FAILED_DOWNLOAD = 'تحديث نقطة ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const FAILED_INSTALL = 'تحديث نقطة ماتسطّبش. جرّب تاني.';
 
 const failed = (message: string) => [
   'تحديث متاح',
-  'النسخة',
-  'من 1.0.1 إلى 1.0.2',
+  'الإصدار',
+  '\u2066v1.0.2 • 26 MB\u2069',
   message,
   'حاول تاني',
 ];
@@ -401,7 +401,7 @@ test('waits while the OTA side has anything to show, and never shows with it', a
   // The OTA goes first: its sheet, not the APK's.
   await act(async () => useAppUpdate.setState({ phase: 'large', sizeBytes: 12_000_000 }));
   await flush();
-  expect(texts()).toEqual(['تحديث متاح', 'النسخة', '1.0.1', '12 ميجا', 'تحديث']);
+  expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206612 MB\u2069', 'تحديث']);
 });
 
 test('Update closes the sheet; with no screen needed it installs when the user leaves from a tab', async () => {
@@ -736,7 +736,7 @@ test('English copy', async () => {
     await i18n.changeLanguage('en');
   });
   await show();
-  expect(texts()).toEqual(['Update available', 'Version', '1.0.1 to 1.0.2', '26 MB', 'Update']);
+  expect(texts()).toEqual(['Update available', 'Version', '\u2066v1.0.2 • 26 MB\u2069', 'Update']);
 });
 
 describe('OTA updates and the network (APKs with the native updater)', () => {

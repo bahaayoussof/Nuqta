@@ -39,7 +39,6 @@
   "update": {
     "title": "Update available",
     "version": "Version",
-    "versionChange": "{{from}} to {{to}}",
     "size": "{{size}} MB",
     "action": "Update",
     "close": "Close",
