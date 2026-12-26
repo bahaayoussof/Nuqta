@@ -330,3 +330,8 @@ h2 {
     transition: none !important;
   }
 }
+
+.nav-links a,
+.nav-links button {
+  white-space: nowrap;
+}

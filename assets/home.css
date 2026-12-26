@@ -251,35 +251,6 @@
   border: 1px solid var(--border);
   border-bottom: 0;
 }
-.drv {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: var(--subtle);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 16px 18px;
-  margin-bottom: 26px;
-}
-.drv span {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.drv small {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-.home .drv .fold {
-  width: 28px;
-  height: 28px;
-  stroke: var(--gold);
-}
-.home .drv .ok {
-  stroke: var(--green);
-  stroke-width: 2.2;
-}
 
 /* two languages, two themes */
 .themes {
@@ -542,10 +513,6 @@
   display: block;
   background: var(--subtle) center / cover no-repeat;
 }
-.fcp .lq {
-  border-radius: 22px 22px 0 0;
-  overflow: hidden;
-}
 .phone .lq {
   border-radius: 34px;
   overflow: hidden;
@@ -554,6 +521,7 @@
 .lq-occasions { background-image: var(--lq-occasions); }
 .lq-add { background-image: var(--lq-add); }
 .lq-data { background-image: var(--lq-data); }
+.lq-drive { background-image: var(--lq-drive); }
 .lq-split { background-image: var(--lq-split); }
 .lq.wait img {
   opacity: 0;
@@ -567,3 +535,47 @@
     transition: none;
   }
 }
+
+/* cards: each screen sits in a phone frame like the hero's, rising from the card's bottom edge */
+.pf {
+  display: block;
+  background: #05070b;
+  border: 3px solid var(--frame);
+  border-bottom: 0;
+  border-radius: 44px 44px 0 0;
+  padding: 7px 7px 0;
+  width: min(300px, 100%);
+  margin: 0 auto;
+}
+.pf .lq {
+  border-radius: 34px 34px 0 0;
+  overflow: hidden;
+}
+.pf .crop {
+  border: 0;
+  border-radius: 0;
+}
+
+/* hero without the card: the glow runs full width from under the header, like the app's own Home */
+.home { padding-top: 0; }
+.home > section:first-child { max-width: none; background: linear-gradient(to bottom, transparent 55%, var(--bg)), var(--glow); }
+/* the hero fades into the page: so does the bottom of the phone */
+.hero-ph { position: relative; }
+.hero-ph::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; z-index: 1; }
+.hero-card { background: none; border: 0; border-radius: 0; max-width: 1040px; margin-inline: auto; padding-inline: 0; }
+
+/* hero text: more room between lines and parts, clearer buttons */
+.home .kick { margin-bottom: 30px; }
+.home h1 { line-height: 1.14; }
+.home:lang(ar) h1 { line-height: 1.45; }
+.lead { margin-top: 24px !important; line-height: 1.75; }
+.cta { margin-top: 36px; gap: 14px; }
+.cta .pill { min-height: 56px; padding: 15px 30px; font-size: 1.05rem; }
+.pill.main { box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.55); }
+.pill.ghost { background: rgba(15, 23, 42, 0.05); border: 1.5px solid rgba(15, 23, 42, 0.22); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .pill.main { box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.8); }
+  .pill.ghost { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.28); }
+}
+.dlnote { margin-top: 16px !important; }
+.legend { margin-top: 26px !important; }
