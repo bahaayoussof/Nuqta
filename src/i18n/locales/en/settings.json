@@ -16,6 +16,7 @@
     "support": "Support and help",
     "deleteAccount": "Delete account"
   },
+  "versionLine": "Nuqta v{{version}}",
   "appearance": {
     "system": "System",
     "light": "Light",
