@@ -13,6 +13,8 @@ import { OptionList } from '@/components/OptionList';
 import i18n from '@/i18n';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import { GroupHeading, ReviewFooter, ReviewRow } from '@/features/sheetImport/ReviewStep';
+import { buildNotebook, type ExportPerson } from '@/features/sheetExport/notebookExport';
+import { buildWorkbook } from '@/features/sheetExport/xlsxWriter';
 import { spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -78,10 +80,20 @@ const press = async (name: string, times = 1) => {
   await settle();
 };
 
-async function choose(text: string, size = text.length) {
+async function choose(
+  text: string | Uint8Array,
+  size = text.length,
+  where: { name: string; uri?: string } = { name: 'sheet.csv' },
+) {
+  const bytes = typeof text === 'string' ? new TextEncoder().encode(text) : text;
   mockPick.mockResolvedValueOnce({
     canceled: false,
-    result: { name: 'sheet.csv', size, text: async () => text },
+    result: {
+      ...where,
+      size,
+      text: async () => (typeof text === 'string' ? text : ''),
+      bytes: async () => bytes,
+    },
   });
   const qc = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
@@ -117,6 +129,24 @@ test('a sheet with a title line: pick, columns, review, and one import on a doub
     ['RECEIVED', 25050, '2024-06-07'],
   ]);
   expect(texts()).toContain(label('done.title'));
+});
+
+// Phone test on edb2931 (Dec 25): a file from the Downloads app showed as "document:2247".
+test('the picked file shows by its name, or as "the file you picked" when the phone only numbers it', async () => {
+  const csv = 'الاسم,دفعت\nسامي,100';
+  await choose(csv, csv.length, {
+    name: 'document:2247',
+    uri: 'content://com.android.providers.downloads.documents/document/msf%3A2247',
+  });
+  expect(texts()).toContain(label('pick.pickedFile'));
+  expect(texts().some((s) => s.includes('2247'))).toBe(false);
+  await act(async () => tree.unmount());
+  const name = 'دفتر النقطة 2026-12-25.xlsx';
+  await choose(csv, csv.length, {
+    name: 'x',
+    uri: `content://com.android.externalstorage.documents/document/primary%3ADocuments%2F${encodeURIComponent(name.replace('.xlsx', '.csv'))}`,
+  });
+  expect(texts()).toContain('دفتر النقطة \u20662026-12-25.csv\u2069');
 });
 
 // Zaki's screenshot, Dec 24: in English the arrows on "Name" and "Paid" pointed back.
@@ -360,7 +390,12 @@ describe('the review in groups', () => {
     await press(label('done.again'));
     mockPick.mockResolvedValueOnce({
       canceled: false,
-      result: { name: 'sheet.csv', size: 9, text: async () => file },
+      result: {
+        name: 'sheet.csv',
+        size: 9,
+        text: async () => file,
+        bytes: async () => new TextEncoder().encode(file),
+      },
     });
     await press(label('pick.button'));
     await press(label('pick.next'));
@@ -441,4 +476,84 @@ test.each([
   await choose(text, size);
   expect(texts()).toContain(label(key));
   expect(button(label('pick.next'))).toBeUndefined();
+});
+
+// Zaki, Dec 25: Nuqta's own file brings back its people with no transactions too.
+describe("Nuqta's own file", () => {
+  const person = (id: string, name: string, phone: string | null = null): ExportPerson => ({
+    id,
+    name,
+    phone,
+    relationship: null,
+    notes: null,
+  });
+  const file = (persons: ExportPerson[], withTransaction: boolean) => {
+    const notebook = buildNotebook(
+      persons,
+      withTransaction
+        ? [
+            {
+              id: 't1',
+              person_id: persons[0].id,
+              person_name: persons[0].name,
+              occasion_title: null,
+              direction: 'RECEIVED',
+              amount_minor: 50000,
+              transaction_date: '2026-06-01',
+              note: null,
+              created_at: '2026-06-01T10:00:00Z',
+            },
+          ]
+        : [],
+      'ar',
+    );
+    return buildWorkbook(notebook.sheets, notebook.options);
+  };
+
+  test('says before saving that the people with no transactions come too, and lists them after', async () => {
+    const bytes = file(
+      [person('p1', 'هدى'), person('p2', 'سامي', '+201012345678'), person('p3', 'منى')],
+      true,
+    );
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts()).toContain(t('sheetImport.review.alone.two', { n: 2 }));
+    await press(t('sheetImport.review.addCount.one'));
+    const people = await local.store.list('person');
+    expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'منى', 'هدى']);
+    expect(people.find((p) => p.name === 'سامي')!.phone).toBe('+201012345678');
+    expect(await local.store.list('transaction')).toHaveLength(1);
+    // The summary counts them with the row: three added.
+    expect(counts()).toContain('3 اتضافوا');
+  });
+
+  test('a file of only people goes through and adds them', async () => {
+    const bytes = file([person('p1', 'هدى'), person('p2', 'سامي')], false);
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    expect(texts()).not.toContain(label('noRows'));
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts()).toContain(t('sheetImport.review.aloneOnly.two', { n: 2 }));
+    await press(t('sheetImport.review.addPeople.two', { n: 2 }));
+    expect((await local.store.list('person')).map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+  });
+
+  test('someone already here is not added again', async () => {
+    await local.store.writeChange('person', 'create', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000009', {
+      name: 'سامي',
+      phone: null,
+      relationship: 'زميلي',
+      notes: null,
+    });
+    const bytes = file([person('p1', 'هدى'), person('p2', 'سامي', '+201012345678')], true);
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts().some((s) => s.includes('من غير معاملات'))).toBe(false);
+    await press(t('sheetImport.review.addCount.one'));
+    const people = await local.store.list('person');
+    expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+    expect(people.find((p) => p.name === 'سامي')!.phone).toBeNull();
+  });
 });

@@ -127,7 +127,9 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
+      'بياناتك',
       k('rows.import'),
+      k('rows.export'),
       'المساعدة',
       k('rows.about'),
       'شرح التطبيق',
@@ -139,7 +141,7 @@ describe('Settings screen', () => {
       .findAllByType(Text)
       .filter((n) => n.props.accessibilityRole === 'header')
       .map((n) => n.props.children);
-    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'المساعدة']));
+    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'بياناتك', 'المساعدة']));
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
@@ -166,6 +168,14 @@ describe('Settings screen', () => {
     expect(mockPush.mock.calls).toEqual([['/(app)/backup']]);
   });
 
+  test('(b) Your data: import opens the import screen; export saves from its own row', async () => {
+    const tree = await render(<SettingsScreen />);
+    await act(async () => pressableWith(tree, 'استيراد من شيت').props.onPress());
+    expect(mockPush.mock.calls).toEqual([['/(app)/sheet-import']]);
+    expect(texts(tree)).toContain('تصدير الشيت');
+    expect(texts(tree)).not.toContain('دفتر النقطة في شيت');
+  });
+
   test('(c) the header has no screen icon', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
@@ -187,16 +197,16 @@ describe('Settings screen', () => {
     expect(await AsyncStorage.getItem('onboarding.settingsTour.v1')).toBeNull();
   });
 
-  test('(d) the rows are 50 high, so that the screen shows whole; the same row elsewhere keeps its 54', async () => {
+  test('(d) the rows are 46 high, so that the screen shows whole with Your data; the same row elsewhere keeps its 54', async () => {
     const tree = await render(<SettingsScreen />);
     const rows = tree.root.findAllByType(SettingsRow);
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
     const heightOf = (row: ReactTestInstance) => {
       const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
       const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);
       return 22 + 2 * (paddingVertical ?? padding);
     };
-    expect(new Set(rows.map(heightOf))).toEqual(new Set([50]));
+    expect(new Set(rows.map(heightOf))).toEqual(new Set([46]));
     const elsewhere = await render(<SettingsRow icon="book" label="x" onPress={() => {}} />);
     expect(heightOf(elsewhere.root.findByType(SettingsRow))).toBe(54);
   });

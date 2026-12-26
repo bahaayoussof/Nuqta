@@ -48,6 +48,8 @@ export interface BottomSheetProps {
   title: string;
   /** Small muted text beside the title, on its line (What's new: the version). */
   titleNote?: string;
+  /** A small icon at the title's start, centred on its first line (export: saved or not). */
+  titleIcon?: ReactNode;
   subtitle?: string;
   closeAccessibilityLabel: string;
   onClose: () => void;
@@ -83,6 +85,8 @@ export interface BottomSheetProps {
   /** Plain text button, the lightest action; calls `onClose`. */
   cancelLabel?: string;
   cancelDisabled?: boolean;
+  /** Space between the body and the footer, when the default 20 is too much (export result). */
+  footerGap?: number;
   /** Localized failure shown above the footer; the sheet stays open. */
   errorText?: string | null;
 }
@@ -94,6 +98,7 @@ export function BottomSheet({
   visible,
   title,
   titleNote,
+  titleIcon,
   subtitle,
   closeAccessibilityLabel,
   onClose,
@@ -109,6 +114,7 @@ export function BottomSheet({
   confirm,
   cancelLabel,
   cancelDisabled = false,
+  footerGap,
   errorText,
 }: BottomSheetProps) {
   const styles = useStyles();
@@ -189,6 +195,7 @@ export function BottomSheet({
       style={[
         styles.footer,
         (fill || hasBody) && styles.footerAfterBody,
+        (fill || hasBody) && footerGap !== undefined ? { marginTop: footerGap } : null,
         !fill && { paddingBottom: bottomPadding },
       ]}
     >
@@ -282,6 +289,15 @@ export function BottomSheet({
           />
           <View style={styles.header}>
             <View style={styles.headerRow}>
+              {titleIcon ? (
+                <View
+                  style={styles.titleIcon}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  {titleIcon}
+                </View>
+              ) : null}
               <View style={[styles.titleBox, titleNote ? styles.titleWithNote : null]}>
                 <Text
                   accessibilityRole="header"
@@ -298,7 +314,9 @@ export function BottomSheet({
                 accessibilityRole="button"
                 accessibilityLabel={closeAccessibilityLabel}
                 hitSlop={spacing.space2}
-                style={styles.close}
+                accessibilityState={{ disabled: busy }}
+                // Faded while it can't close (an export saving, a delete running).
+                style={[styles.close, busy && styles.closeBusy]}
               >
                 <Icon name="close" size={spacing.space4 + 2} color={colors.textSecondary} />
               </Pressable>
@@ -388,6 +406,11 @@ const useStyles = createStyles((t) => ({
   },
   // Right in Arabic through the layout direction, not `textAlign: 'right'` (bug-035: under the
   // root `direction: rtl` an explicit textAlign put Arabic text at the far edge).
+  titleIcon: {
+    height: TITLE_LINE,
+    justifyContent: 'center',
+    marginEnd: -spacing.space1,
+  },
   titleBox: {
     flex: 1,
     alignItems: 'flex-start',
@@ -425,6 +448,9 @@ const useStyles = createStyles((t) => ({
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  closeBusy: {
+    opacity: 0.35,
   },
   footer: {
     paddingHorizontal: spacing.space4,
