@@ -2,8 +2,9 @@
  * Reads a spreadsheet saved as CSV (Google Sheets: File → Download → CSV) into rows of cells.
  * Quoted cells may hold the separator, line breaks and doubled quotes (RFC 4180). The separator is
  * a comma, a semicolon or a tab, whichever the first line that has any uses most outside quotes (a
- * title line above the headers can have none). A leading
- * byte-order mark is dropped and every cell is trimmed.
+ * title line above the headers can have none). A leading byte-order mark is dropped and every
+ * cell is trimmed, of spaces and of the invisible direction marks a sheet (or Nuqta's own export)
+ * puts around a value.
  */
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^﻿/, '');
@@ -30,11 +31,11 @@ export function parseCsv(text: string): string[][] {
       cell = '';
       quoted = true;
     } else if (ch === separator) {
-      row.push(cell.trim());
+      row.push(trimCell(cell));
       cell = '';
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && source[i + 1] === '\n') i++;
-      row.push(cell.trim());
+      row.push(trimCell(cell));
       rows.push(row);
       row = [];
       cell = '';
@@ -43,10 +44,16 @@ export function parseCsv(text: string): string[][] {
     }
   }
   if (cell !== '' || row.length > 0) {
-    row.push(cell.trim());
+    row.push(trimCell(cell));
     rows.push(row);
   }
   return rows;
+}
+
+const EDGES = /^[\s\u200e\u200f\u2066-\u2069\ufeff]+|[\s\u200e\u200f\u2066-\u2069\ufeff]+$/g;
+
+function trimCell(cell: string): string {
+  return cell.replace(EDGES, '');
 }
 
 function detectSeparator(text: string): string {

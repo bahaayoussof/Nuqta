@@ -16,6 +16,7 @@ import { CakeIcon } from '@solar-icons/react-native/broken/cake';
 import { CalendarIcon } from '@solar-icons/react-native/broken/calendar';
 import { CalendarMarkIcon } from '@solar-icons/react-native/broken/calendar-mark';
 import { CheckIcon } from '@solar-icons/react-native/broken/check';
+import { CheckCircleIcon } from '@solar-icons/react-native/broken/check-circle';
 import { CloseIcon } from '@solar-icons/react-native/broken/close';
 import { CloudCheckIcon } from '@solar-icons/react-native/broken/cloud-check';
 import { CloudIcon } from '@solar-icons/react-native/broken/cloud';
@@ -24,11 +25,15 @@ import { CloudOffIcon } from '@solar-icons/react-native/broken/cloud-off';
 import { ConfettiIcon } from '@solar-icons/react-native/broken/confetti';
 import { CopyIcon } from '@solar-icons/react-native/broken/copy';
 import { CopyrightIcon } from '@solar-icons/react-native/broken/copyright';
+import { DangerCircleIcon } from '@solar-icons/react-native/broken/danger-circle';
 import { DangerTriangleIcon } from '@solar-icons/react-native/broken/danger-triangle';
 import { DiamondIcon } from '@solar-icons/react-native/broken/diamond';
 import { DoubleAltArrowLeftIcon } from '@solar-icons/react-native/broken/double-alt-arrow-left';
 import { DoubleAltArrowRightIcon } from '@solar-icons/react-native/broken/double-alt-arrow-right';
+import { FileSpreadsheetIcon } from '@solar-icons/react-native/broken/file-spreadsheet';
 import { ShareIcon } from '@solar-icons/react-native/broken/share';
+import { FolderIcon } from '@solar-icons/react-native/broken/folder';
+import { ExportIcon } from '@solar-icons/react-native/broken/export';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
@@ -36,6 +41,7 @@ import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
 import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones-round';
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
 import { HomeIcon } from '@solar-icons/react-native/broken/home';
+import { ImportIcon } from '@solar-icons/react-native/broken/import';
 import { InfoCircleIcon } from '@solar-icons/react-native/broken/info-circle';
 import { LetterIcon } from '@solar-icons/react-native/broken/letter';
 import { MagnifierIcon } from '@solar-icons/react-native/broken/magnifier';
@@ -155,7 +161,15 @@ export const iconRegistry = {
   billPlus: { broken: BillPlusIcon },
   // Home's update banner (Dec 18).
   refresh: { broken: RefreshIcon },
+  // Export result sheets (Zaki, Dec 25, look 2): the saved file, its folder, saved or not.
+  fileSheet: { broken: FileSpreadsheetIcon },
   share: { broken: ShareIcon },
+  folder: { broken: FolderIcon },
+  checkCircle: { broken: CheckCircleIcon },
+  dangerCircle: { broken: DangerCircleIcon },
+  // Settings → Your data (Zaki, Dec 25, look B): import from a sheet, export the sheet.
+  import: { broken: ImportIcon },
+  export: { broken: ExportIcon },
   // About's contact button (Zaki, Dec 25).
   letter: { broken: LetterIcon },
   // About's small lines (Zaki, Dec 25, look A): the icon credits and the update; the version is `tag`.

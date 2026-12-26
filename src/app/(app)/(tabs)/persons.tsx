@@ -1,12 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
@@ -143,6 +136,11 @@ export default function PersonsScreen() {
         title={t('empty.title')}
         body={t('empty.body')}
         action={{ label: t('empty.action'), onPress: addPerson }}
+        // An empty notebook can start from a sheet (Zaki, Dec 25); back from the import lands here.
+        secondaryAction={{
+          label: t('empty.import'),
+          onPress: () => router.push('/(app)/sheet-import' as Href),
+        }}
       />
     );
   } else if (total === 0) {

@@ -39,7 +39,7 @@ export interface SettingsRowProps {
   height?: number;
   /** Label on one line with an ellipsis instead of wrapping to two. */
   singleLine?: boolean;
-  /** 50 high with a one-line label, not 54, so that Settings shows whole (Zaki, Dec 25). */
+  /** 46 high with a one-line label, not 54, so that Settings shows whole (Zaki, Dec 25, look B). */
   short?: boolean;
 }
 
@@ -173,7 +173,7 @@ const useStyles = createStyles((t) => ({
     padding: spacing.space4,
   },
   short: {
-    paddingVertical: spacing.space3 + 2,
+    paddingVertical: spacing.space3,
   },
   labelSlot: {
     flex: 1,

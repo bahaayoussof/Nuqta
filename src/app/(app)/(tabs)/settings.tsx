@@ -23,6 +23,7 @@ import {
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
+import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
@@ -33,10 +34,10 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 
 /**
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
- * last backup in it, the preferences with the import from a sheet, the rows about the app (with its
- * tour again), and last, on its own, a red "Delete account" row (a sheet whose confirm is held for
- * two seconds). Rows of 50, so that it shows whole on a 360 × 800 dp phone, and a heading over the two
- * groups (Zaki, Dec 25).
+ * last backup in it, the preferences, "Your data" with import from a sheet and export to one (the
+ * export saves from its row), the rows about the app (with its tour again), and last, on its own,
+ * a red "Delete account" row (a sheet whose confirm is held for two seconds). Rows of 46, gaps of
+ * 12 and 4 under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B).
  * Language switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google
  * account and backup screen.
  */
@@ -60,11 +61,15 @@ export default function SettingsScreen() {
   const [now, setNow] = useState(() => Date.now());
   const linked = Boolean(backupState?.linkedEmail);
   const { data: unsaved, refetch: refetchUnsaved } = useUnsavedChanges(linked);
+  const notebookExport = useNotebookExport();
+  const refreshExport = notebookExport.refresh;
   useFocusEffect(
     useCallback(() => {
       setNow(Date.now());
       if (linked) void refetchUnsaved({ cancelRefetch: false });
-    }, [linked, refetchUnsaved]),
+      // Whether there is anything to export changes on the other tabs.
+      refreshExport();
+    }, [linked, refetchUnsaved, refreshExport]),
   );
   // Until the first answer the cloud is green: never amber for a moment with nothing to save. The
   // row always says something: linked with nothing backed up yet, or how to start.
@@ -137,12 +142,27 @@ export default function SettingsScreen() {
                     />
                   }
                 />,
+              ]}
+            </FormGroup>
+          </Section>
+          {/* Its own heading, so import and export are found at a glance (Zaki, Dec 25, look B). */}
+          <Section title={t('settings:sections.data')}>
+            <FormGroup>
+              {[
                 <SettingsRow
                   short
-                  key="sheetImport"
-                  icon="notebook"
+                  key="import"
+                  icon="import"
                   label={t('settings:rows.import')}
                   onPress={() => router.push('/(app)/sheet-import' as Href)}
+                />,
+                <SettingsRow
+                  short
+                  key="export"
+                  icon="export"
+                  label={t('settings:rows.export')}
+                  caption={notebookExport.exportRow.caption}
+                  onPress={notebookExport.exportRow.onPress}
                 />,
               ]}
             </FormGroup>
@@ -199,6 +219,7 @@ export default function SettingsScreen() {
           </FormGroup>
         </View>
       </AppScrollView>
+      {notebookExport.sheet}
       <BottomSheet
         visible={confirmDelete}
         title={t('settings:deleteAccount.title')}
@@ -295,15 +316,17 @@ const SHEET_BUTTON_HEIGHT = 48;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   // The hero meets the header and the screen's sides; the cards keep the usual margin.
-  content: { gap: spacing.space4, paddingBottom: spacing.space4 },
-  groups: { gap: spacing.space4, paddingHorizontal: spacing.space4 },
+  // 12 between the groups, 4 under a heading and 8 at the end, so the page fits with "Your data"
+  // (Zaki, Dec 25, look B).
+  content: { gap: spacing.space3, paddingBottom: spacing.space2 },
+  groups: { gap: spacing.space3, paddingHorizontal: spacing.space4 },
   // The occasions list's heading. `flex-start`: RTL start alignment follows the app language (bug-035).
   sectionTitle: {
     alignSelf: 'flex-start',
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
-    marginBottom: spacing.space2,
+    marginBottom: spacing.space1,
     paddingHorizontal: spacing.space2,
   },
   // The sheet's body card, laid out like a sheet `message` (start-aligned, bug-035).

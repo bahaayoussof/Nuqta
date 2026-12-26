@@ -20,6 +20,8 @@ import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
 import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
+import { type PeopleDetails, peopleWithoutRows } from '@/features/sheetImport/workbookTables';
+import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
   buildReview,
   columnsReady,
@@ -52,11 +54,13 @@ import {
 } from '@/features/sheetImport/useSheetImport';
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
+import { displayFileName, readableFileName } from '@/features/sheetExport/exportFolder';
 import { todayIso } from '@/lib/dates';
 
 /** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const CSV_TYPES = [
+const SHEET_TYPES = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv',
   'text/comma-separated-values',
   'application/csv',
@@ -91,7 +95,11 @@ export default function SheetImportScreen() {
   const lock = useTapLock();
 
   const [step, setStep] = useState<Step>('pick');
-  const [file, setFile] = useState<{ name: string; table: SheetTable } | null>(null);
+  const [file, setFile] = useState<{
+    name: string;
+    table: SheetTable;
+    people: PeopleDetails | null;
+  } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [columns, setColumns] = useState<ImportColumn[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -108,6 +116,11 @@ export default function SheetImportScreen() {
     [existing, recorded.data, duplicateMode],
   );
   const summary = useMemo(() => (review ? summarize(review, context) : null), [review, context]);
+  // Nuqta's own file: its people with no transactions are added too (Zaki, Dec 25).
+  const alone = useMemo(
+    () => peopleWithoutRows(file?.people, review?.items ?? NO_ITEMS, existing),
+    [file?.people, review?.items, existing],
+  );
   const items = review?.items ?? NO_ITEMS;
   const entries = useMemo(
     () =>
@@ -148,27 +161,47 @@ export default function SheetImportScreen() {
   const pick = async () => {
     setReadError(null);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: CSV_TYPES });
+      const picked = await File.pickFileAsync({ mimeTypes: SHEET_TYPES });
       if (picked.canceled) return;
       if (picked.result.size > MAX_FILE_BYTES) {
         setReadError(t('settings:sheetImport.tooBig'));
         return;
       }
-      const text = await picked.result.text();
-      if (hasUnreadableLetters(text)) {
-        setReadError(t('settings:sheetImport.badLetters'));
-        return;
+      const bytes = await picked.result.bytes();
+      let table: SheetTable | null;
+      let people: PeopleDetails | null = null;
+      if (looksLikeXlsx(bytes)) {
+        // An Excel file (Nuqta's own export among them); its reader loads only here.
+        /* eslint-disable @typescript-eslint/no-require-imports */
+        const { readXlsx } =
+          require('@/features/sheetImport/xlsxReader') as typeof import('@/features/sheetImport/xlsxReader');
+        const { workbookTables } =
+          require('@/features/sheetImport/workbookTables') as typeof import('@/features/sheetImport/workbookTables');
+        /* eslint-enable @typescript-eslint/no-require-imports */
+        ({ table, people } = workbookTables(readXlsx(bytes)));
+      } else {
+        const text = await picked.result.text();
+        if (hasUnreadableLetters(text)) {
+          setReadError(t('settings:sheetImport.badLetters'));
+          return;
+        }
+        table = toTable(parseCsv(text));
       }
-      const table = toTable(parseCsv(text));
       if (!table) {
         setReadError(t('settings:sheetImport.empty'));
         return;
       }
-      if (table.rows.length === 0) {
+      // A file of only people (Nuqta's own, with no transactions yet) still goes on.
+      if (table.rows.length === 0 && !(people && people.size > 0)) {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
-      setFile({ name: picked.result.name, table });
+      // The phone's file address may only number the file ("document:2247", phone test Dec 25).
+      const name =
+        readableFileName(picked.result.uri) ??
+        (/\.(csv|xlsx|txt)$/i.test(picked.result.name) ? picked.result.name : null) ??
+        t('settings:sheetImport.pick.pickedFile');
+      setFile({ name, table, people });
       setColumns(detectColumns(table));
       setReview(null);
       setReviewFor(null);
@@ -194,10 +227,24 @@ export default function SheetImportScreen() {
   const add = () => {
     if (!review || !summary) return;
     // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
-    const rows = resultRows(review, context);
+    const rows = [
+      ...resultRows(review, context),
+      ...alone.map((p, i) => ({
+        id: `person-${i}`,
+        name: p.name,
+        amountMinor: null,
+        amountText: '',
+        outcome: 'added' as const,
+      })),
+    ];
     lock.run(() =>
       save.mutate(
-        { items: summary.toAdd, addTo: duplicateMode === 'add' ? existing : undefined },
+        {
+          items: summary.toAdd,
+          addTo: duplicateMode === 'add' ? existing : undefined,
+          details: file?.people ?? undefined,
+          alone,
+        },
         {
           onSuccess: () => {
             setResult(rows);
@@ -283,7 +330,8 @@ export default function SheetImportScreen() {
               <FormGroup>
                 <SettingsRow
                   icon="notebook"
-                  label={file.name}
+                  label={displayFileName(file.name)}
+                  accessibilityLabel={file.name}
                   value={t(`settings:sheetImport.pick.rows.${countForm(file.table.rows.length)}`, {
                     n: file.table.rows.length,
                   })}
@@ -369,7 +417,7 @@ export default function SheetImportScreen() {
             }
             renderItem={renderEntry}
           />
-          <ReviewFooter summary={summary} bottomInset={insets.bottom}>
+          <ReviewFooter summary={summary} alone={alone.length} bottomInset={insets.bottom}>
             {known.some((q) => q.isError) ? (
               <>
                 <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
@@ -390,11 +438,19 @@ export default function SheetImportScreen() {
             ) : null}
             <Button
               label={
-                toAdd === 0
-                  ? t('settings:sheetImport.review.add')
-                  : t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
+                toAdd > 0
+                  ? t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
+                  : alone.length > 0
+                    ? t(`settings:sheetImport.review.addPeople.${countForm(alone.length)}`, {
+                        n: alone.length,
+                      })
+                    : t('settings:sheetImport.review.add')
               }
-              disabled={toAdd === 0 || !known.every((q) => q.isSuccess) || save.isPending}
+              disabled={
+                (toAdd === 0 && alone.length === 0) ||
+                !known.every((q) => q.isSuccess) ||
+                save.isPending
+              }
               loading={save.isPending}
               onPress={add}
             />
