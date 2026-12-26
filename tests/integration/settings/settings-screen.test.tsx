@@ -129,6 +129,8 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
+      k('rows.notifications'),
+      k('notifications.off'),
       'بياناتك',
       k('rows.import'),
       k('rows.export'),
@@ -204,7 +206,7 @@ describe('Settings screen', () => {
   test('(d) the rows are 46 high, so that the screen shows whole with Your data; the same row elsewhere keeps its 54', async () => {
     const tree = await render(<SettingsScreen />);
     const rows = tree.root.findAllByType(SettingsRow);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     const heightOf = (row: ReactTestInstance) => {
       const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
       const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);

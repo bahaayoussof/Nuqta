@@ -6,6 +6,7 @@ import { create } from 'zustand';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
+import { useNotificationsAsk } from '@/features/notifications/useNotifications';
 import { useTourDone } from '@/features/onboarding/SectionTour';
 import { backupsSettled } from '@/services/backup/backupQueue';
 import { componentSize, createStyles, radius, spacing, useColors } from '@/theme/tokens';
@@ -170,7 +171,7 @@ function useOffer(watched: Watched): Offer | null {
 
 /**
  * Something else is, or is about to be, over Home: the backup conflict (it asks for a decision),
- * "What's new", or Home's first-run tour. The update sheet waits for it. The tour never starts
+ * "What's new", the notifications question, or Home's first-run tour. The update sheet waits for it. The tour never starts
  * while Home's data fails to load, so then it isn't waited for.
  */
 export function useHomeBusy(homeFailed: boolean): boolean {
@@ -178,7 +179,9 @@ export function useHomeBusy(homeFailed: boolean): boolean {
   const conflictDismissed = useConflictSheet((s) => s.dismissed);
   const { data: whatsNew, isPending: whatsNewPending } = useWhatsNew();
   const { data: tourDone } = useTourDone('home');
+  const asking = useNotificationsAsk((s) => s.visible);
   return (
+    asking ||
     backupPending ||
     (Boolean(backup?.conflict) && !conflictDismissed) ||
     whatsNewPending ||

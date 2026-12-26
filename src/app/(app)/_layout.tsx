@@ -2,6 +2,7 @@ import { Redirect, Stack, type Href } from 'expo-router';
 
 import { LayoutError } from '@/components/ErrorScreen';
 import { ConflictSheet } from '@/features/backup/ConflictSheet';
+import { NotificationsRunner } from '@/features/notifications/NotificationsRunner';
 import { useAutoBackup } from '@/features/backup/useBackup';
 import { StoreStatusView } from '@/features/startup/StoreStatusView';
 import { useStoreGate } from '@/features/startup/useStoreGate';
@@ -38,6 +39,8 @@ export default function AppLayout() {
       <WhatsNewSheet />
       {/* The update checks run here, not in Home, whose tab is frozen while hidden (Zaki, Dec 26). */}
       <UpdateRunner />
+      {/* Notifications (1.2.0): reminders, taps, and the sheet that asks once. */}
+      <NotificationsRunner />
     </>
   );
 }

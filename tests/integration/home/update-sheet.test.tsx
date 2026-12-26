@@ -18,6 +18,7 @@ import {
 import { UpdateSheet, useClosedUpdates, useHomeBusy } from '@/features/updates/UpdateSheet';
 import * as whatsNewModule from '@/features/updates/whatsNew';
 import * as backupModule from '@/features/backup/useBackup';
+import { useNotificationsAsk } from '@/features/notifications/useNotifications';
 import * as tourModule from '@/features/onboarding/SectionTour';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
@@ -623,6 +624,10 @@ test('Home is busy while the conflict, What’s new or the first tour is over it
     return seen.mock.lastCall?.[0];
   };
   expect(busy(false, false, true)).toBe(false);
+  // The notifications question (1.2.0) is asked over Home: the sheet waits for it.
+  act(() => useNotificationsAsk.setState({ visible: true }));
+  expect(busy(false, false, true)).toBe(true);
+  act(() => useNotificationsAsk.setState({ visible: false }));
   expect(busy(true, false, true)).toBe(true);
   expect(busy(false, true, true)).toBe(true);
   expect(busy(false, false, false)).toBe(true);
