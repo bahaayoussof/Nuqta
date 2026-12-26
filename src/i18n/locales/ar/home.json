@@ -38,9 +38,8 @@
   },
   "update": {
     "title": "تحديث متاح",
-    "version": "النسخة",
-    "versionChange": "من {{from}} إلى {{to}}",
-    "size": "{{size}} ميجا",
+    "version": "الإصدار",
+    "size": "{{size}} MB",
     "action": "تحديث",
     "close": "إغلاق",
     "failed": "التحديث ماتحمّلش. اتأكد من النت وجرّب تاني.",
