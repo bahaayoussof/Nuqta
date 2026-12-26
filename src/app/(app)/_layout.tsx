@@ -5,6 +5,7 @@ import { ConflictSheet } from '@/features/backup/ConflictSheet';
 import { useAutoBackup } from '@/features/backup/useBackup';
 import { StoreStatusView } from '@/features/startup/StoreStatusView';
 import { useStoreGate } from '@/features/startup/useStoreGate';
+import { UpdateRunner } from '@/features/updates/UpdateRunner';
 import { WhatsNewSheet } from '@/features/updates/WhatsNewSheet';
 
 export { LayoutError as ErrorBoundary };
@@ -35,6 +36,8 @@ export default function AppLayout() {
       </Stack>
       <ConflictSheet />
       <WhatsNewSheet />
+      {/* The update checks run here, not in Home, whose tab is frozen while hidden (Zaki, Dec 26). */}
+      <UpdateRunner />
     </>
   );
 }

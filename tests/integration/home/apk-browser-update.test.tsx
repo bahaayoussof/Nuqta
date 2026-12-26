@@ -15,8 +15,17 @@ import {
   useApkUpdate,
 } from '@/features/updates/apkUpdate';
 import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
+
+/** The card on Home, with the check that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <ApkUpdateRunner />
+    <ApkUpdateCard />
+  </>
+);
 
 let mockVersion: string | undefined = '1.0.0';
 jest.mock('expo-constants', () => ({
@@ -73,7 +82,7 @@ const flush = () =>
 
 async function show() {
   await act(async () => {
-    tree = create(<ApkUpdateCard />);
+    tree = create(<Ui />);
   });
   await flush();
 }

@@ -1,21 +1,11 @@
-import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
-import { backupsSettled } from '@/services/backup/backupQueue';
 
-import {
-  downloadLargeUpdate,
-  restartOnLeave,
-  retryAppUpdate,
-  updateInBackground,
-  updatesEnabled,
-  useAppUpdate,
-} from './appUpdate';
+import { downloadLargeUpdate, retryAppUpdate, useAppUpdate } from './appUpdate';
 
 /** Megabytes for the big-update card, rounded up so it never reads smaller than it is. */
 function megabytes(bytes: number): string {
@@ -27,11 +17,9 @@ function megabytes(bytes: number): string {
  * in 1.0.0, up to 10 MB with a known size) one downloads by itself with nothing on screen;
  * otherwise it shows its size and a Download button — without a size when the size can't be
  * read (see appUpdate.ts). The banner otherwise shows only when a download
- * failed, with Try again (no banner while it downloads or once it's ready). Once downloaded, the
- * app restarts on it when the user leaves the app from one of the tabs: leaving from a form or a
- * pushed screen would lose what they typed, so it waits for the
- * next time (Home stays mounted under pushed screens, so this still runs).
- * Checks when Home first shows, and when the app comes back to the front (at most hourly).
+ * failed, with Try again (no banner while it downloads or once it's ready). The check, the
+ * download and the restart on leaving the app run in `OtaUpdateRunner` (UpdateRunner.tsx), from
+ * the app's layout, so they go on while Home is hidden; this banner only shows their state.
  */
 export function UpdateBanner() {
   const styles = useStyles();
@@ -39,17 +27,8 @@ export function UpdateBanner() {
   const { t } = useTranslation('home');
   const phase = useAppUpdate((s) => s.phase);
   const sizeBytes = useAppUpdate((s) => s.sizeBytes);
-  useEffect(() => {
-    if (!updatesEnabled()) return;
-    void updateInBackground();
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void updateInBackground();
-    });
-    return () => sub.remove();
-  }, []);
 
-  if (phase === 'idle' || phase === 'downloading') return null;
-  if (phase === 'ready') return <RestartOnLeave />;
+  if (phase === 'idle' || phase === 'downloading' || phase === 'ready') return null;
 
   let message: string;
   let label: string | null = null;
@@ -92,28 +71,6 @@ export function UpdateBanner() {
       {action}
     </View>
   );
-}
-
-/**
- * Restarts on the downloaded update when the user leaves the app from one of the tabs. Mounted
- * only once the download is done, so the banner reads the route only then.
- */
-function RestartOnLeave() {
-  const pathname = usePathname();
-  const pathnameRef = useRef(pathname);
-  useEffect(() => {
-    pathnameRef.current = pathname;
-  }, [pathname]);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      // After the automatic backup that leaving the app starts: a restart now would cut it off.
-      if (next === 'background') {
-        void backupsSettled().then(() => restartOnLeave(pathnameRef.current));
-      }
-    });
-    return () => sub.remove();
-  }, []);
-  return null;
 }
 
 const useStyles = createStyles((t) => ({
