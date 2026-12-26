@@ -82,6 +82,16 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Waits for every queued backup operation: a restart for an update mustn't cut one off. */
+export async function backupsSettled(): Promise<void> {
+  await null;
+  let current: Promise<unknown>;
+  do {
+    current = queue;
+    await current;
+  } while (current !== queue);
+}
+
 /**
  * An unexpected backup failure is a bug, not a condition the screens explain: report the
  * original error so it reaches the developer instead of hiding behind the banner. Expected

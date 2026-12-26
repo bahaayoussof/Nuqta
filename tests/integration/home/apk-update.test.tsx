@@ -54,6 +54,8 @@ jest.mock('../../../modules/app-updater', () => ({
 }));
 
 const mockDownload = jest.fn();
+type Progress = (d: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => void;
+let mockProgress: Progress | undefined;
 const mockCreateDownload = jest.fn((url: string, path: string) => ({
   downloadAsync: () => mockDownload(url, path),
 }));
@@ -65,7 +67,10 @@ jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: (p: string) => mockInfo(p),
   deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
   readDirectoryAsync: (p: string) => mockReadDir(p),
-  createDownloadResumable: (url: string, path: string) => mockCreateDownload(url, path),
+  createDownloadResumable: (url: string, path: string, _o: unknown, onData: Progress) => {
+    mockProgress = onData;
+    return mockCreateDownload(url, path);
+  },
 }));
 
 const mockCheck = jest.fn();
@@ -140,6 +145,32 @@ const AVAILABLE = ['تحديث متاح', 'الإصدار', '\u2066v1.0.2 • 26
 const FAILED_DOWNLOAD = 'تحديث نقطة ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const FAILED_INSTALL = 'تحديث نقطة ماتسطّبش. جرّب تاني.';
 
+/** The sheet while the download is coming in: no button, the row fills. */
+const coming = (label: string) => ['تحديث متاح', 'الإصدار', '\u2066v1.0.2 • 26 MB\u2069', label];
+const fill = () => tree!.root.findAll((n) => n.props.testID === 'update-fill' && !!n.type)[0];
+const close = () => act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+/** A download that stays on its way until the test finishes it. */
+function held() {
+  let finish!: (uri?: string) => void;
+  mockDownload.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = (uri = 'file:///cache/nuqta-1.0.2.apk') => resolve({ status: 200, uri });
+    }),
+  );
+  return async () => {
+    await act(async () => finish());
+    await flush();
+  };
+}
+
+/** Downloads with the sheet closed meanwhile: the install waits for a leave. */
+async function downloadClosed() {
+  const finish = held();
+  await press();
+  await close();
+  await finish();
+}
+
 const failed = (message: string) => [
   'تحديث متاح',
   'الإصدار',
@@ -171,6 +202,7 @@ async function goTo(pathname: string) {
 }
 
 async function appGoes(state: AppStateStatus) {
+  AppState.currentState = state; // as React Native does before it calls the listeners
   await act(async () => handlers.forEach((h) => h(state)));
   await flush();
 }
@@ -207,9 +239,17 @@ beforeEach(async () => {
     await i18n.changeLanguage('ar');
   });
   jest.clearAllMocks();
+  mockProgress = undefined;
+  AppState.currentState = 'active'; // a test that left the app doesn't leak into the next
   resetApkUpdate();
   // The OTA check already ran and found nothing.
-  useAppUpdate.setState({ phase: 'idle', lastCheckAt: 1, sizeBytes: null, approved: false });
+  useAppUpdate.setState({
+    phase: 'idle',
+    lastCheckAt: 1,
+    sizeBytes: null,
+    approved: false,
+    tapped: false,
+  });
   releases = [release('v1.0.2'), release('v1.0.1')];
   mockUpdater.versionName.mockReturnValue('1.0.1');
   mockUpdater.installerPackageName.mockReturnValue('com.google.android.packageinstaller');
@@ -399,20 +439,41 @@ test('waits while the OTA side has anything to show, and never shows with it', a
   expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206612 MB\u2069', 'تحديث']);
 });
 
-test('Update closes the sheet; with no screen needed it installs when the user leaves from a tab', async () => {
+test('after Update the row fills as the download comes in', async () => {
   await show();
-  let finish!: (v: unknown) => void;
-  mockDownload.mockReturnValueOnce(new Promise((r) => (finish = r)));
+  const finish = held();
   await press();
   expect(mockCreateDownload).toHaveBeenCalledWith(APK, 'file:///cache/nuqta-1.0.2.apk');
-  expect(texts()).toEqual([]); // downloading in the background, no card
+  expect(texts()).toEqual(coming('جاري التحميل'));
 
-  await act(async () => finish({ status: 200, uri: 'file:///cache/nuqta-1.0.2.apk' }));
-  await flush();
-  expect(useApkUpdate.getState().phase).toBe('downloaded');
+  await act(async () =>
+    mockProgress!({ totalBytesWritten: 16_740_000, totalBytesExpectedToWrite: 27_000_000 }),
+  );
+  expect(texts()).toEqual(coming('جاري التحميل 62%'));
+  expect(JSON.stringify(fill().props.style)).toContain('"width":"62%"');
+  await finish();
+});
+
+test('an open sheet installs as soon as the download is in', async () => {
+  await show();
+  const finish = held();
+  await press();
   expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await finish();
+  expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
+  expect(texts()).toEqual([]);
+});
+
+test('closed during the download, it installs only when they leave from a tab', async () => {
+  await show();
+  const finish = held();
+  await press();
+  await close();
+  expect(texts()).toEqual([]);
 
   await goTo('/transaction/new');
+  await finish();
+  expect(useApkUpdate.getState().phase).toBe('downloaded');
   await appGoes('background');
   expect(mockUpdater.installApk).not.toHaveBeenCalled();
 
@@ -420,6 +481,48 @@ test('Update closes the sheet; with no screen needed it installs when the user l
   await goTo('/');
   await appGoes('background');
   expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
+});
+
+test('on another screen (adding something) when it is in: nothing installs', async () => {
+  await show();
+  const finish = held();
+  await press();
+  await act(async () => mockBlur?.());
+  await goTo('/transaction/new');
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+});
+
+test('the app left during the download: not installed on the return, but on the next leave', async () => {
+  await show();
+  const finish = held();
+  await press();
+  await appGoes('background');
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await appGoes('active');
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+});
+
+test('Android’s screen never opens over something else: the sheet offers it later', async () => {
+  mockUpdater.canInstallSilently.mockReturnValue(false);
+  await show();
+  const finish = held();
+  await press();
+  await close();
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(mockUpdater.openInstallPermissionSettings).not.toHaveBeenCalled();
+
+  await appGoes('background');
+  await appGoes('active');
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(texts()).toEqual(AVAILABLE);
+  await press();
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+  expect(mockCreateDownload).toHaveBeenCalledTimes(1);
 });
 
 test('when Android must ask (older Android), it asks right after the download', async () => {
@@ -459,7 +562,7 @@ test('coming back without the OK shows Try again, which asks again', async () =>
 test('a confirmation Android kept while the app was away shows when it is back', async () => {
   mockUpdater.installApk.mockResolvedValue('pending_user_action');
   await show();
-  await press();
+  await downloadClosed();
   await goTo('/');
   await appGoes('background');
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
@@ -515,7 +618,7 @@ describe('hash verification before install', () => {
     releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
     mockUpdater.sha256File.mockResolvedValue('0'.repeat(64));
     await show();
-    await press();
+    await downloadClosed();
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
@@ -538,7 +641,7 @@ describe('hash verification before install', () => {
 
   test('a release with no hash asset still installs, but reports it', async () => {
     await show();
-    await press();
+    await downloadClosed();
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
@@ -552,7 +655,7 @@ describe('hash verification before install', () => {
     const updater = mockUpdater as unknown as { sha256File?: unknown };
     delete updater.sha256File;
     await show();
-    await press();
+    await downloadClosed();
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
@@ -634,7 +737,13 @@ test('English copy', async () => {
 
 describe('OTA updates and the network (APKs with the native updater)', () => {
   beforeEach(() => {
-    useAppUpdate.setState({ phase: 'idle', lastCheckAt: null, sizeBytes: null, approved: false });
+    useAppUpdate.setState({
+      phase: 'idle',
+      lastCheckAt: null,
+      sizeBytes: null,
+      approved: false,
+      tapped: false,
+    });
     mockCheck.mockResolvedValue({
       isAvailable: true,
       manifest: { launchAsset: { url: 'https://assets.test/bundle' }, assets: [] },

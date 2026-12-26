@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Text, View } from 'react-native';
 import { create } from 'zustand';
@@ -7,10 +7,18 @@ import { create } from 'zustand';
 import { BottomSheet } from '@/design-system/BottomSheet';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useTourDone } from '@/features/onboarding/SectionTour';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { componentSize, createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { backupsSettled } from '@/services/backup/backupService';
 
-import { downloadApkUpdate, retryApkUpdate, useApkUpdate } from './apkUpdate';
-import { downloadLargeUpdate, retryAppUpdate, useAppUpdate } from './appUpdate';
+import { NuqtaAppUpdater } from '../../../modules/app-updater';
+
+import { applyApkUpdate, downloadApkUpdate, retryApkUpdate, useApkUpdate } from './apkUpdate';
+import {
+  downloadLargeUpdate,
+  restartForAppUpdate,
+  retryAppUpdate,
+  useAppUpdate,
+} from './appUpdate';
 
 /** Offers closed with ✕, Back or a tap outside: gone until they next come back to the app. */
 export const useClosedUpdates = create<{ closed: readonly string[] }>(() => ({ closed: [] }));
@@ -23,20 +31,42 @@ interface Offer {
   error: string | null;
   action: string;
   onPress: () => void;
+  /** On its way in: no button, the row fills. A percent is null when it can't be known. */
+  busy?: { percent: number | null };
+  /** The download its button starts: the open sheet watches it from the tap. */
+  starts?: Watched;
+}
+
+/** The download the open sheet is showing, so it can be applied the moment it is in. */
+type Watched = 'ota' | 'apk' | null;
+
+/** Whether Android will install with no screen of its own. */
+function installsSilently(): boolean {
+  try {
+    return NuqtaAppUpdater?.canInstallSilently() ?? false;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * What there is to offer now, or null. OTA updates carry hot fixes and always go first: while the
- * OTA side has anything going on, the APK offers nothing. A download that runs by itself or after
- * the tap shows nothing; a failed one offers Try again. An update over the air carries no version
+ * OTA side has anything going on, the APK offers nothing. A download that runs by itself shows
+ * nothing; one the user asked for shows how far it is; a failed one offers Try again. An update
+ * over the air carries no version
  * number of its own before it is downloaded, so its row has the size alone.
  */
-function useOffer(): Offer | null {
+function useOffer(watched: Watched): Offer | null {
   const { t } = useTranslation('home');
   const ota = useAppUpdate((s) => s.phase);
   const otaSize = useAppUpdate((s) => s.sizeBytes);
   const apk = useApkUpdate((s) => s.phase);
   const failedStep = useApkUpdate((s) => s.failedStep);
+  const otaTapped = useAppUpdate((s) => s.tapped);
+  const apkTapped = useApkUpdate((s) => s.tapped);
+  const percent = useApkUpdate((s) => s.percent);
+  const awaitingPermission = useApkUpdate((s) => s.awaitingPermission);
+  const confirmPending = useApkUpdate((s) => s.confirmPending);
   const release = useApkUpdate((s) => s.release);
 
   return useMemo(() => {
@@ -46,6 +76,7 @@ function useOffer(): Offer | null {
       return {
         ...base,
         key: 'ota',
+        starts: 'ota',
         sizeBytes: otaSize,
         action: t('update.action'),
         onPress: () => void downloadLargeUpdate(),
@@ -55,17 +86,50 @@ function useOffer(): Offer | null {
       return {
         ...base,
         key: 'ota-failed',
+        starts: 'ota',
         error: t('update.failed'),
         action: retry,
         onPress: () => void retryAppUpdate(),
       };
     }
+    const busy = { ...base, action: '', onPress: () => {} };
+    if ((ota === 'downloading' && otaTapped) || (ota === 'ready' && watched === 'ota')) {
+      // expo-updates counts files, not bytes: a percent from it would jump to the end and wait.
+      const percent = ota === 'ready' ? 100 : null;
+      return { ...busy, key: 'ota', sizeBytes: otaSize, busy: { percent } };
+    }
     if (ota !== 'idle' || !release) return null;
     const next = { ...base, version: release.version, sizeBytes: release.size };
+    const coming = {
+      ...busy,
+      key: 'apk' as const,
+      version: next.version,
+      sizeBytes: next.sizeBytes,
+    };
+    if (apk === 'downloading') return { ...coming, busy: { percent } };
+    if (watched === 'apk' && (apk === 'downloaded' || apk === 'installing')) {
+      return { ...coming, busy: { percent: 100 } };
+    }
+    // Downloaded while the sheet was closed, and Android has a screen to show: on their tap.
+    if (
+      apk === 'downloaded' &&
+      apkTapped &&
+      !awaitingPermission &&
+      !confirmPending &&
+      !installsSilently()
+    ) {
+      return {
+        ...next,
+        key: 'apk',
+        action: t('update.action'),
+        onPress: () => void applyApkUpdate(),
+      };
+    }
     if (apk === 'available') {
       return {
         ...next,
         key: 'apk',
+        starts: 'apk',
         action: t('update.action'),
         onPress: () => void downloadApkUpdate(),
       };
@@ -80,13 +144,27 @@ function useOffer(): Offer | null {
       return {
         ...next,
         key: 'apk-failed',
+        starts: failedStep === 'download' ? 'apk' : null,
         error,
         action: retry,
         onPress: () => void retryApkUpdate(),
       };
     }
     return null;
-  }, [ota, otaSize, apk, failedStep, release, t]);
+  }, [
+    ota,
+    otaSize,
+    otaTapped,
+    apk,
+    apkTapped,
+    percent,
+    awaitingPermission,
+    confirmPending,
+    failedStep,
+    release,
+    watched,
+    t,
+  ]);
 }
 
 /**
@@ -106,6 +184,30 @@ export function useHomeBusy(homeFailed: boolean): boolean {
   );
 }
 
+/**
+ * Applies the download the open sheet is showing as soon as it is in, once the automatic backup
+ * has settled. Closing the sheet or leaving the app meanwhile calls it off.
+ */
+function useApplyWhenIn(watched: Watched, done: () => void): void {
+  const ota = useAppUpdate((s) => s.phase);
+  const apk = useApkUpdate((s) => s.phase);
+  const ready = watched === 'ota' ? ota === 'ready' : watched === 'apk' && apk === 'downloaded';
+  const now = useRef({ watched, done });
+  useEffect(() => {
+    now.current = { watched, done };
+  });
+  useEffect(() => {
+    if (!ready) return;
+    const key = watched;
+    const stillThere = () => now.current.watched === key && AppState.currentState !== 'background';
+    void backupsSettled().then(async () => {
+      if (!stillThere()) return;
+      await (key === 'ota' ? restartForAppUpdate() : applyApkUpdate(stillThere));
+      now.current.done();
+    });
+  }, [ready, watched]);
+}
+
 /** Megabytes, rounded up so it never reads smaller than it is. */
 function megabytes(bytes: number): number {
   return Math.ceil(bytes / (1024 * 1024));
@@ -113,14 +215,19 @@ function megabytes(bytes: number): number {
 
 /**
  * "Update available" over Home (Zaki, Dec 26, in place of the two cards): one row with the new
- * version and the size, as far as they are known ("v1.1.0 • 24 MB"), and one Update button. Closing it lasts until they next come back to the app:
- * it shows on every return until they update (Zaki, Dec 26). The checks and the installs run in UpdateRunner, from the app's layout.
+ * version and the size, as far as they are known ("v1.1.0 • 24 MB"), and one Update button. After
+ * the tap the row fills as the download comes in (design 5), and an open sheet applies it the
+ * moment it is in: a restart for an update over the air, the install for an APK. Closed, or with the
+ * app left, it goes on by itself and is applied on the next leave from a tab, so nothing they type
+ * is lost. Closing it lasts until they next come back to the app: it shows on every return until
+ * they update (Zaki, Dec 26). The checks and the installs on leaving run in UpdateRunner.
  */
 export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation('home');
-  const offer = useOffer();
+  const [watched, setWatched] = useState<Watched>(null);
+  const offer = useOffer(watched);
   const closed = useClosedUpdates((s) => s.closed);
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -132,6 +239,8 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') useClosedUpdates.setState({ closed: [] });
+      // Left during a download: it is applied on a later leave, not the moment they are back.
+      if (next === 'background') setWatched(null);
     });
     return () => sub.remove();
   }, []);
@@ -139,11 +248,19 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   const [last, setLast] = useState(offer);
   if (offer && offer !== last) setLast(offer);
   const shown = offer ?? last;
-  if (!shown) return null;
+  const visible = Boolean(offer && !closed.includes(offer.key)) && focused && !blocked;
 
-  const visible = Boolean(offer) && !closed.includes(shown.key) && focused && !blocked;
+  const coming: Watched = offer?.busy ? (offer.key as Watched) : null;
+  if (visible && coming && coming !== watched && AppState.currentState !== 'background') {
+    setWatched(coming);
+  } else if (!visible && watched) {
+    setWatched(null);
+  }
+  useApplyWhenIn(watched, () => setWatched(null));
+
+  if (!shown) return null;
   const close = () => useClosedUpdates.setState({ closed: [...closed, shown.key] });
-  const { version, sizeBytes, error } = shown;
+  const { version, sizeBytes, error, busy } = shown;
   const details = [
     version ? `v${version}` : null,
     sizeBytes !== null && sizeBytes > 0 ? t('update.size', { size: megabytes(sizeBytes) }) : null,
@@ -159,10 +276,44 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
       closeAccessibilityLabel={t('update.close')}
       onClose={close}
       errorText={error}
-      primaryAction={{ label: shown.action, onPress: shown.onPress }}
+      primaryAction={
+        busy
+          ? undefined
+          : {
+              label: shown.action,
+              onPress: () => {
+                if (shown.starts) setWatched(shown.starts);
+                shown.onPress();
+              },
+            }
+      }
+      confirm={
+        busy ? (
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            style={[styles.busy, { backgroundColor: colors.sheetHandle }]}
+          >
+            <Text style={[styles.busyText, { color: colors.textPrimary }]}>
+              {busy.percent === null
+                ? t('update.downloading')
+                : t('update.downloadingPercent', { percent: busy.percent })}
+            </Text>
+          </View>
+        ) : undefined
+      }
     >
       {details ? (
         <View accessible style={styles.row}>
+          {busy?.percent ? (
+            <View
+              testID="update-fill"
+              style={[
+                styles.fill,
+                { width: `${busy.percent}%`, backgroundColor: colors.borderStrong },
+              ]}
+            />
+          ) : null}
           <Text style={[styles.label, { color: colors.textPrimary }]}>{t('update.version')}</Text>
           {/* Isolated as left-to-right, so that Arabic doesn't reorder "v1.1.0 • 24 MB". */}
           <Text style={[styles.value, { color: colors.textSecondary }]}>
@@ -182,6 +333,22 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space3,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space4 + 2,
+  },
+  // The download, filling the row from its start (right in Arabic).
+  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+  busy: {
+    minHeight: componentSize.buttonHeight,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.space4,
+  },
+  busyText: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    textAlign: 'center',
   },
   // Both under the title's size, so the title leads (Zaki's approved look, Dec 26).
   label: { fontFamily: t.fontFamily, ...t.typography.secondary },

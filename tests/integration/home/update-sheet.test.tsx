@@ -19,6 +19,7 @@ import {
 import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
+import * as backupService from '@/services/backup/backupService';
 
 /** The banner on Home, with the check that the app's layout runs (UpdateRunner). */
 const Ui = () => (
@@ -113,6 +114,7 @@ async function goTo(pathname: string) {
 }
 
 async function appGoes(state: AppStateStatus) {
+  AppState.currentState = state;
   await act(async () => appStateHandlers.forEach((h) => h(state)));
   await flush();
 }
@@ -148,7 +150,14 @@ beforeEach(async () => {
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
-  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null, sizeBytes: null, approved: false });
+  useAppUpdate.setState({
+    phase: 'idle',
+    lastCheckAt: null,
+    sizeBytes: null,
+    approved: false,
+    tapped: false,
+  });
+  AppState.currentState = 'active'; // a test that left the app doesn't leak into the next
   mockCheck.mockReset();
   mockFetch.mockReset();
   mockReload.mockReset();
@@ -250,9 +259,7 @@ test('an update over 10 MB waits for Download, with its size', async () => {
   await flush();
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(useAppUpdate.getState().phase).toBe('ready');
-  expect(texts()).toEqual([]); // no banner once it's ready
-  await appGoes('background');
-  expect(mockReload).toHaveBeenCalledTimes(1);
+  expect(mockReload).toHaveBeenCalledTimes(1); // the sheet was up: it restarts at once
 });
 
 test('Try again after a failed big download does not ask again', async () => {
@@ -422,10 +429,94 @@ test('English copy', async () => {
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
   await act(async () => button().props.onPress());
   await flush();
-  expect(texts()).toEqual([]); // downloading quietly
+  expect(texts()).toEqual(['Update available', 'Version', '\u206613 MB\u2069', 'Downloading']);
   await act(async () => finish(NEW));
   await flush();
-  expect(texts()).toEqual([]);
+});
+
+// Zaki, Dec 26: the app restarts by itself only while the sheet is still up.
+describe('a tapped download that finishes', () => {
+  let finish: () => Promise<void>;
+  let settle: () => void;
+
+  async function start() {
+    sizes['https://assets.test/bundle'] = 12 * MB;
+    mockCheck.mockResolvedValue(AVAILABLE);
+    let done!: (v: unknown) => void;
+    mockFetch.mockReturnValue(new Promise((r) => (done = r)));
+    finish = async () => {
+      await act(async () => done(NEW));
+      await flush();
+    };
+    await show();
+    await act(async () => button().props.onPress());
+    await flush();
+    // expo-updates counts files, not bytes, so no percent here.
+    expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206613 MB\u2069', 'جاري التحميل']);
+  }
+  const holdBackup = () =>
+    jest
+      .spyOn(backupService, 'backupsSettled')
+      .mockReturnValue(new Promise<void>((r) => (settle = r)));
+  const settled = async () => {
+    await act(async () => settle());
+    await flush();
+  };
+  const close = () => act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+
+  test('with the sheet up: restarts at once, after the backup', async () => {
+    holdBackup();
+    await start();
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(texts()).toContain('جاري التحميل 100%');
+    await settled();
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('closed: restarts only when they leave from a tab', async () => {
+    await start();
+    await close();
+    await goTo('/transaction/new');
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+    await appGoes('background');
+    expect(mockReload).not.toHaveBeenCalled();
+    await appGoes('active');
+    await goTo('/');
+    await appGoes('background');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('closed while the backup is still settling: no restart', async () => {
+    holdBackup();
+    await start();
+    await finish();
+    await close();
+    await settled();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  test('on another screen (adding something): no restart', async () => {
+    await start();
+    await act(async () => mockBlur?.());
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  test('something else over Home (the add chooser): no restart', async () => {
+    await start();
+    await act(async () =>
+      tree!.update(
+        <>
+          <OtaUpdateRunner />
+          <UpdateSheet blocked />
+        </>,
+      ),
+    );
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
 });
 
 test('checks at most once an hour', async () => {

@@ -43,7 +43,9 @@
     "action": "Update",
     "close": "Close",
     "failed": "The update didn't download. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "downloading": "Downloading",
+    "downloadingPercent": "Downloading {{percent}}%"
   },
   "apk": {
     "failedDownload": "The Nuqta update didn't download. Check your connection and try again.",

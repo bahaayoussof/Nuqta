@@ -49,6 +49,8 @@ interface AppUpdateState {
   sizeBytes: number | null;
   /** The user tapped Download on a big update: Try again downloads it without asking again. */
   approved: boolean;
+  /** The user asked for this download on the sheet: the sheet shows it coming in. */
+  tapped: boolean;
 }
 
 export const useAppUpdate = create<AppUpdateState>(() => ({
@@ -56,6 +58,7 @@ export const useAppUpdate = create<AppUpdateState>(() => ({
   lastCheckAt: null,
   sizeBytes: null,
   approved: false,
+  tapped: false,
 }));
 
 /**
@@ -117,7 +120,6 @@ async function download(): Promise<void> {
     // `isNew: false` means the server had nothing newer after all (for example it was rolled back).
     useAppUpdate.setState({
       phase: result.isNew || result.isRollBackToEmbedded ? 'ready' : 'idle',
-      sizeBytes: null,
       approved: false,
     });
   } catch {
@@ -156,7 +158,10 @@ async function checkAndDownload(now: number): Promise<void> {
     // Offline or the server is unreachable: say nothing, try again on a later check.
   }
   useAppUpdate.setState({ lastCheckAt: now });
-  if (!check?.isAvailable) return;
+  if (!check?.isAvailable) {
+    useAppUpdate.setState({ tapped: false });
+    return;
+  }
   if (!useAppUpdate.getState().approved && (await needsApproval(check.manifest))) return;
   await download();
 }
@@ -190,12 +195,13 @@ export function downloadLargeUpdate(): Promise<void> {
   if (!updatesEnabled()) return Promise.resolve();
   if (running) return running;
   if (useAppUpdate.getState().phase !== 'large') return Promise.resolve();
-  useAppUpdate.setState({ approved: true });
+  useAppUpdate.setState({ approved: true, tapped: true });
   return run(download);
 }
 
 /** The sheet's Try again after a failed download. */
 export function retryAppUpdate(): Promise<void> {
+  useAppUpdate.setState({ tapped: true });
   return updateInBackground(Date.now(), true);
 }
 
