@@ -358,8 +358,11 @@
   max-width: 440px;
   margin-top: 10px;
 }
+.pair {
+  flex-wrap: wrap;
+}
 .pair .pill {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 12px 10px;
   font-size: 0.9rem;
 }
@@ -565,7 +568,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 26%;
+  height: 8%;
   background: linear-gradient(to bottom, transparent, var(--surface));
   pointer-events: none;
   z-index: 1;
