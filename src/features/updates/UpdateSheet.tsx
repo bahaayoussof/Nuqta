@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { BottomSheet } from '@/components/BottomSheet';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useTourDone } from '@/features/onboarding/SectionTour';
+import { systemScreenOpen } from '@/lib/systemScreen';
 import { backupsSettled } from '@/services/backup/backupQueue';
 import { componentSize, createStyles, radius, spacing, useColors } from '@/theme/tokens';
 
@@ -241,8 +242,11 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
     }, []),
   );
   useEffect(() => {
+    // Back from a screen of ours (a picker, sign-in) isn't coming back to the app.
+    let away = true;
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') useClosedUpdates.setState({ closed: [] });
+      if (next === 'background') away = !systemScreenOpen();
+      if (next === 'active' && away) useClosedUpdates.setState({ closed: [] });
       // Left during a download: it is applied on a later leave, not the moment they are back.
       if (next === 'background') setWatched(null);
     });

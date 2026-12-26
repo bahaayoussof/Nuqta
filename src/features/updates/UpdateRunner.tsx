@@ -2,6 +2,7 @@ import { usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { systemScreenOpen } from '@/lib/systemScreen';
 import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {
@@ -102,7 +103,7 @@ function RestartOnLeave() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       // After the automatic backup that leaving the app starts: a restart now would cut it off.
-      if (next === 'background') {
+      if (next === 'background' && !systemScreenOpen()) {
         void backupsSettled().then(() => restartOnLeave(pathnameRef.current));
       }
     });
@@ -125,7 +126,8 @@ function InstallOnLeave() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       // After the automatic backup that leaving the app starts: Android stops the app to install.
-      if (next === 'background' && isSafeToRestart(pathnameRef.current)) {
+      if (next !== 'background' || systemScreenOpen()) return;
+      if (isSafeToRestart(pathnameRef.current)) {
         // The backup can take a while: only while the user is still away from a tab.
         void backupsSettled().then(() => installApkOnLeave(() => awayFromTab(pathnameRef.current)));
       }
