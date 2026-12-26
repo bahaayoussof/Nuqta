@@ -3,13 +3,15 @@
 // About credit line exactly as 009 FR-014 wrote it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import type { ReactElement } from 'react';
-import { Appearance, Linking, StyleSheet, Text } from 'react-native';
+import { Appearance, Linking, Share, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import AboutScreen from '@/app/(app)/about';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
@@ -432,35 +434,133 @@ describe('Settings danger zone', () => {
 });
 
 describe('About screen', () => {
-  test('(h) app name, credits heading and the exact credit line', async () => {
+  const ar = jest.requireActual('@/i18n/locales/ar/settings.json').about;
+  const en = jest.requireActual('@/i18n/locales/en/settings.json').about;
+  const DOWNLOADS = 'https://github.com/bahaayoussof/Nuqta/releases/latest';
+  const press = (tree: ReactTestRenderer, label: string) =>
+    act(async () => pressableWith(tree, label).props.onPress());
+
+  const longPressable = (tree: ReactTestRenderer) =>
+    tree.root.find((n) => n.props?.testID === 'about-numbers' && n.props.onLongPress);
+
+  test('(h) name, tagline, maker, the two paragraphs, the credits, then the version and the update', async () => {
     const tree = await render(<AboutScreen />);
     const all = texts(tree);
-    expect(all).toContain('نُقْطَة');
-    expect(all).toContain('حقوق الأيقونات');
-    expect(all).toContain(CREDIT);
+    const order = [
+      'نُقْطَة',
+      ar.tagline,
+      ar.maker,
+      ar.p1,
+      ar.p2,
+      'حقوق الأيقونات',
+      `الإصدار: \u2066${APP_VERSION}\u2069`,
+      'التحديث: \u20660.0.0\u2069',
+    ];
+    const at = order.map((line) => all.indexOf(line));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((x, y) => x - y));
+    expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(1);
+    expect(all).not.toContain(CREDIT);
+    // The three small lines are one group, 8 apart, right after the text (Zaki, Dec 25).
+    const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
+    const numbers = flat(longPressable(tree).props.style);
+    const credits = flat(pressableWith(tree, ar.creditsHeading).props.style);
+    const body = tree.root.find(
+      (n) => n.type === View && n.props.children?.[2]?.props?.testID === 'about-numbers',
+    );
+    expect(flat(body.props.style)).toMatchObject({ gap: 8 });
+    expect(flat(body.props.style).flexGrow).toBeUndefined();
+    expect(credits).toMatchObject({ minHeight: 44, justifyContent: 'flex-end' });
+    expect(numbers).toMatchObject({ minHeight: 44, justifyContent: 'flex-start', gap: 8 });
+    expect(numbers.marginTop).toBeUndefined();
+    // An icon on each of the three lines (Zaki, Dec 25, look A).
+    const icons = body.findAllByType(Icon).map((n) => [n.props.name, n.props.size]);
+    expect(icons).toEqual([
+      ['copyright', 16],
+      ['tag', 16],
+      ['cloudDownload', 16],
+    ]);
+    expect(ar.maker).toBe('عمله بهاء يوسف');
+    expect(en.maker).toBe('Made by Bahaa Youssof');
   });
 
-  test('(h2) the four description paragraphs sit between the app name and the credit heading', async () => {
-    const ar = jest.requireActual('@/i18n/locales/ar/settings.json');
-    const all = texts(await render(<AboutScreen />));
-    const paragraphs = [ar.about.p1, ar.about.p2, ar.about.p3, ar.about.p4];
-    expect(paragraphs[3]).toBe('نُقْطَة دفتر النقوط بتاعك.');
-    const at = paragraphs.map((p) => all.indexOf(p));
-    expect(at.every((i) => i > all.indexOf('نُقْطَة'))).toBe(true);
-    expect(at).toEqual([...at].sort((a, b) => a - b));
-    expect(at[3]).toBeLessThan(all.indexOf('حقوق الأيقونات'));
-    const en = jest.requireActual('@/i18n/locales/en/settings.json');
-    expect(en.about.p4).toBe('Nuqta is your gift-money book.');
+  test('(h2) a tap on the icon credits shows the exact line and the licence, and closes', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
+    const tree = await render(<AboutScreen />);
+    const link = pressableWith(tree, ar.creditsHeading);
+    expect(link.props.accessibilityRole).toBe('button');
+    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    // Plain text (Zaki, Dec 25); only the licence's link inside the sheet is underlined.
+    const line = (node: ReactTestInstance) =>
+      StyleSheet.flatten(node.findByType(Text).props.style).textDecorationLine;
+    expect(line(link)).toBeUndefined();
+    await act(async () => link.props.onPress());
+    expect(tree.root.findByType(BottomSheet).props.visible).toBe(true);
+    expect(texts(tree)).toContain(CREDIT);
+    const license = pressableWith(tree, ar.license);
+    expect(license.props.accessibilityRole).toBe('link');
+    expect(line(license)).toBe('underline');
+    await act(async () => license.props.onPress());
+    expect(open).toHaveBeenCalledWith('https://creativecommons.org/licenses/by/4.0/');
+    await act(async () => tree.root.findByType(BottomSheet).props.onClose());
+    expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
   });
 
-  test('(h3) the app version, x.y.z only, sits under the credit, then the update it runs', async () => {
-    const all = texts(await render(<AboutScreen />));
-    const version = all[all.length - 2];
-    expect(version).toBe(i18n.t('settings:about.version', { version: APP_VERSION }));
-    expect(version).toContain(APP_VERSION);
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(all[all.length - 1]).toBe(i18n.t('settings:about.updateNone'));
-    expect(all.indexOf(CREDIT)).toBe(all.length - 3);
+  test('(h3) a long press on the numbers copies them and says so; a failed copy says nothing', async () => {
+    const copy = jest.spyOn(Clipboard, 'setStringAsync').mockRejectedValueOnce(new Error('no'));
+    const tree = await render(<AboutScreen />);
+    await act(async () => longPressable(tree).props.onLongPress());
+    expect(texts(tree)).not.toContain(ar.otaCopied);
+    copy.mockResolvedValue(true);
+    // What a screen reader calls, with its own words for it.
+    expect(longPressable(tree).props.accessibilityActions).toEqual([
+      { name: 'longpress', label: 'نسخ رقم التحديث' },
+    ]);
+    await act(async () =>
+      longPressable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'longpress' } }),
+    );
+    expect(copy).toHaveBeenLastCalledWith(`Nuqta ${APP_VERSION} · OTA 0.0.0`);
+    expect(texts(tree)).toContain(ar.otaCopied);
+  });
+
+  test('(k) three buttons: share the download page, open the site, write to us', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const tree = await render(<AboutScreen />);
+    expect(tree.root.findAllByType(Button).map((b) => b.props.label)).toEqual([
+      'شارك نُقْطَة',
+      'الموقع',
+      'راسلنا',
+    ]);
+    await press(tree, 'شارك نُقْطَة');
+    expect(share).toHaveBeenCalledWith({ message: `${ar.shareMessage}\n${DOWNLOADS}` });
+    await press(tree, 'الموقع');
+    expect(open).toHaveBeenCalledWith('https://bahaa.qzz.io');
+    await press(tree, 'راسلنا');
+    expect(mockPush).toHaveBeenCalledWith('/(app)/support');
+  });
+
+  test('(k2) no app to share with or to open the site in: nothing happens', async () => {
+    jest.spyOn(Share, 'share').mockRejectedValue(new Error('no share'));
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
+    const tree = await render(<AboutScreen />);
+    const before = texts(tree);
+    await press(tree, 'شارك نُقْطَة');
+    await press(tree, 'الموقع');
+    expect(texts(tree)).toEqual(before);
+  });
+
+  test('(k3) English: its own words, and the shared line with the same address', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      const tree = await render(<AboutScreen />);
+      expect(texts(tree)).toEqual(expect.arrayContaining([en.tagline, en.maker, en.p1, en.p2]));
+      await press(tree, 'Share Nuqta');
+      expect(share).toHaveBeenCalledWith({ message: `${en.shareMessage}\n${DOWNLOADS}` });
+    } finally {
+      await act(async () => void (await i18n.changeLanguage('ar')));
+    }
   });
 
   test('(i) Back returns', async () => {
@@ -473,10 +573,8 @@ describe('About screen', () => {
   });
 
   test('(j) credit is identical in ar and en; en About row is "About Nuqta"', () => {
-    const ar = jest.requireActual('@/i18n/locales/ar/settings.json');
-    const en = jest.requireActual('@/i18n/locales/en/settings.json');
-    expect(ar.about.credit).toBe(CREDIT);
-    expect(en.about.credit).toBe(CREDIT);
-    expect(en.rows.about).toBe('About Nuqta');
+    expect(ar.credit).toBe(CREDIT);
+    expect(en.credit).toBe(CREDIT);
+    expect(i18n.t('settings:rows.about', { lng: 'en' })).toBe('About Nuqta');
   });
 });

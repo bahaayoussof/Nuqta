@@ -184,7 +184,7 @@ export default function BackupScreen() {
         action: backUp(t('backup:sync.now')),
       };
     }
-    // Nothing backed up and nothing to back up (an empty notebook): no word and no button.
+    // Nothing backed up and nothing to back up (an empty notebook): nothing claimed, no button.
     if (at === null) return { ...base, tone: 'none' };
     return { ...base, tone: 'ok', done: unsaved.data === false ? t('backup:sync.done') : null };
   };

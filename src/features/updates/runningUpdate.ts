@@ -1,6 +1,8 @@
 import * as Updates from 'expo-updates';
 
-/** The over-the-air update the app runs now: the start of its id on expo.dev, and when it was made. */
+import { OTA_NUMBER } from './otaNumber';
+
+/** The over-the-air update the app runs now: its id on expo.dev, and when it was made. */
 export interface RunningUpdate {
   id: string;
   at: number | null;
@@ -10,8 +12,11 @@ export interface RunningUpdate {
 export function runningUpdate(): RunningUpdate | null {
   try {
     if (Updates.isEmbeddedLaunch || !Updates.updateId) return null;
-    return { id: Updates.updateId.slice(0, 8), at: Updates.createdAt?.getTime() ?? null };
+    return { id: Updates.updateId, at: Updates.createdAt?.getTime() ?? null };
   } catch {
     return null;
   }
 }
+
+/** Its short number, for About: 0.0.0 on the code that came inside the APK. */
+export const runningOtaNumber = (): string => (runningUpdate() ? OTA_NUMBER : '0.0.0');

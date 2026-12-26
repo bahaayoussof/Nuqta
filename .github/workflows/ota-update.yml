@@ -13,6 +13,14 @@ name: OTA update
 # downloaded it applies when the user leaves the app from a tab (never while a form is open).
 # The splash never waits for an update; a banner shows only when a download fails.
 #
+# Every update has a short number, which About shows as "OTA: 0.0.1" (Zaki, Dec 25). Nobody types
+# it: just before it publishes, the run lists the earlier updates for the same APKs (the same
+# runtime), takes the highest number plus one (0.0.1 for the first update after an APK with a new
+# native side), and writes it into the code on this machine only (scripts/ota-number.js). It knows
+# the earlier numbers by the start of each update's message on expo.dev, "OTA 0.0.1: ...", which
+# this workflow writes itself. An update published by hand, without this workflow, has no number and
+# shows 0.0.0.
+#
 # What an update can carry: JavaScript and assets (screens, text, translations, images bundled by
 # the JS code). What it cannot: anything native (a new native package, a config plugin, a
 # permission, the app icon or splash, app.config.ts settings). Those change the runtime
@@ -117,13 +125,28 @@ jobs:
             exit 1
           fi
           echo "Runtime $RUNTIME: an APK can take this update."
+          echo "RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      # Writes the number into src/features/updates/otaNumber.ts here, never in the repository. The
+      # runtime must stay the one checked above, or the update would reach nobody.
+      - name: Give the update its number
+        run: |
+          OTA_NUMBER=$(node scripts/ota-number.js "$RUNTIME")
+          NOW=$(npx expo-updates runtimeversion:resolve --platform android | jq -r '.runtimeVersion // empty')
+          if [ "$NOW" != "$RUNTIME" ]; then
+            echo "::error::Writing the number changed the runtime from $RUNTIME to $NOW."
+            exit 1
+          fi
+          echo "This update is OTA $OTA_NUMBER."
+          echo "OTA_NUMBER=$OTA_NUMBER" >> "$GITHUB_ENV"
+
+      # The number at the start of the message is what the step above reads next time.
       - name: Publish the update
         env:
           MESSAGE: ${{ inputs.message }}
         run: |
           eas update --channel preview --environment preview --platform android \
-            --message "$MESSAGE" --non-interactive
+            --message "OTA $OTA_NUMBER: $MESSAGE" --non-interactive
 
       # Source maps for the update (audit L8): the Sentry plugin uploads maps for EAS Builds,
       # but EAS Update maps are uploaded here, from the `dist` directory `eas update` leaves

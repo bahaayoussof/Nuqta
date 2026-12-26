@@ -161,7 +161,9 @@ const syncCard = () => {
   return {
     last: text('sync-last'),
     reason: text('sync-reason'),
-    done: text('sync-done'),
+    // Read out by TalkBack only (Zaki, Dec 26): no word on the card.
+    spoken: (card.findAll((n) => n.props?.testID === 'sync-title')[0]?.props.accessibilityLabel ??
+      null) as string | null,
     icon: icon.name as string,
     color: icon.color as string,
     button: (button?.props.label as string | undefined) ?? null,
@@ -198,7 +200,7 @@ test('linked, empty notebook, nothing on Drive: only Sign out', async () => {
     last: label('noBackupYet'),
     icon: 'cloud',
     button: null,
-    done: null,
+    spoken: null,
   });
 });
 
@@ -207,7 +209,7 @@ test('unsaved data shows Sync in the card; a backup on Drive shows Restore befor
   await harness.seedPerson({ name: 'Amal' });
   onDrive = [backup];
   await render();
-  expect(syncCard()).toMatchObject({ button: syncLabel('now'), done: null, reason: null });
+  expect(syncCard()).toMatchObject({ button: syncLabel('now'), spoken: null, reason: null });
   const all = texts();
   expect(all).toContain(label('restore'));
   expect(all.indexOf(syncLabel('now'))).toBeLessThan(all.indexOf(label('restore')));
@@ -229,7 +231,7 @@ test('the copy this device already saved hides Restore', async () => {
   expect(texts()).not.toContain(label('restore'));
 });
 
-test('data that is already on Drive reads as synced, with no button', async () => {
+test('data already on Drive: a green cloud, no word and no button; TalkBack says it is synced', async () => {
   await harness.seedPerson({ name: 'Amal' });
   await writeBackupState({
     linkedEmail: 'me@example.com',
@@ -239,10 +241,11 @@ test('data that is already on Drive reads as synced, with no button', async () =
   await render();
   expect(syncCard()).toMatchObject({
     button: null,
-    done: syncLabel('done'),
+    spoken: `${syncLabel('title')}, ${syncLabel('done')}`,
     icon: 'cloudCheck',
     color: BACKUP_NOTE_COLORS.ok,
   });
+  expect(texts()).not.toContain(syncLabel('done'));
   expect(texts()).toContain(label('unlink'));
 });
 
@@ -348,7 +351,7 @@ describe('the sync card', () => {
       color: BACKUP_NOTE_COLORS.failed,
       reason: i18n.t('backup:errors.offline'),
       button: syncLabel('retry'),
-      done: null,
+      spoken: null,
     });
     expect(syncCard()!.last).toContain('امبارح');
     // Said once, in the card.
