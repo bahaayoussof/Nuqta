@@ -90,6 +90,10 @@ interface ApkUpdateState {
   awaitingPermission: boolean;
   /** Android kept its confirmation screen while the app was in the background. */
   confirmPending: boolean;
+  /** The user asked for this download on the sheet: the sheet takes it from there. */
+  tapped: boolean;
+  /** How much of the download is in, 0 to 99; null before the first bytes. */
+  percent: number | null;
 }
 
 const initial: ApkUpdateState = {
@@ -101,6 +105,8 @@ const initial: ApkUpdateState = {
   openedVersion: null,
   awaitingPermission: false,
   confirmPending: false,
+  tapped: false,
+  percent: null,
 };
 
 export const useApkUpdate = create<ApkUpdateState>(() => ({ ...initial }));
@@ -326,19 +332,46 @@ function hasDownload(version: string): boolean {
   }
 }
 
+/** Stores the download's progress, only when the whole number changes. */
+function showPercent(bytes: number, total: number): void {
+  if (!(total > 0) || !(bytes >= 0)) return;
+  const percent = Math.min(99, Math.floor((bytes / total) * 100));
+  if (percent !== useApkUpdate.getState().percent) useApkUpdate.setState({ percent });
+}
+
+/** How often Android's download is asked how far it is. */
+export const DOWNLOAD_PROGRESS_MS = 500;
+
+/** Bytes of this version's download Android has in, or -1 when it can't say. */
+function heldBytes(version: string): number {
+  try {
+    return NuqtaAppUpdater?.downloadedBytes?.(downloadTitle(version)) ?? -1;
+  } catch {
+    return -1;
+  }
+}
+
 /** Downloads the APK to `path` and gives its file URI. */
 async function fetchApk(release: ApkRelease, path: string): Promise<string> {
   await FileSystem.deleteAsync(path, { idempotent: true });
   if (typeof NuqtaAppUpdater?.downloadApk === 'function') {
+    const poll = setInterval(
+      () => showPercent(heldBytes(release.version), release.size),
+      DOWNLOAD_PROGRESS_MS,
+    );
     try {
       await NuqtaAppUpdater.downloadApk(release.url, path, downloadTitle(release.version));
       return path;
     } catch (e) {
       // Android's download service is off or missing: download inside the app, as before.
       if ((e as { code?: string }).code !== 'E_UNAVAILABLE') throw e;
+    } finally {
+      clearInterval(poll);
     }
   }
-  const result = await FileSystem.createDownloadResumable(release.url, path).downloadAsync();
+  const result = await FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
+    showPercent(data.totalBytesWritten, data.totalBytesExpectedToWrite || release.size),
+  ).downloadAsync();
   if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
   return result.uri;
 }
@@ -395,7 +428,10 @@ async function check(now: number): Promise<void> {
   }
   // Android holds this version's download (tapped before the app was closed): take it up.
   if (hasDownload(release.version)) {
-    useApkUpdate.setState({ release, fileUri: null });
+    // Still coming in: the sheet shows it, as after the tap. Already in: it installs on leaving,
+    // not the moment the app opens.
+    const held = heldBytes(release.version);
+    useApkUpdate.setState({ release, fileUri: null, tapped: held >= 0 && held < release.size });
     await download();
     return;
   }
@@ -420,17 +456,19 @@ async function download(): Promise<void> {
   const { release } = useApkUpdate.getState();
   if (!release) return;
   const path = apkPath(release.version);
-  useApkUpdate.setState({ phase: 'downloading', failedStep: null });
+  useApkUpdate.setState({ phase: 'downloading', failedStep: null, percent: null });
   try {
     const fileUri = await fetchApk(release, path);
+    await cleanupOldApks(release.version);
     useApkUpdate.setState({ phase: 'downloaded', fileUri });
   } catch {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
     return;
   }
-  await cleanupOldApks(release.version);
-  await afterDownload();
+  // Asked for on the sheet: it installs from there while it is open (`applyApkUpdate`), and a
+  // silent one installs on leaving either way. Android's screen never opens over something else.
+  if (!useApkUpdate.getState().tapped) await afterDownload();
 }
 
 /** No native module: open the APK's link in the browser, which downloads it. */
@@ -445,11 +483,12 @@ async function openInBrowser(): Promise<void> {
   }
 }
 
-/** The sheet's Update: the sheet goes away and the APK downloads in the background. */
+/** The sheet's Update: the APK downloads, and the sheet shows it coming in until it is closed. */
 export function downloadApkUpdate(): Promise<void> {
   if (!apkUpdatesEnabled() || useApkUpdate.getState().phase !== 'available') {
     return Promise.resolve();
   }
+  if (NuqtaAppUpdater) useApkUpdate.setState({ tapped: true });
   return run(NuqtaAppUpdater ? download : openInBrowser);
 }
 
@@ -458,7 +497,7 @@ export function downloadApkUpdate(): Promise<void> {
  * user leaves the app (`installApkOnLeave`). Otherwise ask now: Settings for the one-time OK, or
  * Android's install screen.
  */
-async function afterDownload(): Promise<void> {
+async function afterDownload(stillThere?: () => boolean): Promise<void> {
   if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return;
   if (NuqtaAppUpdater.canInstallSilently()) return;
   if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
@@ -466,7 +505,21 @@ async function afterDownload(): Promise<void> {
     NuqtaAppUpdater.openInstallPermissionSettings();
     return;
   }
-  await install();
+  await install(stillThere);
+}
+
+/**
+ * Installs a download the user is watching on the sheet, or whose Update they tapped again:
+ * with no screen where Android allows it (it closes the app), else its Settings switch or its
+ * install screen. `stillThere` is asked again right before, so nothing opens over a form.
+ */
+export async function applyApkUpdate(stillThere: () => boolean = () => true): Promise<void> {
+  await running;
+  const { phase, awaitingPermission, confirmPending } = useApkUpdate.getState();
+  if (!NuqtaAppUpdater || phase !== 'downloaded' || awaitingPermission || confirmPending) return;
+  if (!stillThere()) return;
+  if (NuqtaAppUpdater.canInstallSilently()) return run(() => install(stillThere));
+  return run(() => afterDownload(stillThere));
 }
 
 /**
@@ -552,6 +605,8 @@ async function followInstall(
     useApkUpdate.setState({
       phase: 'downloaded',
       confirmPending: result === 'pending_user_action',
+      // Installed: nothing left to show for it in the moment before Android stops the app.
+      ...(result === 'success' ? { tapped: false } : null),
     });
   } catch (e) {
     if (attempt !== installAttempt) return;
@@ -604,7 +659,7 @@ export function resumeApkUpdate(): Promise<void> {
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
     return Promise.resolve();
   }
-  return run(afterDownload);
+  return run(() => afterDownload());
 }
 
 /** The sheet's Try again: downloads again, or installs again what is already downloaded. */
@@ -612,9 +667,10 @@ export function retryApkUpdate(): Promise<void> {
   const { phase, failedStep, fileUri } = useApkUpdate.getState();
   if (phase !== 'failed') return Promise.resolve();
   if (failedStep === 'open') return run(openInBrowser);
+  useApkUpdate.setState({ tapped: true });
   if (failedStep === 'install' && fileUri) {
     useApkUpdate.setState({ phase: 'downloaded', failedStep: null });
-    return run(afterDownload);
+    return run(() => afterDownload());
   }
   useApkUpdate.setState({ phase: 'available' });
   return run(download);

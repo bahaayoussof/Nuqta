@@ -26,7 +26,13 @@ private const val ACTION_INSTALL_STATUS = "expo.modules.nuqtaappupdater.INSTALL_
 private const val DOWNLOAD_POLL_MS = 1000L
 
 /** One of this app's downloads, as Android's DownloadManager has it. */
-private data class Download(val id: Long, val title: String, val status: Int, val localUri: String?)
+private data class Download(
+  val id: Long,
+  val title: String,
+  val status: Int,
+  val localUri: String?,
+  val bytes: Long,
+)
 
 private class UpdaterException(code: String, message: String, cause: Throwable? = null) :
   CodedException(code, message, cause)
@@ -139,9 +145,18 @@ class NuqtaAppUpdaterModule : Module() {
       val title = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
       val status = c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
       val localUri = c.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
+      val bytes = c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
       buildList {
         while (c.moveToNext()) {
-          add(Download(c.getLong(id), c.getString(title) ?: "", c.getInt(status), c.getString(localUri)))
+          add(
+            Download(
+              c.getLong(id),
+              c.getString(title) ?: "",
+              c.getInt(status),
+              c.getString(localUri),
+              c.getLong(bytes),
+            ),
+          )
         }
       }
     }
@@ -365,6 +380,13 @@ class NuqtaAppUpdaterModule : Module() {
     Function("hasDownload") { title: String ->
       runCatching { downloads(downloadManager()).any { it.title == title && usable(it) } }
         .getOrDefault(false)
+    }
+
+    /** Bytes of the download with this title so far, or -1 when there is none. */
+    Function("downloadedBytes") { title: String ->
+      runCatching {
+        downloads(downloadManager()).firstOrNull { it.title == title && usable(it) }?.bytes?.toDouble()
+      }.getOrNull() ?: -1.0
     }
 
     /** Drops every download of this app, with its file. */

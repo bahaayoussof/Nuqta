@@ -38,11 +38,13 @@ export type NuqtaAppUpdaterNative = {
   /**
    * Downloads through Android's DownloadManager to this file:// path, taking up a download of the
    * same title if there is one. It goes on while the app is in the background or closed. APKs
-   * built before this landed (up to 1.1.0) have none of these three.
+   * built before this landed (up to 1.1.0) have none of these four.
    */
   downloadApk(url: string, destination: string, title: string): Promise<void>;
   /** A download with this title is running, waiting or finished. */
   hasDownload(title: string): boolean;
+  /** Bytes of that download so far, or -1 when there is none. */
+  downloadedBytes(title: string): number;
   /** Drops every download of this app, with its file. */
   clearDownloads(): void;
   /** Installs the APK at this file:// path. Android stops the app while it replaces it. */
