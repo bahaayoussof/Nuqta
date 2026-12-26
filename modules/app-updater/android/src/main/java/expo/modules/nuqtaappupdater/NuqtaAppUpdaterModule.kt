@@ -1,6 +1,7 @@
 package expo.modules.nuqtaappupdater
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -11,6 +12,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
@@ -21,6 +23,16 @@ import java.io.File
 import java.security.MessageDigest
 
 private const val ACTION_INSTALL_STATUS = "expo.modules.nuqtaappupdater.INSTALL_STATUS"
+private const val DOWNLOAD_POLL_MS = 1000L
+
+/** One of this app's downloads, as Android's DownloadManager has it. */
+private data class Download(
+  val id: Long,
+  val title: String,
+  val status: Int,
+  val localUri: String?,
+  val bytes: Long,
+)
 
 private class UpdaterException(code: String, message: String, cause: Throwable? = null) :
   CodedException(code, message, cause)
@@ -40,6 +52,12 @@ private class UpdaterException(code: String, message: String, cause: Throwable? 
  * declines, E_INSTALL otherwise. A new call ends a previous one that never got its status.
  * confirmPendingInstall shows the kept confirmation and settles the same way, with that install's
  * final status (audit Dec 24, #36: it used to be lost, so a failed install showed nothing).
+ *
+ * downloadApk hands the APK to Android's DownloadManager (Zaki, Dec 26): it goes on while the app
+ * is in the background or closed, and waits out a lost connection instead of starting again, with
+ * Android's own progress notification. Each download is known by its title ("Nuqta 1.2.1"), so a
+ * later launch takes up the one already there. It rejects with E_UNAVAILABLE (no download service),
+ * E_CANCELLED (removed from outside) or E_DOWNLOAD.
  */
 class NuqtaAppUpdaterModule : Module() {
   private var pending: Promise? = null
@@ -49,6 +67,8 @@ class NuqtaAppUpdaterModule : Module() {
   private var confirmIntent: Intent? = null
   /** The session under way: a late status of an older one must not settle the newer install. */
   @Volatile private var currentSession = -1
+  /** Bumped when JavaScript restarts: a thread waiting for the old one stops (not its download). */
+  @Volatile private var generation = 0
 
   private val context: Context
     get() = appContext.reactContext ?: throw UpdaterException("E_UNAVAILABLE", "No context")
@@ -111,6 +131,111 @@ class NuqtaAppUpdaterModule : Module() {
       }
     }
     return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+  }
+
+  private fun downloadManager(): DownloadManager =
+    context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+      ?: throw UpdaterException("E_UNAVAILABLE", "No download service")
+
+  /** This app's own downloads: Android shows an app no one else's. */
+  private fun downloads(dm: DownloadManager): List<Download> {
+    val cursor = dm.query(DownloadManager.Query()) ?: return emptyList()
+    return cursor.use { c ->
+      val id = c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+      val title = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
+      val status = c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+      val localUri = c.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
+      val bytes = c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+      buildList {
+        while (c.moveToNext()) {
+          add(
+            Download(
+              c.getLong(id),
+              c.getString(title) ?: "",
+              c.getInt(status),
+              c.getString(localUri),
+              c.getLong(bytes),
+            ),
+          )
+        }
+      }
+    }
+  }
+
+  /** Still on its way, or finished with its file still there. */
+  private fun usable(download: Download): Boolean =
+    when (download.status) {
+      DownloadManager.STATUS_FAILED -> false
+      DownloadManager.STATUS_SUCCESSFUL -> fileOf(download)?.isFile == true
+      else -> true
+    }
+
+  private fun fileOf(download: Download): File? =
+    download.localUri?.let { Uri.parse(it).path }?.let { File(it) }
+
+  /** Android saves only outside the app's private folders: the file is moved there when done. */
+  private fun enqueue(dm: DownloadManager, url: String, name: String, title: String): Long {
+    try {
+      val folder = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        ?: throw UpdaterException("E_UNAVAILABLE", "No external storage")
+      // An older file of this name would make Android save under another one.
+      File(folder, name).delete()
+      val request = DownloadManager.Request(Uri.parse(url))
+        .setTitle(title)
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+      return dm.enqueue(request)
+    } catch (e: UpdaterException) {
+      throw e
+    } catch (e: Exception) {
+      // The user switched Android's download app off, for one.
+      throw UpdaterException("E_UNAVAILABLE", e.message ?: "Can't start the download", e)
+    }
+  }
+
+  private fun download(url: String, destination: String, title: String, promise: Promise) {
+    val dm = downloadManager()
+    val target = File(Uri.parse(destination).path ?: destination)
+    val mine = downloads(dm)
+    val existing = mine.firstOrNull { it.title == title && usable(it) }
+    // Other versions' downloads, and broken ones, are of no use any more (their files go too).
+    mine.filter { it.id != existing?.id }.forEach { dm.remove(it.id) }
+    val id = existing?.id ?: enqueue(dm, url, target.name, title)
+    follow(dm, id, target, promise)
+  }
+
+  /** Waits for the download to end. Pending, running and paused (no network) just wait. */
+  private fun follow(dm: DownloadManager, id: Long, target: File, promise: Promise) {
+    val started = generation
+    Thread {
+      try {
+        while (started == generation) {
+          val download = downloads(dm).firstOrNull { it.id == id }
+          if (download == null) {
+            // Cancelled from Android's notification, or cleared from its download app.
+            promise.reject(UpdaterException("E_CANCELLED", "Download removed"))
+            return@Thread
+          }
+          when (download.status) {
+            DownloadManager.STATUS_SUCCESSFUL -> {
+              val file = fileOf(download) ?: throw UpdaterException("E_DOWNLOAD", "No file")
+              file.copyTo(target, overwrite = true)
+              dm.remove(id)
+              promise.resolve()
+              return@Thread
+            }
+            DownloadManager.STATUS_FAILED -> {
+              dm.remove(id)
+              promise.reject(UpdaterException("E_DOWNLOAD", "Download failed"))
+              return@Thread
+            }
+            else -> Thread.sleep(DOWNLOAD_POLL_MS)
+          }
+        }
+      } catch (e: Exception) {
+        promise.reject(UpdaterException("E_DOWNLOAD", e.message ?: "Download failed", e))
+      }
+    }.start()
   }
 
   private fun startActivity(intent: Intent) {
@@ -232,12 +357,46 @@ class NuqtaAppUpdaterModule : Module() {
     // JavaScript restarted (an OTA update, a reload): nobody is left to answer, and the receiver
     // would stay registered for the rest of the process.
     OnDestroy {
+      generation += 1
       pending = null
       confirmIntent = null
       stopListening()
     }
 
     Function("versionName") { versionName() }
+
+    /** Downloads the APK to the file:// path `destination`; resolves once it is there. */
+    AsyncFunction("downloadApk") { url: String, destination: String, title: String, promise: Promise ->
+      try {
+        download(url, destination, title, promise)
+      } catch (e: UpdaterException) {
+        promise.reject(e)
+      } catch (e: Exception) {
+        promise.reject(UpdaterException("E_DOWNLOAD", e.message ?: "Download failed", e))
+      }
+    }
+
+    /** Whether Android still holds a download with this title: running, waiting or finished. */
+    Function("hasDownload") { title: String ->
+      runCatching { downloads(downloadManager()).any { it.title == title && usable(it) } }
+        .getOrDefault(false)
+    }
+
+    /** Bytes of the download with this title so far, or -1 when there is none. */
+    Function("downloadedBytes") { title: String ->
+      runCatching {
+        downloads(downloadManager()).firstOrNull { it.title == title && usable(it) }?.bytes?.toDouble()
+      }.getOrNull() ?: -1.0
+    }
+
+    /** Drops every download of this app, with its file. */
+    Function("clearDownloads") {
+      runCatching {
+        val dm = downloadManager()
+        downloads(dm).forEach { dm.remove(it.id) }
+      }
+      Unit
+    }
 
     Function("installerPackageName") { installerPackageName() }
 
