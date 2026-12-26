@@ -98,10 +98,10 @@
       .forEach((el) => el.setAttribute("aria-label", get(el.dataset.i18nAria)));
     document
       .querySelectorAll("[data-src]")
-      .forEach((el) => (el.src = el.dataset.src.replace("{lang}", l)));
+      .forEach((el) => (el.src = el.dataset.src.replace(/\{lang\}/g, l)));
     document
       .querySelectorAll("[data-srcset]")
-      .forEach((el) => (el.srcset = el.dataset.srcset.replace("{lang}", l)));
+      .forEach((el) => (el.srcset = el.dataset.srcset.replace(/\{lang\}/g, l)));
     const btn = nav.querySelector(".lang-btn");
     btn.textContent = t.langToggle;
     btn.lang = l === "ar" ? "en" : "ar";
