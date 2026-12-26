@@ -64,8 +64,8 @@ never a float, and a balance is always worked out from the transactions, never s
   APK on EAS and drafts the GitHub release.
 - **An over-the-air update** (`.github/workflows/ota-update.yml`): JavaScript, text and images only.
   The update reaches APKs with the same native side; the workflow stops when none has it. It gives
-  the update its number (the last one plus one, shown in About) by itself, and waits for an approval
-  once the `ota-release` environment has a required reviewer.
+  the update its number (the app's version and a count, 1.1.0.1, shown in About) by itself, and
+  waits for an approval once the `ota-release` environment has a required reviewer.
 
 Each workflow file explains itself and the secrets it needs at the top.
 

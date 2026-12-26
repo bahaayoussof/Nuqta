@@ -454,12 +454,12 @@ describe('About screen', () => {
       ar.p2,
       'حقوق الأيقونات',
       `الإصدار: \u2066${APP_VERSION}\u2069`,
-      'التحديث: \u20660.0.0\u2069',
+      `التحديث: \u2066${APP_VERSION}\u2069`,
     ];
     const at = order.map((line) => all.indexOf(line));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((x, y) => x - y));
-    expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(1);
+    expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(2);
     expect(all).not.toContain(CREDIT);
     // The three small lines are one group, 8 apart, right after the text (Zaki, Dec 25).
     const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
@@ -519,7 +519,7 @@ describe('About screen', () => {
     await act(async () =>
       longPressable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'longpress' } }),
     );
-    expect(copy).toHaveBeenLastCalledWith(`Nuqta ${APP_VERSION} · OTA 0.0.0`);
+    expect(copy).toHaveBeenLastCalledWith(`Nuqta ${APP_VERSION} · OTA ${APP_VERSION}`);
     expect(texts(tree)).toContain(ar.otaCopied);
   });
 
