@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import { BottomSheet } from '@/design-system/BottomSheet';
@@ -13,7 +13,7 @@ import { createStyles, spacing, useColors } from '@/design-system/tokens';
 import { downloadApkUpdate, installedVersion, retryApkUpdate, useApkUpdate } from './apkUpdate';
 import { downloadLargeUpdate, retryAppUpdate, useAppUpdate } from './appUpdate';
 
-/** Offers closed with ✕, Back or a tap outside: gone until the app starts again (Zaki, Dec 26). */
+/** Offers closed with ✕, Back or a tap outside: gone until they next come back to the app. */
 export const useClosedUpdates = create<{ closed: readonly string[] }>(() => ({ closed: [] }));
 
 interface Offer {
@@ -116,8 +116,8 @@ function megabytes(bytes: number): number {
 
 /**
  * "Update available" over Home (Zaki, Dec 26, in place of the two cards): the version, the size
- * when it is known, and one Update button. It shows each time they land on Home until they update
- * or close it. The checks and the installs run in UpdateRunner, from the app's layout.
+ * when it is known, and one Update button. Closing it lasts until they next come back to the app:
+ * it shows on every return until they update (Zaki, Dec 26). The checks and the installs run in UpdateRunner, from the app's layout.
  */
 export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   const styles = useStyles();
@@ -132,6 +132,12 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
       return () => setFocused(false);
     }, []),
   );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') useClosedUpdates.setState({ closed: [] });
+    });
+    return () => sub.remove();
+  }, []);
   // The last offer stays drawn while the sheet slides out.
   const [last, setLast] = useState(offer);
   if (offer && offer !== last) setLast(offer);

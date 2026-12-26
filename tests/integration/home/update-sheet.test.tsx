@@ -372,22 +372,28 @@ test('on mobile data an update up to 10 MB downloads by itself; a bigger one wai
   expect(texts()).toEqual(offer('13 ميجا'));
 });
 
-test('closed with ✕ it stays closed until the app starts again', async () => {
+test('closed with ✕ it stays closed until they next come back to the app', async () => {
   sizes['https://assets.test/bundle'] = 12 * MB;
   mockCheck.mockResolvedValue(AVAILABLE);
   await show();
   await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
   expect(texts()).toEqual([]);
 
-  // Back to the front, and Home drawn afresh: still closed, and nothing downloaded.
-  await appGoes('active');
+  // Home drawn afresh while they are still in the app: still closed.
   await act(async () => tree!.unmount());
   await show();
   expect(texts()).toEqual([]);
+
+  await appGoes('background');
+  await appGoes('active');
+  expect(texts()).toEqual(offer('13 ميجا'));
   expect(mockFetch).not.toHaveBeenCalled();
 
-  // A new launch starts with nothing closed.
-  await act(async () => useClosedUpdates.setState({ closed: [] }));
+  // And again on the next return, until they update.
+  await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+  expect(texts()).toEqual([]);
+  await appGoes('background');
+  await appGoes('active');
   expect(texts()).toEqual(offer('13 ميجا'));
 });
 
