@@ -21,8 +21,17 @@ import {
   verifyApkFile,
 } from '@/features/updates/apkUpdate';
 import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { updateInBackground, useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
+
+/** The card on Home, with the check that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <ApkUpdateRunner />
+    <ApkUpdateCard />
+  </>
+);
 
 const GOOD_HEX = '0123456789abcdef'.repeat(4);
 
@@ -132,14 +141,14 @@ const flush = () =>
 
 async function show() {
   await act(async () => {
-    tree = create(<ApkUpdateCard />);
+    tree = create(<Ui />);
   });
   await flush();
 }
 
 async function goTo(pathname: string) {
   mockPathname = pathname;
-  await act(async () => tree!.update(<ApkUpdateCard />));
+  await act(async () => tree!.update(<Ui />));
 }
 
 async function appGoes(state: AppStateStatus) {
@@ -737,4 +746,21 @@ test('once the installed APK is the newest, the APK left in the cache is deleted
     idempotent: true,
   });
   expect(mockDeleteAsync).not.toHaveBeenCalledWith('file:///cache/other.txt', expect.anything());
+});
+
+describe('the check runs from the layout, not from Home (Dec 26)', () => {
+  test('a newer APK found while Home is not on screen is on the card as soon as Home shows', async () => {
+    // Only the layout's runner: Home is hidden (a frozen tab), so no card renders yet.
+    await act(async () => {
+      tree = create(<ApkUpdateRunner />);
+    });
+    await flush();
+    expect(useApkUpdate.getState().phase).toBe('available');
+    expect(texts()).toEqual([]);
+    // Home shows: the card is already there, with no new check.
+    const calls = mockHttp.mock.calls.length;
+    await act(async () => tree!.update(<Ui />));
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(mockHttp.mock.calls.length).toBe(calls);
+  });
 });
