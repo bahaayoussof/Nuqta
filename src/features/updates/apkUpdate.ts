@@ -11,26 +11,31 @@ import { reportError } from '@/services/diagnostics/sentry';
  * New APK versions from GitHub Releases, separate from the in-app (OTA) updates in appUpdate.ts.
  * An OTA update can't add native code, so a new native side ships as a new APK; from 1.0.1 the app
  * finds, downloads and installs it itself (owner, 2026-12-19):
- * - Checks the repo's releases when the app starts and then at most daily, only after the OTA
- *   check found nothing (OTA carries hot fixes and always goes first; the two cards never show
+ * - Checks the repo's releases when the app starts, and again every time the app comes back to the
+ *   front (Zaki, Dec 26: a check with no internet used to count and hold the offer for a day). A
+ *   check counts only when GitHub answered; it is conditional (ETag), so an unchanged list costs
+ *   nothing against GitHub's 60 requests an hour. Only after the OTA check found nothing (OTA carries hot fixes and always goes first; the two cards never show
  *   together). Drafts and prereleases are skipped; the newest release with an .apk is compared
  *   with the installed APK's version.
- * - Home shows one card, "Nuqta X is available", with a Download button and no icon. After the
- *   tap the card goes away and the APK downloads in the background. A failure shows a Try again
- *   banner.
+ * - Home shows a sheet with the version change, the size and an Update button (see UpdateSheet).
+ *   After the tap it goes away and the APK downloads in the background. A failure shows the sheet
+ *   again with Try again.
+ * - The download is Android's DownloadManager's where the APK has it (1.2.0 on; Zaki, Dec 26): it
+ *   goes on in the background and after the app is closed, waits out a lost connection, and a
+ *   later launch takes it up without asking again. Older APKs download inside the app.
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
- * - APKs with no native module (1.0.0, sent this code by OTA): the card's Download opens the APK's
- *   GitHub link in the browser, which downloads it, and the card goes away for the rest of that
- *   launch; if the link can't open, the banner offers Try again. Their version is the app
+ * - APKs with no native module (1.0.0, sent this code by OTA): the sheet's Update opens the APK's
+ *   GitHub link in the browser, which downloads it, and the offer goes away for the rest of that
+ *   launch; if the link can't open, the sheet offers Try again. Their version is the app
  *   config's: an OTA keeps the APK's version, because the bump lands only with native changes.
  * - Off in development, outside Android, and when Google Play installed the app (Play updates it).
  *
  * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or busy in the
  *   background: downloading, downloaded, installing).
- * - `available`: a newer APK; Home's card offers Download.
- * - `failed`: the download or the install failed; Home's banner offers Try again.
+ * - `available`: a newer APK; Home's sheet offers Update.
+ * - `failed`: the download or the install failed; Home's sheet offers Try again.
  *
  * Integrity: before any install, the downloaded APK is verified against the release's
  * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
@@ -52,8 +57,13 @@ export type ApkUpdatePhase =
 
 export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/releases?per_page=20';
 
-/** After the first check of a launch, checks again at most this often. */
-export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/**
+ * After GitHub answered, the next check waits at least this long, so flicking out of the app and
+ * back doesn't ask GitHub twice in a row; past it, every return to the app checks (Zaki, Dec 26:
+ * "كل مرة أرجع"). A check that got no answer (no internet, a timeout, a GitHub error or its rate
+ * limit) doesn't count: the next return checks again.
+ */
+export const APK_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** How long GitHub may take to list the releases: no answer must not block the updater. */
 export const RELEASES_TIMEOUT_MS = 30 * 1000;
@@ -80,6 +90,10 @@ interface ApkUpdateState {
   awaitingPermission: boolean;
   /** Android kept its confirmation screen while the app was in the background. */
   confirmPending: boolean;
+  /** The user asked for this download on the sheet: the sheet takes it from there. */
+  tapped: boolean;
+  /** How much of the download is in, 0 to 99; null before the first bytes. */
+  percent: number | null;
 }
 
 const initial: ApkUpdateState = {
@@ -91,13 +105,24 @@ const initial: ApkUpdateState = {
   openedVersion: null,
   awaitingPermission: false,
   confirmPending: false,
+  tapped: false,
+  percent: null,
 };
 
 export const useApkUpdate = create<ApkUpdateState>(() => ({ ...initial }));
 
 export function resetApkUpdate(): void {
   useApkUpdate.setState({ ...initial });
+  listTag = null;
+  listRelease = null;
 }
+
+/**
+ * The last release list GitHub sent, by its ETag: the next check asks "changed since?", and a 304
+ * (unchanged) reuses it. GitHub doesn't count a 304 against the 60 requests an hour an IP may make.
+ */
+let listTag: string | null = null;
+let listRelease: ApkRelease | null = null;
 
 /** APK updates run only in release builds on Android that Google Play didn't install. */
 export function apkUpdatesEnabled(): boolean {
@@ -295,25 +320,94 @@ export const STUCK_INSTALL_MS = 10_000;
 /** Bumped by every install and by giving one up: a late answer of an older one changes nothing. */
 let installAttempt = 0;
 
+/** The name Android's download notification shows, and how a later launch knows the download. */
+const downloadTitle = (version: string) => `Nuqta ${version}`;
+
+/** Whether Android still holds this version's download (the app was closed meanwhile). */
+function hasDownload(version: string): boolean {
+  try {
+    return NuqtaAppUpdater?.hasDownload?.(downloadTitle(version)) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Stores the download's progress, only when the whole number changes. */
+function showPercent(bytes: number, total: number): void {
+  if (!(total > 0) || !(bytes >= 0)) return;
+  const percent = Math.min(99, Math.floor((bytes / total) * 100));
+  if (percent !== useApkUpdate.getState().percent) useApkUpdate.setState({ percent });
+}
+
+/** How often Android's download is asked how far it is. */
+export const DOWNLOAD_PROGRESS_MS = 500;
+
+/** Bytes of this version's download Android has in, or -1 when it can't say. */
+function heldBytes(version: string): number {
+  try {
+    return NuqtaAppUpdater?.downloadedBytes?.(downloadTitle(version)) ?? -1;
+  } catch {
+    return -1;
+  }
+}
+
+/** Downloads the APK to `path` and gives its file URI. */
+async function fetchApk(release: ApkRelease, path: string): Promise<string> {
+  await FileSystem.deleteAsync(path, { idempotent: true });
+  if (typeof NuqtaAppUpdater?.downloadApk === 'function') {
+    const poll = setInterval(
+      () => showPercent(heldBytes(release.version), release.size),
+      DOWNLOAD_PROGRESS_MS,
+    );
+    try {
+      await NuqtaAppUpdater.downloadApk(release.url, path, downloadTitle(release.version));
+      return path;
+    } catch (e) {
+      // Android's download service is off or missing: download inside the app, as before.
+      if ((e as { code?: string }).code !== 'E_UNAVAILABLE') throw e;
+    } finally {
+      clearInterval(poll);
+    }
+  }
+  const result = await FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
+    showPercent(data.totalBytesWritten, data.totalBytesExpectedToWrite || release.size),
+  ).downloadAsync();
+  if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
+  return result.uri;
+}
+
 async function check(now: number): Promise<void> {
-  useApkUpdate.setState({ lastCheckAt: now });
   let release: ApkRelease | null = null;
   try {
     release = await withTimeout(RELEASES_TIMEOUT_MS, async (signal) => {
       const res = await fetch(RELEASES_URL, {
-        headers: { Accept: 'application/vnd.github+json' },
+        headers: {
+          Accept: 'application/vnd.github+json',
+          ...(listTag ? { 'If-None-Match': listTag } : null),
+        },
         signal,
       });
+      if (res.status === 304 && listTag) return listRelease;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return pickRelease(await res.json());
+      const picked = pickRelease(await res.json());
+      listTag = res.headers?.get?.('etag') ?? null;
+      listRelease = picked;
+      return picked;
     });
   } catch {
-    return; // Offline, rate-limited or no answer: say nothing, try again on a later check.
+    // Offline, rate-limited or no answer: say nothing, and don't count it, so the next return to
+    // the app checks again.
+    return;
   }
+  // GitHub answered: this counts as a check.
+  useApkUpdate.setState({ lastCheckAt: now });
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
     // Up to date: an APK left from the update that installed it (or an older one) can go.
-    if (NuqtaAppUpdater && installed) await cleanupOldApks(null);
+    if (NuqtaAppUpdater && installed) {
+      NuqtaAppUpdater.clearDownloads?.();
+      await cleanupOldApks(null);
+    }
     return;
   }
   if (!NuqtaAppUpdater) {
@@ -332,12 +426,21 @@ async function check(now: number): Promise<void> {
     await afterDownload();
     return;
   }
+  // Android holds this version's download (tapped before the app was closed): take it up.
+  if (hasDownload(release.version)) {
+    // Still coming in: the sheet shows it, as after the tap. Already in: it installs on leaving,
+    // not the moment the app opens.
+    const held = heldBytes(release.version);
+    useApkUpdate.setState({ release, fileUri: null, tapped: held >= 0 && held < release.size });
+    await download();
+    return;
+  }
   useApkUpdate.setState({ phase: 'available', release, fileUri: null, failedStep: null });
 }
 
 /**
- * Looks for a newer APK, at most daily after the first check of a launch (or `force`). The caller
- * runs it only when the OTA side has nothing to show.
+ * Looks for a newer APK, unless GitHub answered less than a minute ago (or `force`). The caller runs
+ * it only when the OTA side has nothing to show.
  */
 export function checkApkUpdate(now: number = Date.now(), force = false): Promise<void> {
   if (!apkUpdatesEnabled()) return Promise.resolve();
@@ -353,19 +456,19 @@ async function download(): Promise<void> {
   const { release } = useApkUpdate.getState();
   if (!release) return;
   const path = apkPath(release.version);
-  useApkUpdate.setState({ phase: 'downloading', failedStep: null });
+  useApkUpdate.setState({ phase: 'downloading', failedStep: null, percent: null });
   try {
-    await FileSystem.deleteAsync(path, { idempotent: true });
-    const result = await FileSystem.createDownloadResumable(release.url, path).downloadAsync();
-    if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
-    useApkUpdate.setState({ phase: 'downloaded', fileUri: result.uri });
+    const fileUri = await fetchApk(release, path);
+    await cleanupOldApks(release.version);
+    useApkUpdate.setState({ phase: 'downloaded', fileUri });
   } catch {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
     return;
   }
-  await cleanupOldApks(release.version);
-  await afterDownload();
+  // Asked for on the sheet: it installs from there while it is open (`applyApkUpdate`), and a
+  // silent one installs on leaving either way. Android's screen never opens over something else.
+  if (!useApkUpdate.getState().tapped) await afterDownload();
 }
 
 /** No native module: open the APK's link in the browser, which downloads it. */
@@ -380,11 +483,12 @@ async function openInBrowser(): Promise<void> {
   }
 }
 
-/** Home card's Download: the card goes away and the APK downloads in the background. */
+/** The sheet's Update: the APK downloads, and the sheet shows it coming in until it is closed. */
 export function downloadApkUpdate(): Promise<void> {
   if (!apkUpdatesEnabled() || useApkUpdate.getState().phase !== 'available') {
     return Promise.resolve();
   }
+  if (NuqtaAppUpdater) useApkUpdate.setState({ tapped: true });
   return run(NuqtaAppUpdater ? download : openInBrowser);
 }
 
@@ -393,7 +497,7 @@ export function downloadApkUpdate(): Promise<void> {
  * user leaves the app (`installApkOnLeave`). Otherwise ask now: Settings for the one-time OK, or
  * Android's install screen.
  */
-async function afterDownload(): Promise<void> {
+async function afterDownload(stillThere?: () => boolean): Promise<void> {
   if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return;
   if (NuqtaAppUpdater.canInstallSilently()) return;
   if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
@@ -401,7 +505,21 @@ async function afterDownload(): Promise<void> {
     NuqtaAppUpdater.openInstallPermissionSettings();
     return;
   }
-  await install();
+  await install(stillThere);
+}
+
+/**
+ * Installs a download the user is watching on the sheet, or whose Update they tapped again:
+ * with no screen where Android allows it (it closes the app), else its Settings switch or its
+ * install screen. `stillThere` is asked again right before, so nothing opens over a form.
+ */
+export async function applyApkUpdate(stillThere: () => boolean = () => true): Promise<void> {
+  await running;
+  const { phase, awaitingPermission, confirmPending } = useApkUpdate.getState();
+  if (!NuqtaAppUpdater || phase !== 'downloaded' || awaitingPermission || confirmPending) return;
+  if (!stillThere()) return;
+  if (NuqtaAppUpdater.canInstallSilently()) return run(() => install(stillThere));
+  return run(() => afterDownload(stillThere));
 }
 
 /**
@@ -487,6 +605,8 @@ async function followInstall(
     useApkUpdate.setState({
       phase: 'downloaded',
       confirmPending: result === 'pending_user_action',
+      // Installed: nothing left to show for it in the moment before Android stops the app.
+      ...(result === 'success' ? { tapped: false } : null),
     });
   } catch (e) {
     if (attempt !== installAttempt) return;
@@ -535,21 +655,22 @@ export function resumeApkUpdate(): Promise<void> {
   if (!awaitingPermission) return Promise.resolve();
   useApkUpdate.setState({ awaitingPermission: false });
   if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
-    // They came back without allowing it: the banner offers to try again.
+    // They came back without allowing it: the sheet offers to try again.
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
     return Promise.resolve();
   }
-  return run(afterDownload);
+  return run(() => afterDownload());
 }
 
-/** The banner's Try again: downloads again, or installs again what is already downloaded. */
+/** The sheet's Try again: downloads again, or installs again what is already downloaded. */
 export function retryApkUpdate(): Promise<void> {
   const { phase, failedStep, fileUri } = useApkUpdate.getState();
   if (phase !== 'failed') return Promise.resolve();
   if (failedStep === 'open') return run(openInBrowser);
+  useApkUpdate.setState({ tapped: true });
   if (failedStep === 'install' && fileUri) {
     useApkUpdate.setState({ phase: 'downloaded', failedStep: null });
-    return run(afterDownload);
+    return run(() => afterDownload());
   }
   useApkUpdate.setState({ phase: 'available' });
   return run(download);

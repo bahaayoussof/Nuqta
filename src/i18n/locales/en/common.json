@@ -12,7 +12,8 @@
     "any": "Add",
     "person": "Person",
     "transaction": "Transaction",
-    "occasion": "Occasion"
+    "occasion": "Occasion",
+    "import": "Import from a sheet"
   },
   "currency": {
     "EGP": "EGP"

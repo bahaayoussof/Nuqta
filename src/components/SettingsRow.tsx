@@ -117,7 +117,19 @@ export function SettingsRow({
         // Label at its natural width, trailing element at its own width; when both don't fit
         // (large font) the trailing element wraps to a second line instead of squeezing.
         <View style={styles.wrapLine} onLayout={onContentLayout}>
-          {labelText}
+          {caption ? (
+            // The caption sits under the label, with the trailing element beside both (1.2.0).
+            <View style={styles.labelBlock}>
+              {labelText}
+              <Text
+                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
+              >
+                {caption}
+              </Text>
+            </View>
+          ) : (
+            labelText
+          )}
           <View style={styles.trailing}>{trailing}</View>
         </View>
       ) : (
@@ -186,6 +198,11 @@ const useStyles = createStyles((t) => ({
     alignItems: 'center',
     columnGap: spacing.space3,
     rowGap: spacing.space2,
+  },
+  // Label and caption together beside a trailing element; shrinks so the element keeps its width.
+  labelBlock: {
+    flexShrink: 1,
+    alignItems: 'flex-start',
   },
   label: {
     fontFamily: t.fontFamily,

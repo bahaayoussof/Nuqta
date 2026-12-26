@@ -1,15 +1,18 @@
-// APK updates from GitHub Releases (Dec 19), from 1.0.1: Home shows "Nuqta X is available" with
-// one Download button and no icon; after the tap the card goes away and the APK downloads in the
-// background; a failure shows Try again. Once downloaded it installs with no screen when the user
-// leaves the app from a tab (Android 12+, one-time OK given), or Android asks right away. OTA
-// updates always go first: the two cards never show together. Also the OTA Wi-Fi rule: on Wi-Fi an
-// update downloads by itself, on mobile data it waits for a tap.
+// APK updates from GitHub Releases (Dec 19), from 1.0.1: Home's "Update available" sheet names the
+// two versions and the size, with one Update button (UpdateSheet, Dec 26); after the tap it closes
+// and the APK downloads in the background; a failure shows Try again. Once downloaded it installs
+// with no screen when the user leaves the app from a tab (Android 12+, one-time OK given), or
+// Android asks right away. OTA updates always go first. Also the OTA network rule: on Wi-Fi an
+// update downloads by itself, on mobile data up to 10 MB does, a bigger one waits for a tap.
 import { AppState, type AppStateStatus, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Sentry from '@sentry/react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import {
+  APK_CHECK_INTERVAL_MS,
+  DOWNLOAD_PROGRESS_MS,
   isNewer,
   HASH_FETCH_TIMEOUT_MS,
   parseSha256File,
@@ -20,9 +23,18 @@ import {
   useApkUpdate,
   verifyApkFile,
 } from '@/features/updates/apkUpdate';
-import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
+import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { updateInBackground, useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
+
+/** The sheet on Home, with the check that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <ApkUpdateRunner />
+    <UpdateSheet />
+  </>
+);
 
 const GOOD_HEX = '0123456789abcdef'.repeat(4);
 
@@ -46,6 +58,8 @@ jest.mock('../../../modules/app-updater', () => ({
 }));
 
 const mockDownload = jest.fn();
+type Progress = (d: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => void;
+let mockProgress: Progress | undefined;
 const mockCreateDownload = jest.fn((url: string, path: string) => ({
   downloadAsync: () => mockDownload(url, path),
 }));
@@ -57,7 +71,10 @@ jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: (p: string) => mockInfo(p),
   deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
   readDirectoryAsync: (p: string) => mockReadDir(p),
-  createDownloadResumable: (url: string, path: string) => mockCreateDownload(url, path),
+  createDownloadResumable: (url: string, path: string, _o: unknown, onData: Progress) => {
+    mockProgress = onData;
+    return mockCreateDownload(url, path);
+  },
 }));
 
 const mockCheck = jest.fn();
@@ -71,7 +88,19 @@ jest.mock('expo-updates', () => ({
   reloadAsync: jest.fn(),
 }));
 let mockPathname = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+let mockBlur: (() => void) | void;
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
+  // Home is the focused screen; a test leaves it by calling `mockBlur`.
+  useFocusEffect: (effect: () => () => void) =>
+    jest.requireActual('react').useEffect(() => {
+      mockBlur = effect();
+      return mockBlur;
+    }, [effect]),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 
 const APK = 'https://github.com/bahaayoussof/Nuqta/releases/download/v1.0.2/nuqta-v1.0.2.apk';
 const release = (tag: string, extra: Record<string, unknown> = {}) => ({
@@ -116,9 +145,43 @@ const mockHttp = jest.fn(async (url: string, init?: { method?: string }) => {
   };
 });
 
-const AVAILABLE = 'نسخة 1.0.2 من نقطة متاحة';
+const AVAILABLE = ['تحديث متاح', 'الإصدار', '\u2066v1.0.2 • 26 MB\u2069', 'تحديث'];
 const FAILED_DOWNLOAD = 'تحديث نقطة ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const FAILED_INSTALL = 'تحديث نقطة ماتسطّبش. جرّب تاني.';
+
+/** The sheet while the download is coming in: no button, the row fills. */
+const coming = (label: string) => ['تحديث متاح', 'الإصدار', '\u2066v1.0.2 • 26 MB\u2069', label];
+const fill = () => tree!.root.findAll((n) => n.props.testID === 'update-fill' && !!n.type)[0];
+const close = () => act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+/** A download that stays on its way until the test finishes it. */
+function held() {
+  let finish!: (uri?: string) => void;
+  mockDownload.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = (uri = 'file:///cache/nuqta-1.0.2.apk') => resolve({ status: 200, uri });
+    }),
+  );
+  return async () => {
+    await act(async () => finish());
+    await flush();
+  };
+}
+
+/** Downloads with the sheet closed meanwhile: the install waits for a leave. */
+async function downloadClosed() {
+  const finish = held();
+  await press();
+  await close();
+  await finish();
+}
+
+const failed = (message: string) => [
+  'تحديث متاح',
+  'الإصدار',
+  '\u2066v1.0.2 • 26 MB\u2069',
+  message,
+  'حاول تاني',
+];
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
 const realFetch = globalThis.fetch;
@@ -132,14 +195,14 @@ const flush = () =>
 
 async function show() {
   await act(async () => {
-    tree = create(<ApkUpdateCard />);
+    tree = create(<Ui />);
   });
   await flush();
 }
 
 async function goTo(pathname: string) {
   mockPathname = pathname;
-  await act(async () => tree!.update(<ApkUpdateCard />));
+  await act(async () => tree!.update(<Ui />));
 }
 
 async function appGoes(state: AppStateStatus) {
@@ -148,7 +211,11 @@ async function appGoes(state: AppStateStatus) {
   await flush();
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+/** What the sheet says while it is up; nothing while it is closed. */
+const texts = () => {
+  const sheet = tree!.root.findAllByType(BottomSheet)[0];
+  return sheet?.props.visible ? sheet.findAllByType(Text).map((n) => String(n.props.children)) : [];
+};
 const press = async () => {
   await act(async () => tree!.root.findByType(Button).props.onPress());
   await flush();
@@ -171,10 +238,13 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  useClosedUpdates.setState({ closed: [] });
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
   jest.clearAllMocks();
+  mockProgress = undefined;
+  AppState.currentState = 'active'; // a test that left the app doesn't leak into the next
   resetApkUpdate();
   // The OTA check already ran and found nothing.
   useAppUpdate.setState({ phase: 'idle', lastCheckAt: 1, sizeBytes: null, approved: false });
@@ -334,10 +404,10 @@ describe('verifyApkFile', () => {
   });
 });
 
-test('a newer APK shows the card with one Download button and no icon', async () => {
+test('a newer APK opens the sheet with the versions, the size and one Update button', async () => {
   await show();
   expect(mockHttp).toHaveBeenCalledWith(RELEASES_URL, expect.anything());
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 });
 
 test('nothing shows when the installed APK is the newest', async () => {
@@ -360,27 +430,49 @@ test('waits while the OTA side has anything to show, and never shows with it', a
 
   await act(async () => useAppUpdate.setState({ phase: 'idle' }));
   await flush();
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 
+  // The OTA goes first: its sheet, not the APK's.
   await act(async () => useAppUpdate.setState({ phase: 'large', sizeBytes: 12_000_000 }));
   await flush();
+  expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206612 MB\u2069', 'تحديث']);
+});
+
+test('after Update the row fills as the download comes in', async () => {
+  await show();
+  const finish = held();
+  await press();
+  expect(mockCreateDownload).toHaveBeenCalledWith(APK, 'file:///cache/nuqta-1.0.2.apk');
+  expect(texts()).toEqual(coming('جاري التحميل'));
+
+  await act(async () =>
+    mockProgress!({ totalBytesWritten: 16_740_000, totalBytesExpectedToWrite: 27_000_000 }),
+  );
+  expect(texts()).toEqual(coming('جاري التحميل 62%'));
+  expect(JSON.stringify(fill().props.style)).toContain('"width":"62%"');
+  await finish();
+});
+
+test('an open sheet installs as soon as the download is in', async () => {
+  await show();
+  const finish = held();
+  await press();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await finish();
+  expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
   expect(texts()).toEqual([]);
 });
 
-test('Download hides the card; with no screen needed it installs when the user leaves from a tab', async () => {
+test('closed during the download, it installs only when they leave from a tab', async () => {
   await show();
-  let finish!: (v: unknown) => void;
-  mockDownload.mockReturnValueOnce(new Promise((r) => (finish = r)));
+  const finish = held();
   await press();
-  expect(mockCreateDownload).toHaveBeenCalledWith(APK, 'file:///cache/nuqta-1.0.2.apk');
-  expect(texts()).toEqual([]); // downloading in the background, no card
-
-  await act(async () => finish({ status: 200, uri: 'file:///cache/nuqta-1.0.2.apk' }));
-  await flush();
-  expect(useApkUpdate.getState().phase).toBe('downloaded');
-  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await close();
+  expect(texts()).toEqual([]);
 
   await goTo('/transaction/new');
+  await finish();
+  expect(useApkUpdate.getState().phase).toBe('downloaded');
   await appGoes('background');
   expect(mockUpdater.installApk).not.toHaveBeenCalled();
 
@@ -390,11 +482,53 @@ test('Download hides the card; with no screen needed it installs when the user l
   expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
 });
 
+test('on another screen (adding something) when it is in: nothing installs', async () => {
+  await show();
+  const finish = held();
+  await press();
+  await act(async () => mockBlur?.());
+  await goTo('/transaction/new');
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+});
+
+test('the app left during the download: not installed on the return, but on the next leave', async () => {
+  await show();
+  const finish = held();
+  await press();
+  await appGoes('background');
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await appGoes('active');
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+});
+
+test('Android’s screen never opens over something else: the sheet offers it later', async () => {
+  mockUpdater.canInstallSilently.mockReturnValue(false);
+  await show();
+  const finish = held();
+  await press();
+  await close();
+  await finish();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(mockUpdater.openInstallPermissionSettings).not.toHaveBeenCalled();
+
+  await appGoes('background');
+  await appGoes('active');
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(texts()).toEqual(AVAILABLE);
+  await press();
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+  expect(mockCreateDownload).toHaveBeenCalledTimes(1);
+});
+
 // Audit Dec 24, #11: the install waits for the backup and then for the file's hash. If the user is
 // back by then, Android would close the app in their hands.
 test('back in the app before the hash is ready: nothing installs until they leave again', async () => {
   await show();
-  await press();
+  await downloadClosed();
   let hashed!: (hex: string) => void;
   mockUpdater.sha256File.mockReturnValueOnce(new Promise((resolve) => (hashed = resolve)));
   sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk`;
@@ -440,7 +574,7 @@ test('coming back without the OK shows Try again, which asks again', async () =>
   await show();
   await press();
   await appGoes('active');
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 
   await press();
   expect(mockUpdater.openInstallPermissionSettings).toHaveBeenCalledTimes(2);
@@ -450,7 +584,7 @@ test('coming back without the OK shows Try again, which asks again', async () =>
 test('a confirmation Android kept while the app was away shows when it is back', async () => {
   mockUpdater.installApk.mockResolvedValue('pending_user_action');
   await show();
-  await press();
+  await downloadClosed();
   await goTo('/');
   await appGoes('background');
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
@@ -471,11 +605,11 @@ test.each([
   mockUpdater.installApk.mockResolvedValueOnce('pending_user_action');
   mockUpdater.confirmPendingInstall.mockImplementationOnce(answer);
   await show();
-  await press();
+  await downloadClosed();
   await goTo('/');
   await appGoes('background');
   await appGoes('active');
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 
   await press(); // Try again starts a new install from the APK already downloaded
   await appGoes('background');
@@ -488,7 +622,7 @@ test.each([
 test('an install Android never answers shows Try again once the app is back, and installs again', async () => {
   mockUpdater.installApk.mockReturnValueOnce(new Promise(() => undefined));
   await show();
-  await press();
+  await downloadClosed();
   await goTo('/');
   await appGoes('background');
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
@@ -511,7 +645,7 @@ test('an install Android never answers shows Try again once the app is back, and
   expect(giveUp).toBeDefined();
   await act(async () => giveUp!());
   await flush();
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 
   await press(); // Try again: the APK is still there, so it installs on the next leave
   await appGoes('background');
@@ -523,14 +657,14 @@ test('a declined install shows Try again', async () => {
   mockUpdater.installApk.mockRejectedValue(Object.assign(new Error('no'), { code: 'E_CANCELLED' }));
   await show();
   await press();
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 });
 
 test('a failed download shows Try again, which downloads again', async () => {
   mockDownload.mockRejectedValueOnce(new Error('offline'));
   await show();
   await press();
-  expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
 
   await press();
   expect(mockCreateDownload).toHaveBeenCalledTimes(2);
@@ -569,7 +703,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
     expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk', {
       idempotent: true,
     });
@@ -603,7 +737,7 @@ describe('hash verification before install', () => {
     const updater = mockUpdater as unknown as { sha256File?: unknown };
     delete updater.sha256File;
     await show();
-    await press();
+    await downloadClosed();
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
@@ -621,7 +755,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
     expect(capture()).not.toHaveBeenCalled();
 
     await press();
@@ -638,7 +772,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_INSTALL));
     expect(capture()).not.toHaveBeenCalled(); // a bad connection is not a bug
 
     sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk\n`;
@@ -656,7 +790,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_INSTALL));
     expect(capture()).toHaveBeenCalledTimes(1);
     expect(capture().mock.calls[0][0].message).toContain('malformed');
   });
@@ -672,7 +806,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
   });
 });
 
@@ -699,7 +833,7 @@ test('English copy', async () => {
     await i18n.changeLanguage('en');
   });
   await show();
-  expect(texts()).toEqual(['Nuqta 1.0.2 is available', 'Download']);
+  expect(texts()).toEqual(['Update available', 'Version', '\u2066v1.0.2 • 26 MB\u2069', 'Update']);
 });
 
 describe('OTA updates and the network (APKs with the native updater)', () => {
@@ -719,11 +853,21 @@ describe('OTA updates and the network (APKs with the native updater)', () => {
     expect(useAppUpdate.getState().phase).toBe('ready');
   });
 
-  test('on mobile data even a small update waits for a tap', async () => {
+  test('on mobile data an update up to 10 MB downloads by itself', async () => {
     mockUpdater.isUnmeteredNetwork.mockReturnValue(false);
     await act(async () => updateInBackground(1_000));
+    expect(mockFetchUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('on mobile data an update over 10 MB waits for a tap', async () => {
+    mockUpdater.isUnmeteredNetwork.mockReturnValue(false);
+    mockHttp.mockImplementationOnce(async () => ({
+      ok: true,
+      headers: { get: () => String(12 * 1024 * 1024) },
+    }));
+    await act(async () => updateInBackground(1_000));
     expect(mockFetchUpdate).not.toHaveBeenCalled();
-    expect(useAppUpdate.getState()).toMatchObject({ phase: 'large', sizeBytes: 1000 });
+    expect(useAppUpdate.getState()).toMatchObject({ phase: 'large', sizeBytes: 12 * 1024 * 1024 });
   });
 });
 
@@ -737,4 +881,180 @@ test('once the installed APK is the newest, the APK left in the cache is deleted
     idempotent: true,
   });
   expect(mockDeleteAsync).not.toHaveBeenCalledWith('file:///cache/other.txt', expect.anything());
+});
+
+describe('the check runs from the layout, not from Home (Dec 26)', () => {
+  test('a newer APK found while Home is not on screen is on the card as soon as Home shows', async () => {
+    // Only the layout's runner: Home is hidden (a frozen tab), so no card renders yet.
+    await act(async () => {
+      tree = create(<ApkUpdateRunner />);
+    });
+    await flush();
+    expect(useApkUpdate.getState().phase).toBe('available');
+    expect(texts()).toEqual([]);
+    // Home shows: the card is already there, with no new check.
+    const calls = mockHttp.mock.calls.length;
+    await act(async () => tree!.update(<Ui />));
+    expect(texts()).toEqual(AVAILABLE);
+    expect(mockHttp.mock.calls.length).toBe(calls);
+  });
+});
+
+describe('checking again (Dec 26: a check with no internet held the card for a day)', () => {
+  const releaseCalls = () => mockHttp.mock.calls.filter(([url]) => url === RELEASES_URL).length;
+  /** The card goes away as if seen, keeping what the check remembers (its ETag). */
+  const resetCardOnly = () =>
+    useApkUpdate.setState({ phase: 'idle', release: null, fileUri: null });
+
+  test("no internet on the first check: it doesn't count, and coming back to the app checks again", async () => {
+    mockHttp.mockImplementationOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+    await show();
+    expect(texts()).toEqual([]);
+    expect(useApkUpdate.getState().lastCheckAt).toBeNull();
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual(AVAILABLE);
+  });
+
+  test('every return to the app checks again, past a one-minute gap after GitHub answered', async () => {
+    const start = 1_000_000_000_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    releases = [releaseWithHash('v1.0.1')]; // nothing newer yet
+    await show();
+    expect(releaseCalls()).toBe(1);
+    expect(texts()).toEqual([]);
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')]; // published meanwhile
+    await appGoes('background');
+    await appGoes('active');
+    expect(releaseCalls()).toBe(1); // straight back: no second request in the same minute
+    now.mockReturnValue(start + APK_CHECK_INTERVAL_MS);
+    await appGoes('background');
+    await appGoes('active');
+    expect(releaseCalls()).toBe(2);
+    expect(texts()).toEqual(AVAILABLE);
+  });
+
+  test("GitHub's rate limit doesn't count as a check either", async () => {
+    mockHttp.mockImplementationOnce(async () => ({ ok: false, status: 403 }) as never);
+    await show();
+    expect(useApkUpdate.getState().lastCheckAt).toBeNull();
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual(AVAILABLE);
+  });
+
+  test('an unchanged list (304) reuses the last answer', async () => {
+    const start = 1_000_000_000_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    mockHttp.mockImplementationOnce(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          headers: { get: (h: string) => (h.toLowerCase() === 'etag' ? '"v1"' : null) },
+          json: async () => releases,
+        }) as never,
+    );
+    await show();
+    expect(texts()).toEqual(AVAILABLE);
+    await act(async () => resetCardOnly());
+    now.mockReturnValue(start + APK_CHECK_INTERVAL_MS);
+    mockHttp.mockImplementationOnce(async (_url, init) => {
+      const headers = (init as { headers?: Record<string, string> } | undefined)?.headers;
+      expect(headers?.['If-None-Match']).toBe('"v1"');
+      return { ok: false, status: 304 } as never;
+    });
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual(AVAILABLE);
+  });
+});
+
+// Zaki, Dec 26: from 1.2.0 Android's DownloadManager downloads the APK, so leaving or closing the
+// app doesn't cut it off.
+describe("Android's download manager (APKs from 1.2.0)", () => {
+  const native = mockUpdater as typeof mockUpdater & {
+    downloadApk?: jest.Mock;
+    hasDownload?: jest.Mock;
+    downloadedBytes?: jest.Mock;
+    clearDownloads?: jest.Mock;
+  };
+  const path = 'file:///cache/nuqta-1.0.2.apk';
+
+  beforeEach(() => {
+    native.downloadApk = jest.fn(async () => undefined);
+    native.hasDownload = jest.fn(() => false);
+    native.downloadedBytes = jest.fn(() => -1);
+    native.clearDownloads = jest.fn();
+  });
+
+  afterEach(() => {
+    delete native.downloadApk;
+    delete native.hasDownload;
+    delete native.downloadedBytes;
+    delete native.clearDownloads;
+  });
+
+  test('Update hands the APK to Android, and it installs on leave as before', async () => {
+    await show();
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledWith(APK, path, 'Nuqta 1.0.2');
+    expect(mockCreateDownload).not.toHaveBeenCalled();
+    expect(useApkUpdate.getState()).toMatchObject({ phase: 'downloaded', fileUri: path });
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).toHaveBeenCalledWith(path);
+  });
+
+  test('a download Android still holds is taken up on the next launch, with no new tap', async () => {
+    native.hasDownload!.mockReturnValue(true);
+    await show();
+    expect(native.hasDownload).toHaveBeenCalledWith('Nuqta 1.0.2');
+    expect(native.downloadApk).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual([]);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('the row fills from what Android says it has in', async () => {
+    let finish!: () => void;
+    native.downloadApk!.mockReturnValueOnce(new Promise<void>((r) => (finish = r)));
+    native.downloadedBytes!.mockReturnValue(16_740_000);
+    await show();
+    await press();
+    await act(async () => new Promise((r) => setTimeout(r, DOWNLOAD_PROGRESS_MS + 100)));
+    expect(native.downloadedBytes).toHaveBeenCalledWith('Nuqta 1.0.2');
+    expect(texts()).toEqual(coming('جاري التحميل 62%'));
+    await act(async () => finish());
+    await flush();
+  });
+
+  test('a failed download shows Try again', async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('failed'), { code: 'E_DOWNLOAD' }),
+    );
+    await show();
+    await press();
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledTimes(2);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test("with Android's download service off, the app downloads it itself", async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('off'), { code: 'E_UNAVAILABLE' }),
+    );
+    await show();
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledWith(APK, path);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('once up to date, the downloads Android holds are dropped', async () => {
+    mockUpdater.versionName.mockReturnValue('1.0.2');
+    await show();
+    expect(native.clearDownloads).toHaveBeenCalledTimes(1);
+  });
 });

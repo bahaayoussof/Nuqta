@@ -8,6 +8,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
 import { FilterChips } from '@/components/FilterChips';
 import { PersonRow } from '@/features/persons/PersonRow';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
@@ -112,7 +113,11 @@ export default function PersonsScreen() {
   const saved = useMutationToast(personsMutationKeys.save);
   const deleted = useMutationToast(personsMutationKeys.archive);
 
-  const addPerson = () => router.push('/person/new' as Href);
+  const openAddPerson = () => router.push('/person/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const empty = !loading && !error && counts.all === 0;
+  const addPerson = () => (empty ? setAdding(true) : openAddPerson());
   const addRef = useRef<ViewInstance>(null);
   const searchRef = useRef<ViewInstance>(null);
   const cardRef = useRef<ViewInstance>(null);
@@ -130,19 +135,8 @@ export default function PersonsScreen() {
       />
     );
   } else if (counts.all === 0) {
-    body = (
-      <StateView
-        icon="users"
-        title={t('empty.title')}
-        body={t('empty.body')}
-        action={{ label: t('empty.action'), onPress: addPerson }}
-        // An empty notebook can start from a sheet (Zaki, Dec 25); back from the import lands here.
-        secondaryAction={{
-          label: t('empty.import'),
-          onPress: () => router.push('/(app)/sheet-import' as Href),
-        }}
-      />
-    );
+    // No buttons here: the FAB adds, or imports from a sheet (Zaki, Dec 26).
+    body = <StateView icon="users" title={t('empty.title')} body={t('empty.body')} />;
   } else if (total === 0) {
     body = (
       <StateView
@@ -214,6 +208,13 @@ export default function PersonsScreen() {
         </ToastOverlay>
         <Fab ref={addRef} accessibilityLabel={t('common:add.person')} onPress={addPerson} />
       </View>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="userPlus"
+        label={t('common:add.person')}
+        onAdd={openAddPerson}
+      />
       <SectionTour
         id="persons"
         ready={!loading && !error}

@@ -1,12 +1,12 @@
-// In-app updates (EAS Update, Dec 19): updates carry hot fixes. One of up to 10 MB downloads by
-// itself and Home's banner says so; a bigger one shows its size and a Download button. One whose
-// size cannot be read waits for Download too, unless the network is known to be Wi-Fi. Once
-// downloaded, the app restarts on it when the user leaves the app from a tab (never from a form).
-// After a fresh install or "Clear data" (an embedded launch) the splash waits for the newest
-// update. A failed check stays quiet; a failed download offers Try again.
+// In-app updates (EAS Update, Dec 19): updates carry hot fixes. On Wi-Fi one downloads by itself; on
+// mobile data (or an unknown network) one of up to 10 MB does too (Dec 26), and a bigger one, or
+// one whose size cannot be read, waits for Update on Home's "Update available" sheet (UpdateSheet,
+// in place of the old banner). Once downloaded, the app restarts on it when the user leaves the app
+// from a tab (never from a form). A failed check stays quiet; a failed download offers Try again.
 import { AppState, type AppStateStatus, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import {
   AUTO_DOWNLOAD_LIMIT_BYTES,
@@ -15,9 +15,22 @@ import {
   updateInBackground,
   useAppUpdate,
 } from '@/features/updates/appUpdate';
-import { UpdateBanner } from '@/features/updates/UpdateBanner';
+import { UpdateSheet, useClosedUpdates, useHomeBusy } from '@/features/updates/UpdateSheet';
+import * as whatsNewModule from '@/features/updates/whatsNew';
+import * as backupModule from '@/features/backup/useBackup';
+import { useNotificationsAsk } from '@/features/notifications/useNotifications';
+import * as tourModule from '@/features/onboarding/SectionTour';
+import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
 import * as backupQueue from '@/services/backup/backupQueue';
+
+/** The sheet on Home, with the checks that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <OtaUpdateRunner />
+    <UpdateSheet />
+  </>
+);
 
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
@@ -37,12 +50,24 @@ jest.mock('expo-updates', () => ({
   reloadAsync: (options: unknown) => mockReload(options),
 }));
 let mockPathname = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+let mockBlur: (() => void) | void;
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
+  // Home is the focused screen; a test leaves it by calling `mockBlur`.
+  useFocusEffect: (effect: () => () => void) =>
+    jest.requireActual('react').useEffect(() => {
+      mockBlur = effect();
+      return mockBlur;
+    }, [effect]),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 
 // The native updater module (1.0.1+): null unless a test sets it, as in Jest without the module
 // (1.0.0 behaviour). A getter, not a plain object: the mock factory is hoisted and a plain
 // object comes back undefined.
-let mockUpdater: { isUnmeteredNetwork: () => boolean } | null = null;
+let mockUpdater: { isUnmeteredNetwork: () => boolean; versionName: () => string } | null = null;
 jest.mock('../../../modules/app-updater', () => ({
   get NuqtaAppUpdater() {
     return mockUpdater;
@@ -79,7 +104,7 @@ const flush = () =>
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   });
 
-async function show(el: React.ReactElement = <UpdateBanner />) {
+async function show(el: React.ReactElement = <Ui />) {
   await act(async () => {
     tree = create(el);
   });
@@ -88,7 +113,7 @@ async function show(el: React.ReactElement = <UpdateBanner />) {
 
 async function goTo(pathname: string) {
   mockPathname = pathname;
-  await act(async () => tree!.update(<UpdateBanner />));
+  await act(async () => tree!.update(<Ui />));
 }
 
 async function appGoes(state: AppStateStatus) {
@@ -97,8 +122,20 @@ async function appGoes(state: AppStateStatus) {
   await flush();
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+/** What the sheet says while it is up; nothing while it is closed. */
+const texts = () => {
+  const sheet = tree!.root.findAllByType(BottomSheet)[0];
+  return sheet?.props.visible ? sheet.findAllByType(Text).map((n) => String(n.props.children)) : [];
+};
 const button = () => tree!.root.findByType(Button);
+
+/** The sheet for an update over the air: no version of its own, so the row has the size alone. */
+const offer = (size: string | null, action = 'تحديث', title = 'تحديث متاح', label = 'الإصدار') => [
+  title,
+  ...(size ? [label, `\u2066${size}\u2069`] : []),
+  action,
+];
+const failed = () => ['تحديث متاح', FAILED, 'حاول تاني'];
 
 beforeAll(() => {
   // Updates run only in release builds; Jest runs as a dev build.
@@ -112,10 +149,18 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  useClosedUpdates.setState({ closed: [] });
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
-  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null, sizeBytes: null, approved: false });
+  useAppUpdate.setState({
+    phase: 'idle',
+    lastCheckAt: null,
+    sizeBytes: null,
+    approved: false,
+    tapped: false,
+  });
+  AppState.currentState = 'active'; // a test that left the app doesn't leak into the next
   mockCheck.mockReset();
   mockFetch.mockReset();
   mockReload.mockReset();
@@ -221,13 +266,13 @@ test('back in the app before the backup ends: it does not restart until they lea
   backup.mockRestore();
 });
 
-test('an update over 10 MB waits for Download, with its size', async () => {
+test('an update over 10 MB waits for Update, with its size', async () => {
   sizes['https://assets.test/bundle'] = 12 * MB;
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة حجمها 13 ميجا.', 'تحميل']);
+  expect(texts()).toEqual(offer('13 MB'));
 
   // A later check (back to the front) leaves the card as it is.
   await appGoes('active');
@@ -237,9 +282,7 @@ test('an update over 10 MB waits for Download, with its size', async () => {
   await flush();
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(useAppUpdate.getState().phase).toBe('ready');
-  expect(texts()).toEqual([]); // no banner once it's ready
-  await appGoes('background');
-  expect(mockReload).toHaveBeenCalledTimes(1);
+  expect(mockReload).toHaveBeenCalledTimes(1); // the sheet was up: it restarts at once
 });
 
 test('Try again after a failed big download does not ask again', async () => {
@@ -249,7 +292,7 @@ test('Try again after a failed big download does not ask again', async () => {
   await show();
   await act(async () => button().props.onPress());
   await flush();
-  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+  expect(texts()).toEqual(failed());
 
   mockFetch.mockResolvedValueOnce(NEW);
   await act(async () => button().props.onPress());
@@ -278,7 +321,7 @@ test('an update whose files are all on the phone already is 0 bytes and applies 
   expect(useAppUpdate.getState().phase).toBe('ready');
 });
 
-test('an update whose size cannot be read waits for Download (unknown size, unknown network)', async () => {
+test('an update whose size cannot be read waits for Update (unknown size, unknown network)', async () => {
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
@@ -287,7 +330,7 @@ test('an update whose size cannot be read waits for Download (unknown size, unkn
   // The network is unknown here (no native updater in Jest), so an unknown size must not
   // download unlimited: the card shows without a size, and the user decides.
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+  expect(texts()).toEqual(offer(null));
   expect(AUTO_DOWNLOAD_LIMIT_BYTES).toBe(10 * MB);
 
   await act(async () => button().props.onPress());
@@ -297,7 +340,7 @@ test('an update whose size cannot be read waits for Download (unknown size, unkn
 });
 
 test('on Wi-Fi an update whose size cannot be read downloads by itself (hot fixes first)', async () => {
-  mockUpdater = { isUnmeteredNetwork: () => true };
+  mockUpdater = { isUnmeteredNetwork: () => true, versionName: () => '1.0.1' };
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
@@ -307,15 +350,15 @@ test('on Wi-Fi an update whose size cannot be read downloads by itself (hot fixe
   expect(useAppUpdate.getState().phase).toBe('ready');
 });
 
-test('on mobile data an update whose size cannot be read waits for Download', async () => {
-  mockUpdater = { isUnmeteredNetwork: () => false };
+test('on mobile data an update whose size cannot be read waits for Update', async () => {
+  mockUpdater = { isUnmeteredNetwork: () => false, versionName: () => '1.0.1' };
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+  expect(texts()).toEqual(offer(null));
 
   await act(async () => button().props.onPress());
   await flush();
@@ -327,7 +370,7 @@ test('a failed download offers Try again', async () => {
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockRejectedValueOnce(new Error('offline'));
   await show();
-  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+  expect(texts()).toEqual(failed());
 
   mockFetch.mockResolvedValueOnce(NEW);
   await act(async () => button().props.onPress());
@@ -337,6 +380,65 @@ test('a failed download offers Try again', async () => {
   expect(texts()).toEqual([]); // no banner once it's ready
 });
 
+test('on mobile data an update up to 10 MB downloads by itself; a bigger one waits', async () => {
+  mockUpdater = { isUnmeteredNetwork: () => false, versionName: () => '1.0.1' };
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([]);
+
+  await act(async () => tree!.unmount());
+  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null });
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  await show();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual(offer('13 MB'));
+});
+
+test('closed with ✕ it stays closed until they next come back to the app', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show();
+  await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+  expect(texts()).toEqual([]);
+
+  // Home drawn afresh while they are still in the app: still closed.
+  await act(async () => tree!.unmount());
+  await show();
+  expect(texts()).toEqual([]);
+
+  await appGoes('background');
+  await appGoes('active');
+  expect(texts()).toEqual(offer('13 MB'));
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  // And again on the next return, until they update.
+  await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+  expect(texts()).toEqual([]);
+  await appGoes('background');
+  await appGoes('active');
+  expect(texts()).toEqual(offer('13 MB'));
+});
+
+test('waits while Home is busy, and while they are on another screen', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show(
+    <>
+      <OtaUpdateRunner />
+      <UpdateSheet blocked />
+    </>,
+  );
+  expect(texts()).toEqual([]);
+
+  await act(async () => tree!.update(<Ui />));
+  expect(texts()).toEqual(offer('13 MB'));
+
+  await act(async () => mockBlur?.());
+  expect(texts()).toEqual([]);
+});
+
 test('English copy', async () => {
   await act(async () => {
     await i18n.changeLanguage('en');
@@ -344,16 +446,100 @@ test('English copy', async () => {
   sizes['https://assets.test/bundle'] = 12 * MB;
   mockCheck.mockResolvedValue(AVAILABLE);
   await show();
-  expect(texts()).toEqual(['A new version of Nuqta is available (13 MB).', 'Download']);
+  expect(texts()).toEqual(offer('13 MB', 'Update', 'Update available', 'Version'));
 
   let finish!: (v: unknown) => void;
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));
   await act(async () => button().props.onPress());
   await flush();
-  expect(texts()).toEqual([]); // downloading quietly
+  expect(texts()).toEqual(['Update available', 'Version', '\u206613 MB\u2069', 'Downloading']);
   await act(async () => finish(NEW));
   await flush();
-  expect(texts()).toEqual([]);
+});
+
+// Zaki, Dec 26: the app restarts by itself only while the sheet is still up.
+describe('a tapped download that finishes', () => {
+  let finish: () => Promise<void>;
+  let settle: () => void;
+
+  async function start() {
+    sizes['https://assets.test/bundle'] = 12 * MB;
+    mockCheck.mockResolvedValue(AVAILABLE);
+    let done!: (v: unknown) => void;
+    mockFetch.mockReturnValue(new Promise((r) => (done = r)));
+    finish = async () => {
+      await act(async () => done(NEW));
+      await flush();
+    };
+    await show();
+    await act(async () => button().props.onPress());
+    await flush();
+    // expo-updates counts files, not bytes, so no percent here.
+    expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206613 MB\u2069', 'جاري التحميل']);
+  }
+  const holdBackup = () =>
+    jest
+      .spyOn(backupQueue, 'backupsSettled')
+      .mockReturnValue(new Promise<void>((r) => (settle = r)));
+  const settled = async () => {
+    await act(async () => settle());
+    await flush();
+  };
+  const close = () => act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+
+  test('with the sheet up: restarts at once, after the backup', async () => {
+    holdBackup();
+    await start();
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(texts()).toContain('جاري التحميل 100%');
+    await settled();
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('closed: restarts only when they leave from a tab', async () => {
+    await start();
+    await close();
+    await goTo('/transaction/new');
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+    await appGoes('background');
+    expect(mockReload).not.toHaveBeenCalled();
+    await appGoes('active');
+    await goTo('/');
+    await appGoes('background');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('closed while the backup is still settling: no restart', async () => {
+    holdBackup();
+    await start();
+    await finish();
+    await close();
+    await settled();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  test('on another screen (adding something): no restart', async () => {
+    await start();
+    await act(async () => mockBlur?.());
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  test('something else over Home (the add chooser): no restart', async () => {
+    await start();
+    await act(async () =>
+      tree!.update(
+        <>
+          <OtaUpdateRunner />
+          <UpdateSheet blocked />
+        </>,
+      ),
+    );
+    await finish();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
 });
 
 test('checks at most once an hour', async () => {
@@ -394,7 +580,8 @@ describe('after a fresh install or Clear data', () => {
 // Audit Dec 24, #21: an update first seen on mobile data waited for a tap even on Wi-Fi later.
 test('an update that waited on mobile data downloads by itself once on Wi-Fi', async () => {
   let wifi = false;
-  mockUpdater = { isUnmeteredNetwork: () => wifi };
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockUpdater = { isUnmeteredNetwork: () => wifi, versionName: () => '1.0.1' };
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockResolvedValue(NEW);
   await show();
@@ -406,4 +593,45 @@ test('an update that waited on mobile data downloads by itself once on Wi-Fi', a
   await appGoes('active');
   expect(mockFetch).toHaveBeenCalledTimes(1);
   expect(useAppUpdate.getState().phase).toBe('ready');
+});
+
+test('Home is busy while the conflict, What’s new or the first tour is over it', () => {
+  const backup = jest.spyOn(backupModule, 'useBackupState');
+  const news = jest.spyOn(whatsNewModule, 'useWhatsNew');
+  const tour = jest.spyOn(tourModule, 'useTourDone');
+  const busy = (
+    conflict: boolean,
+    newsOpen: boolean,
+    tourDone: boolean | undefined,
+    homeFailed = false,
+  ) => {
+    backup.mockReturnValue({
+      data: { conflict: conflict ? {} : null },
+      isPending: false,
+    } as never);
+    news.mockReturnValue({ data: newsOpen ? { open: true } : null, isPending: false } as never);
+    tour.mockReturnValue({ data: tourDone } as never);
+    const seen = jest.fn();
+    const Probe = () => {
+      seen(useHomeBusy(homeFailed));
+      return null;
+    };
+    let probe: ReactTestRenderer;
+    act(() => {
+      probe = create(<Probe />);
+    });
+    act(() => probe.unmount());
+    return seen.mock.lastCall?.[0];
+  };
+  expect(busy(false, false, true)).toBe(false);
+  // The notifications question (1.2.0) is asked over Home: the sheet waits for it.
+  act(() => useNotificationsAsk.setState({ visible: true }));
+  expect(busy(false, false, true)).toBe(true);
+  act(() => useNotificationsAsk.setState({ visible: false }));
+  expect(busy(true, false, true)).toBe(true);
+  expect(busy(false, true, true)).toBe(true);
+  expect(busy(false, false, false)).toBe(true);
+  expect(busy(false, false, undefined)).toBe(true);
+  // The tour never starts over a failed Home, so the sheet doesn't wait for it there.
+  expect(busy(false, false, false, true)).toBe(false);
 });

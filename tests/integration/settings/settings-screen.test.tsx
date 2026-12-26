@@ -129,6 +129,8 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
+      k('rows.notifications'),
+      k('notifications.off'),
       'بياناتك',
       k('rows.import'),
       k('rows.export'),
@@ -138,6 +140,8 @@ describe('Settings screen', () => {
       k('rows.support'),
       k('rows.privacy'),
       k('rows.deleteAccount'),
+      // Last, the app's version alone (Zaki, Dec 26).
+      `نُقْطَة \u2066${APP_VERSION}\u2069`,
     ]);
     const headings = tree.root
       .findAllByType(Text)
@@ -202,7 +206,7 @@ describe('Settings screen', () => {
   test('(d) the rows are 46 high, so that the screen shows whole with Your data; the same row elsewhere keeps its 54', async () => {
     const tree = await render(<SettingsScreen />);
     const rows = tree.root.findAllByType(SettingsRow);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     const heightOf = (row: ReactTestInstance) => {
       const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
       const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);
@@ -225,9 +229,11 @@ describe('Settings screen', () => {
     expect(inside(steps[1].target, i18n.t('settings:rows.homeTour'))).toBe(true);
   });
 
-  test('(e) no Version row in Settings (the version is on About)', async () => {
+  // Zaki, Dec 26: the version is back in Settings, as one small last line, without the update number.
+  test('(e) the last line is the app version alone, with no update number', async () => {
     const all = texts(await render(<SettingsScreen />));
-    expect(all.some((x) => x.includes(APP_VERSION))).toBe(false);
+    expect(all[all.length - 1]).toBe(`نُقْطَة \u2066${APP_VERSION}\u2069`);
+    expect(all.filter((x) => x.includes(APP_VERSION))).toHaveLength(1);
   });
 
   test('(f) the stored choice is selected; nothing stored → Automatic', async () => {

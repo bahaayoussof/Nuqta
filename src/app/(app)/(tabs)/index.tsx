@@ -1,7 +1,14 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 
 import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
@@ -20,8 +27,7 @@ import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
-import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
-import { UpdateBanner } from '@/features/updates/UpdateBanner';
+import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
   { key: 'transaction', icon: 'billPlus', href: '/transaction/new' as Href },
@@ -49,6 +55,7 @@ export default function HomeScreen() {
   const { data: backupState } = useBackupState();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
+  const busy = useHomeBusy(Boolean(error));
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
@@ -129,8 +136,6 @@ export default function HomeScreen() {
           onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
         />
         <View style={styles.lowerContent}>
-          <UpdateBanner />
-          <ApkUpdateCard />
           <BackupWarning />
           {body}
         </View>
@@ -162,6 +167,7 @@ export default function HomeScreen() {
           />
         ))}
       </CardSheet>
+      <UpdateSheet blocked={busy || adding} />
     </View>
   );
 }

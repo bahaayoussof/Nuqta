@@ -1,10 +1,10 @@
 // APK updates from GitHub Releases for APKs with no native updater (1.0.0), sent by OTA (Dec 19):
-// Home shows "Nuqta X is available" with one Download button and no icon; the tap opens the APK's
-// GitHub link in the browser and the card goes away; a link that can't open shows Try again.
-// OTA updates always go first: the two cards never show together.
+// Home's "Update available" sheet (UpdateSheet, Dec 26); Update opens the APK's GitHub link in the
+// browser and the sheet closes; a link that can't open shows Try again. OTA updates go first.
 import { Linking, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import {
   checkApkUpdate,
@@ -14,9 +14,18 @@ import {
   resetApkUpdate,
   useApkUpdate,
 } from '@/features/updates/apkUpdate';
-import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
+import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
+
+/** The sheet on Home, with the check that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <ApkUpdateRunner />
+    <UpdateSheet />
+  </>
+);
 
 let mockVersion: string | undefined = '1.0.0';
 jest.mock('expo-constants', () => ({
@@ -39,6 +48,16 @@ jest.mock('expo-updates', () => ({
   reloadAsync: jest.fn(),
 }));
 
+// Home is the focused screen.
+jest.mock('expo-router', () => ({
+  usePathname: () => '/',
+  useFocusEffect: (effect: () => () => void) =>
+    jest.requireActual('react').useEffect(effect, [effect]),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
 const apkUrl = (tag: string) =>
   `https://github.com/bahaayoussof/Nuqta/releases/download/${tag}/nuqta-${tag}.apk`;
 const release = (tag: string, extra: Record<string, unknown> = {}) => ({
@@ -54,7 +73,7 @@ const mockHttp = jest.fn(async (url: string) => {
   return { ok: false };
 });
 
-const AVAILABLE = 'نسخة 1.0.1 من نقطة متاحة';
+const AVAILABLE = ['تحديث متاح', 'الإصدار', '\u2066v1.0.1 • 26 MB\u2069', 'تحديث'];
 const FAILED = 'مقدرناش نفتح رابط تحميل نقطة. جرّب تاني.';
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
@@ -73,12 +92,16 @@ const flush = () =>
 
 async function show() {
   await act(async () => {
-    tree = create(<ApkUpdateCard />);
+    tree = create(<Ui />);
   });
   await flush();
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+/** What the sheet says while it is up; nothing while it is closed. */
+const texts = () => {
+  const sheet = tree!.root.findAllByType(BottomSheet)[0];
+  return sheet?.props.visible ? sheet.findAllByType(Text).map((n) => String(n.props.children)) : [];
+};
 const press = async () => {
   await act(async () => tree!.root.findByType(Button).props.onPress());
   await flush();
@@ -96,6 +119,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  useClosedUpdates.setState({ closed: [] });
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
@@ -149,7 +173,7 @@ describe('picking the release', () => {
 test('a newer APK shows the card with one Download button and no icon', async () => {
   await show();
   expect(mockHttp).toHaveBeenCalledWith(RELEASES_URL, expect.anything());
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 });
 
 test('Download opens the APK link in the browser and hides the card for this launch', async () => {
@@ -168,7 +192,13 @@ test('a link that does not open shows Try again, which opens it again', async ()
   openURL.mockRejectedValueOnce(new Error('no browser'));
   await show();
   await press();
-  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+  expect(texts()).toEqual([
+    'تحديث متاح',
+    'الإصدار',
+    '\u2066v1.0.1 • 26 MB\u2069',
+    FAILED,
+    'حاول تاني',
+  ]);
 
   await press();
   expect(openURL).toHaveBeenCalledTimes(2);
@@ -214,11 +244,12 @@ test('waits while the OTA side has anything to show, and never shows with it', a
 
   await act(async () => useAppUpdate.setState({ phase: 'idle' }));
   await flush();
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 
+  // The OTA goes first: its sheet, not the APK's.
   await act(async () => useAppUpdate.setState({ phase: 'large', sizeBytes: 12_000_000 }));
   await flush();
-  expect(texts()).toEqual([]);
+  expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206612 MB\u2069', 'تحديث']);
 });
 
 test('waits for the first OTA check of the launch', async () => {
@@ -228,7 +259,7 @@ test('waits for the first OTA check of the launch', async () => {
 
   await act(async () => useAppUpdate.setState({ lastCheckAt: 5 }));
   await flush();
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 });
 
 test('English copy', async () => {
@@ -236,6 +267,6 @@ test('English copy', async () => {
     await i18n.changeLanguage('en');
   });
   await show();
-  expect(texts()).toEqual(['Nuqta 1.0.1 is available', 'Download']);
+  expect(texts()).toEqual(['Update available', 'Version', '\u2066v1.0.1 • 26 MB\u2069', 'Update']);
   expect(useApkUpdate.getState().release?.version).toBe('1.0.1');
 });
