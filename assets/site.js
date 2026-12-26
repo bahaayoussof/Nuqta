@@ -23,7 +23,6 @@
       menuOpen: "Open menu",
       footTag: "Your gift-money book. An Android app.",
       footLinks: "Links",
-      footPlay: "Google Play",
       footContact: "Contact us",
       footCopy: "© 2026 Bahaa Youssof",
     },
