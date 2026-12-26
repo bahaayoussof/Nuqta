@@ -93,7 +93,7 @@ describe('HomeHeroCard colours', () => {
       homeHero.light.greeting.lead,
     );
     expect(flatStyle(texts.find((n) => n.props.children === 'ملخص حسابك')!).color).toBe(
-      colorsLight.textMuted,
+      homeHero.light.text.secondary,
     );
     const owed = texts.find((n) => n.props.children === '3,400')!;
     expect(flatStyle(owed).color).toBe(homeHero.light.amount.received);
@@ -118,7 +118,7 @@ describe('HomeHeroCard colours', () => {
     expect(lettering.props.color).toBe(homeHero.light.settled.lettering);
   });
 
-  test('HomeHeroCard dark mode uses the dark blobs and white amounts', () => {
+  test('HomeHeroCard dark mode uses the dark blobs and its own green and red', () => {
     mockScheme.mockReturnValue('dark');
     act(() => {
       tree = create(<HomeHeroCard greeting="أهلاً" owedToMe={100n} iOwe={0n} />);

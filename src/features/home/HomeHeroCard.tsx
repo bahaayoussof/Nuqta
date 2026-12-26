@@ -117,7 +117,7 @@ export function HomeHeroCard({
           </Pressable>
         </View>
         {settled ? null : (
-          <Text style={[styles.subtitle, { color: tone.greeting.label }]}>
+          <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
             {t('hero.subtitle')}
           </Text>
         )}
@@ -130,7 +130,6 @@ export function HomeHeroCard({
               ref={summaryRef}
               owedToMeMinor={owedToMeMinor}
               iOweMinor={iOweMinor}
-              labelColor={tone.greeting.label}
               onPressOwedToMe={onPressOwedToMe}
               onPressIOwe={onPressIOwe}
             />

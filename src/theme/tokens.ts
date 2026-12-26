@@ -299,9 +299,9 @@ export const appMark = { bowl: '#F8FAFC', dotFrom: '#4ADE80', dotTo: '#16A34A' }
  * start corner, red low on the end side, and the hero fades into the page background. When
  * everything is settled the blobs turn grey and the hero shows one word.
  *
- * `greeting` is Home's alone: the words of its greeting, the name in it, and the small labels.
+ * `greeting` is Home's alone, and `text.secondary` the small labels at Home and on a person's card.
  * `caption` is the small line under the name on the person's, the account's, About's and Settings'
- * heroes, and `text.secondary` the person's labels.
+ * heroes.
  */
 export const homeHero = {
   light: {
@@ -312,8 +312,9 @@ export const homeHero = {
       settled: { color: '#C3CBD6', opacity: 0.95 },
       settledSoft: { color: '#DCE1E8', opacity: 0.6 },
     },
-    text: { primary: colorsLight.textPrimary, secondary: colorsLight.textMuted },
-    greeting: { lead: colorsLight.textMuted, name: '#38455A', label: colorsLight.textMuted },
+    // Darker than the muted grey (Zaki, Dec 26): these words sit on the green and the red.
+    text: { primary: colorsLight.textPrimary, secondary: '#475569' },
+    greeting: { lead: colorsLight.textMuted, name: '#38455A' },
     caption: '#38455A',
     amount: {
       received: '#0E6B3A',
@@ -333,13 +334,15 @@ export const homeHero = {
       settled: { color: '#5B6576', opacity: 0.75 },
       settledSoft: { color: '#3A4252', opacity: 0.5 },
     },
-    text: { primary: '#FFFFFF', secondary: '#94A3B8' },
-    // Lighter greys (Zaki, Dec 26): these words sit on the strongest green.
-    greeting: { lead: '#E2E8F0', name: '#FFFFFF', label: '#CBD5E1' },
+    // Light greys (Zaki, Dec 26): these words sit on the green and the red.
+    text: { primary: '#FFFFFF', secondary: '#CBD5E1' },
+    greeting: { lead: '#E2E8F0', name: '#FFFFFF' },
     caption: '#B9C6D4',
+    // Green and red as in light (Zaki, Dec 26), brighter than the dots so they stand off the green
+    // and the red behind them.
     amount: {
-      received: '#FFFFFF',
-      paid: '#FFFFFF',
+      received: '#4ADE80',
+      paid: '#F87171',
       zero: 'rgba(255, 255, 255, 0.60)',
       settled: '#E2E8F0',
     },
