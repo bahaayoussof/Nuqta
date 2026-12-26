@@ -12,7 +12,7 @@ html[lang="en"] {
   --lq-occasions: url(data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASogAA8APt1apkyopSOiMAgBEBuJZwCw7CHcVo5GBuObVTJy4AD+6+4+hXkavASoSbiwQn59IZF4zStp6Ve0y7K0y64AAA==);
   --lq-add: url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADQAwCdASogABIAPt1gpEyopiOiMBgMARAbiWcAy2gXxeg3Sw21HwAA/vCqGHH0B4YOTbamlk42a2jfL2ICU4Qog/bKGUjZXAA=);
   --lq-data: url(data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAABQBACdASooAA0APt1cp00opSOiKqwBEBuJZwC/OBZttmEzcGVxh7R7em5AAP7zId5mITLE0iIaSum36wpXjwVOCNMacAAA);
-  --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1aqEyopSQiKrgN+RAbiWUAyNQJHw2uHJX+Un0StE/CvTO6de6AAAD+dL3H5wjLro2bT1c5h5jpuCPMQvvM41SRNgD/Qbp+tGmVKmhP/Y9wz3J0gKF2OHQw41nzbSl/DB6tUrEF2PmHlq3b0LUYq9On2YHzzU/6nc0Mp3POKEMcNGEh+GSAAA==);
+  --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1Yp0yopKOiMBVdURAbiWUAxzAJHw2uHJapmrxgSX1FeljiRUgAAAD+dL3H5wjLro2bT1c5h5jpuCPMMHvCHyqrdBr/Qbp+tGmVKmhP/Y9wz3J0gKMdYjnD0VkM4duhqWZ0Rl9x89V+KUkiYky3LXdQS9Dij0/d1WRCdMVEoTAk0wOFAAAAAA==);
 }
 @media (prefers-color-scheme: dark) {
   html {
@@ -27,6 +27,6 @@ html[lang="en"] {
     --lq-occasions: url(data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASogAA8APt1apkyopSOiMAgBEBuJZwCw7CHcVo5GBuObVTJy4AD+6+4+hXkavASoSbiwQn59IZF4zStp6Ve0y7K0y64AAA==);
     --lq-add: url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADQAwCdASogABIAPt1gpEyopiOiMBgMARAbiWcAy2gXxeg3Sw21HwAA/vCqGHH0B4YOTbamlk42a2jfL2ICU4Qog/bKGUjZXAA=);
     --lq-data: url(data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAABQBACdASooAA0APt1cp00opSOiKqwBEBuJZwC/OBZttmEzcGVxh7R7em5AAP7zId5mITLE0iIaSum36wpXjwVOCNMacAAA);
-    --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1aqEyopSQiKrgN+RAbiWUAyNQJHw2uHJX+Un0StE/CvTO6de6AAAD+dL3H5wjLro2bT1c5h5jpuCPMQvvM41SRNgD/Qbp+tGmVKmhP/Y9wz3J0gKF2OHQw41nzbSl/DB6tUrEF2PmHlq3b0LUYq9On2YHzzU/6nc0Mp3POKEMcNGEh+GSAAA==);
+    --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1Yp0yopKOiMBVdURAbiWUAxzAJHw2uHJapmrxgSX1FeljiRUgAAAD+dL3H5wjLro2bT1c5h5jpuCPMMHvCHyqrdBr/Qbp+tGmVKmhP/Y9wz3J0gKMdYjnD0VkM4duhqWZ0Rl9x89V+KUkiYky3LXdQS9Dij0/d1WRCdMVEoTAk0wOFAAAAAA==);
   }
 }
