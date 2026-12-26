@@ -3,7 +3,8 @@ import { requireOptionalNativeModule } from 'expo';
 /**
  * Nuqta's own APK updates (Android PackageInstaller), plus the installed version and the kind of
  * network. `installApk` rejections carry a `code`: E_CANCELLED (the user declined), E_BUSY,
- * E_INSTALL, E_UNAVAILABLE.
+ * E_INSTALL, E_UNAVAILABLE. `downloadApk` ones: E_UNAVAILABLE (no download service), E_CANCELLED
+ * (removed from outside), E_DOWNLOAD.
  */
 export type NuqtaAppUpdaterNative = {
   /** The installed APK's version (versionName), e.g. "1.0.1". An OTA update does not change it. */
@@ -34,6 +35,16 @@ export type NuqtaAppUpdaterNative = {
    * `installApk` with that install's final result; 'none' when there is nothing to show any more.
    */
   confirmPendingInstall(): Promise<'success' | 'pending_user_action' | 'none'>;
+  /**
+   * Downloads through Android's DownloadManager to this file:// path, taking up a download of the
+   * same title if there is one. It goes on while the app is in the background or closed. APKs
+   * built before this landed (up to 1.1.0) have none of these three.
+   */
+  downloadApk(url: string, destination: string, title: string): Promise<void>;
+  /** A download with this title is running, waiting or finished. */
+  hasDownload(title: string): boolean;
+  /** Drops every download of this app, with its file. */
+  clearDownloads(): void;
   /** Installs the APK at this file:// path. Android stops the app while it replaces it. */
   installApk(path: string): Promise<'success' | 'pending_user_action'>;
 };

@@ -20,6 +20,9 @@ import { reportError } from '@/services/diagnostics/sentry';
  * - Home shows a sheet with the version change, the size and an Update button (see UpdateSheet).
  *   After the tap it goes away and the APK downloads in the background. A failure shows the sheet
  *   again with Try again.
+ * - The download is Android's DownloadManager's where the APK has it (1.2.0 on; Zaki, Dec 26): it
+ *   goes on in the background and after the app is closed, waits out a lost connection, and a
+ *   later launch takes it up without asking again. Older APKs download inside the app.
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
@@ -311,6 +314,35 @@ export const STUCK_INSTALL_MS = 10_000;
 /** Bumped by every install and by giving one up: a late answer of an older one changes nothing. */
 let installAttempt = 0;
 
+/** The name Android's download notification shows, and how a later launch knows the download. */
+const downloadTitle = (version: string) => `Nuqta ${version}`;
+
+/** Whether Android still holds this version's download (the app was closed meanwhile). */
+function hasDownload(version: string): boolean {
+  try {
+    return NuqtaAppUpdater?.hasDownload?.(downloadTitle(version)) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Downloads the APK to `path` and gives its file URI. */
+async function fetchApk(release: ApkRelease, path: string): Promise<string> {
+  await FileSystem.deleteAsync(path, { idempotent: true });
+  if (typeof NuqtaAppUpdater?.downloadApk === 'function') {
+    try {
+      await NuqtaAppUpdater.downloadApk(release.url, path, downloadTitle(release.version));
+      return path;
+    } catch (e) {
+      // Android's download service is off or missing: download inside the app, as before.
+      if ((e as { code?: string }).code !== 'E_UNAVAILABLE') throw e;
+    }
+  }
+  const result = await FileSystem.createDownloadResumable(release.url, path).downloadAsync();
+  if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
+  return result.uri;
+}
+
 async function check(now: number): Promise<void> {
   let release: ApkRelease | null = null;
   try {
@@ -339,7 +371,10 @@ async function check(now: number): Promise<void> {
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
     // Up to date: an APK left from the update that installed it (or an older one) can go.
-    if (NuqtaAppUpdater && installed) await cleanupOldApks(null);
+    if (NuqtaAppUpdater && installed) {
+      NuqtaAppUpdater.clearDownloads?.();
+      await cleanupOldApks(null);
+    }
     return;
   }
   if (!NuqtaAppUpdater) {
@@ -356,6 +391,12 @@ async function check(now: number): Promise<void> {
     useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
     await cleanupOldApks(release.version);
     await afterDownload();
+    return;
+  }
+  // Android holds this version's download (tapped before the app was closed): take it up.
+  if (hasDownload(release.version)) {
+    useApkUpdate.setState({ release, fileUri: null });
+    await download();
     return;
   }
   useApkUpdate.setState({ phase: 'available', release, fileUri: null, failedStep: null });
@@ -381,10 +422,8 @@ async function download(): Promise<void> {
   const path = apkPath(release.version);
   useApkUpdate.setState({ phase: 'downloading', failedStep: null });
   try {
-    await FileSystem.deleteAsync(path, { idempotent: true });
-    const result = await FileSystem.createDownloadResumable(release.url, path).downloadAsync();
-    if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
-    useApkUpdate.setState({ phase: 'downloaded', fileUri: result.uri });
+    const fileUri = await fetchApk(release, path);
+    useApkUpdate.setState({ phase: 'downloaded', fileUri });
   } catch {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });

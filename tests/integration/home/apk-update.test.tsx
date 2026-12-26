@@ -874,3 +874,74 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     expect(texts()).toEqual(AVAILABLE);
   });
 });
+
+// Zaki, Dec 26: from 1.2.0 Android's DownloadManager downloads the APK, so leaving or closing the
+// app doesn't cut it off.
+describe("Android's download manager (APKs from 1.2.0)", () => {
+  const native = mockUpdater as typeof mockUpdater & {
+    downloadApk?: jest.Mock;
+    hasDownload?: jest.Mock;
+    clearDownloads?: jest.Mock;
+  };
+  const path = 'file:///cache/nuqta-1.0.2.apk';
+
+  beforeEach(() => {
+    native.downloadApk = jest.fn(async () => undefined);
+    native.hasDownload = jest.fn(() => false);
+    native.clearDownloads = jest.fn();
+  });
+
+  afterEach(() => {
+    delete native.downloadApk;
+    delete native.hasDownload;
+    delete native.clearDownloads;
+  });
+
+  test('Update hands the APK to Android, and it installs on leave as before', async () => {
+    await show();
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledWith(APK, path, 'Nuqta 1.0.2');
+    expect(mockCreateDownload).not.toHaveBeenCalled();
+    expect(useApkUpdate.getState()).toMatchObject({ phase: 'downloaded', fileUri: path });
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).toHaveBeenCalledWith(path);
+  });
+
+  test('a download Android still holds is taken up on the next launch, with no new tap', async () => {
+    native.hasDownload!.mockReturnValue(true);
+    await show();
+    expect(native.hasDownload).toHaveBeenCalledWith('Nuqta 1.0.2');
+    expect(native.downloadApk).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual([]);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('a failed download shows Try again', async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('failed'), { code: 'E_DOWNLOAD' }),
+    );
+    await show();
+    await press();
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledTimes(2);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test("with Android's download service off, the app downloads it itself", async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('off'), { code: 'E_UNAVAILABLE' }),
+    );
+    await show();
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledWith(APK, path);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('once up to date, the downloads Android holds are dropped', async () => {
+    mockUpdater.versionName.mockReturnValue('1.0.2');
+    await show();
+    expect(native.clearDownloads).toHaveBeenCalledTimes(1);
+  });
+});
