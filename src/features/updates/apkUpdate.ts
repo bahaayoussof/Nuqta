@@ -12,27 +12,27 @@ import { reportError } from '@/services/diagnostics/sentry';
  * An OTA update can't add native code, so a new native side ships as a new APK; from 1.0.1 the app
  * finds, downloads and installs it itself (owner, 2026-12-19):
  * - Checks the repo's releases when the app starts, and again every time the app comes back to the
- *   front (Zaki, Dec 26: a check with no internet used to count and hold the card for a day). A
+ *   front (Zaki, Dec 26: a check with no internet used to count and hold the offer for a day). A
  *   check counts only when GitHub answered; it is conditional (ETag), so an unchanged list costs
  *   nothing against GitHub's 60 requests an hour. Only after the OTA check found nothing (OTA carries hot fixes and always goes first; the two cards never show
  *   together). Drafts and prereleases are skipped; the newest release with an .apk is compared
  *   with the installed APK's version.
- * - Home shows one card, "Nuqta X is available", with a Download button and no icon. After the
- *   tap the card goes away and the APK downloads in the background. A failure shows a Try again
- *   banner.
+ * - Home shows a sheet with the version change, the size and an Update button (see UpdateSheet).
+ *   After the tap it goes away and the APK downloads in the background. A failure shows the sheet
+ *   again with Try again.
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
- * - APKs with no native module (1.0.0, sent this code by OTA): the card's Download opens the APK's
- *   GitHub link in the browser, which downloads it, and the card goes away for the rest of that
- *   launch; if the link can't open, the banner offers Try again. Their version is the app
+ * - APKs with no native module (1.0.0, sent this code by OTA): the sheet's Update opens the APK's
+ *   GitHub link in the browser, which downloads it, and the offer goes away for the rest of that
+ *   launch; if the link can't open, the sheet offers Try again. Their version is the app
  *   config's: an OTA keeps the APK's version, because the bump lands only with native changes.
  * - Off in development, outside Android, and when Google Play installed the app (Play updates it).
  *
  * - `idle`: nothing to show (no newer APK, still checking, a quiet failed check, or busy in the
  *   background: downloading, downloaded, installing).
- * - `available`: a newer APK; Home's card offers Download.
- * - `failed`: the download or the install failed; Home's banner offers Try again.
+ * - `available`: a newer APK; Home's sheet offers Update.
+ * - `failed`: the download or the install failed; Home's sheet offers Try again.
  *
  * Integrity: before any install, the downloaded APK is verified against the release's
  * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
@@ -406,7 +406,7 @@ async function openInBrowser(): Promise<void> {
   }
 }
 
-/** Home card's Download: the card goes away and the APK downloads in the background. */
+/** The sheet's Update: the sheet goes away and the APK downloads in the background. */
 export function downloadApkUpdate(): Promise<void> {
   if (!apkUpdatesEnabled() || useApkUpdate.getState().phase !== 'available') {
     return Promise.resolve();
@@ -561,14 +561,14 @@ export function resumeApkUpdate(): Promise<void> {
   if (!awaitingPermission) return Promise.resolve();
   useApkUpdate.setState({ awaitingPermission: false });
   if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
-    // They came back without allowing it: the banner offers to try again.
+    // They came back without allowing it: the sheet offers to try again.
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
     return Promise.resolve();
   }
   return run(afterDownload);
 }
 
-/** The banner's Try again: downloads again, or installs again what is already downloaded. */
+/** The sheet's Try again: downloads again, or installs again what is already downloaded. */
 export function retryApkUpdate(): Promise<void> {
   const { phase, failedStep, fileUri } = useApkUpdate.getState();
   if (phase !== 'failed') return Promise.resolve();

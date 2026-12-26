@@ -9,15 +9,13 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
 /**
  * In-app updates (EAS Update). Updates carry hot fixes, so the app keeps itself on the newest
  * published version (owner, 2026-12-19):
- * - APKs from 1.0.1 (native updater module): on Wi-Fi an update downloads in the background with
- *   no tap; on mobile data it waits on Home's card, which shows its size and a Download button.
- *   1.0.0 can't tell the network: an update of up to `AUTO_DOWNLOAD_LIMIT_BYTES` (10 MB) with a
- *   known size downloads by itself there; a bigger one, and one whose size can't be read, waits
- *   on the card (an unknown size must not download unlimited on a connection that might be
- *   metered — owner, 2026-12-20).
+ * - On Wi-Fi an update downloads in the background with no tap (APKs from 1.0.1 know the network).
+ * - On mobile data (and in 1.0.0, which can't tell) an update up to `AUTO_DOWNLOAD_LIMIT_BYTES`
+ *   (10 MB) downloads by itself too (Zaki, Dec 26); a bigger one, and one whose size can't be
+ *   read, waits for Update on Home's sheet (see UpdateSheet).
  * - Once downloaded, the app restarts on it when the user leaves the app (goes to the background)
  *   from one of the tabs. Leaving from a form or a pushed screen does not restart, so nothing they
- *   typed is lost; the next time they leave from a tab it does (see UpdateBanner). If the app is
+ *   typed is lost; the next time they leave from a tab it does (see UpdateRunner). If the app is
  *   closed first, the downloaded update opens on the next start anyway.
  * `checkAutomatically: 'NEVER'` in app.config.ts only means the native side does not do this by
  * itself; the JS here does it.
@@ -27,18 +25,18 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  * APK) it opens at once like any other launch, and the newest update follows the same rules.
  *
  * - `idle`: nothing to show (no update, still checking, or a failed check: a check is quiet).
- * - `large`: an update that waits for the user's Download tap (mobile data, over the limit, or
- *   of unknown size on a connection that might be metered).
+ * - `large`: an update that waits for the user's Update tap (over the limit, or of unknown size,
+ *   on a connection that might be metered).
  * - `downloading`: an update is downloading.
  * - `ready`: downloaded; the app restarts on it when the user leaves the app from a tab.
- * - `failed`: the download failed; the banner offers to try again.
+ * - `failed`: the download failed; the sheet offers to try again.
  */
 export type AppUpdatePhase = 'idle' | 'large' | 'downloading' | 'ready' | 'failed';
 
 /** Checks again when the app comes back to the front, at most this often. */
 export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
-/** Updates up to this size download by themselves; bigger ones wait for a tap (owner, Dec 19). */
+/** On mobile data, updates up to this size download by themselves (Zaki, Dec 26). */
 export const AUTO_DOWNLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
 
 /** How long the size check waits for the update server before it gives up. */
@@ -137,22 +135,18 @@ function isUnmetered(): boolean | null {
 }
 
 /**
- * Whether an available update waits for the user's Download tap (and shows the card if so).
- * APKs with the native updater (1.0.1+) know the network: on Wi-Fi (unmetered) every update
- * downloads by itself, on mobile data every update asks first (owner, 2026-12-19). Older APKs
- * can't tell, so there an update over `AUTO_DOWNLOAD_LIMIT_BYTES` asks and a smaller one
- * doesn't — and one whose size can't be read asks too: on a connection that might be metered
- * an unknown size must not download unlimited (owner, 2026-12-20).
+ * Whether an available update waits for the user's Update tap (and shows the sheet if so). On
+ * Wi-Fi (unmetered; APKs from 1.0.1 know the network) every update downloads by itself. On mobile
+ * data, or when the phone can't tell (1.0.0), an update up to `AUTO_DOWNLOAD_LIMIT_BYTES` with a
+ * known size downloads by itself too (Zaki, Dec 26); a bigger one, and one whose size can't be
+ * read, asks: an unknown size must not download unlimited on a metered connection (Dec 20).
  */
 async function needsApproval(manifest: unknown): Promise<boolean> {
-  const unmetered = isUnmetered();
-  if (unmetered === true) return false;
+  if (isUnmetered() === true) return false;
   const size = await updateDownloadSize(manifest);
-  if (unmetered === false || size === null || size > AUTO_DOWNLOAD_LIMIT_BYTES) {
-    useAppUpdate.setState({ phase: 'large', sizeBytes: size });
-    return true;
-  }
-  return false;
+  if (size !== null && size <= AUTO_DOWNLOAD_LIMIT_BYTES) return false;
+  useAppUpdate.setState({ phase: 'large', sizeBytes: size });
+  return true;
 }
 
 let running: Promise<void> | null = null;
@@ -179,7 +173,7 @@ function run(task: () => Promise<void>): Promise<void> {
 
 /**
  * Checks for a newer update and, if there is one up to the size limit, downloads it in the
- * background. At most one run at a time, and at most hourly unless `force` (the banner's Try
+ * background. At most one run at a time, and at most hourly unless `force` (the sheet's Try
  * again).
  */
 export function updateInBackground(now: number = Date.now(), force = false): Promise<void> {
@@ -196,7 +190,7 @@ export function updateInBackground(now: number = Date.now(), force = false): Pro
   return run(() => checkAndDownload(now));
 }
 
-/** Home card's Download on an update bigger than the limit. */
+/** The sheet's Update on an update bigger than the limit. */
 export function downloadLargeUpdate(): Promise<void> {
   if (!updatesEnabled()) return Promise.resolve();
   if (running) return running;
@@ -205,7 +199,7 @@ export function downloadLargeUpdate(): Promise<void> {
   return run(download);
 }
 
-/** The banner's Try again after a failed download. */
+/** The sheet's Try again after a failed download. */
 export function retryAppUpdate(): Promise<void> {
   return updateInBackground(Date.now(), true);
 }
