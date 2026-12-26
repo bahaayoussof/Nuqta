@@ -10,8 +10,10 @@ import { reportError } from '@/services/diagnostics/sentry';
  * New APK versions from GitHub Releases, separate from the in-app (OTA) updates in appUpdate.ts.
  * An OTA update can't add native code, so a new native side ships as a new APK; from 1.0.1 the app
  * finds, downloads and installs it itself (owner, 2026-12-19):
- * - Checks the repo's releases when the app starts and then at most daily, only after the OTA
- *   check found nothing (OTA carries hot fixes and always goes first; the two cards never show
+ * - Checks the repo's releases when the app starts, and again every time the app comes back to the
+ *   front (Zaki, Dec 26: a check with no internet used to count and hold the card for a day). A
+ *   check counts only when GitHub answered; it is conditional (ETag), so an unchanged list costs
+ *   nothing against GitHub's 60 requests an hour. Only after the OTA check found nothing (OTA carries hot fixes and always goes first; the two cards never show
  *   together). Drafts and prereleases are skipped; the newest release with an .apk is compared
  *   with the installed APK's version.
  * - Home shows one card, "Nuqta X is available", with a Download button and no icon. After the
@@ -52,7 +54,12 @@ export type ApkUpdatePhase =
 export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/releases?per_page=20';
 
 /** After the first check of a launch, checks again at most this often. */
-export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/**
+ * After GitHub answered, the next check waits at least this long, so flicking out of the app and
+ * back doesn't ask GitHub twice in a row; past it, every return to the app checks (Zaki, Dec 26).
+ * A check that got no answer (no internet, a GitHub error or its rate limit) doesn't count.
+ */
+export const APK_CHECK_INTERVAL_MS = 60 * 1000;
 
 const PLAY_STORE = 'com.android.vending';
 
@@ -93,7 +100,16 @@ export const useApkUpdate = create<ApkUpdateState>(() => ({ ...initial }));
 
 export function resetApkUpdate(): void {
   useApkUpdate.setState({ ...initial });
+  listTag = null;
+  listRelease = null;
 }
+
+/**
+ * The last release list GitHub sent, by its ETag: the next check asks "changed since?", and a 304
+ * (unchanged) reuses it. GitHub doesn't count a 304 against the 60 requests an hour an IP may make.
+ */
+let listTag: string | null = null;
+let listRelease: ApkRelease | null = null;
 
 /** APK updates run only in release builds on Android that Google Play didn't install. */
 export function apkUpdatesEnabled(): boolean {
@@ -280,15 +296,28 @@ function run(task: () => Promise<void>): Promise<void> {
 }
 
 async function check(now: number): Promise<void> {
-  useApkUpdate.setState({ lastCheckAt: now });
   let release: ApkRelease | null = null;
   try {
-    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) return;
-    release = pickRelease(await res.json());
+    const res = await fetch(RELEASES_URL, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        ...(listTag ? { 'If-None-Match': listTag } : null),
+      },
+    });
+    if (res.status === 304 && listTag) {
+      release = listRelease;
+    } else {
+      // Offline or rate-limited: say nothing, and don't count it; the next return checks again.
+      if (!res.ok) return;
+      release = pickRelease(await res.json());
+      listTag = res.headers?.get?.('etag') ?? null;
+      listRelease = release;
+    }
   } catch {
-    return; // Offline or rate-limited: say nothing, try again on a later check.
+    return; // No answer: not counted either.
   }
+  // GitHub answered: this counts as a check.
+  useApkUpdate.setState({ lastCheckAt: now });
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
     // Up to date: an APK left from the update that installed it (or an older one) can go.
@@ -315,8 +344,8 @@ async function check(now: number): Promise<void> {
 }
 
 /**
- * Looks for a newer APK, at most daily after the first check of a launch (or `force`). The caller
- * runs it only when the OTA side has nothing to show.
+ * Looks for a newer APK, unless GitHub answered less than a minute ago (or `force`). The caller runs
+ * it only when the OTA side has nothing to show.
  */
 export function checkApkUpdate(now: number = Date.now(), force = false): Promise<void> {
   if (!apkUpdatesEnabled()) return Promise.resolve();
