@@ -373,7 +373,7 @@ const useStyles = createStyles((t) => ({
   },
   // The same line height, so the ✕ stays centred on it.
   titleSmall: {
-    fontSize: 15,
+    fontSize: 17,
   },
   subtitle: {
     fontFamily: t.fontFamily,

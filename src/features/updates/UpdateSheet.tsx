@@ -180,8 +180,10 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.space3,
-    padding: spacing.space4,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space4 + 2,
   },
-  label: { fontFamily: t.fontFamily, ...t.typography.body },
-  value: { fontFamily: t.fontFamily, ...t.typography.secondary },
+  // Both under the title's size, so the title leads (Zaki's approved look, Dec 26).
+  label: { fontFamily: t.fontFamily, ...t.typography.secondary },
+  value: { fontFamily: t.fontFamily, ...t.typography.secondary, fontSize: 12 },
 }));
