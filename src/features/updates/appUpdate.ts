@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { Appearance, AppState, Image } from 'react-native';
 import { create } from 'zustand';
 
+import { systemScreenOpen } from '@/lib/systemScreen';
 import { colorsDark, colorsLight } from '@/theme/palette';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
@@ -253,7 +254,7 @@ export function isSafeToRestart(pathname: string): boolean {
  * Dec 24, #11).
  */
 export function awayFromTab(pathname: string): boolean {
-  return AppState.currentState !== 'active' && isSafeToRestart(pathname);
+  return !systemScreenOpen() && AppState.currentState !== 'active' && isSafeToRestart(pathname);
 }
 
 /**

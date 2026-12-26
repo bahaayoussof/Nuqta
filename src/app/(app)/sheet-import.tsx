@@ -15,6 +15,7 @@ import { FormGroup } from '@/components/FormGroup';
 import { GroupedRow } from '@/components/GroupedRow';
 import { SettingsRow } from '@/components/SettingsRow';
 import { StateView } from '@/components/StateView';
+import { withSystemScreen } from '@/lib/systemScreen';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
@@ -161,7 +162,7 @@ export default function SheetImportScreen() {
   const pick = async () => {
     setReadError(null);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: SHEET_TYPES });
+      const picked = await withSystemScreen(() => File.pickFileAsync({ mimeTypes: SHEET_TYPES }));
       if (picked.canceled) return;
       if (picked.result.size > MAX_FILE_BYTES) {
         setReadError(t('settings:sheetImport.tooBig'));
