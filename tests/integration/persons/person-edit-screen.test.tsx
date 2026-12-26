@@ -109,6 +109,10 @@ test('a stored phone shows its code once, is no change by itself, and is saved a
   // Someone else's number typed the short way still gets its hint.
   await act(async () => phone.props.onChangeText('01112345678'));
   expect(input('phone').props.helperText).toBe(i18n.t('persons:form.phoneExists', { name: 'علي' }));
+  // Typed with its code: the hint and the country are the same number's.
+  await act(async () => phone.props.onChangeText('00201112345678'));
+  expect(input('phone').props.value).toBe('011 12345678');
+  expect(input('phone').props.helperText).toBe(i18n.t('persons:form.phoneExists', { name: 'علي' }));
   await act(async () => phone.props.onChangeText('010 12345678'));
 
   await act(async () => input('name').props.onChangeText('محمد علي'));

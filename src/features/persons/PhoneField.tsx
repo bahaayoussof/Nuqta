@@ -9,6 +9,7 @@ import {
   dialCode,
   formatAsYouType,
   searchCountries,
+  withoutCountryCode,
   type Country,
   type CountryCode,
 } from '@/lib/phone';
@@ -22,8 +23,9 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
- * country sheet, the number formatted as it is typed. Validation and E.164 belong to the form's
- * schema (`@/lib/phone`); this field only edits the text and the country.
+ * country sheet, the number formatted as it is typed. A whole number typed or pasted with its
+ * country's code picks that country and leaves the field with the number alone. Validation and
+ * E.164 belong to the form's schema (`@/lib/phone`); this field only edits the text and the country.
  */
 export interface PhoneFieldProps {
   label: string;
@@ -65,6 +67,7 @@ export function PhoneField({
   onChangeText,
   country,
   onCountryChange,
+  onBlur,
   countryTitle,
   searchPlaceholder,
   closeAccessibilityLabel,
@@ -78,6 +81,8 @@ export function PhoneField({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const list = useRef<FlatList<Item>>(null);
+  // A stored number that is only looked at stays as it is.
+  const edited = useRef(false);
 
   const countries = useMemo(() => countryList(i18n.language), [i18n.language]);
   const current = countries.find((c) => c.code === country);
@@ -122,12 +127,38 @@ export function PhoneField({
   const initialIndex =
     !query && allHeader >= 0 && selectedIndex > allHeader ? selectedIndex : undefined;
 
+  const show = (number: { text: string; country: CountryCode }) => {
+    if (number.country !== country) onCountryChange(number.country);
+    onChangeText(number.text);
+  };
+
   const change = (text: string) => {
+    edited.current = true;
+    const short = withoutCountryCode(text, country);
+    if (short) return show(short);
     // Deleting keeps the raw text: reformatting would put a removed space or bracket straight back.
     if (text.length < value.length) return onChangeText(text);
     const typed = formatAsYouType(text, country);
-    if (typed.country && typed.country !== country) onCountryChange(typed.country);
+    // Countries that share a code (+1): the one chosen by hand stays while no code is typed.
+    const coded = text.trimStart().startsWith('+');
+    const next = typed.country ?? country;
+    if (next !== country && (coded || dialCode(next) !== dialCode(country))) onCountryChange(next);
     onChangeText(typed.text);
+  };
+
+  const leave = () => {
+    const short = edited.current ? withoutCountryCode(value, country, true) : null;
+    edited.current = false;
+    if (short) show(short);
+    onBlur?.();
+  };
+
+  /** Chosen by hand: it always wins; its own code goes if the number was typed with it. */
+  const pick = (code: CountryCode) => {
+    onCountryChange(code);
+    const short = withoutCountryCode(value, code, true);
+    if (short?.country === code) onChangeText(short.text);
+    setOpen(false);
   };
 
   const renderItem = ({ item }: { item: Item }) => {
@@ -144,10 +175,7 @@ export function PhoneField({
     const selected = code === country;
     return (
       <Pressable
-        onPress={() => {
-          onCountryChange(code);
-          setOpen(false);
-        }}
+        onPress={() => pick(code)}
         accessibilityRole="radio"
         accessibilityLabel={`${name}, ${dial}`}
         accessibilityState={{ selected, checked: selected }}
@@ -187,6 +215,7 @@ export function PhoneField({
         textContentType="telephoneNumber"
         value={value}
         onChangeText={change}
+        onBlur={leave}
         leading={
           <Pressable
             onPress={() => {

@@ -102,6 +102,11 @@ test.each([
   expect(iconFaded()).toBe(false);
   await type('phone', '+201012345678');
   expect(words()).toEqual(['ح', '+20 10 12345678']);
+  // The country's code picks the country, and the hero follows.
+  await type('phone', '966501234567');
+  expect(words()).toEqual(['ح', '+966 50 123 4567']);
+  await type('phone', '');
+  await type('phone', '+201012345678');
   await type('relationship', 'ابن عمي');
   expect(words()).toEqual(['ح', 'ابن عمي • +20 10 12345678']);
   await type('phone', '');
