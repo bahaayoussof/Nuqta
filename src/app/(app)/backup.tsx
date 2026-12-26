@@ -35,13 +35,10 @@ import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
 /**
- * The screen's width in units of the font size: from the first the two bottom buttons are equal
- * halves, from the second the longer label gets more room, below it they stack.
+ * The screen's width in units of the font size from which the two bottom buttons share a row, in
+ * equal halves with each label on one line; below it they stack.
  */
-const EQUAL_FROM = 380;
 const SIDE_BY_SIDE_FROM = 340;
-/** "رجّع من Google Drive" beside "تسجيل الخروج" on a narrow phone, each on one line. */
-const LONGER_LABEL_SHARE = 1.3;
 
 /**
  * Account (Settings → the account card): the Google account in the hero, the header's pen for the
@@ -198,9 +195,8 @@ export default function BackupScreen() {
 
   // Two buttons at the bottom share a row; a single one takes it all.
   const { width, fontScale } = useWindowDimensions();
-  const units = width / fontScale;
   const restoreShown = linked && Boolean(latest.data);
-  const sideBySide = restoreShown && units >= SIDE_BY_SIDE_FROM;
+  const sideBySide = restoreShown && width / fontScale >= SIDE_BY_SIDE_FROM;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -269,11 +265,16 @@ export default function BackupScreen() {
                 <OtherAccountButton disabled={busy} onPress={() => link('list')} />
               </View>
             ) : (
-              <View testID="account-buttons" style={sideBySide ? styles.pair : styles.group}>
+              // Keyed: when "Restore" joins "Sign out", React Native lays the row out with the
+              // height "Sign out" had in the column as its width to start from, so it came out
+              // wider than its half (Zaki's phone, Dec 26). A new view starts clean.
+              <View
+                key={sideBySide ? 'row' : 'column'}
+                testID="account-buttons"
+                style={sideBySide ? styles.pair : styles.group}
+              >
                 {restoreShown ? (
-                  <View
-                    style={sideBySide && { flex: units >= EQUAL_FROM ? 1 : LONGER_LABEL_SHARE }}
-                  >
+                  <View style={sideBySide && styles.half}>
                     <Button
                       label={t('backup:screen.restore')}
                       variant="secondary"

@@ -78,7 +78,7 @@ export function SyncCard({ title, tone, last, reason, warning, done, action }: S
           </View>
           {action ? (
             <Button
-              size="compact"
+              size="small"
               fullWidth={stacked}
               label={action.label}
               loading={action.loading}
