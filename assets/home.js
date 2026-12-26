@@ -35,3 +35,14 @@
     if (e.target === dlg) close();
   });
 })();
+
+// Feature pictures: hide each until it has loaded, so it fades in over its blurred preview.
+document.querySelectorAll(".lq").forEach((box) => {
+  const img = box.querySelector("img");
+  if (!img) return;
+  const show = () => img.classList.add("in");
+  img.addEventListener("load", show);
+  img.addEventListener("error", show);
+  if (img.complete && img.naturalWidth > 0) show();
+  box.classList.add("wait");
+});

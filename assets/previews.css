@@ -1,0 +1,32 @@
+/* Blurred previews shown under each feature picture while it loads.
+   Made by make-previews.py from the pictures in /screens/. */
+html {
+  --lq-person: url(data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQBACdASogABcAPslYoEyqJaMiN/qoAUAZCUAXugU3A4GsjAryIdNPQAD+8GjAtW2WI3pWYCEQu0BA0Z6jkmnEQGbuH/hiAb5Z1uBdISsGyO0Q19Y7DfAA);
+  --lq-occasions: url(data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACwAwCdASogABAAPt1gqU2opaQiMAgBEBuJaQABH6PA+eeSwVHOEAD+/Um+b2+M+lvQg1CMpnoRiWP2yERrUsDYodP3wAAA);
+  --lq-add: url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAwCdASogABIAPtlaokyoJSMiMAwBABsJZwDO7Cm75+4p5s8uAAD+8Jen+IlypIZI8tDrA+JOJsi8ZJb2L7d3wwo90pAgAAA=);
+  --lq-data: url(data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADQAwCdASooAAwAPt1kqk8opaOiKqgBEBuJaQAAYspyx0jOO/C0kAAA/vEmVfBv9OaGz0V8AlG1qPESNLAAAA==);
+  --lq-split: url(data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAACwBACdASoSACgAPt1cpE0oqaMiNVQIATAbiWUAy2gLBlqLuHXehmLvQ5mWJTQAAP7r78fiZg1yFiZCpwB6eFoIbvF0C10+enmEV5ftzFO4cSpYO2IJt39KbHHYusVdDFKO4Kj1C+8ft3iyo/Orzg64VN8VCgUPBbRi/QAA);
+}
+html[lang="en"] {
+  --lq-person: url(data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAACQBACdASogABYAPs1UoUynpKMiN/qoAPAZiUAW3vgQObn4VWJ9cXrjAWnQGQAA/r/ExIOqYWWqhfZ4ry7SdJL5Hgg8u33r+jdwxhc0D07LjZPS8wwpw1ft810qTW+iDicRFU5bM5AAAA==);
+  --lq-occasions: url(data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASogAA8APt1apkyopSOiMAgBEBuJZwCw7CHcVo5GBuObVTJy4AD+6+4+hXkavASoSbiwQn59IZF4zStp6Ve0y7K0y64AAA==);
+  --lq-add: url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADQAwCdASogABIAPt1gpEyopiOiMBgMARAbiWcAy2gXxeg3Sw21HwAA/vCqGHH0B4YOTbamlk42a2jfL2ICU4Qog/bKGUjZXAA=);
+  --lq-data: url(data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAABQBACdASooAA0APt1cp00opSOiKqwBEBuJZwC/OBZttmEzcGVxh7R7em5AAP7zId5mITLE0iIaSum36wpXjwVOCNMacAAA);
+  --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1aqEyopSQiKrgN+RAbiWUAyNQJHw2uHJX+Un0StE/CvTO6de6AAAD+dL3H5wjLro2bT1c5h5jpuCPMQvvM41SRNgD/Qbp+tGmVKmhP/Y9wz3J0gKF2OHQw41nzbSl/DB6tUrEF2PmHlq3b0LUYq9On2YHzzU/6nc0Mp3POKEMcNGEh+GSAAA==);
+}
+@media (prefers-color-scheme: dark) {
+  html {
+    --lq-person: url(data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAABwBACdASogABcAPslWoUynpSMiN/qoAPAZCWIAuwAvLgxoyWhMlRPxCr4AAAD+76VOxu3u/CcpgW0iqkXLwRO3Ay61suqHTE66IbHsAQtG+tyjrQ9H1suPXeft9vEOTWeZA1jYAAA=);
+    --lq-occasions: url(data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAACQAwCdASogABAAPt1epkyopSOiMAgBEBuJZwCsAC0HzXoET+DQAP7voI9RC2/CbS1PboPQZoQmlxYKJG0WOMSXXtSfSdrPrWXmRTOOnct1MDO5IAA=);
+    --lq-add: url(data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAAAwBACdASogABIAPt1cqE8opKOiMBgIARAbiWUAvzgQ8N/+zKWo9k0f6CAA/u9EcEoKHxnEEWerKUEQsnU7zA26jC+Z0Y+qYiPDRLe3PnUwAA==);
+    --lq-data: url(data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADwAwCdASooAAwAPt1epk2opSMiKqwBEBuJaQDDcB4xGo+VWHf+bSIAAP7whF+HBG/DdNP2d0mmbiD3fdjLt1gmE4AAAA==);
+    --lq-split: url(data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAACwBACdASoSACgAPt1cpE0oqaMiNVQIATAbiWUAy2gLBlqLuHXehmLvQ5mWJTQAAP7r78fiZg1yFiZCpwB6eFoIbvF0C10+enmEV5ftzFO4cSpYO2IJt39KbHHYusVdDFKO4Kj1C+8ft3iyo/Orzg64VN8VCgUPBbRi/QAA);
+  }
+  html[lang="en"] {
+    --lq-person: url(data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAACQBACdASogABYAPs1UoUynpKMiN/qoAPAZiUAW3vgQObn4VWJ9cXrjAWnQGQAA/r/ExIOqYWWqhfZ4ry7SdJL5Hgg8u33r+jdwxhc0D07LjZPS8wwpw1ft810qTW+iDicRFU5bM5AAAA==);
+    --lq-occasions: url(data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASogAA8APt1apkyopSOiMAgBEBuJZwCw7CHcVo5GBuObVTJy4AD+6+4+hXkavASoSbiwQn59IZF4zStp6Ve0y7K0y64AAA==);
+    --lq-add: url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADQAwCdASogABIAPt1gpEyopiOiMBgMARAbiWcAy2gXxeg3Sw21HwAA/vCqGHH0B4YOTbamlk42a2jfL2ICU4Qog/bKGUjZXAA=);
+    --lq-data: url(data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAABQBACdASooAA0APt1cp00opSOiKqwBEBuJZwC/OBZttmEzcGVxh7R7em5AAP7zId5mITLE0iIaSum36wpXjwVOCNMacAAA);
+    --lq-split: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBQCdASoSACUAPt1aqEyopSQiKrgN+RAbiWUAyNQJHw2uHJX+Un0StE/CvTO6de6AAAD+dL3H5wjLro2bT1c5h5jpuCPMQvvM41SRNgD/Qbp+tGmVKmhP/Y9wz3J0gKF2OHQw41nzbSl/DB6tUrEF2PmHlq3b0LUYq9On2YHzzU/6nc0Mp3POKEMcNGEh+GSAAA==);
+  }
+}

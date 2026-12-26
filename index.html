@@ -71,6 +71,7 @@
       })();
     </script>
     <link rel="stylesheet" href="/assets/home.css" />
+    <link rel="stylesheet" href="/assets/previews.css" />
     <style>
       .i18n-pending body {
         visibility: hidden;
@@ -180,7 +181,7 @@
               <p data-i18n="f1p">لكل شخص صفحة فيها اللي إديته واللي خدته، وإنتوا واقفين فين.</p>
             </div>
             <div class="fcp">
-              <picture>
+              <picture class="lq lq-person">
                 <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/person-dark.webp" />
                 <img class="crop" data-src="/screens/{lang}/person-light.webp" width="760" height="555" alt="شاشة من نُقْطَة: صفحة شخص، اللي ليك واللي عليك معاه" data-i18n-alt="altPerson" decoding="async" fetchpriority="low" />
               </picture>
@@ -192,7 +193,7 @@
               <p data-i18n="f2p">المناسبة الجاية أو آخر مناسبة في كارت كبير، وكل مناسبة بإجماليها وعدد معاملاتها.</p>
             </div>
             <div class="fcp">
-              <picture>
+              <picture class="lq lq-occasions">
                 <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/occasions-dark.webp" />
                 <img class="crop" data-src="/screens/{lang}/occasions-light.webp" width="760" height="385" alt="شاشة من نُقْطَة: المناسبة الجاية بإجماليها" data-i18n-alt="altOccasions" decoding="async" fetchpriority="low" />
               </picture>
@@ -204,7 +205,7 @@
               <p data-i18n="f3p">اكتب المبلغ، اختار دفعت ولا استلمت، واختار الشخص. شخص جديد؟ ضيفه من غير ما تخرج.</p>
             </div>
             <div class="fcp">
-              <picture>
+              <picture class="lq lq-add">
                 <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/add-dark.webp" />
                 <img class="crop" data-src="/screens/{lang}/add-light.webp" width="760" height="430" alt="شاشة من نُقْطَة: تسجيل معاملة، المبلغ ودفعت ولا استلمت" data-i18n-alt="altAdd" decoding="async" fetchpriority="low" />
               </picture>
@@ -216,7 +217,7 @@
               <p data-i18n="f4p">صدّر دفترك كله في شيت إكسل، أو استورد من إكسل أو CSV.</p>
             </div>
             <div class="fcp">
-              <picture>
+              <picture class="lq lq-data">
                 <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/data-dark.webp" />
                 <img class="crop" data-src="/screens/{lang}/data-light.webp" width="760" height="222" alt="شاشة من نُقْطَة: استيراد من شيت وتصدير الشيت" data-i18n-alt="altData" decoding="async" fetchpriority="low" />
               </picture>
@@ -251,7 +252,7 @@
           </div>
           <div class="th-ph">
             <div class="phone">
-              <img data-src="/screens/{lang}/split.webp" width="720" height="1608" alt="الرئيسية في نُقْطَة، نصها داكن ونصها فاتح" data-i18n-alt="altSplit" decoding="async" fetchpriority="low" />
+              <span class="lq lq-split"><img data-src="/screens/{lang}/split.webp" width="720" height="1608" alt="الرئيسية في نُقْطَة، نصها داكن ونصها فاتح" data-i18n-alt="altSplit" decoding="async" fetchpriority="low" /></span>
             </div>
           </div>
         </div>

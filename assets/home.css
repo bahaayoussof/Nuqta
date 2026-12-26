@@ -535,3 +535,35 @@
     transition: none;
   }
 }
+
+/* While a feature picture loads, its blurred preview (previews.css) sits under it in the
+   card colour; the sharp picture fades in over it. */
+.lq {
+  display: block;
+  background: var(--subtle) center / cover no-repeat;
+}
+.fcp .lq {
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+}
+.phone .lq {
+  border-radius: 34px;
+  overflow: hidden;
+}
+.lq-person { background-image: var(--lq-person); }
+.lq-occasions { background-image: var(--lq-occasions); }
+.lq-add { background-image: var(--lq-add); }
+.lq-data { background-image: var(--lq-data); }
+.lq-split { background-image: var(--lq-split); }
+.lq.wait img {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.lq.wait img.in {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lq.wait img {
+    transition: none;
+  }
+}
