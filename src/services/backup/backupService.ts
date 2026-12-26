@@ -337,6 +337,7 @@ export async function hasUnsavedChanges(): Promise<boolean> {
  */
 async function signIn(deps: BackupDeps, from?: AccountSource): Promise<boolean> {
   const account = await deps.auth.link(from);
+  const before = await readBackupState();
   await writeBackupState({
     ...EMPTY_BACKUP_STATE,
     linkedEmail: account.email,
@@ -344,7 +345,7 @@ async function signIn(deps: BackupDeps, from?: AccountSource): Promise<boolean> 
     linkedPhoto: account.photo,
     lastError: account.driveGranted ? null : 'permission',
   });
-  await keepGoogleName(account.name, true);
+  await keepGoogleName(account.name, before.linkedName ?? before.signedOutName);
   return account.driveGranted;
 }
 
@@ -389,15 +390,16 @@ export async function markWarningShown(deps = defaultDeps()): Promise<void> {
 
 /**
  * Keeps the Google name as the notebook's own display name, so Home still greets by name after
- * sign-out and a backup carries it. A new link writes it; otherwise it only fills an empty name,
- * so a name the user edited stays.
+ * sign-out and a backup carries it. It fills an empty name, and at a new sign-in takes the place of
+ * the earlier account's name (`replaces`); a name the user typed stays (phone test, Dec 26).
  */
-async function keepGoogleName(name: string | null, replace: boolean): Promise<void> {
+async function keepGoogleName(name: string | null, replaces: string | null = null): Promise<void> {
   const store = currentStoreOrNull();
   const trimmed = name?.trim();
   if (!store || !trimmed) return;
   const profile = await store.profile();
-  if (!replace && profile.displayName?.trim()) return;
+  const current = profile.displayName?.trim();
+  if (current && current !== replaces?.trim()) return;
   if (profile.displayName === trimmed) return;
   await store.setProfile({ ...profile, displayName: trimmed });
 }
@@ -412,20 +414,21 @@ export async function linkedAccount(deps = defaultDeps()): Promise<GoogleAccount
   if (!state.linkedEmail) return null;
   const known = { email: state.linkedEmail, name: state.linkedName, photo: state.linkedPhoto };
   if (known.name !== null || known.photo !== null) {
-    await keepGoogleName(known.name, false).catch(() => undefined);
+    await keepGoogleName(known.name).catch(() => undefined);
     return known;
   }
   const fresh = await deps.auth.profile().catch(() => null);
   if (!fresh || fresh.email !== state.linkedEmail) return known;
   await writeBackupState({ linkedName: fresh.name, linkedPhoto: fresh.photo });
-  await keepGoogleName(fresh.name, false).catch(() => undefined);
+  await keepGoogleName(fresh.name).catch(() => undefined);
   return { ...known, name: fresh.name, photo: fresh.photo };
 }
 
 export function unlinkDrive(deps = defaultDeps()): Promise<void> {
   return exclusive(async () => {
     await deps.auth.unlink();
-    await writeBackupState(EMPTY_BACKUP_STATE);
+    const { linkedName } = await readBackupState();
+    await writeBackupState({ ...EMPTY_BACKUP_STATE, signedOutName: linkedName });
   });
 }
 
@@ -690,7 +693,7 @@ export function restoreLatest(deps = defaultDeps()): Promise<LocalStore> {
       // A backup made before the name was kept has none: fill it from the linked Google account
       // now, before the screens read the profile again (otherwise the name row showed the empty
       // placeholder until the next start filled it).
-      await keepGoogleName((await readBackupState()).linkedName, false).catch(() => undefined);
+      await keepGoogleName((await readBackupState()).linkedName).catch(() => undefined);
       await writeBackupState({
         lastSyncedFileId: latest.id,
         lastSuccessAt: latest.createdAt,

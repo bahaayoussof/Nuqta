@@ -41,6 +41,11 @@ export type BackupState = {
   /** The linked account's name and photo URL from Google, when it shares them. */
   linkedName: string | null;
   linkedPhoto: string | null;
+  /**
+   * After signing out: the name of the account that was linked. The notebook's name is still that
+   * one unless the user typed another, so the next sign-in knows which of the two it is.
+   */
+  signedOutName: string | null;
   /** The Drive backup this device's data last matched (uploaded, restored or merged). */
   lastSyncedFileId: string | null;
   /** When this device's data last matched a backup that reached Drive (upload, restore, merge). */
@@ -76,6 +81,7 @@ export const EMPTY_BACKUP_STATE: BackupState = {
   linkedEmail: null,
   linkedName: null,
   linkedPhoto: null,
+  signedOutName: null,
   lastSyncedFileId: null,
   lastSuccessAt: null,
   lastAttemptAt: null,
@@ -103,6 +109,7 @@ type SecureState = {
   linkedEmail: string | null;
   linkedName: string | null;
   linkedPhoto: string | null;
+  signedOutName: string | null;
   lastSyncedFileId: string | null;
   driveFolderId: string | null;
 };
@@ -111,6 +118,7 @@ const EMPTY_SECURE_STATE: SecureState = {
   linkedEmail: null,
   linkedName: null,
   linkedPhoto: null,
+  signedOutName: null,
   lastSyncedFileId: null,
   driveFolderId: null,
 };
@@ -119,6 +127,7 @@ const SENSITIVE_KEYS = [
   'linkedEmail',
   'linkedName',
   'linkedPhoto',
+  'signedOutName',
   'lastSyncedFileId',
   'driveFolderId',
 ] as const;
@@ -289,6 +298,7 @@ async function applyPatch(patch: Partial<BackupState>): Promise<BackupState> {
     linkedEmail: next.linkedEmail,
     linkedName: next.linkedName,
     linkedPhoto: next.linkedPhoto,
+    signedOutName: next.signedOutName,
     lastSyncedFileId: next.lastSyncedFileId,
     driveFolderId: next.driveFolderId,
   };

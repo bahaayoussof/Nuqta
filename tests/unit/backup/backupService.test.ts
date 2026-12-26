@@ -1371,19 +1371,39 @@ test('an empty phone linking to an empty Drive finds nothing and uploads nothing
 
 // --- The Google name is kept on the phone (review finding 5) ------------------------------------
 
-test('linking saves the Google name as the notebook’s name, and it stays after sign-out', async () => {
-  const store = requireCurrentStore();
-  await store.setProfile({ displayName: 'Typed', currency: 'EGP' });
-  (auth.link as jest.Mock).mockResolvedValueOnce({
-    email: 'me@example.com',
-    name: ' Zaki Youssef ',
-    photo: null,
-    driveGranted: true,
-  });
+const linkAs = async (email: string, name: string | null) => {
+  (auth.link as jest.Mock).mockResolvedValueOnce({ email, name, photo: null, driveGranted: true });
   await linkDrive();
+};
+
+test('linking fills an empty name from Google, and it stays after sign-out', async () => {
+  const store = requireCurrentStore();
+  await linkAs('me@example.com', ' Zaki Youssef ');
   expect((await store.profile()).displayName).toBe('Zaki Youssef');
   await unlinkDrive();
   expect((await store.profile()).displayName).toBe('Zaki Youssef');
+});
+
+// Phone test (Dec 26): "طارق", typed before linking, came back as the Google account's name.
+test('linking keeps a name the user typed, before the first link or between two', async () => {
+  const store = requireCurrentStore();
+  await store.setProfile({ displayName: 'Typed', currency: 'EGP' });
+  await linkAs('me@example.com', 'Zaki');
+  expect((await store.profile()).displayName).toBe('Typed');
+  await unlinkDrive();
+  await linkAs('me@example.com', 'Zaki');
+  expect((await store.profile()).displayName).toBe('Typed');
+});
+
+test('another account brings its own name in place of the earlier account’s', async () => {
+  const store = requireCurrentStore();
+  await linkAs('me@example.com', 'Zaki ');
+  await unlinkDrive();
+  await linkAs('other@example.com', 'Basma');
+  expect((await store.profile()).displayName).toBe('Basma');
+  // Signing in again over an account that is still linked, too.
+  await linkAs('third@example.com', 'Amal');
+  expect((await store.profile()).displayName).toBe('Amal');
 });
 
 test('an older link fills an empty name from Google, but never replaces an edited one', async () => {
