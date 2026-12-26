@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Text, View } from 'react-native';
 
-import { Button } from '@/design-system/Button';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {
   apkUpdatesEnabled,
@@ -15,7 +16,7 @@ import {
   retryApkUpdate,
   useApkUpdate,
 } from './apkUpdate';
-import { isSafeToRestart, updatesEnabled, useAppUpdate } from './appUpdate';
+import { awayFromTab, isSafeToRestart, updatesEnabled, useAppUpdate } from './appUpdate';
 
 /**
  * Home's card for a new APK on GitHub Releases (see apkUpdate.ts). No icon and one Download
@@ -99,7 +100,11 @@ function InstallOnLeave() {
   }, [pathname]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background' && isSafeToRestart(pathnameRef.current)) void installApkOnLeave();
+      // After the automatic backup that leaving the app starts: Android stops the app to install.
+      if (next === 'background' && isSafeToRestart(pathnameRef.current)) {
+        // The backup can take a while: only while the user is still away from a tab.
+        void backupsSettled().then(() => installApkOnLeave(() => awayFromTab(pathnameRef.current)));
+      }
     });
     return () => sub.remove();
   }, []);

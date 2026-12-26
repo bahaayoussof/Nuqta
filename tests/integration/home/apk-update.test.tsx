@@ -8,7 +8,7 @@ import { AppState, type AppStateStatus, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Sentry from '@sentry/react-native';
 
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import {
   isNewer,
   HASH_FETCH_TIMEOUT_MS,
@@ -16,6 +16,7 @@ import {
   pickRelease,
   RELEASES_URL,
   resetApkUpdate,
+  STUCK_INSTALL_MS,
   useApkUpdate,
   verifyApkFile,
 } from '@/features/updates/apkUpdate';
@@ -32,7 +33,9 @@ const mockUpdater = {
   canRequestPackageInstalls: jest.fn(() => true),
   canInstallSilently: jest.fn(() => true),
   openInstallPermissionSettings: jest.fn(),
-  showPendingInstall: jest.fn(() => true),
+  confirmPendingInstall: jest.fn(
+    async (): Promise<'success' | 'pending_user_action' | 'none'> => 'success',
+  ),
   installApk: jest.fn(async (): Promise<'success' | 'pending_user_action'> => 'success'),
   sha256File: jest.fn(async (): Promise<string> => GOOD_HEX),
 };
@@ -140,6 +143,7 @@ async function goTo(pathname: string) {
 }
 
 async function appGoes(state: AppStateStatus) {
+  AppState.currentState = state; // as React Native does before it calls the listeners
   await act(async () => handlers.forEach((h) => h(state)));
   await flush();
 }
@@ -174,7 +178,8 @@ beforeEach(async () => {
   resetApkUpdate();
   // The OTA check already ran and found nothing.
   useAppUpdate.setState({ phase: 'idle', lastCheckAt: 1, sizeBytes: null, approved: false });
-  releases = [release('v1.0.2'), release('v1.0.1')];
+  // Every release the workflow makes carries its .sha256 asset.
+  releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
   mockUpdater.versionName.mockReturnValue('1.0.1');
   mockUpdater.installerPackageName.mockReturnValue('com.google.android.packageinstaller');
   mockUpdater.canRequestPackageInstalls.mockReturnValue(true);
@@ -385,6 +390,29 @@ test('Download hides the card; with no screen needed it installs when the user l
   expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
 });
 
+// Audit Dec 24, #11: the install waits for the backup and then for the file's hash. If the user is
+// back by then, Android would close the app in their hands.
+test('back in the app before the hash is ready: nothing installs until they leave again', async () => {
+  await show();
+  await press();
+  let hashed!: (hex: string) => void;
+  mockUpdater.sha256File.mockReturnValueOnce(new Promise((resolve) => (hashed = resolve)));
+  sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk`;
+  releases = [releaseWithHash('v1.0.2')];
+  await goTo('/');
+  await appGoes('background');
+  await appGoes('active');
+  await goTo('/transaction/new');
+  await act(async () => hashed(GOOD_HEX));
+  await flush();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(useApkUpdate.getState().phase).toBe('downloaded');
+
+  await goTo('/');
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+});
+
 test('when Android must ask (older Android), it asks right after the download', async () => {
   mockUpdater.canInstallSilently.mockReturnValue(false);
   await show();
@@ -428,7 +456,66 @@ test('a confirmation Android kept while the app was away shows when it is back',
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
 
   await appGoes('active');
-  expect(mockUpdater.showPendingInstall).toHaveBeenCalledTimes(1);
+  expect(mockUpdater.confirmPendingInstall).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([]);
+});
+
+// Audit Dec 24, #36: the result of that screen was lost, so a refused install showed nothing.
+test.each([
+  [
+    'the user declines it',
+    () => Promise.reject(Object.assign(new Error('no'), { code: 'E_CANCELLED' })),
+  ],
+  ['Android has already dropped the install', () => Promise.resolve('none' as const)],
+])('a kept confirmation shows Try again when %s', async (_name, answer) => {
+  mockUpdater.installApk.mockResolvedValueOnce('pending_user_action');
+  mockUpdater.confirmPendingInstall.mockImplementationOnce(answer);
+  await show();
+  await press();
+  await goTo('/');
+  await appGoes('background');
+  await appGoes('active');
+  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+
+  await press(); // Try again starts a new install from the APK already downloaded
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(2);
+  expect(mockCreateDownload).toHaveBeenCalledTimes(1);
+});
+
+// Review Dec 23, item 16: Android does not always send the final answer of an install. Back in
+// front, a stuck install is given up on, Try again shows, and it installs again.
+test('an install Android never answers shows Try again once the app is back, and installs again', async () => {
+  mockUpdater.installApk.mockReturnValueOnce(new Promise(() => undefined));
+  await show();
+  await press();
+  await goTo('/');
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+  expect(useApkUpdate.getState().phase).toBe('installing');
+
+  const realSetTimeout = global.setTimeout;
+  let giveUp: (() => void) | undefined;
+  const spy = jest.spyOn(global, 'setTimeout').mockImplementation(((
+    fn: () => void,
+    ms?: number,
+  ) => {
+    if (ms === STUCK_INSTALL_MS) {
+      giveUp = fn;
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }
+    return realSetTimeout(fn, ms);
+  }) as typeof setTimeout);
+  await appGoes('active');
+  spy.mockRestore();
+  expect(giveUp).toBeDefined();
+  await act(async () => giveUp!());
+  await flush();
+  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+
+  await press(); // Try again: the APK is still there, so it installs on the next leave
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(2);
 });
 
 test('a declined install shows Try again', async () => {
@@ -499,15 +586,16 @@ describe('hash verification before install', () => {
     expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
   });
 
-  test('a release with no hash asset still installs, but reports it', async () => {
+  test('a release with no hash asset does not install, and is reported', async () => {
+    releases = [release('v1.0.2'), release('v1.0.1')];
     await show();
     await press();
     await goTo('/');
     await appGoes('background');
-    expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
     expect(capture()).toHaveBeenCalledTimes(1);
-    expect(capture().mock.calls[0][0].message).toContain('SHA-256 unavailable');
-    expect(capture().mock.calls[0][0].message).toContain('no-hash-asset');
+    expect(capture().mock.calls[0][0].message).toContain('SHA-256 asset missing');
+    expect(useApkUpdate.getState()).toMatchObject({ phase: 'failed', failedStep: 'install' });
   });
 
   test('an APK built before the native hash exists still installs, but reports it', async () => {
@@ -521,6 +609,25 @@ describe('hash verification before install', () => {
     expect(mockUpdater.installApk).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk');
     expect(capture()).toHaveBeenCalledTimes(1);
     expect(capture().mock.calls[0][0].message).toContain('native-unavailable');
+  });
+
+  // Audit Dec 24, #20: it was installed unchecked, and Try again failed until a restart.
+  test('an APK Android cleared from the cache is not installed: Try again downloads it again', async () => {
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')];
+    sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk\n`;
+    mockUpdater.sha256File.mockRejectedValueOnce(new Error('ENOENT'));
+    await show();
+    await press();
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).not.toHaveBeenCalled();
+    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(capture()).not.toHaveBeenCalled();
+
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledTimes(2);
+    await appGoes('background');
+    expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
   });
 
   test("a hash that can't be read does not install: Try again reads it again and installs", async () => {

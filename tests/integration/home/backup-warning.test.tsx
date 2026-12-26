@@ -8,7 +8,13 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BackupWarning } from '@/features/backup/BackupWarning';
 import i18n from '@/i18n';
-import { readBackupState, writeBackupState } from '@/services/backup/deviceState';
+import {
+  readBackupState,
+  resetDeviceIdCache,
+  writeBackupState,
+} from '@/services/backup/deviceState';
+
+import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
@@ -56,6 +62,8 @@ beforeEach(async () => {
     await i18n.changeLanguage('ar');
   });
   await AsyncStorage.clear();
+  resetSecureStoreMock();
+  resetDeviceIdCache();
   mockNavigate.mockClear();
   mockRetry.mockReset();
   mockRetry.mockResolvedValue(null);
@@ -89,6 +97,16 @@ test('shows on the first failure, once; a tap opens Settings', async () => {
   expect(texts()).toEqual([]);
 
   await launch(); // next launch, still failing, day 0
+  expect(texts()).toEqual([]);
+});
+
+test("the phone can't read its Google account: asks to sign in again, and a tap opens the Account screen", async () => {
+  // Linked before, but the Keystore holds no account any more (audit Dec 24, #8).
+  await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ linked: true, lastSuccessAt: 1 }));
+  await launch();
+  expect(texts()).toEqual(['النسخ واقف. اضغط عشان تدخل بحساب Google تاني.']);
+  await act(async () => tree!.root.findByProps({ accessibilityRole: 'button' }).props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('/(app)/backup');
   expect(texts()).toEqual([]);
 });
 

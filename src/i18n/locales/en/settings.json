@@ -1,14 +1,14 @@
 {
   "sections": {
-    "data": "Data",
     "preferences": "Preferences",
-    "privacy": "Privacy",
-    "about": "About the app"
+    "data": "Your data",
+    "help": "Help"
   },
   "rows": {
     "import": "Import from a sheet",
+    "export": "Export to a sheet",
     "account": "Account",
-    "homeTour": "Show the app tour again",
+    "homeTour": "App tour",
     "appearance": "Appearance",
     "language": "Language",
     "privacy": "Privacy policy",
@@ -28,13 +28,22 @@
   "about": {
     "title": "About Nuqta",
     "back": "Back",
-    "p1": "At every occasion money moves: people give you gift money at your occasions, and you give at theirs. The hard part is that it gets forgotten: who paid how much, and who you paid how much, and two years later you remember nothing.",
-    "p2": "Nuqta records that story. Each occasion, each person, and the amount that came in or went out. Open the app and you find in front of you who you still owe and who still owes you, instead of asking someone or digging through paper.",
-    "p3": "It is saved on your device and works without a connection. Link Google Drive and we keep a copy there.",
-    "p4": "Nuqta is your gift-money book.",
+    "tagline": "Your gift-money book",
+    "maker": "Made by Bahaa Youssof",
+    "share": "Share Nuqta",
+    "shareMessage": "Nuqta, your gift-money book: it remembers who still owes you and who you still owe. Download it here:",
+    "site": "Website",
+    "contact": "Contact",
+    "p1": "At every occasion money comes in and goes out, and two years later nobody remembers who paid what. Nuqta records it, and shows who owes you and who you owe.",
+    "p2": "Your notebook works offline on your phone. Link Google Drive and we keep a copy there.",
+    "version": "Version: {{version}}",
+    "ota": "OTA: {{number}}",
+    "otaCopy": "copy the update number",
+    "otaCopied": "Update number copied",
     "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
-    "version": "Version {{version}}"
+    "license": "CC BY 4.0 license",
+    "creditsClose": "Close"
   },
   "privacy": {
     "title": "Privacy policy",
@@ -82,10 +91,41 @@
       "device": "Phone: {{os}} {{version}}"
     }
   },
+  "sheetExport": {
+    "close": "Close",
+    "exportEmpty": "Nothing to export yet",
+    "savingTitle": "Saving your notebook",
+    "stepRead": "Gathering your transactions",
+    "stepBuild": "Making the file",
+    "stepWrite": "Saving it in {{folder}}",
+    "stepWriteHere": "Saving it in the folder",
+    "savedTitle": "Notebook saved",
+    "folder": "{{folder}} folder",
+    "folderPicked": "The folder you picked",
+    "share": "Share",
+    "shareTitle": "Share your notebook",
+    "open": "Open the file",
+    "changeFolder": "Change folder",
+    "change": "Change",
+    "noOpener": "No app on this phone opens Excel files. Get Google Sheets or Excel.",
+    "shareFailed": "Nuqta couldn't open sharing. Try again.",
+    "openFailed": "Nuqta couldn't open the file. Try again.",
+    "failedTitle": "The file wasn't saved",
+    "notSavedIn": "Not saved in {{folder}}",
+    "notSavedHere": "Not saved in that folder",
+    "notRead": "Nuqta couldn't read your notebook",
+    "pickHint": "Pick another folder, or make a new one.",
+    "retryHint": "Try again, or pick another folder.",
+    "readHint": "Nothing was saved. Try again.",
+    "pickAnother": "Pick another folder",
+    "retry": "Try again"
+  },
   "sheetImport": {
     "back": "Back",
     "close": "Close",
-    "readFailed": "We couldn't read this file. Make sure it's a CSV file.",
+    "readFailed": "We couldn't read this file. Make sure it's an Excel sheet or a CSV file.",
+    "tooBig": "This file is too big. The limit is 5 MB.",
+    "badLetters": "The letters in this file can't be read. Save it as CSV in UTF-8 (Google Sheets does this by itself) and choose it again.",
     "empty": "The file is empty.",
     "noRows": "The file only has a header row, with no rows under it.",
     "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
@@ -95,12 +135,18 @@
     "step": "Step {{n}} of 3",
     "pick": {
       "title": "Choose the file",
-      "intro": "Download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV), then pick it here. Nothing is saved until you tap Add.",
+      "intro": "Pick an Excel sheet, or download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV) and pick it here. Nothing is saved until you tap Add.",
       "hint": "Usual columns: Name, Paid, Received, Notes.",
-      "button": "Choose a CSV file",
+      "button": "Choose a file",
       "another": "Choose another file",
-      "rows": "{{n}} rows",
-      "next": "Continue"
+      "rows": {
+        "one": "1 row",
+        "two": "2 rows",
+        "few": "{{n}} rows",
+        "many": "{{n}} rows"
+      },
+      "next": "Continue",
+      "pickedFile": "The file you picked"
     },
     "columns": {
       "title": "Match the columns",
@@ -135,24 +181,57 @@
     },
     "review": {
       "title": "Review the import",
-      "total": "To add: paid {{paid}} · received {{received}}",
+      "toAdd": "To add",
+      "paidTotal": "Paid {{amount}}",
+      "receivedTotal": "Received {{amount}}",
       "totalsMatch": "Matches the sheet's totals row.",
       "totalsMismatch": "Differs from the sheet's totals row.",
       "columns": "Columns",
-      "columnsValue": "Matched",
       "all": "All ({{n}})",
       "paid": "Paid ({{n}})",
       "received": "Received ({{n}})",
-      "existing": "Names you already have: {{names}} ({{rows}} rows)",
-      "skipExisting": "Skip them",
-      "createExisting": "New person",
-      "willSkip": "Already there, will be skipped",
-      "flagged": "Rows to fix before they can be added: {{n}}",
+      "group": {
+        "fix": "Need fixing ({{n}})",
+        "existing": "Already in Nuqta ({{n}})",
+        "new": "New people ({{n}})"
+      },
+      "existingTitle": "People already in Nuqta",
+      "existingAdd": "Add to them",
+      "existingAddHint": "The transactions go to the same people",
+      "existingCreate": "New person",
+      "existingCreateHint": "Makes another person with the same name",
+      "sharedName": "Several people have this name, will be skipped",
+      "recorded": "You already have this transaction",
+      "recordedAmount": "You already have one with this amount",
       "empty": "This sheet has no amounts.",
       "noName": "No name",
       "include": "Add",
       "edit": "Edit",
       "add": "Add",
+      "addCount": {
+        "one": "Add 1 transaction",
+        "two": "Add 2 transactions",
+        "few": "Add {{n}} transactions",
+        "many": "Add {{n}} transactions"
+      },
+      "addPeople": {
+        "one": "Add 1 person",
+        "two": "Add 2 people",
+        "few": "Add {{n}} people",
+        "many": "Add {{n}} people"
+      },
+      "alone": {
+        "one": "Plus 1 person with no transactions",
+        "two": "Plus 2 people with no transactions",
+        "few": "Plus {{n}} people with no transactions",
+        "many": "Plus {{n}} people with no transactions"
+      },
+      "aloneOnly": {
+        "one": "1 person with no transactions will be added",
+        "two": "2 people with no transactions will be added",
+        "few": "{{n}} people with no transactions will be added",
+        "many": "{{n}} people with no transactions will be added"
+      },
       "nothing": "No rows will be added."
     },
     "issues": {
@@ -160,6 +239,7 @@
       "nameTooLong": "Name longer than 100 characters",
       "badAmount": "The amount isn't a valid number",
       "negativeAmount": "The amount is negative",
+      "badDate": "The date couldn't be read; pick it in Edit",
       "noteTooLong": "Note longer than 500 characters"
     },
     "edit": {
@@ -170,12 +250,23 @@
       "save": "Save"
     },
     "done": {
-      "title": "Import finished",
-      "added": "Added: {{n}}",
-      "people": "New people: {{n}}",
-      "skipped": "Skipped: {{n}}",
-      "failed": "Failed: {{n}}",
-      "failedHint": "The failed rows had a problem that wasn't fixed, so they weren't added.",
+      "title": "Import summary",
+      "count": {
+        "added": "{{n}} added",
+        "addedSingle": "{{n}} added",
+        "skipped": "{{n}} skipped",
+        "failed": "{{n}} failed"
+      },
+      "column": {
+        "name": "Name",
+        "amount": "Amount",
+        "status": "Status"
+      },
+      "status": {
+        "added": "Added",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
       "finish": "Done",
       "again": "Import another file"
     }

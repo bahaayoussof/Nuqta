@@ -4,19 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { Button } from '@/design-system/Button';
-import { BottomSheet } from '@/design-system/BottomSheet';
+import { AppScrollView } from '@/components/AppScrollView';
+import { Button } from '@/components/Button';
+import { BottomSheet } from '@/components/BottomSheet';
 import {
   ReceiptAmount,
   ReceiptCard,
   ReceiptRow,
   TransactionHeader,
-} from '@/design-system/ReceiptCard';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, spacing, useColors, useElevationScheme } from '@/design-system/tokens';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+} from '@/components/ReceiptCard';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import {
   transactionsMutationKeys,
   useArchiveTransaction,
@@ -38,7 +38,8 @@ export default function TransactionDetailsScreen() {
   const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { transaction: tx, loading } = useTransaction(id);
+  const { transaction: tx, loading, error, retry } = useTransaction(id);
+  const notFound = error === 'errors.notFound';
   const {
     archive,
     archiving,
@@ -60,11 +61,11 @@ export default function TransactionDetailsScreen() {
     // data, so the transaction stays on screen until `back` instead of flashing "not found".
     body = (
       <StateView
-        icon="bill"
-        title={t('errors.notFound')}
+        icon={notFound ? 'bill' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
         action={{
-          label: t('details.backToList'),
-          onPress: () => router.dismissTo('/transactions' as Href),
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? () => router.dismissTo('/transactions' as Href) : retry,
         }}
       />
     );
@@ -83,6 +84,7 @@ export default function TransactionDetailsScreen() {
             <ReceiptCard
               amountLabel={t('details.amount')}
               currencyLabel={t('form.currency')}
+              tone={tone}
               amountSlot={
                 <ReceiptAmount
                   value={formatAmount(tx.amountMinor, i18n.language === 'en' ? 'en' : 'ar')}
@@ -105,7 +107,9 @@ export default function TransactionDetailsScreen() {
                 value={formatCalendarDate(tx.date, i18n.language)}
                 isLast={!tx.note}
               />
-              {tx.note ? <ReceiptRow label={t('details.note')} value={tx.note} isLast /> : null}
+              {tx.note ? (
+                <ReceiptRow label={t('details.note')} value={tx.note} wholeText isLast />
+              ) : null}
             </ReceiptCard>
           </AppScrollView>
           <ToastOverlay>

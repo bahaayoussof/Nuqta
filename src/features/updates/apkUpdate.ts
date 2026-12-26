@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { withTimeout } from '@/lib/timeout';
 import { reportError } from '@/services/diagnostics/sentry';
 
 /**
@@ -53,6 +54,9 @@ export const RELEASES_URL = 'https://api.github.com/repos/bahaayoussof/Nuqta/rel
 
 /** After the first check of a launch, checks again at most this often. */
 export const APK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** How long GitHub may take to list the releases: no answer must not block the updater. */
+export const RELEASES_TIMEOUT_MS = 30 * 1000;
 
 const PLAY_STORE = 'com.android.vending';
 
@@ -180,6 +184,8 @@ export const HASH_FETCH_TIMEOUT_MS = 15_000;
 export type ApkVerification =
   | { status: 'verified' }
   | { status: 'mismatch' }
+  /** The downloaded file could not be read: cleared from the cache by Android, or damaged. */
+  | { status: 'unreadable' }
   | {
       status: 'unverified';
       reason: 'no-hash-asset' | 'hash-fetch-failed' | 'hash-malformed' | 'native-unavailable';
@@ -188,8 +194,8 @@ export type ApkVerification =
 /**
  * Verifies the downloaded APK against the release's published hash. Never throws: anything
  * that stops the check (no hash asset, the hash file unreadable or malformed, the native
- * module predating `sha256File`) is 'unverified', and only an actual difference is a
- * 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
+ * module predating `sha256File`) is 'unverified', an APK that can't be read is 'unreadable', and
+ * only an actual difference is a 'mismatch'. The caller decides: a mismatch refuses the install, 'unverified' installs
  * and reports (see the module comment).
  */
 export async function verifyApkFile(
@@ -220,12 +226,10 @@ export async function verifyApkFile(
     }
     actual = await NuqtaAppUpdater.sha256File(fileUri);
   } catch {
-    return { status: 'unverified', reason: 'native-unavailable' };
+    return { status: 'unreadable' };
   }
   const normalized = actual.trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
-    return { status: 'unverified', reason: 'native-unavailable' };
-  }
+  if (!/^[0-9a-f]{64}$/.test(normalized)) return { status: 'unreadable' };
   return normalized === expected ? { status: 'verified' } : { status: 'mismatch' };
 }
 
@@ -273,21 +277,38 @@ let running: Promise<void> | null = null;
 
 function run(task: () => Promise<void>): Promise<void> {
   if (running) return running;
-  running = task().finally(() => {
-    running = null;
+  const current: Promise<void> = task().finally(() => {
+    // A stuck install given up on (see `resumeApkUpdate`) may settle after a newer run began.
+    if (running === current) running = null;
   });
-  return running;
+  running = current;
+  return current;
 }
+
+/**
+ * How long an install may stay without Android's final answer once the app is back in front
+ * before it is given up on (review Dec 23, item 16): Android does not always send it, and the
+ * card stayed hidden until the app was closed. The native module lets a new install replace it.
+ */
+export const STUCK_INSTALL_MS = 10_000;
+
+/** Bumped by every install and by giving one up: a late answer of an older one changes nothing. */
+let installAttempt = 0;
 
 async function check(now: number): Promise<void> {
   useApkUpdate.setState({ lastCheckAt: now });
   let release: ApkRelease | null = null;
   try {
-    const res = await fetch(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) return;
-    release = pickRelease(await res.json());
+    release = await withTimeout(RELEASES_TIMEOUT_MS, async (signal) => {
+      const res = await fetch(RELEASES_URL, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return pickRelease(await res.json());
+    });
   } catch {
-    return; // Offline or rate-limited: say nothing, try again on a later check.
+    return; // Offline, rate-limited or no answer: say nothing, try again on a later check.
   }
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
@@ -386,27 +407,34 @@ async function afterDownload(): Promise<void> {
 /**
  * Every install goes through here (after a download, from a cached download, on leave, on
  * retry), so the hash check lives here and nowhere else: the APK is verified against the
- * release's published hash before Android ever sees it. A mismatch deletes the file and
- * fails as a download failure, so Try again re-downloads (and re-verifies) instead of
+ * release's published hash before Android ever sees it. A mismatch, or a file that can't be read
+ * (audit Dec 24, #20), deletes the file and fails as a download failure, so Try again re-downloads (and re-verifies) instead of
  * retrying the same bad file. 'unverified' installs and reports (see the module comment).
  */
-async function install(): Promise<void> {
+async function install(stillAway: () => boolean = () => true): Promise<void> {
   const { fileUri, release } = useApkUpdate.getState();
   if (!NuqtaAppUpdater || !fileUri || !release) return;
   const verification = await verifyApkFile(release, fileUri);
-  if (verification.status === 'mismatch') {
+  if (verification.status === 'mismatch' || verification.status === 'unreadable') {
     await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
-    reportError(
-      'apk-update',
-      new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
-    );
+    // Android clearing its cache is ordinary; a file that differs is not.
+    if (verification.status === 'mismatch') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 mismatch for Nuqta ${release.version}: not installing`),
+      );
+    }
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download', fileUri: null });
     return;
   }
   if (
     verification.status === 'unverified' &&
-    (verification.reason === 'hash-fetch-failed' || verification.reason === 'hash-malformed')
+    (verification.reason === 'hash-fetch-failed' ||
+      verification.reason === 'hash-malformed' ||
+      verification.reason === 'no-hash-asset')
   ) {
+    // A release with no hash asset is not installed either (review Dec 23, item 9): the release
+    // workflow always attaches one, so a release without it was not made by it. Reported.
     // The release lists a hash but it couldn't be read: never install unverified. The file
     // stays; Try again (or the next leave) reads the hash again. A malformed file is the
     // release's own mistake, so it is reported; a failed fetch is only a bad connection.
@@ -414,6 +442,12 @@ async function install(): Promise<void> {
       reportError(
         'apk-update',
         new Error(`APK SHA-256 file malformed for Nuqta ${release.version}: not installing`),
+      );
+    }
+    if (verification.reason === 'no-hash-asset') {
+      reportError(
+        'apk-update',
+        new Error(`APK SHA-256 asset missing for Nuqta ${release.version}: not installing`),
       );
     }
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
@@ -427,26 +461,49 @@ async function install(): Promise<void> {
       ),
     );
   }
+  // The hash can take a while (the network, then the file): the user may be back by now, typing in
+  // a form that Android would close with the app. The next leave installs it.
+  if (!stillAway()) return;
+  const updater = NuqtaAppUpdater;
+  await followInstall(() => updater.installApk(fileUri));
+}
+
+/** Runs one native install step and shows how it ended, unless a newer install replaced it. */
+async function followInstall(
+  step: () => Promise<'success' | 'pending_user_action' | 'none'>,
+): Promise<void> {
+  installAttempt += 1;
+  const attempt = installAttempt;
   useApkUpdate.setState({ phase: 'installing', confirmPending: false });
   try {
-    const result = await NuqtaAppUpdater.installApk(fileUri);
+    const result = await step();
+    if (attempt !== installAttempt) return;
+    if (result === 'none') {
+      // Android dropped the install while the app was away: offer Try again.
+      useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+      return;
+    }
     // On success Android has usually stopped the app already.
     useApkUpdate.setState({
       phase: 'downloaded',
       confirmPending: result === 'pending_user_action',
     });
   } catch (e) {
+    if (attempt !== installAttempt) return;
     const code = (e as { code?: string }).code;
     if (code === 'E_BUSY') return;
     useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
   }
 }
 
-/** The user left the app from a tab: install a downloaded APK that needs no screen. */
-export function installApkOnLeave(): Promise<void> {
+/**
+ * The user left the app from a tab: install a downloaded APK that needs no screen. `stillAway` is
+ * asked again right before the install starts (audit Dec 24, #11).
+ */
+export function installApkOnLeave(stillAway: () => boolean): Promise<void> {
   if (!NuqtaAppUpdater || useApkUpdate.getState().phase !== 'downloaded') return Promise.resolve();
-  if (!NuqtaAppUpdater.canInstallSilently()) return Promise.resolve();
-  return run(install);
+  if (!NuqtaAppUpdater.canInstallSilently() || !stillAway()) return Promise.resolve();
+  return run(() => install(stillAway));
 }
 
 /**
@@ -456,11 +513,24 @@ export function installApkOnLeave(): Promise<void> {
 export function resumeApkUpdate(): Promise<void> {
   if (!NuqtaAppUpdater) return Promise.resolve();
   const { phase, awaitingPermission, confirmPending } = useApkUpdate.getState();
+  if (phase === 'installing') {
+    // Back in front with an install still waiting for Android's answer: an answer due now comes
+    // within moments; one that never comes is given up on, and Try again starts a new install.
+    const attempt = installAttempt;
+    setTimeout(() => {
+      if (attempt !== installAttempt || useApkUpdate.getState().phase !== 'installing') return;
+      installAttempt += 1;
+      running = null;
+      useApkUpdate.setState({ phase: 'failed', failedStep: 'install' });
+    }, STUCK_INSTALL_MS);
+    return Promise.resolve();
+  }
   if (phase !== 'downloaded') return Promise.resolve();
   if (confirmPending) {
-    useApkUpdate.setState({ confirmPending: false });
-    NuqtaAppUpdater.showPendingInstall();
-    return Promise.resolve();
+    // The answer to that screen decides the install, so a refusal or a failure shows the banner
+    // (audit Dec 24, #36: it was shown and its result lost).
+    const updater = NuqtaAppUpdater;
+    return run(() => followInstall(() => updater.confirmPendingInstall()));
   }
   if (!awaitingPermission) return Promise.resolve();
   useApkUpdate.setState({ awaitingPermission: false });

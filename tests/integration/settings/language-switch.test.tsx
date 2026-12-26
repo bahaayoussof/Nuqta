@@ -9,16 +9,11 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
-import { FilterChips } from '@/design-system/FilterChips';
-import * as toastModule from '@/features/persons/useMutationToast';
+import { FilterChips } from '@/components/FilterChips';
+import * as toastModule from '@/hooks/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
-
-// This suite mounts full screens (Settings, Transactions, Persons) and switches the
-// running language: under a full --coverage run the first render can exceed Jest's 5s
-// default timeout on slower machines (same pattern as person-details-review-fixes).
-jest.setTimeout(15000);
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();

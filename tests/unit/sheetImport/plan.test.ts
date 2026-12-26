@@ -7,18 +7,25 @@ import {
   columnsReady,
   customNameTaken,
   detectColumns,
-  existingNameSet,
+  existingPeople,
   type ImportColumn,
   itemIssue,
+  itemState,
   moveColumn,
   parseSheetDate,
   readAmount,
+  recordedKey,
+  resultRows,
+  type ReviewContext,
+  reviewEntries,
   summarize,
   takenTargets,
   toTable,
 } from '@/features/sheetImport/plan';
 
 const TODAY = '2026-12-14';
+/** An empty Nuqta. */
+const nobody: ReviewContext = { existing: new Map(), recorded: new Set(), mode: 'add' };
 const table = (csv: string) => toTable(parseCsv(csv))!;
 const review = (csv: string, edit?: (cols: ImportColumn[]) => ImportColumn[]) => {
   const t = table(csv);
@@ -138,14 +145,34 @@ describe('buildReview', () => {
     expect(r.items[0].note).toBe('المناسبة: x\ny');
   });
 
-  it('takes the row date from the date column, or today', () => {
-    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,بكرة');
-    expect(r.items.map((i) => i.date)).toEqual(['2026-03-04', TODAY]);
+  it('takes the row date from the date column, or today when the cell is blank', () => {
+    const r = review('الاسم,دفعت,التاريخ\nسامي,1,2026-03-04\nهدى,1,');
+    expect(r.items.map((i) => [i.date, itemIssue(i)])).toEqual([
+      ['2026-03-04', null],
+      [TODAY, null],
+    ]);
+  });
+
+  it('flags a date cell it cannot read instead of using today silently', () => {
+    const r = review('الاسم,دفعت,التاريخ\nهدى,1,بكرة\nسامي,1,45123');
+    expect(r.items.map((i) => [itemIssue(i), itemState(i, nobody).ticked])).toEqual([
+      ['badDate', false],
+      ['badDate', false],
+    ]);
+    expect(itemIssue({ ...r.items[0], dateProblem: false })).toBeNull();
+  });
+
+  it('drops invisible characters from names', () => {
+    const r = review('الاسم,دفعت\nسامي\u200f,1\n\u200b,2');
+    expect(r.items.map((i) => [i.name, itemIssue(i)])).toEqual([
+      ['سامي', null],
+      ['', 'noName'],
+    ]);
   });
 
   it('flags negative or unreadable amounts and leaves them unchecked', () => {
     const r = review('الاسم,دفعت,استلمت\nسامي,-100,abc\n,50,');
-    expect(r.items.map((i) => [itemIssue(i), i.included])).toEqual([
+    expect(r.items.map((i) => [itemIssue(i), itemState(i, nobody).ticked])).toEqual([
       ['negativeAmount', false],
       ['badAmount', false],
       ['noName', false],
@@ -156,43 +183,140 @@ describe('buildReview', () => {
 describe('summarize', () => {
   const csv = 'الاسم,دفعت,استلمت\nسامي,500,\nهدى,,1000\nهدى,200,\nليلى,x,\nالاجمالي,700,1000';
 
-  it('skips existing names by default and counts them', () => {
-    const s = summarize(review(csv), existingNameSet([{ name: 'هدي' }]), 'skip');
-    expect(s.toAdd.map((i) => i.name)).toEqual(['سامي']);
-    expect(s).toMatchObject({
-      paidMinor: 50000n,
-      receivedMinor: 0n,
-      counts: { all: 4, PAID: 3, RECEIVED: 1 },
-      existingNames: 1,
-      existingItems: 2,
-      skipped: 2,
-      flagged: 1,
-      totals: 'mismatch',
-    });
-  });
-
-  it('adds existing names when asked and checks the totals row', () => {
-    const s = summarize(review(csv), existingNameSet([{ name: 'هدى' }]), 'create');
-    expect(s.toAdd).toHaveLength(3);
-    expect(s.totals).toBe('match');
+  it('adds to the people who are there, or to new ones with the same name', () => {
+    const existing = existingPeople([{ id: 'h', name: 'هدي' }]);
+    for (const mode of ['add', 'create'] as const) {
+      const s = summarize(review(csv), { ...nobody, existing, mode });
+      expect(s.toAdd.map((i) => i.name)).toEqual(['سامي', 'هدى', 'هدى']);
+      expect(s).toMatchObject({
+        paidMinor: 70000n,
+        receivedMinor: 100000n,
+        counts: { all: 4, PAID: 3, RECEIVED: 1 },
+        totals: 'match',
+      });
+    }
   });
 
   it('does not call an unreadable total a match, and reads totals past the row limit', () => {
     const bad = review('الاسم,دفعت,استلمت\nسامي,500,\nالاجمالي,500,كتير');
     expect(bad.totals).toEqual({ paidMinor: 50000n, receivedMinor: 'unreadable' });
-    expect(summarize(bad, new Set(), 'skip').totals).toBe('mismatch');
+    expect(summarize(bad, nobody).totals).toBe('mismatch');
 
     const big = review('الاسم,دفعت\nسامي,"9,000,000"\nهدى,"9,000,000"\nالاجمالي,"18,000,000"');
     expect(big.totals?.paidMinor).toBe(1_800_000_000n);
-    expect(summarize(big, new Set(), 'skip').totals).toBe('match');
+    expect(summarize(big, nobody).totals).toBe('match');
   });
 
   it('leaves unchecked items out of the totals', () => {
     const r = review(csv);
     r.items[0].included = false;
-    const s = summarize(r, new Set(), 'skip');
+    const s = summarize(r, nobody);
     expect(s.paidMinor).toBe(20000n);
-    expect(s.skipped).toBe(1);
+    expect(resultRows(r, nobody).map((x) => x.outcome)).toEqual([
+      'skipped',
+      'added',
+      'added',
+      'failed',
+    ]);
+  });
+});
+
+// Zaki, Dec 25: the review in groups, and a transaction that is already in Nuqta.
+describe('the groups and the repeats', () => {
+  const csv =
+    'الاسم,دفعت,التاريخ\nمنى,10,2026-01-05\nهدى,20,2026-01-05\nهدى,20,2026-01-06\nسامي,x,\nعلي,5,\nمنى,10,2026-01-05';
+  const known: ReviewContext = {
+    existing: existingPeople([
+      { id: 'h', name: 'هدي' },
+      { id: 'a1', name: 'علي' },
+      { id: 'a2', name: 'على' },
+    ]),
+    recorded: new Set([recordedKey('h', 'PAID', 2000, '2026-01-05')]),
+    mode: 'add',
+  };
+  const lines = (context: ReviewContext, items = review(csv).items) =>
+    reviewEntries(items, context).map((e) =>
+      e.kind === 'heading'
+        ? `${e.group} ${e.count}`
+        : [
+            e.item.name,
+            e.state.ticked ? '✓' : '-',
+            e.state.issue ?? '',
+            e.state.sharedName ? 'shared' : '',
+            e.state.recorded ? 'recorded' : '',
+          ]
+            .join(' ')
+            .trim()
+            .replace(/ +/g, ' '),
+    );
+
+  it('what needs fixing, then the people who are there, then the new ones', () => {
+    expect(lines(known)).toEqual([
+      'fix 1',
+      'سامي - badAmount',
+      'existing 3',
+      'هدى - recorded',
+      'هدى ✓',
+      'علي - shared',
+      'new 2',
+      // The same row twice in the sheet is not a repeat of anything in Nuqta.
+      'منى ✓',
+      'منى ✓',
+    ]);
+    expect(lines(nobody)[0]).toBe('fix 1');
+    expect(lines(nobody)).toHaveLength(8);
+  });
+
+  it('as new people nothing is a repeat, and nobody is unclear', () => {
+    expect(lines({ ...known, mode: 'create' }).slice(2, 6)).toEqual([
+      'existing 3',
+      'هدى ✓',
+      'هدى ✓',
+      'علي ✓',
+    ]);
+  });
+
+  // Zaki, Dec 25: a row with no date takes the day of the import, which says nothing about it.
+  it('a row the sheet gives no date is compared without one', () => {
+    const recorded = new Set(
+      ['2026-01-05', null].map((date) => recordedKey('h', 'PAID', 2000, date)),
+    );
+    const context = { ...known, recorded };
+    const [blank, dated, unread] = review(
+      'الاسم,دفعت,التاريخ\nهدى,20,\nهدى,20,2026-01-06\nهدى,20,بكرة',
+    ).items;
+    expect(itemState(blank, context)).toMatchObject({ recorded: 'amount', ticked: false });
+    expect(itemState(dated, context)).toMatchObject({ recorded: null, ticked: true });
+    // A day picked by hand counts, for a blank cell and for one that could not be read.
+    expect(itemState({ ...blank, dateAssumed: false }, context).recorded).toBeNull();
+    expect(itemState({ ...unread, dateProblem: false }, context).recorded).toBeNull();
+    expect(itemState({ ...blank, dateAssumed: false, date: '2026-01-05' }, context).recorded).toBe(
+      'same',
+    );
+    expect(itemState({ ...blank, amountMinor: 2100 }, context).recorded).toBeNull();
+    // No date column at all.
+    const [bare] = review('الاسم,دفعت\nهدى,20').items;
+    expect(itemState(bare, context).recorded).toBe('amount');
+  });
+
+  it('the user’s own tick wins, and an edit judges the row again', () => {
+    const [, huda, , sami] = review(csv).items;
+    expect(itemState({ ...huda, included: true }, known)).toMatchObject({
+      ticked: true,
+      recorded: 'same',
+    });
+    expect(itemState({ ...huda, amountMinor: 2100 }, known)).toMatchObject({
+      ticked: true,
+      recorded: null,
+    });
+    expect(itemState({ ...huda, direction: 'RECEIVED' }, known).recorded).toBeNull();
+    expect(itemState({ ...huda, name: 'كريم' }, known)).toMatchObject({
+      group: 'new',
+      ticked: true,
+    });
+    expect(
+      itemState({ ...sami, amountMinor: 100, name: 'هدى', included: false }, known),
+    ).toMatchObject({ group: 'existing', ticked: false });
   });
 });
 
@@ -200,4 +324,28 @@ it('writes minor units back as the amount field text', () => {
   expect(amountInputText(12550)).toBe('125.50');
   expect(amountInputText(100)).toBe('1');
   expect(amountInputText(null)).toBe('');
+});
+
+// Audit Dec 24, #31.
+describe('what the sheet can get wrong without anyone noticing', () => {
+  it('another currency is not an amount of pounds', () => {
+    expect(readAmount('$100').ok).toBe(false);
+    expect(readAmount('100 USD').ok).toBe(false);
+    expect(readAmount('E£100')).toEqual(readAmount('£100'));
+    expect(readAmount('E£100')).toEqual({ ok: true, minor: 10000 });
+    expect(readAmount('100 ج.م')).toEqual({ ok: true, minor: 10000 });
+    const [item] = review('الاسم,دفعت\nسامي,$100').items;
+    expect(itemIssue(item)).toBe('badAmount');
+    expect(itemState(item, nobody).ticked).toBe(false);
+  });
+
+  it('finds the headers under a title and a blank line, and keeps the line numbers', () => {
+    const t = table('نقطة فرح أحمد,,\n,,\nالاسم,دفعت,استلمت\nسامي,50,');
+    expect(t.headers).toEqual(['الاسم', 'دفعت', 'استلمت']);
+    expect(t.rows).toEqual([{ line: 4, cells: ['سامي', '50', ''] }]);
+  });
+
+  it('unknown headers still come from the first row', () => {
+    expect(table('س,ص\nسامي,50').headers).toEqual(['س', 'ص']);
+  });
 });

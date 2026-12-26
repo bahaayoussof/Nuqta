@@ -2,14 +2,13 @@ import { MutationObserver, QueryClient } from '@tanstack/react-query';
 
 import { emptyPersonValues, personFormOptions } from '@/features/persons/schemas';
 import {
-  guardedMutate,
   personsErrorKey,
   personsListQueryOptions,
   savePersonMutationOptions,
   toPersonListItems,
 } from '@/features/persons/usePersons';
 import type { PersonFormValues } from '@/features/persons/schemas';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 import type { PersonInput } from '@/types/persons';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -163,28 +162,6 @@ describe('add a person (US1)', () => {
 
     // Retry with the same values succeeds (FR-015).
     await observer.mutate({ input });
-    expect(await stored()).toHaveLength(1);
-  });
-
-  it('a second submit while the save is pending does not create a second person (FR-016)', async () => {
-    const queryClient = newClient();
-    const observer = new MutationObserver(queryClient, savePersonMutationOptions(queryClient));
-    const variables = { input: { name: 'محمد', phone: null } as PersonInput };
-    const tap = () =>
-      guardedMutate(
-        {
-          isPending: observer.getCurrentResult().isPending,
-          mutate: (v: typeof variables) => void observer.mutate(v),
-        },
-        variables,
-      );
-
-    tap();
-    tap(); // same tick: the first save is already pending
-
-    while (observer.getCurrentResult().isPending) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
     expect(await stored()).toHaveLength(1);
   });
 });

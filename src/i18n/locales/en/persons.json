@@ -6,15 +6,15 @@
     "chip": "{{label}} ({{n}})"
   },
   "searchClear": "Clear search",
-  "balanceFootnote": "Balances update automatically from your transactions",
   "empty": {
     "title": "No people yet",
     "body": "Add your first person and start recording what you're owed and what you owe.",
-    "action": "Add person"
+    "action": "Add person",
+    "import": "Import from a sheet"
   },
   "listError": {
     "title": "Couldn't get your people",
-    "body": "The connection dropped midway.\nTry again."
+    "body": "Your data is still on the phone.\nTry again."
   },
   "noResults": {
     "title": "No matching people",
@@ -24,8 +24,8 @@
   "retry": "Try again",
   "form": {
     "addTitle": "Add person",
-    "context": "People",
-    "identityCaption": "Contact details to find and follow up with them",
+    "heroName": "Name",
+    "heroCaption": "Relationship and phone",
     "name": "Full name *",
     "namePlaceholder": "e.g. Hossam Elsayed",
     "phone": "Mobile number (optional)",
@@ -41,12 +41,15 @@
     "notes": "Notes (optional)",
     "notesPlaceholder": "Address or other details...",
     "notesTooLong": "The notes are too long.",
-    "balanceNote": "Their balance appears after your first transaction together.",
     "save": "Save",
     "close": "Close",
     "nameRequired": "Enter the person's name.",
+    "nameSymbols": "Use letters only, without symbols like ? ! $ # @.",
+    "nameTooShort": "The name needs at least 2 letters.",
     "nameTooLong": "The name is too long.",
+    "nameExists": "You already have someone with this name. If this is someone else, add something to tell them apart.",
     "phoneInvalid": "Enter a valid mobile number.",
+    "phoneExists": "This number is already saved for {{name}}.",
     "editTitle": "Edit person"
   },
   "toast": {
@@ -66,9 +69,7 @@
     "notesTitle": "Contact notes",
     "delete": "Delete person",
     "backToList": "Back to people",
-    "balanceFailed": "Couldn't load the balance.",
-    "statsTransactions": "Transactions",
-    "statsLastTransaction": "Last transaction",
+    "settledSubtitle": "Nothing owed between you",
     "addTransaction": "Add transaction"
   },
   "history": {
@@ -91,6 +92,7 @@
       "few": "Delete {{name}} and {{n}} transactions",
       "many": "Delete {{name}} and {{n}} transactions"
     },
-    "withTransactionsHint": "They'll be removed for good"
+    "withTransactionsHint": "They'll be removed for good",
+    "countFailed": "We couldn't count their transactions, which are deleted too. Try again."
   }
 }

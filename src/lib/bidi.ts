@@ -25,5 +25,25 @@ export function joinIsolated(
   return (direction === 'rtl' ? RLM : LRM) + kept.map(isolate).join(separator);
 }
 
+// Hebrew, Arabic and their presentation forms; then every other letter this app can meet. Digits,
+// punctuation and emoji are in neither: they have no direction of their own.
+const RTL_LETTER =
+  /[\u05d0-\u05f2\u0620-\u064a\u066e-\u06d3\u06d5\u06ee\u06ef\u06fa-\u08c9\ufb1d-\ufdfb\ufe70-\ufefc]/;
+const LTR_LETTER =
+  /[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02b8\u0370-\u058f\u0900-\u1fff\u3040-\ud7ff]/;
+
+/**
+ * The direction of a text the user wrote: its first letter's, whatever the app's language is
+ * (Zaki, Dec 24: an Arabic note in the English app sat on the left). With no letter in it, the
+ * app's own direction.
+ */
+export function textDirection(text: string, appDirection: 'rtl' | 'ltr'): 'rtl' | 'ltr' {
+  for (const char of text) {
+    if (RTL_LETTER.test(char)) return 'rtl';
+    if (LTR_LETTER.test(char)) return 'ltr';
+  }
+  return appDirection;
+}
+
 /** The text without the direction marks and isolates (accessibility labels, tests). */
 export const stripBidi = (text: string): string => text.replace(/[\u200e\u200f\u2066-\u2069]/g, '');

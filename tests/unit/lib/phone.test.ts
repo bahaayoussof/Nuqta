@@ -1,12 +1,19 @@
+import { getCountries, getExampleNumber } from 'libphonenumber-js/max';
+import examples from 'libphonenumber-js/mobile/examples';
+
 import {
   countryFlag,
   countryList,
+  defaultCountry,
   formatAsYouType,
   formatPhoneDisplay,
   invalidStoredPhones,
   isValidPhone,
+  phoneForField,
   searchCountries,
   toE164,
+  withoutCountryCode,
+  type CountryCode,
 } from '@/lib/phone';
 
 describe('isValidPhone', () => {
@@ -139,5 +146,112 @@ describe('invalidStoredPhones', () => {
       { name: 'd', phone: null },
     ];
     expect(invalidStoredPhones(persons, 'EG').map((p) => p.name)).toEqual(['c']);
+  });
+});
+
+// The country's code stands beside the field, so the number in it does not repeat it (Zaki, Dec 25).
+describe('phoneForField', () => {
+  it.each([
+    ['+201012345678', '010 12345678', 'EG'],
+    ['+20225551234', '02 25551234', 'EG'],
+    ['+966501234567', '050 123 4567', 'SA'],
+    ['+12125550198', '(212) 555-0198', 'US'],
+    // Not whole, or not a `+` number: as it is stored.
+    ['+2010123', '+2010123', 'EG'],
+    ['01012345678', '01012345678', defaultCountry()],
+    ['12ab', '12ab', defaultCountry()],
+    ['', '', defaultCountry()],
+  ])('%s shows as %s', (stored, text, country) => {
+    expect(phoneForField(stored)).toEqual({ text, country });
+  });
+
+  it('reads back as the very same number, for every country', () => {
+    let short = 0;
+    for (const country of getCountries()) {
+      const stored = getExampleNumber(country, examples)?.number;
+      if (!stored || !isValidPhone(stored)) continue;
+      const field = phoneForField(stored);
+      expect([country, toE164(field.text, field.country)]).toEqual([country, stored]);
+      if (!field.text.includes('+')) short++;
+    }
+    expect(short).toBeGreaterThan(230);
+  });
+});
+
+// A number typed with its country's code picks the country (Zaki, Dec 25).
+describe('withoutCountryCode', () => {
+  it.each([
+    ['+966501234567', '050 123 4567', 'SA'],
+    ['00966501234567', '050 123 4567', 'SA'],
+    ['966501234567', '050 123 4567', 'SA'],
+    ['٩٦٦٥٠١٢٣٤٥٦٧', '050 123 4567', 'SA'],
+    ['\u2066+966 50 123 4567\u2069', '050 123 4567', 'SA'],
+    ['201012345678', '010 12345678', 'EG'], // the country already chosen
+    ['+20 010 12345678', '010 12345678', 'EG'], // the zero left in after the code
+    ['+12125550198', '(212) 555-0198', 'US'],
+    ['+15062345678', '(506) 234-5678', 'CA'],
+  ])('on Egypt, %s is %s in %s', (typed, text, country) => {
+    expect(withoutCountryCode(typed, 'EG')).toEqual({ text, country });
+  });
+
+  it.each([
+    ['01012345678', 'EG'],
+    ['1012345678', 'EG'],
+    ['0501234567', 'EG'], // right in Egypt too, and in 22 other countries
+    ['0501234567', 'SA'],
+    ['2125550198', 'US'],
+    ['6785552398', 'US'], // Atlanta, not Vanuatu
+    ['+96650123', 'EG'], // not whole yet
+    ['96650123456', 'EG'],
+    ['', 'EG'],
+  ] as const)('%s on %s stays as it is, also once the field is left', (typed, country) => {
+    expect(withoutCountryCode(typed, country)).toBeNull();
+    expect(withoutCountryCode(typed, country, true)).toBeNull();
+  });
+
+  it('a short number with no + waits until the field is left', () => {
+    expect(withoutCountryCode('9613123456', 'EG')).toBeNull();
+    expect(withoutCountryCode('9613123456', 'EG', true)).toEqual({
+      text: '03 123 456',
+      country: 'LB',
+    });
+  });
+
+  it('typed key by key, every country ends with the right number and country', () => {
+    const type = (keys: string, from: CountryCode) => {
+      let field = { text: '', country: from };
+      for (const key of keys) {
+        const text = field.text + key;
+        const short = withoutCountryCode(text, field.country);
+        const typed = formatAsYouType(text, field.country);
+        field = short ?? { text: typed.text, country: typed.country ?? field.country };
+      }
+      return withoutCountryCode(field.text, field.country, true) ?? field;
+    };
+    for (const country of getCountries()) {
+      const stored = getExampleNumber(country, examples)?.number;
+      if (!stored || !isValidPhone(stored)) continue;
+      const whole = phoneForField(stored);
+      for (const from of ['EG', 'SA', 'US'] as const) {
+        expect(type(stored, from)).toEqual(whole);
+        expect(type(`00${stored.slice(1)}`, from)).toEqual(whole);
+        // With neither, a number that is right where the field stands is a local one.
+        if (!isValidPhone(stored.slice(1), from)) {
+          expect(type(stored.slice(1), from)).toEqual(whole);
+        }
+      }
+      // A local number never leaves its own country, and the short form is final.
+      if (!whole.text.includes('+')) {
+        expect(toE164(type(whole.text, whole.country).text, whole.country)).toBe(stored);
+        expect(withoutCountryCode(whole.text, whole.country, true)).toBeNull();
+      }
+    }
+  });
+
+  it('a number that is right early goes on growing', () => {
+    let field = withoutCountryCode('+4930123456', 'EG')!;
+    expect(field).toEqual({ text: '030 123456', country: 'DE' });
+    field = { ...field, text: formatAsYouType(`${field.text}78`, 'DE').text };
+    expect(toE164(field.text, 'DE')).toBe('+493012345678');
   });
 });

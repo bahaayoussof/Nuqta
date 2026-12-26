@@ -3,7 +3,7 @@
 // person keeps its balance; Occasion Details list and counts follow every write (US2 #5).
 import { QueryClient } from '@tanstack/react-query';
 
-import { amountRole as rowRole, statusTone as rowTone } from '@/design-system/PersonRow';
+import { amountRole as rowRole, statusTone as rowTone } from '@/features/persons/PersonRow';
 import { countByStatus, filterPersons, statusDot } from '@/features/persons/search';
 import {
   archivePersonMutationOptions,

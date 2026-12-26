@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
-import { Icon } from '@/design-system/Icon';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { Icon } from '@/components/Icon';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { dueWarning, warningFor } from '@/services/backup/backupHealth';
 import {
   getBackupState,
@@ -41,6 +41,8 @@ export function BackupWarning() {
   const qc = useQueryClient();
   const { data: state } = useBackupState();
   const [shown, setShown] = useState(false);
+  /** "Sign in again" was tapped: gone for this run, back at the next start if nothing changed. */
+  const [signInSeen, setSignInSeen] = useState(false);
   const marking = useRef(false);
   /** The failure last looked at: each one is weighed once, never in a loop of re-reads. */
   const checked = useRef<string | null>(null);
@@ -85,9 +87,15 @@ export function BackupWarning() {
     return () => clearTimeout(timer);
   }, [lastError, tick, qc]);
 
+  // The phone can't read its Google account: no backup runs, so it is said at every start.
+  const signInAgain = Boolean(state?.linkLost) && !signInSeen;
   // A success clears `lastError`: the warning goes with it. Its text follows the latest failure.
-  if (!shown || !state?.lastError || warningFor(state.lastError) === 'offline') return null;
-  const message = backupWarningText(t, warningFor(state.lastError), state, i18n.language);
+  if (!state) return null;
+  let message: string;
+  if (signInAgain) message = t('backup:warning.signInAgain');
+  else if (shown && state.lastError && warningFor(state.lastError) !== 'offline') {
+    message = backupWarningText(t, warningFor(state.lastError), state, i18n.language);
+  } else return null;
 
   return (
     <Pressable
@@ -95,7 +103,10 @@ export function BackupWarning() {
       accessibilityLabel={message}
       onPress={() => {
         setShown(false);
-        router.navigate('/settings' as Href);
+        if (signInAgain) {
+          setSignInSeen(true);
+          router.navigate('/(app)/backup' as Href);
+        } else router.navigate('/settings' as Href);
       }}
       style={({ pressed }) => [
         styles.banner,

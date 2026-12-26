@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, Text, View } from 'react-native';
 
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppHeader } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PRIVACY_POLICY } from '@/features/settings/privacyPolicy';
 import {
   type PolicyBlock,
@@ -25,12 +25,14 @@ export default function PrivacyPolicyScreen() {
   const router = useRouter();
   const colors = useColors();
   const policy = PRIVACY_POLICY[i18n.language === 'en' ? 'en' : 'ar'];
-  // Pin text to the language's start edge: Android otherwise aligns a paragraph by its first strong
-  // character, so a line that opens with a Latin name would jump to the far edge in Arabic.
-  const align = { textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' } as const;
+  // Text sits at the language's start edge through the layout direction, never `textAlign` (bug-035):
+  // in a right-to-left layout Android reads 'right' as the end edge, so Arabic went to the left.
+  // The invisible mark sets each line's direction, so one that opens with a Latin name (the contact
+  // lines) still reads and aligns like the rest.
+  const mark = i18n.dir() === 'rtl' ? '\u200F' : '\u200E';
 
   const rich = (text: string) =>
-    policySpans(text).map((span, i) =>
+    policySpans(text.replace(/^/gm, mark)).map((span, i) =>
       span.url ? (
         <Text
           key={i}
@@ -48,7 +50,7 @@ export default function PrivacyPolicyScreen() {
   const block = (b: PolicyBlock, key: string) => {
     if (b.kind === 'p') {
       return (
-        <Text key={key} style={[styles.paragraph, align, { color: colors.textSecondary }]}>
+        <Text key={key} style={[styles.paragraph, { color: colors.textSecondary }]}>
           {rich(b.text)}
         </Text>
       );
@@ -59,9 +61,7 @@ export default function PrivacyPolicyScreen() {
           {b.items.map((item, i) => (
             <View key={i} style={styles.item}>
               <Text style={[styles.paragraph, { color: colors.textMuted }]}>•</Text>
-              <Text
-                style={[styles.paragraph, styles.itemText, align, { color: colors.textSecondary }]}
-              >
+              <Text style={[styles.paragraph, styles.itemText, { color: colors.textSecondary }]}>
                 {rich(item)}
               </Text>
             </View>
@@ -75,9 +75,7 @@ export default function PrivacyPolicyScreen() {
         {b.rows.map(([name, why], i) => (
           <View key={i} style={styles.row}>
             <Text style={[styles.rowName, { color: colors.textPrimary }]}>{name}</Text>
-            <Text style={[styles.paragraph, align, { color: colors.textSecondary }]}>
-              {rich(why)}
-            </Text>
+            <Text style={[styles.paragraph, { color: colors.textSecondary }]}>{rich(why)}</Text>
           </View>
         ))}
       </View>

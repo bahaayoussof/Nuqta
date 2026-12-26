@@ -4,21 +4,24 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/design-system/Button';
-import { Wordmark } from '@/design-system/Wordmark';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { Button } from '@/components/Button';
+import { Wordmark } from '@/components/Wordmark';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
+import { OtherAccountButton } from '@/features/backup/OtherAccountButton';
 import {
   backupActionErrorKey,
   useBackupActions,
   useStartBackup,
 } from '@/features/backup/useBackup';
 import { NameSheet } from '@/features/profile/NameSheet';
-import { StoreStatusView } from '@/features/store/StoreStatusView';
-import { useMarkStarted, useStoreGate } from '@/features/store/useStoreGate';
-import { countForm } from '@/lib/countForm';
-import { formatDateTime } from '@/lib/dates';
-import { requireCurrentStore } from '@/services/local/localStore';
+import { StoreStatusView } from '@/features/startup/StoreStatusView';
+import { useMarkStarted, useStoreGate } from '@/features/startup/useStoreGate';
+import { foundBackupWords } from '@/features/backup/foundBackup';
+import { backupErrorKey } from '@/services/backup/errors';
+import type { AccountSource } from '@/services/backup/googleAuth';
+import { requireCurrentStore } from '@/services/db/localStore';
+import { reportError } from '@/services/diagnostics/sentry';
 
 /**
  * First run: one "Continue with Google". After Google's screens it looks for a Drive backup:
@@ -39,6 +42,7 @@ export default function StartScreen() {
   const markStarted = useMarkStarted();
   const { linkForRestore, restore } = useBackupActions();
   const [askingName, setAskingName] = useState(false);
+  const [enterFailed, setEnterFailed] = useState(false);
   // Stopped on "Backup found" last time (signed in, not started): offer that backup again.
   const resumed = useStartBackup(gate.state === 'ready');
 
@@ -46,19 +50,36 @@ export default function StartScreen() {
     return <StoreStatusView state={gate.state} onRetry={gate.retry} />;
   }
 
-  const enter = async () => {
-    await markStarted();
+  /** Never rejects: a phone that cannot store the step shows the usual error (audit Dec 24, #26). */
+  const enter = async (before?: () => Promise<void>) => {
+    try {
+      await before?.();
+      await markStarted();
+    } catch (e) {
+      reportError('start', e);
+      setEnterFailed(true);
+      return;
+    }
+    setEnterFailed(false);
     router.replace('/(app)/(tabs)' as Href);
   };
-  const enterWithName = async (name: string) => {
+  const saveName = async (name: string) => {
     const store = requireCurrentStore();
     await store.setProfile({ ...(await store.profile()), displayName: name });
-    setAskingName(false);
-    await enter();
   };
+  const signIn = (from?: AccountSource) =>
+    linkForRestore.mutate(from, {
+      onSuccess: (latest) => {
+        if (!latest) void enter();
+      },
+    });
   const found = linkForRestore.data ?? (linkForRestore.isIdle ? resumed.data : null);
   const busy = linkForRestore.isPending || restore.isPending;
-  const errorKey = busy ? null : backupActionErrorKey(restore.error ?? linkForRestore.error);
+  const errorKey = busy
+    ? null
+    : enterFailed
+      ? backupErrorKey('generic')
+      : backupActionErrorKey(restore.error ?? linkForRestore.error);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -82,20 +103,7 @@ export default function StartScreen() {
               {t('backup:start.foundTitle')}
             </Text>
             <Text style={[styles.body, { color: colors.textSecondary }]}>
-              {t('backup:start.foundBody', {
-                date: formatDateTime(found.createdAt, i18n.language),
-                // Each count picks its own form ("1 person", "شخصين", "3 أشخاص"): `n`, not
-                // `count`, since i18next plurals need Intl.PluralRules (cerebrum).
-                persons: t(`backup:start.foundPersons.${countForm(found.persons)}`, {
-                  n: found.persons,
-                }),
-                occasions: t(`backup:start.foundOccasions.${countForm(found.occasions)}`, {
-                  n: found.occasions,
-                }),
-                transactions: t(`backup:start.foundTransactions.${countForm(found.transactions)}`, {
-                  n: found.transactions,
-                }),
-              })}
+              {t('backup:start.foundBody', foundBackupWords(t, i18n.language, found))}
             </Text>
             <Button
               label={t('backup:start.confirm')}
@@ -116,14 +124,9 @@ export default function StartScreen() {
               label={t('backup:start.continueWithGoogle')}
               busy={linkForRestore.isPending}
               disabled={busy}
-              onPress={() =>
-                linkForRestore.mutate(undefined, {
-                  onSuccess: (latest) => {
-                    if (!latest) void enter();
-                  },
-                })
-              }
+              onPress={() => signIn()}
             />
+            <OtherAccountButton disabled={busy} onPress={() => signIn('list')} />
             <Pressable
               accessibilityRole="button"
               disabled={busy}
@@ -145,7 +148,10 @@ export default function StartScreen() {
         subtitle={t('backup:start.nameBody')}
         buttonLabel={t('backup:start.nameContinue')}
         onClose={() => setAskingName(false)}
-        onSave={(name) => void enterWithName(name)}
+        onSave={(name) => {
+          setAskingName(false);
+          void enter(() => saveName(name));
+        }}
       />
     </View>
   );

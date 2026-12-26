@@ -22,6 +22,7 @@
     "clear": "مسح البحث والفلاتر"
   },
   "form": {
+    "loadFailed": "ما قدرناش نحمّل بياناتك. هي زي ما هي على الموبايل.",
     "titleNew": "تسجيل معاملة",
     "titleEdit": "تعديل معاملة",
     "close": "إغلاق",
@@ -32,6 +33,7 @@
     "person": "الشخص",
     "personPlaceholder": "اختار الشخص",
     "personSearch": "دوّر بالاسم...",
+    "addPersonNamed": "ضيف \"{{name}}\"",
     "occasion": "المناسبة",
     "noOccasion": "بدون مناسبة",
     "date": "التاريخ",

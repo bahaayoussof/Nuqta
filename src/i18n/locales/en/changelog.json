@@ -1,0 +1,36 @@
+{
+  "title": "What's new",
+  "version": "Version {{version}}",
+  "done": "Got it",
+  "close": "Close",
+  "v110": {
+    "export": {
+      "title": "Export to an Excel sheet",
+      "desc": "Save all your people and transactions as an Excel file from Settings, then open it or share it."
+    },
+    "sheet": {
+      "title": "Easier sheet import",
+      "desc": "Reads Excel and CSV files, adds transactions to people you already have, and leaves out what's already recorded unless you tick it."
+    },
+    "people": {
+      "title": "Add people faster",
+      "desc": "Add someone from inside the transaction. Type their number with its country code and we pick the country, and we tell you if they're already there."
+    },
+    "look": {
+      "title": "A new look",
+      "desc": "Clearer pages for people, occasions, your account and Settings, with each occasion's total right in the list."
+    },
+    "saving": {
+      "title": "No duplicates, nothing lost",
+      "desc": "A quick double tap records the transaction once, and closing before you save asks first."
+    },
+    "backup": {
+      "title": "Your data is safer",
+      "desc": "Backups reach Google Drive even if the phone's date is wrong. If your data doesn't open, restore it from the same screen."
+    },
+    "reading": {
+      "title": "Easier to read",
+      "desc": "Clearer amount colors in light and dark, larger small text, and long notes you can read in full."
+    }
+  }
+}

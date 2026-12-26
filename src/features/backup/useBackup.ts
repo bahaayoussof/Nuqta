@@ -21,9 +21,12 @@ import {
   retryFailedBackup,
   unlinkDrive,
 } from '@/services/backup/backupService';
-import { profileKey } from '@/features/profile/useProfile';
-import { storeGateKey } from '@/features/store/useStoreGate';
+import type { AccountSource } from '@/services/backup/googleAuth';
+import { currentStoreOrNull } from '@/services/db/localStore';
+import { profileKey, useProfile } from '@/features/profile/useProfile';
+import { storeGateKey } from '@/features/startup/useStoreGate';
 import { type BackupErrorCode, backupErrorKey, toBackupError } from '@/services/backup/errors';
+import { reportError } from '@/services/diagnostics/sentry';
 
 export const backupStateKey = ['backup', 'state'] as const;
 
@@ -47,6 +50,24 @@ export function useLinkedAccount() {
   });
 }
 
+/**
+ * Who the account is, for the Account screen and the top of Settings. The name is the one Home
+ * greets with: typed at the start, or Google's on linking; kept after sign-out.
+ */
+export function useAccountIdentity() {
+  const { data: state } = useBackupState();
+  const { data: account } = useLinkedAccount();
+  const { profile } = useProfile();
+  const email = state?.linkedEmail ?? null;
+  return {
+    email,
+    name:
+      profile.displayName?.trim() ||
+      (email ? (account?.name ?? state?.linkedName ?? '').trim() : ''),
+    photo: email ? (account?.photo ?? state?.linkedPhoto ?? null) : null,
+  };
+}
+
 /** Start screen: the backup found before the app was stopped, offered again (no Google screen). */
 export function useStartBackup(enabled: boolean) {
   return useQuery({
@@ -58,11 +79,20 @@ export function useStartBackup(enabled: boolean) {
   });
 }
 
-/** Drive's newest backup worth restoring, read when `enabled` (linked); else null. */
+/**
+ * Drive's newest backup worth restoring, read when `enabled` (linked); else null. Reading Drive can
+ * show that this phone's last backup is gone, or its permission: the state and the unsaved flag are
+ * then read again, so "Save a copy" or "turn on" appears.
+ */
 export function useLatestBackup(enabled: boolean) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ['backup', 'latest'],
-    queryFn: () => findRestorableBackup(),
+    queryFn: () =>
+      findRestorableBackup().finally(() => {
+        void qc.invalidateQueries({ queryKey: backupStateKey });
+        void qc.invalidateQueries({ queryKey: ['backup', 'unsaved'] });
+      }),
     enabled,
     gcTime: 0,
     retry: false,
@@ -115,14 +145,20 @@ export function useBackupActions() {
   const settle = { ...LOCAL, onSettled: () => refreshState(qc) };
   const settleAll = { ...LOCAL, onSettled: () => refreshAll(qc) };
   return {
-    link: useMutation({ mutationFn: () => linkDrive(), ...settle }),
+    link: useMutation({
+      mutationFn: (from?: AccountSource) => linkDrive(undefined, from),
+      ...settle,
+    }),
     backupNow: useMutation({ mutationFn: () => backupNow(), ...settle }),
     enable: useMutation({ mutationFn: () => enableDrive(), ...settle }),
     unlink: useMutation({ mutationFn: () => unlinkDrive(), ...settle }),
     restore: useMutation({ mutationFn: () => restoreLatest(), ...settleAll }),
     merge: useMutation({ mutationFn: () => mergeWithLatest(), ...settleAll }),
     keepMine: useMutation({ mutationFn: () => keepThisDevice(), ...settle }),
-    linkForRestore: useMutation({ mutationFn: () => linkForRestore(), ...settle }),
+    linkForRestore: useMutation({
+      mutationFn: (from?: AccountSource) => linkForRestore(undefined, from),
+      ...settle,
+    }),
     deleteAccount: useMutation({
       mutationFn: () => deleteAccount(),
       ...LOCAL,
@@ -132,7 +168,8 @@ export function useBackupActions() {
 }
 
 /**
- * Backs up on leaving the app when linked and something changed (backupService rules), and on
+ * Empties the store's log on leaving the app, so the next start has nothing to read (improvement 9),
+ * backs up when linked and something changed (backupService rules), and on
  * coming back tries again a backup that failed for a reason that clears by itself (no internet).
  */
 export function useAutoBackup(enabled: boolean) {
@@ -141,9 +178,14 @@ export function useAutoBackup(enabled: boolean) {
     if (!enabled) return;
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
-        void autoBackupIfDue().then(() => refreshState(qc));
+        void currentStoreOrNull()?.foldLog();
+        void autoBackupIfDue()
+          .then(() => refreshState(qc))
+          .catch((e: unknown) => reportError('auto-backup', e));
       } else if (next === 'active') {
-        void retryFailedBackup().then(() => refreshState(qc));
+        void retryFailedBackup()
+          .then(() => refreshState(qc))
+          .catch((e: unknown) => reportError('auto-backup', e));
       }
     });
     return () => sub.remove();

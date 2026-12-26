@@ -1,0 +1,143 @@
+import { randomUUID } from 'expo-crypto';
+
+import {
+  type ExistingPeople,
+  foldLabel,
+  type ImportItem,
+  recordedKey,
+} from '@/features/sheetImport/plan';
+import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
+import { toE164 } from '@/lib/phone';
+import { LocalStoreError } from '@/services/db/db';
+import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
+import { type Change, openLocalStore } from '@/services/db/localStore';
+
+/** A detail from the file, left out when it's longer than the app keeps (the form's own limit). */
+const fit = (value: string | null | undefined, max: number): string | null =>
+  value && value.length <= max ? value : null;
+
+/** A phone from the file in the one form the app stores, or none when it isn't a valid number. */
+const storedPhone = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  try {
+    return toE164(value);
+  } catch {
+    return null;
+  }
+};
+
+export type SheetImportErrorCategory = 'storage_full' | 'failed';
+
+export class SheetImportError extends Error {
+  readonly category: SheetImportErrorCategory;
+
+  constructor(category: SheetImportErrorCategory, cause?: unknown) {
+    super(category, { cause });
+    this.name = 'SheetImportError';
+    this.category = category;
+  }
+}
+
+export interface SheetImportResult {
+  persons: number;
+  transactions: number;
+}
+
+/**
+ * The writes for the items the user chose: one new person per distinct name (folded, so "أحمد"
+ * and "احمد" are one person) and one transaction per item, with its own date and note and no
+ * occasion. People already in Nuqta are never changed: whether their names are made again or given
+ * the transactions (`addTo`: the people who get them) was settled on the review screen.
+ * A new person takes the relationship, phone and notes the file's People tab gives for that name
+ * (`details`, Nuqta's own export). `alone`: that tab's people with no transactions in the file
+ * and not in Nuqta yet (`peopleWithoutRows`), each made once with their details. Every item must
+ * already be valid. The result counts new people only.
+ */
+export function planChanges(
+  items: readonly ImportItem[],
+  newId: () => string = randomUUID,
+  addTo: ExistingPeople = new Map(),
+  details: PeopleDetails = new Map(),
+  alone: readonly PersonDetails[] = [],
+): { changes: Change[]; result: SheetImportResult } {
+  const changes: Change[] = [];
+  const people = new Map<string, string>();
+  let created = 0;
+  const newPerson = (name: string, d: PersonDetails | undefined) => {
+    const id = newId();
+    created += 1;
+    changes.push({
+      entity: 'person',
+      kind: 'create',
+      id,
+      values: {
+        name,
+        phone: storedPhone(d?.phone),
+        relationship: fit(d?.relationship, PERSON_RELATIONSHIP_MAX_LENGTH),
+        notes: fit(d?.notes, PERSON_NOTES_MAX_LENGTH),
+      },
+    });
+    return id;
+  };
+
+  for (const item of items) {
+    const name = item.name.trim();
+    const key = foldLabel(name);
+    let personId = addTo.get(key) ?? people.get(key);
+    if (!personId) {
+      personId = newPerson(name, details.get(key));
+      people.set(key, personId);
+    }
+    const note = item.note.trim();
+    changes.push({
+      entity: 'transaction',
+      kind: 'create',
+      id: newId(),
+      values: {
+        person_id: personId,
+        occasion_id: null,
+        direction: item.direction,
+        amount_minor: item.amountMinor!,
+        transaction_date: item.date,
+        note: note === '' ? null : note,
+      },
+    });
+  }
+
+  for (const person of alone) {
+    const key = foldLabel(person.name);
+    if (key === '' || people.has(key) || addTo.has(key)) continue;
+    people.set(key, newPerson(person.name.trim(), person));
+  }
+
+  return { changes, result: { persons: created, transactions: items.length } };
+}
+
+/** The transactions already in Nuqta, by `recordedKey`, with and without the date; no deleted ones. */
+export async function listRecorded(): Promise<ReadonlySet<string>> {
+  const rows = await (await openLocalStore()).recordedTransactions();
+  return new Set(
+    rows.flatMap((r) =>
+      [r.transaction_date, null].map((date) =>
+        recordedKey(r.person_id, r.direction, r.amount_minor, date),
+      ),
+    ),
+  );
+}
+
+/** Saves the items in one transaction: all of them or, when any write fails, none. */
+export async function importSheet(
+  items: readonly ImportItem[],
+  addTo?: ExistingPeople,
+  details?: PeopleDetails,
+  alone?: readonly PersonDetails[],
+): Promise<SheetImportResult> {
+  const { changes, result } = planChanges(items, randomUUID, addTo, details, alone);
+  try {
+    await (await openLocalStore()).writeMany(changes);
+  } catch (e) {
+    const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    throw new SheetImportError(full ? 'storage_full' : 'failed', e);
+  }
+  return result;
+}

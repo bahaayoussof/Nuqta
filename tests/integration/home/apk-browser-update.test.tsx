@@ -5,7 +5,7 @@
 import { Linking, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { Button } from '@/design-system/Button';
+import { Button } from '@/components/Button';
 import {
   checkApkUpdate,
   isNewer,

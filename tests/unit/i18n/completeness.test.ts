@@ -14,11 +14,25 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
 import { OCCASION_TYPES } from '@/types/occasions';
-import { COLUMN_TARGETS, COLUMN_TYPES, ITEM_ISSUES } from '@/features/sheetImport/plan';
+import {
+  COLUMN_TARGETS,
+  COLUMN_TYPES,
+  ITEM_ISSUES,
+  REVIEW_GROUPS,
+} from '@/features/sheetImport/plan';
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
-const NAMESPACES = ['backup', 'common', 'persons', 'occasions', 'transactions', 'home', 'settings'];
+const NAMESPACES = [
+  'backup',
+  'common',
+  'persons',
+  'occasions',
+  'transactions',
+  'home',
+  'settings',
+  'changelog',
+];
 const LANGS = ['ar', 'en'] as const;
 
 type Tree = { [k: string]: unknown };
@@ -87,20 +101,30 @@ const values = (...v: readonly string[]) => [...v];
 const TEMPLATES: Record<string, string[]> = {
   'common:add.*': values('transaction', 'person', 'occasion'), // Home ADDS
   'occasions:types.*': values(...OCCASION_TYPES),
+  'occasions:row.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.pick.rows.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundPersons.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetExport.people.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetExport.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'common:balance.row.*': values('positive', 'negative', 'settled'), // BalanceStatus
-  'common:balance.summary.*': values('positive', 'negative', 'settled'), // BalanceStatus
   'settings:appearance.*': values('system', 'light', 'dark'), // AppearanceChoice
   'settings:language.*': values('ar', 'en'), // AppLanguage
-  'settings:about.*': values('p1', 'p2', 'p3', 'p4'), // About ABOUT_PARAGRAPHS
+  'settings:about.*': values('p1', 'p2'), // About ABOUT_PARAGRAPHS
   'common:currency.*': values('EGP'),
   'transactions:direction.*': values('received', 'paid'), // Direction, lower-cased
   'common:nav.*': values('home', 'persons', 'transactions', 'occasions', 'settings'), // BottomTabName
+  'settings:sheetImport.done.count.*': values('added', 'addedSingle', 'skipped', 'failed'),
+  'settings:sheetImport.done.status.*': values('added', 'skipped', 'failed'),
   'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
+  'settings:sheetImport.review.group.*': values(...REVIEW_GROUPS),
+  'settings:sheetImport.review.addCount.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.addPeople.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.alone.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.review.aloneOnly.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
 };
 

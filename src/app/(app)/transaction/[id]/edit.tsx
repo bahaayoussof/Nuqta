@@ -2,9 +2,11 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { TransactionHeader } from '@/design-system/ReceiptCard';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { DiscardSheet } from '@/components/DiscardSheet';
+import { TransactionHeader } from '@/components/ReceiptCard';
+import { StateView } from '@/components/StateView';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
 import { usePersons } from '@/features/persons/usePersons';
 import { transactionFormValues } from '@/features/transactions/schemas';
@@ -22,22 +24,41 @@ export default function EditTransactionScreen() {
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
-  const { transaction: tx, loading } = useTransaction(id);
-  const { persons, loading: personsLoading } = usePersons();
-  const { occasions, loading: occasionsLoading } = useOccasions();
+  const { transaction: tx, loading, error, retry: retryTransaction } = useTransaction(id);
+  const {
+    persons,
+    loading: personsLoading,
+    error: personsError,
+    retry: retryPersons,
+  } = usePersons();
+  const {
+    occasions,
+    loading: occasionsLoading,
+    error: occasionsError,
+    retry: retryOccasions,
+  } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(id, () => router.back());
+
+  const guard = useLeaveGuard(() => router.back());
+
+  const notFound = error === 'errors.notFound';
+  const retry = () => {
+    if (error) retryTransaction();
+    if (personsError) retryPersons();
+    if (occasionsError) retryOccasions();
+  };
 
   let body;
   if (loading || personsLoading || occasionsLoading) {
     body = <ActivityIndicator color={colors.primary} style={styles.state} />;
-  } else if (!tx) {
+  } else if (!tx || personsError || occasionsError) {
     body = (
       <StateView
-        icon="bill"
-        title={t('errors.notFound')}
+        icon={notFound ? 'bill' : 'alert'}
+        title={t(notFound ? 'errors.notFound' : 'loadFailed')}
         action={{
-          label: t('details.backToList'),
-          onPress: () => router.dismissTo('/transactions' as Href),
+          label: t(notFound ? 'details.backToList' : 'retry'),
+          onPress: notFound ? () => router.dismissTo('/transactions' as Href) : retry,
         }}
       />
     );
@@ -57,6 +78,7 @@ export default function EditTransactionScreen() {
         onSubmit={save}
         pending={saving}
         errorKey={errorKey}
+        onDirtyChange={guard.onDirtyChange}
       />
     );
   }
@@ -66,10 +88,11 @@ export default function EditTransactionScreen() {
       <TransactionHeader
         variant="close"
         title={t('form.titleEdit')}
-        onPress={() => router.back()}
+        onPress={guard.close}
         accessibilityLabel={t('form.close')}
       />
       {body}
+      <DiscardSheet {...guard.sheet} />
     </View>
   );
 }

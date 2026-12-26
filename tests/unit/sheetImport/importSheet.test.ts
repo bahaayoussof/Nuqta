@@ -6,12 +6,16 @@ import {
   buildReview,
   detectColumns,
   type DuplicateMode,
-  existingNameSet,
+  existingPeople,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
-import { importSheet, planChanges } from '@/services/import/sheetImportRepository';
-import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/local/localStore';
+import {
+  importSheet,
+  listRecorded,
+  planChanges,
+} from '@/services/sheetImport/sheetImportRepository';
+import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -41,16 +45,19 @@ afterEach(() => {
   db.close();
 });
 
-async function itemsFor(csv: string, mode: DuplicateMode = 'skip') {
+const people = async () =>
+  existingPeople((await store.list('person')).map((p) => ({ id: p.id, name: String(p.name) })));
+
+async function itemsFor(csv: string, mode: DuplicateMode = 'add', today = '2026-12-14') {
   const table = toTable(parseCsv(csv))!;
-  const review = buildReview(table, detectColumns(table), '2026-12-14');
-  const people = (await store.list('person')).map((p) => ({ name: String(p.name) }));
-  return summarize(review, existingNameSet(people), mode).toAdd;
+  const review = buildReview(table, detectColumns(table), today);
+  return summarize(review, { existing: await people(), recorded: await listRecorded(), mode })
+    .toAdd;
 }
 
-it('creates people and dated transactions, skipping names that exist', async () => {
+it('creates people and dated transactions', async () => {
   const items = await itemsFor(
-    'الاسم,دفعت,استلمت,التاريخ,ملاحظات\nسامي,500,250,05/11/2026,فرح\nهدى,,1000,,\nليلى,x,,,\nسامى,100,,,\nالاجمالي,600,1250,,',
+    'الاسم,دفعت,استلمت,التاريخ,ملاحظات\nسامي,500,250,05/11/2026,فرح\nليلى,x,,,\nسامى,100,,,\nالاجمالي,600,1250,,',
   );
   const result = await importSheet(items);
   expect(result).toEqual({ persons: 1, transactions: 3 });
@@ -89,4 +96,35 @@ it('saves nothing when one write fails', async () => {
   changes[changes.length - 1].values.amount_minor = 0;
   await expect(store.writeMany(changes)).rejects.toThrow();
   expect(await store.counts()).toEqual({ persons: 1, occasions: 0, transactions: 0 });
+});
+
+it('the same file a second time: every row is already there, a deleted one is not', async () => {
+  const csv = 'الاسم,دفعت,استلمت\nسامي,500,250\nهدى,,1000';
+  await importSheet(await itemsFor(csv), await people());
+  expect(await itemsFor(csv)).toEqual([]);
+  // No date in the file: on another day it is still the same file.
+  expect(await itemsFor(csv, 'add', '2026-12-20')).toEqual([]);
+  expect(await itemsFor(csv, 'create')).toHaveLength(3);
+
+  const gone = (await store.list('transaction')).find((t) => t.amount_minor === 25000)!;
+  await store.remove('transaction', gone.id);
+  expect((await itemsFor(csv)).map((i) => [i.name, i.amountMinor])).toEqual([['سامي', 25000]]);
+});
+
+describe('adding to people who are already there (improvement 5)', () => {
+  it('gives them the transactions, changes nothing else, and still makes the new people', async () => {
+    const items = await itemsFor('الاسم,دفعت,استلمت\nهدي,,1000\nهدى,300,\nسامي,50,', 'add');
+    expect(await importSheet(items, await people())).toEqual({ persons: 1, transactions: 3 });
+    const persons = await store.list('person');
+    expect(persons.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+    expect(persons.find((p) => p.id === EXISTING)?.notes).toBe('جارتنا');
+    expect((await store.balances()).get(EXISTING)?.balanceMinor).toBe(70000n);
+  });
+
+  it('leaves out a name that several people share: nobody can tell whose they are', async () => {
+    await store.writeChange('person', 'create', EXISTING.replace('1', '2'), { name: 'هدي' });
+    expect(await itemsFor('الاسم,دفعت,استلمت\nهدى,,1000\nسامي,50,', 'add')).toMatchObject([
+      { name: 'سامي' },
+    ]);
+  });
 });

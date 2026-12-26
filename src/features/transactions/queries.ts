@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
-import { LIST_PAGE_SIZE } from '@/services/local/localStore';
+import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as repository from '@/services/transactions/transactionsRepository';
 
 import type { TransactionFilters } from './search';
@@ -18,6 +18,9 @@ import type { TransactionFilters } from './search';
 export const transactionsKeys = {
   all: ['transactions'] as const,
   list: ['transactions', 'list'] as const,
+  /** Under `list`: a person or occasion rename refreshes it with the full list. */
+  forPerson: (id: string) => ['transactions', 'list', 'person', id] as const,
+  forOccasion: (id: string) => ['transactions', 'list', 'occasion', id] as const,
   page: (params: { query: string; filters: TransactionFilters }) =>
     ['transactions', 'page', params] as const,
   counts: ['transactions', 'counts'] as const,
@@ -53,6 +56,22 @@ export const transactionsListQueryOptions = queryOptions({
   queryFn: () => repository.listActiveTransactions(),
   ...LOCAL_READ,
 });
+
+/** One person's active transactions, newest first (Person details history). */
+export const personTransactionsQueryOptions = (personId: string) =>
+  queryOptions({
+    queryKey: transactionsKeys.forPerson(personId),
+    queryFn: () => repository.listTransactionsFor({ personId }),
+    ...LOCAL_READ,
+  });
+
+/** One occasion's active transactions, newest first (Occasion details history). */
+export const occasionTransactionsQueryOptions = (occasionId: string) =>
+  queryOptions({
+    queryKey: transactionsKeys.forOccasion(occasionId),
+    queryFn: () => repository.listTransactionsFor({ occasionId }),
+    ...LOCAL_READ,
+  });
 
 /**
  * The Transactions tab page: SQL-paged rows for one search + filter, newest first. The next

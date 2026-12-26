@@ -1,46 +1,66 @@
 import { useQuery } from '@tanstack/react-query';
 import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { AppHeader } from '@/design-system/AppHeader';
-import { AppScrollView } from '@/design-system/AppScrollView';
-import { Button } from '@/design-system/Button';
-import { FormGroup } from '@/design-system/FormGroup';
-import { GroupedRow } from '@/design-system/GroupedRow';
-import { SettingsRow } from '@/design-system/SettingsRow';
-import { StateView } from '@/design-system/StateView';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { AppFlatList } from '@/components/AppFlatList';
+import { AppHeader, HeaderIconAction } from '@/components/AppHeader';
+import { AppScrollView } from '@/components/AppScrollView';
+import { Button } from '@/components/Button';
+import { FilterChips } from '@/components/FilterChips';
+import { FormGroup } from '@/components/FormGroup';
+import { GroupedRow } from '@/components/GroupedRow';
+import { SettingsRow } from '@/components/SettingsRow';
+import { StateView } from '@/components/StateView';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
-import { parseCsv } from '@/features/sheetImport/csv';
+import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
+import { type PeopleDetails, peopleWithoutRows } from '@/features/sheetImport/workbookTables';
+import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
   buildReview,
   columnsReady,
   detectColumns,
   type DuplicateMode,
-  existingNameSet,
+  existingPeople,
   type ImportColumn,
+  type ImportItem,
+  type ImportResultRow,
+  resultRows,
+  type ReviewContext,
   type ReviewData,
+  reviewEntries,
+  type ReviewEntry,
   type SheetTable,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
 import {
-  ReviewHeader,
+  GroupHeading,
   type ReviewFilter,
+  ReviewFooter,
   ReviewRow,
-  skippedAsExisting,
 } from '@/features/sheetImport/ReviewStep';
-import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
+import { SummaryStep } from '@/features/sheetImport/SummaryStep';
+import {
+  recordedQueryOptions,
+  sheetImportErrorKey,
+  useImportSheet,
+} from '@/features/sheetImport/useSheetImport';
+import { useTapLock } from '@/hooks/useTapLock';
+import { countForm } from '@/lib/countForm';
+import { displayFileName, readableFileName } from '@/features/sheetExport/exportFolder';
 import { todayIso } from '@/lib/dates';
 
-const CSV_TYPES = [
+/** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const SHEET_TYPES = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv',
   'text/comma-separated-values',
   'application/csv',
@@ -51,12 +71,16 @@ const CSV_TYPES = [
 
 type Step = 'pick' | 'columns' | 'review' | 'done';
 
+const NO_ITEMS: readonly ImportItem[] = [];
+const NOTHING_RECORDED: ReadonlySet<string> = new Set();
+
 const signature = (columns: readonly ImportColumn[]) =>
   JSON.stringify(columns.map((c) => [c.index, c.target, c.customName]));
 
 /**
  * Settings → Import from a sheet (owner spec, 2026-12-14): 1 pick a CSV, 2 match its columns,
- * 3 review the rows (uncheck, filter, edit in 4, a bottom sheet), then إضافة saves everything in
+ * 3 review the rows in groups (uncheck, filter, edit in 4, a bottom sheet), then إضافة saves
+ * everything in
  * one transaction and shows what was added, skipped and failed. Nothing is written before إضافة.
  */
 export default function SheetImportScreen() {
@@ -66,30 +90,48 @@ export default function SheetImportScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const persons = useQuery(personsListQueryOptions);
+  const recorded = useQuery(recordedQueryOptions);
   const save = useImportSheet();
+  const lock = useTapLock();
 
   const [step, setStep] = useState<Step>('pick');
-  const [file, setFile] = useState<{ name: string; table: SheetTable } | null>(null);
+  const [file, setFile] = useState<{
+    name: string;
+    table: SheetTable;
+    people: PeopleDetails | null;
+  } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [columns, setColumns] = useState<ImportColumn[]>([]);
   const [dragging, setDragging] = useState(false);
   const [review, setReview] = useState<ReviewData | null>(null);
   const [reviewFor, setReviewFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<ReviewFilter>('all');
-  const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>('skip');
+  const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>('add');
   const [editing, setEditing] = useState<string | null>(null);
-  const [result, setResult] = useState<{
-    added: number;
-    people: number;
-    skipped: number;
-    failed: number;
-  } | null>(null);
+  const [result, setResult] = useState<ImportResultRow[] | null>(null);
 
-  const existing = useMemo(() => existingNameSet(persons.data ?? []), [persons.data]);
-  const summary = useMemo(
-    () => (review ? summarize(review, existing, duplicateMode) : null),
-    [review, existing, duplicateMode],
+  const existing = useMemo(() => existingPeople(persons.data ?? []), [persons.data]);
+  const context = useMemo<ReviewContext>(
+    () => ({ existing, recorded: recorded.data ?? NOTHING_RECORDED, mode: duplicateMode }),
+    [existing, recorded.data, duplicateMode],
   );
+  const summary = useMemo(() => (review ? summarize(review, context) : null), [review, context]);
+  // Nuqta's own file: its people with no transactions are added too (Zaki, Dec 25).
+  const alone = useMemo(
+    () => peopleWithoutRows(file?.people, review?.items ?? NO_ITEMS, existing),
+    [file?.people, review?.items, existing],
+  );
+  const items = review?.items ?? NO_ITEMS;
+  const entries = useMemo(
+    () =>
+      reviewEntries(
+        filter === 'all' ? items : items.filter((i) => i.direction === filter),
+        context,
+      ),
+    [items, filter, context],
+  );
+  // What the sheet is checked against: without it nothing may be added.
+  const known = [persons, recorded];
 
   const back = () => {
     if (save.isPending) return true;
@@ -109,7 +151,7 @@ export default function SheetImportScreen() {
     setReview(null);
     setReviewFor(null);
     setFilter('all');
-    setDuplicateMode('skip');
+    setDuplicateMode('add');
     setResult(null);
     setReadError(null);
     save.reset();
@@ -119,18 +161,47 @@ export default function SheetImportScreen() {
   const pick = async () => {
     setReadError(null);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: CSV_TYPES });
+      const picked = await File.pickFileAsync({ mimeTypes: SHEET_TYPES });
       if (picked.canceled) return;
-      const table = toTable(parseCsv(await picked.result.text()));
+      if (picked.result.size > MAX_FILE_BYTES) {
+        setReadError(t('settings:sheetImport.tooBig'));
+        return;
+      }
+      const bytes = await picked.result.bytes();
+      let table: SheetTable | null;
+      let people: PeopleDetails | null = null;
+      if (looksLikeXlsx(bytes)) {
+        // An Excel file (Nuqta's own export among them); its reader loads only here.
+        /* eslint-disable @typescript-eslint/no-require-imports */
+        const { readXlsx } =
+          require('@/features/sheetImport/xlsxReader') as typeof import('@/features/sheetImport/xlsxReader');
+        const { workbookTables } =
+          require('@/features/sheetImport/workbookTables') as typeof import('@/features/sheetImport/workbookTables');
+        /* eslint-enable @typescript-eslint/no-require-imports */
+        ({ table, people } = workbookTables(readXlsx(bytes)));
+      } else {
+        const text = await picked.result.text();
+        if (hasUnreadableLetters(text)) {
+          setReadError(t('settings:sheetImport.badLetters'));
+          return;
+        }
+        table = toTable(parseCsv(text));
+      }
       if (!table) {
         setReadError(t('settings:sheetImport.empty'));
         return;
       }
-      if (table.rows.length === 0) {
+      // A file of only people (Nuqta's own, with no transactions yet) still goes on.
+      if (table.rows.length === 0 && !(people && people.size > 0)) {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
-      setFile({ name: picked.result.name, table });
+      // The phone's file address may only number the file ("document:2247", phone test Dec 25).
+      const name =
+        readableFileName(picked.result.uri) ??
+        (/\.(csv|xlsx|txt)$/i.test(picked.result.name) ? picked.result.name : null) ??
+        t('settings:sheetImport.pick.pickedFile');
+      setFile({ name, table, people });
       setColumns(detectColumns(table));
       setReview(null);
       setReviewFor(null);
@@ -149,25 +220,69 @@ export default function SheetImportScreen() {
       setFilter('all');
     }
     save.reset();
+    lock.release();
     setStep('review');
   };
 
   const add = () => {
-    if (!summary) return;
-    const counts = { skipped: summary.skipped, failed: summary.flagged };
-    save.mutate(summary.toAdd, {
-      onSuccess: (saved) => {
-        setResult({ added: saved.transactions, people: saved.persons, ...counts });
-        setStep('done');
-      },
-    });
+    if (!review || !summary) return;
+    // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
+    const rows = [
+      ...resultRows(review, context),
+      ...alone.map((p, i) => ({
+        id: `person-${i}`,
+        name: p.name,
+        amountMinor: null,
+        amountText: '',
+        outcome: 'added' as const,
+      })),
+    ];
+    lock.run(() =>
+      save.mutate(
+        {
+          items: summary.toAdd,
+          addTo: duplicateMode === 'add' ? existing : undefined,
+          details: file?.people ?? undefined,
+          alone,
+        },
+        {
+          onSuccess: () => {
+            setResult(rows);
+            setStep('done');
+          },
+          onError: lock.release,
+        },
+      ),
+    );
   };
 
-  const updateItem = (
-    id: string,
-    patch: (item: ReviewData['items'][number]) => ReviewData['items'][number],
-  ) =>
-    setReview((r) => (r ? { ...r, items: r.items.map((i) => (i.id === id ? patch(i) : i)) } : r));
+  const updateItem = useCallback(
+    (id: string, patch: Partial<ImportItem>) =>
+      setReview((r) =>
+        r ? { ...r, items: r.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) } : r,
+      ),
+    [],
+  );
+  const onTick = useCallback(
+    (id: string, included: boolean) => updateItem(id, { included }),
+    [updateItem],
+  );
+  const renderEntry = useCallback(
+    ({ item: entry }: { item: ReviewEntry }) =>
+      entry.kind === 'heading' ? (
+        <GroupHeading
+          group={entry.group}
+          count={entry.count}
+          mode={duplicateMode}
+          onMode={setDuplicateMode}
+        />
+      ) : (
+        <GroupedRow first={entry.first} last={entry.last}>
+          <ReviewRow item={entry.item} {...entry.state} onTick={onTick} onEdit={setEditing} />
+        </GroupedRow>
+      ),
+    [duplicateMode, onTick],
+  );
 
   const footerStyle = [styles.actions, { paddingBottom: insets.bottom + spacing.space6 }];
   const stepNumber = step === 'pick' ? 1 : step === 'columns' ? 2 : 3;
@@ -180,8 +295,7 @@ export default function SheetImportScreen() {
           ? t('settings:sheetImport.review.title')
           : t('settings:sheetImport.done.title');
 
-  const items = review?.items ?? [];
-  const shown = filter === 'all' ? items : items.filter((i) => i.direction === filter);
+  const toAdd = summary?.toAdd.length ?? 0;
   const editingItem = items.find((i) => i.id === editing) ?? null;
 
   return (
@@ -190,6 +304,15 @@ export default function SheetImportScreen() {
         variant="detail"
         title={title}
         subtitle={step === 'done' ? undefined : t('settings:sheetImport.step', { n: stepNumber })}
+        trailing={
+          step === 'review' ? (
+            <HeaderIconAction
+              icon="filter"
+              accessibilityLabel={t('settings:sheetImport.review.columns')}
+              onPress={back}
+            />
+          ) : undefined
+        }
         onBack={back}
         backAccessibilityLabel={t('settings:sheetImport.back')}
       />
@@ -207,8 +330,11 @@ export default function SheetImportScreen() {
               <FormGroup>
                 <SettingsRow
                   icon="notebook"
-                  label={file.name}
-                  value={t('settings:sheetImport.pick.rows', { n: file.table.rows.length })}
+                  label={displayFileName(file.name)}
+                  accessibilityLabel={file.name}
+                  value={t(`settings:sheetImport.pick.rows.${countForm(file.table.rows.length)}`, {
+                    n: file.table.rows.length,
+                  })}
                 />
               </FormGroup>
             ) : null}
@@ -259,35 +385,40 @@ export default function SheetImportScreen() {
       {step === 'review' && summary ? (
         <View style={styles.content}>
           <AppFlatList
-            data={shown}
-            keyExtractor={(item) => item.id}
+            data={entries}
+            keyExtractor={(entry) => (entry.kind === 'heading' ? entry.group : entry.item.id)}
             contentContainerStyle={styles.list}
+            initialNumToRender={14}
+            windowSize={7}
             ListHeaderComponent={
-              <ReviewHeader
-                summary={summary}
-                filter={filter}
-                onFilter={setFilter}
-                duplicateMode={duplicateMode}
-                onDuplicateMode={setDuplicateMode}
-                onColumns={() => setStep('columns')}
+              <FilterChips
+                options={[
+                  {
+                    value: 'all',
+                    label: t('settings:sheetImport.review.all', { n: summary.counts.all }),
+                  },
+                  {
+                    value: 'PAID',
+                    label: t('settings:sheetImport.review.paid', { n: summary.counts.PAID }),
+                  },
+                  {
+                    value: 'RECEIVED',
+                    label: t('settings:sheetImport.review.received', {
+                      n: summary.counts.RECEIVED,
+                    }),
+                  },
+                ]}
+                selected={filter}
+                onSelect={setFilter}
               />
             }
             ListEmptyComponent={
               <StateView icon="bill" title={t('settings:sheetImport.review.empty')} />
             }
-            renderItem={({ item, index }) => (
-              <GroupedRow first={index === 0} last={index === shown.length - 1}>
-                <ReviewRow
-                  item={item}
-                  willSkip={skippedAsExisting(item, existing, duplicateMode)}
-                  onToggle={() => updateItem(item.id, (i) => ({ ...i, included: !i.included }))}
-                  onEdit={() => setEditing(item.id)}
-                />
-              </GroupedRow>
-            )}
+            renderItem={renderEntry}
           />
-          <View style={footerStyle}>
-            {persons.isError ? (
+          <ReviewFooter summary={summary} alone={alone.length} bottomInset={insets.bottom}>
+            {known.some((q) => q.isError) ? (
               <>
                 <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
                   {t('settings:sheetImport.peopleFailed')}
@@ -295,8 +426,8 @@ export default function SheetImportScreen() {
                 <Button
                   label={t('settings:sheetImport.retry')}
                   variant="secondary"
-                  loading={persons.isFetching}
-                  onPress={() => void persons.refetch()}
+                  loading={known.some((q) => q.isFetching)}
+                  onPress={() => known.forEach((q) => void (q.isError && q.refetch()))}
                 />
               </>
             ) : null}
@@ -305,23 +436,30 @@ export default function SheetImportScreen() {
                 {t(sheetImportErrorKey(save.error))}
               </Text>
             ) : null}
-            {summary.toAdd.length === 0 && items.length > 0 ? (
-              <Text style={[styles.text, { color: colors.textSecondary }]}>
-                {t('settings:sheetImport.review.nothing')}
-              </Text>
-            ) : null}
             <Button
-              label={t('settings:sheetImport.review.add')}
-              disabled={summary.toAdd.length === 0 || !persons.isSuccess || save.isPending}
+              label={
+                toAdd > 0
+                  ? t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
+                  : alone.length > 0
+                    ? t(`settings:sheetImport.review.addPeople.${countForm(alone.length)}`, {
+                        n: alone.length,
+                      })
+                    : t('settings:sheetImport.review.add')
+              }
+              disabled={
+                (toAdd === 0 && alone.length === 0) ||
+                !known.every((q) => q.isSuccess) ||
+                save.isPending
+              }
               loading={save.isPending}
               onPress={add}
             />
-          </View>
+          </ReviewFooter>
           <EditItemSheet
             item={editingItem}
             onClose={() => setEditing(null)}
             onSave={(updated) => {
-              updateItem(updated.id, () => updated);
+              updateItem(updated.id, updated);
               setEditing(null);
             }}
           />
@@ -329,42 +467,12 @@ export default function SheetImportScreen() {
       ) : null}
 
       {step === 'done' && result ? (
-        <View style={styles.content}>
-          <AppScrollView contentContainerStyle={styles.body}>
-            <View style={styles.summary}>
-              <Text style={[styles.strong, { color: colors.success }]}>
-                {t('settings:sheetImport.done.added', { n: result.added })}
-              </Text>
-              <Text style={[styles.text, { color: colors.textSecondary }]}>
-                {t('settings:sheetImport.done.people', { n: result.people })}
-              </Text>
-              <Text style={[styles.strong, { color: colors.textPrimary }]}>
-                {t('settings:sheetImport.done.skipped', { n: result.skipped })}
-              </Text>
-              <Text
-                style={[
-                  styles.strong,
-                  { color: result.failed > 0 ? colors.error : colors.textPrimary },
-                ]}
-              >
-                {t('settings:sheetImport.done.failed', { n: result.failed })}
-              </Text>
-              {result.failed > 0 ? (
-                <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  {t('settings:sheetImport.done.failedHint')}
-                </Text>
-              ) : null}
-            </View>
-          </AppScrollView>
-          <View style={footerStyle}>
-            <Button label={t('settings:sheetImport.done.finish')} onPress={() => router.back()} />
-            <Button
-              label={t('settings:sheetImport.done.again')}
-              variant="secondary"
-              onPress={reset}
-            />
-          </View>
-        </View>
+        <SummaryStep
+          rows={result}
+          bottomInset={insets.bottom}
+          onFinish={() => router.back()}
+          onAgain={reset}
+        />
       ) : null}
     </View>
   );
@@ -373,11 +481,14 @@ export default function SheetImportScreen() {
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   content: { flex: 1 },
-  list: { flexGrow: 1, paddingBottom: spacing.space4 },
+  // The side margin is the list's: `GroupedRow` reaches into it for the card's shadow.
+  list: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.space4,
+    paddingTop: spacing.space4,
+    paddingBottom: spacing.space4,
+  },
   body: { padding: spacing.space4, gap: spacing.space4 },
-  summary: { gap: spacing.space2, alignItems: 'flex-start' },
   actions: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
-  caption: { fontFamily: t.fontFamily, ...t.typography.caption, textAlign: 'auto' },
-  strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong, textAlign: 'auto' },
 }));

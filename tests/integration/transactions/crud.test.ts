@@ -9,7 +9,7 @@ import {
   transactionsKeys,
   transactionsListQueryOptions,
 } from '@/features/transactions/useTransactions';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 import {
   archiveTransaction,
   createTransaction,

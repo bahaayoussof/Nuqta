@@ -21,5 +21,5 @@ test('(c) Settings is a routed tab with no coming-soon state', () => {
 });
 
 test('(d) SyncStatusBar is deleted', () => {
-  expect(existsSync(join(root, 'src/design-system/SyncStatusBar.tsx'))).toBe(false);
+  expect(existsSync(join(root, 'src/components/SyncStatusBar.tsx'))).toBe(false);
 });

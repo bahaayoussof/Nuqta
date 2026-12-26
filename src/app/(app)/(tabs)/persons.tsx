@@ -1,27 +1,20 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, View, type ViewInstance } from 'react-native';
 
-import { AppFlatList } from '@/design-system/AppFlatList';
-import { AppHeader } from '@/design-system/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/design-system/Fab';
-import { FilterChips } from '@/design-system/FilterChips';
-import { PersonRow } from '@/design-system/PersonRow';
-import { SearchInput } from '@/design-system/SearchInput';
-import { StateView } from '@/design-system/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/design-system/Toast';
-import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
+import { AppFlatList } from '@/components/AppFlatList';
+import { AppHeader } from '@/components/AppHeader';
+import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
+import { FilterChips } from '@/components/FilterChips';
+import { PersonRow } from '@/features/persons/PersonRow';
+import { SearchInput } from '@/components/SearchInput';
+import { StateView } from '@/components/StateView';
+import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import type { BalanceFilter } from '@/features/persons/search';
-import { useMutationToast } from '@/features/persons/useMutationToast';
+import { useMutationToast } from '@/hooks/useMutationToast';
 import {
   personsMutationKeys,
   usePersonsPage,
@@ -64,7 +57,7 @@ const PersonListRow = memo(function PersonListRow({
 /**
  * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): title-only root
  * header, the add-person FAB (owner, 2026-12-10), name/relationship search, balance chips with
- * counts, persons (relationship caption) on one grouped surface, balance footnote, and a floating
+ * counts, persons (relationship caption) on one grouped surface, and a floating
  * toast under the header. Loading / error / empty / no-results follow the shared states (§43).
  */
 export default function PersonsScreen() {
@@ -143,6 +136,11 @@ export default function PersonsScreen() {
         title={t('empty.title')}
         body={t('empty.body')}
         action={{ label: t('empty.action'), onPress: addPerson }}
+        // An empty notebook can start from a sheet (Zaki, Dec 25); back from the import lands here.
+        secondaryAction={{
+          label: t('empty.import'),
+          onPress: () => router.push('/(app)/sheet-import' as Href),
+        }}
       />
     );
   } else if (total === 0) {
@@ -205,11 +203,6 @@ export default function PersonsScreen() {
               {!loading && !error && counts.all > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
-              {rows.length > 0 ? (
-                <Text style={[styles.caption, { color: colors.textMuted }]}>
-                  {t('balanceFootnote')}
-                </Text>
-              ) : null}
             </View>
           }
           ListEmptyComponent={body ?? undefined}
@@ -249,7 +242,7 @@ export default function PersonsScreen() {
   );
 }
 
-const useStyles = createStyles((t) => ({
+const useStyles = createStyles(() => ({
   screen: {
     flex: 1,
   },
@@ -268,11 +261,6 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
-  },
-  caption: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
   },
   loading: {
     paddingVertical: spacing.space8,

@@ -1,0 +1,559 @@
+// The sheet import screen end to end over a real local store (audit Dec 24, #18), with the file
+// checks and the date in each row (#31) and one import per double tap (#6).
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FlatList, StyleSheet, Text } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
+import SheetImportScreen from '@/app/(app)/sheet-import';
+import { AppHeader } from '@/components/AppHeader';
+import { Button } from '@/components/Button';
+import { GroupedRow } from '@/components/GroupedRow';
+import { Icon } from '@/components/Icon';
+import { OptionList } from '@/components/OptionList';
+import i18n from '@/i18n';
+import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
+import { GroupHeading, ReviewFooter, ReviewRow } from '@/features/sheetImport/ReviewStep';
+import { buildNotebook, type ExportPerson } from '@/features/sheetExport/notebookExport';
+import { buildWorkbook } from '@/features/sheetExport/xlsxWriter';
+import { spacing } from '@/theme/tokens';
+
+import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+const mockBack = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useFocusEffect: () => undefined,
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+const mockPick = jest.fn();
+jest.mock('expo-file-system', () => ({ File: { pickFileAsync: () => mockPick() } }));
+
+/** What the test renderer knows a memoized row by. */
+const Row = (ReviewRow as unknown as { type: React.ComponentType<Record<string, never>> }).type;
+
+let local: LocalHarness;
+let tree: ReactTestRenderer | undefined;
+const t = i18n.getFixedT('ar', 'settings');
+const label = (key: string) => String(t(`sheetImport.${key}`));
+
+beforeEach(async () => {
+  local = await openLocalHarness();
+});
+afterEach(async () => {
+  await act(async () => tree?.unmount());
+  tree = undefined;
+  local.close();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  });
+const texts = () =>
+  tree!.root.findAllByType(Text).map((n) =>
+    [n.props.children]
+      .flat(9)
+      .filter((c) => typeof c === 'string')
+      .join(''),
+  );
+/** The summary's three cards: added, skipped and failed. */
+const cards = () =>
+  tree!.root
+    .findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')
+    .map((n) => n.props)
+    .filter((p) =>
+      /^\d+ (اتضافوا|اتضاف|متخطي|فشل|added|skipped|failed)$/.test(p.accessibilityLabel),
+    );
+const counts = () => cards().map((c) => c.accessibilityLabel);
+const button = (name: string) =>
+  tree!.root.findAllByType(Button).find((b) => b.props.label.startsWith(name))!;
+const press = async (name: string, times = 1) => {
+  const { onPress } = button(name).props;
+  await act(async () => {
+    for (let i = 0; i < times; i++) onPress();
+  });
+  await settle();
+};
+
+async function choose(
+  text: string | Uint8Array,
+  size = text.length,
+  where: { name: string; uri?: string } = { name: 'sheet.csv' },
+) {
+  const bytes = typeof text === 'string' ? new TextEncoder().encode(text) : text;
+  mockPick.mockResolvedValueOnce({
+    canceled: false,
+    result: {
+      ...where,
+      size,
+      text: async () => (typeof text === 'string' ? text : ''),
+      bytes: async () => bytes,
+    },
+  });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
+  await act(async () => {
+    tree = create(
+      <QueryClientProvider client={qc}>
+        <SheetImportScreen />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  await press(String(i18n.t('settings:sheetImport.pick.button')));
+}
+
+test('a sheet with a title line: pick, columns, review, and one import on a double tap', async () => {
+  await choose(
+    'نقطة الفرح,,,\nالاسم,دفعت,استلمت,التاريخ\nسامي,100,,05/06/2024\nمنى,,250.50,2024-06-07\nهدى,$20,,',
+  );
+  expect(texts()).toContain('3 صفوف');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+  // The date shows with the month's name; the row in dollars waits for an edit.
+  expect(texts().some((s) => s.includes('يونيو'))).toBe(true);
+  expect(texts()).toContain(label('issues.badAmount'));
+
+  await press(label('review.add'), 2);
+  const people = (await local.store.list('person')).map((p) => p.name).sort();
+  expect(people).toEqual(['سامي', 'منى']);
+  const rows = await local.store.list('transaction');
+  expect(rows.map((r) => [r.direction, r.amount_minor, r.transaction_date]).sort()).toEqual([
+    ['PAID', 10000, '2024-06-05'],
+    ['RECEIVED', 25050, '2024-06-07'],
+  ]);
+  expect(texts()).toContain(label('done.title'));
+});
+
+// Phone test on edb2931 (Dec 25): a file from the Downloads app showed as "document:2247".
+test('the picked file shows by its name, or as "the file you picked" when the phone only numbers it', async () => {
+  const csv = 'الاسم,دفعت\nسامي,100';
+  await choose(csv, csv.length, {
+    name: 'document:2247',
+    uri: 'content://com.android.providers.downloads.documents/document/msf%3A2247',
+  });
+  expect(texts()).toContain(label('pick.pickedFile'));
+  expect(texts().some((s) => s.includes('2247'))).toBe(false);
+  await act(async () => tree.unmount());
+  const name = 'دفتر النقطة 2026-12-25.xlsx';
+  await choose(csv, csv.length, {
+    name: 'x',
+    uri: `content://com.android.externalstorage.documents/document/primary%3ADocuments%2F${encodeURIComponent(name.replace('.xlsx', '.csv'))}`,
+  });
+  expect(texts()).toContain('دفتر النقطة \u20662026-12-25.csv\u2069');
+});
+
+// Zaki's screenshot, Dec 24: in English the arrows on "Name" and "Paid" pointed back.
+test.each([
+  ['ar', 'chevronLeft'],
+  ['en', 'chevronRight'],
+])('%s: the arrow beside a column’s meaning is %s', async (language, name) => {
+  await act(async () => void (await i18n.changeLanguage(language)));
+  try {
+    await choose('الاسم,دفعت\nسامي,100');
+    await press(String(i18n.t('settings:sheetImport.pick.next')));
+    const arrows = tree!.root
+      .findAllByType(Icon)
+      .map((n) => n.props.name as string)
+      .filter((n) => n.startsWith('chevron'));
+    expect(arrows).toEqual([name, name]);
+  } finally {
+    await act(async () => void (await i18n.changeLanguage('ar')));
+  }
+});
+
+// Zaki's design, Dec 24: the result is a table, one row per item, and the counts are its rows.
+describe('the import summary', () => {
+  const MONEY = 'ج.م';
+  const summaryRows = () =>
+    tree!.root
+      .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
+      .map((n) => String(n.props.accessibilityLabel))
+      .filter((s) => /, (اتضاف|متخطي|فشل|Added|Skipped|Failed)$/.test(s));
+  const styleOf = (value: string) =>
+    StyleSheet.flatten(
+      tree!.root.findAllByType(Text).find((n) => [n.props.children].flat().includes(value))!.props
+        .style,
+    );
+  const run = async () => {
+    // Two of them, so nobody can tell whose the row is: it stays out.
+    await local.seedPerson({ name: 'هدى' });
+    await local.seedPerson({ name: 'هدى' });
+    await choose('الاسم,دفعت\nسامي,40\nشيماء,25\nهدى,60\nمنى,10\nأحمد,$30');
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    const mona = tree!.root.findAllByType(Row).find((r) => r.props.item.name === 'منى')!;
+    await act(async () => mona.props.onTick(mona.props.item.id, false)); // the user takes her out by hand
+    await press(label('review.add'));
+  };
+
+  test('says what happened to each row, in the sheet’s order, and the counts agree', async () => {
+    await run();
+    expect(texts()).toContain('ملخص الاستيراد');
+    // Still right after the save refreshed the people: سامي is not taken for someone already there.
+    expect(summaryRows()).toEqual([
+      `سامي, 40 ${MONEY}, اتضاف`,
+      `شيماء, 25 ${MONEY}, اتضاف`,
+      `هدى, 60 ${MONEY}, متخطي`,
+      `منى, 10 ${MONEY}, متخطي`,
+      'أحمد, $30, فشل',
+    ]);
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 فشل']);
+    expect(await local.store.list('transaction')).toHaveLength(2);
+  });
+
+  test('a skipped row is struck through, name and amount; the others are not', async () => {
+    await run();
+    expect(styleOf('هدى').textDecorationLine).toBe('line-through');
+    expect(styleOf('\u206660\u2069').textDecorationLine).toBe('line-through');
+    expect(styleOf('سامي').textDecorationLine).toBeUndefined();
+    expect(styleOf('أحمد').textDecorationLine).toBeUndefined();
+  });
+
+  // Zaki's drawing, Dec 25: a card for each count above the table; the header has the title only.
+  test('the counts are cards above the table, and each one filters it', async () => {
+    await run();
+    expect(tree!.root.findByType(AppHeader).findAllByType(Text)).toHaveLength(1);
+    const all = texts();
+    const at = all.indexOf('اتضاف');
+    expect(all.slice(at, at + 7)).toEqual([
+      ...['اتضاف', '2', 'متخطي', '2', 'فشل', '1'],
+      label('done.column.name'),
+    ]);
+    const names = () => summaryRows().map((s) => s.split(',')[0]);
+    const every = names();
+    await act(async () => cards()[1].onClick());
+    expect(names()).toEqual(['هدى', 'منى']);
+    expect(cards().map((c) => c.accessibilityState.selected)).toEqual([false, true, false]);
+    await act(async () => cards()[2].onClick());
+    expect(names()).toEqual(['أحمد']);
+    await act(async () => cards()[2].onClick());
+    expect(names()).toEqual(every);
+  });
+
+  test('a count of none can’t be pressed', async () => {
+    await choose('الاسم,دفعت\nسامي,40');
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    await press(label('review.add'));
+    expect(cards().map((c) => c.accessibilityState.disabled)).toEqual([false, true, true]);
+  });
+
+  test('the two buttons are on one row, the same height, and work', async () => {
+    await run();
+    const buttons = tree!.root.findAllByType(Button);
+    expect(buttons.map((b) => [b.props.label, b.props.variant, b.props.height])).toEqual([
+      ['تم', undefined, 54],
+      ['استيراد ملف تاني', 'outline', 54],
+    ]);
+    mockBack.mockClear();
+    await press('تم');
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    await press('استيراد ملف تاني');
+    expect(button(label('pick.button'))).toBeDefined();
+  });
+
+  test('hundreds of rows: all of them counted, only the first ones drawn', async () => {
+    const letters = 'ابتثجحخدذرزسشصضطظعغف';
+    const lines = Array.from(
+      { length: 400 },
+      (_, i) => `شخص ${letters[i % 20]} ${letters[Math.floor(i / 20)]},${i + 1}`,
+    );
+    await choose(`الاسم,دفعت\n${lines.join('\n')}`);
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    await press(label('review.add'));
+    expect(counts()[0]).toBe('400 اتضافوا');
+    expect(tree!.root.findByType(FlatList).props.data).toHaveLength(400);
+    expect(summaryRows().length).toBeGreaterThan(0);
+    expect(summaryRows().length).toBeLessThan(60);
+  });
+
+  test('English', async () => {
+    const en = (key: string) => String(i18n.t(`settings:sheetImport.${key}`, { lng: 'en' }));
+    await act(async () => void (await i18n.changeLanguage('en')));
+    try {
+      await choose('Name,Paid\nSami,40\nAhmed,$30');
+      await press(en('pick.next'));
+      await press(en('columns.next'));
+      await press(en('review.add'));
+      expect(texts()).toEqual(
+        expect.arrayContaining(['Import summary', 'Added', 'Skipped', 'Failed', 'Status']),
+      );
+      expect(counts()).toEqual(['1 added', '0 skipped', '1 failed']);
+      expect(summaryRows()).toEqual(['Sami, 40 EGP, Added', 'Ahmed, $30, Failed']);
+    } finally {
+      await act(async () => void (await i18n.changeLanguage('ar')));
+    }
+  });
+});
+
+// Zaki's screenshot, Dec 24: the names card ran to both screen edges. A `GroupedRow` pulls its cell
+// out by the list's side padding, so the list has to have that padding.
+test('review: the names card has the same side margin as the cards above it', async () => {
+  await choose('الاسم,دفعت\nسامي,100\nمنى,50');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+  const list = tree!.root.findByType(FlatList);
+  expect(list.findAllByType(GroupedRow)).toHaveLength(2);
+  const content = StyleSheet.flatten(list.props.contentContainerStyle);
+  expect(content.paddingHorizontal).toBe(spacing.space4);
+  // The top of the list takes its margin from the list too, never twice.
+  const heading = list.findByType(GroupHeading).children[0] as { props: { style: unknown } };
+  const top = StyleSheet.flatten(heading.props.style as object) as Record<string, unknown>;
+  expect(top.padding ?? top.paddingHorizontal).toBeUndefined();
+});
+
+// Zaki, Dec 25: the review in two groups, existing names added to by default, and a tick that means
+// the row will be added (Dec 24).
+describe('the review in groups', () => {
+  const review = async (text: string) => {
+    await choose(text);
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+  };
+  const box = (name: string) =>
+    tree!.root.find(
+      (n) =>
+        typeof n.type === 'string' &&
+        n.props.accessibilityRole === 'checkbox' &&
+        n.props.accessibilityLabel.split(', ')[1] === name,
+    ).props;
+  /** Every heading, and every name under it with its tick. */
+  const shown = () =>
+    tree!.root
+      .findAll((n) => n.type === GroupHeading || n.type === Row)
+      .map((n) =>
+        n.type === GroupHeading
+          ? `${n.props.group} ${n.props.count}`
+          : `${n.props.item.name} ${n.props.ticked ? '✓' : '-'}`,
+      );
+  const toAdd = () => {
+    const { summary } = tree!.root.findByType(ReviewFooter).props;
+    return summary.toAdd.map((i: { name: string }) => i.name);
+  };
+  const pickMode = async (mode: 'add' | 'create') => {
+    const heading = tree!.root
+      .findAllByType(GroupHeading)
+      .find((g) => g.props.group === 'existing')!;
+    await act(async () =>
+      heading.findAll((n) => n.props.accessibilityRole === 'button')[0].props.onPress(),
+    );
+    await act(async () => tree!.root.findByType(OptionList).props.onSelect(mode));
+    await settle();
+  };
+
+  test('existing names are added to; one choice makes all of them new people', async () => {
+    await local.seedPerson({ name: 'سامي' });
+    await local.seedPerson({ name: 'هدى' });
+    await local.seedPerson({ name: 'هدى' });
+    await review('الاسم,دفعت,استلمت\nسامي,40,\nهدى,60,\nشيماء,,25\nمنى,10,\nكريم,abc,');
+    // Two people are called هدى: nobody can tell whose it is.
+    expect(shown()).toEqual([
+      ...['fix 1', 'كريم -'],
+      ...['existing 2', 'سامي ✓', 'هدى -'],
+      ...['new 2', 'شيماء ✓', 'منى ✓'],
+    ]);
+    expect(box('هدى').accessibilityState.disabled).toBe(true);
+    expect(texts()).toContain(label('review.sharedName'));
+    expect(toAdd()).toEqual(['سامي', 'شيماء', 'منى']);
+    expect(button(label('review.add')).props.label).toBe('إضافة 3 معاملات');
+
+    // One taken out by hand stays out through every choice.
+    await act(async () => box('منى').onClick());
+    expect(button(label('review.add')).props.label).toBe('إضافة معاملتين');
+    await pickMode('create');
+    expect(toAdd()).toEqual(['سامي', 'هدى', 'شيماء']);
+    expect(texts()).not.toContain(label('review.sharedName'));
+    await pickMode('add');
+    expect(toAdd()).toEqual(['سامي', 'شيماء']);
+
+    await press(label('review.add'));
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 فشل']);
+    const rows = await local.store.list('transaction');
+    expect(rows.map((r) => r.amount_minor).sort()).toEqual([2500, 4000]);
+    expect(await local.store.list('person')).toHaveLength(4);
+  });
+
+  test('the same file twice: nothing is added again unless ticked', async () => {
+    const file = 'الاسم,دفعت,التاريخ\nسامي,40,2026-01-05\nسامي,40,2026-01-05\nمنى,10,2026-01-06';
+    await review(file);
+    // Two equal rows in the sheet are not repeats of anything in the app.
+    expect(shown()).toEqual(['new 3', 'سامي ✓', 'سامي ✓', 'منى ✓']);
+    await press(label('review.add'));
+    await press(label('done.again'));
+    mockPick.mockResolvedValueOnce({
+      canceled: false,
+      result: {
+        name: 'sheet.csv',
+        size: 9,
+        text: async () => file,
+        bytes: async () => new TextEncoder().encode(file),
+      },
+    });
+    await press(label('pick.button'));
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(shown()).toEqual(['existing 3', 'سامي -', 'سامي -', 'منى -']);
+    expect(texts().filter((s) => s === label('review.recorded'))).toHaveLength(3);
+    expect(texts()).toContain(label('review.nothing'));
+    expect(button(label('review.add')).props.disabled).toBe(true);
+
+    await act(async () => box('منى').onClick());
+    expect(toAdd()).toEqual(['منى']);
+    await act(async () => box('منى').onClick());
+    // As new people they are not repeats.
+    await pickMode('create');
+    expect(toAdd()).toEqual(['سامي', 'سامي']);
+  });
+
+  test('no date in the file: an older transaction with the same amount leaves the row unticked', async () => {
+    const sami = await local.seedPerson({ name: 'سامي' });
+    await local.store.writeChange('transaction', 'create', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', {
+      person_id: sami.id,
+      occasion_id: null,
+      direction: 'PAID',
+      amount_minor: 4000,
+      transaction_date: '2020-01-05',
+      note: null,
+    });
+    await review('الاسم,دفعت,استلمت\nسامي,40,40');
+    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي ✓']);
+    expect(texts()).toContain(label('review.recordedAmount'));
+    expect(texts()).not.toContain(label('review.recorded'));
+  });
+
+  test('a filter works across the groups, and an edited name moves its row', async () => {
+    await local.seedPerson({ name: 'سامي' });
+    await review('الاسم,دفعت,استلمت\nسامي,40,5\nمنى,,10');
+    const chip = (name: string) =>
+      tree!.root
+        .findAll((n) => n.props.accessibilityState?.selected === false && n.props.onPress)
+        .find((n) => n.findAllByType(Text)[0].props.children === name)!;
+    await act(async () => chip('دفعت (1)').props.onPress());
+    expect(shown()).toEqual(['existing 1', 'سامي ✓']);
+    expect(button(label('review.add')).props.label).toBe('إضافة 3 معاملات');
+    await act(async () => chip('الكل (3)').props.onPress());
+
+    const mona = tree!.root.findAllByType(Row).find((r) => r.props.item.name === 'منى')!;
+    await act(async () => mona.props.onEdit(mona.props.item.id));
+    const sheet = tree!.root.findByType(EditItemSheet);
+    await act(async () => sheet.props.onSave({ ...sheet.props.item, name: 'سامى' }));
+    expect(shown()).toEqual(['existing 3', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
+  });
+
+  test('the header opens the columns, and the totals sit above the button', async () => {
+    await review('الاسم,دفعت,استلمت\nسامي,40,5.25\nالاجمالي,40,5.25');
+    const footer = tree!.root.findByType(ReviewFooter);
+    const said = footer.findAllByType(Text).map((n) => [n.props.children].flat(9).join(''));
+    expect(said).toEqual(
+      expect.arrayContaining([
+        label('review.toAdd'),
+        'دفعت \u206640\u2069',
+        'استلمت \u20665.25\u2069',
+        label('review.totalsMatch'),
+      ]),
+    );
+    const columns = tree!.root.findAll(
+      (n) => n.props.accessibilityLabel === label('review.columns') && n.props.onPress,
+    )[0];
+    await act(async () => columns.props.onPress());
+    expect(texts()).toContain(label('columns.title'));
+  });
+});
+
+test.each([
+  ['too big', 'الاسم,دفعت\nسامي,1', 6 * 1024 * 1024, 'tooBig'],
+  ['not UTF-8', '\uFFFD\uFFFD\uFFFD,\uFFFD\uFFFD\n\uFFFD,1', undefined, 'badLetters'],
+  ['empty', '', undefined, 'empty'],
+])('a file that is %s says so and goes no further', async (_name, text, size, key) => {
+  await choose(text, size);
+  expect(texts()).toContain(label(key));
+  expect(button(label('pick.next'))).toBeUndefined();
+});
+
+// Zaki, Dec 25: Nuqta's own file brings back its people with no transactions too.
+describe("Nuqta's own file", () => {
+  const person = (id: string, name: string, phone: string | null = null): ExportPerson => ({
+    id,
+    name,
+    phone,
+    relationship: null,
+    notes: null,
+  });
+  const file = (persons: ExportPerson[], withTransaction: boolean) => {
+    const notebook = buildNotebook(
+      persons,
+      withTransaction
+        ? [
+            {
+              id: 't1',
+              person_id: persons[0].id,
+              person_name: persons[0].name,
+              occasion_title: null,
+              direction: 'RECEIVED',
+              amount_minor: 50000,
+              transaction_date: '2026-06-01',
+              note: null,
+              created_at: '2026-06-01T10:00:00Z',
+            },
+          ]
+        : [],
+      'ar',
+    );
+    return buildWorkbook(notebook.sheets, notebook.options);
+  };
+
+  test('says before saving that the people with no transactions come too, and lists them after', async () => {
+    const bytes = file(
+      [person('p1', 'هدى'), person('p2', 'سامي', '+201012345678'), person('p3', 'منى')],
+      true,
+    );
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts()).toContain(t('sheetImport.review.alone.two', { n: 2 }));
+    await press(t('sheetImport.review.addCount.one'));
+    const people = await local.store.list('person');
+    expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'منى', 'هدى']);
+    expect(people.find((p) => p.name === 'سامي')!.phone).toBe('+201012345678');
+    expect(await local.store.list('transaction')).toHaveLength(1);
+    // The summary counts them with the row: three added.
+    expect(counts()).toContain('3 اتضافوا');
+  });
+
+  test('a file of only people goes through and adds them', async () => {
+    const bytes = file([person('p1', 'هدى'), person('p2', 'سامي')], false);
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    expect(texts()).not.toContain(label('noRows'));
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts()).toContain(t('sheetImport.review.aloneOnly.two', { n: 2 }));
+    await press(t('sheetImport.review.addPeople.two', { n: 2 }));
+    expect((await local.store.list('person')).map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+  });
+
+  test('someone already here is not added again', async () => {
+    await local.store.writeChange('person', 'create', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000009', {
+      name: 'سامي',
+      phone: null,
+      relationship: 'زميلي',
+      notes: null,
+    });
+    const bytes = file([person('p1', 'هدى'), person('p2', 'سامي', '+201012345678')], true);
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    expect(texts().some((s) => s.includes('من غير معاملات'))).toBe(false);
+    await press(t('sheetImport.review.addCount.one'));
+    const people = await local.store.list('person');
+    expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
+    expect(people.find((p) => p.name === 'سامي')!.phone).toBeNull();
+  });
+});

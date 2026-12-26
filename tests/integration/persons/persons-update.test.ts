@@ -105,6 +105,10 @@ describe('edit a person (US4)', () => {
       personFormValues({ name: 'خالد', phone: '+966501234567', relationship: null, notes: null })
         .phoneCountry,
     ).toBe('SA');
+    expect(
+      personFormValues({ name: 'خالد', phone: '+966501234567', relationship: null, notes: null })
+        .phone,
+    ).toBe('050 123 4567');
   });
 
   it('relationship and notes can be set and cleared (T075)', async () => {

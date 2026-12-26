@@ -8,14 +8,15 @@ import HomeScreen from '@/app/(app)/(tabs)/index';
 import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { Button } from '@/design-system/Button';
-import { Fab } from '@/design-system/Fab';
-import { SettingsRow } from '@/design-system/SettingsRow';
+import { BottomSheet } from '@/components/BottomSheet';
+import { Button } from '@/components/Button';
+import { Fab } from '@/components/Fab';
+import { SettingsRow } from '@/components/SettingsRow';
+import { StateView } from '@/components/StateView';
 import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as occasionsModule from '@/features/occasions/useOccasions';
-import * as toastModule from '@/features/persons/useMutationToast';
+import * as toastModule from '@/hooks/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
 import * as profileModule from '@/features/profile/useProfile';
 import * as transactionsModule from '@/features/transactions/useTransactions';
@@ -115,4 +116,14 @@ test('home: FAB opens the sheet with the three adds; a row opens its form', () =
   act(() => rows[1].props.onPress());
   expect(mockPush.mock.calls).toEqual([['/person/new']]);
   expect(sheet().props.visible).toBe(false);
+});
+
+// Zaki, Dec 25 (look B): an empty notebook can start from a sheet; the import comes back here.
+test('persons, empty: "استورد من شيت" under the add button opens the import', () => {
+  const tree = render(<PersonsScreen />);
+  const state = tree.root.findByType(StateView);
+  expect(state.props.action.label).toBe(i18n.t('persons:empty.action'));
+  expect(state.props.secondaryAction.label).toBe('استورد من شيت');
+  act(() => state.props.secondaryAction.onPress());
+  expect(mockPush.mock.calls).toEqual([['/(app)/sheet-import']]);
 });

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
-import { BottomSheet } from '@/design-system/BottomSheet';
-import { createStyles, spacing, useColors } from '@/design-system/tokens';
+import { BottomSheet } from '@/components/BottomSheet';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { countForm } from '@/lib/countForm';
 
 /** Keeps a Latin name from reordering the Arabic text around it (Unicode FSI … PDI). */
@@ -12,8 +12,13 @@ export { countForm };
 
 export interface DeletePersonSheetProps {
   name: string;
-  /** The person's transactions: they are always deleted with the person. */
-  count: number;
+  /**
+   * The person's transactions: they are always deleted with the person. Null when they could not be
+   * read: the sheet says so and offers to read them again, and nothing is deleted without the
+   * warning (audit Dec 24, #24).
+   */
+  count: number | null;
+  onRetryCount: () => void;
   deleting: boolean;
   errorText?: string | null;
   onCancel: () => void;
@@ -28,6 +33,7 @@ export interface DeletePersonSheetProps {
 export function DeletePersonSheet({
   name,
   count,
+  onRetryCount,
   deleting,
   errorText,
   onCancel,
@@ -37,7 +43,7 @@ export function DeletePersonSheet({
   const colors = useColors();
   const { t } = useTranslation('persons');
   // `n`, not `count`: i18next would treat `count` as a plural (cerebrum).
-  const vars = { name: isolate(name), n: count };
+  const vars = { name: isolate(name), n: count ?? 0 };
 
   return (
     <BottomSheet
@@ -46,17 +52,21 @@ export function DeletePersonSheet({
       subtitle={t('delete.body')}
       closeAccessibilityLabel={t('delete.cancel')}
       onClose={onCancel}
-      primaryAction={{
-        label: t('delete.confirm'),
-        tone: 'destructive',
-        onPress: onDelete,
-        loading: deleting,
-      }}
+      primaryAction={
+        count === null
+          ? { label: t('retry'), onPress: onRetryCount }
+          : {
+              label: t('delete.confirm'),
+              tone: 'destructive',
+              onPress: onDelete,
+              loading: deleting,
+            }
+      }
       cancelLabel={t('delete.cancel')}
       cancelDisabled={deleting}
-      errorText={errorText}
+      errorText={count === null ? t('delete.countFailed') : errorText}
     >
-      {count > 0 ? (
+      {count !== null && count > 0 ? (
         <View style={styles.card}>
           <Text style={[styles.label, { color: colors.textPrimary }]}>
             {t(`delete.withTransactions.${countForm(count)}`, vars)}

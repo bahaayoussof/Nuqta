@@ -37,8 +37,8 @@ function separators(language: 'ar' | 'en') {
 
 /**
  * Display string for an amount in minor units (research R9): absolute value (the sign is carried
- * by the badge label and color), grouping, 0–2 fraction digits, Latin digits in both languages
- * (as in DESIGN.md's `1,000 ج.م`). Number only — the currency label is a separate, smaller text.
+ * by the badge label and color), grouping, Latin digits in both languages (as in DESIGN.md's
+ * `1,000 ج.م`), and piasters as two digits when there are any: `100.50`, `100` (Zaki, Dec 25). Number only — the currency label is a separate, smaller text.
  * 005: a `bigint` balance is formatted exactly (no `Number` conversion, no float): the integer part
  * is grouped from its decimal digits with the locale's separators.
  */
@@ -52,13 +52,17 @@ export function formatAmount(amountMinor: number | bigint, language: 'ar' | 'en'
   if (minor === 0n) {
     return whole;
   }
-  return `${whole}${decimal}${minor.toString().padStart(2, '0').replace(/0$/, '')}`;
+  return `${whole}${decimal}${minor.toString().padStart(2, '0')}`;
 }
 
-/** Formats a typed/pre-filled decimal amount string with thousands commas while preserving `.` and decimals. */
+/**
+ * Formats a typed/pre-filled decimal amount string with thousands commas while preserving `.` and
+ * decimals. Zeros in front of the number are dropped: `002,571` is `2,571`, `0` and `0.5` stay.
+ */
 export function formatAmountInput(text: string): string {
-  const clean = text.replace(/,/g, '');
-  if (!/^\d*(?:\.\d*)?$/.test(clean)) return text;
+  const typed = text.replace(/,/g, '');
+  if (!/^\d*(?:\.\d*)?$/.test(typed)) return text;
+  const clean = typed.replace(/^0+(?=\d)/, '');
   const dot = clean.indexOf('.');
   if (dot === -1) return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const intPart = clean.slice(0, dot).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -88,6 +92,53 @@ export function amountInputChange(previous: string, next: string): string {
     }
   }
   return formatAmountInput(text);
+}
+
+/**
+ * One edit of the amount field, at the caret: the field's next text and where its caret goes. The
+ * field rewrites what was typed (commas, zeros in front), and the caret keeps the same digits after
+ * it, so an edit in the middle goes on in the middle.
+ *
+ * Deleting a grouping comma deletes the digit before it: the comma alone would come straight back,
+ * and the press would do nothing (phone report, Dec 25).
+ *
+ * `caretBefore` is the end of the selection in `previous`. It only decides between equal digits in
+ * a row, where the two texts alone don't say which of them was typed or deleted.
+ */
+export function amountEdit(
+  previous: string,
+  next: string,
+  caretBefore = previous.length,
+): { text: string; caret: number } {
+  const shorter = Math.min(previous.length, next.length);
+  let start = 0;
+  while (start < shorter && previous[start] === next[start]) start++;
+  let end = 0;
+  while (end < shorter && previous[previous.length - 1 - end] === next[next.length - 1 - end])
+    end++;
+  const grown = next.length - previous.length;
+  const first = next.length - end;
+  const last = Math.max(first, start + Math.max(grown, 0));
+  let caret = Math.min(Math.max(caretBefore + grown, first), last);
+  let edited = next;
+  if (
+    grown === -1 &&
+    previous[caret] === ',' &&
+    next === previous.slice(0, caret) + previous.slice(caret + 1)
+  ) {
+    edited = next.slice(0, caret - 1) + next.slice(caret);
+    caret -= 1;
+  }
+
+  const text = amountInputChange(previous, edited);
+  let after = edited.slice(caret).replace(/,/g, '').length;
+  let at = text.length;
+  while (after > 0 && at > 0) {
+    at--;
+    if (text[at] !== ',') after--;
+  }
+  // Beside a comma the caret is before it, right after the digit.
+  return { text, caret: text[at - 1] === ',' ? at - 1 : at };
 }
 
 export type AmountError = 'required' | 'invalid' | 'tooSmall' | 'tooLarge' | 'decimals';

@@ -1,5 +1,10 @@
-import { deriveBalance, deriveBalanceFromTotals, type BalanceInput } from '@/lib/balance';
-import { createLocalStore } from '@/services/local/localStore';
+import {
+  deriveBalance,
+  deriveBalanceFromTotals,
+  deriveTotals,
+  type BalanceInput,
+} from '@/lib/balance';
+import { createLocalStore } from '@/services/db/localStore';
 
 import { openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
 
@@ -170,4 +175,15 @@ describe('balances: the SQL aggregate path (L2)', () => {
     });
     db.close();
   });
+});
+
+test('deriveTotals keeps what was received and what was paid apart', () => {
+  expect(deriveTotals([])).toEqual({ receivedMinor: 0n, paidMinor: 0n });
+  expect(
+    deriveTotals([
+      { direction: 'PAID', amountMinor: 1000 },
+      { direction: 'RECEIVED', amountMinor: 700 },
+      { direction: 'PAID', amountMinor: 250 },
+    ]),
+  ).toEqual({ receivedMinor: 700n, paidMinor: 1250n });
 });

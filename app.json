@@ -2,14 +2,12 @@
   "expo": {
     "name": "Nuqta",
     "slug": "nuqta",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "icon": "./assets/images/icon.png",
     "scheme": "nuqta",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "platforms": [
-      "android"
-    ],
+    "platforms": ["android"],
     "android": {
       "package": "com.nuqta.app",
       "icon": "./assets/images/icon.png",
@@ -19,7 +17,13 @@
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
         "backgroundColor": "#1C2739"
       },
-      "allowBackup": false
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "expo-router",

@@ -1,11 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 
-import {
-  type LocalStore,
-  type LocalRecord,
-  requireCurrentStore,
-} from '@/services/local/localStore';
-import { LocalStoreError } from '@/services/local/db';
+import { type LocalStore, type LocalRecord, openLocalStore } from '@/services/db/localStore';
+import { LocalStoreError } from '@/services/db/db';
+import { reportError } from '@/services/diagnostics/sentry';
 import type { Direction, Transaction, TransactionInput } from '@/types/transactions';
 
 /**
@@ -65,10 +62,12 @@ const toColumns = (input: TransactionInput) => ({
 /** Runs `fn` on the current store; local failures map to this repository's categories. */
 async function local<T>(fn: (store: LocalStore) => Promise<T>): Promise<T> {
   try {
-    return await fn(requireCurrentStore());
+    return await fn(await openLocalStore());
   } catch (e) {
     if (e instanceof TransactionsRepositoryError) throw e;
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    // The screens only say that it failed; what failed goes to the console or to Sentry.
+    if (!full) reportError('store', e);
     throw new TransactionsRepositoryError(full ? 'storage_full' : 'server_error', e);
   }
 }
@@ -111,13 +110,23 @@ export function listActiveTransactions(): Promise<TransactionListItem[]> {
 }
 
 /**
+ * One person's or one occasion's active transactions (their details screens' history), in the
+ * same order and with the same names as the full list, read with the person or occasion index
+ * instead of loading every transaction and filtering them (review Dec 23, item 2).
+ */
+export function listTransactionsFor(filter: {
+  personId?: string;
+  occasionId?: string;
+}): Promise<TransactionListItem[]> {
+  return local(async (store) => (await store.listTransactionsWithNames(filter)).map(toListItem));
+}
+
+/**
  * Home's recent transactions: the newest few only. Home shows five and never needs the whole
  * list, so it reads its own page instead of loading every transaction on every launch.
  */
 export function listRecentTransactions(limit = 5): Promise<TransactionListItem[]> {
-  return local(async (store) =>
-    (await store.listTransactionsWithNames({ limit })).map(toListItem),
-  );
+  return local(async (store) => (await store.listTransactionsWithNames({ limit })).map(toListItem));
 }
 
 /** One page of the Transactions tab: newest first, with the matching total. */

@@ -2,8 +2,10 @@ name: OTA update
 
 # Publishes an over-the-air update (EAS Update) that installed APKs can download from inside the
 # app, with no new APK. Run it by hand: Actions tab > "OTA update" > "Run workflow", pick the branch
-# (normally master) and write a short note on what changed. It runs the typecheck and the tests
-# first, then publishes to the "preview" channel, the channel of the APKs that release.yml builds.
+# (normally master; only master, release/* and hotfix/* are accepted) and write a short note on
+# what changed. It runs the typecheck, the lint and the tests first, checks that a built APK can
+# take the update, then publishes to the "preview" channel, the channel of the APKs that
+# release.yml builds.
 #
 # On the phone the app finds the update by itself (src/features/updates/appUpdate.ts): on Wi-Fi
 # it downloads quietly, with no banner; on mobile data, or when its size can't be read on an
@@ -11,11 +13,21 @@ name: OTA update
 # downloaded it applies when the user leaves the app from a tab (never while a form is open).
 # The splash never waits for an update; a banner shows only when a download fails.
 #
+# Every update has a short number, which About shows as "OTA: 1.1.0.1": the app's version (app.json)
+# and the update's place among that version's updates (Zaki, Dec 26). Before the first one About
+# shows 1.1.0, and version 1.2.0 starts over at 1.2.0.1. Nobody types it: just before it publishes,
+# the run lists the earlier updates, takes this version's highest count plus one, and writes the
+# count into the code on this machine only (scripts/ota-number.js); app.json is never touched. It
+# knows the earlier numbers by the start of each update's message on expo.dev, "OTA 1.1.0.1: ...",
+# which this workflow writes itself. An update published by hand, without this workflow, has no
+# number and shows the version alone.
+#
 # What an update can carry: JavaScript and assets (screens, text, translations, images bundled by
 # the JS code). What it cannot: anything native (a new native package, a config plugin, a
 # permission, the app icon or splash, app.config.ts settings). Those change the runtime
 # fingerprint, and the update then reaches no installed APK until a new APK with the same native
-# side is built and installed (bump the version in app.json as usual).
+# side is built and installed (bump the version in app.json as usual). The run stops before it
+# publishes when no finished APK on the channel has the update's runtime (audit Dec 24, #3).
 #
 # FREE-PLAN VERSION — publishes UNSIGNED updates.
 # EAS Update code signing needs a Production or Enterprise Expo plan
@@ -25,6 +37,13 @@ name: OTA update
 # together with a build that embeds the certificate — such an APK rejects unsigned updates and
 # OTA updates would stop working. When the account moves to a paid plan, switch to the signed
 # version (ota-update.yml from PR #65), which fails loudly instead of publishing unsigned.
+#
+# Approval before anything is published (audit Dec 24, improvement 3): the job runs in the GitHub
+# environment "ota-release". Until that environment has a required reviewer it adds no wait, so set
+# it up once: Settings > Environments > ota-release > Required reviewers > add yourself > Save. From
+# then on every run stops at "Waiting for review" and publishes only after "Approve and deploy".
+# Updates are unsigned, so this and two-step login on Expo and GitHub are what stands between a
+# stolen session and every installed app.
 #
 # Needs two repository secrets: EXPO_TOKEN (as release.yml) and SENTRY_AUTH_TOKEN (a Sentry
 # auth token with project:releases scope — the same token as the EAS environment variable for
@@ -52,7 +71,20 @@ jobs:
     name: Publish an EAS Update
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Waits for the approval described at the top, once the environment has a reviewer.
+    environment: ota-release
     steps:
+      # An update reaches every phone on the channel: a feature branch picked by mistake must not.
+      - name: Only from master, release/* or hotfix/*
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/master | refs/heads/release/* | refs/heads/hotfix/*) ;;
+            *)
+              echo "::error::OTA updates are published from master, release/* or hotfix/* only, not from $GITHUB_REF."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -67,6 +99,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
       - name: Tests
         run: npm test -- --ci
 
@@ -75,12 +110,44 @@ jobs:
           eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # An update only reaches APKs with the same runtime (the fingerprint of everything native).
+      # Without this step a native change was published normally and reached nobody.
+      - name: Stop when no built APK can take this update
+        run: |
+          RUNTIME=$(npx expo-updates runtimeversion:resolve --platform android | jq -r '.runtimeVersion // empty')
+          if [ -z "$RUNTIME" ]; then
+            echo "::error::Could not work out the update's runtime version."
+            exit 1
+          fi
+          eas build:list --platform android --channel preview --status finished \
+            --runtime-version "$RUNTIME" --limit 1 --json --non-interactive > builds.json
+          if [ "$(jq 'length' builds.json)" = "0" ]; then
+            echo "::error::No finished APK on the preview channel has runtime $RUNTIME, so this update would reach nobody. Something native changed: ship a new APK (bump the version in app.json)."
+            exit 1
+          fi
+          echo "Runtime $RUNTIME: an APK can take this update."
+          echo "RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
+
+      # Writes the count into src/features/updates/otaNumber.ts here, never in the repository. The
+      # runtime must stay the one checked above, or the update would reach nobody.
+      - name: Give the update its number
+        run: |
+          OTA_NUMBER=$(node scripts/ota-number.js)
+          NOW=$(npx expo-updates runtimeversion:resolve --platform android | jq -r '.runtimeVersion // empty')
+          if [ "$NOW" != "$RUNTIME" ]; then
+            echo "::error::Writing the number changed the runtime from $RUNTIME to $NOW."
+            exit 1
+          fi
+          echo "This update is OTA $OTA_NUMBER."
+          echo "OTA_NUMBER=$OTA_NUMBER" >> "$GITHUB_ENV"
+
+      # The number at the start of the message is what the step above reads next time.
       - name: Publish the update
         env:
           MESSAGE: ${{ inputs.message }}
         run: |
           eas update --channel preview --environment preview --platform android \
-            --message "$MESSAGE" --non-interactive
+            --message "OTA $OTA_NUMBER: $MESSAGE" --non-interactive
 
       # Source maps for the update (audit L8): the Sentry plugin uploads maps for EAS Builds,
       # but EAS Update maps are uploaded here, from the `dist` directory `eas update` leaves

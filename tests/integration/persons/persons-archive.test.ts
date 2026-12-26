@@ -7,7 +7,7 @@ import {
   personsListQueryOptions,
   savePersonMutationOptions,
 } from '@/features/persons/usePersons';
-import { LocalStoreError } from '@/services/local/db';
+import { LocalStoreError } from '@/services/db/db';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { PersonInput } from '@/types/persons';
 

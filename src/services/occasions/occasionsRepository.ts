@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 
-import { type LocalStore, requireCurrentStore } from '@/services/local/localStore';
-import { LocalStoreError } from '@/services/local/db';
+import { type LocalStore, openLocalStore } from '@/services/db/localStore';
+import { LocalStoreError } from '@/services/db/db';
+import { reportError } from '@/services/diagnostics/sentry';
 import type { Occasion, OccasionInput, OccasionType } from '@/types/occasions';
 
 /**
@@ -57,10 +58,12 @@ const toColumns = ({ title, type, date, notes }: OccasionInput) => ({
 /** Runs `fn` on the current store; local failures map to this repository's categories. */
 async function local<T>(fn: (store: LocalStore) => Promise<T>): Promise<T> {
   try {
-    return await fn(requireCurrentStore());
+    return await fn(await openLocalStore());
   } catch (e) {
     if (e instanceof OccasionsRepositoryError) throw e;
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    // The screens only say that it failed; what failed goes to the console or to Sentry.
+    if (!full) reportError('store', e);
     throw new OccasionsRepositoryError(full ? 'storage_full' : 'server_error', e);
   }
 }
@@ -89,10 +92,18 @@ export function listActiveOccasions(): Promise<Occasion[]> {
   return local(async (store) => (await store.list('occasion')).map(toOccasion).sort(byDateDesc));
 }
 
-/** An Occasions tab page row: the occasion with its transaction count. */
+/** An Occasions tab page row: the occasion with its transaction count and their total. */
 export interface OccasionPageItem extends Occasion {
   transactionCount: number;
+  /** "إجمالي المناسبة": every amount, received and paid (exact `bigint`). */
+  totalMinor: bigint;
 }
+
+const toPageItem = (row: { transaction_count: number; total_minor: string }) => ({
+  ...toOccasion(row),
+  transactionCount: row.transaction_count,
+  totalMinor: BigInt(row.total_minor),
+});
 
 /** One page of the Occasions tab: newest date first, undated last, with the matching total. */
 export function listOccasionsPage(params: {
@@ -103,12 +114,24 @@ export function listOccasionsPage(params: {
   return local(async (store) => {
     const { items, total } = await store.listOccasionsPage(params);
     return {
-      items: items.map((row) => ({
-        ...toOccasion(row),
-        transactionCount: row.transaction_count,
-      })),
+      items: items.map(toPageItem),
       total,
     };
+  });
+}
+
+/**
+ * The occasion the tab puts on top: the nearest one to come, `today` included, else the latest;
+ * null when none has a date.
+ */
+export function featuredOccasion(
+  today: string,
+): Promise<(OccasionPageItem & { upcoming: boolean }) | null> {
+  return local(async (store) => {
+    const row = await store.featuredOccasion(today);
+    if (!row) return null;
+    const item = toPageItem(row);
+    return { ...item, upcoming: item.date !== null && item.date >= today };
   });
 }
 
