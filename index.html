@@ -57,158 +57,10 @@
         }, 2000);
       })();
     </script>
+    <link rel="stylesheet" href="/assets/home.css" />
     <style>
       .i18n-pending body {
         visibility: hidden;
-      }
-      .hero {
-        display: grid;
-        gap: 40px;
-        align-items: center;
-      }
-      h1 {
-        font-size: clamp(2.1rem, 6vw, 3.2rem);
-        line-height: 1.2;
-        margin: 0 0 12px;
-      }
-      .lead {
-        font-size: 1.15rem;
-        color: var(--text2);
-        margin: 0 0 28px;
-      }
-      .cta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 12px 24px;
-      }
-      .chips {
-        list-style: none;
-        padding: 0;
-        margin: 28px 0 0;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .chips li {
-        background: var(--greenbg);
-        color: var(--green);
-        padding: 4px 14px;
-        border-radius: 999px;
-        font-weight: 500;
-        font-size: 0.95rem;
-      }
-      .hero-shot {
-        display: flex;
-        justify-content: center;
-      }
-      .phone {
-        border: 8px solid var(--frame);
-        border-radius: 32px;
-        overflow: hidden;
-        background: var(--surface);
-        box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.4);
-        aspect-ratio: 600 / 1298;
-      }
-      .phone img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: top;
-      }
-      .phone.big {
-        width: min(300px, 78vw);
-      }
-      .cards {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        display: grid;
-        gap: 16px;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        grid-auto-rows: 1fr;
-      }
-      .card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        padding: 22px;
-      }
-      .card h3 {
-        margin: 14px 0 4px;
-        font-size: 1.1rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .card p {
-        margin: 0;
-        color: var(--text2);
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        overflow: hidden;
-      }
-      .ic {
-        display: block;
-        width: 40px;
-        height: 40px;
-        padding: 8px;
-        border-radius: 12px;
-        background: var(--subtle);
-        fill: none;
-        stroke: var(--text);
-        stroke-width: 1.7;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .shots {
-        display: grid;
-        grid-auto-flow: column;
-        grid-auto-columns: 200px;
-        gap: 18px;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        padding-bottom: 12px;
-        scrollbar-width: thin;
-      }
-      .shot {
-        margin: 0;
-        min-width: 0;
-        scroll-snap-align: start;
-      }
-      .shot figcaption {
-        margin-top: 12px;
-        color: var(--text2);
-        text-align: center;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .priv {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 24px;
-        padding: 40px 28px;
-        text-align: center;
-      }
-      .priv h2 {
-        margin-bottom: 8px;
-      }
-      .priv p {
-        color: var(--text2);
-        margin: 0 0 24px;
-      }
-      @media (min-width: 820px) {
-        .hero {
-          grid-template-columns: 1.2fr 1fr;
-        }
-        .shots {
-          grid-auto-flow: row;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
-          overflow: visible;
-        }
       }
     </style>
   </head>
@@ -266,174 +118,190 @@
         </button>
       </div>
     </header>
-    <main>
-      <section class="hero wrap">
-        <div>
-          <h1 data-i18n="heroTitle">دفتر النقوط بتاعك</h1>
-          <p class="lead" data-i18n="heroSub">
-            سجّل النقوط اللي بتدّيها واللي بتاخدها، واعرف مين ليك ومين عليك.
-          </p>
-          <div class="cta">
-            <a
-              class="btn"
-              href="https://github.com/bahaayoussof/Nuqta/releases/latest"
-            data-apk
-              data-i18n="heroCta"
-              >حمّل التطبيق</a
-            >
-            <a class="tlink" href="#privacy" data-i18n="heroLink"
-              >إزاي بنحافظ على بياناتك</a
-            >
+    <main class="home">
+      <section class="wrap">
+        <div class="hero-card">
+          <div class="hero-tx">
+            <p class="kick">
+              <img src="/assets/icon-192.png" width="32" height="32" alt="" /><b data-i18n="brand">نُقْطَة</b
+              ><span data-i18n="kickApp">تطبيق أندرويد</span>
+            </p>
+            <h1 data-i18n="heroTitle">اعرف مين إدّى إيه.</h1>
+            <p class="lead" data-i18n="heroSub">
+              نُقْطَة دفتر للنقطة اللي بتديها واللي بتاخدها في الأفراح والخطوبات والسبوع. ولما تيجي مناسبة حد، تعرف اللي ليك واللي عليك.
+            </p>
+            <div class="cta">
+              <a class="pill main" href="https://github.com/bahaayoussof/Nuqta/releases/latest" data-apk
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+                ><span data-i18n="heroCta">حمّل لأندرويد</span></a
+              >
+              <a class="pill ghost" href="/try/" data-try
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg
+                ><span data-i18n="tryIt">جرّبه على المتصفح</span></a
+              >
+            </div>
+            <p class="dlnote" data-i18n="dlNote">ملف APK · نسخة 1.1.0 · مجاني ومن غير إعلانات</p>
+            <p class="legend">
+              <span><i class="g"></i><span data-i18n="owed">ليك فلوس</span></span>
+              <span><i class="r"></i><span data-i18n="owe">عليك فلوس</span></span>
+            </p>
           </div>
-          <ul class="chips">
-            <li data-i18n="chipOffline">بيشتغل من غير نت</li>
-            <li data-i18n="chipLangs">عربي وإنجليزي</li>
-            <li data-i18n="chipNoAds">من غير إعلانات</li>
-          </ul>
-        </div>
-        <div class="hero-shot">
-          <div class="phone big">
-            <img
-              data-src="/screens/{lang}/home.webp"
-              data-i18n-alt="altHome"
-              width="600"
-              height="1298"
-              alt="شاشة من تطبيق نُقْطَة: الرئيسية، صافي حسابك وآخر المعاملات"
-              fetchpriority="high"
-            />
+          <div class="hero-ph">
+            <div class="phone">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/home-dark.webp" data-srcset="/screens/{lang}/home-dark.webp" />
+                <img src="/screens/ar/home-light.webp" data-src="/screens/{lang}/home-light.webp" width="720" height="1608" alt="شاشة من نُقْطَة: الرئيسية، اللي ليك واللي عليك وآخر المعاملات" data-i18n-alt="altHome" fetchpriority="high" />
+              </picture>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="wrap" id="features">
-        <h2 data-i18n="featTitle">كل اللي محتاجه عشان تفتكر</h2>
-        <ul class="cards">
-          <li class="card">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
-              <path
-                d="M3 8h18M12 8v12M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6 1 6-1.5S14 4 12 8"
-              />
-            </svg>
-            <h3 data-i18n="f1h">كل مناسبة في مكانها</h3>
-            <p data-i18n="f1p">فرح، خطوبة، سبوع: سجّل المناسبة واللي حصل فيها.</p>
+        <h2 class="sh" data-i18n="featTitle">نُقْطَة بتعمل إيه</h2>
+        <p class="ss" data-i18n="featSub">كل اللي تحت شاشات حقيقية من نسخة 1.1.0.</p>
+        <ul class="fgrid">
+          <li class="fc big g">
+            <div class="fct">
+              <h3 data-i18n="f1h">مين ليه ومين عليه</h3>
+              <p data-i18n="f1p">لكل شخص صفحة فيها اللي إديته واللي خدته، وإنتوا واقفين فين.</p>
+            </div>
+            <div class="fcp">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/person-dark.webp" data-srcset="/screens/{lang}/person-dark.webp" />
+                <img class="crop" src="/screens/ar/person-light.webp" data-src="/screens/{lang}/person-light.webp" width="760" height="555" alt="شاشة من نُقْطَة: صفحة شخص، اللي ليك واللي عليك معاه" data-i18n-alt="altPerson" loading="lazy" decoding="async" />
+              </picture>
+            </div>
           </li>
-          <li class="card">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"
-              />
-            </svg>
-            <h3 data-i18n="f2h">حسابك مع كل شخص</h3>
-            <p data-i18n="f2p">اعرف على طول إنت ليك ولا عليك، وبكام.</p>
+          <li class="fc">
+            <div class="fct">
+              <h3 data-i18n="f2h">كل مناسبة في مكانها</h3>
+              <p data-i18n="f2p">المناسبة الجاية أو آخر مناسبة في كارت كبير، وكل مناسبة بإجماليها وعدد معاملاتها.</p>
+            </div>
+            <div class="fcp">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/occasions-dark.webp" data-srcset="/screens/{lang}/occasions-dark.webp" />
+                <img class="crop" src="/screens/ar/occasions-light.webp" data-src="/screens/{lang}/occasions-light.webp" width="760" height="385" alt="شاشة من نُقْطَة: المناسبة الجاية بإجماليها" data-i18n-alt="altOccasions" loading="lazy" decoding="async" />
+              </picture>
+            </div>
           </li>
-          <li class="card">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v8M8 12h8" />
-            </svg>
-            <h3 data-i18n="f3h">معاملة في ثواني</h3>
-            <p data-i18n="f3p">اختار الشخص والمناسبة واكتب المبلغ، وخلاص.</p>
+          <li class="fc">
+            <div class="fct">
+              <h3 data-i18n="f3h">معاملة في ثواني</h3>
+              <p data-i18n="f3p">اكتب المبلغ، اختار دفعت ولا استلمت، واختار الشخص. شخص جديد؟ ضيفه من غير ما تخرج.</p>
+            </div>
+            <div class="fcp">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/add-dark.webp" data-srcset="/screens/{lang}/add-dark.webp" />
+                <img class="crop" src="/screens/ar/add-light.webp" data-src="/screens/{lang}/add-light.webp" width="760" height="430" alt="شاشة من نُقْطَة: تسجيل معاملة، المبلغ ودفعت ولا استلمت" data-i18n-alt="altAdd" loading="lazy" decoding="async" />
+              </picture>
+            </div>
           </li>
-          <li class="card">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z" />
-              <path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" />
-            </svg>
-            <h3 data-i18n="f4h">نسخة على Drive بتاعك</h3>
-            <p data-i18n="f4p">نسخة اختيارية مخفية، ترجّعها على موبايل جديد.</p>
+          <li class="fc">
+            <div class="fct">
+              <h3 data-i18n="f4h">إكسل رايح جاي</h3>
+              <p data-i18n="f4p">صدّر دفترك كله في شيت إكسل، أو استورد من إكسل أو CSV.</p>
+            </div>
+            <div class="fcp">
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/data-dark.webp" data-srcset="/screens/{lang}/data-dark.webp" />
+                <img class="crop" src="/screens/ar/data-light.webp" data-src="/screens/{lang}/data-light.webp" width="760" height="222" alt="شاشة من نُقْطَة: استيراد من شيت وتصدير الشيت" data-i18n-alt="altData" loading="lazy" decoding="async" />
+              </picture>
+            </div>
+          </li>
+          <li class="fc r">
+            <div class="fct">
+              <h3 data-i18n="f5h">نسخة على Google Drive بتاعك</h3>
+              <p data-i18n="f5p">اربط Drive والنسخة تتحفظ في فولدر اسمه Nuqta في الـ Drive بتاعك، جاهزة لموبايل جديد.</p>
+            </div>
+            <div class="fcp">
+              <div class="drv" aria-hidden="true">
+                <svg class="fold" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                <span><b dir="ltr">Nuqta</b><small dir="ltr">Google Drive</small></span>
+                <svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </div>
+            </div>
           </li>
         </ul>
       </section>
 
       <section class="wrap" id="screens">
-        <h2 data-i18n="shotsTitle">من جوّه التطبيق</h2>
-        <div class="shots">
-          <figure class="shot">
+        <div class="themes">
+          <div class="th-tx">
+            <h2 class="sh" data-i18n="themesTitle">لغتين وشكلين</h2>
+            <p data-i18n="themesSub">عربي أو إنجليزي، فاتح أو داكن: نفس الدفتر، بالطريقة اللي تريحك.</p>
+            <ul class="chips">
+              <li data-i18n="chipLangs">عربي وإنجليزي</li>
+              <li data-i18n="chipThemes">فاتح وداكن</li>
+              <li data-i18n="chipRtl">من اليمين للشمال</li>
+            </ul>
+          </div>
+          <div class="th-ph">
             <div class="phone">
-              <img
-                data-src="/screens/{lang}/home.webp"
-                data-i18n-alt="altHome"
-                width="600"
-                height="1298"
-                alt="شاشة من تطبيق نُقْطَة: الرئيسية، صافي حسابك وآخر المعاملات"
-                loading="lazy"
-                decoding="async"
-              />
+              <img src="/screens/ar/split.webp" data-src="/screens/{lang}/split.webp" width="720" height="1608" alt="الرئيسية في نُقْطَة، نصها داكن ونصها فاتح" data-i18n-alt="altSplit" loading="lazy" decoding="async" />
             </div>
-            <figcaption data-i18n="capHome">الرئيسية</figcaption>
-          </figure>
-          <figure class="shot">
-            <div class="phone">
-              <img
-                data-src="/screens/{lang}/person.webp"
-                data-i18n-alt="altPerson"
-                width="600"
-                height="1298"
-                alt="شاشة من تطبيق نُقْطَة: صفحة الشخص، كل اللي بينك وبينه"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <figcaption data-i18n="capPerson">صفحة الشخص</figcaption>
-          </figure>
-          <figure class="shot">
-            <div class="phone">
-              <img
-                data-src="/screens/{lang}/add.webp"
-                data-i18n-alt="altAdd"
-                width="600"
-                height="1298"
-                alt="شاشة من تطبيق نُقْطَة: تسجيل معاملة جديدة"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <figcaption data-i18n="capAdd">معاملة جديدة</figcaption>
-          </figure>
-          <figure class="shot">
-            <div class="phone">
-              <img
-                data-src="/screens/{lang}/occasions.webp"
-                data-i18n-alt="altOccasions"
-                width="600"
-                height="1298"
-                alt="شاشة من تطبيق نُقْطَة: سجل المناسبات"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <figcaption data-i18n="capOccasions">المناسبات</figcaption>
-          </figure>
-          <figure class="shot">
-            <div class="phone">
-              <img
-                data-src="/screens/{lang}/backup.webp"
-                data-i18n-alt="altBackup"
-                width="600"
-                height="1298"
-                alt="شاشة من تطبيق نُقْطَة: حسابك والنسخة الاحتياطية على Google Drive"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <figcaption data-i18n="capBackup">النسخة الاحتياطية</figcaption>
-          </figure>
+          </div>
         </div>
       </section>
 
       <section class="wrap" id="privacy">
         <div class="priv">
-          <h2 data-i18n="privTitle">بياناتك على موبايلك</h2>
-          <p data-i18n="privLine">
-            مفيش حساب ولا تتبّع، والنسخة الاحتياطية في Google Drive بتاعك إنت.
-          </p>
-          <a class="btn" href="/privacy/" data-i18n="privBtn"
-            >اقرا سياسة الخصوصية</a
+          <h2 class="sh" data-i18n="privTitle">دفترك على موبايلك.</h2>
+          <p data-i18n="privLine">من غير تسجيل ومن غير إعلانات. بيشتغل من غير نت، والنسخة الاحتياطية بتروح للـ Drive بتاعك إنت بس.</p>
+          <ul>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0M4 4l16 16" /></svg>
+              <b data-i18n="p1h">من غير تسجيل</b><span data-i18n="p1p">افتحه وابدأ اكتب.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a10 10 0 0 1 14 0M8 12.5a6 6 0 0 1 8 0M12 17h.01M3 3l18 18" /></svg>
+              <b data-i18n="p2h">من غير نت</b><span data-i18n="p2p">بياناتك على الموبايل.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z" /><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" /></svg>
+              <b data-i18n="p3h">الـ Drive بتاعك</b><span data-i18n="p3p">النسخة في فولدر Nuqta تقدر تشوفه.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M6 6l12 12" /></svg>
+              <b data-i18n="p4h">من غير إعلانات</b><span data-i18n="p4p">مفيش حاجة تضايقك.</span>
+            </li>
+          </ul>
+          <a class="tlink" href="/privacy/" data-i18n="privBtn">اقرا سياسة الخصوصية</a>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <div class="about">
+          <img class="rosette" src="/assets/icon-192.png" width="96" height="96" alt="" />
+          <h2 data-i18n="brand">نُقْطَة</h2>
+          <p data-i18n="tag">دفتر النقوط بتاعك</p>
+          <a class="pill main wide" href="https://github.com/bahaayoussof/Nuqta/releases/latest" data-apk
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+            ><span data-i18n="heroCta">حمّل لأندرويد</span></a
           >
+          <div class="pair">
+            <a class="pill soft" href="/try/" data-try
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg
+              ><span data-i18n="tryIt">جرّبه على المتصفح</span></a
+            >
+            <a class="pill soft" href="/privacy/"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3" /></svg
+              ><span data-i18n="navPrivacy">الخصوصية</span></a
+            >
+          </div>
+          <p class="dlnote" data-i18n="dlNote">ملف APK · نسخة 1.1.0 · مجاني ومن غير إعلانات</p>
         </div>
       </section>
     </main>
+
+    <dialog class="try" aria-labelledby="try-title">
+      <h2 id="try-title" class="vh" data-i18n="tryTitle">جرّب نُقْطَة</h2>
+      <p class="try-note" data-i18n="tryNote">شاشات التطبيق الحقيقية بأسامي متألفة، ومفيش حاجة بتتحفظ.</p>
+      <div class="try-box"></div>
+      <button type="button" class="try-close" data-i18n-aria="tryClose" aria-label="اقفل">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </dialog>
 
     <footer class="foot">
       <div class="wrap foot-in">
@@ -480,45 +348,61 @@
       window.NUQTA_DICT = {
         ar: {
           title: "نُقْطَة: دفتر النقوط بتاعك",
-          desc: "نُقْطَة تطبيق أندرويد لتسجيل النقوط في المناسبات، واعرف مين ليك ومين عليك.",
+          desc: "نُقْطَة دفتر أندرويد للنقطة اللي بتديها واللي بتاخدها في المناسبات، عشان تعرف اللي ليك واللي عليك.",
         },
         en: {
-          title: "Nuqta: Your gift-money book",
-          desc: "Nuqta is an Android app for recording gift money at occasions, so you know who owes whom.",
-          heroTitle: "Your gift-money book",
-          heroSub: "Track gift money given and received, and who owes whom.",
-          heroCta: "Download the app",
-          heroLink: "How we keep your data safe",
-          chipOffline: "Works offline",
-          chipLangs: "Arabic and English",
-          chipNoAds: "No ads",
-          featTitle: "Everything you need to remember",
-          f1h: "Every occasion, sorted",
-          f1p: "Weddings, engagements, births: each with its records.",
-          f2h: "Who owes whom",
-          f2p: "See if you owe or are owed, and how much.",
-          f3h: "A record in seconds",
-          f3p: "Pick the person and occasion, type the amount.",
-          f4h: "A copy in your Drive",
-          f4p: "Optional hidden backup, restored on a new phone.",
-          shotsTitle: "Inside the app",
-          capHome: "Home",
-          capPerson: "A person",
-          capAdd: "New record",
-          capOccasions: "Occasions",
-          capBackup: "Backup",
-          altHome: "A Nuqta app screen: Home, your balance and latest records",
-          altPerson: "A Nuqta app screen: a person, everything between the two of you",
-          altAdd: "A Nuqta app screen: recording a new transaction",
-          altOccasions: "A Nuqta app screen: your occasions",
-          altBackup: "A Nuqta app screen: your account and Google Drive backup",
-          privTitle: "Your data stays on your phone",
-          privLine:
-            "No account, no tracking. Backup is optional and goes to your own Google Drive.",
-          privBtn: "Read the privacy policy",
+          "title": "Nuqta: Your gift-money book",
+          "desc": "Nuqta is an Android notebook for the money gifts you give and receive at weddings, engagements and births, so you know what you owe and what you're owed.",
+          "kickApp": "Android app",
+          "heroTitle": "Know who gave what.",
+          "heroSub": "Nuqta is a notebook for the money gifts you give and receive at weddings, engagements and births. When someone's occasion comes, you know what you owe and what you're owed.",
+          "heroCta": "Download for Android",
+          "tryIt": "Try it in your browser",
+          "dlNote": "APK · version 1.1.0 · free, no ads",
+          "owed": "Owed to you",
+          "owe": "You owe",
+          "altHome": "A Nuqta screen: Home, what you're owed, what you owe and the latest records",
+          "featTitle": "What Nuqta does",
+          "featSub": "Everything below is a real screen from version 1.1.0.",
+          "f1h": "Who owes whom",
+          "f1p": "Every person has a page with what you gave, what you got, and where the two of you stand.",
+          "f2h": "Every occasion in one place",
+          "f2p": "Your next or latest occasion sits on a big card, and each one shows its total and its transactions.",
+          "f3h": "A record in seconds",
+          "f3p": "Type the amount, pick paid or received, choose the person. Someone new? Add them without leaving.",
+          "f4h": "Excel in and out",
+          "f4p": "Export your whole notebook to an Excel sheet, or bring one in from Excel or CSV.",
+          "f5h": "A copy on your Google Drive",
+          "f5p": "Link Drive and a backup goes to a folder named Nuqta in your own Drive, ready for a new phone.",
+          "altPerson": "A Nuqta screen: one person, what you're owed and what you owe",
+          "altOccasions": "A Nuqta screen: the next occasion with its total",
+          "altAdd": "A Nuqta screen: a new record, the amount and paid or received",
+          "altData": "A Nuqta screen: import from a sheet and export to a sheet",
+          "themesTitle": "Two languages, two themes",
+          "themesSub": "Arabic or English, light or dark: the same notebook, the way you read it.",
+          "chipLangs": "Arabic and English",
+          "chipThemes": "Light and dark",
+          "chipRtl": "Right to left in Arabic",
+          "altSplit": "Nuqta's Home, half dark and half light",
+          "privTitle": "Your notebook stays on your phone.",
+          "privLine": "No sign-up and no ads. Nuqta works offline, and the backup goes only to your own Google Drive.",
+          "p1h": "No sign-up",
+          "p1p": "Open it and start writing.",
+          "p2h": "Works offline",
+          "p2p": "Your records live on the phone.",
+          "p3h": "Your own Drive",
+          "p3p": "The backup sits in a Nuqta folder you can see.",
+          "p4h": "No ads",
+          "p4p": "Nothing in the way.",
+          "privBtn": "Read the privacy policy",
+          "tag": "Your gift-money book",
+          "tryTitle": "Try Nuqta",
+          "tryNote": "The app's real screens with made-up names. Nothing is saved.",
+          "tryClose": "Close"
         },
       };
     </script>
     <script src="/assets/site.js"></script>
+    <script src="/assets/home.js"></script>
   </body>
 </html>
