@@ -5,10 +5,17 @@
     <title>Nuqta demo</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
     <script>
-      if (location.hash === "#light")
+      // #light, #ar or #ar-light: the theme and language the page around the demo uses.
+      var opts = location.hash.slice(1).split("-");
+      if (opts.indexOf("light") >= 0)
         document.documentElement.dataset.system =
           document.documentElement.dataset.scheme = "light";
+      if (opts.indexOf("ar") >= 0) {
+        document.documentElement.lang = "ar";
+        document.documentElement.dir = "rtl";
+      }
     </script>
     <script type="module" crossorigin src="./app.js"></script>
     <link rel="stylesheet" crossorigin href="./app.css">

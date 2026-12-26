@@ -1,27 +1,37 @@
-// Home page: "Try it in your browser" opens the app's own screens (/try/) in a phone-sized
-// window on wide screens. On phones the link opens /try/ itself, full screen.
+// Home page: "Try it in your browser" opens the app's own screens (/try/) in the page's
+// language and theme: in a phone-sized window on wide screens, as a full page on phones.
 (() => {
+  const links = document.querySelectorAll("a[data-try]");
   const dlg = document.querySelector("dialog.try");
-  if (!dlg || typeof dlg.showModal !== "function") return;
-  const box = dlg.querySelector(".try-box");
+  const box = dlg && dlg.querySelector(".try-box");
   const wide = matchMedia("(min-width: 700px)");
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  const close = () => dlg.close();
-  dlg.addEventListener("close", () => box.replaceChildren());
-  dlg.querySelector(".try-close").addEventListener("click", close);
-  dlg.addEventListener("click", (e) => {
-    if (e.target === dlg) close();
-  });
-  document.querySelectorAll("a[data-try]").forEach((a) =>
+  const address = () => {
+    const opts = [];
+    if (document.documentElement.lang === "ar") opts.push("ar");
+    if (!dark.matches) opts.push("light");
+    return "/try/" + (opts.length ? "#" + opts.join("-") : "");
+  };
+  links.forEach((a) =>
     a.addEventListener("click", (e) => {
-      if (!wide.matches) return;
       e.preventDefault();
+      if (!wide.matches || !dlg || typeof dlg.showModal !== "function") {
+        location.href = address();
+        return;
+      }
       const f = document.createElement("iframe");
-      f.src = "/try/" + (dark.matches ? "" : "#light");
+      f.src = address();
       f.title = dlg.querySelector("h2").textContent;
       box.replaceChildren(f);
       dlg.showModal();
       f.focus();
     }),
   );
+  if (!dlg || typeof dlg.showModal !== "function") return;
+  const close = () => dlg.close();
+  dlg.addEventListener("close", () => box.replaceChildren());
+  dlg.querySelector(".try-close").addEventListener("click", close);
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg) close();
+  });
 })();

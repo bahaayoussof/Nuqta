@@ -32,6 +32,7 @@
     <script>
       // The markup is Arabic. For an English visitor, set the direction now and keep the
       // page hidden until site.js swaps the text, so nothing flashes or jumps.
+      // Screen pictures get their address from site.js (data-src / data-srcset).
       (function () {
         var root = document.documentElement;
         var langs = ["ar", "en"];
@@ -48,6 +49,18 @@
               return langs.indexOf(l) >= 0;
             })[0];
         }
+        lang = lang === "en" ? "en" : "ar";
+        // Start the hero picture now, in the visitor's language and theme. The markup holds
+        // no language in its picture addresses, so nothing loads in the wrong language.
+        var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+        var pic = "/screens/" + lang + "/home-" + (dark ? "dark" : "light");
+        var pre = document.createElement("link");
+        pre.setAttribute("rel", "preload");
+        pre.setAttribute("as", "image");
+        pre.setAttribute("fetchpriority", "high");
+        pre.setAttribute("imagesrcset", pic + "-560.webp 560w, " + pic + ".webp 720w");
+        pre.setAttribute("imagesizes", "(min-width: 900px) 340px, 290px");
+        document.head.appendChild(pre);
         if (lang !== "en") return;
         root.lang = "en";
         root.dir = "ltr";
@@ -149,8 +162,8 @@
           <div class="hero-ph">
             <div class="phone">
               <picture>
-                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/home-dark.webp" data-srcset="/screens/{lang}/home-dark.webp" />
-                <img src="/screens/ar/home-light.webp" data-src="/screens/{lang}/home-light.webp" width="720" height="1608" alt="شاشة من نُقْطَة: الرئيسية، اللي ليك واللي عليك وآخر المعاملات" data-i18n-alt="altHome" fetchpriority="high" />
+                <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/home-dark-560.webp 560w, /screens/{lang}/home-dark.webp 720w" sizes="(min-width: 900px) 340px, 290px" />
+                <img data-src="/screens/{lang}/home-light.webp" data-srcset="/screens/{lang}/home-light-560.webp 560w, /screens/{lang}/home-light.webp 720w" sizes="(min-width: 900px) 340px, 290px" width="720" height="1608" alt="شاشة من نُقْطَة: الرئيسية، اللي ليك واللي عليك وآخر المعاملات" data-i18n-alt="altHome" fetchpriority="high" />
               </picture>
             </div>
           </div>
@@ -168,8 +181,8 @@
             </div>
             <div class="fcp">
               <picture>
-                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/person-dark.webp" data-srcset="/screens/{lang}/person-dark.webp" />
-                <img class="crop" src="/screens/ar/person-light.webp" data-src="/screens/{lang}/person-light.webp" width="760" height="555" alt="شاشة من نُقْطَة: صفحة شخص، اللي ليك واللي عليك معاه" data-i18n-alt="altPerson" loading="lazy" decoding="async" />
+                <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/person-dark.webp" />
+                <img class="crop" data-src="/screens/{lang}/person-light.webp" width="760" height="555" alt="شاشة من نُقْطَة: صفحة شخص، اللي ليك واللي عليك معاه" data-i18n-alt="altPerson" loading="lazy" decoding="async" />
               </picture>
             </div>
           </li>
@@ -180,8 +193,8 @@
             </div>
             <div class="fcp">
               <picture>
-                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/occasions-dark.webp" data-srcset="/screens/{lang}/occasions-dark.webp" />
-                <img class="crop" src="/screens/ar/occasions-light.webp" data-src="/screens/{lang}/occasions-light.webp" width="760" height="385" alt="شاشة من نُقْطَة: المناسبة الجاية بإجماليها" data-i18n-alt="altOccasions" loading="lazy" decoding="async" />
+                <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/occasions-dark.webp" />
+                <img class="crop" data-src="/screens/{lang}/occasions-light.webp" width="760" height="385" alt="شاشة من نُقْطَة: المناسبة الجاية بإجماليها" data-i18n-alt="altOccasions" loading="lazy" decoding="async" />
               </picture>
             </div>
           </li>
@@ -192,8 +205,8 @@
             </div>
             <div class="fcp">
               <picture>
-                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/add-dark.webp" data-srcset="/screens/{lang}/add-dark.webp" />
-                <img class="crop" src="/screens/ar/add-light.webp" data-src="/screens/{lang}/add-light.webp" width="760" height="430" alt="شاشة من نُقْطَة: تسجيل معاملة، المبلغ ودفعت ولا استلمت" data-i18n-alt="altAdd" loading="lazy" decoding="async" />
+                <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/add-dark.webp" />
+                <img class="crop" data-src="/screens/{lang}/add-light.webp" width="760" height="430" alt="شاشة من نُقْطَة: تسجيل معاملة، المبلغ ودفعت ولا استلمت" data-i18n-alt="altAdd" loading="lazy" decoding="async" />
               </picture>
             </div>
           </li>
@@ -204,8 +217,8 @@
             </div>
             <div class="fcp">
               <picture>
-                <source media="(prefers-color-scheme: dark)" srcset="/screens/ar/data-dark.webp" data-srcset="/screens/{lang}/data-dark.webp" />
-                <img class="crop" src="/screens/ar/data-light.webp" data-src="/screens/{lang}/data-light.webp" width="760" height="222" alt="شاشة من نُقْطَة: استيراد من شيت وتصدير الشيت" data-i18n-alt="altData" loading="lazy" decoding="async" />
+                <source media="(prefers-color-scheme: dark)" data-srcset="/screens/{lang}/data-dark.webp" />
+                <img class="crop" data-src="/screens/{lang}/data-light.webp" width="760" height="222" alt="شاشة من نُقْطَة: استيراد من شيت وتصدير الشيت" data-i18n-alt="altData" loading="lazy" decoding="async" />
               </picture>
             </div>
           </li>
@@ -238,7 +251,7 @@
           </div>
           <div class="th-ph">
             <div class="phone">
-              <img src="/screens/ar/split.webp" data-src="/screens/{lang}/split.webp" width="720" height="1608" alt="الرئيسية في نُقْطَة، نصها داكن ونصها فاتح" data-i18n-alt="altSplit" loading="lazy" decoding="async" />
+              <img data-src="/screens/{lang}/split.webp" width="720" height="1608" alt="الرئيسية في نُقْطَة، نصها داكن ونصها فاتح" data-i18n-alt="altSplit" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
