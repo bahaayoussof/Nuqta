@@ -3,7 +3,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
 import {
   type ColorRole,
   componentSize,
@@ -172,6 +172,7 @@ export function Button({
   const besideIcon = useCentredLabel(
     (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
   );
+  const smallWords = useCentredButtonWords(typography.caption.fontSize);
 
   return (
     <Pressable
@@ -234,6 +235,7 @@ export function Button({
             fullWidth && styles.fill,
             compact && styles.compactLabel,
             small && styles.smallLabel,
+            small && smallWords,
             { color: textColor },
           ]}
         >
