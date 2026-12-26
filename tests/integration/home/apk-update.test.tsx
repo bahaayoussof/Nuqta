@@ -10,6 +10,7 @@ import * as Sentry from '@sentry/react-native';
 
 import { Button } from '@/components/Button';
 import {
+  APK_CHECK_INTERVAL_MS,
   isNewer,
   HASH_FETCH_TIMEOUT_MS,
   parseSha256File,
@@ -762,5 +763,77 @@ describe('the check runs from the layout, not from Home (Dec 26)', () => {
     await act(async () => tree!.update(<Ui />));
     expect(texts()).toEqual([AVAILABLE, 'تحميل']);
     expect(mockHttp.mock.calls.length).toBe(calls);
+  });
+});
+
+describe('checking again (Dec 26: a check with no internet held the card for a day)', () => {
+  const releaseCalls = () => mockHttp.mock.calls.filter(([url]) => url === RELEASES_URL).length;
+  /** The card goes away as if seen, keeping what the check remembers (its ETag). */
+  const resetCardOnly = () =>
+    useApkUpdate.setState({ phase: 'idle', release: null, fileUri: null });
+
+  test("no internet on the first check: it doesn't count, and coming back to the app checks again", async () => {
+    mockHttp.mockImplementationOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+    await show();
+    expect(texts()).toEqual([]);
+    expect(useApkUpdate.getState().lastCheckAt).toBeNull();
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  });
+
+  test('every return to the app checks again, past a one-minute gap after GitHub answered', async () => {
+    const start = 1_000_000_000_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    releases = [releaseWithHash('v1.0.1')]; // nothing newer yet
+    await show();
+    expect(releaseCalls()).toBe(1);
+    expect(texts()).toEqual([]);
+    releases = [releaseWithHash('v1.0.2'), release('v1.0.1')]; // published meanwhile
+    await appGoes('background');
+    await appGoes('active');
+    expect(releaseCalls()).toBe(1); // straight back: no second request in the same minute
+    now.mockReturnValue(start + APK_CHECK_INTERVAL_MS);
+    await appGoes('background');
+    await appGoes('active');
+    expect(releaseCalls()).toBe(2);
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  });
+
+  test("GitHub's rate limit doesn't count as a check either", async () => {
+    mockHttp.mockImplementationOnce(async () => ({ ok: false, status: 403 }) as never);
+    await show();
+    expect(useApkUpdate.getState().lastCheckAt).toBeNull();
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  });
+
+  test('an unchanged list (304) reuses the last answer', async () => {
+    const start = 1_000_000_000_000;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+    mockHttp.mockImplementationOnce(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          headers: { get: (h: string) => (h.toLowerCase() === 'etag' ? '"v1"' : null) },
+          json: async () => releases,
+        }) as never,
+    );
+    await show();
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    await act(async () => resetCardOnly());
+    now.mockReturnValue(start + APK_CHECK_INTERVAL_MS);
+    mockHttp.mockImplementationOnce(async (_url, init) => {
+      const headers = (init as { headers?: Record<string, string> } | undefined)?.headers;
+      expect(headers?.['If-None-Match']).toBe('"v1"');
+      return { ok: false, status: 304 } as never;
+    });
+    await appGoes('background');
+    await appGoes('active');
+    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
   });
 });

@@ -56,9 +56,9 @@ export function OtaUpdateRunner() {
 }
 
 /**
- * New APKs on GitHub Releases: after each OTA check that found nothing (at start, then when the
- * app comes back to the front); `checkApkUpdate` keeps it to the first check of a launch and then
- * daily. OTA updates carry hot fixes and always go first.
+ * New APKs on GitHub Releases: after each OTA check that found nothing, and every time the app comes
+ * back to the front (a check with no answer doesn't count; see `checkApkUpdate`). OTA updates carry
+ * hot fixes and always go first.
  */
 export function ApkUpdateRunner() {
   const otaPhase = useAppUpdate((s) => s.phase);
@@ -74,7 +74,14 @@ export function ApkUpdateRunner() {
   useEffect(() => {
     if (!apkUpdatesEnabled()) return;
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void resumeApkUpdate();
+      if (next !== 'active') return;
+      void resumeApkUpdate();
+      // Back in front: check again every time (Zaki, Dec 26), unless the OTA side has something
+      // to show or hasn't checked yet.
+      const ota = useAppUpdate.getState();
+      if (ota.phase === 'idle' && (!updatesEnabled() || ota.lastCheckAt !== null)) {
+        void checkApkUpdate();
+      }
     });
     return () => sub.remove();
   }, []);
