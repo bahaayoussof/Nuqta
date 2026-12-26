@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,8 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  * Language switches the whole app live (011 contracts/language-ui.md §1). Backup opens the Google
  * Drive backup screen; the privacy policy opens the in-app policy (with a link to its web page);
  * support opens the support form.
+ * The very last line is the app's version, as About reads it, with no update number (Zaki,
+ * Dec 26).
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -74,6 +77,7 @@ export default function SettingsScreen() {
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
   const stateNote = backupState ? backupNote(t, backupState, now, i18n.language) : null;
   const note = enableError ? { tone: 'failed' as const, text: t(enableError) } : stateNote;
+  const version = Constants.expoConfig?.version ?? '';
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteError = actions.deleteAccount.isPending
     ? null
@@ -218,6 +222,11 @@ export default function SettingsScreen() {
             onPress={() => setConfirmDelete(true)}
           />,
         ])}
+        {version ? (
+          <Text style={[styles.version, { color: colors.textMuted }]}>
+            {t('settings:versionLine', { version })}
+          </Text>
+        ) : null}
       </AppScrollView>
       <BottomSheet
         visible={confirmDelete}
@@ -325,4 +334,12 @@ const useStyles = createStyles((t) => ({
   },
   holdRow: { flexDirection: 'row', gap: spacing.space3 },
   holdSlot: { flex: 1 },
+  // The app's version under everything, small and centred (Zaki, Dec 26).
+  version: {
+    alignSelf: 'center',
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
+    fontWeight: t.typography.caption.fontWeight,
+  },
 }));

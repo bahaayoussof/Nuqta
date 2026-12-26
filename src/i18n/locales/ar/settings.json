@@ -16,6 +16,7 @@
     "support": "الدعم والمساعدة",
     "deleteAccount": "حذف الحساب"
   },
+  "versionLine": "نُقْطَة ⁦{{version}}⁩",
   "appearance": {
     "system": "تلقائي",
     "light": "فاتح",
