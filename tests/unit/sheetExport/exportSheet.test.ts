@@ -13,6 +13,7 @@ import {
 } from '@/features/sheetImport/plan';
 import { peopleWithoutRows, workbookTables } from '@/features/sheetImport/workbookTables';
 import { readXlsx } from '@/features/sheetImport/xlsxReader';
+import { systemScreenOpen } from '@/lib/systemScreen';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 import { exportNotebook, SheetExportError } from '@/services/sheetExport/sheetExportService';
 import { importSheet, listRecorded } from '@/services/sheetImport/sheetImportRepository';
@@ -383,4 +384,15 @@ it('a file with only people, no transactions, imports too', async () => {
 
 it('a CSV or someone else’s sheet adds no one beyond its rows', () => {
   expect(peopleWithoutRows(null, [{ name: 'هدى' }], new Map())).toEqual([]);
+});
+
+it('the folder picker is a screen of ours: an update must not restart the app under it', async () => {
+  let during = false;
+  pick.mockImplementation(async () => {
+    during = systemScreenOpen();
+    return { uri: DOCS };
+  });
+  await exportNotebook('ar', '2026-12-25');
+  expect(during).toBe(true);
+  expect(systemScreenOpen()).toBe(false);
 });

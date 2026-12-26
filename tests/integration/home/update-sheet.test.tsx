@@ -22,6 +22,7 @@ import { useNotificationsAsk } from '@/features/notifications/useNotifications';
 import * as tourModule from '@/features/onboarding/SectionTour';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
+import { withSystemScreen } from '@/lib/systemScreen';
 import * as backupQueue from '@/services/backup/backupQueue';
 
 /** The sheet on Home, with the checks that the app's layout runs (UpdateRunner). */
@@ -264,6 +265,36 @@ test('back in the app before the backup ends: it does not restart until they lea
   await appGoes('background');
   expect(mockReload).toHaveBeenCalledTimes(1);
   backup.mockRestore();
+});
+
+test('a screen the app opened (a folder picker) is not leaving: the restart waits', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  await goTo('/settings');
+  let closePicker!: () => void;
+  const picker = withSystemScreen(() => new Promise<void>((r) => (closePicker = r)));
+  await appGoes('background');
+  expect(mockReload).not.toHaveBeenCalled();
+  closePicker();
+  await picker;
+  await appGoes('active');
+  expect(mockReload).not.toHaveBeenCalled();
+
+  await appGoes('background');
+  expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
+test('back from a screen the app opened, a closed sheet stays closed', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show();
+  await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+  await withSystemScreen(async () => {
+    await appGoes('background');
+  });
+  await appGoes('active');
+  expect(texts()).toEqual([]);
 });
 
 test('an update over 10 MB waits for Update, with its size', async () => {

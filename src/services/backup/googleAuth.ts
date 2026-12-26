@@ -2,6 +2,7 @@
 // Services for a short-lived access token; it is held in memory only, never stored.
 import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/google-auth';
 
+import { withSystemScreen } from '@/lib/systemScreen';
 import { TimeoutError, withTimeout } from '@/lib/timeout';
 
 import { readBackupState } from './deviceState';
@@ -187,7 +188,7 @@ export function createGoogleAuth(
   const authorize = async (account: string | null) => {
     let result: { accessToken: string; grantedScopes?: string[] };
     try {
-      result = await requireNative().authorize(LINK_SCOPES, account);
+      result = await withSystemScreen(() => requireNative().authorize(LINK_SCOPES, account));
     } catch (e) {
       throw e instanceof BackupError ? e : fromNative(e);
     }
@@ -207,7 +208,7 @@ export function createGoogleAuth(
     const source = requireNative();
     if (from === 'sheet' && webClientId && source.chooseAccountInSheet) {
       try {
-        return await source.chooseAccountInSheet(webClientId);
+        return await withSystemScreen(() => source.chooseAccountInSheet!(webClientId));
       } catch (e) {
         const failure = fromNative(e);
         if (failure.code === 'cancelled') throw failure;
@@ -219,7 +220,7 @@ export function createGoogleAuth(
     }
     if (!source.chooseAccount) return null;
     try {
-      return await source.chooseAccount();
+      return await withSystemScreen(() => source.chooseAccount!());
     } catch (e) {
       throw fromNative(e);
     }
