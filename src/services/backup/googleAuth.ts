@@ -23,6 +23,23 @@ export const DRIVE_SCOPES = [
  */
 export const LINK_SCOPES = [...DRIVE_SCOPES, 'https://www.googleapis.com/auth/userinfo.profile'];
 
+/**
+ * The Google Cloud project's "Web application" OAuth client. Google asks for it to show its sheet of
+ * accounts; it is public, not a secret (never put the client's secret in the app). This is its only
+ * place; empty, linking opens Google's list instead.
+ *
+ * It was made for the old Supabase sign-in (Oct 15) and must STAY in Google Cloud (project Nuqta,
+ * Clients, "Nuqta") when that sign-in is cleaned up: without it the sheet stops showing.
+ */
+export const GOOGLE_WEB_CLIENT_ID =
+  '477208043099-r2g3rmr0evc3iof8jcp919ud9a8jcfom.apps.googleusercontent.com';
+
+/**
+ * Where the user chooses the account to link: Google's `sheet` (the link button), or its older
+ * `list`, which can also add an account to the phone ("another or new account").
+ */
+export type AccountSource = 'sheet' | 'list';
+
 const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file';
 
 /** The linked Google account as shown in the app. */
@@ -35,14 +52,17 @@ const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 /** A request to Google that never answers must not hold the backup queue (audit Dec 24, #7). */
 const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** Forgetting the sheet's choice is a call inside the phone: signing out never waits long for it. */
+const CLEAR_TIMEOUT_MS = 3 * 1000;
 
 export type GoogleAuth = {
   /**
-   * Sign-in: the list of Google accounts on the phone every time, then Google's consent screen for
-   * the chosen one, asking for the email and Drive together. A user who unticks Drive is still
-   * signed in (`driveGranted: false`); closing either screen is `cancelled`.
+   * Sign-in: the Google accounts on the phone every time (`from`: the sheet unless told otherwise),
+   * then Google's consent screen for the chosen one, asking for the email and Drive together. A user
+   * who unticks Drive is still signed in (`driveGranted: false`); closing either screen is
+   * `cancelled`.
    */
-  link(): Promise<LinkedAccount>;
+  link(from?: AccountSource): Promise<LinkedAccount>;
   /** The linked account's email, name and photo, read without asking the user. */
   profile(): Promise<GoogleAccount>;
   /** A valid token without asking the user; `permission` when they must link again. */
@@ -79,6 +99,7 @@ export function createGoogleAuth(
   fetchImpl: Fetch = fetch,
   /** The account backups go to (null = none linked): every request after linking names it. */
   linkedEmail: () => Promise<string | null> = async () => null,
+  webClientId: string = GOOGLE_WEB_CLIENT_ID,
 ): GoogleAuth {
   let token: string | null = null;
 
@@ -177,11 +198,25 @@ export function createGoogleAuth(
 
   /**
    * Which account to link. Asked every time: left to itself Google goes back to the account it used
-   * last, so after signing out there was no way to another one (Zaki, Dec 25). An older native
-   * build has no list: null, and Google picks as before.
+   * last, so after signing out there was no way to another one (Zaki, Dec 25). Closing the sheet is a
+   * cancel and is never asked again by itself; a sheet that can't show (no account on the phone,
+   * prompts turned off in Google's settings) opens the list. An older native build has neither:
+   * null, and Google picks as before.
    */
-  const chooseAccount = async (): Promise<string | null> => {
+  const chooseAccount = async (from: AccountSource): Promise<string | null> => {
     const source = requireNative();
+    if (from === 'sheet' && webClientId && source.chooseAccountInSheet) {
+      try {
+        return await source.chooseAccountInSheet(webClientId);
+      } catch (e) {
+        const failure = fromNative(e);
+        if (failure.code === 'cancelled') throw failure;
+        // Nothing the user can act on, but a debug build says why the list opened instead.
+        if (__DEV__ && process.env.NODE_ENV !== 'test') {
+          console.warn(`[google-sheet] ${(e as Error | null)?.message ?? 'not shown'}`);
+        }
+      }
+    }
     if (!source.chooseAccount) return null;
     try {
       return await source.chooseAccount();
@@ -191,8 +226,8 @@ export function createGoogleAuth(
   };
 
   return {
-    async link() {
-      const { bearer, driveGranted } = await authorize(await chooseAccount());
+    async link(from = 'sheet') {
+      const { bearer, driveGranted } = await authorize(await chooseAccount(from));
       return { ...(await readAccount(bearer)), driveGranted };
     },
     async reconsent() {
@@ -216,6 +251,10 @@ export function createGoogleAuth(
       await native?.clearToken(stale).catch(() => undefined);
     },
     async unlink() {
+      // First and best effort, also with no token to revoke: the next sheet starts fresh.
+      await withTimeout(CLEAR_TIMEOUT_MS, async () => native?.clearSheetChoice?.()).catch(
+        () => undefined,
+      );
       const current = token ?? (native ? await silentToken(DRIVE_SCOPES).catch(() => null) : null);
       token = null;
       if (!current) return;

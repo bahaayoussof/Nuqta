@@ -8,6 +8,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import StartScreen from '@/app/start';
 import { setBackupDeps } from '@/services/backup/backupService';
 import { readBackupState } from '@/services/backup/deviceState';
+import type { AccountSource } from '@/services/backup/googleAuth';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import { BackupError } from '@/services/backup/errors';
 import * as sentry from '@/services/diagnostics/sentry';
@@ -45,7 +46,7 @@ const backup: DriveBackup = {
 
 let onDrive: DriveBackup[];
 const markStarted = jest.fn(async () => undefined);
-const link = jest.fn(async () => ({
+const link = jest.fn(async (_from?: AccountSource) => ({
   email: 'me@example.com',
   name: null,
   photo: null,
@@ -142,6 +143,15 @@ test('no backup on Drive: opens the app, linked', async () => {
   expect(markStarted).toHaveBeenCalledTimes(1);
   expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
   expect((await readBackupState()).linkedEmail).toBe('me@example.com');
+});
+
+test('"another or new account" signs in from the list; the Google button from the sheet', async () => {
+  await render();
+  await press(i18n.t('backup:otherAccount'));
+  expect(link).toHaveBeenLastCalledWith('list');
+  expect(mockReplace).toHaveBeenCalledWith('/(app)/(tabs)');
+  await press(i18n.t('backup:start.continueWithGoogle'));
+  expect(link).toHaveBeenLastCalledWith(undefined);
 });
 
 test('a backup on Drive is shown with its counts before anything is replaced', async () => {

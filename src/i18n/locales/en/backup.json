@@ -42,6 +42,7 @@
     "twoDays": "Last backup: 2 days ago",
     "yesterday": "Last backup: yesterday, {{time}}"
   },
+  "otherAccount": "Another or new account",
   "reasons": {
     "drive": "Google Drive error",
     "driveFull": "Google Drive is full",

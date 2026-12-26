@@ -17,4 +17,10 @@ android {
 dependencies {
   // AuthorizationClient: authorize, getAuthorizationResultFromIntent, clearToken.
   implementation "com.google.android.gms:play-services-auth:21.4.0"
+  // Google's sheet of accounts: Credential Manager, its Play services side (Android 13 and older) and
+  // Google's request and answer types.
+  implementation "androidx.credentials:credentials:1.6.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+  // Not 1.2.1: it is built with Kotlin 2.4, which the Kotlin of React Native (2.2.0) cannot read.
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
 }

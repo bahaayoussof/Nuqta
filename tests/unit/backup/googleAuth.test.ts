@@ -259,3 +259,63 @@ test('the list is only for linking: not for the permission again, a backup or si
   expect(native.chooseAccount).not.toHaveBeenCalled();
   expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'me@example.com');
 });
+
+// --- Google's sheet of accounts (Zaki, Dec 26) ----------------------------------------------------
+
+const CLIENT = 'web.apps.example';
+
+/** A phone whose build has both the sheet and the list. */
+const withSheet = (sheet: () => Promise<string>, list = async () => 'new@example.com') => ({
+  ...withList(list),
+  chooseAccountInSheet: jest.fn(sheet),
+  clearSheetChoice: jest.fn(async () => undefined),
+});
+const sheetAuth = (native: NuqtaGoogleAuthNative, client = CLIENT) =>
+  createGoogleAuth(native, ownerOf, async () => null, client);
+
+test('the link button opens the sheet, and the chosen account goes to one consent screen', async () => {
+  const native = withSheet(async () => 'me@example.com');
+  await expect(sheetAuth(native).link()).resolves.toMatchObject({ email: 'me@example.com' });
+  expect(native.chooseAccountInSheet).toHaveBeenCalledWith(CLIENT);
+  expect(native.chooseAccount).not.toHaveBeenCalled();
+  expect(native.authorize).toHaveBeenCalledTimes(1);
+  expect(native.authorize).toHaveBeenCalledWith(LINK_SCOPES, 'me@example.com');
+});
+
+test('closing the sheet is a cancel: no list, no second sheet, nothing authorized', async () => {
+  const native = withSheet(() => Promise.reject({ code: 'E_CANCELLED' }));
+  await expect(sheetAuth(native).link()).rejects.toMatchObject({ code: 'cancelled' });
+  expect(native.chooseAccountInSheet).toHaveBeenCalledTimes(1);
+  expect(native.chooseAccount).not.toHaveBeenCalled();
+  expect(native.authorize).not.toHaveBeenCalled();
+});
+
+test.each(['E_NO_SHEET', 'E_FAILED'])(
+  'a sheet that cannot show (%s) opens the list',
+  async (code) => {
+    const native = withSheet(() => Promise.reject({ code }));
+    await expect(sheetAuth(native).link()).resolves.toMatchObject({ email: 'new@example.com' });
+    expect(native.chooseAccount).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('"another or new account" goes straight to the list', async () => {
+  const native = withSheet(async () => 'me@example.com');
+  await expect(sheetAuth(native).link('list')).resolves.toMatchObject({ email: 'new@example.com' });
+  expect(native.chooseAccountInSheet).not.toHaveBeenCalled();
+});
+
+test('with no web client ID the link button opens the list', async () => {
+  const native = withSheet(async () => 'me@example.com');
+  await expect(sheetAuth(native, '').link()).resolves.toMatchObject({ email: 'new@example.com' });
+  expect(native.chooseAccountInSheet).not.toHaveBeenCalled();
+});
+
+test('signing out forgets the choice in the sheet, and still works when that fails', async () => {
+  const native = withSheet(async () => 'me@example.com');
+  native.getAccessToken = jest.fn(async () => null); // offline or no grant: nothing to revoke
+  await sheetAuth(native).unlink();
+  expect(native.clearSheetChoice).toHaveBeenCalledTimes(1);
+  native.clearSheetChoice.mockRejectedValueOnce(new Error('no provider'));
+  await expect(sheetAuth(native).unlink()).resolves.toBeUndefined();
+});
