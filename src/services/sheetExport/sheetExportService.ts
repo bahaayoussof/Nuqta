@@ -15,6 +15,7 @@ import {
   exportFileName,
   XLSX_MIME,
 } from '@/features/sheetExport/notebookExport';
+import { withSystemScreen } from '@/lib/systemScreen';
 import { openLocalStore } from '@/services/db/localStore';
 
 /**
@@ -204,7 +205,7 @@ export async function exportNotebook(
 
   let folder: Directory;
   try {
-    folder = await Directory.pickDirectoryAsync(remembered ?? undefined);
+    folder = await withSystemScreen(() => Directory.pickDirectoryAsync(remembered ?? undefined));
   } catch (e) {
     if (isPickerCancel(e)) return { status: 'canceled' };
     throw new SheetExportError('write_failed', e);
@@ -256,7 +257,7 @@ export async function shareNotebook(saved: SavedExport, dialogTitle: string): Pr
   // Only once a build with the share sheet is known (canShare): loading it otherwise would throw.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const Sharing = require('expo-sharing') as typeof import('expo-sharing');
-  await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, dialogTitle });
+  await withSystemScreen(() => Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, dialogTitle }));
 }
 
 /** Whether an app on the phone opens the saved file. */

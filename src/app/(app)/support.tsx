@@ -14,6 +14,7 @@ import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextInput } from '@/components/TextInput';
 import { Toast, ToastOverlay } from '@/components/Toast';
+import { withSystemScreen } from '@/lib/systemScreen';
 import {
   componentSize,
   createStyles,
@@ -75,12 +76,14 @@ export default function SupportScreen() {
     const remaining = MAX_IMAGES - imageUris.length;
     if (remaining <= 0) return;
     try {
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.7,
-        allowsMultipleSelection: true,
-        selectionLimit: remaining,
-      });
+      const picked = await withSystemScreen(() =>
+        ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.7,
+          allowsMultipleSelection: true,
+          selectionLimit: remaining,
+        }),
+      );
       if (!picked.canceled && picked.assets.length > 0) {
         setImageUris((prev) => [...prev, ...picked.assets.map((a) => a.uri)].slice(0, MAX_IMAGES));
       }

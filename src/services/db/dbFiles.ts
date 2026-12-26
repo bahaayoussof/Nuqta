@@ -7,6 +7,8 @@
 // explained; anything else is 'unreadable'. File format: sqlite.org/fileformat2 §1.3, §4.
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
+import { withSystemScreen } from '@/lib/systemScreen';
+
 import { LocalStoreError } from './db';
 
 export type SchemaVersion = 'absent' | 'unreadable' | { version: number };
@@ -232,7 +234,7 @@ async function readOrNull(file: File): Promise<Uint8Array | null> {
  * they closed the folder picker.
  */
 export async function exportStoreFiles(fileName: string): Promise<boolean> {
-  const folder = await Directory.pickDirectoryAsync().catch(() => null);
+  const folder = await withSystemScreen(() => Directory.pickDirectoryAsync()).catch(() => null);
   if (folder === null) return false;
   let saved = 0;
   for (const file of storeFiles(fileName)) {

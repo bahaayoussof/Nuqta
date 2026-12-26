@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import i18n from '@/i18n';
 import { countForm } from '@/lib/countForm';
+import { withSystemScreen } from '@/lib/systemScreen';
 import { readBackupState } from '@/services/backup/deviceState';
 import { hasUnsavedChanges } from '@/services/backup/backupService';
 
@@ -83,7 +84,7 @@ export async function permissionState(): Promise<PermissionState> {
 export async function requestPermission(): Promise<PermissionState> {
   try {
     await setUpChannels();
-    const p = await Notifications.requestPermissionsAsync();
+    const p = await withSystemScreen(() => Notifications.requestPermissionsAsync());
     if (p.granted) return 'granted';
     return p.canAskAgain ? 'ask' : 'blocked';
   } catch {
