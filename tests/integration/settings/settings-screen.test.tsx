@@ -461,7 +461,7 @@ describe('About screen', () => {
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(2);
     expect(all).not.toContain(CREDIT);
-    // The three small lines are one group, 8 apart, right after the text (Zaki, Dec 25).
+    // The numbers 16 under the credits and 8 apart, right after the text (Zaki, Dec 26).
     const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
     const numbers = flat(longPressable(tree).props.style);
     const credits = flat(pressableWith(tree, ar.creditsHeading).props.style);
@@ -471,8 +471,12 @@ describe('About screen', () => {
     expect(flat(body.props.style)).toMatchObject({ gap: 8 });
     expect(flat(body.props.style).flexGrow).toBeUndefined();
     expect(credits).toMatchObject({ minHeight: 44, justifyContent: 'flex-end' });
-    expect(numbers).toMatchObject({ minHeight: 44, justifyContent: 'flex-start', gap: 8 });
-    expect(numbers.marginTop).toBeUndefined();
+    expect(numbers).toMatchObject({
+      minHeight: 44,
+      justifyContent: 'flex-start',
+      marginTop: 8,
+      gap: 8,
+    });
     // An icon on each of the three lines (Zaki, Dec 25, look A).
     const icons = body.findAllByType(Icon).map((n) => [n.props.name, n.props.size]);
     expect(icons).toEqual([
