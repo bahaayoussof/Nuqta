@@ -7,6 +7,7 @@
 import { AppState, type AppStateStatus, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import {
   AUTO_DOWNLOAD_LIMIT_BYTES,
@@ -15,15 +16,16 @@ import {
   updateInBackground,
   useAppUpdate,
 } from '@/features/updates/appUpdate';
-import { UpdateBanner } from '@/features/updates/UpdateBanner';
+import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
+import { installedVersion } from '@/features/updates/apkUpdate';
 import i18n from '@/i18n';
 
 /** The banner on Home, with the check that the app's layout runs (UpdateRunner). */
 const Ui = () => (
   <>
     <OtaUpdateRunner />
-    <UpdateBanner />
+    <UpdateSheet />
   </>
 );
 
@@ -45,12 +47,24 @@ jest.mock('expo-updates', () => ({
   reloadAsync: (options: unknown) => mockReload(options),
 }));
 let mockPathname = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+let mockBlur: (() => void) | void;
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
+  // Home is the focused screen; a test leaves it by calling `mockBlur`.
+  useFocusEffect: (effect: () => () => void) =>
+    jest.requireActual('react').useEffect(() => {
+      mockBlur = effect();
+      return mockBlur;
+    }, [effect]),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 
 // The native updater module (1.0.1+): null unless a test sets it, as in Jest without the module
 // (1.0.0 behaviour). A getter, not a plain object: the mock factory is hoisted and a plain
 // object comes back undefined.
-let mockUpdater: { isUnmeteredNetwork: () => boolean } | null = null;
+let mockUpdater: { isUnmeteredNetwork: () => boolean; versionName: () => string } | null = null;
 jest.mock('../../../modules/app-updater', () => ({
   get NuqtaAppUpdater() {
     return mockUpdater;
@@ -104,8 +118,25 @@ async function appGoes(state: AppStateStatus) {
   await flush();
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+/** What the sheet says while it is up; nothing while it is closed. */
+const texts = () => {
+  const sheet = tree!.root.findAllByType(BottomSheet)[0];
+  return sheet?.props.visible ? sheet.findAllByType(Text).map((n) => String(n.props.children)) : [];
+};
 const button = () => tree!.root.findByType(Button);
+
+/** The sheet for an update over the air: the installed version alone, then the size, if known. */
+const versionRow = (label: string) => {
+  const version = installedVersion();
+  return version ? [label, version] : [];
+};
+const offer = (size: string | null, action = 'تحديث', title = 'تحديث متاح', label = 'النسخة') => [
+  title,
+  ...versionRow(label),
+  ...(size ? [size] : []),
+  action,
+];
+const failed = () => ['تحديث متاح', ...versionRow('النسخة'), FAILED, 'حاول تاني'];
 
 beforeAll(() => {
   // Updates run only in release builds; Jest runs as a dev build.
@@ -119,6 +150,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  useClosedUpdates.setState({ closed: [] });
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
@@ -214,7 +246,7 @@ test('an update over 10 MB waits for Download, with its size', async () => {
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة حجمها 13 ميجا.', 'تحميل']);
+  expect(texts()).toEqual(offer('13 ميجا'));
 
   // A later check (back to the front) leaves the card as it is.
   await appGoes('active');
@@ -236,7 +268,7 @@ test('Try again after a failed big download does not ask again', async () => {
   await show();
   await act(async () => button().props.onPress());
   await flush();
-  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+  expect(texts()).toEqual(failed());
 
   mockFetch.mockResolvedValueOnce(NEW);
   await act(async () => button().props.onPress());
@@ -274,7 +306,7 @@ test('an update whose size cannot be read waits for Download (unknown size, unkn
   // The network is unknown here (no native updater in Jest), so an unknown size must not
   // download unlimited: the card shows without a size, and the user decides.
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+  expect(texts()).toEqual(offer(null));
   expect(AUTO_DOWNLOAD_LIMIT_BYTES).toBe(10 * MB);
 
   await act(async () => button().props.onPress());
@@ -284,7 +316,7 @@ test('an update whose size cannot be read waits for Download (unknown size, unkn
 });
 
 test('on Wi-Fi an update whose size cannot be read downloads by itself (hot fixes first)', async () => {
-  mockUpdater = { isUnmeteredNetwork: () => true };
+  mockUpdater = { isUnmeteredNetwork: () => true, versionName: () => '1.0.1' };
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
@@ -295,14 +327,14 @@ test('on Wi-Fi an update whose size cannot be read downloads by itself (hot fixe
 });
 
 test('on mobile data an update whose size cannot be read waits for Download', async () => {
-  mockUpdater = { isUnmeteredNetwork: () => false };
+  mockUpdater = { isUnmeteredNetwork: () => false, versionName: () => '1.0.1' };
   delete sizes['https://assets.test/icon'];
   await expect(updateDownloadSize(UPDATE)).resolves.toBeNull();
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(['فيه نسخة جديدة من نقطة.', 'تحميل']);
+  expect(texts()).toEqual(offer(null));
 
   await act(async () => button().props.onPress());
   await flush();
@@ -314,7 +346,7 @@ test('a failed download offers Try again', async () => {
   mockCheck.mockResolvedValue(AVAILABLE);
   mockFetch.mockRejectedValueOnce(new Error('offline'));
   await show();
-  expect(texts()).toEqual([FAILED, 'حاول تاني']);
+  expect(texts()).toEqual(failed());
 
   mockFetch.mockResolvedValueOnce(NEW);
   await act(async () => button().props.onPress());
@@ -324,6 +356,59 @@ test('a failed download offers Try again', async () => {
   expect(texts()).toEqual([]); // no banner once it's ready
 });
 
+test('on mobile data an update up to 10 MB downloads by itself; a bigger one waits', async () => {
+  mockUpdater = { isUnmeteredNetwork: () => false, versionName: () => '1.0.1' };
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual([]);
+
+  await act(async () => tree!.unmount());
+  useAppUpdate.setState({ phase: 'idle', lastCheckAt: null });
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  await show();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual(offer('13 ميجا'));
+});
+
+test('closed with ✕ it stays closed until the app starts again', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show();
+  await act(async () => tree!.root.findByType(BottomSheet).props.onClose());
+  expect(texts()).toEqual([]);
+
+  // Back to the front, and Home drawn afresh: still closed, and nothing downloaded.
+  await appGoes('active');
+  await act(async () => tree!.unmount());
+  await show();
+  expect(texts()).toEqual([]);
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  // A new launch starts with nothing closed.
+  await act(async () => useClosedUpdates.setState({ closed: [] }));
+  expect(texts()).toEqual(offer('13 ميجا'));
+});
+
+test('waits while Home is busy, and while they are on another screen', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await show(
+    <>
+      <OtaUpdateRunner />
+      <UpdateSheet blocked />
+    </>,
+  );
+  expect(texts()).toEqual([]);
+
+  await act(async () => tree!.update(<Ui />));
+  expect(texts()).toEqual(offer('13 ميجا'));
+
+  await act(async () => mockBlur?.());
+  expect(texts()).toEqual([]);
+});
+
 test('English copy', async () => {
   await act(async () => {
     await i18n.changeLanguage('en');
@@ -331,7 +416,7 @@ test('English copy', async () => {
   sizes['https://assets.test/bundle'] = 12 * MB;
   mockCheck.mockResolvedValue(AVAILABLE);
   await show();
-  expect(texts()).toEqual(['A new version of Nuqta is available (13 MB).', 'Download']);
+  expect(texts()).toEqual(offer('13 MB', 'Update', 'Update available', 'Version'));
 
   let finish!: (v: unknown) => void;
   mockFetch.mockReturnValue(new Promise((r) => (finish = r)));

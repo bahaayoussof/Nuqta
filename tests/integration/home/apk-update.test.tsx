@@ -8,6 +8,7 @@ import { AppState, type AppStateStatus, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Sentry from '@sentry/react-native';
 
+import { BottomSheet } from '@/design-system/BottomSheet';
 import { Button } from '@/design-system/Button';
 import {
   APK_CHECK_INTERVAL_MS,
@@ -20,7 +21,7 @@ import {
   useApkUpdate,
   verifyApkFile,
 } from '@/features/updates/apkUpdate';
-import { ApkUpdateCard } from '@/features/updates/ApkUpdateCard';
+import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
 import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { updateInBackground, useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
@@ -29,7 +30,7 @@ import i18n from '@/i18n';
 const Ui = () => (
   <>
     <ApkUpdateRunner />
-    <ApkUpdateCard />
+    <UpdateSheet />
   </>
 );
 
@@ -78,7 +79,19 @@ jest.mock('expo-updates', () => ({
   reloadAsync: jest.fn(),
 }));
 let mockPathname = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+let mockBlur: (() => void) | void;
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
+  // Home is the focused screen; a test leaves it by calling `mockBlur`.
+  useFocusEffect: (effect: () => () => void) =>
+    jest.requireActual('react').useEffect(() => {
+      mockBlur = effect();
+      return mockBlur;
+    }, [effect]),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 
 const APK = 'https://github.com/bahaayoussof/Nuqta/releases/download/v1.0.2/nuqta-v1.0.2.apk';
 const release = (tag: string, extra: Record<string, unknown> = {}) => ({
@@ -123,9 +136,17 @@ const mockHttp = jest.fn(async (url: string, init?: { method?: string }) => {
   };
 });
 
-const AVAILABLE = 'نسخة 1.0.2 من نقطة متاحة';
+const AVAILABLE = ['تحديث متاح', 'النسخة', 'من 1.0.1 إلى 1.0.2', '26 ميجا', 'تحديث'];
 const FAILED_DOWNLOAD = 'تحديث نقطة ماتحمّلش. اتأكد من النت وجرّب تاني.';
 const FAILED_INSTALL = 'تحديث نقطة ماتسطّبش. جرّب تاني.';
+
+const failed = (message: string) => [
+  'تحديث متاح',
+  'النسخة',
+  'من 1.0.1 إلى 1.0.2',
+  message,
+  'حاول تاني',
+];
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
 const realFetch = globalThis.fetch;
@@ -154,7 +175,11 @@ async function appGoes(state: AppStateStatus) {
   await flush();
 }
 
-const texts = () => tree!.root.findAllByType(Text).map((n) => String(n.props.children));
+/** What the sheet says while it is up; nothing while it is closed. */
+const texts = () => {
+  const sheet = tree!.root.findAllByType(BottomSheet)[0];
+  return sheet?.props.visible ? sheet.findAllByType(Text).map((n) => String(n.props.children)) : [];
+};
 const press = async () => {
   await act(async () => tree!.root.findByType(Button).props.onPress());
   await flush();
@@ -177,6 +202,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  useClosedUpdates.setState({ closed: [] });
   await act(async () => {
     await i18n.changeLanguage('ar');
   });
@@ -339,10 +365,10 @@ describe('verifyApkFile', () => {
   });
 });
 
-test('a newer APK shows the card with one Download button and no icon', async () => {
+test('a newer APK opens the sheet with the versions, the size and one Update button', async () => {
   await show();
   expect(mockHttp).toHaveBeenCalledWith(RELEASES_URL, expect.anything());
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 });
 
 test('nothing shows when the installed APK is the newest', async () => {
@@ -365,14 +391,15 @@ test('waits while the OTA side has anything to show, and never shows with it', a
 
   await act(async () => useAppUpdate.setState({ phase: 'idle' }));
   await flush();
-  expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+  expect(texts()).toEqual(AVAILABLE);
 
+  // The OTA goes first: its sheet, not the APK's.
   await act(async () => useAppUpdate.setState({ phase: 'large', sizeBytes: 12_000_000 }));
   await flush();
-  expect(texts()).toEqual([]);
+  expect(texts()).toEqual(['تحديث متاح', 'النسخة', '1.0.1', '12 ميجا', 'تحديث']);
 });
 
-test('Download hides the card; with no screen needed it installs when the user leaves from a tab', async () => {
+test('Update closes the sheet; with no screen needed it installs when the user leaves from a tab', async () => {
   await show();
   let finish!: (v: unknown) => void;
   mockDownload.mockReturnValueOnce(new Promise((r) => (finish = r)));
@@ -422,7 +449,7 @@ test('coming back without the OK shows Try again, which asks again', async () =>
   await show();
   await press();
   await appGoes('active');
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 
   await press();
   expect(mockUpdater.openInstallPermissionSettings).toHaveBeenCalledTimes(2);
@@ -446,14 +473,14 @@ test('a declined install shows Try again', async () => {
   mockUpdater.installApk.mockRejectedValue(Object.assign(new Error('no'), { code: 'E_CANCELLED' }));
   await show();
   await press();
-  expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_INSTALL));
 });
 
 test('a failed download shows Try again, which downloads again', async () => {
   mockDownload.mockRejectedValueOnce(new Error('offline'));
   await show();
   await press();
-  expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+  expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
 
   await press();
   expect(mockCreateDownload).toHaveBeenCalledTimes(2);
@@ -492,7 +519,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
     expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/nuqta-1.0.2.apk', {
       idempotent: true,
     });
@@ -541,7 +568,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_INSTALL));
     expect(capture()).not.toHaveBeenCalled(); // a bad connection is not a bug
 
     sha256FileText = `${GOOD_HEX}  nuqta-v1.0.2.apk\n`;
@@ -559,7 +586,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_INSTALL, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_INSTALL));
     expect(capture()).toHaveBeenCalledTimes(1);
     expect(capture().mock.calls[0][0].message).toContain('malformed');
   });
@@ -575,7 +602,7 @@ describe('hash verification before install', () => {
     await goTo('/');
     await appGoes('background');
     expect(mockUpdater.installApk).not.toHaveBeenCalled();
-    expect(texts()).toEqual([FAILED_DOWNLOAD, 'حاول تاني']);
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
   });
 });
 
@@ -602,7 +629,7 @@ test('English copy', async () => {
     await i18n.changeLanguage('en');
   });
   await show();
-  expect(texts()).toEqual(['Nuqta 1.0.2 is available', 'Download']);
+  expect(texts()).toEqual(['Update available', 'Version', '1.0.1 to 1.0.2', '26 MB', 'Update']);
 });
 
 describe('OTA updates and the network (APKs with the native updater)', () => {
@@ -622,11 +649,21 @@ describe('OTA updates and the network (APKs with the native updater)', () => {
     expect(useAppUpdate.getState().phase).toBe('ready');
   });
 
-  test('on mobile data even a small update waits for a tap', async () => {
+  test('on mobile data an update up to 10 MB downloads by itself', async () => {
     mockUpdater.isUnmeteredNetwork.mockReturnValue(false);
     await act(async () => updateInBackground(1_000));
+    expect(mockFetchUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('on mobile data an update over 10 MB waits for a tap', async () => {
+    mockUpdater.isUnmeteredNetwork.mockReturnValue(false);
+    mockHttp.mockImplementationOnce(async () => ({
+      ok: true,
+      headers: { get: () => String(12 * 1024 * 1024) },
+    }));
+    await act(async () => updateInBackground(1_000));
     expect(mockFetchUpdate).not.toHaveBeenCalled();
-    expect(useAppUpdate.getState()).toMatchObject({ phase: 'large', sizeBytes: 1000 });
+    expect(useAppUpdate.getState()).toMatchObject({ phase: 'large', sizeBytes: 12 * 1024 * 1024 });
   });
 });
 
@@ -654,7 +691,7 @@ describe('the check runs from the layout, not from Home (Dec 26)', () => {
     // Home shows: the card is already there, with no new check.
     const calls = mockHttp.mock.calls.length;
     await act(async () => tree!.update(<Ui />));
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
     expect(mockHttp.mock.calls.length).toBe(calls);
   });
 });
@@ -674,7 +711,7 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     expect(useApkUpdate.getState().lastCheckAt).toBeNull();
     await appGoes('background');
     await appGoes('active');
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
   });
 
   test('every return to the app checks again, past a one-minute gap after GitHub answered', async () => {
@@ -692,7 +729,7 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     await appGoes('background');
     await appGoes('active');
     expect(releaseCalls()).toBe(2);
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
   });
 
   test("GitHub's rate limit doesn't count as a check either", async () => {
@@ -701,7 +738,7 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     expect(useApkUpdate.getState().lastCheckAt).toBeNull();
     await appGoes('background');
     await appGoes('active');
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
   });
 
   test('an unchanged list (304) reuses the last answer', async () => {
@@ -717,7 +754,7 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
         }) as never,
     );
     await show();
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
     await act(async () => resetCardOnly());
     now.mockReturnValue(start + APK_CHECK_INTERVAL_MS);
     mockHttp.mockImplementationOnce(async (_url, init) => {
@@ -727,6 +764,6 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     });
     await appGoes('background');
     await appGoes('active');
-    expect(texts()).toEqual([AVAILABLE, 'تحميل']);
+    expect(texts()).toEqual(AVAILABLE);
   });
 });

@@ -20,10 +20,10 @@ import {
 /**
  * Both update checks, run from the app's layout instead of from Home (Zaki, Dec 26): the tabs are
  * frozen while hidden (`freezeOnBlur`), so a check that lived in Home stopped as soon as he left
- * it, and the APK card showed only after he stood on Home for a while. Here the OTA check starts
+ * it, and the APK offer showed only after he stood on Home for a while. Here the OTA check starts
  * with the app and when it comes back to the front, the APK check follows it, and both remember
- * what they found in their stores. Home's banner and card only show that, so the card is already
- * there whenever Home opens. Renders nothing.
+ * what they found in their stores. Home's sheet only shows that, so it is already there
+ * whenever Home opens. Renders nothing.
  */
 export function UpdateRunner() {
   return (
