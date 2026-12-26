@@ -90,8 +90,8 @@ export function AccountHeroCard({
         </Text>
         {email ? (
           <Text
-            // Home's name colour, as the person's subtitle: small text on the strongest colour.
-            style={[styles.email, { color: homeHero[scheme].greeting.name }]}
+            // The caption colour, as the person's subtitle: small text on the strongest colour.
+            style={[styles.email, { color: homeHero[scheme].caption }]}
             numberOfLines={1}
             ellipsizeMode="middle"
           >

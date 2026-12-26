@@ -9,7 +9,7 @@ import { createStyles, homeHero, useColors, useElevationScheme } from '@/theme/t
 
 export interface HomeHeroCardProps {
   greeting: string;
-  /** The name inside `greeting`, drawn darker and heavier than the words before it. */
+  /** The name inside `greeting`, drawn stronger and heavier than the words before it. */
   name?: string;
   /** The linked Google account's photo URL; without one (or when it fails) the person icon. */
   photo?: string | null;
@@ -117,7 +117,7 @@ export function HomeHeroCard({
           </Pressable>
         </View>
         {settled ? null : (
-          <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
+          <Text style={[styles.subtitle, { color: tone.greeting.label }]}>
             {t('hero.subtitle')}
           </Text>
         )}
@@ -130,6 +130,7 @@ export function HomeHeroCard({
               ref={summaryRef}
               owedToMeMinor={owedToMeMinor}
               iOweMinor={iOweMinor}
+              labelColor={tone.greeting.label}
               onPressOwedToMe={onPressOwedToMe}
               onPressIOwe={onPressIOwe}
             />

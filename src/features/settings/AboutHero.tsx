@@ -62,7 +62,7 @@ export function AboutHero({ onShare, onOpenSite, onContact }: AboutHeroProps) {
         <Text accessibilityRole="header" style={[styles.name, { color: card.text.primary }]}>
           {t('home:header.title')}
         </Text>
-        <Text style={[styles.tagline, { color: homeHero[scheme].greeting.name }]}>
+        <Text style={[styles.tagline, { color: homeHero[scheme].caption }]}>
           {t('settings:about.tagline')}
         </Text>
         <Text style={[styles.maker, { color: colors.textMuted }]}>{t('settings:about.maker')}</Text>

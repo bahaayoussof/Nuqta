@@ -298,6 +298,10 @@ export const appMark = { bowl: '#F8FAFC', dotFrom: '#4ADE80', dotTo: '#16A34A' }
  * Home hero (owner, 2026-12-17): soft colour blobs with no card. Green sits in the top
  * start corner, red low on the end side, and the hero fades into the page background. When
  * everything is settled the blobs turn grey and the hero shows one word.
+ *
+ * `greeting` is Home's alone: the words of its greeting, the name in it, and the small labels.
+ * `caption` is the small line under the name on the person's, the account's, About's and Settings'
+ * heroes, and `text.secondary` the person's labels.
  */
 export const homeHero = {
   light: {
@@ -309,7 +313,8 @@ export const homeHero = {
       settledSoft: { color: '#DCE1E8', opacity: 0.6 },
     },
     text: { primary: colorsLight.textPrimary, secondary: colorsLight.textMuted },
-    greeting: { lead: colorsLight.textMuted, name: '#38455A' },
+    greeting: { lead: colorsLight.textMuted, name: '#38455A', label: colorsLight.textMuted },
+    caption: '#38455A',
     amount: {
       received: '#0E6B3A',
       paid: '#C2283A',
@@ -329,7 +334,9 @@ export const homeHero = {
       settledSoft: { color: '#3A4252', opacity: 0.5 },
     },
     text: { primary: '#FFFFFF', secondary: '#94A3B8' },
-    greeting: { lead: '#6F7D8C', name: '#B9C6D4' },
+    // Lighter greys (Zaki, Dec 26): these words sit on the strongest green.
+    greeting: { lead: '#E2E8F0', name: '#FFFFFF', label: '#CBD5E1' },
+    caption: '#B9C6D4',
     amount: {
       received: '#FFFFFF',
       paid: '#FFFFFF',

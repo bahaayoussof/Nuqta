@@ -213,6 +213,7 @@ export function HeroSides({
   owedToMeMinor,
   iOweMinor,
   currency = 'EGP',
+  labelColor,
   onPressOwedToMe,
   onPressIOwe,
   ref,
@@ -221,14 +222,28 @@ export function HeroSides({
   iOweMinor: bigint;
   /** Read out after each amount. */
   currency?: string;
+  /** The words over the amounts; Home's are lighter in dark, on its stronger green. */
+  labelColor?: string;
   onPressOwedToMe?: () => void;
   onPressIOwe?: () => void;
   ref?: Ref<ViewInstance>;
 }) {
   return (
     <View ref={ref} collapsable={false}>
-      <Side kind="received" minor={owedToMeMinor} currency={currency} onPress={onPressOwedToMe} />
-      <Side kind="paid" minor={iOweMinor} currency={currency} onPress={onPressIOwe} />
+      <Side
+        kind="received"
+        minor={owedToMeMinor}
+        currency={currency}
+        labelColor={labelColor}
+        onPress={onPressOwedToMe}
+      />
+      <Side
+        kind="paid"
+        minor={iOweMinor}
+        currency={currency}
+        labelColor={labelColor}
+        onPress={onPressIOwe}
+      />
     </View>
   );
 }
@@ -237,11 +252,13 @@ function Side({
   kind,
   minor,
   currency,
+  labelColor,
   onPress,
 }: {
   kind: 'received' | 'paid';
   minor: bigint;
   currency: string;
+  labelColor?: string;
   onPress?: () => void;
 }) {
   const styles = useStyles();
@@ -255,7 +272,7 @@ function Side({
     <>
       <View style={styles.labelRow}>
         <View style={[styles.dot, { backgroundColor: homeHero.dot[kind] }]} />
-        <Text style={[styles.label, { color: tone.text.secondary }]}>{label}</Text>
+        <Text style={[styles.label, { color: labelColor ?? tone.text.secondary }]}>{label}</Text>
       </View>
       <Text
         numberOfLines={1}

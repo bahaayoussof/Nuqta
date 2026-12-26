@@ -79,8 +79,8 @@ export function PersonHeroCard({
               </Text>
               {subtitle ? (
                 <Text
-                  // Home's name colour, not its grey: this is small text on the strongest colour.
-                  style={[styles.subtitle, { color: homeHero[scheme].greeting.name }]}
+                  // The caption colour, not Home's grey: this is small text on the strongest colour.
+                  style={[styles.subtitle, { color: homeHero[scheme].caption }]}
                   numberOfLines={1}
                 >
                   {subtitle}
