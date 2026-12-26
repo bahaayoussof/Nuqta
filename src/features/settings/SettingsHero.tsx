@@ -100,8 +100,8 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
                     />
                   </View>
                   <Text
-                    // Home's name colour: small words on the glow, so not the hero's own grey.
-                    style={[styles.noteText, centred, { color: homeHero[scheme].greeting.name }]}
+                    // The heroes' caption colour: small words on the glow, so not the hero's own grey.
+                    style={[styles.noteText, centred, { color: homeHero[scheme].caption }]}
                   >
                     {note.text}
                   </Text>

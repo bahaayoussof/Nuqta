@@ -9,7 +9,7 @@ import { createStyles, homeHero, useColors, useElevationScheme } from '@/theme/t
 
 export interface HomeHeroCardProps {
   greeting: string;
-  /** The name inside `greeting`, drawn darker and heavier than the words before it. */
+  /** The name inside `greeting`, drawn stronger and heavier than the words before it. */
   name?: string;
   /** The linked Google account's photo URL; without one (or when it fails) the person icon. */
   photo?: string | null;

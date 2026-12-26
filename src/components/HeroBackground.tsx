@@ -78,6 +78,6 @@ export function useHeroText() {
   const isDark = useElevationScheme() === 'dark';
   return {
     strong: isDark ? '#F4F7FB' : colors.textPrimary,
-    muted: isDark ? '#78859A' : colors.textSecondary,
+    muted: colors.textSecondary,
   };
 }

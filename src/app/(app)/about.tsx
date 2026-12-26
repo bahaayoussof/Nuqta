@@ -173,10 +173,11 @@ const useStyles = createStyles((t) => ({
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  // The three small lines are one group, 8 apart (Zaki, Dec 25). To keep 44 to press, the credits
-  // take the space above them, up to the paragraph, and the numbers start right at their top.
+  // The two numbers are 8 apart, and 16 under the credits, so they stand on their own (Zaki, Dec
+  // 26). To keep 44 to press, the credits take the space above them, up to the paragraph, and the
+  // numbers start right at their top.
   creditsLine: { justifyContent: 'flex-end', marginTop: -spacing.space2 },
-  numbers: { justifyContent: 'flex-start', gap: spacing.space2 },
+  numbers: { justifyContent: 'flex-start', marginTop: spacing.space2, gap: spacing.space2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
   // `flexShrink`: a long line wraps beside its icon at a large font size.
   small: { flexShrink: 1, fontFamily: t.fontFamily, ...t.typography.caption },
