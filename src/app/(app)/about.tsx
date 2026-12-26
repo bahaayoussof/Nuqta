@@ -40,7 +40,7 @@ export default function AboutScreen() {
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [copiedVisible, showCopied] = useTimedFlag();
   const version = Constants.expoConfig?.version ?? '';
-  const ota = runningOtaNumber();
+  const ota = runningOtaNumber(version);
 
   // With nothing on the phone to share with, the button does nothing.
   const share = () =>
