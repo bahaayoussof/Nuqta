@@ -1,20 +1,11 @@
-import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button } from '@/design-system/Button';
 import { Icon } from '@/design-system/Icon';
 import { createStyles, radius, spacing, useColors } from '@/design-system/tokens';
 
-import {
-  downloadLargeUpdate,
-  restartOnLeave,
-  retryAppUpdate,
-  updateInBackground,
-  updatesEnabled,
-  useAppUpdate,
-} from './appUpdate';
+import { downloadLargeUpdate, retryAppUpdate, useAppUpdate } from './appUpdate';
 
 /** Megabytes for the big-update card, rounded up so it never reads smaller than it is. */
 function megabytes(bytes: number): string {
@@ -38,17 +29,10 @@ export function UpdateBanner() {
   const { t } = useTranslation('home');
   const phase = useAppUpdate((s) => s.phase);
   const sizeBytes = useAppUpdate((s) => s.sizeBytes);
-  useEffect(() => {
-    if (!updatesEnabled()) return;
-    void updateInBackground();
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void updateInBackground();
-    });
-    return () => sub.remove();
-  }, []);
 
-  if (phase === 'idle' || phase === 'downloading') return null;
-  if (phase === 'ready') return <RestartOnLeave />;
+  // The check, the download and the restart on leaving run in OtaUpdateRunner (UpdateRunner.tsx),
+  // from the app's layout, so they go on while Home is hidden: this banner only shows their state.
+  if (phase === 'idle' || phase === 'downloading' || phase === 'ready') return null;
 
   let message: string;
   let label: string | null = null;
@@ -91,25 +75,6 @@ export function UpdateBanner() {
       {action}
     </View>
   );
-}
-
-/**
- * Restarts on the downloaded update when the user leaves the app from one of the tabs. Mounted
- * only once the download is done, so the banner reads the route only then.
- */
-function RestartOnLeave() {
-  const pathname = usePathname();
-  const pathnameRef = useRef(pathname);
-  useEffect(() => {
-    pathnameRef.current = pathname;
-  }, [pathname]);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') void restartOnLeave(pathnameRef.current);
-    });
-    return () => sub.remove();
-  }, []);
-  return null;
 }
 
 const useStyles = createStyles((t) => ({

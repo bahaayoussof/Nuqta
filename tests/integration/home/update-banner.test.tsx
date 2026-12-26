@@ -16,7 +16,16 @@ import {
   useAppUpdate,
 } from '@/features/updates/appUpdate';
 import { UpdateBanner } from '@/features/updates/UpdateBanner';
+import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
+
+/** The banner on Home, with the check that the app's layout runs (UpdateRunner). */
+const Ui = () => (
+  <>
+    <OtaUpdateRunner />
+    <UpdateBanner />
+  </>
+);
 
 const mockCheck = jest.fn();
 const mockFetch = jest.fn();
@@ -78,7 +87,7 @@ const flush = () =>
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   });
 
-async function show(el: React.ReactElement = <UpdateBanner />) {
+async function show(el: React.ReactElement = <Ui />) {
   await act(async () => {
     tree = create(el);
   });
@@ -87,7 +96,7 @@ async function show(el: React.ReactElement = <UpdateBanner />) {
 
 async function goTo(pathname: string) {
   mockPathname = pathname;
-  await act(async () => tree!.update(<UpdateBanner />));
+  await act(async () => tree!.update(<Ui />));
 }
 
 async function appGoes(state: AppStateStatus) {
