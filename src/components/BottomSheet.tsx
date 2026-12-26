@@ -430,7 +430,7 @@ const useStyles = createStyles((t) => ({
   },
   // The same line height, so the ✕ stays centred on it.
   titleSmall: {
-    fontSize: 15,
+    fontSize: 17,
   },
   // Baselines line up; a note that does not fit beside the title (large fonts) goes under it.
   titleWithNote: {
