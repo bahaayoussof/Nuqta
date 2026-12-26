@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { expectSystemScreen } from '@/lib/systemScreen';
 import { reportError } from '@/services/diagnostics/sentry';
 
 /**
@@ -424,6 +425,7 @@ async function afterDownload(stillThere?: () => boolean): Promise<void> {
   if (NuqtaAppUpdater.canInstallSilently()) return;
   if (!NuqtaAppUpdater.canRequestPackageInstalls()) {
     useApkUpdate.setState({ awaitingPermission: true });
+    expectSystemScreen();
     NuqtaAppUpdater.openInstallPermissionSettings();
     return;
   }

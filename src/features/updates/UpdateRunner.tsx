@@ -17,6 +17,8 @@ import {
   useAppUpdate,
 } from './appUpdate';
 
+import { systemScreenOpen } from '@/lib/systemScreen';
+
 /**
  * Both update checks, run from the app's layout instead of from Home (Zaki, Dec 26): the tabs are
  * frozen while hidden (`freezeOnBlur`), so a check that lived in Home stopped as soon as he left
@@ -98,7 +100,7 @@ function RestartOnLeave() {
   }, [pathname]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background') void restartOnLeave(pathnameRef.current);
+      if (next === 'background' && !systemScreenOpen()) void restartOnLeave(pathnameRef.current);
     });
     return () => sub.remove();
   }, []);
@@ -118,7 +120,8 @@ function InstallOnLeave() {
   }, [pathname]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'background' && isSafeToRestart(pathnameRef.current)) void installApkOnLeave();
+      if (next !== 'background' || systemScreenOpen()) return;
+      if (isSafeToRestart(pathnameRef.current)) void installApkOnLeave();
     });
     return () => sub.remove();
   }, []);

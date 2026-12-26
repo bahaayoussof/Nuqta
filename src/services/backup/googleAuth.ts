@@ -4,6 +4,8 @@ import { NuqtaGoogleAuth, type NuqtaGoogleAuthNative } from '../../../modules/go
 
 import { BackupError, isNetworkFailure } from './errors';
 
+import { withSystemScreen } from '@/lib/systemScreen';
+
 /**
  * What backup needs on every silent request: the files the app created in Drive (its "Nuqta"
  * folder and the backups in it) and the email.
@@ -117,7 +119,7 @@ export function createGoogleAuth(
   const authorize = async () => {
     let result: { accessToken: string; grantedScopes?: string[] };
     try {
-      result = await requireNative().authorize(LINK_SCOPES);
+      result = await withSystemScreen(() => requireNative().authorize(LINK_SCOPES));
     } catch (e) {
       throw e instanceof BackupError ? e : fromNative(e);
     }

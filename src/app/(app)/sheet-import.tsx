@@ -39,6 +39,7 @@ import {
 } from '@/features/sheetImport/ReviewStep';
 import { sheetImportErrorKey, useImportSheet } from '@/features/sheetImport/useSheetImport';
 import { todayIso } from '@/lib/dates';
+import { withSystemScreen } from '@/lib/systemScreen';
 
 const CSV_TYPES = [
   'text/csv',
@@ -119,7 +120,7 @@ export default function SheetImportScreen() {
   const pick = async () => {
     setReadError(null);
     try {
-      const picked = await File.pickFileAsync({ mimeTypes: CSV_TYPES });
+      const picked = await withSystemScreen(() => File.pickFileAsync({ mimeTypes: CSV_TYPES }));
       if (picked.canceled) return;
       const table = toTable(parseCsv(await picked.result.text()));
       if (!table) {

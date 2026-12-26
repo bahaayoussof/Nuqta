@@ -25,6 +25,7 @@ import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
 import { ApkUpdateRunner } from '@/features/updates/UpdateRunner';
 import { updateInBackground, useAppUpdate } from '@/features/updates/appUpdate';
 import i18n from '@/i18n';
+import { withSystemScreen } from '@/lib/systemScreen';
 
 /** The card on Home, with the check that the app's layout runs (UpdateRunner). */
 const Ui = () => (
@@ -278,6 +279,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // A settings screen opened by a test closes with it (see `expectSystemScreen`).
+  await appGoes('active');
   await act(async () => tree?.unmount());
   tree = null;
   jest.restoreAllMocks();
@@ -523,6 +526,19 @@ test('Android’s screen never opens over something else: the sheet offers it la
   await press();
   expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
   expect(mockCreateDownload).toHaveBeenCalledTimes(1);
+});
+
+test('a screen the app opened is not leaving: no install under it', async () => {
+  await show();
+  await downloadClosed();
+  await goTo('/settings');
+  await withSystemScreen(async () => {
+    await appGoes('background');
+  });
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  await appGoes('active');
+  await appGoes('background');
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
 });
 
 test('when Android must ask (older Android), it asks right after the download', async () => {
