@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-system="dark" data-scheme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Nuqta demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <script>
+      // #light, #ar or #ar-light: the theme and language of the page around the demo.
+      var opts = location.hash.slice(1).split("-");
+      if (opts.indexOf("light") >= 0)
+        document.documentElement.dataset.system =
+          document.documentElement.dataset.scheme = "light";
+      if (opts.indexOf("ar") >= 0) {
+        document.documentElement.lang = "ar";
+        document.documentElement.dir = "rtl";
+      }
+    </script>
+    <script type="module" crossorigin src="./app.js"></script>
+    <link rel="stylesheet" crossorigin href="./app.css">
+  <meta name="nuqta-commit" content="0dce6efcb2721ff6dff5a82b19983e783da64881">
+<style>@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Regular.woff2) format("woff2");font-weight:400;font-display:swap}@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Medium.woff2) format("woff2");font-weight:500;font-display:swap}@font-face{font-family:Tajawal;src:url(../assets/Tajawal-Bold.woff2) format("woff2");font-weight:600 700;font-display:swap}body{font-family:Roboto,Helvetica,Arial,sans-serif}html[lang=ar] body{font-family:Tajawal,Roboto,Helvetica,Arial,sans-serif}</style>
+</head>
+  <body>
+    <div id="bar" aria-hidden="true"><span>9:41</span><span>100%</span></div>
+    <div id="root"></div>
+  </body>
+</html>

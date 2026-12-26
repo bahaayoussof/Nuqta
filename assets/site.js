@@ -1,7 +1,7 @@
 // Navbar, menu, language switch and the direct APK download for the Nuqta site.
 // The Arabic text is the page's own markup, so it shows without waiting for this file.
 // English comes from window.NUQTA_DICT.en, keyed by data-i18n (text), data-i18n-alt and
-// data-i18n-aria; "{lang}" in data-src is replaced. index.html picks the first language.
+// data-i18n-aria; "{lang}" in data-src and data-srcset is replaced. index.html picks the first language.
 (() => {
   const KEY = "nuqta-lang";
   const LANGS = ["ar", "en"];
@@ -98,7 +98,10 @@
       .forEach((el) => el.setAttribute("aria-label", get(el.dataset.i18nAria)));
     document
       .querySelectorAll("[data-src]")
-      .forEach((el) => (el.src = el.dataset.src.replace("{lang}", l)));
+      .forEach((el) => (el.src = el.dataset.src.replace(/\{lang\}/g, l)));
+    document
+      .querySelectorAll("[data-srcset]")
+      .forEach((el) => (el.srcset = el.dataset.srcset.replace(/\{lang\}/g, l)));
     const btn = nav.querySelector(".lang-btn");
     btn.textContent = t.langToggle;
     btn.lang = l === "ar" ? "en" : "ar";
