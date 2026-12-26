@@ -18,7 +18,6 @@ import {
 } from '@/features/updates/appUpdate';
 import { UpdateSheet, useClosedUpdates } from '@/features/updates/UpdateSheet';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
-import { installedVersion } from '@/features/updates/apkUpdate';
 import i18n from '@/i18n';
 
 /** The banner on Home, with the check that the app's layout runs (UpdateRunner). */
@@ -125,18 +124,13 @@ const texts = () => {
 };
 const button = () => tree!.root.findByType(Button);
 
-/** The sheet for an update over the air: the installed version alone, then the size, if known. */
-const versionRow = (label: string) => {
-  const version = installedVersion();
-  return version ? [label, version] : [];
-};
-const offer = (size: string | null, action = 'تحديث', title = 'تحديث متاح', label = 'النسخة') => [
+/** The sheet for an update over the air: no version of its own, so the row has the size alone. */
+const offer = (size: string | null, action = 'تحديث', title = 'تحديث متاح', label = 'الإصدار') => [
   title,
-  ...versionRow(label),
-  ...(size ? [size] : []),
+  ...(size ? [label, `\u2066${size}\u2069`] : []),
   action,
 ];
-const failed = () => ['تحديث متاح', ...versionRow('النسخة'), FAILED, 'حاول تاني'];
+const failed = () => ['تحديث متاح', FAILED, 'حاول تاني'];
 
 beforeAll(() => {
   // Updates run only in release builds; Jest runs as a dev build.
@@ -246,7 +240,7 @@ test('an update over 10 MB waits for Download, with its size', async () => {
   mockFetch.mockResolvedValue(NEW);
   await show();
   expect(mockFetch).not.toHaveBeenCalled();
-  expect(texts()).toEqual(offer('13 ميجا'));
+  expect(texts()).toEqual(offer('13 MB'));
 
   // A later check (back to the front) leaves the card as it is.
   await appGoes('active');
@@ -369,7 +363,7 @@ test('on mobile data an update up to 10 MB downloads by itself; a bigger one wai
   sizes['https://assets.test/bundle'] = 12 * MB;
   await show();
   expect(mockFetch).toHaveBeenCalledTimes(1);
-  expect(texts()).toEqual(offer('13 ميجا'));
+  expect(texts()).toEqual(offer('13 MB'));
 });
 
 test('closed with ✕ it stays closed until they next come back to the app', async () => {
@@ -386,7 +380,7 @@ test('closed with ✕ it stays closed until they next come back to the app', asy
 
   await appGoes('background');
   await appGoes('active');
-  expect(texts()).toEqual(offer('13 ميجا'));
+  expect(texts()).toEqual(offer('13 MB'));
   expect(mockFetch).not.toHaveBeenCalled();
 
   // And again on the next return, until they update.
@@ -394,7 +388,7 @@ test('closed with ✕ it stays closed until they next come back to the app', asy
   expect(texts()).toEqual([]);
   await appGoes('background');
   await appGoes('active');
-  expect(texts()).toEqual(offer('13 ميجا'));
+  expect(texts()).toEqual(offer('13 MB'));
 });
 
 test('waits while Home is busy, and while they are on another screen', async () => {
@@ -409,7 +403,7 @@ test('waits while Home is busy, and while they are on another screen', async () 
   expect(texts()).toEqual([]);
 
   await act(async () => tree!.update(<Ui />));
-  expect(texts()).toEqual(offer('13 ميجا'));
+  expect(texts()).toEqual(offer('13 MB'));
 
   await act(async () => mockBlur?.());
   expect(texts()).toEqual([]);

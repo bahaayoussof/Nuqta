@@ -5,12 +5,11 @@ import { AppState, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import { BottomSheet } from '@/design-system/BottomSheet';
-import { Button } from '@/design-system/Button';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useTourDone } from '@/features/onboarding/SectionTour';
 import { createStyles, spacing, useColors } from '@/design-system/tokens';
 
-import { downloadApkUpdate, installedVersion, retryApkUpdate, useApkUpdate } from './apkUpdate';
+import { downloadApkUpdate, retryApkUpdate, useApkUpdate } from './apkUpdate';
 import { downloadLargeUpdate, retryAppUpdate, useAppUpdate } from './appUpdate';
 
 /** Offers closed with ✕, Back or a tap outside: gone until they next come back to the app. */
@@ -18,9 +17,8 @@ export const useClosedUpdates = create<{ closed: readonly string[] }>(() => ({ c
 
 interface Offer {
   key: 'ota' | 'ota-failed' | 'apk' | 'apk-failed';
-  /** The version row: the installed one, and the new one when it is known. */
-  from: string | null;
-  to: string | null;
+  /** The new version, when it is known. */
+  version: string | null;
   sizeBytes: number | null;
   error: string | null;
   action: string;
@@ -31,7 +29,7 @@ interface Offer {
  * What there is to offer now, or null. OTA updates carry hot fixes and always go first: while the
  * OTA side has anything going on, the APK offers nothing. A download that runs by itself or after
  * the tap shows nothing; a failed one offers Try again. An update over the air carries no version
- * number of its own before it is downloaded, so its row names the installed version alone.
+ * number of its own before it is downloaded, so its row has the size alone.
  */
 function useOffer(): Offer | null {
   const { t } = useTranslation('home');
@@ -42,7 +40,7 @@ function useOffer(): Offer | null {
   const release = useApkUpdate((s) => s.release);
 
   return useMemo(() => {
-    const base = { from: installedVersion(), to: null, sizeBytes: null, error: null };
+    const base = { version: null, sizeBytes: null, error: null };
     const retry = t('update.retry');
     if (ota === 'large') {
       return {
@@ -63,12 +61,11 @@ function useOffer(): Offer | null {
       };
     }
     if (ota !== 'idle' || !release) return null;
-    const next = { ...base, to: release.version };
+    const next = { ...base, version: release.version, sizeBytes: release.size };
     if (apk === 'available') {
       return {
         ...next,
         key: 'apk',
-        sizeBytes: release.size,
         action: t('update.action'),
         onPress: () => void downloadApkUpdate(),
       };
@@ -115,8 +112,8 @@ function megabytes(bytes: number): number {
 }
 
 /**
- * "Update available" over Home (Zaki, Dec 26, in place of the two cards): the version, the size
- * when it is known, and one Update button. Closing it lasts until they next come back to the app:
+ * "Update available" over Home (Zaki, Dec 26, in place of the two cards): one row with the new
+ * version and the size, as far as they are known ("v1.1.0 • 24 MB"), and one Update button. Closing it lasts until they next come back to the app:
  * it shows on every return until they update (Zaki, Dec 26). The checks and the installs run in UpdateRunner, from the app's layout.
  */
 export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
@@ -146,31 +143,30 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
 
   const visible = Boolean(offer) && !closed.includes(shown.key) && focused && !blocked;
   const close = () => useClosedUpdates.setState({ closed: [...closed, shown.key] });
-  const { from, to, sizeBytes, error } = shown;
+  const { version, sizeBytes, error } = shown;
+  const details = [
+    version ? `v${version}` : null,
+    sizeBytes !== null && sizeBytes > 0 ? t('update.size', { size: megabytes(sizeBytes) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
 
   return (
     <BottomSheet
       visible={visible}
       title={t('update.title')}
+      smallTitle
       closeAccessibilityLabel={t('update.close')}
       onClose={close}
       errorText={error}
-      confirm={
-        <View style={styles.footer}>
-          {sizeBytes !== null && sizeBytes > 0 ? (
-            <Text style={[styles.size, { color: colors.textMuted }]}>
-              {t('update.size', { size: megabytes(sizeBytes) })}
-            </Text>
-          ) : null}
-          <Button label={shown.action} onPress={shown.onPress} />
-        </View>
-      }
+      primaryAction={{ label: shown.action, onPress: shown.onPress }}
     >
-      {from ? (
+      {details ? (
         <View accessible style={styles.row}>
           <Text style={[styles.label, { color: colors.textPrimary }]}>{t('update.version')}</Text>
+          {/* Isolated as left-to-right, so that Arabic doesn't reorder "v1.1.0 • 24 MB". */}
           <Text style={[styles.value, { color: colors.textSecondary }]}>
-            {to ? t('update.versionChange', { from, to }) : from}
+            {`\u2066${details}\u2069`}
           </Text>
         </View>
       ) : null}
@@ -188,14 +184,4 @@ const useStyles = createStyles((t) => ({
   },
   label: { fontFamily: t.fontFamily, ...t.typography.body },
   value: { fontFamily: t.fontFamily, ...t.typography.secondary },
-  footer: {
-    gap: spacing.space5,
-  },
-  // Close under the card, the button further down. Start-aligned through the layout (bug-035).
-  size: {
-    fontFamily: t.fontFamily,
-    ...t.typography.secondary,
-    alignSelf: 'flex-start',
-    marginTop: -spacing.space2,
-  },
 }));
