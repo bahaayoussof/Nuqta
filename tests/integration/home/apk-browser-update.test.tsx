@@ -73,7 +73,7 @@ const mockHttp = jest.fn(async (url: string) => {
   return { ok: false };
 });
 
-const AVAILABLE = ['تحديث متاح', 'النسخة', 'من 1.0.0 إلى 1.0.1', '26 ميجا', 'تحديث'];
+const AVAILABLE = ['تحديث متاح', 'الإصدار', '\u2066v1.0.1 • 26 MB\u2069', 'تحديث'];
 const FAILED = 'مقدرناش نفتح رابط تحميل نقطة. جرّب تاني.';
 
 const dev = (globalThis as { __DEV__: boolean }).__DEV__;
@@ -192,7 +192,13 @@ test('a link that does not open shows Try again, which opens it again', async ()
   openURL.mockRejectedValueOnce(new Error('no browser'));
   await show();
   await press();
-  expect(texts()).toEqual(['تحديث متاح', 'النسخة', 'من 1.0.0 إلى 1.0.1', FAILED, 'حاول تاني']);
+  expect(texts()).toEqual([
+    'تحديث متاح',
+    'الإصدار',
+    '\u2066v1.0.1 • 26 MB\u2069',
+    FAILED,
+    'حاول تاني',
+  ]);
 
   await press();
   expect(openURL).toHaveBeenCalledTimes(2);
@@ -243,7 +249,7 @@ test('waits while the OTA side has anything to show, and never shows with it', a
   // The OTA goes first: its sheet, not the APK's.
   await act(async () => useAppUpdate.setState({ phase: 'large', sizeBytes: 12_000_000 }));
   await flush();
-  expect(texts()).toEqual(['تحديث متاح', 'النسخة', '1.0.0', '12 ميجا', 'تحديث']);
+  expect(texts()).toEqual(['تحديث متاح', 'الإصدار', '\u206612 MB\u2069', 'تحديث']);
 });
 
 test('waits for the first OTA check of the launch', async () => {
@@ -261,6 +267,6 @@ test('English copy', async () => {
     await i18n.changeLanguage('en');
   });
   await show();
-  expect(texts()).toEqual(['Update available', 'Version', '1.0.0 to 1.0.1', '26 MB', 'Update']);
+  expect(texts()).toEqual(['Update available', 'Version', '\u2066v1.0.1 • 26 MB\u2069', 'Update']);
   expect(useApkUpdate.getState().release?.version).toBe('1.0.1');
 });
