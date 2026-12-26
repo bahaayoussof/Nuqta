@@ -21,6 +21,13 @@ function useLowered(fontSize: number, share: number, scales = true): ViewStyle |
 export const useCentredNumber = (fontSize: number) => useLowered(fontSize, 1);
 
 /**
+ * For a small button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
+ * the middle, "ادمج الاتنين" and "حاول تاني", whose tails reach lower, in it. This share leaves each
+ * within a dp of the middle, measured by its drawn letters (Zaki, Dec 26).
+ */
+export const useCentredButtonWords = (fontSize: number) => useLowered(fontSize, 0.375);
+
+/**
  * The same for the words in a chip, a badge or a segment, "الكل (9)" (Zaki, Dec 24). Three quarters
  * of the way: the letters and digits then sit as little above the middle as the tails (ع، ك، the
  * brackets) reach below it. Also for the words right beside an icon, in a button and on About.

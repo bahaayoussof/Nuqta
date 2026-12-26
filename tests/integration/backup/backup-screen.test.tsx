@@ -458,6 +458,19 @@ describe('the bottom buttons', () => {
     expect(buttons().flexDirection).toBeUndefined();
   });
 
+  // Zaki's phone (Dec 26), 360 wide: the long label took two lines, and the halves were not equal.
+  test('two equal halves on a narrow phone, with a short label for each', async () => {
+    at(360);
+    await linked();
+    onDrive = [backup];
+    await render();
+    const halves = tree!.root
+      .find((n) => n.props?.testID === 'account-buttons' && typeof n.type === 'string')
+      .children.map((c) => (flat(c as never) as { flex?: number }).flex);
+    expect(halves).toEqual([1, 1]);
+    expect(texts()).toEqual(expect.arrayContaining(['رجّع النسخة', 'تسجيل الخروج']));
+  });
+
   test('English: the restore button is one short word', async () => {
     await act(async () => {
       await i18n.changeLanguage('en');
@@ -491,7 +504,11 @@ test('the restore sheet: outlined cancel at the row start, filled restore at its
   );
   await act(async () => restore.props.onPress());
   const confirm = tree!.root.find(
-    (n) => n.props?.label === i18n.t('backup:restoreConfirm.confirm') && n.props.variant,
+    // The screen's own button has the same words.
+    (n) =>
+      n.props?.label === i18n.t('backup:restoreConfirm.confirm') &&
+      n.props.variant &&
+      n.props.variant !== restore.props.variant,
   );
   expect(confirm.props.variant).toBe('primary');
   // Unsaved data here: the dialog says it would be lost.

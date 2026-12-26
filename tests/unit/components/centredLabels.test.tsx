@@ -92,6 +92,17 @@ test.each(PILLS)('%s: every label is lowered alike, chosen or not', async (_, el
   for (const { move } of await lifts(el, 'en', 1.3)) expect(move).toBe(0);
 });
 
+// Half as far as beside an icon: the words' own tails reach below the line (Zaki, Dec 26).
+test("the sync card's small button: its words are lowered a little, in Arabic only", async () => {
+  const button = <Button label="زامن" size="small" />;
+  for (const fontScale of [1, 1.3]) {
+    const [label] = await lifts(button, 'ar', fontScale);
+    expect(label.fontSize).toBe(12);
+    expect(label.move).toBeCloseTo(12 * fontScale * 0.06);
+  }
+  expect((await lifts(button, 'en', 1)).map((l) => l.move)).toEqual([0]);
+});
+
 test('the tag in a list of options and the tab on the receipt', async () => {
   const list = (
     <OptionList

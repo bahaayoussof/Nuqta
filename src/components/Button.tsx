@@ -3,7 +3,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
 import {
   type ColorRole,
   componentSize,
@@ -48,9 +48,10 @@ export type ButtonVariant =
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
- * via `hitSlop`. `default` is every existing button, unchanged.
+ * via `hitSlop`. `small` is a step under it, 30 high with the same hit area: the sync card's button
+ * (Zaki, Dec 26). `default` is every existing button, unchanged.
  */
-type ButtonSize = 'default' | 'compact';
+type ButtonSize = 'default' | 'compact' | 'small';
 
 export interface ButtonProps {
   label: string;
@@ -164,12 +165,14 @@ export function Button({
   const borderWidth = variantStyles.borderWidth;
   const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
-  const compact = size === 'compact';
+  const small = size === 'small';
+  const compact = size === 'compact' || small;
   const { typography } = useLanguageTokens();
   // Beside an icon, a label that sits high shows (Zaki, Dec 25).
   const besideIcon = useCentredLabel(
-    (compact ? typography.secondary : typography.bodyStrong).fontSize,
+    (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
   );
+  const smallWords = useCentredButtonWords(typography.caption.fontSize);
 
   return (
     <Pressable
@@ -182,6 +185,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
+        small && styles.small,
         {
           backgroundColor,
           borderColor,
@@ -216,6 +220,7 @@ export function Button({
               styles.label,
               styles.iconLabel,
               compact && styles.compactLabel,
+              small && styles.smallLabel,
               besideIcon,
               { color: textColor },
             ]}
@@ -229,6 +234,8 @@ export function Button({
             styles.label,
             fullWidth && styles.fill,
             compact && styles.compactLabel,
+            small && styles.smallLabel,
+            small && smallWords,
             { color: textColor },
           ]}
         >
@@ -267,6 +274,10 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space2,
   },
+  small: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,
@@ -285,5 +296,8 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
+  },
+  smallLabel: {
+    fontSize: t.typography.caption.fontSize,
   },
 }));
