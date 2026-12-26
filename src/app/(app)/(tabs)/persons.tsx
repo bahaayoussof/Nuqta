@@ -135,8 +135,8 @@ export default function PersonsScreen() {
         icon="users"
         title={t('empty.title')}
         body={t('empty.body')}
-        action={{ label: t('empty.action'), onPress: addPerson }}
-        // An empty notebook can start from a sheet (Zaki, Dec 25); back from the import lands here.
+        // Adding is from the FAB only, as on Transactions and Occasions (Zaki, Dec 26). An empty
+        // notebook can still start from a sheet (Zaki, Dec 25); back from the import lands here.
         secondaryAction={{
           label: t('empty.import'),
           onPress: () => router.push('/(app)/sheet-import' as Href),

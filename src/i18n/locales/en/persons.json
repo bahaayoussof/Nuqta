@@ -9,7 +9,6 @@
   "empty": {
     "title": "No people yet",
     "body": "Add your first person and start recording what you're owed and what you owe.",
-    "action": "Add person",
     "import": "Import from a sheet"
   },
   "listError": {

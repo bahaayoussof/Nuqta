@@ -119,10 +119,12 @@ test('home: FAB opens the sheet with the three adds; a row opens its form', () =
 });
 
 // Zaki, Dec 25 (look B): an empty notebook can start from a sheet; the import comes back here.
-test('persons, empty: "استورد من شيت" under the add button opens the import', () => {
+// Zaki, Dec 26: no Add person button in the empty state; adding is from the FAB, as on
+// Transactions and Occasions.
+test('persons, empty: no add button, "استورد من شيت" opens the import', () => {
   const tree = render(<PersonsScreen />);
   const state = tree.root.findByType(StateView);
-  expect(state.props.action.label).toBe(i18n.t('persons:empty.action'));
+  expect(state.props.action).toBeUndefined();
   expect(state.props.secondaryAction.label).toBe('استورد من شيت');
   act(() => state.props.secondaryAction.onPress());
   expect(mockPush.mock.calls).toEqual([['/(app)/sheet-import']]);
