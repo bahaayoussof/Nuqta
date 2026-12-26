@@ -37,6 +37,7 @@ import { ExportIcon } from '@solar-icons/react-native/broken/export';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
+import { BellIcon } from '@solar-icons/react-native/broken/bell';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
 import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones-round';
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
@@ -175,6 +176,8 @@ export const iconRegistry = {
   // About's small lines (Zaki, Dec 25, look A): the icon credits and the update; the version is `tag`.
   copyright: { broken: CopyrightIcon },
   cloudDownload: { broken: CloudDownloadIcon },
+  // Settings' notifications row (1.2.0, Zaki Dec 26).
+  bell: { broken: BellIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

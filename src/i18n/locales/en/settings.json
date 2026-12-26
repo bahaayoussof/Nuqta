@@ -14,7 +14,45 @@
     "privacy": "Privacy policy",
     "about": "About Nuqta",
     "support": "Support and help",
-    "deleteAccount": "Delete account"
+    "deleteAccount": "Delete account",
+    "notifications": "Notifications"
+  },
+  "notifications": {
+    "on": "New versions, and a backup reminder every 7 days",
+    "off": "Off",
+    "blocked": "Off in Android settings",
+    "blockedHint": "Opens Android's settings for Nuqta",
+    "ask": {
+      "title": "Can we send you notifications?",
+      "update": "When a new Nuqta version is out",
+      "updateHint": "Once per version",
+      "backup": "If your notebook goes without a backup",
+      "backupHint": "Every 7 days until it is backed up",
+      "note": "No ads, nothing else. Turn them off in Settings anytime.",
+      "turnOn": "Turn on notifications",
+      "notNow": "Not now"
+    },
+    "channels": {
+      "updates": "App updates",
+      "backup": "Backup reminder"
+    },
+    "update": {
+      "title": "Nuqta {{version}} is available",
+      "body": "Tap to download it, about {{size}} MB. Your notebook stays as it is.",
+      "bodyNoSize": "Tap to download it. Your notebook stays as it is."
+    },
+    "backup": {
+      "unlinkedTitle": "Your notebook is only on this phone",
+      "unlinkedBody": "Link Google Drive to get everything back if the phone is lost or wiped.",
+      "daysTitle": {
+        "one": "A day of changes isn't backed up",
+        "two": "2 days of changes aren't backed up",
+        "few": "{{count}} days of changes aren't backed up",
+        "many": "{{count}} days of changes aren't backed up"
+      },
+      "failingBody": "The last Drive backup didn't go through. Tap to see why.",
+      "pendingBody": "Tap to back them up to Drive."
+    }
   },
   "appearance": {
     "system": "System",

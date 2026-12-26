@@ -11,6 +11,7 @@ import { FormGroup } from '@/components/FormGroup';
 import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
+import { Toggle } from '@/components/Toggle';
 import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import { SettingsHero } from '@/features/settings/SettingsHero';
@@ -23,6 +24,10 @@ import {
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
 import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
+import {
+  useNotificationsState,
+  useSetNotifications,
+} from '@/features/notifications/useNotifications';
 import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
@@ -53,6 +58,10 @@ export default function SettingsScreen() {
   const identity = useAccountIdentity();
   const actions = useBackupActions();
   const resetTours = useResetTours();
+  const notifications = useNotificationsState().data;
+  const setNotifications = useSetNotifications();
+  const notificationsOn = notifications?.status === 'on';
+  const notificationsBlocked = notifications?.status === 'blocked';
   const themeRef = useRef<ViewInstance>(null);
   const replayRef = useRef<ViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -139,6 +148,34 @@ export default function SettingsScreen() {
                       selected={i18n.language === 'en' ? 'en' : 'ar'}
                       onSelect={(choice) => setLanguage.mutate(choice)}
                       accessibilityLabel={t('settings:rows.language')}
+                    />
+                  }
+                />,
+                // One switch for both notifications (1.2.0, Zaki Dec 26). Blocked by Android: the
+                // switch shows off, and turning it on opens Android's settings for Nuqta.
+                <SettingsRow
+                  short
+                  key="notifications"
+                  icon="bell"
+                  label={t('settings:rows.notifications')}
+                  caption={t(
+                    notificationsBlocked
+                      ? 'settings:notifications.blocked'
+                      : notificationsOn
+                        ? 'settings:notifications.on'
+                        : 'settings:notifications.off',
+                  )}
+                  warning={notificationsBlocked}
+                  trailing={
+                    <Toggle
+                      value={notificationsOn}
+                      disabled={!notifications || setNotifications.isPending}
+                      accessibilityLabel={
+                        notificationsBlocked
+                          ? `${t('settings:rows.notifications')}, ${t('settings:notifications.blockedHint')}`
+                          : t('settings:rows.notifications')
+                      }
+                      onChange={(on) => setNotifications.mutate(on)}
                     />
                   }
                 />,
