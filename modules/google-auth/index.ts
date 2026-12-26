@@ -4,12 +4,22 @@ import { requireOptionalNativeModule } from 'expo';
  * Google authorization through Play Services' AuthorizationClient (Android). Tokens stay with
  * Play Services; the app keeps them in memory only. Rejections carry a `code`:
  * E_CANCELLED, E_SETUP (DEVELOPER_ERROR: SHA-1 or OAuth client missing), E_NETWORK,
- * E_NO_ACTIVITY, E_UNAVAILABLE, E_FAILED.
+ * E_NO_ACTIVITY, E_UNAVAILABLE, E_NO_SHEET (Google's sheet could not show), E_FAILED.
  */
 export type NuqtaGoogleAuthNative = {
   /**
+   * Google's sheet of the accounts on the phone, from the bottom (Credential Manager). Resolves with
+   * the chosen email and signs nothing in; E_CANCELLED when the user closes it, E_NO_SHEET when it
+   * can't show (then use `chooseAccount`). It has no way to add an account: `chooseAccount` does.
+   * Missing from an older build.
+   */
+  chooseAccountInSheet?(webClientId: string): Promise<string>;
+  /** Signing out: Google forgets the account chosen in the sheet. Missing from an older build. */
+  clearSheetChoice?(): Promise<void>;
+  /**
    * Google's list of the accounts on the phone (`AccountPicker`), shown every time, also with one
-   * account. Resolves with the chosen email and signs nothing in; E_CANCELLED when it is closed.
+   * account, with a row that adds an account to the phone. Resolves with the chosen email and signs
+   * nothing in; E_CANCELLED when it is closed.
    * Missing from an older build.
    */
   chooseAccount?(): Promise<string>;

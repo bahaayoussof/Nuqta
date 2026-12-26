@@ -22,7 +22,7 @@ import {
 import { createDriveClient, type DriveBackup, type DriveClient } from './driveClient';
 import { eraseDevice } from './eraseDevice';
 import { BackupError, type BackupErrorCode, toBackupError } from './errors';
-import { type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
+import { type AccountSource, type GoogleAccount, type GoogleAuth, googleAuth } from './googleAuth';
 import {
   discardIncoming,
   dropInvalidIncomingRows,
@@ -335,8 +335,8 @@ export async function hasUnsavedChanges(): Promise<boolean> {
  * is recorded, for Settings to offer once more. Nothing asks again on its own. True when Drive was
  * allowed.
  */
-async function signIn(deps: BackupDeps): Promise<boolean> {
-  const account = await deps.auth.link();
+async function signIn(deps: BackupDeps, from?: AccountSource): Promise<boolean> {
+  const account = await deps.auth.link(from);
   await writeBackupState({
     ...EMPTY_BACKUP_STATE,
     linkedEmail: account.email,
@@ -352,9 +352,9 @@ async function signIn(deps: BackupDeps): Promise<boolean> {
  * Links Google Drive (Google's screens), then backs up straight away, or records a conflict when
  * Drive already holds another device's data. Without Drive permission it only signs in.
  */
-export function linkDrive(deps = defaultDeps()): Promise<BackupResult> {
+export function linkDrive(deps = defaultDeps(), from?: AccountSource): Promise<BackupResult> {
   return exclusive(async () => {
-    if (!(await signIn(deps))) return { kind: 'nothing_to_save' };
+    if (!(await signIn(deps, from))) return { kind: 'nothing_to_save' };
     return attempt(deps, async () => {
       const result = await backupUnlessConflict(deps, requireCurrentStore());
       if (result.kind !== 'nothing_to_save') return result;
@@ -781,10 +781,13 @@ export function findStartBackup(deps = defaultDeps()): Promise<DriveBackup | nul
  * Start screen: signs in to Google, then reads the newest backup that holds data (no upload).
  * Without Drive permission the sign-in stands and there is nothing to read: null.
  */
-export function linkForRestore(deps = defaultDeps()): Promise<DriveBackup | null> {
+export function linkForRestore(
+  deps = defaultDeps(),
+  from?: AccountSource,
+): Promise<DriveBackup | null> {
   return exclusive(async () => {
     try {
-      if (!(await signIn(deps))) return null;
+      if (!(await signIn(deps, from))) return null;
       return newestWithData(await deps.drive.list());
     } catch (e) {
       const error = toBackupError(e);

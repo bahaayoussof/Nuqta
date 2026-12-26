@@ -10,6 +10,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import BackupScreen from '@/app/(app)/backup';
 import { setBackupDeps } from '@/services/backup/backupService';
 import { writeBackupState } from '@/services/backup/deviceState';
+import type { AccountSource } from '@/services/backup/googleAuth';
 import { BackupError } from '@/services/backup/errors';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
@@ -57,6 +58,12 @@ let driveError: 'offline' | 'permission' | null;
 let listImpl: (() => Promise<DriveBackup[]>) | null;
 let downloadImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined;
 let harness: LocalHarness;
+const link = jest.fn(async (_from?: AccountSource) => ({
+  email: 'me@example.com',
+  name: 'Zaki' as string | null,
+  photo: null,
+  driveGranted: true,
+}));
 let qc: QueryClient;
 let tree: ReactTestRenderer | null = null;
 
@@ -77,12 +84,7 @@ beforeEach(async () => {
   });
   setBackupDeps({
     auth: {
-      link: jest.fn(async () => ({
-        email: 'me@example.com',
-        name: 'Zaki',
-        photo: null,
-        driveGranted: true,
-      })),
+      link,
       profile: jest.fn(async () => {
         throw new Error('offline');
       }),
@@ -522,6 +524,21 @@ test('an empty phone that links finds the backup on Drive and asks before anythi
   const all = texts().join(' ');
   expect(all).toContain(i18n.t('backup:restoreConfirm.foundTitle'));
   expect(all).toContain(i18n.t('backup:restoreConfirm.confirm'));
+});
+
+test('"another or new account" links from the list; closing it leaves the screen as it was', async () => {
+  link.mockClear();
+  link.mockRejectedValueOnce(new BackupError('cancelled'));
+  await render();
+  const before = texts();
+  const line = tree!.root.find((n) => n.props?.testID === 'other-account' && n.props.onPress);
+  await act(async () => line.props.onPress());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(link).toHaveBeenCalledTimes(1);
+  expect(link).toHaveBeenCalledWith('list');
+  expect(texts()).toEqual(before);
 });
 
 test('the hero shows the saved name once, and the header pen edits it, and only it', async () => {

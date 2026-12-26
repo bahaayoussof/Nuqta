@@ -21,6 +21,7 @@ import {
   retryFailedBackup,
   unlinkDrive,
 } from '@/services/backup/backupService';
+import type { AccountSource } from '@/services/backup/googleAuth';
 import { currentStoreOrNull } from '@/services/db/localStore';
 import { profileKey, useProfile } from '@/features/profile/useProfile';
 import { storeGateKey } from '@/features/startup/useStoreGate';
@@ -144,14 +145,20 @@ export function useBackupActions() {
   const settle = { ...LOCAL, onSettled: () => refreshState(qc) };
   const settleAll = { ...LOCAL, onSettled: () => refreshAll(qc) };
   return {
-    link: useMutation({ mutationFn: () => linkDrive(), ...settle }),
+    link: useMutation({
+      mutationFn: (from?: AccountSource) => linkDrive(undefined, from),
+      ...settle,
+    }),
     backupNow: useMutation({ mutationFn: () => backupNow(), ...settle }),
     enable: useMutation({ mutationFn: () => enableDrive(), ...settle }),
     unlink: useMutation({ mutationFn: () => unlinkDrive(), ...settle }),
     restore: useMutation({ mutationFn: () => restoreLatest(), ...settleAll }),
     merge: useMutation({ mutationFn: () => mergeWithLatest(), ...settleAll }),
     keepMine: useMutation({ mutationFn: () => keepThisDevice(), ...settle }),
-    linkForRestore: useMutation({ mutationFn: () => linkForRestore(), ...settle }),
+    linkForRestore: useMutation({
+      mutationFn: (from?: AccountSource) => linkForRestore(undefined, from),
+      ...settle,
+    }),
     deleteAccount: useMutation({
       mutationFn: () => deleteAccount(),
       ...LOCAL,

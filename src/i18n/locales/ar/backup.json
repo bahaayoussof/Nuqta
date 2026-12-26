@@ -42,6 +42,7 @@
     "twoDays": "آخر نسخة: من يومين",
     "yesterday": "آخر نسخة: امبارح، {{time}}"
   },
+  "otherAccount": "حساب تاني أو جديد",
   "reasons": {
     "drive": "خطأ من Google Drive",
     "driveFull": "مساحة Google Drive خلصت",
