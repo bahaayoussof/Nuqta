@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
+import { expectSystemScreen } from '@/lib/systemScreen';
 import {
   loadNotificationPrefs,
   saveNotificationPrefs,
@@ -63,7 +64,10 @@ export async function setNotifications(on: boolean): Promise<NotificationsState>
   await saveNotificationPrefs({ enabled: true, asked: true });
   let permission = await permissionState();
   if (permission === 'ask') permission = await requestPermission();
-  if (permission === 'blocked') await Linking.openSettings().catch(() => undefined);
+  if (permission === 'blocked') {
+    expectSystemScreen();
+    await Linking.openSettings().catch(() => undefined);
+  }
   return applyNotificationsState();
 }
 
