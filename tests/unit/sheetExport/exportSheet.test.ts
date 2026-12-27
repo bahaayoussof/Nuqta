@@ -396,3 +396,31 @@ it('the folder picker is a screen of ours: an update must not restart the app un
   expect(during).toBe(true);
   expect(systemScreenOpen()).toBe(false);
 });
+
+it('takes the occasions too, also one with no transactions', async () => {
+  const O1 = 'dddddddd-dddd-4ddd-8ddd-000000000001';
+  await store.writeChange('occasion', 'create', O1, {
+    title: 'فرحي',
+    type: 'wedding',
+    occasion_date: '2026-06-01',
+    notes: 'قاعة النيل',
+  });
+  await store.writeChange('occasion', 'create', 'dddddddd-dddd-4ddd-8ddd-000000000002', {
+    title: 'سبوع',
+    type: 'newborn',
+    occasion_date: null,
+    notes: null,
+  });
+  await store.writeChange('transaction', 'update', 'cccccccc-cccc-4ccc-8ccc-000000000001', {
+    occasion_id: O1,
+  });
+  await exportNotebook('ar', '2026-12-27');
+  const { occasions } = workbookTables(readXlsx(mockFolders.get(DOCS)![0].bytes));
+  expect(occasions!.list).toEqual([
+    { title: 'فرحي', type: 'wedding', date: '2026-06-01', notes: 'قاعة النيل', number: null },
+    { title: 'سبوع', type: 'newborn', date: null, notes: null, number: null },
+  ]);
+  expect([...occasions!.byLine.values()]).toEqual([
+    { title: 'فرحي', date: '2026-06-01', number: null },
+  ]);
+});

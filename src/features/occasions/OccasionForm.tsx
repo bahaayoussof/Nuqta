@@ -16,7 +16,7 @@ import { formatCalendarDate, todayIso } from '@/lib/dates';
 import { useColors } from '@/theme/tokens';
 import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
 
-import { OccasionCaption } from './OccasionCaption';
+import { OccasionCaption } from '@/components/OccasionCaption';
 import { occasionTypeIcon } from './occasionTypes';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';

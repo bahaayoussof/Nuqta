@@ -94,11 +94,14 @@ function SummaryCards({
  */
 export function SummaryStep({
   rows,
+  notes = [],
   bottomInset,
   onFinish,
   onAgain,
 }: {
   rows: readonly ImportResultRow[];
+  /** What happened to the file's occasions, a line each. */
+  notes?: readonly string[];
   bottomInset: number;
   onFinish: () => void;
   onAgain: () => void;
@@ -116,6 +119,15 @@ export function SummaryStep({
     <View style={styles.screen}>
       <View style={styles.body}>
         <SummaryCards rows={rows} selected={only} onSelect={setOnly} />
+        {notes.length > 0 ? (
+          <View style={styles.notes}>
+            {notes.map((note) => (
+              <Text key={note} style={[styles.note, { color: colors.textSecondary }]}>
+                {note}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <Card style={styles.card}>
           <View style={[styles.header, { backgroundColor: colors.surfaceSubtle }]}>
             <View style={styles.name}>
@@ -233,6 +245,8 @@ const useStyles = createStyles((t) => ({
   // The card is as tall as its rows, up to the space above the buttons; then the rows scroll.
   body: { flex: 1, padding: spacing.space4, gap: spacing.space4 },
   card: { flexShrink: 1, borderRadius: 18 },
+  notes: { alignItems: 'flex-start' },
+  note: { fontFamily: t.fontFamily, ...t.typography.secondary },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,6 +6,7 @@ import {
   type ImportItem,
   recordedKey,
 } from '@/features/sheetImport/plan';
+import type { AppOccasion, OccasionWrites } from '@/features/sheetImport/occasions';
 import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
 import { toE164 } from '@/lib/phone';
 import { LocalStoreError } from '@/services/db/db';
@@ -45,8 +46,8 @@ export interface SheetImportResult {
 
 /**
  * The writes for the items the user chose: one new person per distinct name (folded, so "أحمد"
- * and "احمد" are one person) and one transaction per item, with its own date and note and no
- * occasion. People already in Nuqta are never changed: whether their names are made again or given
+ * and "احمد" are one person) and one transaction per item, with its own date and note, under the
+ * occasion chosen for its row (`occasions`, Nuqta's own export), if any. People already in Nuqta are never changed: whether their names are made again or given
  * the transactions (`addTo`: the people who get them) was settled on the review screen.
  * A new person takes the relationship, phone and notes the file's People tab gives for that name
  * (`details`, Nuqta's own export). `alone`: that tab's people with no transactions in the file
@@ -59,8 +60,25 @@ export function planChanges(
   addTo: ExistingPeople = new Map(),
   details: PeopleDetails = new Map(),
   alone: readonly PersonDetails[] = [],
+  occasions?: OccasionWrites,
 ): { changes: Change[]; result: SheetImportResult } {
   const changes: Change[] = [];
+  const newOccasions = new Map<string, string>();
+  for (const { key, title, type, date, notes } of occasions?.create ?? []) {
+    const id = newId();
+    newOccasions.set(key, id);
+    changes.push({
+      entity: 'occasion',
+      kind: 'create',
+      id,
+      values: { title: title.trim(), type, occasion_date: date, notes },
+    });
+  }
+  const occasionId = (line: number): string | null => {
+    const target = occasions?.byLine.get(line);
+    if (!target) return null;
+    return 'id' in target ? target.id : (newOccasions.get(target.key) ?? null);
+  };
   const people = new Map<string, string>();
   let created = 0;
   const newPerson = (name: string, d: PersonDetails | undefined) => {
@@ -95,7 +113,7 @@ export function planChanges(
       id: newId(),
       values: {
         person_id: personId,
-        occasion_id: null,
+        occasion_id: occasionId(item.line),
         direction: item.direction,
         amount_minor: item.amountMinor!,
         transaction_date: item.date,
@@ -125,14 +143,26 @@ export async function listRecorded(): Promise<ReadonlySet<string>> {
   );
 }
 
+/** The occasions already in Nuqta, for matching the file's. */
+export async function listImportOccasions(): Promise<AppOccasion[]> {
+  const rows = await (await openLocalStore()).list('occasion');
+  return rows.map((o) => ({
+    id: o.id,
+    title: String(o.title),
+    date: typeof o.occasion_date === 'string' ? o.occasion_date : null,
+    created_at: o.created_at,
+  }));
+}
+
 /** Saves the items in one transaction: all of them or, when any write fails, none. */
 export async function importSheet(
   items: readonly ImportItem[],
   addTo?: ExistingPeople,
   details?: PeopleDetails,
   alone?: readonly PersonDetails[],
+  occasions?: OccasionWrites,
 ): Promise<SheetImportResult> {
-  const { changes, result } = planChanges(items, randomUUID, addTo, details, alone);
+  const { changes, result } = planChanges(items, randomUUID, addTo, details, alone, occasions);
   try {
     await (await openLocalStore()).writeMany(changes);
   } catch (e) {

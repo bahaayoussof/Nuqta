@@ -104,7 +104,7 @@ beforeEach(async () => {
   [mockExport, mockShare, mockOpen, mockCanOpen, mockCanShare, mockRead].forEach((m) =>
     m.mockReset(),
   );
-  mockRead.mockResolvedValue({ persons: [{}, {}], transactions: [{}] });
+  mockRead.mockResolvedValue({ persons: [{}, {}], transactions: [{}], occasions: [] });
   mockCanShare.mockReturnValue(true);
   mockCanOpen.mockResolvedValue(true);
   qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
@@ -149,7 +149,7 @@ const icons = () => tree.root.findAllByType(Icon).map((i) => i.props.name as str
 const press = (fn: () => unknown) => act(async () => void (await fn()));
 
 test('an empty notebook: the row says so and can’t be pressed', async () => {
-  mockRead.mockResolvedValue({ persons: [], transactions: [] });
+  mockRead.mockResolvedValue({ persons: [], transactions: [], occasions: [] });
   await open();
   expect(exportRow().props.caption).toBe(k('exportEmpty'));
   expect(exportRow().props.onPress).toBeUndefined();

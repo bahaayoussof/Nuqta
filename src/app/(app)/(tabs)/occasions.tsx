@@ -16,6 +16,7 @@ import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { SectionTour } from '@/features/onboarding/SectionTour';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { countForm } from '@/lib/countForm';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
@@ -111,7 +112,11 @@ export default function OccasionsScreen() {
   const saved = useMutationToast(occasionsMutationKeys.save);
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
-  const addOccasion = () => router.push('/occasion/new' as Href);
+  const openAddOccasion = () => router.push('/occasion/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const addOccasion = () =>
+    !loading && !error && totalAll === 0 ? setAdding(true) : openAddOccasion();
   const addRef = useRef<ViewInstance>(null);
   const cardRef = useRef<ViewInstance>(null);
   const totalRef = useRef<ViewInstance>(null);
@@ -232,6 +237,13 @@ export default function OccasionsScreen() {
         </ToastOverlay>
         <Fab ref={addRef} accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
       </View>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="calendar"
+        label={t('common:add.occasion')}
+        onAdd={openAddOccasion}
+      />
       <SectionTour
         id="occasions"
         ready={!loading && !error}
