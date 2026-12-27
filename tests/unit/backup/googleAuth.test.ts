@@ -259,3 +259,57 @@ test('the list is only for linking: not for the permission again, a backup or si
   expect(native.chooseAccount).not.toHaveBeenCalled();
   expect(native.authorize).toHaveBeenLastCalledWith(LINK_SCOPES, 'me@example.com');
 });
+
+// --- Google's sign-in window (Zaki, Dec 27) -------------------------------------------------------
+
+const CLIENT = 'web.apps.example';
+
+/** A phone whose build has both the window and the list. */
+const withWindow = (pick: () => Promise<string>, list = async () => 'new@example.com') => ({
+  ...withList(list),
+  chooseAccountInWindow: jest.fn(pick),
+  clearAccountChoice: jest.fn(async () => undefined),
+});
+const windowAuth = (native: NuqtaGoogleAuthNative, client = CLIENT) =>
+  createGoogleAuth(native, ownerOf, async () => null, client);
+
+test('the Google button opens the window, and the chosen account goes to one consent screen', async () => {
+  const native = withWindow(async () => 'me@example.com');
+  await expect(windowAuth(native).link()).resolves.toMatchObject({ email: 'me@example.com' });
+  expect(native.chooseAccountInWindow).toHaveBeenCalledWith(CLIENT);
+  expect(native.chooseAccount).not.toHaveBeenCalled();
+  expect(native.authorize).toHaveBeenCalledTimes(1);
+  expect(native.authorize).toHaveBeenCalledWith(LINK_SCOPES, 'me@example.com');
+});
+
+test('closing the window is a cancel: no list, no second window, nothing authorized', async () => {
+  const native = withWindow(() => Promise.reject({ code: 'E_CANCELLED' }));
+  await expect(windowAuth(native).link()).rejects.toMatchObject({ code: 'cancelled' });
+  expect(native.chooseAccountInWindow).toHaveBeenCalledTimes(1);
+  expect(native.chooseAccount).not.toHaveBeenCalled();
+  expect(native.authorize).not.toHaveBeenCalled();
+});
+
+test.each(['E_NO_WINDOW', 'E_FAILED'])(
+  'a window that cannot show (%s) opens the list',
+  async (code) => {
+    const native = withWindow(() => Promise.reject({ code }));
+    await expect(windowAuth(native).link()).resolves.toMatchObject({ email: 'new@example.com' });
+    expect(native.chooseAccount).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('with no web client ID the Google button opens the list', async () => {
+  const native = withWindow(async () => 'me@example.com');
+  await expect(windowAuth(native, '').link()).resolves.toMatchObject({ email: 'new@example.com' });
+  expect(native.chooseAccountInWindow).not.toHaveBeenCalled();
+});
+
+test('signing out forgets the chosen account, and still works when that fails', async () => {
+  const native = withWindow(async () => 'me@example.com');
+  native.getAccessToken = jest.fn(async () => null); // offline or no grant: nothing to revoke
+  await windowAuth(native).unlink();
+  expect(native.clearAccountChoice).toHaveBeenCalledTimes(1);
+  native.clearAccountChoice.mockRejectedValueOnce(new Error('no provider'));
+  await expect(windowAuth(native).unlink()).resolves.toBeUndefined();
+});

@@ -24,6 +24,18 @@ export const DRIVE_SCOPES = [
  */
 export const LINK_SCOPES = [...DRIVE_SCOPES, 'https://www.googleapis.com/auth/userinfo.profile'];
 
+/**
+ * The Google Cloud project's "Web application" OAuth client. Google asks for it to show its sign-in
+ * window; it is public, not a secret (never put the client's secret in the app). This is its only
+ * place; empty, linking opens Google's list instead.
+ *
+ * It was made for the old Supabase sign-in (Oct 15) and must STAY in Google Cloud (project Nuqta,
+ * Clients, "Nuqta") when that sign-in is cleaned up: without it the window stops showing (and so does
+ * the sheet of accounts in version 1.1.0).
+ */
+export const GOOGLE_WEB_CLIENT_ID =
+  '477208043099-r2g3rmr0evc3iof8jcp919ud9a8jcfom.apps.googleusercontent.com';
+
 const DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file';
 
 /** The linked Google account as shown in the app. */
@@ -36,13 +48,14 @@ const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 /** A request to Google that never answers must not hold the backup queue (audit Dec 24, #7). */
 const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** Forgetting the chosen account is a call inside the phone: signing out never waits long for it. */
+const CLEAR_TIMEOUT_MS = 3 * 1000;
 
 export type GoogleAuth = {
   /**
-   * Sign-in: Android's list of the Google accounts on the phone every time, which can also add one,
-   * then Google's consent screen for the chosen one, asking for the email and Drive together. A user
-   * who unticks Drive is still signed in (`driveGranted: false`); closing either screen is
-   * `cancelled`.
+   * Sign-in: Google's sign-in window every time, where the user picks the account, then Google's
+   * consent screen for the chosen one, asking for the email and Drive together. A user who unticks
+   * Drive is still signed in (`driveGranted: false`); closing either screen is `cancelled`.
    */
   link(): Promise<LinkedAccount>;
   /** The linked account's email, name and photo, read without asking the user. */
@@ -81,6 +94,7 @@ export function createGoogleAuth(
   fetchImpl: Fetch = fetch,
   /** The account backups go to (null = none linked): every request after linking names it. */
   linkedEmail: () => Promise<string | null> = async () => null,
+  webClientId: string = GOOGLE_WEB_CLIENT_ID,
 ): GoogleAuth {
   let token: string | null = null;
 
@@ -179,12 +193,25 @@ export function createGoogleAuth(
 
   /**
    * Which account to link. Asked every time: left to itself Google goes back to the account it used
-   * last, so after signing out there was no way to another one (Zaki, Dec 25). The list is Android's
-   * own, with "Add account" in it, so one button does both (Zaki, Dec 27). Closing it is a cancel.
-   * An older native build has no list: null, and Google picks as before.
+   * last, so after signing out there was no way to another one (Zaki, Dec 25). The window is the one
+   * behind Google's own "Sign in with Google" button, so the user picks there (Zaki, Dec 27). Closing
+   * it is a cancel and nothing else opens by itself; a window that can't show (a client not set up)
+   * opens the list. An older native build has no window: its list, or null and Google picks as before.
    */
   const chooseAccount = async (): Promise<string | null> => {
     const source = requireNative();
+    if (webClientId && source.chooseAccountInWindow) {
+      try {
+        return await withSystemScreen(() => source.chooseAccountInWindow!(webClientId));
+      } catch (e) {
+        const failure = fromNative(e);
+        if (failure.code === 'cancelled') throw failure;
+        // Nothing the user can act on, but a debug build says why the list opened instead.
+        if (__DEV__ && process.env.NODE_ENV !== 'test') {
+          console.warn(`[google-window] ${(e as Error | null)?.message ?? 'not shown'}`);
+        }
+      }
+    }
     if (!source.chooseAccount) return null;
     try {
       return await withSystemScreen(() => source.chooseAccount!());
@@ -219,6 +246,10 @@ export function createGoogleAuth(
       await native?.clearToken(stale).catch(() => undefined);
     },
     async unlink() {
+      // First and best effort, also with no token to revoke: the next sign-in starts fresh.
+      await withTimeout(CLEAR_TIMEOUT_MS, async () => native?.clearAccountChoice?.()).catch(
+        () => undefined,
+      );
       const current = token ?? (native ? await silentToken(DRIVE_SCOPES).catch(() => null) : null);
       token = null;
       if (!current) return;

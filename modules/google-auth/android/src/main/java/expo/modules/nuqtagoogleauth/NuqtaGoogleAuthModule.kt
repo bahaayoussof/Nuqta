@@ -4,6 +4,17 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.os.Handler
+import android.os.Looper
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -12,15 +23,20 @@ import com.google.android.gms.common.AccountPicker
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.util.concurrent.Executor
 
 private const val REQUEST_AUTHORIZE = 47_201
 private const val REQUEST_CHOOSE_ACCOUNT = 47_202
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
+/** The type some Google versions give the button flow's answer; the same data as the usual one. */
+private const val SIWG_CREDENTIAL_SUFFIX = "TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL"
 
 private class GoogleAuthException(code: String, message: String, cause: Throwable? = null) :
   CodedException(code, message, cause)
@@ -33,6 +49,7 @@ private class GoogleAuthException(code: String, message: String, cause: Throwabl
 class NuqtaGoogleAuthModule : Module() {
   private var pending: Promise? = null
   private var pendingChoice: Promise? = null
+  private val mainThread = Handler(Looper.getMainLooper()).let { main -> Executor { main.post(it) } }
 
   private val context
     get() = appContext.reactContext ?: throw GoogleAuthException("E_UNAVAILABLE", "No context")
@@ -49,6 +66,64 @@ class NuqtaGoogleAuthModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("NuqtaGoogleAuth")
+
+    // Google's sign-in window, the one behind its "Sign in with Google" button (Credential Manager),
+    // where the user picks the account. Like the list below it only answers the chosen email: the ID
+    // token that comes with it is dropped here, and `authorize` asks for Drive. `webClientId` is the
+    // project's "Web application" OAuth client, which Google requires here; it is not a secret.
+    // E_CANCELLED: the user closed it. E_NO_WINDOW: it could not show or finish (a client not set
+    // up), and the caller opens the list instead.
+    AsyncFunction("chooseAccountInWindow") { webClientId: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject(GoogleAuthException("E_NO_ACTIVITY", "No foreground activity"))
+        return@AsyncFunction
+      }
+      try {
+        val option = GetSignInWithGoogleOption.Builder(webClientId).build()
+        val request = GetCredentialRequest.Builder()
+          .addCredentialOption(option)
+          .build()
+        CredentialManager.create(activity).getCredentialAsync(
+          activity,
+          request,
+          null,
+          mainThread,
+          object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+            override fun onResult(result: GetCredentialResponse) {
+              val email = emailOf(result)
+              if (email.isNullOrBlank()) {
+                promise.reject(GoogleAuthException("E_NO_WINDOW", "The window gave no email"))
+              } else {
+                promise.resolve(email)
+              }
+            }
+
+            override fun onError(e: GetCredentialException) = promise.reject(windowError(e))
+          }
+        )
+      } catch (e: Exception) {
+        promise.reject(GoogleAuthException("E_NO_WINDOW", e.message ?: "Could not show the window", e))
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // Signing out: Credential Manager forgets the account chosen in the window.
+    AsyncFunction("clearAccountChoice") { promise: Promise ->
+      try {
+        CredentialManager.create(context).clearCredentialStateAsync(
+          ClearCredentialStateRequest(),
+          null,
+          mainThread,
+          object : CredentialManagerCallback<Void?, ClearCredentialException> {
+            override fun onResult(result: Void?) = promise.resolve(null)
+            override fun onError(e: ClearCredentialException) =
+              promise.reject(GoogleAuthException("E_FAILED", e.message ?: "Could not clear", e))
+          }
+        )
+      } catch (e: Exception) {
+        promise.reject(GoogleAuthException("E_FAILED", e.message ?: "Could not clear", e))
+      }
+    }
 
     // Google's list of the accounts on the phone, shown every time, also with one account: without
     // it `authorize` goes straight back to the account it used last. It only answers the chosen
@@ -152,6 +227,32 @@ class NuqtaGoogleAuthModule : Module() {
         promise.reject(toCoded(e))
       }
     }
+  }
+
+  private fun emailOf(response: GetCredentialResponse): String? {
+    val credential = response.credential as? CustomCredential ?: return null
+    val isGoogle = credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
+      credential.type.endsWith(SIWG_CREDENTIAL_SUFFIX)
+    if (!isGoogle) return null
+    // `id` is the account's email (googleid 1.1).
+    return GoogleIdTokenCredential.createFrom(credential.data).id
+  }
+
+  /**
+   * Google also answers "cancelled" when it is not the user who closed the window: a client or SHA-1
+   * that is not set up ("Account reauth failed"), or a pause after several closed ones
+   * ("temporarily blocked"). Those must open the list, not look like a press that did nothing.
+   */
+  private fun windowError(e: GetCredentialException): CodedException {
+    val message = e.message.orEmpty()
+    val closedByUser = e is GetCredentialCancellationException &&
+      !message.contains("reauth failed", ignoreCase = true) &&
+      !message.contains("temporarily blocked", ignoreCase = true)
+    return GoogleAuthException(
+      if (closedByUser) "E_CANCELLED" else "E_NO_WINDOW",
+      "${e.javaClass.simpleName}: $message",
+      e
+    )
   }
 
   private fun resolveToken(result: AuthorizationResult, promise: Promise) {
