@@ -17,7 +17,7 @@ android {
 dependencies {
   // AuthorizationClient: authorize, getAuthorizationResultFromIntent, clearToken.
   implementation "com.google.android.gms:play-services-auth:21.4.0"
-  // Google's sheet of accounts: Credential Manager, its Play services side (Android 13 and older) and
+  // Google's sign-in window: Credential Manager, its Play services side (Android 13 and older) and
   // Google's request and answer types.
   implementation "androidx.credentials:credentials:1.6.0"
   implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
