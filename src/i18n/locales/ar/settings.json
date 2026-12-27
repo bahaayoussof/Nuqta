@@ -2,18 +2,15 @@
   "sections": {
     "preferences": "التفضيلات",
     "data": "بياناتك",
-    "help": "المساعدة"
+    "app": "التطبيق"
   },
   "rows": {
     "import": "استيراد من شيت",
     "export": "تصدير الشيت",
     "account": "الحساب",
-    "homeTour": "شرح التطبيق",
     "appearance": "المظهر",
     "language": "اللغة",
-    "privacy": "سياسة الخصوصية",
     "about": "عن نُقْطَة",
-    "support": "الدعم والمساعدة",
     "deleteAccount": "حذف الحساب",
     "notifications": "الإشعارات"
   },
@@ -54,7 +51,6 @@
       "pendingBody": "دوس عشان تحفظها على Drive."
     }
   },
-  "versionLine": "نُقْطَة ⁦{{version}}⁩",
   "appearance": {
     "system": "تلقائي",
     "light": "فاتح",
@@ -79,6 +75,8 @@
     "ota": "التحديث: ⁦{{number}}⁩",
     "otaCopy": "نسخ رقم التحديث",
     "otaCopied": "اتنسخ رقم التحديث",
+    "tour": "شرح التطبيق",
+    "privacy": "سياسة الخصوصية",
     "creditsHeading": "حقوق الأيقونات",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
     "license": "رخصة ⁦CC BY 4.0⁩",
@@ -319,5 +317,20 @@
     "holdHint": "خليك دايس على زرار الحذف لحد ما يتملي.",
     "a11yHint": "بيحذف حسابك وكل بياناتك نهائيًا.",
     "cancel": "إلغاء"
+  },
+  "update": {
+    "version": "الإصدار ⁦{{number}}⁩",
+    "check": "بحث عن تحديث",
+    "searching": "بيبحث…",
+    "none": "انت على أحدث نسخة",
+    "found": "في تحديث جديد",
+    "get": "تحديث",
+    "ready": "التحديث جاهز",
+    "restart": "إعادة التشغيل",
+    "install": "تثبيت",
+    "installing": "بيثبّت…",
+    "error": "معرفناش نبحث، اتأكد من النت",
+    "retry": "حاول تاني",
+    "unavailable": "البحث مش شغال في النسخة دي"
   }
 }

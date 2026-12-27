@@ -22,6 +22,8 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { version: '2.3.4' } },
 }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+// The tour link's flags live in a query cache, which this file doesn't set up.
+jest.mock('@/features/onboarding/SectionTour', () => ({ useResetTours: () => jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
