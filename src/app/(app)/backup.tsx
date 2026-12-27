@@ -13,7 +13,6 @@ import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/toke
 import { AccountHeroCard } from '@/features/backup/AccountHeroCard';
 import { lastBackupText } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
-import { OtherAccountButton } from '@/features/backup/OtherAccountButton';
 import { SyncCard, type SyncCardProps } from '@/features/backup/SyncCard';
 import { NameSheet } from '@/features/profile/NameSheet';
 import { useSetDisplayName } from '@/features/profile/useProfile';
@@ -29,7 +28,6 @@ import {
 import { formatDateTime } from '@/lib/dates';
 import type { BackupResult } from '@/services/backup/backupService';
 import type { DriveBackup } from '@/services/backup/driveClient';
-import type { AccountSource } from '@/services/backup/googleAuth';
 import { backupHealth } from '@/services/backup/backupHealth';
 import { backupErrorKey } from '@/services/backup/errors';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
@@ -89,9 +87,9 @@ export default function BackupScreen() {
     resetEnable();
     resetRestore();
   }, [resetLink, resetBackupNow, resetEnable, resetRestore]);
-  const link = (from?: AccountSource) => {
+  const link = () => {
     clearErrors();
-    actions.link.mutate(from, { onSuccess: afterBackup });
+    actions.link.mutate(undefined, { onSuccess: afterBackup });
   };
   const signedOut = state !== undefined && !state.linkedEmail;
   useEffect(() => {
@@ -257,12 +255,11 @@ export default function BackupScreen() {
                 <GoogleButton
                   label={t('backup:screen.link')}
                   busy={actions.link.isPending}
-                  onPress={() => link()}
+                  onPress={link}
                 />
                 <Text style={[styles.caption, { color: colors.textMuted }]}>
                   {t('backup:screen.linkCaption')}
                 </Text>
-                <OtherAccountButton disabled={busy} onPress={() => link('list')} />
               </View>
             ) : (
               // Keyed: when "Restore" joins "Sign out", React Native lays the row out with the
