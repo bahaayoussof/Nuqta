@@ -94,12 +94,15 @@ export function GroupHeading({
 export function ReviewFooter({
   summary,
   alone = 0,
+  newOccasions = [],
   bottomInset,
   children,
 }: {
   summary: ReviewSummary;
   /** People from Nuqta's own file with no transactions, added too. */
   alone?: number;
+  /** The names of the occasions that will be made. */
+  newOccasions?: readonly string[];
   bottomInset: number;
   children: ReactNode;
 }) {
@@ -147,6 +150,14 @@ export function ReviewFooter({
             )}
           </Text>
         ) : null}
+        {newOccasions.length > 0 ? (
+          <Text style={[styles.caption, { color: colors.textSecondary }]}>
+            {t(`sheetImport.occasions.footer.${countForm(newOccasions.length)}`, {
+              n: newOccasions.length,
+              name: newOccasions[0],
+            })}
+          </Text>
+        ) : null}
         {summary.totals !== 'none' ? (
           <Text
             style={[
@@ -170,6 +181,8 @@ export function ReviewFooter({
 /** The state as single values, so an unchanged row stays as it is when another one changes. */
 interface ReviewRowProps extends ItemState {
   item: ImportItem;
+  /** The occasion it will be under. */
+  occasion?: string;
   onTick: (id: string, included: boolean) => void;
   onEdit: (id: string) => void;
 }
@@ -183,6 +196,7 @@ interface ReviewRowProps extends ItemState {
  */
 export const ReviewRow = memo(function ReviewRow({
   item,
+  occasion,
   issue,
   sharedName,
   recorded,
@@ -264,6 +278,17 @@ export const ReviewRow = memo(function ReviewRow({
             </Text>
           )}
         </Text>
+        {occasion !== undefined ? (
+          <View style={[styles.occasion, !ticked && styles.dim]}>
+            <Icon name="calendar" size={icon.size - spacing.space3} color={colors.textSecondary} />
+            <Text
+              numberOfLines={1}
+              style={[styles.caption, styles.occasionName, { color: colors.textSecondary }]}
+            >
+              {occasion}
+            </Text>
+          </View>
+        ) : null}
         {sharedName || recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>
             {sharedName ? t('settings:sheetImport.review.sharedName') : recordedText}
@@ -341,6 +366,8 @@ const useStyles = createStyles((t) => ({
   // Stretched text, start-aligned under the root direction (bug-007 / bug-035).
   rowText: { flex: 1, gap: 2, alignItems: 'flex-start' },
   dim: { opacity: 0.45 },
+  occasion: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
+  occasionName: { flexShrink: 1 },
   amount: {
     maxWidth: '35%',
     fontFamily: t.fontFamily,

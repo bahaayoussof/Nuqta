@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
-import { OccasionCaption } from './OccasionCaption';
+import { OccasionCaption } from '@/components/OccasionCaption';
 
 /**
  * Canonical OccasionRow (DESIGN.md §16): title over the `type • date` caption, and before a

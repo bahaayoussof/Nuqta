@@ -6,11 +6,15 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import SheetImportScreen from '@/app/(app)/sheet-import';
 import { AppHeader } from '@/components/AppHeader';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
+import { TextInput } from '@/components/TextInput';
 import i18n from '@/i18n';
+import { ChooseOccasionsSheet } from '@/features/sheetImport/ChooseOccasionsSheet';
+import { OccasionChoiceSheet } from '@/features/sheetImport/OccasionChoiceSheet';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import { GroupHeading, ReviewFooter, ReviewRow } from '@/features/sheetImport/ReviewStep';
 import { buildNotebook, type ExportPerson } from '@/features/sheetExport/notebookExport';
@@ -496,6 +500,7 @@ describe("Nuqta's own file", () => {
               id: 't1',
               person_id: persons[0].id,
               person_name: persons[0].name,
+              occasion_id: null,
               occasion_title: null,
               direction: 'RECEIVED',
               amount_minor: 50000,
@@ -555,5 +560,123 @@ describe("Nuqta's own file", () => {
     const people = await local.store.list('person');
     expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
     expect(people.find((p) => p.name === 'سامي')!.phone).toBeNull();
+  });
+});
+
+// Zaki, Dec 27: the occasions of Nuqta's own file are picked on a sheet after the columns.
+describe('a file with occasions', () => {
+  const bytes = () => {
+    const tx = (id: string, person: string, occasion: string | null, minor: number) => ({
+      id,
+      person_id: person,
+      person_name: person,
+      occasion_id: occasion,
+      occasion_title: occasion === 'o1' ? 'فرح أحمد' : occasion === 'o2' ? 'سبوع' : null,
+      direction: 'RECEIVED' as const,
+      amount_minor: minor,
+      transaction_date: '2026-05-02',
+      note: null,
+      created_at: '2026-05-02T10:00:00Z',
+    });
+    const occasion = (id: string, title: string, date: string) => ({
+      id,
+      title,
+      type: 'wedding' as const,
+      date,
+      notes: null,
+      created_at: '2026-01-01T00:00:00Z',
+    });
+    const notebook = buildNotebook(
+      [
+        { id: 'منى', name: 'منى', phone: null, relationship: null, notes: null },
+        { id: 'هدى', name: 'هدى', phone: null, relationship: null, notes: null },
+      ],
+      [tx('t1', 'منى', 'o1', 200000), tx('t2', 'هدى', 'o2', 100000), tx('t3', 'هدى', null, 500)],
+      'ar',
+      [occasion('o1', 'فرح أحمد', '2026-05-02'), occasion('o2', 'سبوع', '2026-01-10')],
+    );
+    return buildWorkbook(notebook.sheets, notebook.options);
+  };
+  const chooser = () => tree!.root.findByType(ChooseOccasionsSheet);
+  const sheet = () => chooser().findAllByType(BottomSheet)[0];
+  const pressable = (name: string) =>
+    tree!.root.findAll(
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        typeof n.props.accessibilityLabel === 'string' &&
+        n.props.accessibilityLabel.startsWith(name),
+    )[0];
+  const tap = async (name: string) => {
+    await act(async () => pressable(name).props.onPress());
+    await settle();
+  };
+  const open = async () => {
+    const file = bytes();
+    await choose(file, file.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+  };
+  const continueToReview = async () => {
+    await act(async () => sheet().props.primaryAction.onPress());
+    await settle();
+  };
+  const linked = async () => {
+    const store = local.store;
+    const occasions = await store.list('occasion');
+    const title = new Map(occasions.map((o) => [o.id, o.title]));
+    const rows = await store.listTransactionsWithNames();
+    return {
+      occasions: occasions.map((o) => o.title).sort(),
+      rows: rows.map((r) => `${r.person_name}:${title.get(r.occasion_id as string) ?? '-'}`).sort(),
+    };
+  };
+
+  test('asks which to bring, then saves them with their transactions linked', async () => {
+    await open();
+    expect(sheet().props.visible).toBe(true);
+    expect(texts()).toEqual(expect.arrayContaining(['فرح أحمد', 'سبوع', 'من غير مناسبة']));
+    await continueToReview();
+    await press('إضافة 3 معاملات');
+    expect(await linked()).toEqual({
+      occasions: ['سبوع', 'فرح أحمد'],
+      rows: ['منى:فرح أحمد', 'هدى:-', 'هدى:سبوع'],
+    });
+    expect(texts()).toContain('اتعملت مناسبتين.');
+  });
+
+  test('brings only the ticked one', async () => {
+    await open();
+    await tap(`${label('occasions.include')}, سبوع`);
+    await tap(`${label('occasions.include')}, ${label('occasions.none')}`);
+    await continueToReview();
+    await press('إضافة معاملة واحدة');
+    expect(await linked()).toEqual({ occasions: ['فرح أحمد'], rows: ['منى:فرح أحمد'] });
+  });
+
+  test('adds into the occasion that is there, or makes another when asked', async () => {
+    const existing = {
+      title: 'فرح أحمد',
+      type: 'wedding',
+      occasion_date: '2026-05-02',
+      notes: null,
+    };
+    await local.store.writeChange('occasion', 'create', 'o-existing', existing);
+    await open();
+    expect(texts()).toContain(label('occasions.existing'));
+    await tap(`فرح أحمد, ${label('occasions.addInto')}`);
+    const choice = () => chooser().findByType(OccasionChoiceSheet).findByType(BottomSheet);
+    await act(async () =>
+      choice()
+        .findAll((n) => n.props.accessibilityRole === 'radio' && n.props.onPress)[1]
+        .props.onPress(),
+    );
+    await act(async () => choice().findByType(TextInput).props.onChangeText('فرح أحمد ٢'));
+    await act(async () => choice().props.primaryAction.onPress());
+    await continueToReview();
+    await press('إضافة 3 معاملات');
+    expect(await linked()).toEqual({
+      occasions: ['سبوع', 'فرح أحمد', 'فرح أحمد ٢'],
+      rows: ['منى:فرح أحمد ٢', 'هدى:-', 'هدى:سبوع'],
+    });
   });
 });
