@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Icon } from '@/components/Icon';
 import { textLiftEm } from '@/components/opticalCentring';
@@ -35,8 +36,8 @@ interface RowState {
   /** The words at the row's end that act; none while something is under way. */
   action?: { label: string; onPress: () => void; bright?: boolean };
   spinner?: boolean;
-  /** 0–100: how much of a download fills the row. */
-  percent?: number | null;
+  /** A download is under way: 0–100, or null when how far it is can't be known. */
+  download?: number | null;
 }
 
 /**
@@ -47,8 +48,8 @@ const PREVIEW = __DEV__ && process.env.EXPO_PUBLIC_TEST_UPDATE_ROW === '1';
 
 /**
  * Settings' update row (1.2.0; Zaki, Dec 27): the version with its update number, as About reads
- * it, and at the end the words to check for an update. The same row then says how that went, fills
- * as a download comes in, and offers the restart. It uses the same update code as Home's sheet, so
+ * it, and at the end the words to check for an update. The same row then says how that went, rings
+ * its icon as a download comes in, and offers the restart. It uses the same update code as Home's sheet, so
  * what one finds or downloads the other shows too.
  */
 export function UpdateRow({ version }: { version: string }) {
@@ -99,7 +100,7 @@ function LiveRow({ number }: { number: string }) {
       percent === null
         ? t('home:update.downloading')
         : t('home:update.downloadingPercent', { percent }),
-    percent,
+    download: percent,
   });
   const found = (onPress: () => void): RowState => ({
     note: t('settings:update.found'),
@@ -184,7 +185,7 @@ function PreviewRow({ number }: { number: string }) {
       tone: 'success',
       action: word(t('settings:update.get'), true),
     },
-    { note: t('home:update.downloadingPercent', { percent: 62 }), percent: 62 },
+    { note: t('home:update.downloadingPercent', { percent: 62 }), download: 62 },
     {
       note: t('settings:update.ready'),
       tone: 'success',
@@ -211,7 +212,7 @@ function Row({
   tone = 'muted',
   action,
   spinner,
-  percent,
+  download,
 }: RowState & { number: string }) {
   const styles = useStyles();
   const colors = useColors();
@@ -230,13 +231,13 @@ function Row({
 
   return (
     <View testID="update-row" style={styles.row}>
-      {percent ? <DownloadFill percent={percent} /> : null}
       <View style={lift}>
         <Icon
           name="cloudDownload"
           size={icon.size - spacing.space1}
           color={tone === 'success' ? colors.success : colors.textSecondary}
         />
+        {download === undefined ? null : <DownloadRing percent={download} />}
       </View>
       {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
       <View accessible style={styles.labelSlot}>
@@ -273,15 +274,48 @@ function Row({
   );
 }
 
-/** How a download looks behind the row, kept on its own so the look is easy to change. */
-function DownloadFill({ percent }: { percent: number }) {
+const RING = 32;
+const RING_STROKE = 2.5;
+
+/**
+ * A download, as a ring around the row's icon (Zaki, Dec 27: look 5). Without a percent it spins:
+ * an update over the air counts files, not bytes.
+ */
+function DownloadRing({ percent }: { percent: number | null }) {
   const styles = useStyles();
   const colors = useColors();
+  const centre = RING / 2;
+  const radius = (RING - RING_STROKE) / 2;
+  const around = 2 * Math.PI * radius;
   return (
-    <View
-      testID="update-fill"
-      style={[styles.fill, { width: `${percent}%`, backgroundColor: colors.surfaceSubtle }]}
-    />
+    <View testID="update-ring" pointerEvents="none" style={styles.ring}>
+      {percent === null ? (
+        <ActivityIndicator size={RING} color={colors.success} />
+      ) : (
+        <Svg width={RING} height={RING}>
+          <Circle
+            cx={centre}
+            cy={centre}
+            r={radius}
+            fill="none"
+            stroke={colors.borderDefault}
+            strokeWidth={RING_STROKE}
+          />
+          {/* From the top, clockwise. */}
+          <Circle
+            cx={centre}
+            cy={centre}
+            r={radius}
+            fill="none"
+            stroke={colors.success}
+            strokeWidth={RING_STROKE}
+            strokeDasharray={`${(around * percent) / 100} ${around}`}
+            strokeLinecap="round"
+            transform={`rotate(-90 ${centre} ${centre})`}
+          />
+        </Svg>
+      )}
+    </View>
   );
 }
 
@@ -295,8 +329,14 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
   },
-  // The download, filling the row from its start (right in Arabic).
-  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+  // Centred on the icon and wider than it, without moving the words beside them.
+  ring: {
+    position: 'absolute',
+    top: (icon.size - spacing.space1 - RING) / 2,
+    start: (icon.size - spacing.space1 - RING) / 2,
+    width: RING,
+    height: RING,
+  },
   labelSlot: { flex: 1, alignItems: 'flex-start' },
   label: {
     fontFamily: t.fontFamily,

@@ -1,6 +1,6 @@
 // Settings' update row (1.2.0, Zaki Dec 27): every stage of the drawing, from the update stores.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 
 import { useApkUpdate } from '@/features/updates/apkUpdate';
 import * as apkUpdate from '@/features/updates/apkUpdate';
@@ -92,7 +92,7 @@ test('downloaded over the air: Restart applies it', async () => {
   expect(restart).toHaveBeenCalled();
 });
 
-test('a new APK: Update, then the row fills, then Install', async () => {
+test('a new APK: Update, then a ring around the icon, then Install', async () => {
   const download = jest.spyOn(apkUpdate, 'downloadApkUpdate').mockResolvedValue();
   const install = jest.spyOn(apkUpdate, 'applyApkUpdate').mockResolvedValue();
   useApkUpdate.setState({ phase: 'available' });
@@ -101,10 +101,23 @@ test('a new APK: Update, then the row fills, then Install', async () => {
   expect(download).toHaveBeenCalled();
   await act(async () => useApkUpdate.setState({ phase: 'downloading', percent: 62 }));
   expect(texts()).toEqual([VERSION, 'جاري التحميل 62%']);
-  expect(tree.root.findAll((n) => n.props?.testID === 'update-fill').length).toBeGreaterThan(0);
+  // The ring is drawn to 62% of its way round.
+  const dashes = tree.root
+    .findAll((n) => typeof n.props?.strokeDasharray === 'string')
+    .map((n) => n.props.strokeDasharray.split(' ').map(Number));
+  expect(dashes[0][0] / dashes[0][1]).toBeCloseTo(0.62);
+  expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
   await act(async () => useApkUpdate.setState({ phase: 'downloaded' }));
   await press('تثبيت');
   expect(install).toHaveBeenCalled();
+});
+
+test('over the air there is no percent: the ring spins and nothing is at the row end', async () => {
+  useAppUpdate.setState({ phase: 'downloading' });
+  await render();
+  expect(texts()).toEqual([VERSION, 'جاري التحميل']);
+  expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(tree.root.findAll((n) => n.props?.testID === 'update-ring').length).toBeGreaterThan(0);
 });
 
 test('a failed download offers Try again', async () => {
