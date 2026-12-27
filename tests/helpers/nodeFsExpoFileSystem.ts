@@ -9,14 +9,20 @@
  *     jest.requireActual('../../helpers/nodeFsExpoFileSystem').nodeFsExpoFileSystem(() => mockDir));
  *
  * Fault injection through `jest.requireMock('expo-file-system').__faults`: a path matching
- * `exists` / `bytes` / `delete` throws on that call (`bytes` also covers `open()`, the other way to
+ * `exists` / `bytes` / `delete` throws on that call, one matching `write` rejects (`bytes` also covers `open()`, the other way to
  * read a file's bytes); one matching `survive` ignores `delete()`.
  */
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export type FsFaults = { exists?: RegExp; bytes?: RegExp; delete?: RegExp; survive?: RegExp };
+export type FsFaults = {
+  exists?: RegExp;
+  bytes?: RegExp;
+  delete?: RegExp;
+  survive?: RegExp;
+  write?: RegExp;
+};
 
 const DOCUMENT = '<document>';
 
@@ -33,7 +39,7 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
     );
     return joined.startsWith(sqliteRoot) ? sqliteDir() + joined.slice(sqliteRoot.length) : joined;
   };
-  const fault = (op: 'exists' | 'bytes' | 'delete', p: string) => {
+  const fault = (op: 'exists' | 'bytes' | 'delete' | 'write', p: string) => {
     if (faults[op]?.test(p)) throw new Error(`injected ${op} failure: ${p}`);
   };
   const isKind = (p: string, dir: boolean) =>
@@ -52,8 +58,19 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
         ? createHash('md5').update(fs.readFileSync(this.path)).digest('hex')
         : null;
     }
-    write(bytes: Uint8Array) {
-      fs.writeFileSync(this.path, bytes);
+    /** Like expo-file-system 58: an async native call, done (or failed) on a later turn. */
+    write(bytes: Uint8Array): Promise<void> {
+      return new Promise((resolve, reject) => {
+        setImmediate(() => {
+          try {
+            fault('write', this.path);
+            fs.writeFileSync(this.path, bytes);
+            resolve();
+          } catch (e) {
+            reject(e);
+          }
+        });
+      });
     }
     /**
      * Like expo-file-system 57: an async native call. The rename happens on a later turn and the
