@@ -16,6 +16,7 @@ import { SettingsRow } from '@/components/SettingsRow';
 import { StateView } from '@/components/StateView';
 import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
+import * as notebookModule from '@/features/home/useNotebookEmpty';
 import * as occasionsModule from '@/features/occasions/useOccasions';
 import * as toastModule from '@/hooks/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
@@ -40,6 +41,7 @@ const mounted: ReactTestRenderer[] = [];
 beforeEach(() => {
   mockPush.mockClear();
   jest.spyOn(toastModule, 'useMutationToast').mockReturnValue(false);
+  jest.spyOn(notebookModule, 'useNotebookEmpty').mockReturnValue(false);
   jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: null } as never);
   jest.spyOn(backupModule, 'useLinkedAccount').mockReturnValue({ data: null } as never);
   jest.spyOn(personsModule, 'usePersonsPage').mockReturnValue({
@@ -168,4 +170,17 @@ test.each([
   act(() => rows()[1].props.onPress());
   expect(sheet().props.visible).toBe(false);
   expect(mockPush.mock.calls).toEqual([[href], ['/(app)/sheet-import']]);
+});
+
+// Zaki, Dec 27: a notebook with nothing in it yet can start from a sheet, from Home too.
+test('home, empty notebook: the sheet adds an import row under the three adds', () => {
+  jest.spyOn(notebookModule, 'useNotebookEmpty').mockReturnValue(true);
+  const tree = render(<HomeScreen />);
+  const sheet = () => tree.root.findByType(BottomSheet);
+  act(() => tree.root.findByType(Fab).props.onPress());
+  const rows = sheet().findAllByType(SettingsRow);
+  expect(rows.map((r) => r.props.label)).toEqual(['معاملة', 'شخص', 'مناسبة', 'استورد من شيت']);
+  act(() => rows[3].props.onPress());
+  expect(mockPush.mock.calls).toEqual([['/(app)/sheet-import']]);
+  expect(sheet().props.visible).toBe(false);
 });
