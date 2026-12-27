@@ -1,0 +1,6 @@
+{
+  "name": "nuqta-device-id",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gives Sentry's session count one id per phone, so a reinstall isn't counted again"
+}
