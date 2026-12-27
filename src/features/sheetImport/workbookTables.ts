@@ -31,12 +31,15 @@ export interface FileOccasion {
   type: OccasionType;
   date: string | null;
   notes: string | null;
+  /** Tells apart occasions that share name and date; null when only one has them. */
+  number: number | null;
 }
 
-/** Which occasion a transaction row names: its title and, when it has one, its date. */
+/** Which occasion a transaction row names: its title and, when it has them, date and number. */
 export interface OccasionRef {
   title: string;
   date: string | null;
+  number: number | null;
 }
 
 export interface FileOccasions {
@@ -61,6 +64,7 @@ const TOTAL = new Set(copies.map((c) => foldLabel(c.total)));
 const set = (values: readonly string[]) => new Set(values.map(foldLabel));
 const OCCASION = set(copies.map((c) => c.occasion));
 const OCCASION_DATE = set(copies.map((c) => c.occasionDate));
+const OCCASION_NUMBER = set(copies.map((c) => c.occasionNumber));
 const TYPE = set(copies.map((c) => c.type));
 const DATE = set(copies.map((c) => c.date));
 const COUNT = header('count');
@@ -88,6 +92,8 @@ const isPeopleTab = (table: SheetTable) => {
 function fileOccasions(tab: SheetTable, table: SheetTable | null): FileOccasions {
   const [title, type, date, notes] = [OCCASION, TYPE, DATE, OCCASION_NOTES].map((n) => at(tab, n));
   const day = (value: string | null) => (value === null ? null : parseSheetDate(value));
+  const count = (value: string | null) => (value === null ? null : Number(value) || null);
+  const number = at(tab, OCCASION_NUMBER);
   const list = tab.rows.flatMap(({ cells }): FileOccasion[] => {
     const shown = cell(cells, title);
     if (shown === null) return [];
@@ -97,15 +103,21 @@ function fileOccasions(tab: SheetTable, table: SheetTable | null): FileOccasions
         type: TYPE_BY_LABEL.get(foldLabel(cell(cells, type) ?? '')) ?? 'other',
         date: day(cell(cells, date)),
         notes: cell(cells, notes),
+        number: count(cell(cells, number)),
       },
     ];
   });
   const byLine = new Map<number, OccasionRef>();
   if (table) {
-    const [name, when] = [OCCASION, OCCASION_DATE].map((n) => at(table, n));
+    const [name, when, which] = [OCCASION, OCCASION_DATE, OCCASION_NUMBER].map((n) => at(table, n));
     for (const { line, cells } of table.rows) {
       const shown = cell(cells, name);
-      if (shown !== null) byLine.set(line, { title: shown, date: day(cell(cells, when)) });
+      if (shown === null) continue;
+      byLine.set(line, {
+        title: shown,
+        date: day(cell(cells, when)),
+        number: count(cell(cells, which)),
+      });
     }
   }
   return { list, byLine };

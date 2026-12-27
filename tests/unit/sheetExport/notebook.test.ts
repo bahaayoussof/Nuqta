@@ -222,16 +222,16 @@ describe('occasions (Zaki, Dec 27)', () => {
     expect(table!.rows).toHaveLength(4);
     expect(people!.size).toBe(5);
     expect(back!.list).toEqual([
-      { title: 'عيد ميلاد', type: 'birthday', date: '2026-09-09', notes: null },
-      { title: 'فرحي', type: 'wedding', date: '2026-05-02', notes: 'قاعة النيل' },
-      { title: 'فرحي', type: 'engagement', date: '2025-01-01', notes: null },
-      { title: 'سبوع مصطفى', type: 'newborn', date: null, notes: null },
+      { title: 'عيد ميلاد', type: 'birthday', date: '2026-09-09', notes: null, number: null },
+      { title: 'فرحي', type: 'wedding', date: '2026-05-02', notes: 'قاعة النيل', number: null },
+      { title: 'فرحي', type: 'engagement', date: '2025-01-01', notes: null, number: null },
+      { title: 'سبوع مصطفى', type: 'newborn', date: null, notes: null, number: null },
     ]);
     // Rows are by person name: أحمد، مصطفى، منى، then هدى, who has no occasion.
     expect([...back!.byLine]).toEqual([
-      [2, { title: 'فرحي', date: '2026-05-02' }],
-      [3, { title: 'سبوع مصطفى', date: null }],
-      [4, { title: 'فرحي', date: '2025-01-01' }],
+      [2, { title: 'فرحي', date: '2026-05-02', number: null }],
+      [3, { title: 'سبوع مصطفى', date: null, number: null }],
+      [4, { title: 'فرحي', date: '2025-01-01', number: null }],
     ]);
     // Neither new column is taken for one the import already knows.
     const targets = detectColumns(table!).map((c) => c.target);
@@ -246,6 +246,21 @@ describe('occasions (Zaki, Dec 27)', () => {
       'ignore',
       'ignore',
     ]);
+  });
+
+  it('are numbered when two share name and date, and each row says which one', () => {
+    const twins = [
+      O('a', 'فرحي', 'wedding', '2026-05-02'),
+      O('bb', 'فرحي', 'wedding', '2026-05-02'),
+    ];
+    const rows = [
+      { ...T('1', 'PAID', 100, '2026-05-02', 'فرحي', null), occasion_id: 'bb' },
+      { ...T('2', 'PAID', 200, '2026-05-02', 'فرحي', null), occasion_id: 'a' },
+    ];
+    const nb = buildNotebook(persons, rows, 'ar', twins);
+    const { occasions: back } = workbookTables(readXlsx(buildWorkbook(nb.sheets, nb.options)));
+    expect(back!.list.map((o) => o.number).sort()).toEqual([1, 2]);
+    expect([...back!.byLine.values()].map((r) => r.number)).toEqual([2, 1]);
   });
 
   it('have their own tab after the others, with counts and totals', () => {

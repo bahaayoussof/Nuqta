@@ -417,8 +417,10 @@ it('takes the occasions too, also one with no transactions', async () => {
   await exportNotebook('ar', '2026-12-27');
   const { occasions } = workbookTables(readXlsx(mockFolders.get(DOCS)![0].bytes));
   expect(occasions!.list).toEqual([
-    { title: 'فرحي', type: 'wedding', date: '2026-06-01', notes: 'قاعة النيل' },
-    { title: 'سبوع', type: 'newborn', date: null, notes: null },
+    { title: 'فرحي', type: 'wedding', date: '2026-06-01', notes: 'قاعة النيل', number: null },
+    { title: 'سبوع', type: 'newborn', date: null, notes: null, number: null },
   ]);
-  expect([...occasions!.byLine.values()]).toEqual([{ title: 'فرحي', date: '2026-06-01' }]);
+  expect([...occasions!.byLine.values()]).toEqual([
+    { title: 'فرحي', date: '2026-06-01', number: null },
+  ]);
 });

@@ -1,6 +1,7 @@
 import arOccasions from '@/i18n/locales/ar/occasions.json';
 import enOccasions from '@/i18n/locales/en/occasions.json';
 import { defaultCountry, parsePhone } from '@/lib/phone';
+import { normalizeForSearch } from '@/lib/search';
 import type { OccasionType } from '@/types/occasions';
 
 import type { Cell, SheetColumn, WorkbookOptions, WorkbookSheet } from './xlsxWriter';
@@ -18,8 +19,9 @@ import type { Cell, SheetColumn, WorkbookOptions, WorkbookSheet } from './xlsxWr
  * - Occasions (Zaki, Dec 27), only when there are any: one row per occasion, also one with no
  *   transactions, in the Occasions tab's order, with its type, date, how many transactions, the
  *   totals received and paid, and its notes. The Transactions tab then also has each occasion's
- *   date, which tells apart occasions of the same name. It stays after the other two tabs, so an
- *   older Nuqta still takes the transactions from the first.
+ *   date, which tells apart occasions of the same name. When two share name and date as well,
+ *   both tabs also number them. The tab stays after the other two, so an older Nuqta still takes
+ *   the transactions from the first.
  */
 
 export interface ExportPerson {
@@ -76,6 +78,7 @@ export const NOTEBOOK_COPY = {
     dateFormat: 'dd/mm/yyyy',
     occasionsTab: 'المناسبات',
     occasionDate: 'تاريخ المناسبة',
+    occasionNumber: 'رقم المناسبة',
     type: 'النوع',
     occasionNotes: 'ملاحظات عن المناسبة',
     types: arOccasions.types,
@@ -100,6 +103,7 @@ export const NOTEBOOK_COPY = {
     dateFormat: 'd mmm yyyy',
     occasionsTab: 'Occasions',
     occasionDate: 'Occasion date',
+    occasionNumber: 'Occasion number',
     type: 'Type',
     occasionNotes: 'Occasion notes',
     types: enOccasions.types,
@@ -142,6 +146,32 @@ function byDateDesc(a: ExportOccasion, b: ExportOccasion): number {
   return (b.date ?? '').localeCompare(a.date ?? '') || b.created_at.localeCompare(a.created_at);
 }
 
+/**
+ * Each id's number among the occasions that share its name and date, oldest first; empty when no
+ * two do. Names are compared as the import compares them.
+ */
+function sameNameNumbers(occasions: readonly ExportOccasion[]): ReadonlyMap<string, number> {
+  const groups = new Map<string, ExportOccasion[]>();
+  for (const o of occasions) {
+    const key = `${normalizeForSearch(o.title).replace(/\s+/g, '')}|${o.date}`;
+    const group = groups.get(key);
+    if (group) group.push(o);
+    else groups.set(key, [o]);
+  }
+  return new Map(
+    [...groups.values()]
+      .filter((group) => group.length > 1)
+      .flatMap((group) =>
+        [...group]
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .map((o, i) => [o.id, i + 1] as const),
+      ),
+  );
+}
+
+const numberCell = (value: number | undefined): Cell =>
+  value === undefined ? null : { kind: 'count', value };
+
 export function buildNotebook(
   persons: readonly ExportPerson[],
   transactions: readonly ExportTransaction[],
@@ -173,6 +203,7 @@ export function buildNotebook(
 
   const hasOccasions = occasions.length > 0;
   const occasionDates = new Map(occasions.map((o) => [o.id, o.date]));
+  const numbers = sameNameNumbers(occasions);
   const dateCell = (iso: string | null | undefined): Cell => (iso ? { kind: 'date', iso } : null);
 
   const txColumns: SheetColumn[] = [
@@ -182,6 +213,7 @@ export function buildNotebook(
     { header: k.paid, kind: 'money' },
     { header: k.occasion, kind: 'wrap' },
     ...(hasOccasions ? [{ header: k.occasionDate, kind: 'date' } as const] : []),
+    ...(numbers.size > 0 ? [{ header: k.occasionNumber, kind: 'count' } as const] : []),
     { header: k.notes, kind: 'wrap' },
     { header: k.relationship, kind: 'text' },
     { header: k.phone, kind: 'text' },
@@ -223,6 +255,7 @@ export function buildNotebook(
         t.direction === 'PAID' ? amount : null,
         text(t.occasion_title),
         ...(hasOccasions ? [dateCell(occasionDates.get(t.occasion_id ?? ''))] : []),
+        ...(numbers.size > 0 ? [numberCell(numbers.get(t.occasion_id ?? ''))] : []),
         text(t.note),
         text(person?.relationship),
         phoneText(person?.phone ?? null),
@@ -258,7 +291,7 @@ export function buildNotebook(
       ],
     },
   ];
-  if (hasOccasions) sheets.push(occasionSheet(occasions, transactions, language));
+  if (hasOccasions) sheets.push(occasionSheet(occasions, transactions, numbers, language));
   return {
     sheets,
     options: { rtl: language === 'ar', dateFormat: k.dateFormat },
@@ -271,6 +304,7 @@ export function buildNotebook(
 function occasionSheet(
   occasions: readonly ExportOccasion[],
   transactions: readonly ExportTransaction[],
+  numbers: ReadonlyMap<string, number>,
   language: ExportLanguage,
 ): WorkbookSheet {
   const k = NOTEBOOK_COPY[language];
@@ -293,6 +327,7 @@ function occasionSheet(
       { header: k.totalReceived, kind: 'money' },
       { header: k.totalPaid, kind: 'money' },
       { header: k.occasionNotes, kind: 'wrap' },
+      ...(numbers.size > 0 ? [{ header: k.occasionNumber, kind: 'count' } as const] : []),
     ],
     rows: [...occasions].sort(byDateDesc).map((o): Cell[] => {
       const { count, received, paid } = sums.get(o.id) ?? { count: 0, received: 0n, paid: 0n };
@@ -304,6 +339,7 @@ function occasionSheet(
         received > 0n ? { kind: 'money', minor: received, tone: 'received' } : null,
         paid > 0n ? { kind: 'money', minor: paid, tone: 'paid' } : null,
         text(o.notes),
+        ...(numbers.size > 0 ? [numberCell(numbers.get(o.id))] : []),
       ];
     }),
   };
