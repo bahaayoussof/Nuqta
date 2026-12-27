@@ -15,6 +15,7 @@ const USERS = 'count_unique(user)';
 class Refused extends Error {
   constructor(service, status) {
     super(status ? `${service} answered ${status}` : `${service} could not be reached`);
+    this.status = status;
   }
 }
 
@@ -220,7 +221,7 @@ async function run({ mode, env, fetchFn, log, now }) {
   return problems.length ? 1 : 0;
 }
 
-module.exports = { run, message, versionOf };
+module.exports = { run, message, versionOf, getJson, telegram, Refused, PROJECT };
 
 if (require.main === module) {
   run({
