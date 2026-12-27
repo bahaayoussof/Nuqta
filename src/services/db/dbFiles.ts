@@ -217,7 +217,7 @@ export async function keepBrokenStore(fileName: string, now = Date.now()): Promi
   const kept = storeFiles(`nuqta.broken-${now}.db`);
   for (const [i, file] of files.entries()) {
     const bytes = await readOrNull(file);
-    if (bytes !== null) kept[i].write(bytes);
+    if (bytes !== null) await kept[i].write(bytes);
   }
 }
 
@@ -240,7 +240,7 @@ export async function exportStoreFiles(fileName: string): Promise<boolean> {
   for (const file of storeFiles(fileName)) {
     const bytes = await readOrNull(file);
     if (bytes === null) continue;
-    folder.createFile(file.name, 'application/octet-stream').write(bytes);
+    await folder.createFile(file.name, 'application/octet-stream').write(bytes);
     saved += 1;
   }
   if (saved === 0) throw new LocalStoreError('unreadable');
