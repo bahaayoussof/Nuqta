@@ -136,7 +136,9 @@ export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
   if (version.version > SCHEMA_VERSION) throw new BackupError('newer_schema');
   await deleteDbFiles(INCOMING);
   try {
-    storeFile(INCOMING).write(bytes);
+    // `write` is an async native call: without the await the database below was opened before the
+    // bytes were there, and a restore could end on an empty store.
+    await storeFile(INCOMING).write(bytes);
   } catch (e) {
     throw toBackupError(e);
   }

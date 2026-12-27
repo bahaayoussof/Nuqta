@@ -645,6 +645,17 @@ test('restore: a store open that arrives during the swap never empties the resto
   expect(leftovers()).toEqual([]);
 });
 
+// Sentry NUQTA-A (Dec 26, 1.0.1): the downloaded backup's write is async on the phone and ran
+// unawaited, so the database was opened first: empty, it passed the checks and replaced the store.
+test('restore: the downloaded backup is on disk before it is opened', async () => {
+  await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
+  putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock);
+  await restoreLatest();
+  await closeLocalStore();
+  await openLocalStore();
+  expect(await names()).toEqual(['Basma']);
+});
+
 // Phone test (Dec 20): right after a restore the name row showed the empty placeholder, and only
 // the next start filled it from the linked Google account.
 test('restore: a backup with no name takes the linked Google name at once', async () => {

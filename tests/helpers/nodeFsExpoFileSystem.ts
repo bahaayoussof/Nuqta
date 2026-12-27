@@ -52,8 +52,25 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
         ? createHash('md5').update(fs.readFileSync(this.path)).digest('hex')
         : null;
     }
-    write(bytes: Uint8Array) {
-      fs.writeFileSync(this.path, bytes);
+    /**
+     * Like expo-file-system 58: an async native call that creates the file on a later turn. It
+     * rejects when something else created that file in between, which is what a caller that does
+     * not await it gets (on the phone, a restore that did this opened an empty database).
+     */
+    write(bytes: Uint8Array): Promise<void> {
+      const existed = fs.existsSync(this.path);
+      return new Promise((resolve, reject) => {
+        setImmediate(() => {
+          try {
+            if (!existed && fs.existsSync(this.path))
+              throw new Error('Unable to create file or directory: it already exists');
+            fs.writeFileSync(this.path, bytes);
+            resolve();
+          } catch (e) {
+            reject(e);
+          }
+        });
+      });
     }
     /**
      * Like expo-file-system 57: an async native call. The rename happens on a later turn and the
