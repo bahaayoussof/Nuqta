@@ -1,0 +1,56 @@
+name: Stats report
+
+# Sends Nuqta's numbers to the owner on Telegram at about 10:00, 16:00 and 22:00 Cairo time:
+# phones that opened the app (Sentry) and APK downloads (GitHub Releases). No server, no app
+# change. See scripts/stats-report.js.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   TELEGRAM_BOT_TOKEN  from @BotFather
+#   TELEGRAM_CHAT_ID    send /start to the bot, then run this workflow with action "chat-id"
+#   SENTRY_STATS_TOKEN  a Sentry personal token with Organization: Read and nothing else
+#
+# This repository is public, so these logs are too: the script prints no numbers, ids or tokens.
+# GitHub runs schedules only from master, can start them some minutes late, and turns them off
+# after 60 days without repository activity (turn it on again from the Actions tab).
+
+on:
+  schedule:
+    # Seven minutes past: GitHub delays, and can drop, jobs queued on the hour.
+    - cron: '7 10,16,22 * * *'
+      timezone: 'Africa/Cairo'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: '"report" sends the numbers now; "chat-id" replies to whoever messaged the bot'
+        type: choice
+        options: [report, chat-id]
+        default: report
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stats-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Send the numbers to Telegram
+    if: github.repository == 'bahaayoussof/nuqta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Send
+        env:
+          ACTION: ${{ inputs.action }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SENTRY_STATS_TOKEN: ${{ secrets.SENTRY_STATS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/stats-report.js "$ACTION"
