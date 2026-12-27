@@ -71,7 +71,7 @@
     },
     "settings": {
       "theme": { "title": "Appearance", "body": "Pick light or dark, or follow your phone." },
-      "replay": { "title": "App tour", "body": "See these tips again in every section." }
+      "replay": { "title": "App tour", "body": "It is in About Nuqta whenever you want to see it again, in every section." }
     }
   }
 }

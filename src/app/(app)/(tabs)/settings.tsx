@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
@@ -24,12 +24,13 @@ import {
   useBackupState,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
-import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
+import { SectionTour } from '@/features/onboarding/SectionTour';
 import {
   useNotificationsState,
   useSetNotifications,
 } from '@/features/notifications/useNotifications';
 import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
+import { UpdateRow } from '@/features/updates/UpdateRow';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
@@ -41,12 +42,12 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 /**
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
  * last backup in it, the preferences, "Your data" with import from a sheet and export to one (the
- * export saves from its row), the rows about the app (with its tour again), and last, on its own,
- * a red "Delete account" row (a sheet whose confirm is held for two seconds). Rows of 46, gaps of
- * 12 and 4 under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B).
- * Language switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google
- * account and backup screen. The very last line is the app's version, as About reads it, with no
- * update number (Zaki, Dec 26).
+ * export saves from its row), "The app" with the update row and About, and last, "Delete account"
+ * as red words alone (a sheet whose confirm is held for two seconds). Rows of 46, gaps of 12 and 4
+ * under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B). Language
+ * switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google account
+ * and backup screen. The app tour and the privacy policy are on About, and help is its "Contact"
+ * (Zaki, Dec 27).
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -59,13 +60,12 @@ export default function SettingsScreen() {
   const { data: backupState } = useBackupState();
   const identity = useAccountIdentity();
   const actions = useBackupActions();
-  const resetTours = useResetTours();
   const notifications = useNotificationsState().data;
   const setNotifications = useSetNotifications();
   const notificationsOn = notifications?.status === 'on';
   const notificationsBlocked = notifications?.status === 'blocked';
   const themeRef = useRef<ViewInstance>(null);
-  const replayRef = useRef<ViewInstance>(null);
+  const aboutRef = useRef<ViewInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   // "today" / "N days ago", and whether something here is not backed up yet, are read again each
   // time the tab comes into view: it stays mounted while people and transactions change elsewhere.
@@ -207,61 +207,31 @@ export default function SettingsScreen() {
               ]}
             </FormGroup>
           </Section>
-          <Section title={t('settings:sections.help')}>
+          <Section title={t('settings:sections.app')}>
             <FormGroup>
               {[
-                <SettingsRow
-                  short
-                  key="about"
-                  icon="book"
-                  label={t('settings:rows.about')}
-                  onPress={() => router.push('/(app)/about' as Href)}
-                />,
-                // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
-                <View key="homeTour" ref={replayRef} collapsable={false}>
+                <UpdateRow key="update" version={version} />,
+                <View key="about" ref={aboutRef} collapsable={false}>
                   <SettingsRow
                     short
-                    icon="info"
-                    label={t('settings:rows.homeTour')}
-                    onPress={() => {
-                      // Every section's tour shows again; Home's runs first.
-                      resetTours();
-                      router.navigate('/(app)/(tabs)' as Href);
-                    }}
+                    icon="book"
+                    label={t('settings:rows.about')}
+                    onPress={() => router.push('/(app)/about' as Href)}
                   />
                 </View>,
-                <SettingsRow
-                  short
-                  key="support"
-                  icon="support"
-                  label={t('settings:rows.support')}
-                  onPress={() => router.push('/(app)/support' as Href)}
-                />,
-                <SettingsRow
-                  short
-                  key="privacy"
-                  icon="shield"
-                  label={t('settings:rows.privacy')}
-                  onPress={() => router.push('/(app)/privacy' as Href)}
-                />,
               ]}
             </FormGroup>
           </Section>
-          {/* Danger zone: one red row on its own at the very bottom, no heading (owner, Dec 17). */}
-          <FormGroup>
-            <SettingsRow
-              short
-              icon="alert"
-              destructive
-              label={t('settings:rows.deleteAccount')}
-              onPress={() => setConfirmDelete(true)}
-            />
-          </FormGroup>
-          {version ? (
-            <Text style={[styles.version, { color: colors.textMuted }]}>
-              {t('settings:versionLine', { version })}
+          {/* Danger zone: red words alone at the very bottom, no card or icon (Zaki, Dec 27). */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfirmDelete(true)}
+            style={styles.delete}
+          >
+            <Text style={[styles.deleteLink, { color: colors.destructive }]}>
+              {t('settings:rows.deleteAccount')}
             </Text>
-          ) : null}
+          </Pressable>
         </View>
       </AppScrollView>
       {notebookExport.sheet}
@@ -326,7 +296,7 @@ export default function SettingsScreen() {
             scroll: 'top',
           },
           {
-            target: replayRef,
+            target: aboutRef,
             title: t('common:tour.settings.replay.title'),
             body: t('common:tour.settings.replay.body'),
             radius: radius.lg,
@@ -391,12 +361,16 @@ const useStyles = createStyles((t) => ({
   },
   holdRow: { flexDirection: 'row', gap: spacing.space3 },
   holdSlot: { flex: 1 },
-  // The app's version under everything, small and centred (Zaki, Dec 26).
-  version: {
+  delete: {
     alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.space4,
+  },
+  deleteLink: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-    fontWeight: t.typography.caption.fontWeight,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    fontWeight: '500',
   },
 }));

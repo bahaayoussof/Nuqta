@@ -84,6 +84,8 @@ interface ApkUpdateState {
   release: ApkRelease | null;
   fileUri: string | null;
   lastCheckAt: number | null;
+  /** The last check got no answer from GitHub (offline, rate limit, a timeout). */
+  checkFailed: boolean;
   failedStep: 'download' | 'install' | 'open' | null;
   /** No native module: the version whose link was opened this launch isn't offered again. */
   openedVersion: string | null;
@@ -102,6 +104,7 @@ const initial: ApkUpdateState = {
   release: null,
   fileUri: null,
   lastCheckAt: null,
+  checkFailed: false,
   failedStep: null,
   openedVersion: null,
   awaitingPermission: false,
@@ -398,10 +401,11 @@ async function check(now: number): Promise<void> {
   } catch {
     // Offline, rate-limited or no answer: say nothing, and don't count it, so the next return to
     // the app checks again.
+    useApkUpdate.setState({ checkFailed: true });
     return;
   }
   // GitHub answered: this counts as a check.
-  useApkUpdate.setState({ lastCheckAt: now });
+  useApkUpdate.setState({ lastCheckAt: now, checkFailed: false });
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
     // Up to date: an APK left from the update that installed it (or an older one) can go.

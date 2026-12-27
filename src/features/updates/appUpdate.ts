@@ -46,6 +46,8 @@ const SIZE_CHECK_TIMEOUT_MS = 10_000;
 interface AppUpdateState {
   phase: AppUpdatePhase;
   lastCheckAt: number | null;
+  /** The last check got no answer (offline, or the update server didn't respond). */
+  checkFailed: boolean;
   /** The size of a `large` update, in bytes. */
   sizeBytes: number | null;
   /** The user tapped Download on a big update: Try again downloads it without asking again. */
@@ -57,6 +59,7 @@ interface AppUpdateState {
 export const useAppUpdate = create<AppUpdateState>(() => ({
   phase: 'idle',
   lastCheckAt: null,
+  checkFailed: false,
   sizeBytes: null,
   approved: false,
   tapped: false,
@@ -161,7 +164,7 @@ async function checkAndDownload(now: number): Promise<void> {
   } catch {
     // Offline or the server is unreachable: say nothing, try again on a later check.
   }
-  useAppUpdate.setState({ lastCheckAt: now });
+  useAppUpdate.setState({ lastCheckAt: now, checkFailed: check === null });
   if (!check?.isAvailable) {
     useAppUpdate.setState({ tapped: false });
     return;
