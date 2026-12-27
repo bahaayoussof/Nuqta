@@ -56,8 +56,8 @@ export function useNotebookExport(): {
   const contents = useQuery({
     queryKey: ['sheetExport', 'contents'],
     queryFn: async () => {
-      const { persons, transactions } = await readExportData();
-      return persons.length + transactions.length;
+      const { persons, transactions, occasions } = await readExportData();
+      return persons.length + transactions.length + occasions.length;
     },
     networkMode: 'always',
     gcTime: 0,
