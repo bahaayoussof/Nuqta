@@ -54,7 +54,7 @@ import { eraseDevice, KEPT_KEYS } from '@/services/backup/eraseDevice';
 import { fileChunkReader, SNAPSHOT, takeSnapshot } from '@/services/backup/storeFiles';
 import type { Db } from '@/services/db/db';
 import * as dbFiles from '@/services/db/dbFiles';
-import { deleteDbFiles } from '@/services/db/dbFiles';
+import { deleteDbFiles, exportStoreFiles } from '@/services/db/dbFiles';
 import {
   closeLocalStore,
   createLocalStore,
@@ -2018,4 +2018,36 @@ test('restoring over a notebook that does not open keeps its file until the acco
 
   await deleteAccount();
   expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual([]);
+});
+
+// `File.write` is async on the phone: unawaited, a failed copy went unnoticed.
+test('a copy of the unopened file that cannot be written stops the restore', async () => {
+  await linkDrive(deps);
+  await putPerson(requireCurrentStore().db, 'a', 'علي', 1);
+  await backupNow();
+  await closeLocalStore();
+  for (const side of ['-wal', '-shm']) rmSync(join(mockDir, `nuqta.db${side}`), { force: true });
+  writeFileSync(join(mockDir, 'nuqta.db'), 'not a database');
+  await expect(openLocalStore()).rejects.toMatchObject({ category: 'unreadable' });
+
+  const { __faults } = jest.requireMock('expo-file-system');
+  __faults.write = /nuqta\.broken-/;
+  try {
+    await expect(restoreLatest()).rejects.toBeInstanceOf(BackupError);
+  } finally {
+    delete __faults.write;
+  }
+  expect(readFileSync(join(mockDir, 'nuqta.db'), 'utf8')).toBe('not a database');
+});
+
+test('save a copy: a file that cannot be written is not reported as saved', async () => {
+  const { Directory } = jest.requireMock('expo-file-system');
+  Directory.pickDirectoryAsync = async () => ({
+    createFile: () => ({ write: () => Promise.reject(new Error('disk full')) }),
+  });
+  try {
+    await expect(exportStoreFiles('nuqta.db')).rejects.toThrow('disk full');
+  } finally {
+    delete Directory.pickDirectoryAsync;
+  }
 });
