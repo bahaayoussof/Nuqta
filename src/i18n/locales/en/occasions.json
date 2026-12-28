@@ -97,7 +97,6 @@
     "confirm": "Delete"
   },
   "toast": {
-    "saved": "Occasion saved",
     "deleted": "Occasion deleted"
   },
   "errors": {

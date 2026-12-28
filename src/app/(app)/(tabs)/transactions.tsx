@@ -88,7 +88,6 @@ export default function TransactionsScreen() {
     label: t('filter.chip', { label: directionLabel(value), n: counts[value] }),
   }));
 
-  const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
   const openRecord = () => router.push('/transaction/new' as Href);
   // With nothing listed yet, the FAB offers the import too.
@@ -185,7 +184,6 @@ export default function TransactionsScreen() {
           renderItem={renderItem}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />

@@ -95,8 +95,7 @@ export default function OccasionsScreen() {
   } = useOccasionsPage({ query: deferredQuery, today });
   const occasionProps = useOccasionProps();
 
-  // "تم حفظ المناسبة" / "تم حذف المناسبة" after returning from a save or a delete.
-  const saved = useMutationToast(occasionsMutationKeys.save);
+  // "تم حذف المناسبة" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
   const { hint, dismiss } = useAddHint('occasions', !loading && !error && totalAll === 0);
@@ -209,7 +208,6 @@ export default function OccasionsScreen() {
           }
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} halo={hint} />

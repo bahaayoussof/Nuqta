@@ -41,11 +41,7 @@ import {
 } from '@/theme/tokens';
 import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
-import {
-  occasionsMutationKeys,
-  useArchiveOccasion,
-  useOccasion,
-} from '@/features/occasions/useOccasions';
+import { useArchiveOccasion, useOccasion } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
@@ -235,8 +231,6 @@ export default function OccasionDetailsScreen() {
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [query, setQuery] = useState('');
-  const saved = useMutationToast(occasionsMutationKeys.save);
-  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
 
   const subtitle = occasion
@@ -413,8 +407,6 @@ export default function OccasionDetailsScreen() {
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
-          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
           <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         </ToastOverlay>
       </View>

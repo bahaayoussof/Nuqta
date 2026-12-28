@@ -105,8 +105,7 @@ export default function PersonsScreen() {
     setFilter('all');
   };
 
-  // "تم حفظ الشخص" / "تم حذف الشخص" after returning from a save or a delete.
-  const saved = useMutationToast(personsMutationKeys.save);
+  // "تم حذف الشخص" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(personsMutationKeys.archive);
 
   const openAddPerson = () => router.push('/person/new' as Href);
@@ -192,7 +191,6 @@ export default function PersonsScreen() {
           renderItem={renderItem}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
