@@ -412,27 +412,42 @@ export async function createLocalStore(db: Db) {
         const pattern = `%${escapeLikePattern(search)}%`;
         args.push(pattern, pattern);
       }
-      if (params.status && params.status !== 'all') {
+      // A status filter compares every person's balance, so it sums the whole history. Without
+      // one, the page is picked first and only its people's transactions are summed.
+      const byStatus = params.status !== undefined && params.status !== 'all';
+      if (byStatus) {
         const op = params.status === 'positive' ? '>' : params.status === 'negative' ? '<' : '=';
         where.push(
           `(CAST(COALESCE(bal.received, '0') AS INTEGER) - CAST(COALESCE(bal.paid, '0') AS INTEGER)) ${op} 0`,
         );
       }
-      const rows = await db.getAllAsync<
-        LocalRecord & { received: string; paid: string; total: number }
-      >(
-        `WITH bal AS (
+      const balances = (only = '') =>
+        `bal AS (
            SELECT person_id,
                   CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
                   CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
-             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
-         )
-         SELECT p.*, COALESCE(bal.received, '0') AS received, COALESCE(bal.paid, '0') AS paid,
-                COUNT(*) OVER() AS total
-           FROM persons p LEFT JOIN bal ON bal.person_id = p.id
-          WHERE ${where.join(' AND ')}
-          ORDER BY p.name_norm ASC, p.name ASC, p.id ASC
-          LIMIT ? OFFSET ?`,
+             FROM transactions WHERE archived_at IS NULL ${only} GROUP BY person_id
+         )`;
+      const sums = `COALESCE(bal.received, '0') AS received, COALESCE(bal.paid, '0') AS paid`;
+      const order = (from: string) => `${from}.name_norm ASC, ${from}.name ASC, ${from}.id ASC`;
+      const matched = `FROM persons p ${byStatus ? 'LEFT JOIN bal ON bal.person_id = p.id' : ''}
+          WHERE ${where.join(' AND ')}`;
+      const rows = await db.getAllAsync<
+        LocalRecord & { received: string; paid: string; total: number }
+      >(
+        byStatus
+          ? `WITH ${balances()}
+             SELECT p.*, ${sums}, COUNT(*) OVER() AS total ${matched}
+              ORDER BY ${order('p')}
+              LIMIT ? OFFSET ?`
+          : `WITH page AS (
+               SELECT p.*, COUNT(*) OVER() AS total ${matched}
+                ORDER BY ${order('p')}
+                LIMIT ? OFFSET ?
+             ), ${balances('AND person_id IN (SELECT id FROM page)')}
+             SELECT page.*, ${sums}
+               FROM page LEFT JOIN bal ON bal.person_id = page.id
+              ORDER BY ${order('page')}`,
         [...args, limit, offset],
       );
       if (rows.length > 0) return { items: rows, total: rows[0].total };
@@ -440,15 +455,7 @@ export async function createLocalStore(db: Db) {
       // the total — count the matches directly instead of reporting 0 (a 0 total would make
       // the tab think the search matches nothing and corrupt its paging state).
       const [countRow] = await db.getAllAsync<{ n: number }>(
-        `WITH bal AS (
-           SELECT person_id,
-                  CAST(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END) AS TEXT) AS received,
-                  CAST(sum(CASE WHEN direction = 'PAID' THEN amount_minor ELSE 0 END) AS TEXT) AS paid
-             FROM transactions WHERE archived_at IS NULL GROUP BY person_id
-         )
-         SELECT count(*) AS n
-           FROM persons p LEFT JOIN bal ON bal.person_id = p.id
-          WHERE ${where.join(' AND ')}`,
+        `${byStatus ? `WITH ${balances()}` : ''} SELECT count(*) AS n ${matched}`,
         args,
       );
       return { items: rows, total: countRow.n };

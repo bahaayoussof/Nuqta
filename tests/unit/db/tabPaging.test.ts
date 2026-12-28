@@ -107,6 +107,27 @@ describe('persons page', () => {
     expect((await listPersonsPage({ limit: 3, offset: 9 })).total).toBe(9);
   });
 
+  it('each page sums its own people’s transactions, as the status filter’s full sum does', async () => {
+    await seedPersons();
+    const sums = (page: Awaited<ReturnType<typeof local.store.listPersonsPage>>) =>
+      Object.fromEntries(page.items.map((p) => [p.name, `${p.received}/${p.paid}`]));
+    const small = [0, 3, 6].map((offset) => local.store.listPersonsPage({ limit: 3, offset }));
+    const paged = Object.assign({}, ...(await Promise.all(small)).map(sums));
+    expect(paged).toMatchObject({
+      أحمد: '100000/0',
+      إبراهيم: '0/50000',
+      آدم: '20000/20000',
+      خالد: '0/0',
+    });
+    for (const status of ['positive', 'negative', 'settled'] as const) {
+      expect(paged).toMatchObject(sums(await local.store.listPersonsPage({ status })));
+    }
+    // A search picks the people first too: theirs are the only sums.
+    expect(sums(await local.store.listPersonsPage({ query: 'ادم' }))).toEqual({
+      آدم: '20000/20000',
+    });
+  });
+
   it('search folds Arabic the client way: hamza, tashkeel, tatweel, Arabic-Indic digits', async () => {
     const persons = await seedPersons();
     const oracle = [...persons].sort(bySqlOrder);
