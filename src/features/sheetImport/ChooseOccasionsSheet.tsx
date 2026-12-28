@@ -38,7 +38,14 @@ type Line =
       totalMinor: bigint;
       last: boolean;
     }
-  | { kind: 'row'; key: string; item: ImportItem; recorded: boolean; last: boolean };
+  | {
+      kind: 'row';
+      key: string;
+      item: ImportItem;
+      recorded: boolean;
+      lostOccasion: string | undefined;
+      last: boolean;
+    };
 
 /**
  * After the columns, when the file has Nuqta's Occasions tab (Zaki, Dec 27): which occasions to
@@ -129,6 +136,7 @@ export function ChooseOccasionsSheet({
         key: `${key}/${item.id}`,
         item,
         recorded: itemState(item, context).recorded !== null,
+        lostOccasion: index.unmatched.get(item.line),
         last: i === own.length - 1,
       })),
     ];
@@ -189,7 +197,7 @@ export function ChooseOccasionsSheet({
               </View>
             ) : (
               <GroupedRow first={false} last={line.last}>
-                <Row item={line.item} recorded={line.recorded} />
+                <Row item={line.item} recorded={line.recorded} lostOccasion={line.lostOccasion} />
               </GroupedRow>
             )
           }
@@ -328,7 +336,15 @@ function Head({
 }
 
 /** One of an occasion's transactions, to look at: the ticks are the review's. */
-const Row = memo(function Row({ item, recorded }: { item: ImportItem; recorded: boolean }) {
+const Row = memo(function Row({
+  item,
+  recorded,
+  lostOccasion,
+}: {
+  item: ImportItem;
+  recorded: boolean;
+  lostOccasion: string | undefined;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation(['settings', 'transactions']);
@@ -346,6 +362,11 @@ const Row = memo(function Row({ item, recorded }: { item: ImportItem; recorded: 
         <Text style={[styles.caption, { color: paid ? colors.paid : colors.received }]}>
           {t(paid ? 'transactions:direction.paid' : 'transactions:direction.received')}
         </Text>
+        {lostOccasion !== undefined ? (
+          <Text style={[styles.caption, { color: colors.warning }]}>
+            {t('sheetImport.occasions.unclear', { name: lostOccasion })}
+          </Text>
+        ) : null}
         {recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>
             {t('sheetImport.occasions.recorded')}
