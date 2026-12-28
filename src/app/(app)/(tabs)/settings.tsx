@@ -47,7 +47,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  * under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B). Language
  * switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google account
  * and backup screen. The app tour and the privacy policy are on About, and help is its "Contact"
- * (Zaki, Dec 27).
+ * (Zaki, Dec 27). No row has an icon; the account hero keeps its picture (Zaki, Dec 28).
  */
 export default function SettingsScreen() {
   const styles = useStyles();
@@ -118,7 +118,6 @@ export default function SettingsScreen() {
               {[
                 <View key="appearance" ref={themeRef} collapsable={false}>
                   <PreferenceRow
-                    icon="palette"
                     label={t('settings:rows.appearance')}
                     control={
                       <SegmentedControl<AppearanceChoice>
@@ -137,7 +136,6 @@ export default function SettingsScreen() {
                 </View>,
                 <PreferenceRow
                   key="language"
-                  icon="language"
                   label={t('settings:rows.language')}
                   control={
                     <SegmentedControl<AppLanguage>
@@ -155,14 +153,12 @@ export default function SettingsScreen() {
                   }
                 />,
                 // One switch for both notifications (1.2.0, Zaki Dec 26), with no words under it
-                // (Zaki, Dec 28). Blocked by Android: the switch shows off, the bell turns amber,
-                // and turning it on opens Android's settings for Nuqta.
+                // (Zaki, Dec 28). Blocked by Android: the switch shows off, and turning it on opens
+                // Android's settings for Nuqta.
                 <SettingsRow
                   short
                   key="notifications"
-                  icon="bell"
                   label={t('settings:rows.notifications')}
-                  warning={notificationsBlocked}
                   trailing={
                     <Toggle
                       value={notificationsOn}
@@ -186,14 +182,12 @@ export default function SettingsScreen() {
                 <SettingsRow
                   short
                   key="import"
-                  icon="import"
                   label={t('settings:rows.import')}
                   onPress={() => router.push('/(app)/sheet-import' as Href)}
                 />,
                 <SettingsRow
                   short
                   key="export"
-                  icon="export"
                   label={t('settings:rows.export')}
                   caption={notebookExport.exportRow.caption}
                   onPress={notebookExport.exportRow.onPress}
@@ -208,7 +202,6 @@ export default function SettingsScreen() {
                 <View key="about" ref={aboutRef} collapsable={false}>
                   <SettingsRow
                     short
-                    icon="book"
                     label={t('settings:rows.about')}
                     onPress={() => router.push('/(app)/about' as Href)}
                   />
