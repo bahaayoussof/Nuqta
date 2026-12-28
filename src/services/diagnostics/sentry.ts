@@ -8,7 +8,9 @@
 // Deliberately error monitoring ONLY: no tracing, profiling, session replay, feedback widget or
 // logs. Replay would record the screen (names, amounts); tracing spans carry route params; log
 // capture could carry record contents. `sendDefaultPii` stays false and the app never calls
-// `Sentry.setUser`: reports carry no identity.
+// `Sentry.setUser`: JS reports carry no identity. The one identifier is the id Sentry counts phones
+// by, a hash of the Android ID written by modules/device-id before the SDK starts. The native SDK
+// also puts it on native crash reports, which don't pass `beforeSend`.
 //
 // PII scrubbing: the app never puts record contents (names, phone numbers, amounts) into an
 // error's message — errors carry codes, not data — and `scrubSentryEvent` is the second line of
