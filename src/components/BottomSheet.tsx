@@ -53,6 +53,11 @@ export interface BottomSheetProps {
   /** A small icon at the title's start, centred on its first line (export: saved or not). */
   titleIcon?: ReactNode;
   subtitle?: string;
+  /**
+   * The title centred, with no ✕ (the notifications ask: Zaki, Dec 28). Its cancel button,
+   * Android back and a scrim tap still close it.
+   */
+  centredTitle?: boolean;
   closeAccessibilityLabel: string;
   onClose: () => void;
   /** The body; it sits in one card under the header and scrolls inside it. */
@@ -103,6 +108,7 @@ export function BottomSheet({
   titleNote,
   titleIcon,
   subtitle,
+  centredTitle = false,
   closeAccessibilityLabel,
   onClose,
   children,
@@ -301,12 +307,19 @@ export function BottomSheet({
                   {titleIcon}
                 </View>
               ) : null}
-              <View style={[styles.titleBox, titleNote ? styles.titleWithNote : null]}>
+              <View
+                style={[
+                  styles.titleBox,
+                  titleNote ? styles.titleWithNote : null,
+                  centredTitle && styles.titleBoxCentred,
+                ]}
+              >
                 <Text
                   accessibilityRole="header"
                   style={[
                     styles.title,
                     smallTitle && styles.titleSmall,
+                    centredTitle && styles.titleCentred,
                     { color: colors.textPrimary },
                   ]}
                 >
@@ -316,17 +329,19 @@ export function BottomSheet({
                   <Text style={[styles.titleNote, { color: colors.textMuted }]}>{titleNote}</Text>
                 ) : null}
               </View>
-              <Pressable
-                onPress={close}
-                accessibilityRole="button"
-                accessibilityLabel={closeAccessibilityLabel}
-                hitSlop={spacing.space2}
-                accessibilityState={{ disabled: busy }}
-                // Faded while it can't close (an export saving, a delete running).
-                style={[styles.close, busy && styles.closeBusy]}
-              >
-                <Icon name="close" size={spacing.space4 + 2} color={colors.textSecondary} />
-              </Pressable>
+              {centredTitle ? null : (
+                <Pressable
+                  onPress={close}
+                  accessibilityRole="button"
+                  accessibilityLabel={closeAccessibilityLabel}
+                  hitSlop={spacing.space2}
+                  accessibilityState={{ disabled: busy }}
+                  // Faded while it can't close (an export saving, a delete running).
+                  style={[styles.close, busy && styles.closeBusy]}
+                >
+                  <Icon name="close" size={spacing.space4 + 2} color={colors.textSecondary} />
+                </Pressable>
+              )}
             </View>
             {subtitle ? (
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
@@ -422,11 +437,17 @@ const useStyles = createStyles((t) => ({
     flex: 1,
     alignItems: 'flex-start',
   },
+  titleBoxCentred: {
+    alignItems: 'center',
+  },
   title: {
     fontFamily: t.fontFamily,
     fontSize: 18,
     lineHeight: TITLE_LINE,
     fontWeight: t.typography.headline.fontWeight,
+  },
+  titleCentred: {
+    textAlign: 'center',
   },
   // The same line height, so the ✕ stays centred on it.
   titleSmall: {

@@ -23,13 +23,10 @@
     "blocked": "Off in Android settings",
     "blockedHint": "Opens Android's settings for Nuqta",
     "ask": {
-      "title": "Can we send you notifications?",
-      "update": "When a new Nuqta version is out",
-      "updateHint": "Once per version",
-      "backup": "If your notebook goes without a backup",
-      "backupHint": "Every 7 days until it is backed up",
-      "note": "No ads, nothing else. Turn them off in Settings anytime.",
-      "turnOn": "Turn on notifications",
+      "title": "Turn on notifications?",
+      "update": "New version",
+      "backup": "Backup reminder",
+      "turnOn": "Turn on",
       "notNow": "Not now"
     },
     "channels": {
