@@ -24,6 +24,19 @@ export type StoreFileBytes = {
 const MAGIC = 'SQLite format 3\0';
 const WAL_HEADER = 32;
 const FRAME_HEADER = 24;
+/** How much of the -wal is read at once, so a large one is never in memory whole. */
+export const WAL_CHUNK = 256 * 1024;
+
+/** The -wal, read front to back: each call gives the next `length` bytes, fewer only at its end. */
+type WalSource = { length: number; read: (length: number) => Uint8Array };
+
+const walFromBytes = (bytes: Uint8Array): WalSource => {
+  let at = 0;
+  return {
+    length: bytes.length,
+    read: (length) => bytes.subarray(at, (at += length)),
+  };
+};
 
 const u32 = (b: Uint8Array, o: number) =>
   ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
@@ -58,34 +71,47 @@ function checksum(view: DataView, from: number, to: number, le: boolean, s: [num
  * Frames are read strictly in order; the first incomplete / zero-page / salt- or checksum-
  * mismatched frame ends the log. Only frames up to the last commit before it count.
  */
-function versionWithWal(main: Uint8Array, pageSize: number, wal: Uint8Array): number | null {
+function versionWithWal(main: Uint8Array, pageSize: number, wal: WalSource): number | null {
   if (wal.length < WAL_HEADER) return null;
-  const magic = u32(wal, 0);
+  const header = wal.read(WAL_HEADER);
+  if (header.length < WAL_HEADER) return null;
+  const magic = u32(header, 0);
   if (magic !== 0x377f0682 && magic !== 0x377f0683) return null;
-  if (u32(wal, 4) !== 3007000 || u32(wal, 8) !== pageSize) return null;
-  const view = new DataView(wal.buffer, wal.byteOffset, wal.byteLength);
+  if (u32(header, 4) !== 3007000 || u32(header, 8) !== pageSize) return null;
+  const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
   const le = magic === 0x377f0682;
-  let sum = checksum(view, 0, 24, le, [0, 0]);
-  if (sum[0] !== u32(wal, 24) || sum[1] !== u32(wal, 28)) return null;
+  let sum = checksum(view(header), 0, 24, le, [0, 0]);
+  if (sum[0] !== u32(header, 24) || sum[1] !== u32(header, 28)) return null;
 
   let version = u32(main, 60);
   let uncommitted: number | null = null; // page 1's user_version written since the last commit
-  for (
-    let off = WAL_HEADER;
-    off + FRAME_HEADER + pageSize <= wal.length;
-    off += FRAME_HEADER + pageSize
-  ) {
-    const pgno = u32(wal, off);
-    if (pgno === 0 || u32(wal, off + 8) !== u32(wal, 16) || u32(wal, off + 12) !== u32(wal, 20))
-      break;
-    sum = checksum(view, off, off + 8, le, sum);
-    sum = checksum(view, off + FRAME_HEADER, off + FRAME_HEADER + pageSize, le, sum);
-    if (sum[0] !== u32(wal, off + 16) || sum[1] !== u32(wal, off + 20)) break;
-    if (pgno === 1) uncommitted = u32(wal, off + FRAME_HEADER + 60);
-    if (u32(wal, off + 4) !== 0 && uncommitted !== null) {
-      version = uncommitted;
-      uncommitted = null;
+  const frame = FRAME_HEADER + pageSize;
+  const framesPerChunk = Math.max(1, Math.floor(WAL_CHUNK / frame));
+  let left = Math.floor((wal.length - WAL_HEADER) / frame); // whole frames only
+  while (left > 0) {
+    const frames = Math.min(left, framesPerChunk);
+    const chunk = wal.read(frames * frame);
+    // Less than the file's size says is there: a failed read, not the end of the log.
+    if (chunk.length < frames * frame) return null;
+    const chunkView = view(chunk);
+    for (let off = 0; off < chunk.length; off += frame) {
+      const pgno = u32(chunk, off);
+      if (
+        pgno === 0 ||
+        u32(chunk, off + 8) !== u32(header, 16) ||
+        u32(chunk, off + 12) !== u32(header, 20)
+      )
+        return version;
+      sum = checksum(chunkView, off, off + 8, le, sum);
+      sum = checksum(chunkView, off + FRAME_HEADER, off + frame, le, sum);
+      if (sum[0] !== u32(chunk, off + 16) || sum[1] !== u32(chunk, off + 20)) return version;
+      if (pgno === 1) uncommitted = u32(chunk, off + FRAME_HEADER + 60);
+      if (u32(chunk, off + 4) !== 0 && uncommitted !== null) {
+        version = uncommitted;
+        uncommitted = null;
+      }
     }
+    left -= frames;
   }
   return version;
 }
@@ -96,7 +122,7 @@ function versionWithWal(main: Uint8Array, pageSize: number, wal: Uint8Array): nu
  */
 function classify(
   main: MainHeader | null,
-  { wal, journal, shm }: Omit<StoreFileBytes, 'main'>,
+  { wal, journal, shm }: { wal: WalSource | null } & Pick<StoreFileBytes, 'journal' | 'shm'>,
 ): SchemaVersion {
   try {
     if (!main && !wal && !journal && !shm) return 'absent'; // C1
@@ -114,7 +140,11 @@ function classify(
 
 /** Pure classification of the four store files (research R1 C1–C9). Never throws. */
 export function schemaVersionFromBytes({ main, ...rest }: StoreFileBytes): SchemaVersion {
-  return classify(main && { header: main.subarray(0, HEADER), length: main.length }, rest);
+  const { wal } = rest;
+  return classify(main && { header: main.subarray(0, HEADER), length: main.length }, {
+    ...rest,
+    wal: wal && walFromBytes(wal),
+  });
 }
 
 /**
@@ -151,17 +181,30 @@ function storeFiles(fileName: string): File[] {
  * connection; any existence or read error → 'unreadable'.
  */
 export async function readSchemaVersion(fileName: string): Promise<SchemaVersion> {
+  let handle: ReturnType<File['open']> | null = null;
   try {
     const [main, wal, journal, shm] = storeFiles(fileName);
-    // ponytail: whole -wal read into memory; bounded by auto-checkpoint (~4 MB default). Read
-    // frame by frame if WALs can grow past that.
-    return classify(main.exists ? await readMainHeader(main) : null, {
-      wal: wal.exists ? await wal.bytes() : null,
+    const header = main.exists ? await readMainHeader(main) : null;
+    let source: WalSource | null = null;
+    if (wal.exists) {
+      const length = wal.size;
+      // As for the main file: a size of 0 may also be a file that cannot be read, so read it.
+      if (length === 0) source = walFromBytes(await wal.bytes());
+      else {
+        const open = wal.open(FileMode.ReadOnly);
+        handle = open;
+        source = { length, read: (n) => open.readBytesSync(n) };
+      }
+    }
+    return classify(header, {
+      wal: source,
       journal: journal.exists ? PRESENT : null,
       shm: shm.exists ? PRESENT : null,
     });
   } catch {
     return 'unreadable';
+  } finally {
+    handle?.close();
   }
 }
 
