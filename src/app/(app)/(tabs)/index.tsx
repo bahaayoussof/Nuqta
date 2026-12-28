@@ -26,7 +26,6 @@ import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
 import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
-import { useNotebookEmpty } from '@/features/home/useNotebookEmpty';
 import { HomeTour } from '@/features/onboarding/HomeTour';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
@@ -56,7 +55,6 @@ export default function HomeScreen() {
   const { data: backupState } = useBackupState();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
-  const notebookEmpty = useNotebookEmpty();
   const busy = useHomeBusy(Boolean(error));
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
@@ -150,8 +148,8 @@ export default function HomeScreen() {
         recentRef={recentRef}
         addRef={addRef}
       />
-      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). A
-          notebook with nothing in it yet can also start from a sheet (Zaki, Dec 27). */}
+      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
+          the import from a sheet (Zaki, Dec 28). */}
       <CardSheet
         visible={adding}
         title={t('common:add.any')}
@@ -169,16 +167,14 @@ export default function HomeScreen() {
             }}
           />
         ))}
-        {notebookEmpty ? (
-          <SettingsRow
-            icon="import"
-            label={t('common:add.import')}
-            onPress={() => {
-              setAdding(false);
-              router.push('/(app)/sheet-import' as Href);
-            }}
-          />
-        ) : null}
+        <SettingsRow
+          icon="fileSheet"
+          label={t('common:add.import')}
+          onPress={() => {
+            setAdding(false);
+            router.push('/(app)/sheet-import' as Href);
+          }}
+        />
       </CardSheet>
       <UpdateSheet blocked={busy || adding} />
     </View>
