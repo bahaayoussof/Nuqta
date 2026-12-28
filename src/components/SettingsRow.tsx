@@ -12,7 +12,8 @@ import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/the
  * or a `trailing` element. `progress` draws the sync bar along the bottom edge.
  */
 export interface SettingsRowProps {
-  icon: IconName;
+  /** At the row's start; the Settings screen's rows have none (Zaki, Dec 28). */
+  icon?: IconName;
   /** Up to 2 lines, then wraps. */
   label: string;
   /** A second, smaller line under the label (backup status); in `warning` colour with `warning`. */
@@ -106,13 +107,17 @@ export function SettingsRow({
         pressed && onPress ? { backgroundColor: colors.surfaceSubtle } : null,
       ]}
     >
-      <View style={lift}>
-        <Icon
-          name={iconName}
-          size={icon.size - spacing.space1}
-          color={destructive ? colors.destructive : warning ? colors.warning : colors.textSecondary}
-        />
-      </View>
+      {iconName ? (
+        <View style={lift}>
+          <Icon
+            name={iconName}
+            size={icon.size - spacing.space1}
+            color={
+              destructive ? colors.destructive : warning ? colors.warning : colors.textSecondary
+            }
+          />
+        </View>
+      ) : null}
       {trailing !== undefined && !onPress && value === undefined ? (
         // Label at its natural width, trailing element at its own width; when both don't fit
         // (large font) the trailing element wraps to a second line instead of squeezing.

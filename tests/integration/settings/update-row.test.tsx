@@ -92,7 +92,7 @@ test('downloaded over the air: Restart applies it', async () => {
   expect(restart).toHaveBeenCalled();
 });
 
-test('a new APK: Update, then a ring around the icon, then Install', async () => {
+test('a new APK: Update, then a ring, then Install', async () => {
   const download = jest.spyOn(apkUpdate, 'downloadApkUpdate').mockResolvedValue();
   const install = jest.spyOn(apkUpdate, 'applyApkUpdate').mockResolvedValue();
   useApkUpdate.setState({ phase: 'available' });

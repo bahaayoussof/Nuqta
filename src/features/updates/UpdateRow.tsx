@@ -1,20 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  AppState,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { Icon } from '@/components/Icon';
-import { textLiftEm } from '@/components/opticalCentring';
 import { backupsSettled } from '@/services/backup/backupQueue';
-import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 import { applyApkUpdate, downloadApkUpdate, retryApkUpdate, useApkUpdate } from './apkUpdate';
 import {
@@ -48,8 +39,8 @@ const PREVIEW = __DEV__ && process.env.EXPO_PUBLIC_TEST_UPDATE_ROW === '1';
 
 /**
  * Settings' update row (1.2.0; Zaki, Dec 27): the version with its update number, as About reads
- * it, and at the end the words to check for an update. The same row then says how that went, rings
- * its icon as a download comes in, and offers the restart. It uses the same update code as Home's sheet, so
+ * it, and at the end the words to check for an update. The same row then says how that went, shows
+ * a ring as a download comes in, and offers the restart. It uses the same update code as Home's sheet, so
  * what one finds or downloads the other shows too.
  */
 export function UpdateRow({ version }: { version: string }) {
@@ -217,28 +208,10 @@ function Row({
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation();
-  const { fontFamily, typography } = useLanguageTokens();
-  const { fontScale } = useWindowDimensions();
-  // One line: the icon lines up with the text, as in the other rows (see SettingsRow).
-  const lift = note
-    ? undefined
-    : {
-        transform: [
-          { translateY: -typography.bodyStrong.fontSize * fontScale * textLiftEm(fontFamily) },
-        ],
-      };
   const toneColor = { muted: colors.textMuted, success: colors.success, error: colors.error }[tone];
 
   return (
     <View testID="update-row" style={styles.row}>
-      <View style={lift}>
-        <Icon
-          name="cloudDownload"
-          size={icon.size - spacing.space1}
-          color={tone === 'success' ? colors.success : colors.textSecondary}
-        />
-        {download === undefined ? null : <DownloadRing percent={download} />}
-      </View>
       {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
       <View accessible style={styles.labelSlot}>
         <Text style={[styles.label, { color: colors.textPrimary }]}>
@@ -250,7 +223,9 @@ function Row({
           </Text>
         ) : null}
       </View>
-      {spinner ? (
+      {download !== undefined ? (
+        <DownloadRing percent={download} />
+      ) : spinner ? (
         <ActivityIndicator size="small" color={colors.textMuted} />
       ) : action ? (
         <Pressable
@@ -274,21 +249,21 @@ function Row({
   );
 }
 
-const RING = 32;
+const RING = 28;
 const RING_STROKE = 2.5;
 
 /**
- * A download, as a ring around the row's icon (Zaki, Dec 27: look 5). Without a percent it spins:
- * an update over the air counts files, not bytes.
+ * A download, as a ring at the row's end (Zaki, Dec 27: look 5, a ring; the row has had no icon
+ * to go around since Dec 28). Without a percent it spins: an update over the air counts files,
+ * not bytes.
  */
 function DownloadRing({ percent }: { percent: number | null }) {
-  const styles = useStyles();
   const colors = useColors();
   const centre = RING / 2;
   const radius = (RING - RING_STROKE) / 2;
   const around = 2 * Math.PI * radius;
   return (
-    <View testID="update-ring" pointerEvents="none" style={styles.ring}>
+    <View testID="update-ring" pointerEvents="none">
       {percent === null ? (
         <ActivityIndicator size={RING} color={colors.success} />
       ) : (
@@ -328,14 +303,6 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space3,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
-  },
-  // Centred on the icon and wider than it, without moving the words beside them.
-  ring: {
-    position: 'absolute',
-    top: (icon.size - spacing.space1 - RING) / 2,
-    start: (icon.size - spacing.space1 - RING) / 2,
-    width: RING,
-    height: RING,
   },
   labelSlot: { flex: 1, alignItems: 'flex-start' },
   label: {

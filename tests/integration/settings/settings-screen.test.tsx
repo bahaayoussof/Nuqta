@@ -170,6 +170,21 @@ describe('Settings screen', () => {
     expect(texts(tree)).not.toContain('دفتر النقطة في شيت');
   });
 
+  // Zaki, Dec 28: no row has an icon; the account hero keeps its picture.
+  test('(c) no row of the three groups has an icon', async () => {
+    const tree = await render(<SettingsScreen />);
+    const rows = tree.root.findAllByType(SettingsRow);
+    expect(rows.map((row) => row.props.icon)).toEqual([undefined, undefined, undefined, undefined]);
+    // What is left: the chevrons of import and About. Export has nothing to open yet.
+    const names = rows.flatMap((row) => row.findAllByType(Icon).map((i) => i.props.name));
+    expect(names).toEqual(['chevronLeft', 'chevronLeft']);
+    expect(
+      tree.root
+        .find((n) => n.props?.testID === 'update-row' && n.type === View)
+        .findAllByType(Icon),
+    ).toHaveLength(0);
+  });
+
   test('(c) the header has no screen icon', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
