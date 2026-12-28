@@ -171,14 +171,22 @@ export default function SettingsScreen() {
                   warning={notificationsBlocked}
                   trailing={
                     <Toggle
-                      value={notificationsOn}
-                      disabled={!notifications || setNotifications.isPending}
+                      // It moves at the tap and stays bright while the choice saves; the saved
+                      // state (off again if Android refused) follows (Zaki, Dec 28).
+                      value={
+                        setNotifications.isPending
+                          ? (setNotifications.variables ?? notificationsOn)
+                          : notificationsOn
+                      }
+                      disabled={!notifications}
                       accessibilityLabel={
                         notificationsBlocked
                           ? `${t('settings:rows.notifications')}, ${t('settings:notifications.blockedHint')}`
                           : t('settings:rows.notifications')
                       }
-                      onChange={(on) => setNotifications.mutate(on)}
+                      onChange={(on) => {
+                        if (!setNotifications.isPending) setNotifications.mutate(on);
+                      }}
                     />
                   }
                 />,
