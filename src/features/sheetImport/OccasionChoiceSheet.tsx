@@ -4,15 +4,28 @@ import { Pressable, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { TextInput } from '@/components/TextInput';
+import { countForm } from '@/lib/countForm';
+import { formatShortLocalDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/money';
 import { createStyles, hairlineWidth, spacing, useColors } from '@/theme/tokens';
 
-import { newName, type OccasionChoice, type OccasionEntry } from './occasions';
+import {
+  type AppOccasion,
+  intoId,
+  newName,
+  type OccasionChoice,
+  type OccasionEntry,
+} from './occasions';
 
-type Done = Pick<OccasionChoice, 'createNew' | 'name'>;
+type Done = Pick<OccasionChoice, 'createNew' | 'name' | 'intoId'>;
+
+const NTH = ['first', 'second', 'third', 'fourth'] as const;
+const nth = (n: number) => NTH[n - 1] ?? 'other';
 
 /**
  * For an occasion already in Nuqta (Zaki, Dec 27): add into it, or make another with the same name,
- * which can be changed here.
+ * which can be changed here. With several of that name and date there, one row for each to add
+ * into, told apart by what it holds and when it was added (Zaki, Dec 28).
  */
 export function OccasionChoiceSheet({
   entry,
@@ -59,52 +72,86 @@ function ChoiceSheet({
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation(['settings', 'occasions']);
   const [createNew, setCreateNew] = useState(choice.createNew);
+  const [picked, setPicked] = useState(() => intoId(entry, choice));
   const [name, setName] = useState(() => newName(entry, choice));
+  const several = entry.several.length > 0;
 
-  const options = [
+  const holds = (o: AppOccasion) =>
+    [
+      ...(o.count > 0
+        ? [
+            t(`occasions:row.transactions.${countForm(o.count)}`, { n: o.count }),
+            `\u2066${formatAmount(BigInt(o.totalMinor), i18n.language === 'en' ? 'en' : 'ar')}\u2069`,
+          ]
+        : [t('sheetImport.occasions.noTransactions')]),
+      t('sheetImport.occasions.addedOn', {
+        date: formatShortLocalDate(Date.parse(o.created_at), i18n.language),
+      }),
+    ].join(' • ');
+
+  // Where each row adds into; null: another occasion is made.
+  const options: { into: string | null; label: string; caption: string }[] = [
+    ...(several
+      ? entry.several.map((o, i) => ({
+          into: o.id,
+          label: t(`sheetImport.occasions.nth.${nth(i + 1)}`, {
+            name: entry.occasion.title,
+            n: i + 1,
+          }),
+          caption: holds(o),
+        }))
+      : [
+          {
+            into: entry.existingId,
+            label: t('sheetImport.occasions.addInto'),
+            caption: t('sheetImport.occasions.addIntoHint'),
+          },
+        ]),
     {
-      value: false,
-      label: t('sheetImport.occasions.addInto'),
-      caption: t('sheetImport.occasions.addIntoHint'),
-    },
-    {
-      value: true,
+      into: null,
       label: t('sheetImport.occasions.createNew'),
-      caption: t(
-        entry.occasion.date
-          ? 'sheetImport.occasions.createNewHint'
-          : 'sheetImport.occasions.createNewHintNoDate',
-      ),
+      caption: several
+        ? t(`sheetImport.occasions.createNewNth.${nth(Math.max(3, entry.several.length + 1))}`)
+        : t(
+            entry.occasion.date
+              ? 'sheetImport.occasions.createNewHint'
+              : 'sheetImport.occasions.createNewHintNoDate',
+          ),
     },
   ];
 
   return (
     <BottomSheet
       visible={visible}
-      title={t('sheetImport.occasions.choiceTitle')}
+      title={t(
+        several ? 'sheetImport.occasions.severalTitle' : 'sheetImport.occasions.choiceTitle',
+      )}
       closeAccessibilityLabel={t('sheetImport.close')}
       onClose={onClose}
       primaryAction={{
         label: t('sheetImport.occasions.done'),
-        onPress: () => onDone({ createNew, name: createNew ? name.trim() : null }),
+        onPress: () => onDone({ createNew, name: createNew ? name.trim() : null, intoId: picked }),
         disabled: createNew && name.trim() === '',
       }}
     >
       <View accessibilityRole="radiogroup">
-        {options.map(({ value, label, caption }) => {
-          const selected = value === createNew;
+        {options.map(({ into, label, caption }, i) => {
+          const selected = into === null ? createNew : !createNew && into === picked;
           return (
             <Pressable
               key={label}
-              onPress={() => setCreateNew(value)}
+              onPress={() => {
+                setCreateNew(into === null);
+                if (into !== null) setPicked(into);
+              }}
               accessibilityRole="radio"
               accessibilityLabel={`${label}, ${caption}`}
               accessibilityState={{ selected, checked: selected }}
               style={[
                 styles.option,
-                value && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
+                i > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
               ]}
             >
               <View

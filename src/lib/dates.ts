@@ -189,6 +189,24 @@ export function formatLocalDate(ms: number, language: string): string {
   return format.format(ms);
 }
 
+const dayMonthFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A day in the phone's time zone without this year: `20 December`, `20 December 2025`. */
+export function formatShortLocalDate(ms: number, language: string, now = Date.now()): string {
+  if (new Date(ms).getFullYear() !== new Date(now).getFullYear())
+    return formatLocalDate(ms, language);
+  let format = dayMonthFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+      day: 'numeric',
+      month: 'long',
+      numberingSystem: 'latn',
+    });
+    dayMonthFormats.set(language, format);
+  }
+  return format.format(ms);
+}
+
 /**
  * Conflict sheet timestamp: the app's usual day and time, Latin digits, joined with `·`, e.g.
  * `20 ديسمبر 2026 · 3:59 م` (ar) / `20 December 2026 · 3:59 pm` (en).

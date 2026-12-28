@@ -696,6 +696,34 @@ describe('a file with occasions', () => {
     });
   });
 
+  test('two there with the same name and date: asks which, and adds into that one', async () => {
+    const same = { title: 'فرح أحمد', type: 'wedding', occasion_date: '2026-05-02', notes: null };
+    await local.store.writeChange('occasion', 'create', 'o-first', same);
+    await local.store.writeChange('occasion', 'create', 'o-second', same);
+    await local.db.runAsync('UPDATE occasions SET created_at = ? WHERE id = ?', [
+      '2020-01-01T00:00:00.000Z',
+      'o-first',
+    ]);
+    await open();
+    await tap(`فرح أحمد, ${label('occasions.addInto')}`);
+    const choice = () => chooser().findByType(OccasionChoiceSheet).findByType(BottomSheet);
+    expect(choice().props.title).toBe(label('occasions.severalTitle'));
+    const radios = () =>
+      choice().findAll(
+        (n) => n.props.accessibilityRole === 'radio' && !!n.props.onPress && !!n.type,
+      );
+    expect(radios().map((n) => n.props.accessibilityState.checked)).toEqual([true, false, false]);
+    await act(async () => radios()[1].props.onPress());
+    await act(async () => choice().props.primaryAction.onPress());
+    await continueToReview();
+    await press('إضافة 3 معاملات');
+    const rows = await local.db.getAllAsync<{ occasion_id: string }>(
+      `SELECT t.occasion_id FROM transactions t JOIN persons p ON p.id = t.person_id
+        WHERE p.name = 'منى'`,
+    );
+    expect(rows).toEqual([{ occasion_id: 'o-second' }]);
+  });
+
   test('says so when a row’s occasion can’t be told, before adding it without one', async () => {
     const tx = {
       id: 't1',

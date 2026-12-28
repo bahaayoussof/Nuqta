@@ -145,12 +145,14 @@ export async function listRecorded(): Promise<ReadonlySet<string>> {
 
 /** The occasions already in Nuqta, for matching the file's. */
 export async function listImportOccasions(): Promise<AppOccasion[]> {
-  const rows = await (await openLocalStore()).list('occasion');
+  const rows = await (await openLocalStore()).listOccasionsWithSums();
   return rows.map((o) => ({
     id: o.id,
     title: String(o.title),
     date: typeof o.occasion_date === 'string' ? o.occasion_date : null,
     created_at: o.created_at,
+    count: o.transaction_count,
+    totalMinor: o.total_minor,
   }));
 }
 

@@ -528,6 +528,12 @@ export async function createLocalStore(db: Db) {
       return { items: rows, total: countRow.n };
     },
 
+    /** Every active occasion with its transaction count and total, for the sheet import. */
+    listOccasionsWithSums: () =>
+      db.getAllAsync<OccasionSumsRecord>(
+        `SELECT ${OCCASION_SUMS} FROM ${OCCASION_SUMS_FROM} WHERE o.archived_at IS NULL`,
+      ),
+
     /**
      * The occasion at the top of the Occasions tab: the nearest one from `today` on, else the
      * latest one before it; null when no active occasion has a date.
