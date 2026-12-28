@@ -240,7 +240,7 @@
       "intro": "Pick an Excel sheet, or download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV) and pick it here. Nothing is saved until you tap Add.",
       "hint": "Usual columns: Name, Paid, Received, Notes.",
       "button": "Choose a file",
-      "another": "Choose another file",
+      "another": "Another file",
       "rows": {
         "one": "1 row",
         "two": "2 rows",
