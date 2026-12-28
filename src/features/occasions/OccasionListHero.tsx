@@ -1,6 +1,6 @@
-import { useState, type Ref } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { Icon, type IconName } from '@/components/Icon';
@@ -21,9 +21,6 @@ export interface OccasionListHeroProps {
   /** The count in words. */
   countLabel: string;
   onPress: () => void;
-  ref?: Ref<ViewInstance>;
-  /** Coach-mark target: the total and the count; nothing without transactions. */
-  totalRef?: Ref<ViewInstance>;
 }
 
 /**
@@ -40,8 +37,6 @@ export function OccasionListHero({
   count,
   countLabel,
   onPress,
-  ref,
-  totalRef,
 }: OccasionListHeroProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -55,7 +50,6 @@ export function OccasionListHero({
 
   return (
     <Pressable
-      ref={ref}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[
@@ -103,7 +97,7 @@ export function OccasionListHero({
           <Icon name={iconName} size={icon.size} color={text.strong} />
         </View>
         {count > 0 ? (
-          <View ref={totalRef} collapsable={false} style={styles.bottom}>
+          <View style={styles.bottom}>
             <Text
               style={[styles.amount, { color: text.strong }]}
               numberOfLines={1}

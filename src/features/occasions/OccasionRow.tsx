@@ -1,6 +1,5 @@
-import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
@@ -23,8 +22,6 @@ export interface OccasionRowProps {
   /** The count in words. */
   countLabel: string;
   onPress: () => void;
-  /** Coach-mark target: the total and the count; nothing without transactions. */
-  totalRef?: Ref<ViewInstance>;
 }
 
 /** What the row's own paddings, the list's and the gap take from the screen's width. */
@@ -43,7 +40,6 @@ export function OccasionRow({
   count,
   countLabel,
   onPress,
-  totalRef,
 }: OccasionRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -57,11 +53,7 @@ export function OccasionRow({
   const stacked = width - AROUND - endWidth < DATE * fontScale;
   const total =
     count > 0 ? (
-      <View
-        ref={totalRef}
-        collapsable={false}
-        style={stacked ? styles.totalUnder : styles.totalBeside}
-      >
+      <View style={stacked ? styles.totalUnder : styles.totalBeside}>
         <Text style={[styles.amount, { color: colors.textPrimary }]}>{amount}</Text>
         <Text style={[styles.count, { color: colors.textMuted }]}>{countLabel}</Text>
       </View>

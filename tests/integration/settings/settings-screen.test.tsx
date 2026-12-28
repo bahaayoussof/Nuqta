@@ -484,14 +484,12 @@ describe('About screen', () => {
     expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
   });
 
-  test('(h4) the tour link shows every tour again, starting on Home', async () => {
+  test('(h4) the tour link shows the tour again, on Home', async () => {
     await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
-    await AsyncStorage.setItem('onboarding.personsTour.v1', '1');
     const tree = await render(<AboutScreen />);
     await press(tree, 'شرح التطبيق');
     expect(mockDismissTo.mock.calls).toEqual([['/(app)/(tabs)']]);
     expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
-    expect(await AsyncStorage.getItem('onboarding.personsTour.v1')).toBeNull();
   });
 
   test('(h5) the privacy link opens the in-app policy screen, not the browser', async () => {
