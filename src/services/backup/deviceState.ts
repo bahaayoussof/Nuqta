@@ -138,6 +138,13 @@ type StoredState = Partial<Omit<BackupState, 'linkLost'>> & { linked?: boolean }
 /** The Keystore copy as last read or written in this run: a later read that fails answers with it. */
 let lastSecure: SecureState | null = null;
 let readFailureReported = false;
+let writeFailureReported = false;
+
+/** Reported once per run, so how often phones fall back to AsyncStorage is known. */
+function reportWriteFailure(e: unknown): void {
+  if (!writeFailureReported) reportError('backup-keystore', e);
+  writeFailureReported = true;
+}
 
 const KEYSTORE_RETRY_MS = 100;
 
@@ -177,7 +184,8 @@ async function writeSecureState(state: SecureState): Promise<boolean> {
     await SecureStore.setItemAsync(SECURE_STATE, JSON.stringify(state));
     lastSecure = state;
     return true;
-  } catch {
+  } catch (e) {
+    reportWriteFailure(e);
     return false;
   }
 }
@@ -205,7 +213,9 @@ export async function getDeviceId(): Promise<string> {
       // Drive's backups would look like another phone's from now on.
       if (readFailed) throw new Error('keystore unreadable');
       await SecureStore.setItemAsync(DEVICE_ID, deviceId);
-    } catch {
+    } catch (e) {
+      // A failed read is already reported above.
+      if (!readFailed) reportWriteFailure(e);
       await AsyncStorage.setItem(DEVICE_ID, deviceId).catch(() => undefined);
     }
   }
@@ -334,4 +344,5 @@ export function resetDeviceIdCache(): void {
   deviceId = null;
   lastSecure = null;
   readFailureReported = false;
+  writeFailureReported = false;
 }

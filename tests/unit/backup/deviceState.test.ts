@@ -157,6 +157,16 @@ test('two writes at once keep both changes', async () => {
   });
 });
 
+test('a Keystore that cannot be written is reported once, and the account is kept', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  keystore.failWrites();
+  await writeBackupState({ linkedEmail: EMAIL });
+  await writeBackupState({ linkedName: 'Me' });
+  expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  expect((await readBackupState()).linkedEmail).toBe(EMAIL);
+  keystore.works();
+});
+
 test("a failed read never replaces the phone's id", async () => {
   const id = await getDeviceId();
   restart();
