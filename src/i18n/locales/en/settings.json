@@ -153,6 +153,13 @@
   },
   "sheetImport": {
     "occasions": {
+      "unclear": "Can’t tell which “{{name}}” this is, so no occasion",
+      "lost": {
+        "one": "1 transaction will be added without its occasion.",
+        "two": "2 transactions will be added without their occasion.",
+        "few": "{{n}} transactions will be added without their occasion.",
+        "many": "{{n}} transactions will be added without their occasion."
+      },
       "title": "Choose occasions",
       "inFile": {
         "one": "In the file: 1 occasion",

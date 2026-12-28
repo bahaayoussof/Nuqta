@@ -87,7 +87,7 @@ type Step = 'pick' | 'columns' | 'review' | 'done';
 
 const NO_ITEMS: readonly ImportItem[] = [];
 const NOTHING_RECORDED: ReadonlySet<string> = new Set();
-const NO_OCCASIONS: OccasionIndex = { entries: [], byLine: new Map() };
+const NO_OCCASIONS: OccasionIndex = { entries: [], byLine: new Map(), unmatched: new Map() };
 const NO_CHOICES: OccasionChoices = new Map();
 
 const signature = (columns: readonly ImportColumn[]) =>
@@ -138,10 +138,7 @@ export default function SheetImportScreen() {
   );
   const fileOccasions = file?.occasions;
   const occasions = useMemo(
-    () =>
-      fileOccasions?.list.length
-        ? matchOccasions(fileOccasions, appOccasions.data ?? [])
-        : NO_OCCASIONS,
+    () => (fileOccasions ? matchOccasions(fileOccasions, appOccasions.data ?? []) : NO_OCCASIONS),
     [fileOccasions, appOccasions.data],
   );
   const chosen = useMemo(
@@ -369,13 +366,14 @@ export default function SheetImportScreen() {
           <ReviewRow
             item={entry.item}
             occasion={chosen.names.get(entry.item.line)}
+            lostOccasion={occasions.unmatched.get(entry.item.line)}
             {...entry.state}
             onTick={onTick}
             onEdit={setEditing}
           />
         </GroupedRow>
       ),
-    [duplicateMode, onTick, chosen.names],
+    [duplicateMode, onTick, chosen.names, occasions.unmatched],
   );
 
   const footerStyle = [styles.actions, { paddingBottom: insets.bottom + spacing.space6 }];
@@ -515,6 +513,7 @@ export default function SheetImportScreen() {
             summary={summary}
             alone={alone.length}
             newOccasions={newOccasions}
+            lost={summary.toAdd.filter((i) => occasions.unmatched.has(i.line)).length}
             bottomInset={insets.bottom}
           >
             {known.some((q) => q.isError) ? (

@@ -95,6 +95,7 @@ export function ReviewFooter({
   summary,
   alone = 0,
   newOccasions = [],
+  lost = 0,
   bottomInset,
   children,
 }: {
@@ -103,6 +104,8 @@ export function ReviewFooter({
   alone?: number;
   /** The names of the occasions that will be made. */
   newOccasions?: readonly string[];
+  /** Transactions that will be added without the occasion their row names. */
+  lost?: number;
   bottomInset: number;
   children: ReactNode;
 }) {
@@ -158,6 +161,11 @@ export function ReviewFooter({
             })}
           </Text>
         ) : null}
+        {lost > 0 ? (
+          <Text style={[styles.caption, { color: colors.warning }]}>
+            {t(`sheetImport.occasions.lost.${countForm(lost)}`, { n: lost })}
+          </Text>
+        ) : null}
         {summary.totals !== 'none' ? (
           <Text
             style={[
@@ -183,6 +191,8 @@ interface ReviewRowProps extends ItemState {
   item: ImportItem;
   /** The occasion it will be under. */
   occasion?: string;
+  /** The occasion its row names, when it can't be told which that is. */
+  lostOccasion?: string;
   onTick: (id: string, included: boolean) => void;
   onEdit: (id: string) => void;
 }
@@ -197,6 +207,7 @@ interface ReviewRowProps extends ItemState {
 export const ReviewRow = memo(function ReviewRow({
   item,
   occasion,
+  lostOccasion,
   issue,
   sharedName,
   recorded,
@@ -288,6 +299,11 @@ export const ReviewRow = memo(function ReviewRow({
               {occasion}
             </Text>
           </View>
+        ) : null}
+        {lostOccasion !== undefined ? (
+          <Text style={[styles.caption, { color: colors.warning }]}>
+            {t('settings:sheetImport.occasions.unclear', { name: lostOccasion })}
+          </Text>
         ) : null}
         {sharedName || recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>

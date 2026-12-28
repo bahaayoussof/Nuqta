@@ -679,4 +679,41 @@ describe('a file with occasions', () => {
       rows: ['منى:فرح أحمد ٢', 'هدى:-', 'هدى:سبوع'],
     });
   });
+
+  test('says so when a row’s occasion can’t be told, before adding it without one', async () => {
+    const tx = {
+      id: 't1',
+      person_id: 'منى',
+      person_name: 'منى',
+      occasion_id: null,
+      occasion_title: 'فرح',
+      direction: 'RECEIVED' as const,
+      amount_minor: 100,
+      transaction_date: '2026-05-02',
+      note: null,
+      created_at: '2026-05-02T10:00:00Z',
+    };
+    // Two of that name, and the row's date is neither: edited by hand in the sheet.
+    const twins = ['2025-01-01', '2024-01-01'].map((date, i) => ({
+      id: `o${i}`,
+      title: 'فرح',
+      type: 'wedding' as const,
+      date,
+      notes: null,
+      created_at: '2026-01-01T00:00:00Z',
+    }));
+    const notebook = buildNotebook(
+      [{ id: 'منى', name: 'منى', phone: null, relationship: null, notes: null }],
+      [tx],
+      'ar',
+      twins,
+    );
+    const file = buildWorkbook(notebook.sheets, notebook.options);
+    await choose(file, file.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+    await continueToReview();
+    expect(texts()).toContain(String(t('sheetImport.occasions.unclear', { name: 'فرح' })));
+    expect(texts()).toContain(label('occasions.lost.one'));
+  });
 });
