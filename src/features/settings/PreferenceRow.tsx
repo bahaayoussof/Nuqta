@@ -1,7 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { createStyles, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from '@/components/opticalCentring';
+import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 /** The least room between the label and its control on one line; more whenever the row has it. */
 const CONTROL_GAP = spacing.space2;
@@ -25,6 +26,9 @@ export interface PreferenceRowProps {
 export function PreferenceRow({ label, control }: PreferenceRowProps) {
   const styles = useStyles();
   const colors = useColors();
+  const { typography } = useLanguageTokens();
+  // Tajawal draws its words high: lowered to the middle of the row, beside the control.
+  const centred = useCentredLabel(typography.bodyStrong.fontSize);
   const [widths, setWidths] = useState<MeasuredWidths>({});
 
   const recordWidth = useCallback(
@@ -50,6 +54,7 @@ export function PreferenceRow({ label, control }: PreferenceRowProps) {
       style={[
         styles.label,
         stacked ? styles.labelStacked : styles.labelInline,
+        centred,
         { color: colors.textPrimary },
       ]}
       numberOfLines={stacked ? 2 : 1}

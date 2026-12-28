@@ -9,6 +9,8 @@ import { FilterChips } from '@/components/FilterChips';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { SettingsRow } from '@/components/SettingsRow';
+import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import i18n from '@/i18n';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -52,6 +54,10 @@ const PILLS: [string, React.ReactElement, number, boolean][] = [
   ],
   // Beside an icon (Zaki, Dec 25).
   ['button with an icon', <Button key="6" label="شارك" icon="share" />, 15, true],
+  // The Settings and + sheet rows: the words are lowered, not the icons lifted (Zaki, Dec 28).
+  ['row with an icon', <SettingsRow key="8" icon="import" label="استيراد" />, 15, true],
+  ['row with no icon', <SettingsRow key="9" label="استيراد" onPress={noop} />, 15, true],
+  ['preference row', <PreferenceRow key="10" label="المظهر" control={null} />, 15, true],
   ['its small size', <Button key="7" label="شارك" icon="share" size="compact" />, 13, true],
 ];
 
