@@ -73,14 +73,26 @@ function numberText(v: string): string {
   return String(Math.round(n * 1e6) / 1e6);
 }
 
+/** The most the parts read here may unpack to: far above any real notebook's file. */
+export const MAX_UNPACKED_BYTES = 50 * 1024 * 1024;
+
 export function readXlsx(bytes: Uint8Array): XlsxSheet[] {
+  // A small file can unpack to gigabytes and take the app down with it, so the sizes the zip
+  // declares are added up before each part is unpacked (fflate never writes past them).
+  let unpacked = 0;
   const files = unzipSync(bytes, {
-    filter: (f) =>
-      f.name === 'xl/workbook.xml' ||
-      f.name === 'xl/_rels/workbook.xml.rels' ||
-      f.name === 'xl/sharedStrings.xml' ||
-      f.name === 'xl/styles.xml' ||
-      f.name.startsWith('xl/worksheets/'),
+    filter: (f) => {
+      const wanted =
+        f.name === 'xl/workbook.xml' ||
+        f.name === 'xl/_rels/workbook.xml.rels' ||
+        f.name === 'xl/sharedStrings.xml' ||
+        f.name === 'xl/styles.xml' ||
+        f.name.startsWith('xl/worksheets/');
+      if (!wanted) return false;
+      unpacked += Math.max(f.size, f.originalSize);
+      if (unpacked > MAX_UNPACKED_BYTES) throw new Error('workbook unpacks too large');
+      return true;
+    },
   });
   const text = (name: string) => (files[name] ? strFromU8(files[name]) : null);
 

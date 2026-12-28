@@ -99,6 +99,9 @@ export function planChanges(
   };
 
   for (const item of items) {
+    // The review only passes items with an amount; anything else stops the whole import here.
+    const { amountMinor } = item;
+    if (amountMinor === null) throw new SheetImportError('failed');
     const name = item.name.trim();
     const key = foldLabel(name);
     let personId = addTo.get(key) ?? people.get(key);
@@ -115,7 +118,7 @@ export function planChanges(
         person_id: personId,
         occasion_id: occasionId(item.line),
         direction: item.direction,
-        amount_minor: item.amountMinor!,
+        amount_minor: amountMinor,
         transaction_date: item.date,
         note: note === '' ? null : note,
       },

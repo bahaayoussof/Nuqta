@@ -202,3 +202,32 @@ test('a save never invalidates the store gate query (it would reopen the store)'
   await new MutationObserver(qc, saveTransactionMutationOptions(qc)).mutate({ input: input() });
   expect(qc.getQueryState(['store', 'gate'])?.isInvalidated).toBe(false);
 });
+
+test('deleting an occasion unlinks all its transactions, each with a newer stamp', async () => {
+  const other = (await local.seedOccasion({ title: 'عيد' })).id;
+  const a = await createTransaction(input({ occasionId }));
+  const b = await createTransaction(input({ occasionId }));
+  const kept = await createTransaction(input({ occasionId: other }));
+  // One stamped ahead of this phone's clock (made on another device): its stamp never goes back.
+  const ahead = '2999-01-01T00:00:00.000Z';
+  await local.db.runAsync('UPDATE transactions SET updated_at = ? WHERE id = ?', [ahead, b.id]);
+  const rows = () =>
+    local.db.getAllAsync<{ id: string; occasion_id: string | null; updated_at: string }>(
+      'SELECT id, occasion_id, updated_at FROM transactions',
+    );
+  const before = new Map((await rows()).map((r) => [r.id, r.updated_at]));
+
+  await local.store.remove('occasion', occasionId);
+
+  const after = new Map((await rows()).map((r) => [r.id, r]));
+  expect(after.get(a.id)!.occasion_id).toBeNull();
+  expect(after.get(a.id)!.updated_at > before.get(a.id)!).toBe(true);
+  expect(after.get(b.id)).toMatchObject({
+    occasion_id: null,
+    updated_at: '2999-01-01T00:00:00.001Z',
+  });
+  expect(after.get(kept.id)).toMatchObject({
+    occasion_id: other,
+    updated_at: before.get(kept.id),
+  });
+});
