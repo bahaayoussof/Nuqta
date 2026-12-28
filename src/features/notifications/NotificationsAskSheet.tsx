@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { Icon, type IconName } from '@/components/Icon';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { saveNotificationPrefs } from '@/services/notifications/notificationPrefs';
 
@@ -15,10 +14,11 @@ import {
 } from './useNotifications';
 
 /**
- * "Can we send you notifications?" (1.2.0, Zaki Dec 26, look 2): shown once, after the first new
- * transaction is saved, before Android's own prompt. "Not now", ✕ and Android's back only close
- * it: Android's prompt is never spent on someone who said no here, and the Settings switch can
- * still turn them on.
+ * "Turn on notifications?" (1.2.0): shown once, after the first new transaction is saved, before
+ * Android's own prompt. One card with the two kinds by name, no icons, Turn on and Not now side by
+ * side, centred title with no ✕ (Zaki, Dec 28, picture 63). "Not now", Android's back and a scrim
+ * tap only close it: Android's prompt is never spent on someone who said no here, and the Settings
+ * switch can still turn them on.
  */
 export function NotificationsAskSheet() {
   const { t } = useTranslation();
@@ -38,74 +38,47 @@ export function NotificationsAskSheet() {
     void setNotifications(true).then((state) => qc.setQueryData(notificationsKey, state));
   };
 
-  const rows: { icon: IconName; title: string; hint: string }[] = [
-    {
-      icon: 'cloudDownload',
-      title: t('settings:notifications.ask.update'),
-      hint: t('settings:notifications.ask.updateHint'),
-    },
-    {
-      icon: 'cloud',
-      title: t('settings:notifications.ask.backup'),
-      hint: t('settings:notifications.ask.backupHint'),
-    },
-  ];
+  const rows = [t('settings:notifications.ask.update'), t('settings:notifications.ask.backup')];
 
   return (
     <BottomSheet
       visible={visible}
       title={t('settings:notifications.ask.title')}
+      centredTitle
       closeAccessibilityLabel={t('settings:notifications.ask.notNow')}
       onClose={close}
       cancelLabel={t('settings:notifications.ask.notNow')}
       primaryAction={{ label: t('settings:notifications.ask.turnOn'), onPress: turnOn }}
     >
-      <View>
+      <View style={styles.list}>
         {rows.map((row, i) => (
           <View
-            key={row.icon}
+            key={row}
             style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
           >
-            <View style={[styles.iconCircle, { backgroundColor: colors.surfaceSubtle }]}>
-              <Icon name={row.icon} color={colors.textPrimary} />
-            </View>
-            <View style={styles.text}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>{row.title}</Text>
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>{row.hint}</Text>
-            </View>
+            <View
+              testID="notifications-ask-dot"
+              style={[styles.dot, { backgroundColor: colors.textPrimary }]}
+            />
+            <Text style={[styles.text, { color: colors.textPrimary }]}>{row}</Text>
           </View>
         ))}
-        <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {t('settings:notifications.ask.note')}
-        </Text>
       </View>
     </BottomSheet>
   );
 }
 
 const useStyles = createStyles((t) => ({
+  // Rows close together (Zaki, Dec 28, picture 66): 8 above and below each, 8 more inside the card.
+  list: { paddingVertical: spacing.space2 },
+  // A dot before each name (Zaki, Dec 28, picture 68): at the row start, so on the right in Arabic.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    padding: spacing.space4,
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // `flex-start`: RTL start alignment follows the app language (bug-035).
-  text: { flex: 1, alignItems: 'flex-start' },
-  title: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
-  hint: { fontFamily: t.fontFamily, ...t.typography.secondary },
-  note: {
-    alignSelf: 'flex-start',
-    fontFamily: t.fontFamily,
-    ...t.typography.caption,
     paddingHorizontal: spacing.space4,
-    paddingBottom: spacing.space4,
+    paddingVertical: spacing.space2,
   },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  text: { fontFamily: t.fontFamily, ...t.typography.body },
 }));
