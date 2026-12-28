@@ -8,8 +8,8 @@ import { useWhatsNew } from '@/features/updates/whatsNew';
 
 import { CoachMark, type CoachStep } from './CoachMark';
 
-export type TourId = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
-const TOURS: TourId[] = ['home', 'persons', 'transactions', 'occasions', 'settings'];
+export type TourId = 'home' | 'persons' | 'transactions' | 'occasions';
+const TOURS: TourId[] = ['home', 'persons', 'transactions', 'occasions'];
 
 /** One seen flag per section, e.g. `onboarding.homeTour.v1`; set on done or skip. */
 export const tourKey = (id: TourId) => `onboarding.${id}Tour.v1`;
@@ -43,7 +43,7 @@ export function useSetTourDone() {
   );
 }
 
-/** Settings' replay row: every section's tour shows again (Home's first). */
+/** About's "App tour" link: every section's tour shows again (Home's first). */
 export function useResetTours() {
   const setDone = useSetTourDone();
   return useCallback(() => TOURS.forEach((id) => setDone(id, false)), [setDone]);
