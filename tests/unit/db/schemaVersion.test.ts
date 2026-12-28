@@ -3,11 +3,12 @@
 // cross-checked by real SQLite recovering a copy (W12: parser ≠ oracle fails the test). Files are
 // SHA-256 identical before/after and no SQLite connection is ever made on them.
 import * as SQLite from 'expo-sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-import { readSchemaVersion, schemaVersionFromBytes } from '@/services/db/dbFiles';
+import { readSchemaVersion, schemaVersionFromBytes, WAL_CHUNK } from '@/services/db/dbFiles';
 
 import {
   buildRollbackJournal,
@@ -200,6 +201,61 @@ test.each([
   expect(sha256Files(join(mockDir, name))).toEqual(before);
 });
 
+/** A store whose -wal is several chunks long: 100 commits, `user_version` 1 to 100. */
+function longWal(): StoreFiles {
+  const base = join(work, `long-${Math.random()}.db`);
+  const db = new DatabaseSync(base);
+  try {
+    db.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
+      CREATE TABLE t (id INTEGER PRIMARY KEY, x BLOB);
+      PRAGMA wal_checkpoint(TRUNCATE);`);
+    for (let v = 1; v <= 100; v++)
+      db.exec(`BEGIN; INSERT INTO t (x) VALUES (randomblob(8000));
+        PRAGMA user_version = ${v}; COMMIT;`);
+    // Plain arrays, not Node Buffers, as the phone gives them.
+    return {
+      main: new Uint8Array(readFileSync(base)),
+      wal: new Uint8Array(readFileSync(`${base}-wal`)),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+test('a -wal longer than one read is followed to its last commit, piece by piece', async () => {
+  const files = longWal();
+  expect(files.wal!.length).toBeGreaterThan(3 * WAL_CHUNK);
+  const name = 'case-long-wal.db';
+  stage(mockDir, name, files);
+  const { File } = jest.requireMock('expo-file-system');
+  const open = File.prototype.open;
+  const sizes: number[] = [];
+  let cut = Infinity;
+  const spy = jest.spyOn(File.prototype, 'open').mockImplementation(function (
+    this: unknown,
+    mode: unknown,
+  ) {
+    const handle = open.call(this, mode);
+    return {
+      ...handle,
+      readBytesSync: (n: number) => {
+        sizes.push(n);
+        return handle.readBytesSync(sizes.length > cut ? 0 : n);
+      },
+    };
+  });
+  try {
+    expect(await readSchemaVersion(name)).toEqual({ version: 100 });
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(WAL_CHUNK);
+    // A read that stops short of the file's size is a failed read, never an older version.
+    sizes.length = 0;
+    cut = 4;
+    expect(await readSchemaVersion(name)).toBe('unreadable');
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 test('schemaVersionFromBytes never throws on garbage', () => {
   const junk = new Uint8Array(4096 + 32).fill(0xab);
   expect(schemaVersionFromBytes({ main: ab().main, wal: junk, journal: null, shm: null })).toBe(
@@ -223,8 +279,8 @@ test('reads only the 100-byte header of the main file, never its pages', async (
     expect(await readSchemaVersion(name)).toEqual({ version: 4 });
     const read = (spy: jest.SpyInstance) =>
       spy.mock.contexts.map((file) => (file as { name: string }).name);
-    expect(read(bytes)).toEqual([`${name}-wal`]); // the -wal only; the main file is not loaded
-    expect(read(open)).toEqual([name]);
+    expect(read(bytes)).toEqual([]); // neither file is loaded whole
+    expect(read(open)).toEqual([name, `${name}-wal`]);
   } finally {
     bytes.mockRestore();
     open.mockRestore();

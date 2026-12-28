@@ -2,7 +2,7 @@
  * 007 T003: `expo-file-system` (class API) backed by real files, for tests whose expo-sqlite mock
  * also writes real files. `Directory(Paths.document, 'SQLite')` maps to `sqliteDir()` (a getter,
  * so a `jest.mock` factory can run before the test's directory constant exists). Only the members
- * the app uses: `exists`, `size`, `bytes()`, `open()` (read-only handle: `readBytes`, `close`),
+ * the app uses: `exists`, `size`, `bytes()`, `open()` (read-only handle: `readBytes`, `readBytesSync`, `close`),
  * `delete()`, `list()`, `name`, and for backups `uri`, `md5`, `write(bytes)`, `move(file)`.
  *
  *   jest.mock('expo-file-system', () =>
@@ -118,13 +118,15 @@ export function nodeFsExpoFileSystem(sqliteDir: () => string) {
         throw new Error(`only read-only handles are supported: ${mode}`);
       const fd = fs.openSync(this.path, 'r');
       let offset = 0;
+      const next = (length: number) => {
+        const buffer = Buffer.alloc(length);
+        const read = fs.readSync(fd, buffer, 0, length, offset);
+        offset += read;
+        return new Uint8Array(buffer.subarray(0, read));
+      };
       return {
-        readBytes(length: number) {
-          const buffer = Buffer.alloc(length);
-          const read = fs.readSync(fd, buffer, 0, length, offset);
-          offset += read;
-          return new Uint8Array(buffer.subarray(0, read));
-        },
+        readBytes: next,
+        readBytesSync: next,
         close() {
           fs.closeSync(fd);
         },
