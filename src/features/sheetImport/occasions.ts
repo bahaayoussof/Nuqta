@@ -16,6 +16,9 @@ export interface AppOccasion {
   title: string;
   date: string | null;
   created_at: string;
+  /** How many transactions it holds, and their total: what tells same-named ones apart. */
+  count: number;
+  totalMinor: string;
 }
 
 export interface OccasionEntry {
@@ -23,6 +26,11 @@ export interface OccasionEntry {
   occasion: FileOccasion;
   /** The one in Nuqta with this name and date; null when there is none. */
   existingId: string | null;
+  /**
+   * Nuqta's, oldest first, when several share this name and date: the user says which to add into,
+   * and `existingId` is only where that starts. Empty otherwise.
+   */
+  several: readonly AppOccasion[];
 }
 
 export interface OccasionIndex {
@@ -42,6 +50,8 @@ export interface OccasionChoice {
   createNew: boolean;
   /** The name typed for it; null: the file's. */
   name: string | null;
+  /** The one of `several` picked to add into. */
+  intoId?: string | null;
 }
 
 export type OccasionChoices = ReadonlyMap<string, OccasionChoice>;
@@ -54,22 +64,27 @@ const DEFAULT_CHOICE: OccasionChoice = { ticked: true, createNew: false, name: n
 export const choiceFor = (choices: OccasionChoices, key: string): OccasionChoice =>
   choices.get(key) ?? DEFAULT_CHOICE;
 
+/** The occasion in Nuqta the entry's transactions are added into, unless another is made. */
+export const intoId = (entry: OccasionEntry, choice: OccasionChoice): string | null =>
+  entry.several.find((o) => o.id === choice.intoId)?.id ?? entry.existingId;
+
 const sameAs = (title: string, date: string | null) => `${foldLabel(title)}|${date ?? ''}`;
 const entryKey = (o: { title: string; date: string | null; number: number | null }) =>
   `${sameAs(o.title, o.date)}|${o.number ?? 1}`;
 
 /**
  * The file's occasions against Nuqta's: the same name and date is the same occasion. Several of
- * them (numbered in the file) pair up with Nuqta's in the order they were made. A name longer than
+ * them (numbered in the file) pair up with Nuqta's in the order they were made; when Nuqta has
+ * several, that pairing is only a start and the user can change it (`several`). A name longer than
  * the app keeps is left out, and its rows have no occasion.
  */
 export function matchOccasions(file: FileOccasions, app: readonly AppOccasion[]): OccasionIndex {
-  const inApp = new Map<string, string[]>();
+  const inApp = new Map<string, AppOccasion[]>();
   for (const o of [...app].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
     const key = sameAs(o.title, o.date);
-    const ids = inApp.get(key);
-    if (ids) ids.push(o.id);
-    else inApp.set(key, [o.id]);
+    const same = inApp.get(key);
+    if (same) same.push(o);
+    else inApp.set(key, [o]);
   }
 
   const entries = new Map<string, OccasionEntry>();
@@ -78,11 +93,13 @@ export function matchOccasions(file: FileOccasions, app: readonly AppOccasion[])
       continue;
     const key = entryKey(occasion);
     if (entries.has(key)) continue;
-    const existing = inApp.get(sameAs(occasion.title, occasion.date));
+    const existing = inApp.get(sameAs(occasion.title, occasion.date)) ?? [];
+    const existingId = existing[(occasion.number ?? 1) - 1]?.id ?? null;
     entries.set(key, {
       key,
       occasion,
-      existingId: existing?.[(occasion.number ?? 1) - 1] ?? null,
+      existingId,
+      several: existingId !== null && existing.length > 1 ? existing : [],
     });
   }
 
@@ -149,8 +166,9 @@ export function chooseOccasions(
       partial = true;
       continue;
     }
-    if (entry.existingId !== null && !choice.createNew) {
-      targets.set(entry.key, { to: { id: entry.existingId }, name: entry.occasion.title });
+    const into = intoId(entry, choice);
+    if (into !== null && !choice.createNew) {
+      targets.set(entry.key, { to: { id: into }, name: entry.occasion.title });
       continue;
     }
     const title = entry.existingId === null ? entry.occasion.title : newName(entry, choice);

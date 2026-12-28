@@ -31,6 +31,8 @@ const A = (id: string, title: string, date: string | null, created = id): AppOcc
   title,
   date,
   created_at: created,
+  count: 0,
+  totalMinor: '0',
 });
 const file = (list: FileOccasion[], rows: [number, OccasionRef][] = []): FileOccasions => ({
   list,
@@ -133,4 +135,26 @@ it('finds the only occasion of a name when a row’s date was edited, and no gue
     [3, 'سبوع'],
     [4, 'حاجة تانية'],
   ]);
+});
+
+it('several in Nuqta with that name and date: adds into the one picked', () => {
+  const twins = [A('a', 'فرح أحمد', '2026-05-02', '1'), A('b', 'فرح أحمد', '2026-05-02', '2')];
+  const index = matchOccasions(wedding, twins);
+  const [entry] = index.entries;
+  expect(entry.several.map((o) => o.id)).toEqual(['a', 'b']);
+  // Untouched, the pairing stays the order they were made in.
+  expect(chooseOccasions(index, none, items).writes.byLine.get(2)).toEqual({ id: 'a' });
+  const picked = (intoId: string) =>
+    chooseOccasions(
+      index,
+      new Map([[entry.key, { ticked: true, createNew: false, name: null, intoId }]]),
+      items,
+    ).writes.byLine.get(2);
+  expect(picked('b')).toEqual({ id: 'b' });
+  expect(picked('gone')).toEqual({ id: 'a' });
+});
+
+it('one in Nuqta with that name and date: nothing to pick between', () => {
+  const index = matchOccasions(wedding, [A('a', 'فرح أحمد', '2026-05-02')]);
+  expect(index.entries.map((e) => e.several)).toEqual([[], []]);
 });

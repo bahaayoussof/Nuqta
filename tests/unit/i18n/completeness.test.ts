@@ -110,6 +110,8 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:sheetImport.occasions.created.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.occasions.added.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.occasions.addedMany.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.nth.*': values('first', 'second', 'third', 'fourth', 'other'),
+  'settings:sheetImport.occasions.createNewNth.*': values('third', 'fourth', 'other'),
   'backup:start.foundPersons.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm

@@ -178,6 +178,20 @@
       "existing": "موجودة عندك",
       "addInto": "هنضيف عليها",
       "createNew": "مناسبة جديدة",
+      "severalTitle": "أنهي مناسبة نضيف عليها؟",
+      "nth": {
+        "first": "{{name}} الأولى",
+        "second": "{{name}} التانية",
+        "third": "{{name}} التالتة",
+        "fourth": "{{name}} الرابعة",
+        "other": "{{name}} رقم {{n}}"
+      },
+      "addedOn": "اتضافت {{date}}",
+      "createNewNth": {
+        "third": "تتعمل مناسبة تالتة",
+        "fourth": "تتعمل مناسبة رابعة",
+        "other": "تتعمل مناسبة كمان"
+      },
       "choiceTitle": "المناسبة موجودة عندك",
       "addIntoHint": "المعاملات تتسجل في نفس المناسبة",
       "createNewHint": "تتعمل مناسبة تانية بنفس التاريخ",

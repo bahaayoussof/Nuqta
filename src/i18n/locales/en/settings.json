@@ -178,6 +178,20 @@
       "existing": "Already in Nuqta",
       "addInto": "Add to it",
       "createNew": "New occasion",
+      "severalTitle": "Which occasion should we add to?",
+      "nth": {
+        "first": "{{name}} (1st)",
+        "second": "{{name}} (2nd)",
+        "third": "{{name}} (3rd)",
+        "fourth": "{{name}} (4th)",
+        "other": "{{name}} (no. {{n}})"
+      },
+      "addedOn": "added {{date}}",
+      "createNewNth": {
+        "third": "Makes a third occasion",
+        "fourth": "Makes a fourth occasion",
+        "other": "Makes one more occasion"
+      },
       "choiceTitle": "You already have this occasion",
       "addIntoHint": "The transactions go into the same occasion",
       "createNewHint": "Makes another occasion on the same date",
