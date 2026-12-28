@@ -15,9 +15,6 @@
     "notifications": "Notifications"
   },
   "notifications": {
-    "on": "New versions, and a backup reminder every 7 days",
-    "off": "Off",
-    "blocked": "Off in Android settings",
     "blockedHint": "Opens Android's settings for Nuqta",
     "ask": {
       "title": "Can we send you notifications?",

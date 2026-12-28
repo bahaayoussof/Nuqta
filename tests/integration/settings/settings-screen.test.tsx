@@ -130,7 +130,6 @@ describe('Settings screen', () => {
       k('language.ar'),
       k('language.en'),
       k('rows.notifications'),
-      k('notifications.off'),
       'بياناتك',
       k('rows.import'),
       k('rows.export'),

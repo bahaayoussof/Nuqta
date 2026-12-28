@@ -154,20 +154,14 @@ export default function SettingsScreen() {
                     />
                   }
                 />,
-                // One switch for both notifications (1.2.0, Zaki Dec 26). Blocked by Android: the
-                // switch shows off, and turning it on opens Android's settings for Nuqta.
+                // One switch for both notifications (1.2.0, Zaki Dec 26), with no words under it
+                // (Zaki, Dec 28). Blocked by Android: the switch shows off, the bell turns amber,
+                // and turning it on opens Android's settings for Nuqta.
                 <SettingsRow
                   short
                   key="notifications"
                   icon="bell"
                   label={t('settings:rows.notifications')}
-                  caption={t(
-                    notificationsBlocked
-                      ? 'settings:notifications.blocked'
-                      : notificationsOn
-                        ? 'settings:notifications.on'
-                        : 'settings:notifications.off',
-                  )}
                   warning={notificationsBlocked}
                   trailing={
                     <Toggle
