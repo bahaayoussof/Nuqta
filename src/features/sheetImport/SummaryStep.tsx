@@ -194,6 +194,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
     skipped: colors.textMuted,
     failed: colors.error,
   }[row.outcome];
+  // A skipped row is only greyed: no line through it (Zaki, Dec 28).
   const text = { color: skipped ? colors.textMuted : colors.textPrimary };
 
   return (
@@ -206,7 +207,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
       ]}
     >
       <View style={styles.name}>
-        <Text numberOfLines={2} style={[styles.strong, text, skipped && styles.struck]}>
+        <Text numberOfLines={2} style={[styles.strong, text]}>
           {name}
         </Text>
       </View>
@@ -216,7 +217,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.5}
-          style={[styles.strong, styles.number, text, skipped && styles.struck]}
+          style={[styles.strong, styles.number, text]}
         >
           {`\u2066${amount}\u2069`}
           {known ? (
@@ -269,7 +270,6 @@ const useStyles = createStyles((t) => ({
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
   number: { fontVariant: ['tabular-nums'] },
   currency: { fontFamily: t.fontFamily, fontSize: 10, fontWeight: '400' },
-  struck: { textDecorationLine: 'line-through' },
   statusText: {
     fontFamily: t.fontFamily,
     ...t.typography.secondary,

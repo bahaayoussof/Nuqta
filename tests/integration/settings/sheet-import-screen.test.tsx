@@ -212,12 +212,15 @@ describe('the import summary', () => {
     expect(await local.store.list('transaction')).toHaveLength(2);
   });
 
-  test('a skipped row is struck through, name and amount; the others are not', async () => {
+  test('a skipped row is greyed, name and amount, with no line through it', async () => {
     await run();
-    expect(styleOf('هدى').textDecorationLine).toBe('line-through');
-    expect(styleOf('\u206660\u2069').textDecorationLine).toBe('line-through');
-    expect(styleOf('سامي').textDecorationLine).toBeUndefined();
-    expect(styleOf('أحمد').textDecorationLine).toBeUndefined();
+    for (const [skipped, added] of [
+      ['هدى', 'سامي'],
+      ['\u206660\u2069', '\u206640\u2069'],
+    ]) {
+      expect(styleOf(skipped).textDecorationLine).toBeUndefined();
+      expect(styleOf(skipped).color).not.toBe(styleOf(added).color);
+    }
   });
 
   // Zaki's drawing, Dec 25: a card for each count above the table; the header has the title only.
