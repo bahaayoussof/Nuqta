@@ -1,6 +1,5 @@
-import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
@@ -43,8 +42,6 @@ export interface PersonRowProps {
   status: BalanceStatus;
   onPress?: () => void;
   accessibilityLabel?: string;
-  /** The card itself (its margin excluded), e.g. a coach-mark target. */
-  ref?: Ref<ViewInstance>;
 }
 
 export function PersonRow({
@@ -54,7 +51,6 @@ export function PersonRow({
   status,
   onPress,
   accessibilityLabel,
-  ref,
 }: PersonRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -68,7 +64,6 @@ export function PersonRow({
 
   return (
     <Pressable
-      ref={ref}
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"

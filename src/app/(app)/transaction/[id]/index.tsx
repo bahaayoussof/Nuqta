@@ -14,14 +14,8 @@ import {
   TransactionHeader,
 } from '@/components/ReceiptCard';
 import { StateView } from '@/components/StateView';
-import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
-import { useMutationToast } from '@/hooks/useMutationToast';
-import {
-  transactionsMutationKeys,
-  useArchiveTransaction,
-  useTransaction,
-} from '@/features/transactions/useTransactions';
+import { useArchiveTransaction, useTransaction } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
@@ -47,7 +41,6 @@ export default function TransactionDetailsScreen() {
     reset,
   } = useArchiveTransaction(id, () => router.back());
   const [confirming, setConfirming] = useState(false);
-  const saved = useMutationToast(transactionsMutationKeys.save);
   const closeSheet = () => {
     setConfirming(false);
     reset();
@@ -77,10 +70,7 @@ export default function TransactionDetailsScreen() {
     body = (
       <>
         <View style={styles.scroll}>
-          <AppScrollView
-            contentContainerStyle={styles.scrollContent}
-            onScrollBeginDrag={hideToasts}
-          >
+          <AppScrollView contentContainerStyle={styles.scrollContent}>
             <ReceiptCard
               amountLabel={t('details.amount')}
               currencyLabel={t('form.currency')}
@@ -112,9 +102,6 @@ export default function TransactionDetailsScreen() {
               ) : null}
             </ReceiptCard>
           </AppScrollView>
-          <ToastOverlay>
-            <Toast visible={saved} message={t('toast.saved')} />
-          </ToastOverlay>
         </View>
 
         <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>

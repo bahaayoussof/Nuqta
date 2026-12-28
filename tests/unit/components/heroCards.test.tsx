@@ -65,6 +65,25 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
+test("Home's tour target holds the summary title with both sides", () => {
+  const summaryRef = { current: null };
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(
+      <HomeHeroCard
+        greeting="أهلاً بيك"
+        owedToMe={340000n}
+        iOwe={120000n}
+        summaryRef={summaryRef}
+      />,
+    );
+  });
+  const [target] = tree.root.findAll((n) => n.props.ref === summaryRef);
+  const words = target.findAllByType(Text).map((n) => n.props.children);
+  expect(words).toEqual(expect.arrayContaining(['ملخص حسابك', 'ليك فلوس', 'عليك فلوس']));
+  act(() => tree.unmount());
+});
+
 describe('HomeHeroCard colours', () => {
   test('HomeHeroCard in light mode draws the green blob, fades into the page, and colours ليك / عليك', () => {
     mockScheme.mockReturnValue('light');

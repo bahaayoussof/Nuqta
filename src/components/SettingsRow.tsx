@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { textLiftEm } from './opticalCentring';
+import { useCentredLabel } from './opticalCentring';
 import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 /**
@@ -12,7 +12,8 @@ import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/the
  * or a `trailing` element. `progress` draws the sync bar along the bottom edge.
  */
 export interface SettingsRowProps {
-  icon: IconName;
+  /** At the row's start; the Settings screen's rows have none (Zaki, Dec 28). */
+  icon?: IconName;
   /** Up to 2 lines, then wraps. */
   label: string;
   /** A second, smaller line under the label (backup status); in `warning` colour with `warning`. */
@@ -62,30 +63,20 @@ export function SettingsRow({
   const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
-  const { fontFamily, typography } = useLanguageTokens();
+  const { typography } = useLanguageTokens();
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const clampedProgress = progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
-  const { fontScale: phoneFontScale } = useWindowDimensions();
-  const fontScale = designSizeText ? 1 : phoneFontScale;
-  const lineHeight = typography.bodyStrong.lineHeight * fontScale;
-  // One line → icons line up with the label's text; label wrapped or control dropped to a second
-  // line → no lift, icons stay centred on the whole row.
-  const [multiLine, setMultiLine] = useState(false);
-  const onContentLayout = (event: LayoutChangeEvent) =>
-    setMultiLine(event.nativeEvent.layout.height > lineHeight * 1.5);
-  const lift = multiLine
-    ? undefined
-    : {
-        // An icon centred on the line looked low next to a one-line label.
-        transform: [
-          {
-            translateY: -typography.bodyStrong.fontSize * fontScale * textLiftEm(fontFamily),
-          },
-        ],
-      };
+  // Tajawal draws its words high, so they are lowered to the middle; the icon, the chevron and the
+  // element at the end stay where the row centres them (Zaki, Dec 28).
+  const centredLabel = useCentredLabel(typography.bodyStrong.fontSize, !designSizeText);
+  const centredSmall = useCentredLabel(typography.caption.fontSize);
   const labelText = (
     <Text
-      style={[styles.label, { color: destructive ? colors.destructive : colors.textPrimary }]}
+      style={[
+        styles.label,
+        centredLabel,
+        { color: destructive ? colors.destructive : colors.textPrimary },
+      ]}
       numberOfLines={singleLine ? 1 : 2}
       allowFontScaling={!designSizeText}
     >
@@ -106,23 +97,27 @@ export function SettingsRow({
         pressed && onPress ? { backgroundColor: colors.surfaceSubtle } : null,
       ]}
     >
-      <View style={lift}>
+      {iconName ? (
         <Icon
           name={iconName}
           size={icon.size - spacing.space1}
           color={destructive ? colors.destructive : warning ? colors.warning : colors.textSecondary}
         />
-      </View>
+      ) : null}
       {trailing !== undefined && !onPress && value === undefined ? (
         // Label at its natural width, trailing element at its own width; when both don't fit
         // (large font) the trailing element wraps to a second line instead of squeezing.
-        <View style={styles.wrapLine} onLayout={onContentLayout}>
+        <View style={styles.wrapLine}>
           {caption ? (
             // The caption sits under the label, with the trailing element beside both (1.2.0).
             <View style={styles.labelBlock}>
               {labelText}
               <Text
-                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
+                style={[
+                  styles.caption,
+                  centredSmall,
+                  { color: warning ? colors.warning : colors.textSecondary },
+                ]}
               >
                 {caption}
               </Text>
@@ -135,26 +130,28 @@ export function SettingsRow({
       ) : (
         <>
           {/* `flex-start`, not stretch: RTL start alignment follows the app language (bug-035). */}
-          <View style={styles.labelSlot} onLayout={onContentLayout}>
+          <View style={styles.labelSlot}>
             {labelText}
             {caption ? (
               <Text
-                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
+                style={[
+                  styles.caption,
+                  centredSmall,
+                  { color: warning ? colors.warning : colors.textSecondary },
+                ]}
               >
                 {caption}
               </Text>
             ) : null}
           </View>
           {onPress ? (
-            <View style={lift}>
-              <Icon
-                name={chevron}
-                size={icon.size - spacing.space2}
-                color={destructive ? colors.destructive : colors.textMuted}
-              />
-            </View>
+            <Icon
+              name={chevron}
+              size={icon.size - spacing.space2}
+              color={destructive ? colors.destructive : colors.textMuted}
+            />
           ) : value !== undefined ? (
-            <Text style={[styles.value, { color: colors.textMuted }]}>{value}</Text>
+            <Text style={[styles.value, centredSmall, { color: colors.textMuted }]}>{value}</Text>
           ) : null}
         </>
       )}

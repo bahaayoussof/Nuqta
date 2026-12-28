@@ -28,7 +28,7 @@ import {
  * existing table — the data is copied into the new tables, not lost.
  *
  * `SCHEMA_VERSION` doubles as the backup format version: `backupService` stamps every backup
- * with it and `stageIncoming` refuses a backup from a newer one, so an old build can never read a
+ * with it and `stageIncomingFile` refuses a backup from a newer one, so an old build can never read a
  * backup it doesn't understand.
  *
  * 1 — the offline-first ledger (people, occasions, transactions) and the `meta` table.
@@ -38,7 +38,7 @@ import {
  * 3 — foreign keys and the limits the forms already enforce (audit M5, L1, L9). The old store
  *   had no foreign keys and no length/type checks, so two pre-checks run first: a store that
  *   breaks them refuses the upgrade (the store is left at schema 2 and the error surfaces)
- *   instead of losing data. A staged backup is the exception: `stageIncoming` drops the rows
+ *   instead of losing data. A staged backup is the exception: `stageIncomingFile` drops the rows
  *   migration 3 refuses (and reports them) instead of refusing the backup.
  * 4 — normalized search text for the tab lists (SQL-backed search/filter/count): the
  *   Arabic-aware folding the client search does (`lib/search` `normalizeForSearch`), stored per
@@ -50,7 +50,7 @@ import {
  * Rows migration 3 refuses, as SELECTs returning their ids: rows that break the limits the
  * forms enforce, and transactions pointing at a person or occasion that is not there. The
  * migration itself throws on them (a live store must not lose data silently); the staged-backup
- * cleanup (`stageIncoming` in `services/backup/storeFiles`) drops exactly these rows instead
+ * cleanup (`stageIncomingFile` in `services/backup/storeFiles`) drops exactly these rows instead
  * and reports them, then retries the migration. Kept next to the migration so the two can
  * never drift apart — the migration counts them, the cleanup selects them.
  */

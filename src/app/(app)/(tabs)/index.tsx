@@ -59,7 +59,6 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
-  const recentRef = useRef<ViewInstance>(null);
 
   let body;
   if (loading) {
@@ -81,7 +80,7 @@ export default function HomeScreen() {
   } else {
     body = (
       <>
-        <View ref={recentRef} collapsable={false}>
+        <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('recent.title')}
@@ -145,7 +144,6 @@ export default function HomeScreen() {
         ready={!loading && !error}
         scrollRef={scrollRef}
         summaryRef={summaryRef}
-        recentRef={recentRef}
         addRef={addRef}
       />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}

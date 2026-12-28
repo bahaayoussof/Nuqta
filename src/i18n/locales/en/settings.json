@@ -2,25 +2,19 @@
   "sections": {
     "preferences": "Preferences",
     "data": "Your data",
-    "help": "Help"
+    "app": "The app"
   },
   "rows": {
     "import": "Import from a sheet",
     "export": "Export to a sheet",
     "account": "Account",
-    "homeTour": "App tour",
     "appearance": "Appearance",
     "language": "Language",
-    "privacy": "Privacy policy",
     "about": "About Nuqta",
-    "support": "Support and help",
     "deleteAccount": "Delete account",
     "notifications": "Notifications"
   },
   "notifications": {
-    "on": "New versions, and a backup reminder every 7 days",
-    "off": "Off",
-    "blocked": "Off in Android settings",
     "blockedHint": "Opens Android's settings for Nuqta",
     "ask": {
       "title": "Can we send you notifications?",
@@ -54,7 +48,6 @@
       "pendingBody": "Tap to back them up to Drive."
     }
   },
-  "versionLine": "Nuqta v{{version}}",
   "appearance": {
     "system": "System",
     "light": "Light",
@@ -79,6 +72,8 @@
     "ota": "OTA: {{number}}",
     "otaCopy": "copy the update number",
     "otaCopied": "Update number copied",
+    "tour": "App tour",
+    "privacy": "Privacy policy",
     "creditsHeading": "Icon credits",
     "credit": "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.",
     "license": "CC BY 4.0 license",
@@ -319,5 +314,20 @@
     "holdHint": "Keep holding the delete button until it fills.",
     "a11yHint": "Deletes your account and all your data for good.",
     "cancel": "Cancel"
+  },
+  "update": {
+    "version": "Version {{number}}",
+    "check": "Check for update",
+    "searching": "Checking…",
+    "none": "You're on the latest version",
+    "found": "A new update is out",
+    "get": "Update",
+    "ready": "Update ready",
+    "restart": "Restart",
+    "install": "Install",
+    "installing": "Installing…",
+    "error": "Couldn't check. Check your internet.",
+    "retry": "Try again",
+    "unavailable": "This build can't check for updates"
   }
 }

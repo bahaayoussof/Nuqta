@@ -1,20 +1,20 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
+import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { FilterChips } from '@/components/FilterChips';
 import { PersonRow } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
-import { SectionTour } from '@/features/onboarding/SectionTour';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import type { BalanceFilter } from '@/features/persons/search';
+import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import {
   personsMutationKeys,
@@ -36,16 +36,12 @@ function isBalanceFilter(value: string | undefined): value is BalanceFilter {
 const PersonListRow = memo(function PersonListRow({
   person,
   onOpen,
-  cardRef,
 }: {
   person: PersonListItem;
   onOpen: (id: string) => void;
-  /** Tour target, on the first row only. */
-  cardRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <PersonRow
-      ref={cardRef}
       name={person.name}
       caption={person.relationship}
       balanceMinor={person.balanceMinor}
@@ -109,18 +105,19 @@ export default function PersonsScreen() {
     setFilter('all');
   };
 
-  // "تم حفظ الشخص" / "تم حذف الشخص" after returning from a save or a delete.
-  const saved = useMutationToast(personsMutationKeys.save);
+  // "تم حذف الشخص" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(personsMutationKeys.archive);
 
   const openAddPerson = () => router.push('/person/new' as Href);
   // With nothing listed yet, the FAB offers the import too.
   const [adding, setAdding] = useState(false);
   const empty = !loading && !error && counts.all === 0;
-  const addPerson = () => (empty ? setAdding(true) : openAddPerson());
-  const addRef = useRef<ViewInstance>(null);
-  const searchRef = useRef<ViewInstance>(null);
-  const cardRef = useRef<ViewInstance>(null);
+  const { hint, dismiss } = useAddHint('persons', empty);
+  const addPerson = () => {
+    dismiss();
+    if (empty) setAdding(true);
+    else openAddPerson();
+  };
 
   let body;
   if (loading) {
@@ -151,15 +148,8 @@ export default function PersonsScreen() {
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && persons.length > 0 ? persons : [];
   const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
-  // The first row carries the tour's person-card target.
   const renderItem = useCallback(
-    ({ item, index }: { item: PersonListItem; index: number }) => (
-      <PersonListRow
-        person={item}
-        onOpen={openPerson}
-        cardRef={index === 0 ? cardRef : undefined}
-      />
-    ),
+    ({ item }: { item: PersonListItem }) => <PersonListRow person={item} onOpen={openPerson} />,
     [openPerson],
   );
 
@@ -186,14 +176,12 @@ export default function PersonsScreen() {
           }
           ListHeaderComponent={
             <View style={styles.header}>
-              <View ref={searchRef} collapsable={false}>
-                <SearchInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={t('searchPlaceholder')}
-                  clearAccessibilityLabel={t('searchClear')}
-                />
-              </View>
+              <SearchInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('searchPlaceholder')}
+                clearAccessibilityLabel={t('searchClear')}
+              />
               {!loading && !error && counts.all > 0 ? (
                 <FilterChips options={chips} selected={filter} onSelect={setFilter} />
               ) : null}
@@ -203,10 +191,9 @@ export default function PersonsScreen() {
           renderItem={renderItem}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab ref={addRef} accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
       </View>
       <AddOrImportSheet
         visible={adding}
@@ -214,30 +201,6 @@ export default function PersonsScreen() {
         icon="userPlus"
         label={t('common:add.person')}
         onAdd={openAddPerson}
-      />
-      <SectionTour
-        id="persons"
-        ready={!loading && !error}
-        steps={[
-          {
-            target: addRef,
-            title: t('common:tour.persons.add.title'),
-            body: t('common:tour.persons.add.body'),
-            radius: FAB_SIZE / 2,
-          },
-          {
-            target: searchRef,
-            title: t('common:tour.persons.search.title'),
-            body: t('common:tour.persons.search.body'),
-            radius: radius.md, // SearchInput corners
-          },
-          rows.length > 0 && {
-            target: cardRef,
-            title: t('common:tour.persons.card.title'),
-            body: t('common:tour.persons.card.body'),
-            radius: radius.md, // PersonRow corners
-          },
-        ]}
       />
     </View>
   );

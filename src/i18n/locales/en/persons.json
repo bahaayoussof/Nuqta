@@ -51,7 +51,6 @@
     "editTitle": "Edit person"
   },
   "toast": {
-    "saved": "Person saved",
     "deleted": "Person deleted"
   },
   "errors": {

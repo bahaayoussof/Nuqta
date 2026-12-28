@@ -1,5 +1,6 @@
+import { createRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type BoldIconName } from './Icon';
@@ -21,6 +22,11 @@ const CANONICAL: { name: BottomTabName; icon: BoldIconName }[] = [
   { name: 'occasions', icon: 'confetti' },
   { name: 'settings', icon: 'settings' },
 ];
+
+/** The bar's tabs, for the app tour's last step: there is one bar in the app. */
+export const tabBarRef = createRef<ViewInstance>();
+/** In from the screen's sides, so that the tour's ring around the bar is drawn whole. */
+const TOUR_INSET = 8;
 
 const LABEL_MAX_FONT_SCALE = 1.3;
 /** Below this width a fifth of the bar is as tight at the normal text size as it is at a large one. */
@@ -72,6 +78,13 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
         },
       ]}
     >
+      {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
+      <View
+        ref={tabBarRef}
+        collapsable={false}
+        pointerEvents="none"
+        style={[styles.tourTarget, { bottom: insets.bottom }]}
+      />
       {CANONICAL.map(({ name, icon: iconName }) => {
         const tab = tabs.find((candidate) => candidate.name === name);
         if (!tab) return null;
@@ -123,6 +136,7 @@ const useStyles = createStyles((t) => ({
     // With the tabs sharing the width, this keeps the icons where they were.
     paddingHorizontal: spacing.space1,
   },
+  tourTarget: { position: 'absolute', top: 6, left: TOUR_INSET, right: TOUR_INSET },
   // Equal shares of the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
   tab: {
     alignItems: 'center',

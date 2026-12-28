@@ -3,22 +3,19 @@
 import { StyleSheet, Text, useWindowDimensions, type ViewStyle } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import AboutScreen from '@/app/(app)/about';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { FilterChips } from '@/components/FilterChips';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { SettingsRow } from '@/components/SettingsRow';
+import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import i18n from '@/i18n';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),
-}));
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const noop = () => undefined;
@@ -57,6 +54,10 @@ const PILLS: [string, React.ReactElement, number, boolean][] = [
   ],
   // Beside an icon (Zaki, Dec 25).
   ['button with an icon', <Button key="6" label="شارك" icon="share" />, 15, true],
+  // The Settings and + sheet rows: the words are lowered, not the icons lifted (Zaki, Dec 28).
+  ['row with an icon', <SettingsRow key="8" icon="import" label="استيراد" />, 15, true],
+  ['row with no icon', <SettingsRow key="9" label="استيراد" onPress={noop} />, 15, true],
+  ['preference row', <PreferenceRow key="10" label="المظهر" control={null} />, 15, true],
   ['its small size', <Button key="7" label="شارك" icon="share" size="compact" />, 13, true],
 ];
 
@@ -117,14 +118,6 @@ test('the tag in a list of options and the tab on the receipt', async () => {
   expect(tab.map((l) => l.move)).toEqual([13 * 0.75 * 0.16, 13 * 0.75 * 0.16]);
 });
 
-test("About's three small lines sit level with their icons; a button with no icon stays", async () => {
-  for (const [language, share] of [
-    ['ar', 0.12],
-    ['en', 0],
-  ] as const) {
-    const small = (await lifts(<AboutScreen />, language, 1.3)).filter((l) => l.fontSize === 12);
-    expect(small).toHaveLength(3);
-    for (const { move } of small) expect(move).toBeCloseTo(12 * 1.3 * share);
-  }
+test('a button with no icon stays', async () => {
   expect((await lifts(<Button label="حفظ" />, 'ar', 1)).map((l) => l.move)).toEqual([0]);
 });

@@ -20,7 +20,7 @@ export interface HomeHeroCardProps {
   onPressOwedToMe?: () => void;
   onPressIOwe?: () => void;
   onPressProfile?: () => void;
-  /** Coach-mark target: the ليك / عليك block (or the settled word). */
+  /** Coach-mark target: "ملخص حسابك" with ليك and عليك (or the settled word). */
   summaryRef?: Ref<ViewInstance>;
 }
 
@@ -116,23 +116,22 @@ export function HomeHeroCard({
             ) : null}
           </Pressable>
         </View>
-        {settled ? null : (
-          <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
-            {t('hero.subtitle')}
-          </Text>
-        )}
-
         {settled ? (
           <HeroSettled ref={summaryRef} subtitle={t('hero.settledSubtitle')} />
         ) : (
-          <View style={styles.summary}>
-            <HeroSides
-              ref={summaryRef}
-              owedToMeMinor={owedToMeMinor}
-              iOweMinor={iOweMinor}
-              onPressOwedToMe={onPressOwedToMe}
-              onPressIOwe={onPressIOwe}
-            />
+          // One block: the tour rings the title with both sides.
+          <View ref={summaryRef} collapsable={false}>
+            <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
+              {t('hero.subtitle')}
+            </Text>
+            <View style={styles.summary}>
+              <HeroSides
+                owedToMeMinor={owedToMeMinor}
+                iOweMinor={iOweMinor}
+                onPressOwedToMe={onPressOwedToMe}
+                onPressIOwe={onPressIOwe}
+              />
+            </View>
           </View>
         )}
       </View>

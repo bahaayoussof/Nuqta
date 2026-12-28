@@ -8,7 +8,6 @@ const renderRow = (label = 'Appearance') => {
   act(() => {
     tree = create(
       <PreferenceRow
-        icon="palette"
         label={label}
         control={
           <View testID="ctrl">
@@ -31,12 +30,11 @@ const findLayoutNodes = (tree: ReactTestRenderer) => {
   const hostWithOnLayout = tree.root.findAll(
     (n) => typeof n.type === 'string' && typeof n.props?.onLayout === 'function',
   );
-  // Order in PreferenceRow: inner, icon, label, control
+  // Order in PreferenceRow: inner, label, control
   const inner = hostWithOnLayout[0];
-  const icon = hostWithOnLayout[1];
-  const label = hostWithOnLayout[2];
-  const control = hostWithOnLayout[3];
-  return { inner, icon, label, control };
+  const label = hostWithOnLayout[1];
+  const control = hostWithOnLayout[2];
+  return { inner, label, control };
 };
 
 afterEach(async () => {
@@ -46,29 +44,27 @@ afterEach(async () => {
 });
 
 describe('PreferenceRow', () => {
-  test('stays inline when icon + label + control fit within inner width', () => {
+  test('stays inline when label + control fit within inner width', () => {
     const tree = renderRow('المظهر');
-    const { inner, icon, label, control } = findLayoutNodes(tree);
+    const { inner, label, control } = findLayoutNodes(tree);
 
     layout(inner, 340);
-    layout(icon, 20);
     layout(label, 50);
     layout(control, 150);
 
-    // 20 + 8 + 50 + 8 + 150 = 236 <= 340 -> inline
+    // 50 + 8 + 150 = 208 <= 340 -> inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 
-  test('stacks when icon + label + control exceed inner width, aligning control to opposite edge', () => {
+  test('stacks when label + control exceed inner width, aligning control to opposite edge', () => {
     const tree = renderRow('Appearance');
-    const { inner, icon, label, control } = findLayoutNodes(tree);
+    const { inner, label, control } = findLayoutNodes(tree);
 
     layout(inner, 280);
-    layout(icon, 20);
     layout(label, 90);
-    layout(control, 180);
+    layout(control, 190);
 
-    // 20 + 8 + 90 + 8 + 180 = 306 > 280 -> stacked, control aligned to flex-end (not stretched)
+    // 90 + 8 + 190 = 288 > 280 -> stacked, control aligned to flex-end (not stretched)
     const stackedControl = findLayoutNodes(tree).control;
     expect(stackedControl.props.style).toEqual({ flexShrink: 0, alignSelf: 'flex-end' });
     expect(findLayoutNodes(tree).label.props.numberOfLines).toBe(2);
@@ -79,12 +75,12 @@ describe('PreferenceRow', () => {
     [360, 1, true],
     [412, 1.3, true],
     [360, 1.3, false],
-    [320, 1, false],
+    // With no icon beside the label it fits here too.
+    [320, 1, true],
   ])('a %i dp screen at font scale %f: on one line is %s', (screen, fontScale, oneLine) => {
     const tree = renderRow();
-    const { inner, icon, label, control } = findLayoutNodes(tree);
+    const { inner, label, control } = findLayoutNodes(tree);
     layout(inner, screen - 64);
-    layout(icon, 20);
     layout(label, 79 * fontScale);
     layout(control, 64 + 102 * fontScale);
     const { alignSelf } = findLayoutNodes(tree).control.props.style;
@@ -95,9 +91,8 @@ describe('PreferenceRow', () => {
     const tree = renderRow('Appearance');
     let nodes = findLayoutNodes(tree);
     layout(nodes.inner, 280);
-    layout(nodes.icon, 20);
     layout(nodes.label, 90);
-    layout(nodes.control, 180);
+    layout(nodes.control, 190);
     expect(findLayoutNodes(tree).control.props.style).toEqual({
       flexShrink: 0,
       alignSelf: 'flex-end',
@@ -106,7 +101,7 @@ describe('PreferenceRow', () => {
     nodes = findLayoutNodes(tree);
     layout(nodes.label, 50);
     layout(nodes.control, 140);
-    // 20 + 8 + 50 + 8 + 140 = 226 <= 280 -> back to inline
+    // 50 + 8 + 140 = 198 <= 280 -> back to inline
     expect(findLayoutNodes(tree).control.props.style).toEqual({ flexShrink: 0 });
   });
 });
