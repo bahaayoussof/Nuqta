@@ -430,7 +430,10 @@ export function createDriveClient(
       // it straight to the file instead. The 401 retry mirrors `call()`: one fresh token, then the
       // error stands. A failed download leaves no file behind, and one past the time limit is
       // cancelled, so it can't write into the next one.
-      const uri = `${FileSystem.documentDirectory ?? ''}SQLite/${DOWNLOAD_FILE}`;
+      if (!FileSystem.documentDirectory) {
+        throw new BackupError('generic', new Error('no document directory'));
+      }
+      const uri = `${FileSystem.documentDirectory}SQLite/${DOWNLOAD_FILE}`;
       const discard = () =>
         FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
       let token = await silentToken();
