@@ -50,12 +50,16 @@ export function NotificationsAskSheet() {
       cancelLabel={t('settings:notifications.ask.notNow')}
       primaryAction={{ label: t('settings:notifications.ask.turnOn'), onPress: turnOn }}
     >
-      <View>
+      <View style={styles.list}>
         {rows.map((row, i) => (
           <View
             key={row}
             style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
           >
+            <View
+              testID="notifications-ask-dot"
+              style={[styles.dot, { backgroundColor: colors.textPrimary }]}
+            />
             <Text style={[styles.text, { color: colors.textPrimary }]}>{row}</Text>
           </View>
         ))}
@@ -65,7 +69,16 @@ export function NotificationsAskSheet() {
 }
 
 const useStyles = createStyles((t) => ({
-  // `flex-start`: RTL start alignment follows the app language (bug-035).
-  row: { padding: spacing.space4, alignItems: 'flex-start' },
+  // Rows close together (Zaki, Dec 28, picture 66): 8 above and below each, 8 more inside the card.
+  list: { paddingVertical: spacing.space2 },
+  // A dot before each name (Zaki, Dec 28, picture 68): at the row start, so on the right in Arabic.
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space2,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body },
 }));
