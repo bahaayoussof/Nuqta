@@ -1,5 +1,6 @@
 // The notebook export as an Excel file (Zaki, Dec 25): two tabs in the app's language, and the
 // sheet import reads it back whole, in Arabic and English, also after LibreOffice saved it again.
+import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -24,7 +25,12 @@ import {
 } from '@/features/sheetExport/xlsxWriter';
 import { buildReview, detectColumns, itemState } from '@/features/sheetImport/plan';
 import { workbookTables } from '@/features/sheetImport/workbookTables';
-import { isDateFormat, readXlsx, serialToIso } from '@/features/sheetImport/xlsxReader';
+import {
+  isDateFormat,
+  MAX_UNPACKED_BYTES,
+  readXlsx,
+  serialToIso,
+} from '@/features/sheetImport/xlsxReader';
 import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }] }));
@@ -187,6 +193,15 @@ describe('xlsx helpers', () => {
     expect(excelSerial('2026-12-25')).toBe(46381);
     expect(serialToIso(46381)).toBe('2026-12-25');
     expect(xmlText('a<b & "c"\u0001')).toBe('a&lt;b &amp; &quot;c&quot;');
+  });
+
+  it('refuses a small file that unpacks past the limit', () => {
+    const bytes = zipSync({
+      'xl/workbook.xml': strToU8('<workbook/>'),
+      'xl/sharedStrings.xml': new Uint8Array(MAX_UNPACKED_BYTES),
+    });
+    expect(bytes.length).toBeLessThan(5 * 1024 * 1024);
+    expect(() => readXlsx(bytes)).toThrow('too large');
   });
 
   it('tells date formats from number formats', () => {

@@ -30,7 +30,8 @@ import { reportError } from '@/services/diagnostics/sentry';
 
 export const backupStateKey = ['backup', 'state'] as const;
 
-const LOCAL = { networkMode: 'always' } as const;
+// No retries: a failure shows at once, without React Query's three tries and their waits.
+const LOCAL = { networkMode: 'always', retry: false } as const;
 
 export function useBackupState() {
   return useQuery({ queryKey: backupStateKey, queryFn: getBackupState, ...LOCAL });
@@ -45,7 +46,6 @@ export function useLinkedAccount() {
     queryKey: ['backup', 'account'],
     queryFn: () => linkedAccount(),
     staleTime: Infinity,
-    retry: false,
     ...LOCAL,
   });
 }

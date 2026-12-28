@@ -42,16 +42,12 @@ import { reportError } from '@/services/diagnostics/sentry';
  * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
  * the file is hashed natively, streamed in 8 KiB chunks, and compared with the published
  * hash. A mismatch refuses the install, deletes the file and reports to Sentry — a tampered
- * or corrupt download never installs. A release with no `.sha256` asset (cut before the
- * workflow published hashes) still installs, but reports to Sentry: refusing it would
- * brick updates from every older release, and the hash protects the download path, not the
- * release itself — an attacker who could strip the asset from the release listing could
- * also replace the APK and its hash. The same fail-open applies when the native module
- * predates `sha256File` (an APK built before the next native rebuild): the install goes on
- * and reports, so verification becomes effective one native release after this lands.
- * A release that does list a hash is never installed unverified: when the hash can't be read
- * (no connection, a timeout, a malformed file) the install waits, and Try again (or the next
- * leave) reads it again.
+ * or corrupt download never installs. A release with no `.sha256` asset is refused too, and
+ * reported: the release workflow always attaches one (review Dec 23, item 9). The one
+ * fail-open case is a native module that predates `sha256File` (an APK built before that
+ * native rebuild): the install goes on and reports.
+ * When the hash can't be read (no connection, a timeout, a malformed file) the install waits,
+ * and Try again (or the next leave) reads it again.
  */
 export type ApkUpdatePhase =
   'idle' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'failed';

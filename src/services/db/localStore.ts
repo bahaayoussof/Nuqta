@@ -681,16 +681,15 @@ export async function createLocalStore(db: Db) {
         const rec = await getRecord(tx, entity, id);
         if (!rec || rec.archived_at !== null) return false;
         if (entity === 'occasion') {
-          const linked = await tx.getAllAsync<{ id: string; updated_at: string }>(
-            'SELECT id, updated_at FROM transactions WHERE occasion_id = ?',
-            [id],
+          // One statement for all of them, each stamped as `nextStamp` would: now, or 1 ms after
+          // its own stamp when that isn't earlier than now.
+          const now = nextStamp(null);
+          await tx.runAsync(
+            `UPDATE transactions SET occasion_id = NULL, updated_at =
+               max(?, coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'), ?))
+             WHERE occasion_id = ?`,
+            [now, now, id],
           );
-          for (const t of linked) {
-            await tx.runAsync(
-              'UPDATE transactions SET occasion_id = NULL, updated_at = ? WHERE id = ?',
-              [nextStamp(t.updated_at), t.id],
-            );
-          }
         }
         if (entity === 'person' && keepTransactions) {
           const [{ n }] = await tx.getAllAsync<{ n: number }>(
