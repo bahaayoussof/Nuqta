@@ -1,6 +1,7 @@
 // The sheet import screen end to end over a real local store (audit Dec 24, #18), with the file
 // checks and the date in each row (#31) and one import per double tap (#6).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { FlatList, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -18,7 +19,9 @@ import { OccasionChoiceSheet } from '@/features/sheetImport/OccasionChoiceSheet'
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import { GroupHeading, ReviewFooter, ReviewRow } from '@/features/sheetImport/ReviewStep';
 import { buildNotebook, type ExportPerson } from '@/features/sheetExport/notebookExport';
-import { buildWorkbook } from '@/features/sheetExport/xlsxWriter';
+import { buildWorkbook, excelSerial } from '@/features/sheetExport/xlsxWriter';
+import { readXlsx } from '@/features/sheetImport/xlsxReader';
+import { exportNotebook } from '@/services/sheetExport/sheetExportService';
 import { spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -35,7 +38,14 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 const mockPick = jest.fn();
-jest.mock('expo-file-system', () => ({ File: { pickFileAsync: () => mockPick() } }));
+jest.mock('expo-file-system', () => ({
+  File: { pickFileAsync: () => mockPick() },
+  // A folder for the real export to save into; the tests take the file's bytes from its result.
+  Directory: class {
+    static pickDirectoryAsync = async () => ({ uri: 'content://test/tree/Documents' });
+    createFile = () => ({ uri: 'content://test/saved.xlsx', write: async () => undefined });
+  },
+}));
 
 /** What the test renderer knows a memoized row by. */
 const Row = (ReviewRow as unknown as { type: React.ComponentType<Record<string, never>> }).type;
@@ -725,6 +735,101 @@ describe('a file with occasions', () => {
         WHERE p.name = 'منى'`,
     );
     expect(rows).toEqual([{ occasion_id: 'o-second' }]);
+  });
+
+  // The whole way round (Zaki, Dec 28): Nuqta's own export, a change, and the import of that file.
+  const exported = async () => {
+    const saved = await exportNotebook('ar', '2026-12-28');
+    if (saved.status !== 'saved') throw new Error('not saved');
+    return saved.bytes;
+  };
+  const record = (id: string, person: string, occasion: string, minor: number) =>
+    local.store.writeChange('transaction', 'create', id, {
+      person_id: person,
+      occasion_id: occasion,
+      direction: 'RECEIVED',
+      amount_minor: minor,
+      transaction_date: '2026-05-02',
+      note: null,
+    });
+  const importBack = async (file: Uint8Array) => {
+    await choose(file, file.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+  };
+  const occasionsOf = async (minor: number) =>
+    (await local.store.list('transaction'))
+      .filter((row) => row.amount_minor === minor)
+      .map((row) => row.occasion_id);
+  /** Retypes number cells on the transactions tab, as changing them in Excel would. */
+  const retype = (bytes: Uint8Array, cells: Record<string, number>) => {
+    const sheet = 'xl/worksheets/sheet1.xml';
+    const files = unzipSync(bytes);
+    let xml = strFromU8(files[sheet]);
+    for (const [ref, value] of Object.entries(cells)) {
+      const cell = new RegExp(`(<c r="${ref}"[^>]*><v>)[^<]*(</v>)`);
+      expect(xml).toMatch(cell);
+      xml = xml.replace(cell, `$1${value}$2`);
+    }
+    return zipSync({ ...files, [sheet]: strToU8(xml) });
+  };
+
+  test('export, change a row’s occasion date and amount, import: warns it is unclear', async () => {
+    const mona = await local.seedPerson({ name: 'منى' });
+    const huda = await local.seedPerson({ name: 'هدى' });
+    const older = await local.seedOccasion({ title: 'فرح', occasion_date: '2025-01-01' });
+    const newer = await local.seedOccasion({ title: 'فرح', occasion_date: '2026-05-02' });
+    await record('t1', mona.id, older.id, 10000);
+    await record('t2', huda.id, newer.id, 20000);
+    const file = await exported();
+    const [rows] = readXlsx(file);
+    expect([rows.rows[0][2], rows.rows[0][5], rows.rows[1][0]]).toEqual([
+      'استلمت',
+      'تاريخ المناسبة',
+      'منى',
+    ]);
+
+    await importBack(retype(file, { C2: 150, F2: excelSerial('2024-03-03') }));
+    await continueToReview();
+    expect(texts()).toContain(String(t('sheetImport.occasions.unclear', { name: 'فرح' })));
+    expect(texts()).toContain(label('occasions.lost.one'));
+    await press('إضافة معاملة واحدة');
+    expect(await occasionsOf(15000)).toEqual([null]);
+  });
+
+  test('export, delete a twin’s transaction, import into the other twin', async () => {
+    const mona = await local.seedPerson({ name: 'منى' });
+    const huda = await local.seedPerson({ name: 'هدى' });
+    const first = await local.seedOccasion({ title: 'فرح', occasion_date: '2026-05-02' });
+    const second = await local.seedOccasion({ title: 'فرح', occasion_date: '2026-05-02' });
+    await record('t1', mona.id, first.id, 10000);
+    await record('t2', huda.id, second.id, 20000);
+    const file = await exported();
+    await local.store.remove('transaction', 't1');
+    expect(await occasionsOf(10000)).toEqual([]);
+
+    await importBack(file);
+    // Both twins offer it; the newest is listed first, so the one for the first twin is the last.
+    const into = chooser().findAll(
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        n.props.accessibilityLabel === `فرح, ${label('occasions.addInto')}`,
+    );
+    await act(async () => into[into.length - 1].props.onPress());
+    await settle();
+    const choice = () => chooser().findByType(OccasionChoiceSheet).findByType(BottomSheet);
+    const radios = () =>
+      choice().findAll(
+        (n) => n.props.accessibilityRole === 'radio' && !!n.props.onPress && !!n.type,
+      );
+    expect(radios().map((n) => n.props.accessibilityState.checked)).toEqual([true, false, false]);
+    await act(async () => radios()[1].props.onPress());
+    await act(async () => choice().props.primaryAction.onPress());
+    await continueToReview();
+    await press('إضافة معاملة واحدة');
+    expect(await occasionsOf(10000)).toEqual([second.id]);
+    expect(await occasionsOf(20000)).toEqual([second.id]);
+    expect(await local.store.list('occasion')).toHaveLength(2);
   });
 
   test('says so when a row’s occasion can’t be told, before adding it without one', async () => {
