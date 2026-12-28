@@ -644,6 +644,22 @@ describe('a file with occasions', () => {
     expect(texts()).toContain('اتعملت مناسبتين.');
   });
 
+  test('an open occasion is one card, with the gap after its last row', async () => {
+    await open();
+    await tap(`${label('occasions.showRows')}, فرح أحمد`);
+    const cells = chooser()
+      .findAllByType(GroupedRow)
+      .map((row) => ({
+        last: row.props.last as boolean,
+        gap: StyleSheet.flatten(row.parent!.props.style as object)?.paddingBottom,
+      }));
+    expect(cells.slice(0, 3)).toEqual([
+      { last: false, gap: undefined },
+      { last: true, gap: spacing.space3 },
+      { last: true, gap: spacing.space3 },
+    ]);
+  });
+
   test('brings only the ticked one', async () => {
     await open();
     await tap(`${label('occasions.include')}, سبوع`);

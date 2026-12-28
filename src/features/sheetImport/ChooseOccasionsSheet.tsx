@@ -10,7 +10,7 @@ import { OccasionCaption } from '@/components/OccasionCaption';
 import { countForm } from '@/lib/countForm';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
-import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
 
 import { OccasionChoiceSheet } from './OccasionChoiceSheet';
 import {
@@ -44,6 +44,7 @@ type Line =
       item: ImportItem;
       recorded: boolean;
       lostOccasion: string | undefined;
+      first: boolean;
       last: boolean;
     };
 
@@ -137,6 +138,7 @@ export function ChooseOccasionsSheet({
         item,
         recorded: itemState(item, context).recorded !== null,
         lostOccasion: index.unmatched.get(item.line),
+        first: i === 0,
         last: i === own.length - 1,
       })),
     ];
@@ -181,7 +183,7 @@ export function ChooseOccasionsSheet({
           windowSize={7}
           renderItem={({ item: line }) =>
             line.kind === 'head' ? (
-              <View style={styles.group}>
+              <View style={line.last && styles.group}>
                 <GroupedRow first last={line.last}>
                   <Head
                     entry={line.entry}
@@ -196,9 +198,32 @@ export function ChooseOccasionsSheet({
                 </GroupedRow>
               </View>
             ) : (
-              <GroupedRow first={false} last={line.last}>
-                <Row item={line.item} recorded={line.recorded} lostOccasion={line.lostOccasion} />
-              </GroupedRow>
+              // Zaki, Dec 28: the open occasion is one card, its transactions in a box inside it.
+              // Each is still its own cell of the list, so the box is drawn a slice at a time.
+              <View style={line.last && styles.group}>
+                <GroupedRow first={false} last={line.last} divider={false}>
+                  <View style={[styles.inset, line.last && styles.insetEnd]}>
+                    <View
+                      style={[
+                        { backgroundColor: colors.sheetSurface },
+                        line.first && styles.boxTop,
+                        line.last && styles.boxBottom,
+                      ]}
+                    >
+                      {line.first ? null : (
+                        <View
+                          style={[styles.separator, { backgroundColor: colors.borderDefault }]}
+                        />
+                      )}
+                      <Row
+                        item={line.item}
+                        recorded={line.recorded}
+                        lostOccasion={line.lostOccasion}
+                      />
+                    </View>
+                  </View>
+                </GroupedRow>
+              </View>
             )
           }
         />
@@ -422,9 +447,14 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    paddingHorizontal: spacing.space4,
+    paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space2,
   },
+  inset: { paddingHorizontal: spacing.space3 },
+  insetEnd: { paddingBottom: spacing.space3 },
+  boxTop: { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
+  boxBottom: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md },
+  separator: { height: hairlineWidth, marginHorizontal: spacing.space3 },
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
   body: { fontFamily: t.fontFamily, ...t.typography.body },
   number: { fontVariant: ['tabular-nums'] },
