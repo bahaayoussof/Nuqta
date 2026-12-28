@@ -21,7 +21,7 @@ import { callPerson } from '@/features/persons/callPerson';
 import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import { personSubtitle } from '@/features/persons/subtitle';
 import { useMutationToast } from '@/hooks/useMutationToast';
-import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
+import { useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { deriveTotals } from '@/lib/balance';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
@@ -45,8 +45,6 @@ export default function PersonDetailsScreen() {
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const saved = useMutationToast(personsMutationKeys.save);
-  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
   const [callFailed, showCallFailed] = useTimedFlag();
   const phone = person?.phone;
@@ -208,9 +206,7 @@ export default function PersonDetailsScreen() {
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
-          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
           <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         </ToastOverlay>
       </View>
