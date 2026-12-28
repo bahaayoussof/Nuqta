@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { elevation, hairlineWidth, radius, spacing, useColors, useElevationScheme } from '@/theme/tokens';
+import {
+  elevation,
+  hairlineWidth,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from '@/theme/tokens';
 
 /** Room around a row for its shadow (`elevation1`: 4 px down, 16 px blur). */
 const SIDE = spacing.space4; // = the lists' horizontal content padding
@@ -19,10 +26,13 @@ const END = spacing.space6;
 export function GroupedRow({
   first,
   last,
+  divider = true,
   children,
 }: {
   first: boolean;
   last: boolean;
+  /** False when the row draws its own separation (an occasion's transactions, in their box). */
+  divider?: boolean;
   children: ReactNode;
 }) {
   const colors = useColors();
@@ -48,7 +58,9 @@ export function GroupedRow({
           last && styles.last,
         ]}
       >
-        {first ? null : <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />}
+        {first || !divider ? null : (
+          <View style={{ height: hairlineWidth, backgroundColor: colors.divider }} />
+        )}
         {children}
       </View>
     </View>
