@@ -17,7 +17,6 @@ import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { Wordmark } from '@/components/Wordmark';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
-import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
@@ -26,7 +25,7 @@ import { resetSecureStoreMock } from '../../mocks/secureStore';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismissTo = jest.fn();
-/** Focus effects of the screen and its tour, to run as when the tab comes into view again. */
+/** Focus effects of the screen, to run as when the tab comes into view again. */
 const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack, dismissTo: mockDismissTo }),
@@ -213,18 +212,6 @@ describe('Settings screen', () => {
     });
     const elsewhere = await render(<SettingsRow icon="book" label="x" onPress={() => {}} />);
     expect(heightOf(elsewhere.root.findByType(SettingsRow))).toBe(54);
-  });
-
-  test('(d) the tour points at the appearance row, then at the About row', async () => {
-    const tree = await render(<SettingsScreen />);
-    const { steps } = tree.root.findByType(SectionTour).props;
-    const inside = (ref: { current: unknown }, label: string) =>
-      tree.root
-        .findAll((n) => typeof n.type !== 'string' && n.instance === ref.current && n.instance)
-        .some((n) => hasText(n, label));
-    expect(steps).toHaveLength(2);
-    expect(inside(steps[0].target, i18n.t('settings:rows.appearance'))).toBe(true);
-    expect(inside(steps[1].target, i18n.t('settings:rows.about'))).toBe(true);
   });
 
   test('(f) the stored choice is selected; nothing stored → Automatic', async () => {
@@ -499,12 +486,12 @@ describe('About screen', () => {
 
   test('(h4) the tour link shows every tour again, starting on Home', async () => {
     await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
-    await AsyncStorage.setItem('onboarding.settingsTour.v1', '1');
+    await AsyncStorage.setItem('onboarding.personsTour.v1', '1');
     const tree = await render(<AboutScreen />);
     await press(tree, 'شرح التطبيق');
     expect(mockDismissTo.mock.calls).toEqual([['/(app)/(tabs)']]);
     expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
-    expect(await AsyncStorage.getItem('onboarding.settingsTour.v1')).toBeNull();
+    expect(await AsyncStorage.getItem('onboarding.personsTour.v1')).toBeNull();
   });
 
   test('(h5) the privacy link opens the in-app policy screen, not the browser', async () => {

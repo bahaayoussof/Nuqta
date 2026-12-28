@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
@@ -13,7 +13,7 @@ import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
 import { Toggle } from '@/components/Toggle';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import { SettingsHero } from '@/features/settings/SettingsHero';
 import { backupNote } from '@/features/backup/backupNote';
@@ -24,7 +24,6 @@ import {
   useBackupState,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
-import { SectionTour } from '@/features/onboarding/SectionTour';
 import {
   useNotificationsState,
   useSetNotifications,
@@ -64,9 +63,6 @@ export default function SettingsScreen() {
   const setNotifications = useSetNotifications();
   const notificationsOn = notifications?.status === 'on';
   const notificationsBlocked = notifications?.status === 'blocked';
-  const themeRef = useRef<ViewInstance>(null);
-  const aboutRef = useRef<ViewInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   // "today" / "N days ago", and whether something here is not backed up yet, are read again each
   // time the tab comes into view: it stays mounted while people and transactions change elsewhere.
   const [now, setNow] = useState(() => Date.now());
@@ -104,7 +100,7 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView contentContainerStyle={styles.content}>
         {/* The account leads the page, with the last backup in it (Zaki, Dec 25). */}
         <SettingsHero
           title={identity.name || t('settings:rows.account')}
@@ -116,24 +112,23 @@ export default function SettingsScreen() {
           <Section title={t('settings:sections.preferences')}>
             <FormGroup>
               {[
-                <View key="appearance" ref={themeRef} collapsable={false}>
-                  <PreferenceRow
-                    label={t('settings:rows.appearance')}
-                    control={
-                      <SegmentedControl<AppearanceChoice>
-                        size="compact"
-                        allowFontScaling
-                        options={APPEARANCE_CHOICES.map((value) => ({
-                          value,
-                          label: t(`settings:appearance.${value}`),
-                        }))}
-                        selected={appearance.data ?? 'system'}
-                        onSelect={(choice) => setAppearance.mutate(choice)}
-                        accessibilityLabel={t('settings:rows.appearance')}
-                      />
-                    }
-                  />
-                </View>,
+                <PreferenceRow
+                  key="appearance"
+                  label={t('settings:rows.appearance')}
+                  control={
+                    <SegmentedControl<AppearanceChoice>
+                      size="compact"
+                      allowFontScaling
+                      options={APPEARANCE_CHOICES.map((value) => ({
+                        value,
+                        label: t(`settings:appearance.${value}`),
+                      }))}
+                      selected={appearance.data ?? 'system'}
+                      onSelect={(choice) => setAppearance.mutate(choice)}
+                      accessibilityLabel={t('settings:rows.appearance')}
+                    />
+                  }
+                />,
                 <PreferenceRow
                   key="language"
                   label={t('settings:rows.language')}
@@ -207,13 +202,12 @@ export default function SettingsScreen() {
             <FormGroup>
               {[
                 <UpdateRow key="update" version={version} />,
-                <View key="about" ref={aboutRef} collapsable={false}>
-                  <SettingsRow
-                    short
-                    label={t('settings:rows.about')}
-                    onPress={() => router.push('/(app)/about' as Href)}
-                  />
-                </View>,
+                <SettingsRow
+                  short
+                  key="about"
+                  label={t('settings:rows.about')}
+                  onPress={() => router.push('/(app)/about' as Href)}
+                />,
               ]}
             </FormGroup>
           </Section>
@@ -278,27 +272,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </BottomSheet>
-      <SectionTour
-        id="settings"
-        ready
-        scrollRef={scrollRef}
-        steps={[
-          {
-            target: themeRef,
-            title: t('common:tour.settings.theme.title'),
-            body: t('common:tour.settings.theme.body'),
-            radius: radius.lg, // FormGroup card corners
-            scroll: 'top',
-          },
-          {
-            target: aboutRef,
-            title: t('common:tour.settings.replay.title'),
-            body: t('common:tour.settings.replay.body'),
-            radius: radius.lg,
-            scroll: 'end', // on a small screen the row can sit below the fold
-          },
-        ]}
-      />
     </View>
   );
 }
