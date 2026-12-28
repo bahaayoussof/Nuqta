@@ -10,7 +10,6 @@ import {
   NEXT_SUFFIX,
   readSchemaVersion,
   type SchemaVersion,
-  schemaVersionFromBytes,
   sqlitePath,
   storeFile,
 } from '@/services/db/dbFiles';
@@ -131,24 +130,6 @@ async function dropMigrationBlockers(db: Db): Promise<SkippedRow[]> {
     }
   });
   return skipped;
-}
-
-/**
- * Writes a downloaded backup to `INCOMING` and checks it before anything uses it: an SQLite file by
- * its bytes (backups are plain SQLite files, as every released version made them), a schema this
- * app knows, then `checkStagedIncoming`. Returns the rows dropped at stage time (empty when none).
- */
-export async function stageIncoming(bytes: Uint8Array): Promise<SkippedRow[]> {
-  assertKnownBackupVersion(
-    schemaVersionFromBytes({ main: bytes, wal: null, journal: null, shm: null }),
-  );
-  await deleteDbFiles(INCOMING);
-  try {
-    storeFile(INCOMING).write(bytes);
-  } catch (e) {
-    throw toBackupError(e);
-  }
-  return checkStagedIncoming();
 }
 
 function assertKnownBackupVersion(version: SchemaVersion): void {

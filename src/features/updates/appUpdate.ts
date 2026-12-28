@@ -3,6 +3,7 @@ import { Appearance, AppState, Image } from 'react-native';
 import { create } from 'zustand';
 
 import { systemScreenOpen } from '@/lib/systemScreen';
+import { TimeoutError, withTimeout } from '@/lib/timeout';
 import { colorsDark, colorsLight } from '@/theme/palette';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
@@ -42,6 +43,12 @@ export const AUTO_DOWNLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
 
 /** How long the size check waits for the update server before it gives up. */
 const SIZE_CHECK_TIMEOUT_MS = 10_000;
+
+/** How long a check may take: expo-updates sets no limit on the whole call, so it could hang. */
+export const CHECK_TIMEOUT_MS = 30 * 1000;
+
+/** How long a download is waited for. Long, so that a slow one that is still coming in isn't. */
+export const FETCH_TIMEOUT_MS = 10 * 60 * 1000;
 
 interface AppUpdateState {
   phase: AppUpdatePhase;
@@ -117,17 +124,25 @@ export async function updateDownloadSize(manifest: unknown): Promise<number | nu
   }
 }
 
+function downloaded(result: Updates.UpdateFetchResult): void {
+  // `isNew: false` means the server had nothing newer after all (for example it was rolled back).
+  const brought = result.isNew || result.isRollBackToEmbedded;
+  // Unless a download we had stopped waiting for has come in meanwhile: it is on the phone.
+  if (!brought && useAppUpdate.getState().phase === 'ready') return;
+  useAppUpdate.setState({ phase: brought ? 'ready' : 'idle', approved: false });
+}
+
 async function download(): Promise<void> {
   useAppUpdate.setState({ phase: 'downloading' });
+  let fetching: Promise<Updates.UpdateFetchResult> | undefined;
   try {
-    const result = await Updates.fetchUpdateAsync();
-    // `isNew: false` means the server had nothing newer after all (for example it was rolled back).
-    useAppUpdate.setState({
-      phase: result.isNew || result.isRollBackToEmbedded ? 'ready' : 'idle',
-      approved: false,
-    });
-  } catch {
+    fetching = Updates.fetchUpdateAsync();
+    const pending = fetching;
+    downloaded(await withTimeout(FETCH_TIMEOUT_MS, () => pending));
+  } catch (e) {
     useAppUpdate.setState({ phase: 'failed' });
+    // The limit only ends the waiting: the download can't be cancelled, and may still come in.
+    if (e instanceof TimeoutError) void fetching?.then(downloaded, () => undefined);
   }
 }
 
@@ -160,9 +175,9 @@ let running: Promise<void> | null = null;
 async function checkAndDownload(now: number): Promise<void> {
   let check: Updates.UpdateCheckResult | null = null;
   try {
-    check = await Updates.checkForUpdateAsync();
+    check = await withTimeout(CHECK_TIMEOUT_MS, () => Updates.checkForUpdateAsync());
   } catch {
-    // Offline or the server is unreachable: say nothing, try again on a later check.
+    // Offline, unreachable or no answer in time: say nothing, try again on a later check.
   }
   useAppUpdate.setState({ lastCheckAt: now, checkFailed: check === null });
   if (!check?.isAvailable) {
