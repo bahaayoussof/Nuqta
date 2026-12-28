@@ -35,7 +35,7 @@ export function AddOrImportSheet({ visible, onClose, icon, label, onAdd }: AddOr
     >
       <SettingsRow icon={icon} label={label} onPress={choose(onAdd)} />
       <SettingsRow
-        icon="import"
+        icon="fileSheet"
         label={t('add.import')}
         onPress={choose(() => router.push('/(app)/sheet-import' as Href))}
       />
