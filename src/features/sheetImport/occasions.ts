@@ -29,6 +29,11 @@ export interface OccasionIndex {
   entries: OccasionEntry[];
   /** The entry each transaction row's line belongs to. */
   byLine: ReadonlyMap<number, string>;
+  /**
+   * The lines that name an occasion which can't be told: not on the file's tab, or one of several
+   * with that name and another date. They get no occasion, and the screens say so.
+   */
+  unmatched: ReadonlyMap<number, string>;
 }
 
 export interface OccasionChoice {
@@ -91,11 +96,13 @@ export function matchOccasions(file: FileOccasions, app: readonly AppOccasion[])
     return named.length === 1 ? named[0].key : undefined;
   };
   const byLine = new Map<number, string>();
+  const unmatched = new Map<number, string>();
   for (const [line, ref] of file.byLine) {
     const key = find(ref);
     if (key !== undefined) byLine.set(line, key);
+    else unmatched.set(line, ref.title);
   }
-  return { entries: [...entries.values()], byLine };
+  return { entries: [...entries.values()], byLine, unmatched };
 }
 
 /** The entry, or `NO_OCCASION`, an item belongs to. */

@@ -128,4 +128,9 @@ it('finds the only occasion of a name when a row’s date was edited, and no gue
   );
   const index = matchOccasions(edited, []);
   expect([...index.byLine.keys()]).toEqual([2]);
+  // The others are kept by name, for the screens to say they get no occasion.
+  expect([...index.unmatched]).toEqual([
+    [3, 'سبوع'],
+    [4, 'حاجة تانية'],
+  ]);
 });
