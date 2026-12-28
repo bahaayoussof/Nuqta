@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { useCentredLabel } from '@/components/opticalCentring';
 import { backupsSettled } from '@/services/backup/backupQueue';
-import { createStyles, spacing, useColors } from '@/theme/tokens';
+import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 import { applyApkUpdate, downloadApkUpdate, retryApkUpdate, useApkUpdate } from './apkUpdate';
 import {
@@ -208,17 +209,25 @@ function Row({
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation();
+  const { typography } = useLanguageTokens();
+  // Lowered to the middle of the row, as in the other rows (see SettingsRow).
+  const centredLabel = useCentredLabel(typography.bodyStrong.fontSize);
+  const centredSmall = useCentredLabel(typography.caption.fontSize);
+  const centredBright = useCentredLabel(typography.secondary.fontSize);
   const toneColor = { muted: colors.textMuted, success: colors.success, error: colors.error }[tone];
 
   return (
     <View testID="update-row" style={styles.row}>
       {/* `flex-start`: RTL start alignment follows the app language (bug-035). */}
       <View accessible style={styles.labelSlot}>
-        <Text style={[styles.label, { color: colors.textPrimary }]}>
+        <Text style={[styles.label, centredLabel, { color: colors.textPrimary }]}>
           {t('settings:update.version', { number })}
         </Text>
         {note ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.note, { color: toneColor }]}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.note, centredSmall, { color: toneColor }]}
+          >
             {note}
           </Text>
         ) : null}
@@ -239,6 +248,7 @@ function Row({
               styles.actionText,
               { color: action.bright ? colors.textPrimary : colors.textMuted },
               action.bright && styles.actionBright,
+              action.bright ? centredBright : centredSmall,
             ]}
           >
             {action.label}
