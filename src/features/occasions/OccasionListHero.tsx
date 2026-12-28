@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, radius, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
-import { OccasionCaption } from './OccasionCaption';
+import { OccasionCaption } from '@/components/OccasionCaption';
 
 export interface OccasionListHeroProps {
   /** Why this one is on top: the next occasion, or the latest. */

@@ -2,12 +2,14 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 
 import {
   importSheet,
+  listImportOccasions,
   listRecorded,
   SheetImportError,
 } from '@/services/sheetImport/sheetImportRepository';
 
 import { LOCAL_READ } from '@/features/transactions/queries';
 
+import type { OccasionWrites } from './occasions';
 import type { ExistingPeople, ImportItem } from './plan';
 import type { PeopleDetails, PersonDetails } from './workbookTables';
 
@@ -15,6 +17,13 @@ import type { PeopleDetails, PersonDetails } from './workbookTables';
 export const recordedQueryOptions = queryOptions({
   queryKey: ['sheetImport', 'recorded'],
   queryFn: listRecorded,
+  ...LOCAL_READ,
+  gcTime: 0,
+});
+
+export const importOccasionsQueryOptions = queryOptions({
+  queryKey: ['sheetImport', 'occasions'],
+  queryFn: listImportOccasions,
   ...LOCAL_READ,
   gcTime: 0,
 });
@@ -29,12 +38,14 @@ export function useImportSheet() {
       addTo,
       details,
       alone,
+      occasions,
     }: {
       items: readonly ImportItem[];
       addTo?: ExistingPeople;
       details?: PeopleDetails;
       alone?: readonly PersonDetails[];
-    }) => importSheet(items, addTo, details, alone),
+      occasions?: OccasionWrites;
+    }) => importSheet(items, addTo, details, alone, occasions),
     // Local writes never wait for the network (cerebrum: local mutations need 'always').
     networkMode: 'always',
     onSuccess: () => {

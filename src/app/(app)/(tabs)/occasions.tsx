@@ -15,6 +15,7 @@ import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { countForm } from '@/lib/countForm';
@@ -98,10 +99,15 @@ export default function OccasionsScreen() {
   // "تم حذف المناسبة" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
-  const { hint, dismiss } = useAddHint('occasions', !loading && !error && totalAll === 0);
+  const openAddOccasion = () => router.push('/occasion/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const empty = !loading && !error && totalAll === 0;
+  const { hint, dismiss } = useAddHint('occasions', empty);
   const addOccasion = () => {
     dismiss();
-    router.push('/occasion/new' as Href);
+    if (empty) setAdding(true);
+    else openAddOccasion();
   };
 
   let body;
@@ -212,6 +218,13 @@ export default function OccasionsScreen() {
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} halo={hint} />
       </View>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="calendar"
+        label={t('common:add.occasion')}
+        onAdd={openAddOccasion}
+      />
     </View>
   );
 }

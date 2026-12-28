@@ -10,6 +10,7 @@ import {
 import {
   buildNotebook,
   type ExportLanguage,
+  type ExportOccasion,
   type ExportPerson,
   type ExportTransaction,
   exportFileName,
@@ -17,6 +18,7 @@ import {
 } from '@/features/sheetExport/notebookExport';
 import { withSystemScreen } from '@/lib/systemScreen';
 import { openLocalStore } from '@/services/db/localStore';
+import type { OccasionType } from '@/types/occasions';
 
 /**
  * Settings → Your notebook as a sheet → Export (owner, Dec 25, version 2 of export-flow.png): no
@@ -55,11 +57,13 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 export async function readExportData(): Promise<{
   persons: ExportPerson[];
   transactions: ExportTransaction[];
+  occasions: ExportOccasion[];
 }> {
   const store = await openLocalStore();
-  const [persons, transactions] = await Promise.all([
+  const [persons, transactions, occasions] = await Promise.all([
     store.list('person'),
     store.listTransactionsWithNames(),
+    store.list('occasion'),
   ]);
   return {
     persons: persons.map((p) => ({
@@ -73,12 +77,21 @@ export async function readExportData(): Promise<{
       id: t.id,
       person_id: str(t.person_id) ?? '',
       person_name: t.person_name,
+      occasion_id: str(t.occasion_id),
       occasion_title: t.occasion_title,
       direction: t.direction === 'PAID' ? 'PAID' : 'RECEIVED',
       amount_minor: Number(t.amount_minor),
       transaction_date: str(t.transaction_date) ?? '',
       note: str(t.note),
       created_at: t.created_at,
+    })),
+    occasions: occasions.map((o) => ({
+      id: o.id,
+      title: str(o.title) ?? '',
+      type: o.type as OccasionType,
+      date: str(o.occasion_date),
+      notes: str(o.notes),
+      created_at: o.created_at,
     })),
   };
 }
@@ -115,9 +128,9 @@ type OnStage = (stage: ExportStage, folder?: string | null) => void;
 async function notebookBytes(language: ExportLanguage, onStage: OnStage) {
   try {
     onStage('read');
-    const { persons, transactions } = await readExportData();
+    const { persons, transactions, occasions } = await readExportData();
     onStage('build');
-    const notebook = buildNotebook(persons, transactions, language);
+    const notebook = buildNotebook(persons, transactions, language, occasions);
     // The writer (and its zip code) loads only here, never while the app opens.
     const { buildWorkbook } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports

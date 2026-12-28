@@ -94,11 +94,14 @@ function SummaryCards({
  */
 export function SummaryStep({
   rows,
+  notes = [],
   bottomInset,
   onFinish,
   onAgain,
 }: {
   rows: readonly ImportResultRow[];
+  /** What happened to the file's occasions, a line each. */
+  notes?: readonly string[];
   bottomInset: number;
   onFinish: () => void;
   onAgain: () => void;
@@ -116,6 +119,15 @@ export function SummaryStep({
     <View style={styles.screen}>
       <View style={styles.body}>
         <SummaryCards rows={rows} selected={only} onSelect={setOnly} />
+        {notes.length > 0 ? (
+          <View style={styles.notes}>
+            {notes.map((note) => (
+              <Text key={note} style={[styles.note, { color: colors.textSecondary }]}>
+                {note}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <Card style={styles.card}>
           <View style={[styles.header, { backgroundColor: colors.surfaceSubtle }]}>
             <View style={styles.name}>
@@ -182,6 +194,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
     skipped: colors.textMuted,
     failed: colors.error,
   }[row.outcome];
+  // A skipped row is only greyed: no line through it (Zaki, Dec 28).
   const text = { color: skipped ? colors.textMuted : colors.textPrimary };
 
   return (
@@ -194,7 +207,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
       ]}
     >
       <View style={styles.name}>
-        <Text numberOfLines={2} style={[styles.strong, text, skipped && styles.struck]}>
+        <Text numberOfLines={2} style={[styles.strong, text]}>
           {name}
         </Text>
       </View>
@@ -204,7 +217,7 @@ function SummaryRow({ row, first }: { row: ImportResultRow; first: boolean }) {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.5}
-          style={[styles.strong, styles.number, text, skipped && styles.struck]}
+          style={[styles.strong, styles.number, text]}
         >
           {`\u2066${amount}\u2069`}
           {known ? (
@@ -233,6 +246,8 @@ const useStyles = createStyles((t) => ({
   // The card is as tall as its rows, up to the space above the buttons; then the rows scroll.
   body: { flex: 1, padding: spacing.space4, gap: spacing.space4 },
   card: { flexShrink: 1, borderRadius: 18 },
+  notes: { alignItems: 'flex-start' },
+  note: { fontFamily: t.fontFamily, ...t.typography.secondary },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -255,7 +270,6 @@ const useStyles = createStyles((t) => ({
   strong: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
   number: { fontVariant: ['tabular-nums'] },
   currency: { fontFamily: t.fontFamily, fontSize: 10, fontWeight: '400' },
-  struck: { textDecorationLine: 'line-through' },
   statusText: {
     fontFamily: t.fontFamily,
     ...t.typography.secondary,

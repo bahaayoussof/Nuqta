@@ -9,6 +9,7 @@ import { Fab } from '@/components/Fab';
 import { SearchInput } from '@/components/SearchInput';
 import { OccasionListHero } from '@/features/occasions/OccasionListHero';
 import { OccasionRow } from '@/features/occasions/OccasionRow';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import i18n from '@/i18n';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -138,7 +139,7 @@ test('no occasions: the empty page, with rings on the add button until its first
   expect(words(r)).toContain('مفيش مناسبات لسه');
   expect(r.root.findByType(Fab).props.halo).toBe(true);
   act(() => r.root.findByType(Fab).props.onPress());
-  expect(mockPush).toHaveBeenCalledWith('/occasion/new');
+  expect(r.root.findByType(AddOrImportSheet).props.visible).toBe(true);
   await settle();
   expect(r.root.findByType(Fab).props.halo).toBe(false);
   act(() => r.unmount());

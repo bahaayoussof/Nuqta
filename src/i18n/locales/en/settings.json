@@ -155,6 +155,77 @@
     "retry": "Try again"
   },
   "sheetImport": {
+    "occasions": {
+      "unclear": "Can’t tell which “{{name}}” this is, so no occasion",
+      "lost": {
+        "one": "1 transaction will be added without its occasion.",
+        "two": "2 transactions will be added without their occasion.",
+        "few": "{{n}} transactions will be added without their occasion.",
+        "many": "{{n}} transactions will be added without their occasion."
+      },
+      "title": "Choose occasions",
+      "inFile": {
+        "one": "In the file: 1 occasion",
+        "two": "In the file: 2 occasions",
+        "few": "In the file: {{n}} occasions",
+        "many": "In the file: {{n}} occasions"
+      },
+      "selectAll": "Select all",
+      "clearAll": "Clear all",
+      "include": "Import",
+      "showRows": "Show transactions",
+      "none": "No occasion",
+      "noneHint": "Transactions not linked to an occasion",
+      "noTransactions": "No transactions",
+      "recorded": "Already recorded, won’t be repeated",
+      "existing": "Already in Nuqta",
+      "addInto": "Add to it",
+      "createNew": "New occasion",
+      "severalTitle": "Which occasion should we add to?",
+      "nth": {
+        "first": "{{name}} (1st)",
+        "second": "{{name}} (2nd)",
+        "third": "{{name}} (3rd)",
+        "fourth": "{{name}} (4th)",
+        "other": "{{name}} (no. {{n}})"
+      },
+      "addedOn": "added {{date}}",
+      "createNewNth": {
+        "third": "Makes a third occasion",
+        "fourth": "Makes a fourth occasion",
+        "other": "Makes one more occasion"
+      },
+      "choiceTitle": "You already have this occasion",
+      "addIntoHint": "The transactions go into the same occasion",
+      "createNewHint": "Makes another occasion on the same date",
+      "createNewHintNoDate": "Makes another occasion",
+      "name": "Occasion name",
+      "done": "Done",
+      "footer": {
+        "one": "Plus a new occasion: {{name}}",
+        "two": "Plus 2 new occasions",
+        "few": "Plus {{n}} new occasions",
+        "many": "Plus {{n}} new occasions"
+      },
+      "created": {
+        "one": "Added the occasion “{{name}}”.",
+        "two": "Added 2 occasions.",
+        "few": "Added {{n}} occasions.",
+        "many": "Added {{n}} occasions."
+      },
+      "added": {
+        "one": "Added 1 transaction to “{{name}}”.",
+        "two": "Added 2 transactions to “{{name}}”.",
+        "few": "Added {{n}} transactions to “{{name}}”.",
+        "many": "Added {{n}} transactions to “{{name}}”."
+      },
+      "addedMany": {
+        "one": "Added transactions to an occasion you had.",
+        "two": "Added transactions to 2 occasions you had.",
+        "few": "Added transactions to {{n}} occasions you had.",
+        "many": "Added transactions to {{n}} occasions you had."
+      }
+    },
     "back": "Back",
     "close": "Close",
     "readFailed": "We couldn't read this file. Make sure it's an Excel sheet or a CSV file.",
@@ -172,7 +243,7 @@
       "intro": "Pick an Excel sheet, or download the sheet as a CSV file (in Google Sheets: File, then Download, then CSV) and pick it here. Nothing is saved until you tap Add.",
       "hint": "Usual columns: Name, Paid, Received, Notes.",
       "button": "Choose a file",
-      "another": "Choose another file",
+      "another": "Another file",
       "rows": {
         "one": "1 row",
         "two": "2 rows",
