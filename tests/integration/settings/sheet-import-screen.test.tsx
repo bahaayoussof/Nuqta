@@ -9,6 +9,7 @@ import SheetImportScreen from '@/app/(app)/sheet-import';
 import { AppHeader } from '@/components/AppHeader';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { FilterChips } from '@/components/FilterChips';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
@@ -180,6 +181,17 @@ test.each([
   } finally {
     await act(async () => void (await i18n.changeLanguage('ar')));
   }
+});
+
+// Zaki, Dec 28: a filter with nothing in it is faded and can't be pressed.
+test('review: the filter with no rows cannot be pressed', async () => {
+  await choose('الاسم,استلمت\nسامي,100\nمنى,50');
+  await press(label('pick.next'));
+  await press(label('columns.next'));
+  const chips = tree!.root
+    .findByType(FilterChips)
+    .findAll((n) => typeof n.props.onPress === 'function' && !!n.props.accessibilityState);
+  expect(chips.map((c) => Boolean(c.props.disabled))).toEqual([false, true, false]);
 });
 
 // Zaki's design, Dec 24: the result is a table, one row per item, and the counts are its rows.

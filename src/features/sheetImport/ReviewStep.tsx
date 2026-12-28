@@ -4,8 +4,16 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CardSheet } from '@/components/CardSheet';
 import { Icon } from '@/components/Icon';
+import { useCentredLabel } from '@/components/opticalCentring';
 import { OptionList } from '@/components/OptionList';
-import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 import { countForm } from '@/lib/countForm';
@@ -218,6 +226,8 @@ export const ReviewRow = memo(function ReviewRow({
   const styles = useStyles();
   const colors = useColors();
   const { t, i18n } = useTranslation();
+  // The occasion's name sits beside its icon, so it is brought down to the icon's middle.
+  const besideIcon = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const blocked = issue !== null || sharedName;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
@@ -294,7 +304,12 @@ export const ReviewRow = memo(function ReviewRow({
             <Icon name="calendar" size={icon.size - spacing.space3} color={colors.textSecondary} />
             <Text
               numberOfLines={1}
-              style={[styles.caption, styles.occasionName, { color: colors.textSecondary }]}
+              style={[
+                styles.caption,
+                styles.occasionName,
+                besideIcon,
+                { color: colors.textSecondary },
+              ]}
             >
               {occasion}
             </Text>

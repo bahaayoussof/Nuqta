@@ -22,6 +22,8 @@ import {
 interface FilterChipOption<T extends string> {
   value: T;
   label: string;
+  /** Nothing behind it: faded and can't be pressed, unless it's the one selected. */
+  disabled?: boolean;
 }
 
 export interface FilterChipsProps<T extends string> {
@@ -46,17 +48,20 @@ export function FilterChips<T extends string>({
 
   return (
     <View style={styles.row}>
-      {options.map(({ value, label }) => {
+      {options.map(({ value, label, disabled }) => {
         const isSelected = value === selected;
+        const off = Boolean(disabled) && !isSelected;
         return (
           <Pressable
             key={value}
             onPress={() => onSelect(value)}
             accessibilityRole="button"
-            accessibilityState={{ selected: isSelected }}
+            accessibilityState={{ selected: isSelected, disabled: off }}
+            disabled={off}
             hitSlop={CHIP_HIT_SLOP}
             style={[
               styles.chip,
+              off && styles.off,
               isSelected
                 ? { backgroundColor: colors.primary }
                 : scheme === 'light'
@@ -95,6 +100,7 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space3,
     paddingVertical: spacing.space1,
   },
+  off: { opacity: 0.45 },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
