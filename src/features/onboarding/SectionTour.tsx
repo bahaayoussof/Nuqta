@@ -8,10 +8,10 @@ import { useWhatsNew } from '@/features/updates/whatsNew';
 
 import { CoachMark, type CoachStep } from './CoachMark';
 
-export type TourId = 'home' | 'persons' | 'transactions' | 'occasions';
-const TOURS: TourId[] = ['home', 'persons', 'transactions', 'occasions'];
+export type TourId = 'home';
+const TOURS: TourId[] = ['home'];
 
-/** One seen flag per section, e.g. `onboarding.homeTour.v1`; set on done or skip. */
+/** One seen flag per tour, e.g. `onboarding.homeTour.v1`; set on done or skip. */
 export const tourKey = (id: TourId) => `onboarding.${id}Tour.v1`;
 const queryKey = (id: TourId) => ['onboarding', id] as const;
 
@@ -43,17 +43,16 @@ export function useSetTourDone() {
   );
 }
 
-/** About's "App tour" link: every section's tour shows again (Home's first). */
+/** About's "App tour" link: the tour shows again. */
 export function useResetTours() {
   const setDone = useSetTourDone();
   return useCallback(() => TOURS.forEach((id) => setDone(id, false)), [setDone]);
 }
 
 /**
- * A section's coach-mark tour, once: shown when the section is focused and its data has rendered.
- * A step whose target is not rendered is passed as `false` and left out (the dots follow the real
- * count). Every section but Home waits until Home's tour is done or skipped, so two tours never
- * run at once. All of them wait for the "What's new" sheet to close.
+ * A coach-mark tour, once: shown when its screen is focused and its data has rendered. A step
+ * whose target is not rendered is passed as `false` and left out (the dots follow the real count).
+ * It waits for the "What's new" sheet to close.
  */
 export function SectionTour({
   id,
@@ -67,7 +66,6 @@ export function SectionTour({
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const { data: done } = useTourDone(id);
-  const { data: homeDone } = useTourDone('home');
   const { data: whatsNew, isPending: whatsNewPending } = useWhatsNew();
   const setDone = useSetTourDone();
   const [focused, setFocused] = useState(false);
@@ -80,7 +78,6 @@ export function SectionTour({
 
   const shown = steps.filter((s): s is CoachStep => s !== false);
   if (!ready || !focused || done !== false || shown.length === 0) return null;
-  if (id !== 'home' && homeDone !== true) return null;
   if (whatsNewPending || whatsNew?.open) return null;
   return <CoachMark steps={shown} scrollRef={scrollRef} onFinish={() => setDone(id, true)} />;
 }

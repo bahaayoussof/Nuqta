@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FabHalo } from './FabHalo';
 import { Icon } from './Icon';
 import { componentSize, elevation, radius, spacing, useElevationScheme } from '@/theme/tokens';
 
@@ -29,18 +30,21 @@ export function Fab({
   accessibilityLabel,
   onPress,
   aboveAction = false,
+  halo = false,
   ref,
 }: {
   accessibilityLabel: string;
   onPress: () => void;
   aboveAction?: boolean;
+  /** Rings around the button, for an empty list's first add. Not with `aboveAction`. */
+  halo?: boolean;
   /** Coach-mark target (Home tour). */
   ref?: Ref<ViewInstance>;
 }) {
   const insets = useSafeAreaInsets();
   const scheme = useElevationScheme();
   const { background, plus } = FAB_COLORS[scheme];
-  return (
+  const button = (
     <Pressable
       ref={ref}
       onPress={onPress}
@@ -58,6 +62,12 @@ export function Fab({
     >
       <Icon name="plus" color={plus} />
     </Pressable>
+  );
+  return (
+    <>
+      {halo ? <FabHalo size={SIZE} offset={OFFSET} color={background} /> : null}
+      {button}
+    </>
   );
 }
 
