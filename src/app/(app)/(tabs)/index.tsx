@@ -146,7 +146,8 @@ export default function HomeScreen() {
         summaryRef={summaryRef}
         addRef={addRef}
       />
-      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
+      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
+          the import from a sheet (Zaki, Dec 28). */}
       <CardSheet
         visible={adding}
         title={t('common:add.any')}
@@ -164,6 +165,14 @@ export default function HomeScreen() {
             }}
           />
         ))}
+        <SettingsRow
+          icon="fileSheet"
+          label={t('common:add.import')}
+          onPress={() => {
+            setAdding(false);
+            router.push('/(app)/sheet-import' as Href);
+          }}
+        />
       </CardSheet>
       <UpdateSheet blocked={busy || adding} />
     </View>
