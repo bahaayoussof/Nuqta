@@ -139,7 +139,8 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    padding: spacing.space4,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space2,
   },
   radio: {
     width: 20,
