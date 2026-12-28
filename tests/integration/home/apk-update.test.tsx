@@ -17,6 +17,7 @@ import {
   HASH_FETCH_TIMEOUT_MS,
   parseSha256File,
   pickRelease,
+  APP_DOWNLOAD_TIMEOUT_MS,
   RELEASES_URL,
   resetApkUpdate,
   STUCK_INSTALL_MS,
@@ -685,6 +686,24 @@ test('a failed download shows Try again, which downloads again', async () => {
   await press();
   expect(mockCreateDownload).toHaveBeenCalledTimes(2);
   expect(useApkUpdate.getState().phase).toBe('downloaded');
+});
+
+test('a download inside the app that never ends is cancelled and offers Try again', async () => {
+  const cancel = jest.fn(async () => undefined);
+  mockCreateDownload.mockImplementationOnce(() => ({
+    downloadAsync: () => new Promise(() => undefined),
+    cancelAsync: cancel,
+  }));
+  await show();
+  jest.useFakeTimers();
+  await act(async () => tree!.root.findByType(Button).props.onPress());
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(APP_DOWNLOAD_TIMEOUT_MS);
+  });
+  jest.useRealTimers();
+  await flush();
+  expect(cancel).toHaveBeenCalled();
+  expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
 });
 
 test('an APK already downloaded earlier is not downloaded again', async () => {

@@ -5,7 +5,7 @@ import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
 import { expectSystemScreen } from '@/lib/systemScreen';
-import { withTimeout } from '@/lib/timeout';
+import { TimeoutError, withTimeout } from '@/lib/timeout';
 import { reportError } from '@/services/diagnostics/sentry';
 
 /**
@@ -68,6 +68,8 @@ export const APK_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** How long GitHub may take to list the releases: no answer must not block the updater. */
 export const RELEASES_TIMEOUT_MS = 30 * 1000;
+/** The limit of a download inside the app (no Android download service). */
+export const APP_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 const PLAY_STORE = 'com.android.vending';
 
@@ -370,9 +372,17 @@ async function fetchApk(release: ApkRelease, path: string): Promise<string> {
       clearInterval(poll);
     }
   }
-  const result = await FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
+  const task = FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
     showPercent(data.totalBytesWritten, data.totalBytesExpectedToWrite || release.size),
-  ).downloadAsync();
+  );
+  // Nothing else ends a stalled download here: past the limit it is cancelled, and the sheet
+  // offers Try again.
+  const result = await withTimeout(APP_DOWNLOAD_TIMEOUT_MS, () => task.downloadAsync()).catch(
+    async (e: unknown) => {
+      if (e instanceof TimeoutError) await task.cancelAsync().catch(() => undefined);
+      throw e;
+    },
+  );
   if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
   return result.uri;
 }

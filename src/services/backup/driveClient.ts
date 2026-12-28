@@ -35,6 +35,8 @@ export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
 export const DOWNLOAD_FILE = 'nuqta.download.db';
+/** Far above Drive's error JSON; anything larger on a failed download isn't read. */
+export const MAX_ERROR_BODY_BYTES = 64 * 1024;
 
 export const FOLDER_NAME = 'Nuqta';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -460,7 +462,10 @@ export function createDriveClient(
         }
         if (result.status < 200 || result.status >= 300) {
           // A failed download writes Drive's error JSON to the file: read that, not the backup.
-          const body = await FileSystem.readAsStringAsync(uri).catch(() => '');
+          // Only an error's size is read: a part of the backup landed there is not loaded.
+          const landed = await FileSystem.getInfoAsync(uri).catch(() => null);
+          const small = landed?.exists && 'size' in landed && landed.size <= MAX_ERROR_BODY_BYTES;
+          const body = small ? await FileSystem.readAsStringAsync(uri).catch(() => '') : '';
           await discard();
           throw failure(result.status, body);
         }
