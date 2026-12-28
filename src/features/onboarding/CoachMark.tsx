@@ -264,13 +264,16 @@ export function CoachMark({
             <View style={styles.actions}>
               <Dots count={steps.length} current={step} />
               <View style={styles.buttons}>
-                <Button
-                  label={t('tour.skip')}
-                  variant="plain"
-                  size="compact"
-                  fullWidth={false}
-                  onPress={onFinish}
-                />
+                {/* Not on the last step: there "Done" closes the tour just the same. */}
+                {last ? null : (
+                  <Button
+                    label={t('tour.skip')}
+                    variant="plain"
+                    size="compact"
+                    fullWidth={false}
+                    onPress={onFinish}
+                  />
+                )}
                 <Button
                   label={t(last ? 'tour.done' : 'tour.next')}
                   size="compact"
@@ -453,7 +456,7 @@ const useStyles = createStyles((t) => ({
     fontWeight: '400',
     marginTop: 9,
   },
-  // Dots at the start edge, the buttons at the end (skip, then the pill at the very end).
+  // Dots at the start edge, the buttons at the end (skip, if any, then the pill at the very end).
   actions: {
     alignSelf: 'stretch',
     flexDirection: 'row',

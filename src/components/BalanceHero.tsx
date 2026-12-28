@@ -215,7 +215,6 @@ export function HeroSides({
   currency = 'EGP',
   onPressOwedToMe,
   onPressIOwe,
-  ref,
 }: {
   owedToMeMinor: bigint;
   iOweMinor: bigint;
@@ -223,10 +222,9 @@ export function HeroSides({
   currency?: string;
   onPressOwedToMe?: () => void;
   onPressIOwe?: () => void;
-  ref?: Ref<ViewInstance>;
 }) {
   return (
-    <View ref={ref} collapsable={false}>
+    <View>
       <Side kind="received" minor={owedToMeMinor} currency={currency} onPress={onPressOwedToMe} />
       <Side kind="paid" minor={iOweMinor} currency={currency} onPress={onPressIOwe} />
     </View>
