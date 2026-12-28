@@ -8,7 +8,6 @@ import { Button } from '@/components/Button';
 import { Wordmark } from '@/components/Wordmark';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { GoogleButton } from '@/features/backup/GoogleButton';
-import { OtherAccountButton } from '@/features/backup/OtherAccountButton';
 import {
   backupActionErrorKey,
   useBackupActions,
@@ -19,7 +18,6 @@ import { StoreStatusView } from '@/features/startup/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/startup/useStoreGate';
 import { foundBackupWords } from '@/features/backup/foundBackup';
 import { backupErrorKey } from '@/services/backup/errors';
-import type { AccountSource } from '@/services/backup/googleAuth';
 import { requireCurrentStore } from '@/services/db/localStore';
 import { reportError } from '@/services/diagnostics/sentry';
 
@@ -67,8 +65,8 @@ export default function StartScreen() {
     const store = requireCurrentStore();
     await store.setProfile({ ...(await store.profile()), displayName: name });
   };
-  const signIn = (from?: AccountSource) =>
-    linkForRestore.mutate(from, {
+  const signIn = () =>
+    linkForRestore.mutate(undefined, {
       onSuccess: (latest) => {
         if (!latest) void enter();
       },
@@ -124,9 +122,8 @@ export default function StartScreen() {
               label={t('backup:start.continueWithGoogle')}
               busy={linkForRestore.isPending}
               disabled={busy}
-              onPress={() => signIn()}
+              onPress={signIn}
             />
-            <OtherAccountButton disabled={busy} onPress={() => signIn('list')} />
             <Pressable
               accessibilityRole="button"
               disabled={busy}

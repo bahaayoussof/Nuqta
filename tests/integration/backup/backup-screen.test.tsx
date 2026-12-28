@@ -10,7 +10,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import BackupScreen from '@/app/(app)/backup';
 import { setBackupDeps } from '@/services/backup/backupService';
 import { writeBackupState } from '@/services/backup/deviceState';
-import type { AccountSource } from '@/services/backup/googleAuth';
 import { BackupError } from '@/services/backup/errors';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
@@ -58,7 +57,7 @@ let driveError: 'offline' | 'permission' | null;
 let listImpl: (() => Promise<DriveBackup[]>) | null;
 let downloadImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined;
 let harness: LocalHarness;
-const link = jest.fn(async (_from?: AccountSource) => ({
+const link = jest.fn(async () => ({
   email: 'me@example.com',
   name: 'Zaki' as string | null,
   photo: null,
@@ -543,18 +542,20 @@ test('an empty phone that links finds the backup on Drive and asks before anythi
   expect(all).toContain(i18n.t('backup:restoreConfirm.confirm'));
 });
 
-test('"another or new account" links from the list; closing it leaves the screen as it was', async () => {
+test('one Google button; closing the account list leaves the screen as it was', async () => {
   link.mockClear();
   link.mockRejectedValueOnce(new BackupError('cancelled'));
   await render();
   const before = texts();
-  const line = tree!.root.find((n) => n.props?.testID === 'other-account' && n.props.onPress);
-  await act(async () => line.props.onPress());
+  expect(before).not.toContain('حساب تاني أو جديد');
+  const button = tree!.root.find(
+    (n) => n.props?.label === i18n.t('backup:screen.link') && typeof n.props.onPress === 'function',
+  );
+  await act(async () => button.props.onPress());
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(link).toHaveBeenCalledTimes(1);
-  expect(link).toHaveBeenCalledWith('list');
   expect(texts()).toEqual(before);
 });
 
