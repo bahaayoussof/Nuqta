@@ -438,18 +438,25 @@ export default function SheetImportScreen() {
           </AppScrollView>
           <View style={footerStyle}>
             {file ? (
-              <Button
-                label={t('settings:sheetImport.pick.next')}
-                onPress={() => setStep('columns')}
-              />
-            ) : null}
-            <Button
-              label={t(
-                file ? 'settings:sheetImport.pick.another' : 'settings:sheetImport.pick.button',
-              )}
-              variant={file ? 'secondary' : 'primary'}
-              onPress={() => void pick()}
-            />
+              // One row, the way on first and a little wider (Zaki, Dec 28).
+              <View style={styles.pair}>
+                <View style={styles.pairMain}>
+                  <Button
+                    label={t('settings:sheetImport.pick.next')}
+                    onPress={() => setStep('columns')}
+                  />
+                </View>
+                <View style={styles.pairOther}>
+                  <Button
+                    label={t('settings:sheetImport.pick.another')}
+                    variant="secondary"
+                    onPress={() => void pick()}
+                  />
+                </View>
+              </View>
+            ) : (
+              <Button label={t('settings:sheetImport.pick.button')} onPress={() => void pick()} />
+            )}
           </View>
         </View>
       ) : null}
@@ -492,12 +499,14 @@ export default function SheetImportScreen() {
                   {
                     value: 'PAID',
                     label: t('settings:sheetImport.review.paid', { n: summary.counts.PAID }),
+                    disabled: summary.counts.PAID === 0,
                   },
                   {
                     value: 'RECEIVED',
                     label: t('settings:sheetImport.review.received', {
                       n: summary.counts.RECEIVED,
                     }),
+                    disabled: summary.counts.RECEIVED === 0,
                   },
                 ]}
                 selected={filter}
@@ -599,6 +608,10 @@ const useStyles = createStyles((t) => ({
     paddingBottom: spacing.space4,
   },
   body: { padding: spacing.space4, gap: spacing.space4 },
+  // `row` stretches both buttons to the taller one, when a label wraps at a large font size.
+  pair: { flexDirection: 'row', gap: spacing.space3 },
+  pairMain: { flex: 1.2, flexDirection: 'row' },
+  pairOther: { flex: 1, flexDirection: 'row' },
   actions: { paddingHorizontal: spacing.space6, paddingTop: spacing.space3, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },
 }));
