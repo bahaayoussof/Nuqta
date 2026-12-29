@@ -49,12 +49,15 @@ export function HomeLaunchSkeleton() {
   const page = useRef<ViewInstance>(null);
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]} pointerEvents="none">
-      <BlurTargetView ref={page} style={[styles.page, { backgroundColor: colors.background }]}>
-        <HomeHeroCard greeting="" owedToMe={0n} iOwe={0n} loading />
-        <View style={styles.lowerContent}>
-          <HomeRecentSkeleton />
+      <BlurTargetView ref={page} style={styles.page}>
+        {/* The background is inside the target, so that the bar's blur has it too. */}
+        <View style={[styles.screen, { backgroundColor: colors.background }]}>
+          <HomeHeroCard greeting="" owedToMe={0n} iOwe={0n} loading />
+          <View style={styles.lowerContent}>
+            <HomeRecentSkeleton />
+          </View>
+          <Fab accessibilityLabel={t('common:add.any')} onPress={nothing} />
         </View>
-        <Fab accessibilityLabel={t('common:add.any')} onPress={nothing} />
       </BlurTargetView>
       <BottomNavigation
         blurTarget={page}
