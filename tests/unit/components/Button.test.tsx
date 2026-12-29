@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
+import { fade } from '@/theme/fade';
 import { appMark, colorsLight, componentSize } from '@/theme/tokens';
 import '@/i18n';
 
@@ -54,6 +55,16 @@ describe('Button destructive-text (012)', () => {
     expect(pressableStyle(loading).minHeight).toBe(componentSize.buttonHeight);
     expect(buttonNode(loading).props.accessibilityState).toEqual({ disabled: true, busy: true });
     expect(buttonNode(loading).props.accessibilityLabel).toBe('احفظ');
+  });
+
+  it('dims the fill while loading, not the button as a whole, so the loader keeps its colour', async () => {
+    const loading = await render(<Button label="x" loading />);
+    expect(pressableStyle(loading).opacity).toBe(1);
+    expect(pressableStyle(loading).backgroundColor).toBe(fade(colorsLight.primary));
+    // A button that is only disabled looks as it did.
+    const off = await render(<Button label="x" disabled />);
+    expect(pressableStyle(off).opacity).toBe(0.45);
+    expect(pressableStyle(off).backgroundColor).toBe(colorsLight.primary);
   });
 
   it('keeps the dot green, except on a destructive button where it takes the words’ colour', async () => {

@@ -17,6 +17,7 @@ import {
   useElevationScheme,
   useLanguageTokens,
 } from '@/theme/tokens';
+import { DIMMED, fade } from '@/theme/fade';
 
 /**
  * Shared Button primitive (DESIGN.md §11). One implementation, reused everywhere — no
@@ -191,14 +192,15 @@ export function Button({
         compact && styles.compact,
         small && styles.small,
         {
-          backgroundColor,
-          borderColor,
+          // While loading only the fill and the border dim: the loader on them stays at full colour.
+          backgroundColor: loading ? fade(backgroundColor) : backgroundColor,
+          borderColor: loading ? fade(borderColor) : borderColor,
           borderWidth,
           borderRadius: borderRadius ?? radius.md,
           ...(height ? { minHeight: height } : null),
           overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
-          opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled && !loading ? DIMMED : pressed ? 0.85 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
         },
       ]}
@@ -207,8 +209,8 @@ export function Button({
         <FillSvg>
           <Defs>
             <LinearGradient id="buttonGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={gradientColors[0]} />
-              <Stop offset="1" stopColor={gradientColors[1]} />
+              <Stop offset="0" stopColor={gradientColors[0]} stopOpacity={loading ? DIMMED : 1} />
+              <Stop offset="1" stopColor={gradientColors[1]} stopOpacity={loading ? DIMMED : 1} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
