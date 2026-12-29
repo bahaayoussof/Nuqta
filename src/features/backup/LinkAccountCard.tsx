@@ -91,7 +91,7 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
         {done ? (
           <>
             <View style={[styles.check, { backgroundColor: colors.received }]}>
-              <Icon name="check" size={14} color="#FFFFFF" />
+              <Icon name="checkWhole" size={14} color="#FFFFFF" />
             </View>
             <View style={styles.words}>
               <Text style={[styles.title, { color: colors.textPrimary }]}>

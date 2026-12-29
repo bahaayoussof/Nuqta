@@ -43,6 +43,10 @@ function run(value: Animated.Value, to: number, delay: number) {
  * one card, add a person and record a transaction. The second is done by leaving this card, so it
  * is never drawn as done. The move from the first step to the second plays when Home is back on
  * screen, not while the person form covers it.
+ *
+ * The card keeps one height, with room for the second step's button. Until that button shows, the
+ * steps sit half its room lower, in the card's middle, and slide up with the move
+ * (150-steps-centred.png).
  */
 export function GetStarted({
   hasPerson,
@@ -58,6 +62,9 @@ export function GetStarted({
   const { t } = useTranslation('home');
   const [enter] = useState(() => new Animated.Value(0));
   const [step] = useState(() => new Animated.Value(hasPerson ? 1 : 0));
+  // A button's height, read from the screen: it grows with the phone's font size.
+  const [actionHeight, setActionHeight] = useState(0);
+  const lower = actionHeight === 0 ? 0 : (actionHeight + spacing.space3) / 2;
 
   useEffect(() => run(enter, 1, 0), [enter]);
   useFocusEffect(useCallback(() => run(step, hasPerson ? 1 : 0, 250), [step, hasPerson]));
@@ -76,7 +83,11 @@ export function GetStarted({
     opacity: Animated.Value | Animated.AnimatedInterpolation<number>,
     current: boolean,
   ) => (
-    <Animated.View style={[styles.action, { opacity }]} {...hidden(!current)}>
+    <Animated.View
+      style={[styles.action, { opacity }]}
+      onLayout={(event) => setActionHeight(event.nativeEvent.layout.height)}
+      {...hidden(!current)}
+    >
       <Button label={label} size="small" borderRadius={radius.full} onPress={onPress} />
     </Animated.View>
   );
@@ -97,68 +108,77 @@ export function GetStarted({
       </View>
       <GroupedRow first last>
         <View style={styles.card}>
-          <View style={styles.step}>
-            <View style={styles.rail}>
-              <View style={styles.dot}>
-                <Animated.View style={[styles.layer, { opacity: before }]}>
-                  <View style={[styles.halo, { backgroundColor: colors.received }]} />
-                  <View style={[styles.current, { backgroundColor: colors.received }]} />
-                </Animated.View>
-                <Animated.View style={[styles.layer, { opacity: step }]}>
-                  <View style={[styles.done, { backgroundColor: colors.received }]}>
-                    <Icon name="check" size={12} color="#FFFFFF" />
-                  </View>
-                </Animated.View>
+          <Animated.View
+            testID="get-started-steps"
+            style={{
+              transform: [
+                { translateY: step.interpolate({ inputRange: [0, 1], outputRange: [lower, 0] }) },
+              ],
+            }}
+          >
+            <View style={styles.step}>
+              <View style={styles.rail}>
+                <View style={styles.dot}>
+                  <Animated.View style={[styles.layer, { opacity: before }]}>
+                    <View style={[styles.halo, { backgroundColor: colors.received }]} />
+                    <View style={[styles.current, { backgroundColor: colors.received }]} />
+                  </Animated.View>
+                  <Animated.View style={[styles.layer, { opacity: step }]}>
+                    <View style={[styles.done, { backgroundColor: colors.received }]}>
+                      <Icon name="checkWhole" size={12} color="#FFFFFF" />
+                    </View>
+                  </Animated.View>
+                </View>
+                <View style={[styles.line, { backgroundColor: colors.borderStrong }]}>
+                  <Animated.View
+                    style={[
+                      styles.fill,
+                      { backgroundColor: colors.received, transform: [{ scaleY: step }] },
+                    ]}
+                  />
+                </View>
               </View>
-              <View style={[styles.line, { backgroundColor: colors.borderStrong }]}>
-                <Animated.View
+              <View style={[styles.words, styles.gap]}>
+                <Text style={[styles.title, { color: colors.textPrimary }]}>
+                  {t('getStarted.person.title')}
+                </Text>
+                <Text style={[styles.body, { color: colors.textSecondary }]}>
+                  {t('getStarted.person.body')}
+                </Text>
+                {action(t('getStarted.person.action'), onAddPerson, before, !hasPerson)}
+              </View>
+            </View>
+            <View style={styles.step}>
+              <View style={styles.rail}>
+                <View style={styles.dot}>
+                  <Animated.View style={[styles.layer, { opacity: before }]}>
+                    <View style={[styles.waiting, { borderColor: colors.borderStrong }]} />
+                  </Animated.View>
+                  <Animated.View style={[styles.layer, { opacity: step }]}>
+                    <View style={[styles.halo, { backgroundColor: colors.received }]} />
+                    <View style={[styles.current, { backgroundColor: colors.received }]} />
+                  </Animated.View>
+                </View>
+              </View>
+              <View style={styles.words}>
+                <Animated.Text
                   style={[
-                    styles.fill,
-                    { backgroundColor: colors.received, transform: [{ scaleY: step }] },
+                    styles.title,
+                    {
+                      color: colors.textPrimary,
+                      opacity: step.interpolate({ inputRange: [0, 1], outputRange: [WAITING, 1] }),
+                    },
                   ]}
-                />
+                >
+                  {t('getStarted.transaction.title')}
+                </Animated.Text>
+                <Text style={[styles.body, { color: colors.textSecondary }]}>
+                  {t('getStarted.transaction.body')}
+                </Text>
+                {action(t('getStarted.transaction.action'), onRecord, step, hasPerson)}
               </View>
             </View>
-            <View style={[styles.words, styles.gap]}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>
-                {t('getStarted.person.title')}
-              </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                {t('getStarted.person.body')}
-              </Text>
-              {action(t('getStarted.person.action'), onAddPerson, before, !hasPerson)}
-            </View>
-          </View>
-          <View style={styles.step}>
-            <View style={styles.rail}>
-              <View style={styles.dot}>
-                <Animated.View style={[styles.layer, { opacity: before }]}>
-                  <View style={[styles.waiting, { borderColor: colors.borderStrong }]} />
-                </Animated.View>
-                <Animated.View style={[styles.layer, { opacity: step }]}>
-                  <View style={[styles.halo, { backgroundColor: colors.received }]} />
-                  <View style={[styles.current, { backgroundColor: colors.received }]} />
-                </Animated.View>
-              </View>
-            </View>
-            <View style={styles.words}>
-              <Animated.Text
-                style={[
-                  styles.title,
-                  {
-                    color: colors.textPrimary,
-                    opacity: step.interpolate({ inputRange: [0, 1], outputRange: [WAITING, 1] }),
-                  },
-                ]}
-              >
-                {t('getStarted.transaction.title')}
-              </Animated.Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                {t('getStarted.transaction.body')}
-              </Text>
-              {action(t('getStarted.transaction.action'), onRecord, step, hasPerson)}
-            </View>
-          </View>
+          </Animated.View>
         </View>
       </GroupedRow>
     </Animated.View>

@@ -1,7 +1,7 @@
 // Home before and just after the first transaction (Zaki, Dec 29): the two first steps once the
 // tour is over, then the "Link account" card above the recent transactions while unlinked.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
@@ -154,6 +154,25 @@ test('a person added: the transaction is the step now', async () => {
   expect(step('سجّل').hidden).toBe(false);
   step('سجّل').press();
   expect(mockPush).toHaveBeenCalledWith('/transaction/new');
+});
+
+test.each([
+  [0, 21],
+  [1, 0],
+])('%i person: the steps sit in the middle until the second button shows', async (people, down) => {
+  mockPeople = people;
+  tour(true);
+  dashboard([]);
+  await show();
+  const [button] = tree!.root.findAll(
+    (n) =>
+      typeof n.props.onLayout === 'function' && n.props.accessibilityElementsHidden !== undefined,
+  );
+  await act(async () => button.props.onLayout({ nativeEvent: { layout: { height: 30 } } }));
+  const steps = tree!.root.findAll(
+    (n) => n.props.testID === 'get-started-steps' && typeof n.type === 'string',
+  )[0];
+  expect(StyleSheet.flatten(steps.props.style).transform).toEqual([{ translateY: down }]);
 });
 
 test('a notebook with transactions: no steps; the card only while unlinked', async () => {
