@@ -105,6 +105,21 @@ describe('choosing another tab', () => {
     act(() => r.unmount());
   });
 
+  test.each([
+    ['persons', 0.53],
+    ['settings', 1],
+  ] as const)('the pill gets small on the way to %s, and opens again', async (to, shrink) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    const r = await render(bar('home'));
+    const timing = jest.spyOn(Animated, 'timing');
+    await act(async () => r.update(bar(to)));
+    const configs = timing.mock.calls.map(([, config]) => config);
+    // Half the slide down, half back up, inside the 480 of the slide itself.
+    expect(configs.filter((c) => c.duration === 240).map((c) => c.toValue)).toEqual([shrink, 0]);
+    expect(configs.some((c) => c.duration === 480)).toBe(true);
+    act(() => r.unmount());
+  });
+
   test('with "remove animations" the new name is just there', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     const timing = jest.spyOn(Animated, 'timing');
@@ -161,7 +176,7 @@ describe('where the bar puts things', () => {
 
 describe('between the tabs’ screens', () => {
   const at = (progress: number, rtl: boolean) => {
-    const { sceneStyleInterpolator } = screenTransition(false, rtl);
+    const { sceneStyleInterpolator } = screenTransition(false, rtl, 360);
     const { sceneStyle } = sceneStyleInterpolator!({
       current: { progress: new Animated.Value(progress) },
     });
@@ -172,17 +187,17 @@ describe('between the tabs’ screens', () => {
   };
 
   test('a cross-fade with a slide from the side its tab is on, mirrored in Arabic', () => {
-    expect(screenTransition(false, false).transitionSpec!.config.duration).toBeLessThanOrEqual(300);
+    expect(screenTransition(false, false, 360).transitionSpec!.config.duration).toBe(310);
     expect(at(0, false)).toEqual({ opacity: 1, x: 0 });
-    expect(at(1, false)).toEqual({ opacity: 0, x: 24 });
-    expect(at(-1, false)).toEqual({ opacity: 0, x: -24 });
-    expect(at(1, true)).toEqual({ opacity: 0, x: -24 });
+    expect(at(1, false)).toEqual({ opacity: 0, x: 90 });
+    expect(at(-1, false)).toEqual({ opacity: 0, x: -90 });
+    expect(at(1, true)).toEqual({ opacity: 0, x: -90 });
     // Half way, each is half there: no moment with neither, which read as a blink.
     expect(at(0.5, false).opacity).toBe(0.5);
   });
 
   test('with "remove animations" there is none', () => {
-    expect(screenTransition(true, false).animation).toBe('none');
+    expect(screenTransition(true, false, 360).animation).toBe('none');
   });
 });
 

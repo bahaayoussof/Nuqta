@@ -86,11 +86,16 @@ const PILL_RADIUS = radius.md;
 const MIDDLE = 100;
 /** Room in which each name is laid out, centred, so that it is never cut. */
 const LABEL_ROOM = 240;
-const SLIDE_MS = 260;
-/** The new name comes once the pill is mostly there, sliding out from beside its icon. */
-const LABEL_DELAY_MS = 90;
-const LABEL_IN_MS = 180;
-const LABEL_OUT_MS = 80;
+const SLIDE_MS = 480;
+/** How much of its width and height the pill gives up half way across two tabs or more. */
+const SHRINK_WIDTH = 0.6;
+const SHRINK_HEIGHT = 0.16;
+/** The share of that it gives up on the way to the tab beside. */
+const SHRINK_NEAR = 0.53;
+/** The old name leaves early; the new one appears in the capsule in the slide's last 30%. */
+const LABEL_OUT_MS = 100;
+const LABEL_DELAY_MS = Math.round(SLIDE_MS * 0.7);
+const LABEL_IN_MS = SLIDE_MS - LABEL_DELAY_MS;
 const LABEL_SLIDE = 10;
 
 /** The room under the tabs. */
@@ -176,51 +181,67 @@ export function BottomNavigation({
 
   // Each value holds a place or an opacity; they are made where the bar first stands.
   const [values] = useState(() => {
-    const pillX = new Animated.Value(layout.pill.x);
-    const pillWidth = new Animated.Value(layout.pill.width);
+    const centre = new Animated.Value(layout.pill.x + layout.pill.width / 2);
+    const full = new Animated.Value(layout.pill.width);
+    // 0 is the whole pill; 1 the small capsule it is half way across the bar.
+    const shrink = new Animated.Value(0);
+    const width = Animated.multiply(
+      full,
+      Animated.subtract(1, Animated.multiply(shrink, SHRINK_WIDTH)),
+    );
+    const left = Animated.subtract(centre, Animated.multiply(width, 0.5));
     return {
-      pillX,
-      pillWidth,
+      centre,
+      full,
+      shrink,
       // The pill is two rounded ends and a stretched middle: a width cannot be animated natively,
       // and stretching one rounded box would squash its corners.
-      pillEnd: Animated.add(pillX, Animated.subtract(pillWidth, PILL_RADIUS)),
-      middleX: Animated.add(
-        pillX,
-        Animated.subtract(Animated.multiply(pillWidth, 0.5), MIDDLE / 2),
-      ),
-      middleScale: Animated.multiply(Animated.subtract(pillWidth, 2 * PILL_RADIUS - 1), 1 / MIDDLE),
+      pillX: left,
+      pillEnd: Animated.add(left, Animated.subtract(width, PILL_RADIUS)),
+      middleX: Animated.subtract(centre, MIDDLE / 2),
+      middleScale: Animated.multiply(Animated.subtract(width, 2 * PILL_RADIUS - 1), 1 / MIDDLE),
+      height: Animated.subtract(1, Animated.multiply(shrink, SHRINK_HEIGHT)),
       iconX: layout.tabs.map((tab) => new Animated.Value(tab.iconX)),
       name: shown.map((_, i) => new Animated.Value(i === selected ? 1 : 0)),
     };
   });
   const redraw = useCallback(() => setMeasures((count) => count + 1), []);
   const drawn = useRef(selected);
-  const places = [layout.pill.x, layout.pill.width, ...layout.tabs.map((tab) => tab.iconX)];
+  const places = [
+    layout.pill.x + layout.pill.width / 2,
+    layout.pill.width,
+    ...layout.tabs.map((tab) => tab.iconX),
+  ];
   const placesKey = places.join();
 
   useLayoutEffect(() => {
     // Only a change of tab slides; a new size or language is simply drawn.
-    const slides = drawn.current !== selected && !reduceMotion;
+    const jump = Math.abs(selected - drawn.current);
+    const slides = jump > 0 && !reduceMotion;
     drawn.current = selected;
-    const targets = [values.pillX, values.pillWidth, ...values.iconX];
+    const targets = [values.centre, values.full, ...values.iconX];
     if (!slides) {
       targets.forEach((value, i) => value.setValue(places[i]!));
       values.name.forEach((value, i) => value.setValue(i === selected ? 1 : 0));
+      values.shrink.setValue(0);
       return;
     }
-    const timing = (value: Animated.Value, toValue: number, duration: number, delay = 0) =>
-      Animated.timing(value, {
-        toValue,
-        duration,
-        delay,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      });
+    const timing = (
+      value: Animated.Value,
+      toValue: number,
+      duration: number,
+      { delay = 0, easing = Easing.inOut(Easing.sin) } = {},
+    ) => Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: true });
     Animated.parallel([
       ...targets.map((value, i) => timing(value, places[i]!, SLIDE_MS)),
+      // Down to the small capsule and open again, from whatever size a quicker tap finds it in.
+      Animated.sequence([
+        timing(values.shrink, jump > 1 ? 1 : SHRINK_NEAR, SLIDE_MS / 2),
+        timing(values.shrink, 0, SLIDE_MS / 2),
+      ]),
       ...values.name.map((value, i) =>
         i === selected
-          ? timing(value, 1, LABEL_IN_MS, LABEL_DELAY_MS)
+          ? timing(value, 1, LABEL_IN_MS, { delay: LABEL_DELAY_MS, easing: Easing.in(Easing.quad) })
           : timing(value, 0, LABEL_OUT_MS),
       ),
     ]).start();
@@ -271,7 +292,10 @@ export function BottomNavigation({
               style={[
                 styles.pillEnd,
                 styles.pillLeft,
-                { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
+                {
+                  backgroundColor: pillColor,
+                  transform: [{ translateX: values.pillX }, { scaleY: values.height }],
+                },
               ]}
             />
             <Animated.View
@@ -279,7 +303,11 @@ export function BottomNavigation({
                 styles.pillMiddle,
                 {
                   backgroundColor: pillColor,
-                  transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
+                  transform: [
+                    { translateX: values.middleX },
+                    { scaleX: values.middleScale },
+                    { scaleY: values.height },
+                  ],
                 },
               ]}
             />
@@ -287,7 +315,10 @@ export function BottomNavigation({
               style={[
                 styles.pillEnd,
                 styles.pillRight,
-                { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
+                {
+                  backgroundColor: pillColor,
+                  transform: [{ translateX: values.pillEnd }, { scaleY: values.height }],
+                },
               ]}
             />
             {shown.map(({ tab, name, icon, label, key, labelWidth }, i) => (

@@ -2,7 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, type ViewInstance } from 'react-native';
+import { useWindowDimensions, View, type ViewInstance } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { screenTransition } from '@/components/screenTransition';
@@ -59,6 +59,7 @@ export default function TabsLayout() {
   const colors = useColors();
   const reduceMotion = useReduceMotion();
   const { i18n } = useTranslation();
+  const { width } = useWindowDimensions();
   const screens = useRef<ViewInstance>(null);
   const [navigation, setNavigation] = useState<Navigation | null>(null);
   // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
@@ -91,7 +92,7 @@ export default function TabsLayout() {
               lazy: false,
               freezeOnBlur: true,
               sceneStyle: background,
-              ...screenTransition(reduceMotion, i18n.dir() === 'rtl'),
+              ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),
             }}
             tabBar={(props) => <ReportTabs {...props} onChange={setNavigation} />}
           >
