@@ -1,5 +1,6 @@
 // 2026-12-17: Delete account's confirm. It runs only after a full hold (two seconds by default);
 // letting go early runs nothing; a screen reader's activate confirms, since it cannot hold.
+import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HOLD_MS, HoldToConfirmButton } from '@/components/HoldToConfirmButton';
@@ -63,6 +64,15 @@ test('a screen reader activate confirms; not while loading or disabled', async (
   await act(async () => button(tree).props.onPressIn());
   await advance(HOLD_MS * 2);
   expect(onConfirm).toHaveBeenCalledTimes(1);
+});
+
+test('while loading it is dimmed, as the other buttons are, and cannot be pressed', async () => {
+  const tree = await render(<HoldToConfirmButton label="x" onConfirm={jest.fn()} loading />);
+  const host = tree.root.find(
+    (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button',
+  );
+  expect(StyleSheet.flatten(host.props.style).opacity).toBe(0.45);
+  expect(host.props.accessibilityState).toEqual({ disabled: true, busy: true });
 });
 
 test('the fill carries a white copy of the label over the red one', async () => {
