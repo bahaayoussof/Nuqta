@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Animated,
   Easing,
+  PixelRatio,
   Platform,
   Pressable,
   StyleSheet,
@@ -91,17 +92,28 @@ const LABEL_SLIDE = 10;
  */
 const blurs = () => Platform.OS !== 'android' || Number(Platform.Version) >= 31;
 /**
- * How strong the blur is: the radius Android gets is the intensity divided by the factor. Soft
- * enough that a row under the bar stays a recognisable patch of colour, as drawn; the library's
- * own default is over half as strong again and reads as a solid bar (Zaki, Dec 29).
+ * The glass Zaki picked (Dec 29, option B, the glassier one): a slight blur, so that the name and
+ * the amount behind the bar stay recognisable shapes, under a very thin tint. The blur's softness
+ * is in dp (a Gaussian's sigma), so it looks the same on any screen.
  */
+const BLUR_SIGMA_DP = 2.4;
+/** The blur's own tint follows the intensity (here about 8%); the radius is set by the factor. */
 const BLUR_INTENSITY = 10;
-const BLUR_REDUCTION = 1;
-/** The colour laid over the blur, on top of the blur's own light tint. */
+/** Android's radius for that softness: its sigma is 0.577 × radius + 0.5, after the library's ×4. */
+const blurReduction = () => {
+  const radius = (BLUR_SIGMA_DP * PixelRatio.get() - 0.5) / 0.57735 / 4;
+  return BLUR_INTENSITY / radius;
+};
+/** The colour laid over the blur; with the blur's own tint it makes about 22%. */
 const GLASS = {
-  dark: { blurred: 'rgba(27, 38, 54, 0.46)', solid: 'rgba(27, 38, 54, 0.97)' },
-  light: { blurred: 'rgba(255, 255, 255, 0.51)', solid: 'rgba(255, 255, 255, 0.97)' },
+  dark: { blurred: 'rgba(27, 38, 54, 0.15)', solid: 'rgba(27, 38, 54, 0.97)' },
+  light: { blurred: 'rgba(255, 255, 255, 0.15)', solid: 'rgba(255, 255, 255, 0.97)' },
 } as const;
+/** A thin lit edge, so the glass has an outline over a page of its own colour. */
+const EDGE = { dark: 'rgba(255, 255, 255, 0.09)', light: 'rgba(255, 255, 255, 0.9)' } as const;
+/** The selected tab's capsule, a little see-through like the rest. */
+const CAPSULE = { dark: '#36475F', light: '#C4CBD8' } as const;
+const CAPSULE_OPACITY = 0.7;
 /** Drawn outside the bar only, so it does not darken the glass. */
 const SHADOW = {
   dark: '0px 8px 24px rgba(0, 0, 0, 0.45)',
@@ -253,7 +265,7 @@ export function BottomNavigation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values, placesKey, selected, reduceMotion]);
 
-  const pillColor = scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle;
+  const pillColor = CAPSULE[scheme];
 
   return (
     <View
@@ -278,13 +290,17 @@ export function BottomNavigation({
           blurMethod="dimezisBlurViewSdk31Plus"
           tint={scheme === 'dark' ? 'dark' : 'light'}
           intensity={intensity}
-          blurReductionFactor={BLUR_REDUCTION}
+          blurReductionFactor={blurReduction()}
         />
         <View
           testID="bar-tint"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: GLASS[scheme][blurs() ? 'blurred' : 'solid'] },
+            styles.edge,
+            {
+              backgroundColor: GLASS[scheme][blurs() ? 'blurred' : 'solid'],
+              borderColor: EDGE[scheme],
+            },
           ]}
         />
       </View>
@@ -306,29 +322,32 @@ export function BottomNavigation({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Animated.View
-            style={[
-              styles.pillEnd,
-              styles.pillLeft,
-              { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.pillMiddle,
-              {
-                backgroundColor: pillColor,
-                transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.pillEnd,
-              styles.pillRight,
-              { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
-            ]}
-          />
+          {/* Faded as one: piece by piece, their overlaps would show as darker seams. */}
+          <View style={styles.capsule} needsOffscreenAlphaCompositing>
+            <Animated.View
+              style={[
+                styles.pillEnd,
+                styles.pillLeft,
+                { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.pillMiddle,
+                {
+                  backgroundColor: pillColor,
+                  transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.pillEnd,
+                styles.pillRight,
+                { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
+              ]}
+            />
+          </View>
           {shown.map(({ tab, name, icon, label, key, labelWidth }, i) => (
             <View key={name} style={styles.layer}>
               <TabIcon
@@ -475,6 +494,18 @@ const useStyles = createStyles((t) => ({
   },
   blur: {
     borderRadius: TAB_BAR_HEIGHT / 2,
+  },
+  edge: {
+    borderWidth: 1,
+    borderRadius: radius.full,
+  },
+  capsule: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    opacity: CAPSULE_OPACITY,
   },
   // The targets fill the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
   row: {

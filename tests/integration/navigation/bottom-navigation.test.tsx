@@ -2,7 +2,7 @@
 // draws Broken; labels, selected and disabled states are unchanged. Solar is stubbed by
 // tests/mocks/solar{Broken,Bold}.js, so each drawing renders as a host element named after it.
 import { BlurView } from 'expo-blur';
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, PixelRatio, Platform, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
@@ -184,6 +184,17 @@ describe('between the tabs’ screens', () => {
 });
 
 describe('the glass', () => {
+  // Option B (Zaki, Dec 29): a slight blur, about 2.4 dp soft whatever the screen's density.
+  test('asks Android for a slight blur', async () => {
+    const r = await render(bar('home'));
+    const { intensity, blurReductionFactor } = r.root.findByType(BlurView).props;
+    // The library hands Android intensity / factor, which it then multiplies by 4.
+    const sigma = 0.57735 * (((intensity as number) / (blurReductionFactor as number)) * 4) + 0.5;
+    expect(sigma / PixelRatio.get()).toBeGreaterThan(2.2);
+    expect(sigma / PixelRatio.get()).toBeLessThan(2.7);
+    act(() => r.unmount());
+  });
+
   // expo-blur only sends the radius to Android when it changes after the target is connected.
   test('sends the blur strength again a frame after the bar appears', () => {
     const frames: FrameRequestCallback[] = [];
@@ -212,7 +223,7 @@ describe('the glass', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test.each([
-    [31, '0.51)'],
+    [31, '0.15)'],
     [30, '0.97)'],
   ])('Android API %d: see-through only where it can blur', async (version, alpha) => {
     jest.replaceProperty(Platform, 'OS', 'android');
