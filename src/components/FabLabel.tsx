@@ -33,6 +33,7 @@ export function FabLabel({
   text,
   size,
   offset,
+  bottom,
   color,
   textColor,
   onPress,
@@ -40,7 +41,10 @@ export function FabLabel({
 }: {
   text: string;
   size: number;
+  /** The button's distance from the end edge. */
   offset: number;
+  /** The button's distance from the bottom: on a tab it stands above the tab bar. */
+  bottom: number;
   color: string;
   textColor: string;
   onPress: () => void;
@@ -103,7 +107,7 @@ export function FabLabel({
           styles.pill,
           shadow,
           {
-            bottom: offset + (size - height) / 2,
+            bottom: bottom + (size - height) / 2,
             end: offset + size + gap,
             height,
             minWidth: size * MIN_WIDTH,
@@ -156,7 +160,7 @@ export function FabLabel({
           styles.neck,
           {
             elevation: shadow.elevation,
-            bottom: offset + (size - NECK.height) / 2,
+            bottom: bottom + (size - NECK.height) / 2,
             end: offset + size / 2 + NECK.from,
             transformOrigin: rtl ? 'left' : 'right',
             transform: [{ scaleX: stretch }],

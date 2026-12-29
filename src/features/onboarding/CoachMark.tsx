@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
+import { SCREEN_FADE_MS } from '@/components/screenTransition';
 import { colorsDark } from '@/theme/palette';
 import { createStyles, radius, SheetScope, spacing, useColors } from '@/theme/tokens';
 
@@ -47,6 +48,8 @@ const STEP_MS = 220;
 const EDGE = 16;
 const MAX_WIDTH = 360;
 const RETRY_MS = 50;
+/** A tab's screen slides into place (Zaki, Dec 29): measured again once it has. */
+const SETTLE_MS = SCREEN_FADE_MS + 100;
 const RETRIES = 20;
 const SWIPE_SLOP = 10;
 const SWIPE_MIN = 40;
@@ -138,12 +141,14 @@ export function CoachMark({
     if (scroll === 'top') scrollRef?.current?.scrollTo({ y: 0, animated: false });
     if (scroll === 'end') scrollRef?.current?.scrollToEnd({ animated: false });
     timer = setTimeout(() => measure(RETRIES), RETRY_MS);
+    const settled = setTimeout(() => measure(0), SETTLE_MS);
     const subs = ['keyboardDidShow', 'keyboardDidHide'].map((e) =>
       Keyboard.addListener(e as 'keyboardDidShow', () => measure(RETRIES)),
     );
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(settled);
       subs.forEach((s) => s.remove());
     };
   }, [targetRef, scroll, scrollRef, step, W, H]);
