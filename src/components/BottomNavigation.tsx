@@ -68,9 +68,10 @@ const WIDEST_EM = { ar: 4.5, other: 6.2 };
 /** The least width of a tab that shows only its icon. */
 const ICON_TAB = 40;
 const BAR_PADDING = spacing.space3;
-const BAR_PADDING_TOP = spacing.space2;
-const ROW_HEIGHT = 44;
-const PILL_HEIGHT = 40;
+// A little taller, mostly above the tabs (Zaki, Dec 29).
+const BAR_PADDING_TOP = spacing.space3;
+const ROW_HEIGHT = 50;
+const PILL_HEIGHT = 46;
 /** How far the pill stands above the screen's edge on a phone with gesture navigation. */
 const PILL_GAP = 20;
 /** How far above the pill the blur starts. */

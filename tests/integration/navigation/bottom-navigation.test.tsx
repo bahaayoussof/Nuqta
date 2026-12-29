@@ -214,11 +214,11 @@ describe('the glass', () => {
     await act(async () => void (await new Promise((done) => requestAnimationFrame(done))));
     expect(softness(r.root.findByType(BlurView).props)).toBeCloseTo(5.5, 0);
     const node = r.root.find((n) => typeof n.type === 'string' && n.props.testID === 'bar-blur');
-    // Under the pill's top: 18 of padding, 2 of the row and the pill's 40; and 4 above it.
+    // Under the pill's top: 18 of padding, 2 of the row and the pill's 46; and 4 above it.
     const blurHeight = StyleSheet.flatten(node.props.style).height as number;
-    expect(blurHeight).toBe(64);
+    expect(blurHeight).toBe(70);
     // A blur cannot fade in: where it starts, the colour over it is already nearly full.
-    const glass = 70 + 16;
+    const glass = 80 + 16;
     const stops = r.root.findAllByType(Stop).map((stop) => ({
       y: (stop.props.offset as number) * glass,
       opacity: stop.props.stopOpacity as number,
@@ -282,7 +282,7 @@ describe('the room under the tabs', () => {
     return paddingBottom as number;
   };
 
-  // The 40 high pill sits 2 inside its 44 high row.
+  // The 46 high pill sits 2 inside its 50 high row.
   test('gesture navigation: the pill stands 20 above the screen’s edge', async () => {
     for (const inset of [0, 16, 24]) expect((await padding(inset)) + 2).toBe(20);
   });
