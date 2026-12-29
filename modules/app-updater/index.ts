@@ -9,6 +9,11 @@ import { requireOptionalNativeModule } from 'expo';
 export type NuqtaAppUpdaterNative = {
   /** The installed APK's version (versionName), e.g. "1.0.1". An OTA update does not change it. */
   versionName(): string | null;
+  /**
+   * The installed app's id: "com.nuqta.app", or "com.nuqta.app.dev" for Nuqta Dev. APKs built
+   * before this landed (up to 1.1.0) have no such function.
+   */
+  packageName?(): string;
   /** The app that installed Nuqta: "com.android.vending" for Google Play. */
   installerPackageName(): string | null;
   /** Wi-Fi or another network that is not metered. */

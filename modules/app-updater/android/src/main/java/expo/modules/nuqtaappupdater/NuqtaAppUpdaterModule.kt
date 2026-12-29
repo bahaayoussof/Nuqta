@@ -365,6 +365,8 @@ class NuqtaAppUpdaterModule : Module() {
 
     Function("versionName") { versionName() }
 
+    Function("packageName") { context.packageName }
+
     /** Downloads the APK to the file:// path `destination`; resolves once it is there. */
     AsyncFunction("downloadApk") { url: String, destination: String, title: String, promise: Promise ->
       try {

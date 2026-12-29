@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { isDevApp } from '@/lib/devApp';
 import { expectSystemScreen } from '@/lib/systemScreen';
 import { TimeoutError, withTimeout } from '@/lib/timeout';
 import { reportError } from '@/services/diagnostics/sentry';
@@ -126,9 +127,12 @@ export function resetApkUpdate(): void {
 let listTag: string | null = null;
 let listRelease: ApkRelease | null = null;
 
-/** APK updates run only in release builds on Android that Google Play didn't install. */
+/**
+ * APK updates run only in release builds on Android that Google Play didn't install. Never in
+ * Nuqta Dev: the release on GitHub is the real app.
+ */
 export function apkUpdatesEnabled(): boolean {
-  if (__DEV__ || Platform.OS !== 'android') return false;
+  if (__DEV__ || Platform.OS !== 'android' || isDevApp()) return false;
   if (!NuqtaAppUpdater) return true; // 1.0.0: the browser fallback.
   try {
     return NuqtaAppUpdater.installerPackageName() !== PLAY_STORE;
