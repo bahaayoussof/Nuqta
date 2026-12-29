@@ -22,6 +22,7 @@ import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
+import { useAddFromHere } from '@/features/home/useAddFromHere';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
@@ -57,6 +58,7 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
+  const addFromHere = useAddFromHere(!loading && !error && recent.length === 0);
 
   let body;
   if (loading) {
@@ -138,7 +140,12 @@ export default function HomeScreen() {
           {body}
         </View>
       </AppScrollView>
-      <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <Fab
+        ref={addRef}
+        accessibilityLabel={t('common:add.any')}
+        label={addFromHere ? t('common:add.here') : undefined}
+        onPress={() => setAdding(true)}
+      />
       <HomeTour
         ready={!loading && !error}
         scrollRef={scrollRef}

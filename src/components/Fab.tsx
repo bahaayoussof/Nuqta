@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarClearance } from './BottomNavigation';
 import { FabHalo } from './FabHalo';
+import { FabLabel } from './FabLabel';
 import { Icon } from './Icon';
 import { componentSize, elevation, radius, spacing, useElevationScheme } from '@/theme/tokens';
 
@@ -38,6 +39,7 @@ export function Fab({
   onPress,
   aboveAction = false,
   halo = false,
+  label,
   ref,
 }: {
   accessibilityLabel: string;
@@ -45,6 +47,8 @@ export function Fab({
   aboveAction?: boolean;
   /** Rings around the button, for an empty list's first add. Not with `aboveAction`. */
   halo?: boolean;
+  /** Words that grow out of the button, on Home with nothing added. Not with `aboveAction`. */
+  label?: string;
   /** Coach-mark target (Home tour). */
   ref?: Ref<ViewInstance>;
 }) {
@@ -76,7 +80,21 @@ export function Fab({
       {halo ? (
         <FabHalo size={SIZE} offset={OFFSET} bottom={tabBarClearance} color={background} />
       ) : null}
-      {button}
+      {label ? (
+        <FabLabel
+          text={label}
+          size={SIZE}
+          offset={OFFSET}
+          bottom={tabBarClearance}
+          color={background}
+          textColor={plus}
+          onPress={onPress}
+        >
+          {button}
+        </FabLabel>
+      ) : (
+        button
+      )}
     </>
   );
 }
