@@ -8,7 +8,7 @@ import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
-import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { HomeRecentSkeleton } from '@/features/home/HomeSkeleton';
@@ -23,6 +23,7 @@ import { useBackupActions, useBackupState, useLinkedAccount } from '@/features/b
 import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
 import { GetStarted } from '@/features/home/GetStarted';
+import { useAddFromHere } from '@/features/home/useAddFromHere';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
 import { useTourDone } from '@/features/onboarding/SectionTour';
@@ -42,6 +43,7 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
  */
 export default function HomeScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
@@ -66,6 +68,9 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
+  const addFromHere = useAddFromHere(!loading && !error && recent.length === 0);
+  // Beside the two steps the + stays plain (Zaki, Dec 29, 128-timeline-card.gif).
+  const showsSteps = !loading && !error && noTransactions && tourDone === true;
 
   let body;
   if (loading) {
@@ -137,7 +142,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: fabClearance }}>
         <HomeHeroCard
           greeting={greeting}
           name={name}
@@ -157,7 +162,12 @@ export default function HomeScreen() {
           {body}
         </View>
       </AppScrollView>
-      <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <Fab
+        ref={addRef}
+        accessibilityLabel={t('common:add.any')}
+        label={addFromHere && !showsSteps ? t('common:add.here') : undefined}
+        onPress={() => setAdding(true)}
+      />
       <HomeTour
         ready={!loading && !error}
         scrollRef={scrollRef}
@@ -200,9 +210,6 @@ export default function HomeScreen() {
 const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
-  },
-  content: {
-    paddingBottom: FAB_CLEARANCE,
   },
   lowerContent: {
     padding: spacing.space4,

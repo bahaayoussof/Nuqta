@@ -14,7 +14,8 @@
     "person": "شخص",
     "transaction": "معاملة",
     "occasion": "مناسبة",
-    "import": "استورد من شيت"
+    "import": "استورد من شيت",
+    "here": "ضيف من هنا"
   },
   "currency": {
     "EGP": "ج.م"
