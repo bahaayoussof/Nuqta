@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
+import { HeroBlobs } from '@/components/BalanceHero';
 import { FillSvg } from '@/components/FillSvg';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
@@ -100,7 +101,8 @@ describe('HomeHeroCard colours', () => {
     expect(mainStops[1].props.stopOpacity).toBe(0);
     expect(blobs[2].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.paid.color);
 
-    const fade = root.findByType(LinearGradient).findAllByType(Stop);
+    // The blobs' own fade: the avatar has a gradient too.
+    const fade = root.findByType(HeroBlobs).findByType(LinearGradient).findAllByType(Stop);
     expect(fade.map((st) => st.props.stopColor)).toEqual([
       colorsLight.background,
       colorsLight.background,
@@ -120,7 +122,7 @@ describe('HomeHeroCard colours', () => {
     expect(flatStyle(texts.find((n) => n.props.children === '1,200')!).color).toBe(
       homeHero.light.amount.paid,
     );
-    expect(root.findByType(Icon).props.color).toBe(homeHero.light.profile.icon);
+    expect(root.findByType(Icon).props.color).toBe(colorsLight.textSecondary);
   });
 
   test('HomeHeroCard settled state is grey, with no red blob', () => {
@@ -252,7 +254,8 @@ describe('PersonHeroCard', () => {
     expect(spoken(root)).toEqual(['خالص']);
     const lettering = root.findByType(KhalisLettering).props;
     expect(lettering.color).toBe(homeHero.light.settled.lettering);
-    expect(lettering.width).toBeCloseTo(homeWidth * 0.6);
+    // Home draws the word at 72% of its full size, the person's card at 60%.
+    expect(lettering.width).toBeCloseTo((homeWidth / 0.72) * 0.6);
     const blobs = root.findAllByType(RadialGradient);
     expect(blobs).toHaveLength(2);
     expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);

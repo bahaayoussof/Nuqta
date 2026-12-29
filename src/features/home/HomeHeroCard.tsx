@@ -1,12 +1,16 @@
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
-import { Icon } from '@/components/Icon';
 import { Bone } from '@/components/Skeleton';
+import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import { createStyles, homeHero, useColors, useElevationScheme } from '@/theme/tokens';
+
+const AVATAR = 52;
+/** The settled word on Home, against its full size: it read too big (Zaki, Dec 29). */
+const SETTLED_SCALE = 0.72;
 
 export interface HomeHeroCardProps {
   greeting: string;
@@ -53,9 +57,6 @@ export function HomeHeroCard({
   const isDark = useElevationScheme() === 'dark';
   const tone = isDark ? homeHero.dark : homeHero.light;
   const nameAt = name ? greeting.lastIndexOf(name) : -1;
-  // A photo that failed to load shows the icon instead of a broken frame (a new URL tries again).
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  const showPhoto = !!photo && photo !== failedPhoto;
   // How wide the loading greeting's words are drawn: the name's bone starts after them.
   const [wordsWidth, setWordsWidth] = useState(0);
 
@@ -90,7 +91,7 @@ export function HomeHeroCard({
                   />
                 ) : null}
               </View>
-              <Bone width={52} height={52} />
+              <Bone width={AVATAR} height={AVATAR} />
             </>
           ) : (
             <>
@@ -115,26 +116,9 @@ export function HomeHeroCard({
                 disabled={!onPressProfile}
                 accessibilityRole="button"
                 accessibilityLabel={t('hero.profile')}
-                style={({ pressed }) => [
-                  styles.profile,
-                  {
-                    backgroundColor: tone.profile.background,
-                    borderColor: tone.profile.border,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
+                style={({ pressed }) => [styles.profile, { opacity: pressed ? 0.75 : 1 }]}
               >
-                {/* The icon stays under the photo, so the circle is never blank while it loads. */}
-                <Icon name="user" size={24} color={tone.profile.icon} />
-                {showPhoto ? (
-                  <Image
-                    source={{ uri: photo }}
-                    resizeMode="cover"
-                    onError={() => setFailedPhoto(photo)}
-                    style={styles.photo}
-                    accessible={false}
-                  />
-                ) : null}
+                <FadedAvatar photo={photo ?? null} size={AVATAR} />
                 {alert ? (
                   <View
                     testID="home-avatar-alert"
@@ -149,7 +133,11 @@ export function HomeHeroCard({
           )}
         </View>
         {settled ? (
-          <HeroSettled ref={summaryRef} subtitle={t('hero.settledSubtitle')} />
+          <HeroSettled
+            ref={summaryRef}
+            subtitle={t('hero.settledSubtitle')}
+            scale={SETTLED_SCALE}
+          />
         ) : (
           // One block: the tour rings the title with both sides.
           <View ref={summaryRef} collapsable={false}>
@@ -214,25 +202,12 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 14,
   },
-  // 52px circle: white ring + hairline border, the photo (or icon) inside.
+  // The photo or icon fades toward the bottom, with no ring, as on the Account screen.
   profile: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
     flexShrink: 0,
-  },
-  // Over the icon, inside the ring's 2dp gap.
-  photo: {
-    position: 'absolute',
-    top: 2,
-    bottom: 2,
-    start: 2,
-    end: 2,
-    borderRadius: 26,
   },
   // Amber dot on the top end corner, ringed in the hero background so it reads over a photo.
   alert: {

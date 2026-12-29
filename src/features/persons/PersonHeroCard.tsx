@@ -14,7 +14,7 @@ import {
   useElevationScheme,
 } from '@/theme/tokens';
 
-/** The settled خالص beside Home's. */
+/** The settled خالص on a person's card, against its full size (smaller than Home's). */
 const SETTLED_SCALE = 0.6;
 
 /**

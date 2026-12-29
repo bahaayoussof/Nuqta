@@ -322,7 +322,7 @@ export function HeroSettled({
   ref,
 }: {
   subtitle: string;
-  /** 1 is Home's size. */
+  /** 1 is the word's full size. */
   scale?: number;
   ref?: Ref<ViewInstance>;
 }) {
