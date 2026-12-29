@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native
 import Svg, { Circle } from 'react-native-svg';
 
 import { useCentredLabel } from '@/components/opticalCentring';
+import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
 import { backupsSettled } from '@/services/backup/backupQueue';
 import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
@@ -235,7 +236,7 @@ function Row({
       {download !== undefined ? (
         <DownloadRing percent={download} />
       ) : spinner ? (
-        <ActivityIndicator size="small" color={colors.textMuted} />
+        <NuqtaLoader color={colors.textMuted} />
       ) : action ? (
         <Pressable
           onPress={action.onPress}

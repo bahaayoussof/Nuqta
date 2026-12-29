@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LayoutError, ScreenError } from '@/components/ErrorScreen';
+import { slowMutationCache } from '@/dev/slowMutations';
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
 import { initSentry } from '@/services/diagnostics/sentry';
 
@@ -21,7 +22,9 @@ initSentry();
 // through '@/i18n'); a new client here left mounted screens' queries on the old one, so a save
 // invalidated the new cache and the Persons list never refreshed until a restart.
 const runtime = globalThis as { __nuqtaQueryClient?: QueryClient };
-const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient());
+const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient({
+  mutationCache: slowMutationCache(),
+}));
 
 // Keep the native splash up until the stored appearance is applied and the first view has laid
 // out (010 T016): otherwise the window shows the phone's mode before the chosen one.

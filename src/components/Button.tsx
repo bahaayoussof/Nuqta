@@ -1,10 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
 import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
+import { NuqtaLoader } from './ui/NuqtaLoader';
 import {
+  appMark,
   type ColorRole,
   componentSize,
   createStyles,
@@ -72,7 +74,7 @@ export interface ButtonProps {
   gradientColors?: readonly [string, string];
   /** Optional border color override (e.g. `rgba(242,109,109,0.55)`). */
   borderColor?: string;
-  /** Optional text/spinner color override. */
+  /** Optional text/loader color override. */
   textColor?: string;
 }
 
@@ -165,6 +167,8 @@ export function Button({
   const borderWidth = variantStyles.borderWidth;
   const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
+  // Green on red would not read: a destructive button's dot takes the words' colour.
+  const dotColor = variant.startsWith('destructive') ? textColor : appMark.dotTo;
   const small = size === 'small';
   const compact = size === 'compact' || small;
   const { typography } = useLanguageTokens();
@@ -210,10 +214,9 @@ export function Button({
           <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
         </FillSvg>
       ) : null}
-      {loading ? (
-        <ActivityIndicator color={textColor} />
-      ) : iconName ? (
-        <View style={styles.withIcon}>
+      {/* While loading the words stay in place, unseen, so the button keeps its size. */}
+      {iconName ? (
+        <View style={[styles.withIcon, loading && styles.unseen]}>
           <Icon name={iconName} size={BUTTON_ICON} color={textColor} />
           <Text
             style={[
@@ -237,11 +240,17 @@ export function Button({
             small && styles.smallLabel,
             small && smallWords,
             { color: textColor },
+            loading && styles.unseen,
           ]}
         >
           {label}
         </Text>
       )}
+      {loading ? (
+        <View style={[StyleSheet.absoluteFill, styles.loader]} pointerEvents="none">
+          <NuqtaLoader color={textColor} dotColor={dotColor} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -249,6 +258,13 @@ export function Button({
 const BUTTON_ICON = 20;
 
 const useStyles = createStyles((t) => ({
+  unseen: {
+    opacity: 0,
+  },
+  loader: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // Icon and label centred together; the label may still wrap at a large font size.
   withIcon: {
     flexDirection: 'row',
