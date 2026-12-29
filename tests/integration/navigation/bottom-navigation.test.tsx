@@ -194,14 +194,27 @@ describe('the glass', () => {
     (0.57735 * (((intensity as number) / (blurReductionFactor as number)) * 4) + 0.5) /
     PixelRatio.get();
 
-  test('the blur comes in by steps, up to about 5.5 dp soft', async () => {
+  test('a blur about 5.5 dp soft, from just above the pill, hidden where it starts', async () => {
     const r = await render(bar('home'));
     await act(async () => void (await new Promise((done) => requestAnimationFrame(done))));
-    const steps = r.root.findAllByType(BlurView).map((view) => softness(view.props));
-    expect(steps.length).toBeGreaterThan(2);
-    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
-    expect(steps[0]).toBeLessThan(2);
-    expect(steps.at(-1)).toBeCloseTo(5.5, 0);
+    expect(softness(r.root.findByType(BlurView).props)).toBeCloseTo(5.5, 0);
+    const node = r.root.find((n) => typeof n.type === 'string' && n.props.testID === 'bar-blur');
+    // Under the pill's top: 18 of padding, 2 of the row and the pill's 40; and 4 above it.
+    const blurHeight = StyleSheet.flatten(node.props.style).height as number;
+    expect(blurHeight).toBe(64);
+    // A blur cannot fade in: where it starts, the colour over it is already nearly full.
+    const glass = 70 + 16;
+    const stops = r.root.findAllByType(Stop).map((stop) => ({
+      y: (stop.props.offset as number) * glass,
+      opacity: stop.props.stopOpacity as number,
+    }));
+    const edge = glass - blurHeight;
+    const after = stops.findIndex((stop) => stop.y >= edge);
+    const a = stops[after - 1]!;
+    const b = stops[after]!;
+    expect(a.opacity + ((edge - a.y) / (b.y - a.y)) * (b.opacity - a.opacity)).toBeGreaterThan(
+      0.75,
+    );
     act(() => r.unmount());
   });
 
@@ -215,17 +228,15 @@ describe('the glass', () => {
     act(() => {
       r = create(bar('home'));
     });
-    const intensities = () =>
-      r.root.findAllByType(BlurView).map((view) => view.props.intensity as number);
-    const first = intensities();
+    const intensity = () => r.root.findByType(BlurView).props.intensity as number;
+    expect(intensity()).not.toBe(1);
     act(() => frames.forEach((frame) => frame(0)));
-    intensities().forEach((value, i) => expect(value).not.toBe(first[i]));
-    expect(intensities().at(-1)).toBe(10);
+    expect(intensity()).toBe(1);
     act(() => r.unmount());
   });
 
   test.each([
-    [31, 4, 0.5],
+    [31, 1, 0.88],
     [30, 0, 0.97],
   ])('Android API %d: see-through only where it can blur', async (version, blurViews, tint) => {
     jest.replaceProperty(Platform, 'OS', 'android');

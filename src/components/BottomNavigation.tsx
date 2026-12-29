@@ -73,6 +73,8 @@ const ROW_HEIGHT = 44;
 const PILL_HEIGHT = 40;
 /** How far the pill stands above the screen's edge on a phone with gesture navigation. */
 const PILL_GAP = 20;
+/** How far above the pill the blur starts. */
+const BLUR_ABOVE_PILL = 4;
 /**
  * A gesture bar's inset is at most this. A taller one may be a row of system buttons, which the bar
  * has to clear; some phones draw a low one.
@@ -234,7 +236,11 @@ export function BottomNavigation({
   return (
     // The strip above the bar is only glass: a tap there reaches the screen.
     <View style={[styles.dock, { height: height + GLASS_ABOVE }]} pointerEvents="box-none">
-      <BarGlass height={height + GLASS_ABOVE} blurTarget={blurTarget} />
+      <BarGlass
+        height={height + GLASS_ABOVE}
+        blurHeight={paddingBottom + (ROW_HEIGHT - PILL_HEIGHT) / 2 + PILL_HEIGHT + BLUR_ABOVE_PILL}
+        blurTarget={blurTarget}
+      />
       <View accessibilityRole="tablist" style={[styles.bar, { height, paddingBottom }]}>
         {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
         <View
