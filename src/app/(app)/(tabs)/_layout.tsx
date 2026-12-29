@@ -1,6 +1,10 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
+import { View } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
+import { screenTransition } from '@/components/screenTransition';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useColors } from '@/theme/tokens';
 
 /** Route name → canonical tab. All five canonical tabs have a route (010). */
 const tabNames: Record<string, BottomTabName> = {
@@ -39,16 +43,28 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
  * whole list in the background. A frozen tab catches up with the latest data when shown again.
  */
 export default function TabsLayout() {
+  const colors = useColors();
+  const reduceMotion = useReduceMotion();
+  // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
+  // default would flash white in the dark theme.
+  const background = { backgroundColor: colors.background };
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, freezeOnBlur: true }}
-      tabBar={(props) => <TabBar {...props} />}
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="persons" />
-      <Tabs.Screen name="occasions" />
-      <Tabs.Screen name="transactions" />
-      <Tabs.Screen name="settings" />
-    </Tabs>
+    <View style={[{ flex: 1 }, background]}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          freezeOnBlur: true,
+          sceneStyle: background,
+          ...screenTransition(reduceMotion),
+        }}
+        tabBar={(props) => <TabBar {...props} />}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="persons" />
+        <Tabs.Screen name="occasions" />
+        <Tabs.Screen name="transactions" />
+        <Tabs.Screen name="settings" />
+      </Tabs>
+    </View>
   );
 }
