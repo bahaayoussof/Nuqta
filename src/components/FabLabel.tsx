@@ -6,25 +6,25 @@ import Svg, { Path } from 'react-native-svg';
 import { createStyles, elevation, radius, useElevationScheme } from '@/theme/tokens';
 
 /** Proportions of the approved drawing (Zaki, Dec 29), against the button's diameter. */
-const GAP = 0.17;
+const GAP = 3 / 113;
 const HEIGHT = 0.81;
-const MIN_WIDTH = 2.2;
+const MIN_WIDTH = 2.1;
 
 /**
  * The pinched neck between a 56dp button and the label, from the button's side (x 0) to the label's.
- * Its two ends lie inside the circle and inside the label's round cap, on their own tangents, and
- * its thinnest part is 0.4 of the button.
+ * Its two ends sit on the circle and on the label's round cap, along their own tangents, so there
+ * is no corner at either; its thinnest part is 0.45 of the button.
  */
-const NECK = { from: 23, width: 21, height: 32 };
+const NECK = { from: 22.3, width: 14.8, height: 33.8 };
 const NECK_PATH =
-  'M0 0 C3 4.3 5.5 4.8 9 4.8 L14 4.8 C16.5 4.8 18 3 21 0 L21 32 C18 29 16.5 27.2 14 27.2 ' +
-  'L9 27.2 C5.5 27.2 3 27.7 0 32 Z';
+  'M0 0 C1.8 2.4 3.4 4.3 6 4.3 L8.5 4.3 C11 4.3 13 1.6 14.8 0 L14.8 33.8 ' +
+  'C13 32.2 11 29.5 8.5 29.5 L6 29.5 C3.4 29.5 1.8 31.4 0 33.8 Z';
 
 /** Long enough for the tour that was on top to fade away first. */
 const DELAY_MS = 300;
 
 /**
- * A label that grows out of the add button, tied to it by a short knot: Home's "add from here"
+ * A label that grows out of the add button, tied to it by a short knot: Home's "add here"
  * while nothing has been added. It springs out once, then stays; still from the start when the
  * phone's "remove animations" setting is on. `children` is the button itself, drawn between the
  * label (which starts out hidden behind it) and the neck (which covers the two shadows).
@@ -82,7 +82,8 @@ export function FabLabel({
   // the left in Arabic, so "towards it" is leftwards there.
   const travel = size / 2 + gap + (width || size * MIN_WIDTH) / 2;
   const toButton = rtl ? -travel : travel;
-  // The neck follows the label's near end, so it appears as the label leaves the button.
+  // The neck follows the label's near end, so it appears as the label leaves the button. The label
+  // is at its full size from there on, which keeps the neck's end on its cap.
   const joined = 1 - NECK.width / travel;
   const stretch = out.interpolate({
     inputRange: [0, joined, 1, 2],
@@ -110,7 +111,13 @@ export function FabLabel({
             opacity: width === 0 ? 0 : 1,
             transform: [
               { translateX: out.interpolate({ inputRange: [0, 1], outputRange: [toButton, 0] }) },
-              { scale: out.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+              {
+                scale: out.interpolate({
+                  inputRange: [0, joined],
+                  outputRange: [0.4, 1],
+                  extrapolate: 'clamp',
+                }),
+              },
             ],
           },
         ]}
@@ -173,7 +180,7 @@ const useStyles = createStyles((t) => ({
   },
   press: {
     flex: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 19,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.full,
@@ -183,8 +190,8 @@ const useStyles = createStyles((t) => ({
   },
   text: {
     fontFamily: t.fontFamily,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: t.typography.bodyStrong.fontSize,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   neck: {
     position: 'absolute',

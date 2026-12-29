@@ -15,7 +15,7 @@
     "transaction": "Transaction",
     "occasion": "Occasion",
     "import": "Import from a sheet",
-    "here": "Add from here"
+    "here": "Add here"
   },
   "currency": {
     "EGP": "EGP"

@@ -6,7 +6,7 @@ import { personsCountsQueryOptions } from '@/features/persons/usePersons';
 import { useWhatsNew } from '@/features/updates/whatsNew';
 
 /**
- * Whether Home's add button says "add from here" (Zaki, Dec 29): no person, transaction or
+ * Whether Home's add button says "add here" (Zaki, Dec 29): no person, transaction or
  * occasion yet, and neither the Home tour nor "What's new" is on top. A count not read yet counts
  * as something there, so the label never flashes over a full notebook.
  */
