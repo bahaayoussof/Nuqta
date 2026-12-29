@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,11 +18,15 @@ import { TransactionRow } from '@/components/TransactionRow';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
-import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
+import { LinkAccountCard } from '@/features/backup/LinkAccountCard';
+import { useBackupActions, useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
 import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
+import { GetStarted } from '@/features/home/GetStarted';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
+import { useTourDone } from '@/features/onboarding/SectionTour';
+import { personsCountsQueryOptions } from '@/features/persons/usePersons';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
@@ -32,8 +37,8 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
 
 /**
  * Home dashboard (008, DESIGN.md §25): hero (ليك / عليك, owner 2026-12-17), then the recent
- * transactions. No net balance and no monthly chart on Home.
- * Reads only: every action is navigation (FR-009).
+ * transactions, or the two first steps while there are none. No net balance and no monthly chart
+ * on Home. Every action is navigation (FR-009) but one: linking a Google account, from its card.
  */
 export default function HomeScreen() {
   const styles = useStyles();
@@ -53,6 +58,11 @@ export default function HomeScreen() {
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
   const busy = useHomeBusy(Boolean(error));
+  const { link } = useBackupActions();
+  // Before the first transaction the two steps stand in for the list, once the tour is over.
+  const noTransactions = recent.length === 0;
+  const { data: tourDone } = useTourDone('home');
+  const { data: personCounts, isPending: countingPersons } = useQuery(personsCountsQueryOptions);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
@@ -74,6 +84,15 @@ export default function HomeScreen() {
         />
       </View>
     );
+  } else if (noTransactions && tourDone !== false) {
+    body =
+      tourDone && !countingPersons ? (
+        <GetStarted
+          hasPerson={(personCounts?.all ?? 0) > 0}
+          onAddPerson={() => router.push('/person/new' as Href)}
+          onRecord={() => router.push('/transaction/new' as Href)}
+        />
+      ) : null;
   } else {
     body = (
       <>
@@ -134,6 +153,7 @@ export default function HomeScreen() {
         />
         <View style={styles.lowerContent}>
           <BackupWarning />
+          {!loading && !error && !noTransactions ? <LinkAccountCard link={link} /> : null}
           {body}
         </View>
       </AppScrollView>
@@ -172,7 +192,7 @@ export default function HomeScreen() {
           }}
         />
       </CardSheet>
-      <UpdateSheet blocked={busy || adding} />
+      <UpdateSheet blocked={busy || adding || link.isPending} />
     </View>
   );
 }
