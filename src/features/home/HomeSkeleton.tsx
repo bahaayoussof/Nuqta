@@ -1,5 +1,7 @@
+import { BlurTargetView } from 'expo-blur';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, View, type ViewInstance } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { Fab } from '@/components/Fab';
@@ -44,16 +46,21 @@ export function HomeLaunchSkeleton() {
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation();
+  const page = useRef<ViewInstance>(null);
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]} pointerEvents="none">
-      <View style={styles.page}>
-        <HomeHeroCard greeting="" owedToMe={0n} iOwe={0n} loading />
-        <View style={styles.lowerContent}>
-          <HomeRecentSkeleton />
+      <BlurTargetView ref={page} style={styles.page}>
+        {/* The background is inside the target, so that the bar's blur has it too. */}
+        <View style={[styles.screen, { backgroundColor: colors.background }]}>
+          <HomeHeroCard greeting="" owedToMe={0n} iOwe={0n} loading />
+          <View style={styles.lowerContent}>
+            <HomeRecentSkeleton />
+          </View>
+          <Fab accessibilityLabel={t('common:add.any')} onPress={nothing} />
         </View>
-        <Fab accessibilityLabel={t('common:add.any')} onPress={nothing} />
-      </View>
+      </BlurTargetView>
       <BottomNavigation
+        blurTarget={page}
         tabs={TABS.map((name) => ({ name, selected: name === 'home', onPress: nothing }))}
       />
     </View>

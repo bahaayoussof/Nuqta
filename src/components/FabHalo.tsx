@@ -14,7 +14,18 @@ const PULSES = 3;
  * Soft rings behind the add button (Zaki's pick 4, Dec 28): they pulse a few times, then stay
  * still. Still from the start when the phone's "remove animations" setting is on.
  */
-export function FabHalo({ size, offset, color }: { size: number; offset: number; color: string }) {
+export function FabHalo({
+  size,
+  offset,
+  bottom,
+  color,
+}: {
+  size: number;
+  /** The button's distance from the end edge, and its `bottom` from the screen's. */
+  offset: number;
+  bottom: number;
+  color: string;
+}) {
   const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
     let animation: Animated.CompositeAnimation | undefined;
@@ -44,7 +55,7 @@ export function FabHalo({ size, offset, color }: { size: number; offset: number;
         {
           width: size + 2 * spread,
           height: size + 2 * spread,
-          bottom: offset - spread,
+          bottom: bottom - spread,
           end: offset - spread,
           backgroundColor: color,
           opacity,
