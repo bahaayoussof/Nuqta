@@ -1,4 +1,13 @@
-import { createRef, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  createRef,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
@@ -11,13 +20,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BarGlass, GLASS_ABOVE } from './BarGlass';
 import { BAR_TAB, barLayout } from './bottomBarLayout';
 import { Icon, type BoldIconName } from './Icon';
 import { useCentredLabel } from './opticalCentring';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   createStyles,
-  hairlineWidth,
   icon as iconTokens,
   radius,
   spacing,
@@ -34,6 +43,9 @@ import {
  * navigates. Active state is the name, the pill, the Bold icon and `selected`, never color alone;
  * every other tab, coming-soon included, draws Broken (spec 009 FR-004/FR-009). Screen readers get
  * every tab's name from `accessibilityLabel`, shown or not.
+ *
+ * Docked frosted glass (Zaki, Dec 29): the bar lies over the screens at the bottom, with no border;
+ * what scrolls under it is blurred. Screens pad their content with `useTabBarClearance`.
  */
 export type BottomTabName = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
 
@@ -56,8 +68,13 @@ const WIDEST_EM = { ar: 4.5, other: 6.2 };
 /** The least width of a tab that shows only its icon. */
 const ICON_TAB = 40;
 const BAR_PADDING = spacing.space3;
+const BAR_PADDING_TOP = spacing.space2;
 const ROW_HEIGHT = 44;
 const PILL_HEIGHT = 40;
+/** How far the pill stands above the screen's edge on a phone with gesture navigation. */
+const PILL_GAP = 20;
+/** A bottom inset this tall is a row of system buttons, which the bar has to clear. */
+const BUTTONS_INSET = 32;
 /** The selected tab's highlight (Zaki, Dec 29: 8 or 12, not fully round). */
 const PILL_RADIUS = radius.md;
 /** The width the pill's middle is drawn at before it is stretched. */
@@ -70,6 +87,20 @@ const LABEL_DELAY_MS = 90;
 const LABEL_IN_MS = 180;
 const LABEL_OUT_MS = 80;
 const LABEL_SLIDE = 10;
+
+/** The room under the tabs. */
+const bottomPadding = (inset: number) =>
+  inset > BUTTONS_INSET ? inset + spacing.space1 : PILL_GAP - (ROW_HEIGHT - PILL_HEIGHT) / 2;
+
+const barHeight = (inset: number) => BAR_PADDING_TOP + ROW_HEIGHT + bottomPadding(inset);
+
+/**
+ * The room a tab screen leaves at its bottom so that its last row ends above the bar and above the
+ * glass's soft start. The FAB stands on it too.
+ */
+export function useTabBarClearance(): number {
+  return barHeight(useSafeAreaInsets().bottom) + GLASS_ABOVE;
+}
 
 /** Names' widths as measured, kept so that a bar drawn again is right from its first frame. */
 const measuredNames = new Map<string, number>();
@@ -87,7 +118,14 @@ export interface BottomNavigationTab {
  * native thread, so the slide does not stutter while the screen being opened is drawn (Zaki, Dec 29:
  * it did, when the widths themselves were animated).
  */
-export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
+export function BottomNavigation({
+  tabs,
+  blurTarget,
+}: {
+  tabs: BottomNavigationTab[];
+  /** What is under the bar, to be blurred. */
+  blurTarget?: RefObject<ViewInstance | null>;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const scheme = useElevationScheme();
@@ -187,97 +225,94 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
 
   const pillColor = scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle;
 
+  const height = barHeight(insets.bottom);
+  const paddingBottom = bottomPadding(insets.bottom);
+
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[
-        styles.bar,
-        {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.divider,
-          paddingBottom: insets.bottom + spacing.space1,
-        },
-      ]}
-    >
-      {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
-      <View
-        ref={tabBarRef}
-        collapsable={false}
-        pointerEvents="none"
-        style={[styles.tourTarget, { bottom: insets.bottom }]}
-      />
-      <View style={styles.row}>
-        {shown.map(({ tab, name, label }, i) => (
-          <Pressable
-            key={name}
-            onPress={tab.onPress}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
-            accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
-            style={{ width: layout.tabs[i]!.width }}
-          />
-        ))}
+    // The strip above the bar is only glass: a tap there reaches the screen.
+    <View style={[styles.dock, { height: height + GLASS_ABOVE }]} pointerEvents="box-none">
+      <BarGlass height={height + GLASS_ABOVE} blurTarget={blurTarget} />
+      <View accessibilityRole="tablist" style={[styles.bar, { height, paddingBottom }]}>
+        {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
         <View
-          style={styles.drawing}
+          ref={tabBarRef}
+          collapsable={false}
           pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Animated.View
-            style={[
-              styles.pillEnd,
-              styles.pillLeft,
-              { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.pillMiddle,
-              {
-                backgroundColor: pillColor,
-                transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.pillEnd,
-              styles.pillRight,
-              { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
-            ]}
-          />
-          {shown.map(({ tab, name, icon, label, key, labelWidth }, i) => (
-            <View key={name} style={styles.layer}>
-              <TabIcon
-                icon={icon}
-                selected={tab.selected}
-                color={
-                  tab.selected
-                    ? colors.textPrimary
-                    : tab.comingSoon
-                      ? colors.textDisabled
-                      : colors.textMuted
-                }
-                x={values.iconX[i]!}
-              />
-              <TabName
-                label={label}
-                cacheKey={key}
-                width={labelWidth}
-                size={labelSize}
-                opacity={values.name[i]!}
-                iconX={values.iconX[i]!}
-                // The name keeps its place beside its icon, and comes out from there. Rounded, so
-                // that a float's last digit does not count as a change and draw the name again.
-                beside={Math.round(
-                  layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
-                )}
-                rtl={rtl}
-                onMeasured={redraw}
-              />
-            </View>
+          style={[styles.tourTarget, { bottom: paddingBottom - spacing.space1 }]}
+        />
+        <View style={styles.row}>
+          {shown.map(({ tab, name, label }, i) => (
+            <Pressable
+              key={name}
+              onPress={tab.onPress}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
+              accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
+              style={{ width: layout.tabs[i]!.width }}
+            />
           ))}
+          <View
+            style={styles.drawing}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Animated.View
+              style={[
+                styles.pillEnd,
+                styles.pillLeft,
+                { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.pillMiddle,
+                {
+                  backgroundColor: pillColor,
+                  transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.pillEnd,
+                styles.pillRight,
+                { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
+              ]}
+            />
+            {shown.map(({ tab, name, icon, label, key, labelWidth }, i) => (
+              <View key={name} style={styles.layer}>
+                <TabIcon
+                  icon={icon}
+                  selected={tab.selected}
+                  color={
+                    tab.selected
+                      ? colors.textPrimary
+                      : tab.comingSoon
+                        ? colors.textDisabled
+                        : colors.textMuted
+                  }
+                  x={values.iconX[i]!}
+                />
+                <TabName
+                  label={label}
+                  cacheKey={key}
+                  width={labelWidth}
+                  size={labelSize}
+                  opacity={values.name[i]!}
+                  iconX={values.iconX[i]!}
+                  // The name keeps its place beside its icon, and comes out from there. Rounded, so
+                  // that a float's last digit does not count as a change and draw the name again.
+                  beside={Math.round(
+                    layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
+                  )}
+                  rtl={rtl}
+                  onMeasured={redraw}
+                />
+              </View>
+            ))}
+          </View>
         </View>
       </View>
     </View>
@@ -375,12 +410,21 @@ const TabName = memo(function TabName({
 });
 
 const useStyles = createStyles((t) => ({
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bar: {
-    borderTopWidth: hairlineWidth,
-    paddingTop: spacing.space2,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: BAR_PADDING_TOP,
     paddingHorizontal: BAR_PADDING,
   },
-  tourTarget: { position: 'absolute', top: 6, left: TOUR_INSET, right: TOUR_INSET },
+  tourTarget: {
+    position: 'absolute',
+    top: spacing.space1,
+    left: TOUR_INSET,
+    right: TOUR_INSET,
+  },
   // The targets fill the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
   row: {
     flexDirection: 'row',

@@ -1,7 +1,9 @@
 // Spec 009 FR-009: the active tab draws Bold, every other tab (coming-soon Settings included)
 // draws Broken; labels, selected and disabled states are unchanged. Solar is stubbed by
 // tests/mocks/solar{Broken,Bold}.js, so each drawing renders as a host element named after it.
-import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { AccessibilityInfo, Animated, PixelRatio, Platform, StyleSheet, Text } from 'react-native';
+import { Stop } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
@@ -10,8 +12,9 @@ import { BAR_TAB, barLayout } from '@/components/bottomBarLayout';
 import { screenTransition } from '@/components/screenTransition';
 import i18n from '@/i18n';
 
+let mockBottomInset = 0;
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockBottomInset, left: 0, right: 0 }),
 }));
 
 let mockWindow = { width: 360, fontScale: 1 };
@@ -157,23 +160,109 @@ describe('where the bar puts things', () => {
 });
 
 describe('between the tabs’ screens', () => {
-  test('a short fade: only the screen shown is opaque', () => {
-    const { sceneStyleInterpolator, transitionSpec } = screenTransition(false);
-    expect(transitionSpec!.config.duration).toBeLessThanOrEqual(300);
-    for (const [progress, opacity] of [
-      [-1, 0],
-      [0, 1],
-      [1, 0],
-    ]) {
-      const style = sceneStyleInterpolator!({
-        current: { progress: new Animated.Value(progress!) },
-      });
-      expect(Number(JSON.stringify(style.sceneStyle.opacity))).toBe(opacity);
-    }
+  const at = (progress: number, rtl: boolean) => {
+    const { sceneStyleInterpolator } = screenTransition(false, rtl);
+    const { sceneStyle } = sceneStyleInterpolator!({
+      current: { progress: new Animated.Value(progress) },
+    });
+    return {
+      opacity: Number(JSON.stringify(sceneStyle.opacity)),
+      x: Number(JSON.stringify(sceneStyle.transform[0]!.translateX)),
+    };
+  };
+
+  test('a cross-fade with a slide from the side its tab is on, mirrored in Arabic', () => {
+    expect(screenTransition(false, false).transitionSpec!.config.duration).toBeLessThanOrEqual(300);
+    expect(at(0, false)).toEqual({ opacity: 1, x: 0 });
+    expect(at(1, false)).toEqual({ opacity: 0, x: 24 });
+    expect(at(-1, false)).toEqual({ opacity: 0, x: -24 });
+    expect(at(1, true)).toEqual({ opacity: 0, x: -24 });
+    // Half way, each is half there: no moment with neither, which read as a blink.
+    expect(at(0.5, false).opacity).toBe(0.5);
   });
 
   test('with "remove animations" there is none', () => {
-    expect(screenTransition(true).animation).toBe('none');
+    expect(screenTransition(true, false).animation).toBe('none');
+  });
+});
+
+describe('the glass', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  // What the library hands Android is intensity / factor, which it then multiplies by 4.
+  const softness = ({ intensity, blurReductionFactor }: Record<string, unknown>) =>
+    (0.57735 * (((intensity as number) / (blurReductionFactor as number)) * 4) + 0.5) /
+    PixelRatio.get();
+
+  test('the blur comes in by steps, up to about 5.5 dp soft', async () => {
+    const r = await render(bar('home'));
+    await act(async () => void (await new Promise((done) => requestAnimationFrame(done))));
+    const steps = r.root.findAllByType(BlurView).map((view) => softness(view.props));
+    expect(steps.length).toBeGreaterThan(2);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    expect(steps[0]).toBeLessThan(2);
+    expect(steps.at(-1)).toBeCloseTo(5.5, 0);
+    act(() => r.unmount());
+  });
+
+  // expo-blur only sends the radius to Android when it changes after the target is connected.
+  test('sends the blur strength again a frame after the bar appears', () => {
+    const frames: FrameRequestCallback[] = [];
+    jest
+      .spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((frame) => frames.push(frame));
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(bar('home'));
+    });
+    const intensities = () =>
+      r.root.findAllByType(BlurView).map((view) => view.props.intensity as number);
+    const first = intensities();
+    act(() => frames.forEach((frame) => frame(0)));
+    intensities().forEach((value, i) => expect(value).not.toBe(first[i]));
+    expect(intensities().at(-1)).toBe(10);
+    act(() => r.unmount());
+  });
+
+  test.each([
+    [31, 4, 0.5],
+    [30, 0, 0.97],
+  ])('Android API %d: see-through only where it can blur', async (version, blurViews, tint) => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+    const r = await render(bar('home'));
+    expect(r.root.findAllByType(BlurView)).toHaveLength(blurViews);
+    const opacities = r.root.findAllByType(Stop).map((stop) => stop.props.stopOpacity as number);
+    // From clear to the full tint, with no step in between that would show as a line.
+    expect(opacities[0]).toBe(0);
+    expect(opacities.at(-1)).toBe(tint);
+    act(() => r.unmount());
+  });
+});
+
+describe('the room under the tabs', () => {
+  afterAll(() => {
+    mockBottomInset = 0;
+  });
+
+  const padding = async (inset: number) => {
+    mockBottomInset = inset;
+    const r = await render(bar('home'));
+    const list = r.root.find(
+      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tablist',
+    );
+    const { paddingBottom } = StyleSheet.flatten(list.props.style);
+    act(() => r.unmount());
+    return paddingBottom as number;
+  };
+
+  // The 40 high pill sits 2 inside its 44 high row.
+  test('gesture navigation: the pill stands 20 above the screen’s edge', async () => {
+    for (const inset of [0, 16, 24]) expect((await padding(inset)) + 2).toBe(20);
+  });
+
+  test('system buttons: the bar clears them', async () => {
+    expect(await padding(48)).toBeGreaterThanOrEqual(48);
   });
 });
 

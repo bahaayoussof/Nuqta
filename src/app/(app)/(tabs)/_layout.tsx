@@ -1,5 +1,8 @@
+import { BlurTargetView } from 'expo-blur';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
-import { View } from 'react-native';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View, type ViewInstance } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { screenTransition } from '@/components/screenTransition';
@@ -15,28 +18,35 @@ const tabNames: Record<string, BottomTabName> = {
   settings: 'settings',
 };
 
-function TabBar({ state, navigateToTab }: BottomTabBarProps) {
-  const routed = state.routes.flatMap((route, index) => {
-    const name = tabNames[route.name];
-    if (!name) return [];
-    return [
-      {
-        name,
-        selected: state.index === index,
-        onPress: () => {
-          if (state.index !== index) navigateToTab(route.key);
-        },
-      },
-    ];
-  });
+type Navigation = Pick<BottomTabBarProps, 'state' | 'navigateToTab'>;
 
-  return <BottomNavigation tabs={routed} />;
+/** Draws nothing: hands the navigator's state to the bar, which lives outside the navigator. */
+function ReportTabs({
+  state,
+  navigateToTab,
+  onChange,
+}: Navigation & { onChange: (navigation: Navigation) => void }) {
+  const key = `${state.index} ${state.routes.map((route) => route.key).join()}`;
+  const latest = useRef<Navigation>({ state, navigateToTab });
+  // Before the frame is painted, so the bar is never a frame behind the screens.
+  useLayoutEffect(() => {
+    latest.current = { state, navigateToTab };
+  });
+  useLayoutEffect(() => onChange(latest.current), [key, onChange]);
+  return null;
 }
 
 /**
  * Root tabs of the signed-in area (reserved by 001-authentication/plan.md). Pushed screens
  * (Person/Occasion Details, Add/Edit Person/Occasion, Account) live on the parent `(app)` stack,
  * so the bar is hidden on them (DESIGN.md §19).
+ *
+ * The bar lies over the screens and blurs what is under it (Zaki, Dec 29). Android can only blur
+ * a view the bar is not inside, so the screens are in a `BlurTargetView` and the bar beside it.
+ *
+ * Switching tabs is smooth only if there is nothing to build while it moves (Zaki, Dec 29: it was
+ * not): every tab is drawn once, after the first (`lazy: false`), and stays attached to the window
+ * (`detachInactiveScreens`).
  *
  * `freezeOnBlur`: a tab that is not shown does not re-render. A sync or a save refreshes the
  * persons, occasions and transactions queries; without it every tab opened before re-rendered its
@@ -45,26 +55,50 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 export default function TabsLayout() {
   const colors = useColors();
   const reduceMotion = useReduceMotion();
+  const { i18n } = useTranslation();
+  const screens = useRef<ViewInstance>(null);
+  const [navigation, setNavigation] = useState<Navigation | null>(null);
   // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
   // default would flash white in the dark theme.
   const background = { backgroundColor: colors.background };
+
+  const tabs = navigation?.state.routes.flatMap((route, index) => {
+    const name = tabNames[route.name];
+    if (!name) return [];
+    const selected = navigation.state.index === index;
+    return [
+      {
+        name,
+        selected,
+        onPress: () => {
+          if (!selected) navigation.navigateToTab(route.key);
+        },
+      },
+    ];
+  });
+
   return (
     <View style={[{ flex: 1 }, background]}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          freezeOnBlur: true,
-          sceneStyle: background,
-          ...screenTransition(reduceMotion),
-        }}
-        tabBar={(props) => <TabBar {...props} />}
-      >
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="persons" />
-        <Tabs.Screen name="occasions" />
-        <Tabs.Screen name="transactions" />
-        <Tabs.Screen name="settings" />
-      </Tabs>
+      <BlurTargetView ref={screens} style={[{ flex: 1 }, background]}>
+        <Tabs
+          detachInactiveScreens={false}
+          screenOptions={{
+            headerShown: false,
+            lazy: false,
+            freezeOnBlur: true,
+            sceneStyle: background,
+            ...screenTransition(reduceMotion, i18n.dir() === 'rtl'),
+          }}
+          tabBar={(props) => <ReportTabs {...props} onChange={setNavigation} />}
+        >
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="persons" />
+          <Tabs.Screen name="occasions" />
+          <Tabs.Screen name="transactions" />
+          <Tabs.Screen name="settings" />
+        </Tabs>
+      </BlurTargetView>
+      {tabs ? <BottomNavigation tabs={tabs} blurTarget={screens} /> : null}
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import { Redirect, Stack, type Href } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { LayoutError } from '@/components/ErrorScreen';
 import { ConflictSheet } from '@/features/backup/ConflictSheet';
@@ -8,6 +9,8 @@ import { StoreStatusView } from '@/features/startup/StoreStatusView';
 import { useStoreGate } from '@/features/startup/useStoreGate';
 import { UpdateRunner } from '@/features/updates/UpdateRunner';
 import { WhatsNewSheet } from '@/features/updates/WhatsNewSheet';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useColors } from '@/theme/tokens';
 
 export { LayoutError as ErrorBoundary };
 
@@ -17,6 +20,9 @@ export { LayoutError as ErrorBoundary };
  */
 export default function AppLayout() {
   const gate = useStoreGate();
+  const colors = useColors();
+  const reduceMotion = useReduceMotion();
+  const { i18n } = useTranslation();
   useAutoBackup(gate.state === 'ready' && gate.started);
 
   if (gate.state !== 'ready') {
@@ -29,10 +35,28 @@ export default function AppLayout() {
   // A stack so a pushed screen's AppHeader back action returns to the previous screen.
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // A pushed screen slides over from the reading direction's end, and back the same way
+          // (Zaki, Dec 29: smooth). The app's direction is a style, which the phone's own
+          // animations do not follow.
+          animation: reduceMotion
+            ? 'none'
+            : i18n.dir() === 'rtl'
+              ? 'ios_from_left'
+              : 'ios_from_right',
+          // Without it the navigator's light background flashes in the dark theme.
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen
           name="transaction/new"
-          options={{ presentation: 'transparentModal', animation: 'fade' }}
+          options={{
+            presentation: 'transparentModal',
+            animation: 'fade',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
         />
       </Stack>
       <ConflictSheet />
