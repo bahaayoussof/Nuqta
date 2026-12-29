@@ -6,6 +6,7 @@ import { formatAmount } from '@/lib/money';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
 import { OccasionCaption } from '@/components/OccasionCaption';
+import { Bone } from '@/components/Skeleton';
 
 /**
  * Canonical OccasionRow (DESIGN.md §16): title over the `type • date` caption, and before a
@@ -88,6 +89,35 @@ export function OccasionRow({
         <Icon name={chevron} size={CHEVRON} color={colors.textMuted} />
       </View>
     </Pressable>
+  );
+}
+
+/** Widths of the title's bone, row by row. */
+const TITLE_WIDTHS = [121, 93, 140, 84, 112];
+
+/** An `OccasionRow` not read yet; its chevron is already there. */
+export function OccasionRowSkeleton({ index }: { index: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { i18n } = useTranslation();
+  return (
+    <View style={styles.row}>
+      <View style={styles.identity}>
+        <Bone width={TITLE_WIDTHS[index % TITLE_WIDTHS.length]} height={13} line={22} />
+        <Bone width={84} height={10} line={16} />
+      </View>
+      <View style={styles.end}>
+        <View style={styles.totalBeside}>
+          <Bone width={52} height={13} line={20} />
+          <Bone width={42} height={10} line={16} />
+        </View>
+        <Icon
+          name={i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight'}
+          size={CHEVRON}
+          color={colors.textMuted}
+        />
+      </View>
+    </View>
   );
 }
 

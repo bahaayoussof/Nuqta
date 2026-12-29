@@ -366,6 +366,15 @@ export const homeHero = {
 export const hairlineWidth = 1;
 
 /**
+ * The bones of a loading skeleton (Zaki's drawings, Dec 29). See-through, so they read on the page,
+ * on a card and on a hero's grey blobs alike.
+ */
+export const skeletonBone = {
+  light: 'rgba(100, 116, 139, 0.18)',
+  dark: 'rgba(120, 148, 190, 0.2)',
+} as const;
+
+/**
  * 1px bottom hairline separating a header layer from the page surface below it.
  * Uses the theme's `divider` colour in both light and dark themes (no shadow).
  */

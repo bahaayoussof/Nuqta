@@ -1,14 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  View,
-  type ScrollViewInstance,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
@@ -17,9 +10,11 @@ import { EmptyState } from '@/components/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
+import { HomeRecentSkeleton } from '@/features/home/HomeSkeleton';
 import type { IconName } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { TransactionRow } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
 import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
@@ -47,7 +42,9 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
-  const { loading, error, retry, owedToMe, iOwe, recent } = useDashboard();
+  const dashboard = useDashboard();
+  const { error, retry, owedToMe, iOwe, recent } = dashboard;
+  const loading = useSkeleton(dashboard.loading);
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
@@ -62,7 +59,7 @@ export default function HomeScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = <HomeRecentSkeleton />;
   } else if (error) {
     body = (
       <View style={styles.error}>
@@ -129,6 +126,7 @@ export default function HomeScreen() {
           alert={health === 'needs_permission' || health === 'failing'}
           owedToMe={owedToMe}
           iOwe={iOwe}
+          loading={loading}
           summaryRef={summaryRef}
           onPressProfile={() => router.push('/(app)/backup' as Href)}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
@@ -147,7 +145,7 @@ export default function HomeScreen() {
         addRef={addRef}
       />
       {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
-          the import from a sheet (Zaki, Dec 28). */}
+            the import from a sheet (Zaki, Dec 28). */}
       <CardSheet
         visible={adding}
         title={t('common:add.any')}
@@ -217,9 +215,6 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
-  },
-  loading: {
-    paddingVertical: spacing.space8,
   },
   error: {
     alignItems: 'center',

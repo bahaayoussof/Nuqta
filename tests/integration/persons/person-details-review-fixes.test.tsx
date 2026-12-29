@@ -88,7 +88,10 @@ test('ليك and عليك are the sums of the history, and its count is beside t
   mockParams.id = person.id;
 
   const screen = await render(<PersonDetailsScreen />, newClient());
-  await waitFor(() => screen.root.findAllByType(PersonHeroCard).length === 1);
+  // The card is there while loading too (its skeleton): wait for the read one.
+  await waitFor(() =>
+    screen.root.findAllByType(PersonHeroCard).some((card) => !card.props.loading),
+  );
   const spoken = screen.root
     .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
     .map((n) => String(n.props.accessibilityLabel));

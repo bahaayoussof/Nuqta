@@ -7,11 +7,13 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
-import { OccasionListHero } from '@/features/occasions/OccasionListHero';
-import { OccasionRow } from '@/features/occasions/OccasionRow';
+import { OccasionListHero, OccasionListHeroSkeleton } from '@/features/occasions/OccasionListHero';
+import { OccasionRow, OccasionRowSkeleton } from '@/features/occasions/OccasionRow';
 import { SearchInput } from '@/components/SearchInput';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
@@ -87,13 +89,14 @@ export default function OccasionsScreen() {
     occasions,
     total,
     totalAll,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = useOccasionsPage({ query: deferredQuery, today });
+  const loading = useSkeleton(reading);
   const occasionProps = useOccasionProps();
 
   // "تم حذف المناسبة" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
@@ -112,7 +115,15 @@ export default function OccasionsScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4].map((index) => (
+          <GroupedRow key={index} first={index === 0} last={index === 4}>
+            <OccasionRowSkeleton index={index} />
+          </GroupedRow>
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
@@ -173,13 +184,26 @@ export default function OccasionsScreen() {
           }}
           onEndReachedThreshold={0.5}
           ListHeaderComponent={
-            <View style={[styles.header, onTop && rows.length > 0 && styles.headerTitled]}>
+            <View
+              style={[
+                styles.header,
+                (loading || (onTop && rows.length > 0)) && styles.headerTitled,
+              ]}
+            >
               <SearchInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder={t('searchPlaceholder')}
                 clearAccessibilityLabel={t('searchClear')}
               />
+              {loading ? (
+                <SkeletonGroup style={styles.topSkeleton}>
+                  <OccasionListHeroSkeleton />
+                  <Text style={[styles.heading, { color: colors.textSecondary }]}>
+                    {t('list.heading')}
+                  </Text>
+                </SkeletonGroup>
+              ) : null}
               {onTop ? (
                 <OccasionListHero
                   {...occasionProps(onTop)}
@@ -248,6 +272,10 @@ const useStyles = createStyles((t) => ({
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
+  },
+  // The header's own gap between the card and the heading.
+  topSkeleton: {
+    gap: spacing.space4,
   },
   headerTitled: {
     paddingBottom: spacing.space2,
