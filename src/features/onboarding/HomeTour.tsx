@@ -2,9 +2,8 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
-import { tabBarRef } from '@/components/BottomNavigation';
+import { TAB_BAR_HEIGHT, tabBarRef } from '@/components/BottomNavigation';
 import { FAB_SIZE } from '@/components/Fab';
-import { radius } from '@/theme/tokens';
 
 import { SectionTour } from './SectionTour';
 
@@ -51,7 +50,7 @@ export function HomeTour({
           target: tabBarRef,
           title: t('tour.nav.title'),
           body: t('tour.nav.body'),
-          radius: radius.lg,
+          radius: TAB_BAR_HEIGHT / 2,
         },
       ]}
     />

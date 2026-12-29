@@ -1,36 +1,51 @@
-import { createRef, useEffect, useState } from 'react';
+import { BlurView } from 'expo-blur';
+import {
+  createRef,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
   View,
-  type LayoutChangeEvent,
   type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BAR_TAB, barLayout } from './bottomBarLayout';
 import { Icon, type BoldIconName } from './Icon';
+import { useCentredLabel } from './opticalCentring';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   createStyles,
-  elevation,
   radius,
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
  * Canonical BottomNavigation (DESIGN.md §19, Stitch `persons_list_canonical`). The order and
  * icons are fixed here. A `comingSoon` tab (feature not built, DA6) is dimmed, announced as
  * disabled with a hint, and only calls its `onPress` (the caller shows a toast) — it never
- * navigates. Active state is the capsule with its label + Bold icon + `selected`, never color
- * alone; every other tab, coming-soon included, draws Broken with no label (spec 009 FR-004/FR-009).
+ * navigates. Active state is the capsule with its name, the Bold icon and `selected`, never color
+ * alone; every other tab, coming-soon included, draws Broken (spec 009 FR-004/FR-009). Screen
+ * readers get every tab's name from `accessibilityLabel`, shown or not.
  *
- * Floating pill (owner, 2026-12-23): the bar floats 16dp above the screen's bottom edge (and the
- * system navigation area), 16dp from each side. The active tab is a capsule with its icon and
- * label; the others show their icon only. The capsule's width and its label animate over 220ms.
- * The row follows the app direction, so Home sits on the right in Arabic.
+ * Floating frosted pill (Zaki, Dec 29): the bar floats above the screen's bottom edge with no
+ * border, fully rounded, what scrolls under it blurred. The row follows the app's direction.
  */
 export type BottomTabName = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
 
@@ -42,24 +57,51 @@ const CANONICAL: { name: BottomTabName; icon: BoldIconName }[] = [
   { name: 'settings', icon: 'settings' },
 ];
 
+/** The bar, for the app tour's last step: there is one bar in the app. */
+export const tabBarRef = createRef<ViewInstance>();
+
 /** Height of the floating bar. */
 export const TAB_BAR_HEIGHT = 64;
 /** Gap between the bar and the screen's bottom edge (above the system navigation area). */
 const TAB_BAR_OFFSET = spacing.space4;
-const BAR_SIDE_INSET = spacing.space4;
 const BAR_PADDING = spacing.space2;
-const BAR_BORDER = 1;
-const TAB_SIZE = 44;
-const ICON_SIZE = 22;
-const CAPSULE_PADDING = spacing.space4;
-const ICON_LABEL_GAP = spacing.space2;
-const ANIMATION_MS = 220;
+const ROW_HEIGHT = 44;
+const PILL_HEIGHT = ROW_HEIGHT;
+const PILL_RADIUS = PILL_HEIGHT / 2;
+/** The width the pill's middle is drawn at before it is stretched. */
+const MIDDLE = 100;
+/** Below this width the bar gives up some of its air, so that "Transactions" still fits. */
+const NARROW = 360;
 const LABEL_MAX_FONT_SCALE = 1.3;
-/** The bar's own surface (owner, 2026-12-23): not the cards' surface. */
-const BAR_SURFACE = { light: '#FFFFFF', dark: '#0B1119' } as const;
+/** The widest name of the five as a share of the font size, with some to spare. */
+const WIDEST_EM = { ar: 4.5, other: 6.2 };
+/** Room in which each name is laid out, centred, so that it is never cut. */
+const LABEL_ROOM = 240;
+const SLIDE_MS = 260;
+/** The new name comes once the pill is mostly there, sliding out from beside its icon. */
+const LABEL_DELAY_MS = 90;
+const LABEL_IN_MS = 180;
+const LABEL_OUT_MS = 80;
+const LABEL_SLIDE = 10;
 
-/** The bar, for the app tour's last step: there is one bar in the app. */
-export const tabBarRef = createRef<ViewInstance>();
+/**
+ * Android blurs from 12 (API 31) up; older versions draw the bar nearly solid instead, since rows
+ * showing sharp through a see-through bar would be hard to read.
+ */
+const blurs = () => Platform.OS !== 'android' || Number(Platform.Version) >= 31;
+/** The colour laid over the blur; with the blur's own light tint it reads as the drawing's. */
+const GLASS = {
+  dark: { blurred: 'rgba(27, 38, 54, 0.45)', solid: 'rgba(27, 38, 54, 0.97)' },
+  light: { blurred: 'rgba(255, 255, 255, 0.5)', solid: 'rgba(255, 255, 255, 0.97)' },
+} as const;
+/** Drawn outside the bar only, so it does not darken the glass. */
+const SHADOW = {
+  dark: '0px 8px 24px rgba(0, 0, 0, 0.45)',
+  light: '0px 8px 24px rgba(15, 23, 42, 0.16)',
+} as const;
+
+/** Names' widths as measured, kept so that a bar drawn again is right from its first frame. */
+const measuredNames = new Map<string, number>();
 
 /**
  * Space the floating bar takes at the bottom of a tab screen: the system navigation area, the gap
@@ -77,189 +119,404 @@ export interface BottomNavigationTab {
   comingSoon?: boolean;
 }
 
-export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
+/**
+ * The tabs are drawn in two layers: the touch targets, laid out by the row and read by screen
+ * readers, and over them the pill, icons and name, placed by transforms. Transforms run on the
+ * native thread, so the slide does not stutter while the screen being opened is drawn (Zaki, Dec 29:
+ * it did, when the widths themselves were animated).
+ */
+export function BottomNavigation({
+  tabs,
+  blurTarget,
+}: {
+  tabs: BottomNavigationTab[];
+  /** What is under the bar, to be blurred. Without it the glass only tints. */
+  blurTarget?: RefObject<ViewInstance | null>;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const scheme = useElevationScheme();
   const insets = useSafeAreaInsets();
-  const [barWidth, setBarWidth] = useState(0);
+  const { t, i18n } = useTranslation('common');
+  const { isArabic, typography, fontFamily } = useLanguageTokens();
+  const { fontScale, width } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+  const narrow = width < NARROW;
+  const sideInset = narrow ? spacing.space3 : spacing.space4;
+  const iconTab = narrow ? 36 : 40;
+  const pillPadding = narrow ? spacing.space3 : spacing.space4;
+  // One size for all five, so the name does not change size from tab to tab. It grows with the
+  // phone's text size up to 1.3×, and only as far as "Transactions" still leaves the other four
+  // their room on a narrow phone (010 T016; phone reports, Dec 24 and 25).
+  const rowWidth = width - 2 * sideInset - 2 * BAR_PADDING;
+  const room =
+    rowWidth - (CANONICAL.length - 1) * iconTab - 2 * pillPadding - BAR_TAB.iconBox - BAR_TAB.gap;
+  const labelSize = Math.min(
+    typography.secondary.fontSize * Math.min(fontScale, LABEL_MAX_FONT_SCALE),
+    room / (isArabic ? WIDEST_EM.ar : WIDEST_EM.other),
+  );
+  const [, setMeasures] = useState(0);
 
-  const shown = CANONICAL.filter(({ name }) => tabs.some((tab) => tab.name === name));
-  // The widest the active label may be: what is left of the bar once the other tabs and the
-  // capsule's own padding and icon have their room. Past it the label ends with an ellipsis.
-  const labelMaxWidth =
-    barWidth > 0
-      ? Math.max(
-          0,
-          barWidth -
-            2 * BAR_PADDING -
-            2 * BAR_BORDER -
-            (shown.length - 1) * TAB_SIZE -
-            2 * CAPSULE_PADDING -
-            ICON_SIZE -
-            ICON_LABEL_GAP,
-        )
-      : undefined;
+  const shown = CANONICAL.flatMap(({ name, icon }) => {
+    const tab = tabs.find((candidate) => candidate.name === name);
+    if (!tab) return [];
+    const label = t(`nav.${name}`);
+    const key = `${fontFamily}|${labelSize}|${label}`;
+    return [{ tab, name, icon, label, key, labelWidth: measuredNames.get(key) ?? labelSize * 4 }];
+  });
+  const selected = Math.max(
+    shown.findIndex(({ tab }) => tab.selected),
+    0,
+  );
+  const rtl = i18n.dir() === 'rtl';
+  const layout = barLayout({
+    width: rowWidth,
+    labelWidths: shown.map((s) => s.labelWidth),
+    selected,
+    rtl,
+    pillPadding,
+  });
+
+  // Each value holds a place or an opacity; they are made where the bar first stands.
+  const [values] = useState(() => {
+    const pillX = new Animated.Value(layout.pill.x);
+    const pillWidth = new Animated.Value(layout.pill.width);
+    return {
+      pillX,
+      pillWidth,
+      // The pill is two rounded ends and a stretched middle: a width cannot be animated natively,
+      // and stretching one rounded box would squash its corners.
+      pillEnd: Animated.add(pillX, Animated.subtract(pillWidth, PILL_RADIUS)),
+      middleX: Animated.add(
+        pillX,
+        Animated.subtract(Animated.multiply(pillWidth, 0.5), MIDDLE / 2),
+      ),
+      middleScale: Animated.multiply(Animated.subtract(pillWidth, 2 * PILL_RADIUS - 1), 1 / MIDDLE),
+      iconX: layout.tabs.map((tab) => new Animated.Value(tab.iconX)),
+      name: shown.map((_, i) => new Animated.Value(i === selected ? 1 : 0)),
+    };
+  });
+  const redraw = useCallback(() => setMeasures((count) => count + 1), []);
+  const drawn = useRef(selected);
+  const places = [layout.pill.x, layout.pill.width, ...layout.tabs.map((tab) => tab.iconX)];
+  const placesKey = places.join();
+
+  useLayoutEffect(() => {
+    // Only a change of tab slides; a new size or language is simply drawn.
+    const slides = drawn.current !== selected && !reduceMotion;
+    drawn.current = selected;
+    const targets = [values.pillX, values.pillWidth, ...values.iconX];
+    if (!slides) {
+      targets.forEach((value, i) => value.setValue(places[i]!));
+      values.name.forEach((value, i) => value.setValue(i === selected ? 1 : 0));
+      return;
+    }
+    const timing = (value: Animated.Value, toValue: number, duration: number, delay = 0) =>
+      Animated.timing(value, {
+        toValue,
+        duration,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      });
+    Animated.parallel([
+      ...targets.map((value, i) => timing(value, places[i]!, SLIDE_MS)),
+      ...values.name.map((value, i) =>
+        i === selected
+          ? timing(value, 1, LABEL_IN_MS, LABEL_DELAY_MS)
+          : timing(value, 0, LABEL_OUT_MS),
+      ),
+    ]).start();
+    // `places` is new on every draw; `placesKey` says when it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values, placesKey, selected, reduceMotion]);
+
+  const pillColor = scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle;
 
   return (
     <View
       ref={tabBarRef}
       collapsable={false}
       accessibilityRole="tablist"
-      onLayout={(event: LayoutChangeEvent) => setBarWidth(event.nativeEvent.layout.width)}
       style={[
         styles.bar,
-        elevation.elevation1[scheme],
         {
+          start: sideInset,
+          end: sideInset,
           bottom: insets.bottom + TAB_BAR_OFFSET,
-          backgroundColor: BAR_SURFACE[scheme],
-          borderColor: colors.borderDefault,
+          boxShadow: SHADOW[scheme],
         },
       ]}
     >
-      {shown.map(({ name, icon }) => {
-        const tab = tabs.find((candidate) => candidate.name === name)!;
-        return <TabButton key={name} tab={tab} icon={icon} labelMaxWidth={labelMaxWidth} />;
-      })}
+      <View style={styles.glass} pointerEvents="none">
+        <BlurView
+          style={[StyleSheet.absoluteFill, styles.blur]}
+          // Without a target there is no blur at all, so older Android does not pay for one.
+          blurTarget={blurs() ? blurTarget : undefined}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          tint={scheme === 'dark' ? 'dark' : 'light'}
+          intensity={30}
+          blurReductionFactor={1.2}
+        />
+        <View
+          testID="bar-tint"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: GLASS[scheme][blurs() ? 'blurred' : 'solid'] },
+          ]}
+        />
+      </View>
+      <View style={styles.row}>
+        {shown.map(({ tab, name, label }, i) => (
+          <Pressable
+            key={name}
+            onPress={tab.onPress}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
+            accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
+            style={{ width: layout.tabs[i]!.width }}
+          />
+        ))}
+        <View
+          style={styles.drawing}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Animated.View
+            style={[
+              styles.pillEnd,
+              styles.pillLeft,
+              { backgroundColor: pillColor, transform: [{ translateX: values.pillX }] },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.pillMiddle,
+              {
+                backgroundColor: pillColor,
+                transform: [{ translateX: values.middleX }, { scaleX: values.middleScale }],
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.pillEnd,
+              styles.pillRight,
+              { backgroundColor: pillColor, transform: [{ translateX: values.pillEnd }] },
+            ]}
+          />
+          {shown.map(({ tab, name, icon, label, key, labelWidth }, i) => (
+            <View key={name} style={styles.layer}>
+              <TabIcon
+                icon={icon}
+                selected={tab.selected}
+                color={
+                  tab.selected
+                    ? colors.textPrimary
+                    : tab.comingSoon
+                      ? colors.textDisabled
+                      : colors.textMuted
+                }
+                x={values.iconX[i]!}
+              />
+              <TabName
+                label={label}
+                cacheKey={key}
+                width={labelWidth}
+                size={labelSize}
+                opacity={values.name[i]!}
+                iconX={values.iconX[i]!}
+                // The name keeps its place beside its icon, and comes out from there. Rounded, so
+                // that a float's last digit does not count as a change and draw the name again.
+                beside={Math.round(
+                  layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
+                )}
+                rtl={rtl}
+                onMeasured={redraw}
+              />
+            </View>
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
 
-function TabButton({
-  tab,
+// The two below are memoised and hold only what changes them, so that choosing a tab does not draw
+// the other tabs' icons again: they flickered (Zaki, Dec 29).
+
+const TabIcon = memo(function TabIcon({
   icon,
-  labelMaxWidth,
+  selected,
+  color,
+  x,
 }: {
-  tab: BottomNavigationTab;
   icon: BoldIconName;
-  labelMaxWidth: number | undefined;
+  selected: boolean;
+  color: string;
+  x: Animated.Value;
+}) {
+  const styles = useStyles();
+  return (
+    <Animated.View style={[styles.icon, { transform: [{ translateX: x }] }]}>
+      <Icon
+        name={icon}
+        variant={selected ? 'bold' : 'broken'}
+        color={color}
+        size={BAR_TAB.iconBox}
+      />
+    </Animated.View>
+  );
+});
+
+const TabName = memo(function TabName({
+  label,
+  cacheKey,
+  width,
+  size,
+  opacity,
+  iconX,
+  beside,
+  rtl,
+  onMeasured,
+}: {
+  label: string;
+  cacheKey: string;
+  width: number;
+  size: number;
+  opacity: Animated.Value;
+  iconX: Animated.Value;
+  beside: number;
+  rtl: boolean;
+  onMeasured: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const { t } = useTranslation('common');
-  const [progress] = useState(() => new Animated.Value(tab.selected ? 1 : 0));
-  const [labelWidth, setLabelWidth] = useState(0);
-  // The label stays mounted while it fades out, then leaves: an inactive tab has no label.
-  const [wasSelected, setWasSelected] = useState(tab.selected);
-  const [fadingOut, setFadingOut] = useState(false);
-  if (wasSelected !== tab.selected) {
-    setWasSelected(tab.selected);
-    setFadingOut(!tab.selected);
-  }
-  const labelShown = tab.selected || fadingOut;
-
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: tab.selected ? 1 : 0,
-      duration: ANIMATION_MS,
-      easing: Easing.out(Easing.cubic),
-      // Width and padding are layout properties, which the native driver can't animate.
-      useNativeDriver: false,
-    });
-    animation.start(({ finished }) => {
-      if (finished && !tab.selected) setFadingOut(false);
-    });
-    return () => animation.stop();
-  }, [tab.selected, progress]);
-
-  const color = tab.selected
-    ? colors.textPrimary
-    : tab.comingSoon
-      ? colors.textDisabled
-      : colors.textMuted;
-  const label = t(`nav.${tab.name}`);
-  const expandedWidth = 2 * CAPSULE_PADDING + ICON_SIZE + ICON_LABEL_GAP + labelWidth;
-
+  const { typography } = useLanguageTokens();
+  const centred = useCentredLabel(size, false);
+  // Beside the icon, plus a little back towards it while the name is still faint.
+  const x = useMemo(
+    () =>
+      Animated.add(
+        Animated.add(iconX, beside),
+        Animated.multiply(Animated.subtract(1, opacity), rtl ? LABEL_SLIDE : -LABEL_SLIDE),
+      ),
+    [iconX, beside, opacity, rtl],
+  );
   return (
-    <Pressable
-      onPress={tab.onPress}
-      accessibilityRole="tab"
-      accessibilityLabel={label}
-      accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
-      accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
-    >
-      <Animated.View
+    <Animated.View style={[styles.name, { opacity, transform: [{ translateX: x }] }]}>
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        onTextLayout={(event) => {
+          const line = event.nativeEvent.lines[0];
+          if (!line) return;
+          const measured = Math.ceil(line.width);
+          if (measured === width) return;
+          measuredNames.set(cacheKey, measured);
+          onMeasured();
+        }}
         style={[
-          styles.tab,
+          styles.label,
+          centred,
           {
-            width: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [TAB_SIZE, Math.max(TAB_SIZE, expandedWidth)],
-            }),
-            paddingHorizontal: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [(TAB_SIZE - ICON_SIZE) / 2, CAPSULE_PADDING],
-            }),
+            fontSize: size,
+            lineHeight: (typography.secondary.lineHeight * size) / typography.secondary.fontSize,
+            color: colors.textPrimary,
           },
         ]}
       >
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.capsule, { backgroundColor: colors.surfaceSubtle, opacity: progress }]}
-        />
-        <Icon
-          name={icon}
-          size={ICON_SIZE}
-          variant={tab.selected ? 'bold' : 'broken'}
-          color={color}
-        />
-        {labelShown ? (
-          <Animated.Text
-            // Keeps one line in the capsule; past 1.3× the five tabs no longer fit one row
-            // (010 T016). Screen content still scales fully.
-            maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
-            numberOfLines={1}
-            onLayout={(event: LayoutChangeEvent) =>
-              setLabelWidth(Math.ceil(event.nativeEvent.layout.width))
-            }
-            importantForAccessibility="no"
-            accessibilityElementsHidden
-            style={[
-              styles.label,
-              { color: colors.textPrimary, opacity: progress, maxWidth: labelMaxWidth },
-            ]}
-          >
-            {label}
-          </Animated.Text>
-        ) : null}
-      </Animated.View>
-    </Pressable>
+        {label}
+      </Text>
+    </Animated.View>
   );
-}
+});
 
 const useStyles = createStyles((t) => ({
   bar: {
     position: 'absolute',
-    start: BAR_SIDE_INSET,
-    end: BAR_SIDE_INSET,
     height: TAB_BAR_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: BAR_PADDING,
-    borderRadius: radius.md,
-    borderWidth: BAR_BORDER,
+    borderRadius: radius.full,
   },
-  tab: {
-    height: TAB_SIZE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ICON_LABEL_GAP,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  capsule: {
+  glass: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    start: 0,
-    end: 0,
+    left: 0,
+    right: 0,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
+  blur: {
+    borderRadius: TAB_BAR_HEIGHT / 2,
+  },
+  // The targets fill the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
+  row: {
+    flexDirection: 'row',
+    height: ROW_HEIGHT,
+  },
+  // Placed from the left in both languages: transforms do not mirror.
+  drawing: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    direction: 'ltr',
+  },
+  layer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  pillEnd: {
+    position: 'absolute',
+    left: 0,
+    top: (ROW_HEIGHT - PILL_HEIGHT) / 2,
+    width: PILL_RADIUS,
+    height: PILL_HEIGHT,
+  },
+  pillLeft: {
+    borderTopLeftRadius: PILL_RADIUS,
+    borderBottomLeftRadius: PILL_RADIUS,
+  },
+  pillRight: {
+    borderTopRightRadius: PILL_RADIUS,
+    borderBottomRightRadius: PILL_RADIUS,
+  },
+  pillMiddle: {
+    position: 'absolute',
+    left: 0,
+    top: (ROW_HEIGHT - PILL_HEIGHT) / 2,
+    width: MIDDLE,
+    height: PILL_HEIGHT,
+  },
+  icon: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: BAR_TAB.iconBox,
+    height: ROW_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  name: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: LABEL_ROOM,
+    height: ROW_HEIGHT,
+    justifyContent: 'center',
   },
   label: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
     fontWeight: '700',
-    lineHeight: t.typography.secondary.lineHeight,
-    flexShrink: 0,
+    textAlign: 'center',
   },
 }));
