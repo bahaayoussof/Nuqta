@@ -261,8 +261,10 @@ describe('the room under the tabs', () => {
     for (const inset of [0, 16, 24]) expect((await padding(inset)) + 2).toBe(20);
   });
 
+  // A low row of buttons too, not only the usual 48.
   test('system buttons: the bar clears them', async () => {
-    expect(await padding(48)).toBeGreaterThanOrEqual(48);
+    for (const inset of [28, 32, 44, 48])
+      expect(await padding(inset)).toBeGreaterThanOrEqual(inset);
   });
 });
 

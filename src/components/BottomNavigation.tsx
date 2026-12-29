@@ -73,8 +73,11 @@ const ROW_HEIGHT = 44;
 const PILL_HEIGHT = 40;
 /** How far the pill stands above the screen's edge on a phone with gesture navigation. */
 const PILL_GAP = 20;
-/** A bottom inset this tall is a row of system buttons, which the bar has to clear. */
-const BUTTONS_INSET = 32;
+/**
+ * A gesture bar's inset is at most this. A taller one may be a row of system buttons, which the bar
+ * has to clear; some phones draw a low one.
+ */
+const GESTURE_INSET = 24;
 /** The selected tab's highlight (Zaki, Dec 29: 8 or 12, not fully round). */
 const PILL_RADIUS = radius.md;
 /** The width the pill's middle is drawn at before it is stretched. */
@@ -90,7 +93,7 @@ const LABEL_SLIDE = 10;
 
 /** The room under the tabs. */
 const bottomPadding = (inset: number) =>
-  inset > BUTTONS_INSET ? inset + spacing.space1 : PILL_GAP - (ROW_HEIGHT - PILL_HEIGHT) / 2;
+  inset > GESTURE_INSET ? inset + spacing.space1 : PILL_GAP - (ROW_HEIGHT - PILL_HEIGHT) / 2;
 
 const barHeight = (inset: number) => BAR_PADDING_TOP + ROW_HEIGHT + bottomPadding(inset);
 
