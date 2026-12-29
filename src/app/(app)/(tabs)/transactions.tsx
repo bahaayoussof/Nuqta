@@ -10,7 +10,9 @@ import { FilterChips } from '@/components/FilterChips';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { TransactionRow } from '@/components/TransactionRow';
+import { SkeletonGroup, SkeletonShown } from '@/components/Skeleton';
+import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
@@ -71,13 +73,15 @@ export default function TransactionsScreen() {
     transactions,
     counts,
     total,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = useTransactionsPage({ query, filters: state.filters });
+  const load = useSkeleton(reading);
+  const { loading } = load;
 
   const directionLabel = (value: DirectionFilter) =>
     value === 'all'
@@ -102,7 +106,13 @@ export default function TransactionsScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+          <TransactionRowSkeleton key={index} index={index} variant="card" />
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
@@ -141,61 +151,66 @@ export default function TransactionsScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppHeader variant="root" title={t('title')} />
-      <View style={styles.body}>
-        <AppFlatList
-          data={rows}
-          keyExtractor={(tx) => tx.id}
-          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
-          keyboardShouldPersistTaps="handled"
-          onScrollBeginDrag={hideToasts}
-          initialNumToRender={12}
-          windowSize={7}
-          onEndReached={() => {
-            if (hasMore && !isFetchingNextPage) fetchNextPage();
-          }}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <ActivityIndicator color={colors.primary} style={styles.loading} />
-            ) : undefined
-          }
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <View style={styles.tools}>
-                <SearchInput
-                  value={state.query}
-                  onChangeText={(query) => dispatch({ type: 'query', query })}
-                  placeholder={t('search.placeholder')}
-                  clearAccessibilityLabel={t('form.close')}
-                />
-                {!loading && !error && counts.all > 0 ? (
-                  <FilterChips
-                    options={chips}
-                    selected={state.filters.direction}
-                    onSelect={(direction) => dispatch({ type: 'chip', direction })}
+    <SkeletonShown.Provider value={load.shown}>
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <AppHeader variant="root" title={t('title')} />
+        <View style={styles.body}>
+          <AppFlatList
+            data={rows}
+            keyExtractor={(tx) => tx.id}
+            contentContainerStyle={[
+              styles.content,
+              !loading && rows.length === 0 && styles.centered,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            onScrollBeginDrag={hideToasts}
+            initialNumToRender={12}
+            windowSize={7}
+            onEndReached={() => {
+              if (hasMore && !isFetchingNextPage) fetchNextPage();
+            }}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              isFetchingNextPage ? (
+                <ActivityIndicator color={colors.primary} style={styles.loading} />
+              ) : undefined
+            }
+            ListHeaderComponent={
+              <View style={styles.header}>
+                <View style={styles.tools}>
+                  <SearchInput
+                    value={state.query}
+                    onChangeText={(query) => dispatch({ type: 'query', query })}
+                    placeholder={t('search.placeholder')}
+                    clearAccessibilityLabel={t('form.close')}
                   />
-                ) : null}
+                  {!loading && !error && counts.all > 0 ? (
+                    <FilterChips
+                      options={chips}
+                      selected={state.filters.direction}
+                      onSelect={(direction) => dispatch({ type: 'chip', direction })}
+                    />
+                  ) : null}
+                </View>
               </View>
-            </View>
-          }
-          ListEmptyComponent={body ?? undefined}
-          renderItem={renderItem}
+            }
+            ListEmptyComponent={body ?? undefined}
+            renderItem={renderItem}
+          />
+          <ToastOverlay>
+            <Toast visible={deleted} message={t('toast.deleted')} />
+          </ToastOverlay>
+          <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
+        </View>
+        <AddOrImportSheet
+          visible={adding}
+          onClose={() => setAdding(false)}
+          icon="billPlus"
+          label={t('common:add.transaction')}
+          onAdd={openRecord}
         />
-        <ToastOverlay>
-          <Toast visible={deleted} message={t('toast.deleted')} />
-        </ToastOverlay>
-        <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
       </View>
-      <AddOrImportSheet
-        visible={adding}
-        onClose={() => setAdding(false)}
-        icon="billPlus"
-        label={t('common:add.transaction')}
-        onAdd={openRecord}
-      />
-    </View>
+    </SkeletonShown.Provider>
   );
 }
 

@@ -1,14 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  View,
-  type ScrollViewInstance,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
@@ -19,7 +12,9 @@ import { GroupedRow } from '@/components/GroupedRow';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import type { IconName } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
-import { TransactionRow } from '@/components/TransactionRow';
+import { SkeletonGroup, SkeletonShown } from '@/components/Skeleton';
+import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
 import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
@@ -47,7 +42,10 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useProfile();
   const { data: account } = useLinkedAccount();
-  const { loading, error, retry, owedToMe, iOwe, recent } = useDashboard();
+  const dashboard = useDashboard();
+  const { error, retry, owedToMe, iOwe, recent } = dashboard;
+  const load = useSkeleton(dashboard.loading);
+  const { loading } = load;
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
@@ -62,7 +60,22 @@ export default function HomeScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <View>
+        <View style={[styles.sectionHeader, styles.sectionHeaderLoading]}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t('recent.title')}
+          </Text>
+        </View>
+        <SkeletonGroup>
+          {[0, 1, 2, 3, 4].map((index) => (
+            <GroupedRow key={index} first={index === 0} last={index === 4}>
+              <TransactionRowSkeleton index={index} />
+            </GroupedRow>
+          ))}
+        </SkeletonGroup>
+      </View>
+    );
   } else if (error) {
     body = (
       <View style={styles.error}>
@@ -120,62 +133,69 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        <HomeHeroCard
-          greeting={greeting}
-          name={name}
-          photo={account?.photo}
-          alert={health === 'needs_permission' || health === 'failing'}
-          owedToMe={owedToMe}
-          iOwe={iOwe}
-          summaryRef={summaryRef}
-          onPressProfile={() => router.push('/(app)/backup' as Href)}
-          onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
-          onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
+    <SkeletonShown.Provider value={load.shown}>
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+          <HomeHeroCard
+            greeting={greeting}
+            name={name}
+            photo={account?.photo}
+            alert={health === 'needs_permission' || health === 'failing'}
+            owedToMe={owedToMe}
+            iOwe={iOwe}
+            loading={loading}
+            summaryRef={summaryRef}
+            onPressProfile={() => router.push('/(app)/backup' as Href)}
+            onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
+            onPressIOwe={() => router.push(`/persons?filter=positive&at=${Date.now()}` as Href)}
+          />
+          <View style={styles.lowerContent}>
+            <BackupWarning />
+            {body}
+          </View>
+        </AppScrollView>
+        <Fab
+          ref={addRef}
+          accessibilityLabel={t('common:add.any')}
+          onPress={() => setAdding(true)}
         />
-        <View style={styles.lowerContent}>
-          <BackupWarning />
-          {body}
-        </View>
-      </AppScrollView>
-      <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
-      <HomeTour
-        ready={!loading && !error}
-        scrollRef={scrollRef}
-        summaryRef={summaryRef}
-        addRef={addRef}
-      />
-      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
-          the import from a sheet (Zaki, Dec 28). */}
-      <CardSheet
-        visible={adding}
-        title={t('common:add.any')}
-        closeAccessibilityLabel={t('transactions:form.close')}
-        onClose={() => setAdding(false)}
-      >
-        {ADDS.map(({ key, icon, href }) => (
+        <HomeTour
+          ready={!loading && !error}
+          scrollRef={scrollRef}
+          summaryRef={summaryRef}
+          addRef={addRef}
+        />
+        {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
+            the import from a sheet (Zaki, Dec 28). */}
+        <CardSheet
+          visible={adding}
+          title={t('common:add.any')}
+          closeAccessibilityLabel={t('transactions:form.close')}
+          onClose={() => setAdding(false)}
+        >
+          {ADDS.map(({ key, icon, href }) => (
+            <SettingsRow
+              key={key}
+              icon={icon}
+              label={t(`common:add.${key}`)}
+              onPress={() => {
+                setAdding(false);
+                router.push(href);
+              }}
+            />
+          ))}
           <SettingsRow
-            key={key}
-            icon={icon}
-            label={t(`common:add.${key}`)}
+            icon="fileSheet"
+            label={t('common:add.import')}
             onPress={() => {
               setAdding(false);
-              router.push(href);
+              router.push('/(app)/sheet-import' as Href);
             }}
           />
-        ))}
-        <SettingsRow
-          icon="fileSheet"
-          label={t('common:add.import')}
-          onPress={() => {
-            setAdding(false);
-            router.push('/(app)/sheet-import' as Href);
-          }}
-        />
-      </CardSheet>
-      <UpdateSheet blocked={busy || adding} />
-    </View>
+        </CardSheet>
+        <UpdateSheet blocked={busy || adding} />
+      </View>
+    </SkeletonShown.Provider>
   );
 }
 
@@ -197,6 +217,10 @@ const useStyles = createStyles((t) => ({
     width: '100%',
     paddingBottom: spacing.space2,
   },
+  // As high as with "see all", so the rows do not move when it appears.
+  sectionHeaderLoading: {
+    minHeight: 44 + spacing.space2,
+  },
   seeAllButton: {
     minWidth: 44,
     minHeight: 44,
@@ -217,9 +241,6 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
-  },
-  loading: {
-    paddingVertical: spacing.space8,
   },
   error: {
     alignItems: 'center',

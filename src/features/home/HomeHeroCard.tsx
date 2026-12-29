@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
 import { Icon } from '@/components/Icon';
+import { Bone } from '@/components/Skeleton';
 import { createStyles, homeHero, useColors, useElevationScheme } from '@/theme/tokens';
 
 export interface HomeHeroCardProps {
@@ -22,13 +23,15 @@ export interface HomeHeroCardProps {
   onPressProfile?: () => void;
   /** Coach-mark target: "ملخص حسابك" with ليك and عليك (or the settled word). */
   summaryRef?: Ref<ViewInstance>;
+  /** Nothing is read yet: the fixed words stay, the name, avatar and amounts are bones. */
+  loading?: boolean;
 }
 
 /**
  * Home hero (owner, 2026-12-17/18): greeting and avatar on one row, "ملخص حسابك", then what
  * people owe you (ليك) at the start edge and what you owe (عليك) below it at the end edge, over
  * soft colour blobs that fade into the page. No net balance and no card. When both are zero it
- * shows only "خالص" over grey.
+ * shows only "خالص" over grey. While loading the blobs are grey too.
  */
 export function HomeHeroCard({
   greeting,
@@ -41,6 +44,7 @@ export function HomeHeroCard({
   onPressIOwe,
   onPressProfile,
   summaryRef,
+  loading,
 }: HomeHeroCardProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -55,66 +59,80 @@ export function HomeHeroCard({
 
   const owedToMeMinor = BigInt(owedToMe);
   const iOweMinor = BigInt(iOwe);
-  const settled = owedToMeMinor === 0n && iOweMinor === 0n;
+  const settled = !loading && owedToMeMinor === 0n && iOweMinor === 0n;
 
   return (
     <View style={[styles.hero, { backgroundColor: colors.background }]}>
-      <HeroBlobs base={colors.background} settled={settled} />
+      <HeroBlobs base={colors.background} settled={loading || settled} />
 
       <View style={[styles.content, { paddingTop: insets.top + 18 }]}>
         {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
         <View style={styles.headerRow}>
-          {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
-          <Text
-            style={[styles.greeting, { color: tone.greeting.lead }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            {nameAt >= 0
-              ? [
-                  greeting.slice(0, nameAt),
-                  <Text key="name" style={[styles.greetingName, { color: tone.greeting.name }]}>
-                    {greeting.slice(nameAt)}
-                  </Text>,
-                ]
-              : greeting}
-          </Text>
-          <Pressable
-            onPress={onPressProfile}
-            disabled={!onPressProfile}
-            accessibilityRole="button"
-            accessibilityLabel={t('hero.profile')}
-            style={({ pressed }) => [
-              styles.profile,
-              {
-                backgroundColor: tone.profile.background,
-                borderColor: tone.profile.border,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            {/* The icon stays under the photo, so the circle is never blank while it loads. */}
-            <Icon name="user" size={24} color={tone.profile.icon} />
-            {showPhoto ? (
-              <Image
-                source={{ uri: photo }}
-                resizeMode="cover"
-                onError={() => setFailedPhoto(photo)}
-                style={styles.photo}
-                accessible={false}
-              />
-            ) : null}
-            {alert ? (
-              <View
-                testID="home-avatar-alert"
-                style={[
-                  styles.alert,
-                  { backgroundColor: colors.warning, borderColor: colors.background },
+          {loading ? (
+            <>
+              <View style={styles.greetingLoading}>
+                <Text style={[styles.greetingWords, { color: tone.greeting.lead }]}>
+                  {t('greeting.plain')}
+                </Text>
+                <Bone width={90} height={16} />
+              </View>
+              <Bone width={52} height={52} />
+            </>
+          ) : (
+            <>
+              {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
+              <Text
+                style={[styles.greeting, { color: tone.greeting.lead }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {nameAt >= 0
+                  ? [
+                      greeting.slice(0, nameAt),
+                      <Text key="name" style={[styles.greetingName, { color: tone.greeting.name }]}>
+                        {greeting.slice(nameAt)}
+                      </Text>,
+                    ]
+                  : greeting}
+              </Text>
+              <Pressable
+                onPress={onPressProfile}
+                disabled={!onPressProfile}
+                accessibilityRole="button"
+                accessibilityLabel={t('hero.profile')}
+                style={({ pressed }) => [
+                  styles.profile,
+                  {
+                    backgroundColor: tone.profile.background,
+                    borderColor: tone.profile.border,
+                    opacity: pressed ? 0.75 : 1,
+                  },
                 ]}
-              />
-            ) : null}
-          </Pressable>
+              >
+                {/* The icon stays under the photo, so the circle is never blank while it loads. */}
+                <Icon name="user" size={24} color={tone.profile.icon} />
+                {showPhoto ? (
+                  <Image
+                    source={{ uri: photo }}
+                    resizeMode="cover"
+                    onError={() => setFailedPhoto(photo)}
+                    style={styles.photo}
+                    accessible={false}
+                  />
+                ) : null}
+                {alert ? (
+                  <View
+                    testID="home-avatar-alert"
+                    style={[
+                      styles.alert,
+                      { backgroundColor: colors.warning, borderColor: colors.background },
+                    ]}
+                  />
+                ) : null}
+              </Pressable>
+            </>
+          )}
         </View>
         {settled ? (
           <HeroSettled ref={summaryRef} subtitle={t('hero.settledSubtitle')} />
@@ -130,6 +148,7 @@ export function HomeHeroCard({
                 iOweMinor={iOweMinor}
                 onPressOwedToMe={onPressOwedToMe}
                 onPressIOwe={onPressIOwe}
+                loading={loading}
               />
             </View>
           </View>
@@ -157,6 +176,18 @@ const useStyles = createStyles((t) => ({
   // name onto a second line (as in CoachMark). Natural alignment keeps it on the start edge.
   greeting: {
     flex: 1,
+    fontFamily: t.fontFamily,
+    fontSize: 19,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  greetingLoading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  greetingWords: {
     fontFamily: t.fontFamily,
     fontSize: 19,
     fontWeight: '700',

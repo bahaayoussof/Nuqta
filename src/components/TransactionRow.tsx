@@ -6,6 +6,7 @@ import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 
 import { Icon } from './Icon';
+import { Bone } from './Skeleton';
 import {
   createStyles,
   elevation,
@@ -111,6 +112,35 @@ export function TransactionRow({
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/** Widths of the name's bone, row by row, so a list does not look ruled. */
+const NAME_WIDTHS = [121, 95, 141, 105, 125];
+
+/** A `TransactionRow` not read yet; `'card'` draws the Transactions list's card around it. */
+export function TransactionRowSkeleton({
+  index,
+  variant = 'grouped',
+}: {
+  index: number;
+  variant?: 'grouped' | 'card';
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View
+      style={[styles.row, variant === 'card' && [styles.card, { backgroundColor: colors.surface }]]}
+    >
+      <View style={styles.leading}>
+        <Bone width={spacing.space6} height={spacing.space6} radius={radius.DEFAULT} />
+        <View style={styles.identity}>
+          <Bone width={NAME_WIDTHS[index % NAME_WIDTHS.length]} height={13} line={22} />
+          <Bone width={70} height={10} line={16} />
+        </View>
+      </View>
+      <Bone width={58} height={13} />
+    </View>
   );
 }
 
