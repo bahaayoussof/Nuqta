@@ -10,7 +10,9 @@ import { FilterChips } from '@/components/FilterChips';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { TransactionRow } from '@/components/TransactionRow';
+import { SkeletonGroup } from '@/components/Skeleton';
+import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
@@ -71,13 +73,14 @@ export default function TransactionsScreen() {
     transactions,
     counts,
     total,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = useTransactionsPage({ query, filters: state.filters });
+  const loading = useSkeleton(reading);
 
   const directionLabel = (value: DirectionFilter) =>
     value === 'all'
@@ -102,7 +105,13 @@ export default function TransactionsScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+          <TransactionRowSkeleton key={index} index={index} variant="card" />
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView

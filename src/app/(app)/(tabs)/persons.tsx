@@ -7,11 +7,13 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { FilterChips } from '@/components/FilterChips';
-import { PersonRow } from '@/features/persons/PersonRow';
+import { PersonRow, PersonRowSkeleton } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import type { BalanceFilter } from '@/features/persons/search';
 import { useAddHint } from '@/features/onboarding/useAddHint';
@@ -86,13 +88,14 @@ export default function PersonsScreen() {
     persons,
     counts,
     total,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = usePersonsPage({ query: deferredQuery, filter });
+  const loading = useSkeleton(reading);
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
@@ -121,7 +124,13 @@ export default function PersonsScreen() {
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+          <PersonRowSkeleton key={index} index={index} />
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
