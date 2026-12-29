@@ -1,5 +1,5 @@
-// Skeleton loading in place of the spinner (Zaki's drawings, Dec 29): Home, the three lists and a
-// person's page. Fixed words stay; only the data is bones.
+// Skeleton loading in place of the spinner (Zaki's drawings, Dec 29): Home, the three lists, a
+// person's page and an occasion's. Fixed words stay; only the data is bones.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as ReactNative from 'react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +7,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
 import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
+import OccasionDetailsScreen from '@/app/(app)/occasion/[id]/index';
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
@@ -66,6 +67,15 @@ beforeEach(() => {
     error: null,
     retry: jest.fn(),
   } as never);
+  jest.spyOn(occasionsModule, 'useOccasion').mockReturnValue({
+    occasion: undefined,
+    transactions: [],
+    transactionsFailed: false,
+    retryTransactions: jest.fn(),
+    loading: true,
+    error: null,
+    retry: jest.fn(),
+  } as never);
   jest.spyOn(transactionsModule, 'useTransactionsPage').mockReturnValue({
     ...page,
     transactions: [],
@@ -109,6 +119,11 @@ const screens = [
   ['Transactions', <TransactionsScreen key="t" />, ['transactions:title']],
   ['Occasions', <OccasionsScreen key="o" />, ['occasions:title', 'occasions:list.heading']],
   ['Person', <PersonDetailsScreen key="d" />, ['home:hero.owedToMe', 'home:hero.iOwe']],
+  [
+    'Occasion',
+    <OccasionDetailsScreen key="od" />,
+    ['occasions:details.totalLabel', 'occasions:history.title'],
+  ],
 ] as const;
 
 describe.each(['ar', 'en'])('%s', (language) => {
