@@ -31,6 +31,19 @@ test('it draws the same line as the loader, for the same time', () => {
   expect(xml).toContain('android:repeatCount="infinite"');
 });
 
+test('no value jumps: Android blends between frame samples, and a jump flashes a stray dot', () => {
+  const holders = xml.match(/<propertyValuesHolder[\s\S]*?<\/propertyValuesHolder>/g)!;
+  expect(holders).toHaveLength(4);
+  for (const holder of holders) {
+    const frames = [...holder.matchAll(/fraction="([\d.]+)" android:value="([\d.]+)"/g)].map(
+      (m) => [Number(m[1]), Number(m[2])],
+    );
+    frames.slice(1).forEach(([at, value], i) => {
+      if (value !== frames[i][1]) expect(at - frames[i][0]).toBeGreaterThan(0.05);
+    });
+  }
+});
+
 test('the square’s corners stay inside the circle Android shows (192 of 288)', () => {
   const [left, right, radius] = [69, 219, 33];
   expect(xml).toContain(`M ${left + radius} ${left} H ${right - radius}`);

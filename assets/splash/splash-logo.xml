@@ -41,10 +41,22 @@
           android:scaleY="0.188965"
           android:translateX="-368"
           android:translateY="-368">
+        <!--
+          The same line twice: one that empties and one that draws. Two, so that nothing ever
+          has to jump back while it shows: Android samples the values once per screen frame
+          and blends between samples, so a jump shows as a stray dot for one frame.
+        -->
         <path
-            android:name="bowl"
+            android:name="emptying"
             android:pathData="M 726.2 451.3 A 215 215 0 1 1 335.9 346.7"
             android:strokeColor="#F8FAFC"
+            android:strokeWidth="112"
+            android:strokeLineCap="round" />
+        <path
+            android:name="drawing"
+            android:pathData="M 726.2 451.3 A 215 215 0 1 1 335.9 346.7"
+            android:strokeColor="#F8FAFC"
+            android:strokeAlpha="0"
             android:strokeWidth="112"
             android:strokeLineCap="round" />
         <path android:pathData="M 440 330 A 72 72 0 1 1 584 330 A 72 72 0 1 1 440 330 Z">
@@ -65,12 +77,18 @@
 
   <!--
     One 1200 ms turn, for as long as the launch screen is up. First half: the start of the line
-    moves from the right end to the left one, so it empties. Second half: its end moves along the
-    same way, so it draws again. Each half eases in and out (smoothstep).
+    moves from the right end to the left one, so it empties. Second half: the other line's end
+    moves along the same way, so it draws again. Each half eases in and out (smoothstep), and
+    the last bit fades, so no round end pops out or in.
+
+    It waits 166 ms (the most Google allows) before the first turn: Android starts the
+    animation while the window is still opening, so without the wait half of the first turn
+    has gone by before it can be seen.
   -->
-  <target android:name="bowl">
+  <target android:name="emptying">
     <aapt:attr name="android:animation">
       <objectAnimator
+          android:startOffset="166"
           android:duration="1200"
           android:repeatCount="infinite"
           android:interpolator="@android:anim/linear_interpolator">
@@ -81,18 +99,39 @@
               <pathInterpolator android:controlX1="0.3333" android:controlY1="0" android:controlX2="0.6667" android:controlY2="1" />
             </aapt:attr>
           </keyframe>
-          <keyframe android:fraction="0.5001" android:value="0" />
+          <keyframe android:fraction="1" android:value="1" />
+        </propertyValuesHolder>
+        <propertyValuesHolder android:propertyName="strokeAlpha" android:valueType="floatType">
+          <keyframe android:fraction="0" android:value="1" />
+          <keyframe android:fraction="0.44" android:value="1" />
+          <keyframe android:fraction="0.5" android:value="0" />
           <keyframe android:fraction="1" android:value="0" />
         </propertyValuesHolder>
+      </objectAnimator>
+    </aapt:attr>
+  </target>
+
+  <target android:name="drawing">
+    <aapt:attr name="android:animation">
+      <objectAnimator
+          android:startOffset="166"
+          android:duration="1200"
+          android:repeatCount="infinite"
+          android:interpolator="@android:anim/linear_interpolator">
         <propertyValuesHolder android:propertyName="trimPathEnd" android:valueType="floatType">
-          <keyframe android:fraction="0" android:value="1" />
-          <keyframe android:fraction="0.5" android:value="1" />
-          <keyframe android:fraction="0.5001" android:value="0" />
+          <keyframe android:fraction="0" android:value="0" />
+          <keyframe android:fraction="0.5" android:value="0" />
           <keyframe android:fraction="1" android:value="1">
             <aapt:attr name="android:interpolator">
               <pathInterpolator android:controlX1="0.3333" android:controlY1="0" android:controlX2="0.6667" android:controlY2="1" />
             </aapt:attr>
           </keyframe>
+        </propertyValuesHolder>
+        <propertyValuesHolder android:propertyName="strokeAlpha" android:valueType="floatType">
+          <keyframe android:fraction="0" android:value="0" />
+          <keyframe android:fraction="0.5" android:value="0" />
+          <keyframe android:fraction="0.56" android:value="1" />
+          <keyframe android:fraction="1" android:value="1" />
         </propertyValuesHolder>
       </objectAnimator>
     </aapt:attr>
