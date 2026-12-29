@@ -77,11 +77,12 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       [
         'expo-splash-screen',
         {
-          image: './assets/images/icon.png',
-          imageWidth: 200,
-          resizeMode: 'contain',
+          // The app's mark in a rounded square, its bowl drawing while the app loads
+          // (assets/splash/splash-logo.xml). No `image` beside `drawable`: it would also put a
+          // bitmap over this file into the launcher background, which fails on the phone.
+          android: { drawable: { icon: './assets/splash/splash-logo.xml' } },
           backgroundColor: colorsLight.background,
-          // No dark image: Android falls back to the light one, so the same logo is not shipped twice.
+          // One drawable for both: Android uses it on the dark background too.
           dark: { backgroundColor: colorsDark.background },
         },
       ],

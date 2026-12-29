@@ -229,13 +229,13 @@ export function retryAppUpdate(): Promise<void> {
   return updateInBackground(Date.now(), true);
 }
 
-/** The reload screen looks like the splash: the app's background colour and its icon. */
+/** The reload screen looks like the splash: the app's background colour and its square mark. */
 function reloadScreenOptions() {
   const dark = Appearance.getColorScheme() === 'dark';
-  const icon = Image.resolveAssetSource(require('../../../assets/images/icon.png'));
+  const icon = Image.resolveAssetSource(require('../../../assets/splash/splash-logo.png'));
   return {
     backgroundColor: (dark ? colorsDark : colorsLight).background,
-    image: icon ? { url: icon.uri, width: 200, height: 200 } : undefined,
+    image: icon ? { url: icon.uri, width: 150, height: 150 } : undefined,
     imageResizeMode: 'contain' as const,
     spinner: { enabled: false },
   };
