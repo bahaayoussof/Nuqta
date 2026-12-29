@@ -1,6 +1,7 @@
 // Spec 009 FR-009: the active tab draws Bold, every other tab (coming-soon Settings included)
 // draws Broken; labels, selected and disabled states are unchanged. Solar is stubbed by
 // tests/mocks/solar{Broken,Bold}.js, so each drawing renders as a host element named after it.
+import { BlurView } from 'expo-blur';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -183,6 +184,24 @@ describe('between the tabs’ screens', () => {
 });
 
 describe('the glass', () => {
+  // expo-blur only sends the radius to Android when it changes after the target is connected.
+  test('sends the blur strength again a frame after the bar appears', () => {
+    const frames: FrameRequestCallback[] = [];
+    jest
+      .spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((frame) => frames.push(frame));
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(bar('home'));
+    });
+    const intensity = () => r.root.findByType(BlurView).props.intensity as number;
+    expect(intensity()).not.toBe(10);
+    act(() => frames.forEach((frame) => frame(0)));
+    expect(intensity()).toBe(10);
+    act(() => r.unmount());
+    jest.restoreAllMocks();
+  });
+
   const tint = async () => {
     const r = await render(bar('home'));
     const node = r.root.find((n) => typeof n.type === 'string' && n.props.testID === 'bar-tint');
@@ -193,7 +212,7 @@ describe('the glass', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test.each([
-    [31, '0.5)'],
+    [31, '0.51)'],
     [30, '0.97)'],
   ])('Android API %d: see-through only where it can blur', async (version, alpha) => {
     jest.replaceProperty(Platform, 'OS', 'android');

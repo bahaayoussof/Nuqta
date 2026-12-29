@@ -3,6 +3,7 @@ import {
   createRef,
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -89,10 +90,17 @@ const LABEL_SLIDE = 10;
  * showing sharp through a see-through bar would be hard to read.
  */
 const blurs = () => Platform.OS !== 'android' || Number(Platform.Version) >= 31;
-/** The colour laid over the blur; with the blur's own light tint it reads as the drawing's. */
+/**
+ * How strong the blur is: the radius Android gets is the intensity divided by the factor. Soft
+ * enough that a row under the bar stays a recognisable patch of colour, as drawn; the library's
+ * own default is over half as strong again and reads as a solid bar (Zaki, Dec 29).
+ */
+const BLUR_INTENSITY = 10;
+const BLUR_REDUCTION = 1;
+/** The colour laid over the blur, on top of the blur's own light tint. */
 const GLASS = {
-  dark: { blurred: 'rgba(27, 38, 54, 0.45)', solid: 'rgba(27, 38, 54, 0.97)' },
-  light: { blurred: 'rgba(255, 255, 255, 0.5)', solid: 'rgba(255, 255, 255, 0.97)' },
+  dark: { blurred: 'rgba(27, 38, 54, 0.46)', solid: 'rgba(27, 38, 54, 0.97)' },
+  light: { blurred: 'rgba(255, 255, 255, 0.51)', solid: 'rgba(255, 255, 255, 0.97)' },
 } as const;
 /** Drawn outside the bar only, so it does not darken the glass. */
 const SHADOW = {
@@ -102,6 +110,19 @@ const SHADOW = {
 
 /** Names' widths as measured, kept so that a bar drawn again is right from its first frame. */
 const measuredNames = new Map<string, number>();
+
+/**
+ * expo-blur connects the target after its first draw and does not send the radius again, which
+ * leaves the library's default. Changing the intensity a frame later sends it.
+ */
+function useBlurIntensity(): number {
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setConnected(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return connected ? BLUR_INTENSITY : BLUR_INTENSITY + 1;
+}
 
 /**
  * Space the floating bar takes at the bottom of a tab screen: the system navigation area, the gap
@@ -141,6 +162,7 @@ export function BottomNavigation({
   const { isArabic, typography, fontFamily } = useLanguageTokens();
   const { fontScale, width } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
+  const intensity = useBlurIntensity();
   const narrow = width < NARROW;
   const sideInset = narrow ? spacing.space3 : spacing.space4;
   const iconTab = narrow ? 36 : 40;
@@ -255,8 +277,8 @@ export function BottomNavigation({
           blurTarget={blurs() ? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
           tint={scheme === 'dark' ? 'dark' : 'light'}
-          intensity={30}
-          blurReductionFactor={1.2}
+          intensity={intensity}
+          blurReductionFactor={BLUR_REDUCTION}
         />
         <View
           testID="bar-tint"
