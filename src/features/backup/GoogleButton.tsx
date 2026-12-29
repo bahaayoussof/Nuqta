@@ -12,6 +12,7 @@ import {
   useColors,
   useElevationScheme,
 } from '@/theme/tokens';
+import { DIMMED, fade } from '@/theme/fade';
 
 // Google's own button colours (brand guidelines): white surface, dark label, in both themes.
 const GOOGLE_SURFACE = '#FFFFFF';
@@ -33,6 +34,7 @@ export function GoogleButton({
   const colors = useColors();
   const isLight = useElevationScheme() === 'light';
   const off = busy || disabled;
+  const border = isLight ? colors.borderStrong : colors.borderDefault;
   return (
     <Pressable
       onPress={onPress}
@@ -42,11 +44,14 @@ export function GoogleButton({
       accessibilityState={{ disabled: off, busy }}
       style={({ pressed }) => [
         styles.button,
-        isLight && elevation.elevation1.light,
+        // No shadow under a see-through fill: Android would draw it through the button.
+        isLight && !busy && elevation.elevation1.light,
         {
           borderWidth: isLight ? 1 : hairlineWidth,
-          borderColor: isLight ? colors.borderStrong : colors.borderDefault,
-          opacity: off ? 0.45 : pressed ? 0.85 : 1,
+          // While busy only the white and its border dim: the loader stays at full colour.
+          borderColor: busy ? fade(border) : border,
+          backgroundColor: busy ? fade(GOOGLE_SURFACE) : GOOGLE_SURFACE,
+          opacity: disabled && !busy ? DIMMED : pressed ? 0.85 : 1,
           transform: [{ scale: pressed && !off ? 0.98 : 1 }],
         },
       ]}
