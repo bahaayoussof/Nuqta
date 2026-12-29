@@ -1,17 +1,37 @@
-import { createRef } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type BoldIconName } from './Icon';
-import { createStyles, hairlineWidth, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon as iconTokens,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Canonical BottomNavigation (DESIGN.md §19, Stitch `persons_list_canonical`). The order and
- * icons are fixed here. A `comingSoon` tab (feature not built, DA6) is dimmed, announced as
+ * icons are fixed here. Only the selected tab shows its name, beside its icon in a pill; the others
+ * are icons (Zaki, Dec 29: five names made the bar crowded). A `comingSoon` tab (feature not built, DA6) is dimmed, announced as
  * disabled with a hint, and only calls its `onPress` (the caller shows a toast) — it never
- * navigates. Active state is label weight + Bold icon + `selected`, never color alone; every
- * other tab, coming-soon included, draws Broken (spec 009 FR-004/FR-009).
+ * navigates. Active state is the name, the pill, the Bold icon and `selected`, never color alone;
+ * every other tab, coming-soon included, draws Broken (spec 009 FR-004/FR-009). Screen readers get
+ * every tab's name from `accessibilityLabel`, shown or not.
  */
 export type BottomTabName = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
 
@@ -29,15 +49,18 @@ export const tabBarRef = createRef<ViewInstance>();
 const TOUR_INSET = 8;
 
 const LABEL_MAX_FONT_SCALE = 1.3;
-/** Below this width a fifth of the bar is as tight at the normal text size as it is at a large one. */
-const NARROW = 360;
-/** The least room between two labels on a tight bar. */
-const LABEL_GAP = 8;
-/**
- * How wide the five labels are together, as a share of their font size: Arabic measured in Tajawal
- * Medium; English in a wide system font.
- */
-const LABELS_EM = { ar: 20.4, other: 22 };
+/** The widest name of the five as a share of the font size, with some to spare. */
+const WIDEST_EM = { ar: 4.5, other: 6.2 };
+/** The least width of a tab that shows only its icon. */
+const ICON_TAB = 40;
+/** The icon of a tab without its name is a bit larger than the one in the pill. */
+const ICON_ALONE = iconTokens.size + 2;
+const BAR_PADDING = spacing.space3;
+const PILL_PADDING = spacing.space3;
+const PILL_GAP = spacing.space2 - 2;
+/** Room in which the name is laid out at its own width while the pill around it is narrower. */
+const MEASURE_ROOM = 240;
+const SLIDE_MS = 200;
 
 export interface BottomNavigationTab {
   name: BottomTabName;
@@ -46,25 +69,44 @@ export interface BottomNavigationTab {
   comingSoon?: boolean;
 }
 
+/** The phone's "remove animations" setting. */
+function useReduceMotion(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (!gone) setReduce(value);
+    });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    return () => {
+      gone = true;
+      subscription.remove();
+    };
+  }, []);
+  return reduce;
+}
+
 export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation('common');
   const { isArabic, typography } = useLanguageTokens();
   const { fontScale, width } = useWindowDimensions();
-  // Larger text, or a large display size (a narrow screen): a fifth of the bar is too narrow for
-  // "Transactions" (phone test, Dec 24), so each
-  // tab is as wide as its label and the room left is shared equally. All five labels grow together,
-  // only as far as leaves a gap between them: they touched at 1.3 (phone report, Dec 25). At the
-  // normal size the shares stay equal and the size is the design's.
-  const tight = fontScale > 1 || width < NARROW;
-  const { fontSize, lineHeight } = typography.caption;
-  const fits =
-    (width - 2 * spacing.space1 - CANONICAL.length * LABEL_GAP) /
-    (isArabic ? LABELS_EM.ar : LABELS_EM.other);
-  const wanted = fontSize * Math.min(fontScale, LABEL_MAX_FONT_SCALE);
-  const labelSize = tight ? Math.min(wanted, fits) : wanted;
+  const reduceMotion = useReduceMotion();
+  // One size for all five, so the name does not change size from tab to tab. It grows with the
+  // phone's text size up to 1.3×, and only as far as "Transactions" still leaves the other four
+  // their room on a narrow phone (010 T016; phone reports, Dec 24 and 25).
+  const room =
+    width -
+    2 * BAR_PADDING -
+    (CANONICAL.length - 1) * ICON_TAB -
+    2 * PILL_PADDING -
+    iconTokens.size -
+    PILL_GAP;
+  const labelSize = Math.min(
+    typography.bodyStrong.fontSize * Math.min(fontScale, LABEL_MAX_FONT_SCALE),
+    room / (isArabic ? WIDEST_EM.ar : WIDEST_EM.other),
+  );
 
   return (
     <View
@@ -85,46 +127,120 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
         pointerEvents="none"
         style={[styles.tourTarget, { bottom: insets.bottom }]}
       />
-      {CANONICAL.map(({ name, icon: iconName }) => {
+      {CANONICAL.map(({ name, icon }) => {
         const tab = tabs.find((candidate) => candidate.name === name);
         if (!tab) return null;
-        const color = tab.selected
-          ? colors.textPrimary
-          : tab.comingSoon
-            ? colors.textDisabled
-            : colors.textMuted;
-        const label = t(`nav.${name}`);
         return (
-          <Pressable
-            key={name}
-            onPress={tab.onPress}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
-            accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
-            style={[styles.tab, tight ? styles.tabOwnWidth : styles.tabEqual]}
-          >
-            <Icon name={iconName} variant={tab.selected ? 'bold' : 'broken'} color={color} />
-            <Text
-              // Five labels must share one row: past 1.3× they pushed the Settings tab off-screen
-              // at the largest font size (010 T016). Screen content still scales fully.
-              allowFontScaling={false}
-              numberOfLines={1}
-              // A label that still does not fit (a narrow phone) shrinks instead of losing letters.
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              style={[
-                styles.label,
-                { fontSize: labelSize, lineHeight: (lineHeight * labelSize) / fontSize },
-                { color, fontWeight: tab.selected ? typography.bodyStrong.fontWeight : '400' },
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
+          <Tab key={name} tab={tab} icon={icon} labelSize={labelSize} reduceMotion={reduceMotion} />
         );
       })}
     </View>
+  );
+}
+
+/**
+ * One tab. `open` runs from 0 (the icon alone, sharing the free room) to 1 (the pill with the name,
+ * as wide as its content), so the pill grows in one tab as it shrinks in the other.
+ */
+function Tab({
+  tab,
+  icon,
+  labelSize,
+  reduceMotion,
+}: {
+  tab: BottomNavigationTab;
+  icon: BoldIconName;
+  labelSize: number;
+  reduceMotion: boolean;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const scheme = useElevationScheme();
+  const { t } = useTranslation('common');
+  const { typography } = useLanguageTokens();
+  const centred = useCentredLabel(labelSize, false);
+  const [open] = useState(() => new Animated.Value(tab.selected ? 1 : 0));
+  const [labelWidth, setLabelWidth] = useState(0);
+
+  useEffect(() => {
+    const toValue = tab.selected ? 1 : 0;
+    if (reduceMotion) {
+      open.setValue(toValue);
+      return;
+    }
+    // Widths cannot be animated by the native driver.
+    const animation = Animated.timing(open, {
+      toValue,
+      duration: SLIDE_MS,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [open, reduceMotion, tab.selected]);
+
+  const color = tab.selected
+    ? colors.textPrimary
+    : tab.comingSoon
+      ? colors.textDisabled
+      : colors.textMuted;
+  const label = t(`nav.${tab.name}`);
+  const to = (value: number, from = 0) =>
+    open.interpolate({ inputRange: [0, 1], outputRange: [from, value] });
+
+  return (
+    <Animated.View style={[styles.slot, { flexGrow: to(0, 1) }]}>
+      <Pressable
+        onPress={tab.onPress}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityHint={tab.comingSoon ? t('nav.comingSoon') : undefined}
+        accessibilityState={{ selected: tab.selected, disabled: tab.comingSoon }}
+        style={styles.tab}
+      >
+        <Animated.View style={[styles.pill, { paddingHorizontal: to(PILL_PADDING) }]}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.pillFill,
+              {
+                backgroundColor: scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle,
+                opacity: open,
+              },
+            ]}
+          />
+          <Icon
+            name={icon}
+            variant={tab.selected ? 'bold' : 'broken'}
+            color={color}
+            size={tab.selected ? iconTokens.size : ICON_ALONE}
+          />
+          <Animated.View
+            style={[styles.labelClip, { width: to(labelWidth + PILL_GAP), opacity: open }]}
+          >
+            <View style={styles.labelRoom}>
+              <Animated.Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                onLayout={(event) => setLabelWidth(Math.ceil(event.nativeEvent.layout.width))}
+                style={[
+                  styles.label,
+                  centred,
+                  {
+                    fontSize: labelSize,
+                    lineHeight:
+                      (typography.bodyStrong.lineHeight * labelSize) /
+                      typography.bodyStrong.fontSize,
+                    color,
+                  },
+                ]}
+              >
+                {label}
+              </Animated.Text>
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -133,28 +249,37 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     borderTopWidth: hairlineWidth,
     paddingTop: spacing.space2,
-    // With the tabs sharing the width, this keeps the icons where they were.
-    paddingHorizontal: spacing.space1,
+    paddingHorizontal: BAR_PADDING,
   },
   tourTarget: { position: 'absolute', top: 6, left: TOUR_INSET, right: TOUR_INSET },
-  // Equal shares of the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
+  // The tabs fill the bar: a tap between two icons opens the nearer tab (audit Dec 24, #29).
+  slot: {
+    flexBasis: 'auto',
+    minWidth: ICON_TAB,
+  },
   tab: {
     alignItems: 'center',
-    gap: spacing.space1,
-    minWidth: 44,
-    minHeight: 38,
+    justifyContent: 'center',
+    minHeight: 44,
   },
-  tabEqual: {
-    flex: 1,
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 40,
   },
-  // The padding stays when a label has to shrink, so two labels never touch.
-  tabOwnWidth: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 'auto',
-    paddingHorizontal: LABEL_GAP / 2,
+  pillFill: {
+    borderRadius: radius.full,
+  },
+  labelClip: {
+    overflow: 'hidden',
+  },
+  labelRoom: {
+    width: MEASURE_ROOM,
+    flexDirection: 'row',
   },
   label: {
+    marginStart: PILL_GAP,
     fontFamily: t.fontFamily,
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
 }));
