@@ -1,9 +1,10 @@
 // 2026-12-17: Delete account's confirm. It runs only after a full hold (two seconds by default);
 // letting go early runs nothing; a screen reader's activate confirms, since it cannot hold.
+import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { HOLD_MS, HoldToConfirmButton } from '@/components/HoldToConfirmButton';
-import '@/i18n';
+import i18n from '@/i18n';
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
@@ -64,6 +65,41 @@ test('a screen reader activate confirms; not while loading or disabled', async (
   await advance(HOLD_MS * 2);
   expect(onConfirm).toHaveBeenCalledTimes(1);
 });
+
+test('while loading its fill is dimmed, the loader is not, and it cannot be pressed', async () => {
+  const tree = await render(<HoldToConfirmButton label="x" onConfirm={jest.fn()} loading />);
+  const host = tree.root.find(
+    (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button',
+  );
+  // Not the button as a whole: that would dim the loader with it.
+  expect(StyleSheet.flatten(host.props.style).opacity).toBe(1);
+  expect(StyleSheet.flatten(host.props.style).borderColor).toMatch(/, 0\.45\)$/);
+  const fill = tree.root
+    .findAll((n) => typeof n.type === 'string')
+    .filter((n) => StyleSheet.flatten(n.props.style)?.opacity === 0.45);
+  expect(fill).toHaveLength(1);
+  expect(host.props.accessibilityState).toEqual({ disabled: true, busy: true });
+});
+
+test.each(['ar', 'en'])(
+  'in %s the fill and its label are anchored at the reading start, never left or right',
+  async (language) => {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    const tree = await render(<HoldToConfirmButton label="x" onConfirm={jest.fn()} />);
+    const anchored = tree.root
+      .findAll((n) => typeof n.type === 'string')
+      .map((n) => StyleSheet.flatten(n.props.style))
+      .filter((s) => s?.position === 'absolute' && 'start' in s);
+    // The fill and the white label inside it.
+    expect(anchored).toHaveLength(2);
+    for (const style of anchored) {
+      expect(style.start).toBe(0);
+      expect(style).not.toHaveProperty('left');
+      expect(style).not.toHaveProperty('right');
+    }
+    await act(async () => void (await i18n.changeLanguage('ar')));
+  },
+);
 
 test('the fill carries a white copy of the label over the red one', async () => {
   const tree = await render(<HoldToConfirmButton label="احذف حسابي" onConfirm={jest.fn()} />);

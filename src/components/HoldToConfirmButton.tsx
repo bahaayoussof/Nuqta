@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { NuqtaLoader } from './ui/NuqtaLoader';
 import {
+  appMark,
   componentSize,
   createStyles,
   hairlineWidth,
@@ -19,6 +13,7 @@ import {
   useColors,
   useElevationScheme,
 } from '@/theme/tokens';
+import { DIMMED, fade } from '@/theme/fade';
 
 /** How long the button must be held before it confirms (owner, Dec 17: two seconds). */
 export const HOLD_MS = 2000;
@@ -132,10 +127,11 @@ export function HoldToConfirmButton({
         { direction: isRtl ? 'rtl' : 'ltr' },
         height ? { height } : null,
         {
-          backgroundColor: baseBg,
-          borderColor,
+          // While loading only the fill and the border dim: the loader stays at full colour.
+          backgroundColor: loading ? fade(baseBg) : baseBg,
+          borderColor: loading ? fade(borderColor) : borderColor,
           borderWidth,
-          opacity: isDisabled && !loading ? 0.45 : 1,
+          opacity: disabled && !loading ? DIMMED : 1,
         },
       ]}
     >
@@ -148,8 +144,11 @@ export function HoldToConfirmButton({
       />
       {loading ? (
         <>
-          <View style={[StyleSheet.absoluteFill, fillStyle]} />
-          <ActivityIndicator color={coverLabelColor} />
+          <View style={[StyleSheet.absoluteFill, fillStyle, styles.dimmed]} />
+          <NuqtaLoader
+            color={coverLabelColor}
+            dotColor={isPrimary ? appMark.dotTo : coverLabelColor}
+          />
         </>
       ) : (
         <>
@@ -162,20 +161,13 @@ export function HoldToConfirmButton({
             accessibilityElementsHidden
             style={[
               styles.fill,
-              isRtl ? { right: 0 } : { left: 0 },
               fillStyle,
               {
                 width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, inner.width] }),
               },
             ]}
           >
-            <View
-              style={[
-                styles.cover,
-                isRtl ? { right: 0 } : { left: 0 },
-                { width: inner.width, height: inner.height },
-              ]}
-            >
+            <View style={[styles.cover, { width: inner.width, height: inner.height }]}>
               {labelText(coverLabelColor)}
             </View>
           </Animated.View>
@@ -195,11 +187,14 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space4,
     width: '100%',
   },
-  // From the reading start: right in Arabic, left in English (explicitly anchored via right/left).
-  fill: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
+  dimmed: { opacity: DIMMED },
+  // From the reading start: right in Arabic, left in English. `start`, never `left` or `right`:
+  // React Native swaps those two in a right-to-left view, which filled Arabic from the left.
+  fill: { position: 'absolute', start: 0, top: 0, bottom: 0, overflow: 'hidden' },
   // Same box and centring as the button itself, so the covered letters sit on the base ones.
   cover: {
     position: 'absolute',
+    start: 0,
     top: 0,
     alignItems: 'center',
     justifyContent: 'center',
