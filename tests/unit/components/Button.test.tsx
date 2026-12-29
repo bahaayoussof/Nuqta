@@ -1,9 +1,10 @@
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
-import { colorsLight, componentSize } from '@/theme/tokens';
+import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
+import { appMark, colorsLight, componentSize } from '@/theme/tokens';
 import '@/i18n';
 
 /** 012 T006 — `destructive-text`: plain red text, no border or fill, same height as the others. */
@@ -35,7 +36,7 @@ describe('Button destructive-text (012)', () => {
     expect(StyleSheet.flatten(label.props.style).color).toBe(colorsLight.destructive);
   });
 
-  it('renders the label alone, and a spinner in its place while loading, at the same height', async () => {
+  it('renders the label alone, and the loader over it while loading, at the same size', async () => {
     const tree = await render(<Button label="احفظ" />);
     expect(
       buttonNode(tree)
@@ -47,9 +48,22 @@ describe('Button destructive-text (012)', () => {
     expect(pressableStyle(tree).minHeight).toBe(componentSize.buttonHeight);
 
     const loading = await render(<Button label="احفظ" loading />);
-    expect(loading.root.findAllByType(Text)).toHaveLength(0);
-    expect(loading.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+    // The words stay laid out, unseen, so the button keeps its width and height.
+    expect(StyleSheet.flatten(loading.root.findByType(Text).props.style).opacity).toBe(0);
+    expect(loading.root.findAllByType(NuqtaLoader)).toHaveLength(1);
     expect(pressableStyle(loading).minHeight).toBe(componentSize.buttonHeight);
+    expect(buttonNode(loading).props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(buttonNode(loading).props.accessibilityLabel).toBe('احفظ');
+  });
+
+  it('keeps the dot green, except on a destructive button where it takes the words’ colour', async () => {
+    const loader = async (variant: 'primary' | 'destructive' | 'destructive-text') =>
+      (await render(<Button label="x" variant={variant} loading />)).root.findByType(NuqtaLoader)
+        .props;
+    expect((await loader('primary')).dotColor).toBe(appMark.dotTo);
+    const filled = await loader('destructive');
+    expect(filled.dotColor).toBe(filled.color);
+    expect((await loader('destructive-text')).dotColor).toBe(colorsLight.destructive);
   });
 
   it('calls onPress, and not when disabled', async () => {
@@ -89,8 +103,10 @@ describe('Button with an icon (export sheet "شارك", Dec 25)', () => {
     expect(buttonNode(tree).props.accessibilityLabel).toBe('شارك');
   });
 
-  it('shows the spinner alone while loading', async () => {
+  it('hides the icon and the words while loading', async () => {
     const tree = await render(<Button label="شارك" icon="share" loading />);
-    expect(tree.root.findAllByType(Icon)).toHaveLength(0);
+    const row = tree.root.findByType(Icon).parent!.parent!;
+    expect(StyleSheet.flatten(row.props.style).opacity).toBe(0);
+    expect(tree.root.findAllByType(NuqtaLoader)).toHaveLength(1);
   });
 });

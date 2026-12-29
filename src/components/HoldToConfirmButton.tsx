@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { NuqtaLoader } from './ui/NuqtaLoader';
 import {
+  appMark,
   componentSize,
   createStyles,
   hairlineWidth,
@@ -149,7 +143,10 @@ export function HoldToConfirmButton({
       {loading ? (
         <>
           <View style={[StyleSheet.absoluteFill, fillStyle]} />
-          <ActivityIndicator color={coverLabelColor} />
+          <NuqtaLoader
+            color={coverLabelColor}
+            dotColor={isPrimary ? appMark.dotTo : coverLabelColor}
+          />
         </>
       ) : (
         <>
