@@ -33,6 +33,8 @@
 import * as Sentry from '@sentry/react-native';
 import type { Breadcrumb, Event } from '@sentry/react-native';
 
+import { isDevApp } from '@/lib/devApp';
+
 /** The Nuqta Sentry project's DSN (public client key). Overridden by `EXPO_PUBLIC_SENTRY_DSN`. */
 export const DEFAULT_SENTRY_DSN =
   'https://55f474fca146b9bfbf0834c0cc3f3674@o4507870991351808.ingest.de.sentry.io/4512629321564240';
@@ -90,8 +92,8 @@ export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
 export function initSentry(): void {
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
-    // Test noise from a debug build would hide real crashes (audit Dec 24, #27).
-    enabled: !__DEV__,
+    // Test noise from a debug build or Nuqta Dev would hide real crashes (audit Dec 24, #27).
+    enabled: !__DEV__ && !isDevApp(),
     environment: __DEV__ ? 'development' : 'production',
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,

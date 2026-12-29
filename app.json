@@ -46,7 +46,7 @@
       ],
       "./plugins/withDataExtractionRules",
       "./plugins/withAndroidBuildSettings",
-      "./plugins/withDebugAppId"
+      "./plugins/withDevAppId"
     ],
     "experiments": {
       "typedRoutes": true

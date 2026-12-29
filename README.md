@@ -35,6 +35,24 @@ app, because it has native modules of its own.
 
 A debug build doesn't check for updates and sends no crash reports.
 
+### A release build beside the released app
+
+Nuqta Dev as a release APK: it runs without Metro. In PowerShell, from the repository:
+
+```powershell
+$env:NUQTA_DEV_RELEASE="1"
+npx expo prebuild --platform android --no-install
+cd android
+.\gradlew assembleRelease
+adb install -r app\build\outputs\apk\release\app-release.apk
+cd ..
+```
+
+With the flag, the release build is `com.nuqta.app.dev`, takes no OTA or APK updates, sends no crash
+reports and uploads no source maps. It is signed with the debug keystore, like the debug build. To
+build the normal release again, clear the flag (`Remove-Item Env:NUQTA_DEV_RELEASE`) and run
+prebuild again.
+
 ## Check it
 
 ```sh
