@@ -161,20 +161,13 @@ export function HoldToConfirmButton({
             accessibilityElementsHidden
             style={[
               styles.fill,
-              isRtl ? { right: 0 } : { left: 0 },
               fillStyle,
               {
                 width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, inner.width] }),
               },
             ]}
           >
-            <View
-              style={[
-                styles.cover,
-                isRtl ? { right: 0 } : { left: 0 },
-                { width: inner.width, height: inner.height },
-              ]}
-            >
+            <View style={[styles.cover, { width: inner.width, height: inner.height }]}>
               {labelText(coverLabelColor)}
             </View>
           </Animated.View>
@@ -195,11 +188,13 @@ const useStyles = createStyles((t) => ({
     width: '100%',
   },
   dimmed: { opacity: DIMMED },
-  // From the reading start: right in Arabic, left in English (explicitly anchored via right/left).
-  fill: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
+  // From the reading start: right in Arabic, left in English. `start`, never `left` or `right`:
+  // React Native swaps those two in a right-to-left view, which filled Arabic from the left.
+  fill: { position: 'absolute', start: 0, top: 0, bottom: 0, overflow: 'hidden' },
   // Same box and centring as the button itself, so the covered letters sit on the base ones.
   cover: {
     position: 'absolute',
+    start: 0,
     top: 0,
     alignItems: 'center',
     justifyContent: 'center',
