@@ -1,14 +1,17 @@
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
+import { HeroBackground } from '@/components/HeroBackground';
 import { Bone } from '@/components/Skeleton';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import { createStyles, homeHero, useColors, useElevationScheme } from '@/theme/tokens';
 
 const AVATAR = 52;
+/** About the settled card's height, until the screen says. */
+const CARD_HEIGHT = 320;
 /** The settled word on Home, against its full size: it read too big (Zaki, Dec 29). */
 const SETTLED_SCALE = 0.72;
 
@@ -34,8 +37,10 @@ export interface HomeHeroCardProps {
 /**
  * Home hero (owner, 2026-12-17/18): greeting and avatar on one row, "ملخص حسابك", then what
  * people owe you (ليك) at the start edge and what you owe (عليك) below it at the end edge, over
- * soft colour blobs that fade into the page. No net balance and no card. When both are zero it
- * shows only "خالص" over grey. While loading the blobs are grey too.
+ * soft colour blobs that fade into the page. No net balance. When both are zero it shows only
+ * "خالص", on the card the add forms have at their top (`FormHero`): from the top of the screen, with
+ * round bottom corners and a shadow (Zaki, Dec 29, 157-khalis-hero-card.png). While loading the
+ * blobs are grey.
  */
 export function HomeHeroCard({
   greeting,
@@ -63,98 +68,140 @@ export function HomeHeroCard({
   const owedToMeMinor = BigInt(owedToMe);
   const iOweMinor = BigInt(iOwe);
   const settled = !loading && owedToMeMinor === 0n && iOweMinor === 0n;
+  const cardColor = isDark ? '#121A24' : colors.heroEnd;
+  // The settled card's gradient is drawn over its own size.
+  const { width: windowWidth } = useWindowDimensions();
+  const [card, setCard] = useState({ width: windowWidth, height: CARD_HEIGHT });
 
   return (
-    <View style={[styles.hero, { backgroundColor: colors.background }]}>
-      <HeroBlobs base={colors.background} settled={loading || settled} />
+    // The shadow is on a view of its own: the card under it clips what it draws.
+    <View
+      style={
+        settled && [
+          styles.shell,
+          {
+            boxShadow: isDark
+              ? '0 8px 20px rgba(0, 0, 0, 0.35)'
+              : '0 8px 20px rgba(15, 23, 42, 0.08)',
+          },
+        ]
+      }
+    >
+      <View
+        testID="home-hero"
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          setCard({ width, height });
+        }}
+        style={[
+          styles.hero,
+          // On the card: under the gradient, for the moment before it is drawn.
+          { backgroundColor: settled ? cardColor : colors.background },
+          settled && styles.card,
+        ]}
+      >
+        {settled ? (
+          <HeroBackground width={card.width} height={card.height} />
+        ) : (
+          <HeroBlobs base={colors.background} settled={Boolean(loading)} />
+        )}
 
-      <View style={[styles.content, { paddingTop: insets.top + 18 }]}>
-        {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
-        <View style={styles.headerRow}>
-          {loading ? (
-            <>
-              {/* The words take the row, as the loaded greeting does: sized to their own text,
+        <View
+          style={[styles.content, settled && styles.cardContent, { paddingTop: insets.top + 18 }]}
+        >
+          {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
+          <View style={styles.headerRow}>
+            {loading ? (
+              <>
+                {/* The words take the row, as the loaded greeting does: sized to their own text,
                   «أهلاً بيك» broke onto two lines on Android. */}
-              <View style={styles.greetingLoading}>
+                <View style={styles.greetingLoading}>
+                  <Text
+                    style={[styles.greeting, { color: tone.greeting.lead }]}
+                    numberOfLines={1}
+                    onTextLayout={(e) => setWordsWidth(e.nativeEvent.lines[0]?.width ?? 0)}
+                  >
+                    {t('greeting.plain')}
+                  </Text>
+                  {wordsWidth > 0 ? (
+                    <Bone
+                      width={90}
+                      height={16}
+                      style={[styles.nameBone, { start: wordsWidth + 8 }]}
+                    />
+                  ) : null}
+                </View>
+                <Bone width={AVATAR} height={AVATAR} />
+              </>
+            ) : (
+              <>
+                {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
                 <Text
                   style={[styles.greeting, { color: tone.greeting.lead }]}
                   numberOfLines={1}
-                  onTextLayout={(e) => setWordsWidth(e.nativeEvent.lines[0]?.width ?? 0)}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                 >
-                  {t('greeting.plain')}
+                  {nameAt >= 0
+                    ? [
+                        greeting.slice(0, nameAt),
+                        <Text
+                          key="name"
+                          style={[styles.greetingName, { color: tone.greeting.name }]}
+                        >
+                          {greeting.slice(nameAt)}
+                        </Text>,
+                      ]
+                    : greeting}
                 </Text>
-                {wordsWidth > 0 ? (
-                  <Bone
-                    width={90}
-                    height={16}
-                    style={[styles.nameBone, { start: wordsWidth + 8 }]}
-                  />
-                ) : null}
-              </View>
-              <Bone width={AVATAR} height={AVATAR} />
-            </>
+                <Pressable
+                  onPress={onPressProfile}
+                  disabled={!onPressProfile}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('hero.profile')}
+                  style={({ pressed }) => [styles.profile, { opacity: pressed ? 0.75 : 1 }]}
+                >
+                  <FadedAvatar photo={photo ?? null} size={AVATAR} />
+                  {alert ? (
+                    <View
+                      testID="home-avatar-alert"
+                      style={[
+                        styles.alert,
+                        {
+                          backgroundColor: colors.warning,
+                          borderColor: settled ? cardColor : colors.background,
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </Pressable>
+              </>
+            )}
+          </View>
+          {settled ? (
+            <HeroSettled
+              ref={summaryRef}
+              subtitle={t('hero.settledSubtitle')}
+              scale={SETTLED_SCALE}
+            />
           ) : (
-            <>
-              {/* One line: a long name shrinks a little, then ends with an ellipsis. */}
-              <Text
-                style={[styles.greeting, { color: tone.greeting.lead }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-              >
-                {nameAt >= 0
-                  ? [
-                      greeting.slice(0, nameAt),
-                      <Text key="name" style={[styles.greetingName, { color: tone.greeting.name }]}>
-                        {greeting.slice(nameAt)}
-                      </Text>,
-                    ]
-                  : greeting}
+            // One block: the tour rings the title with both sides.
+            <View ref={summaryRef} collapsable={false}>
+              <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
+                {t('hero.subtitle')}
               </Text>
-              <Pressable
-                onPress={onPressProfile}
-                disabled={!onPressProfile}
-                accessibilityRole="button"
-                accessibilityLabel={t('hero.profile')}
-                style={({ pressed }) => [styles.profile, { opacity: pressed ? 0.75 : 1 }]}
-              >
-                <FadedAvatar photo={photo ?? null} size={AVATAR} />
-                {alert ? (
-                  <View
-                    testID="home-avatar-alert"
-                    style={[
-                      styles.alert,
-                      { backgroundColor: colors.warning, borderColor: colors.background },
-                    ]}
-                  />
-                ) : null}
-              </Pressable>
-            </>
+              <View style={styles.summary}>
+                <HeroSides
+                  owedToMeMinor={owedToMeMinor}
+                  iOweMinor={iOweMinor}
+                  onPressOwedToMe={onPressOwedToMe}
+                  onPressIOwe={onPressIOwe}
+                  loading={loading}
+                />
+              </View>
+            </View>
           )}
         </View>
-        {settled ? (
-          <HeroSettled
-            ref={summaryRef}
-            subtitle={t('hero.settledSubtitle')}
-            scale={SETTLED_SCALE}
-          />
-        ) : (
-          // One block: the tour rings the title with both sides.
-          <View ref={summaryRef} collapsable={false}>
-            <Text style={[styles.subtitle, { color: tone.text.secondary }]}>
-              {t('hero.subtitle')}
-            </Text>
-            <View style={styles.summary}>
-              <HeroSides
-                owedToMeMinor={owedToMeMinor}
-                iOweMinor={iOweMinor}
-                onPressOwedToMe={onPressOwedToMe}
-                onPressIOwe={onPressIOwe}
-                loading={loading}
-              />
-            </View>
-          </View>
-        )}
       </View>
     </View>
   );
@@ -168,6 +215,17 @@ const useStyles = createStyles((t) => ({
   content: {
     paddingHorizontal: 20,
     paddingBottom: 8,
+  },
+  shell: {
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  card: {
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  cardContent: {
+    paddingBottom: 16,
   },
   headerRow: {
     flexDirection: 'row',
