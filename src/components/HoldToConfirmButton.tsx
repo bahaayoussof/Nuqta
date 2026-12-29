@@ -129,7 +129,7 @@ export function HoldToConfirmButton({
           backgroundColor: baseBg,
           borderColor,
           borderWidth,
-          opacity: isDisabled && !loading ? 0.45 : 1,
+          opacity: isDisabled ? 0.45 : 1,
         },
       ]}
     >
