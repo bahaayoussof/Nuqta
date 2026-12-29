@@ -1,11 +1,8 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { skeletonBone, useElevationScheme } from '@/theme/tokens';
-
-/** False while a load is still too short to show (`useSkeleton`): the bones keep their room. */
-export const SkeletonShown = createContext(true);
 
 /**
  * A grey shape where a piece of data will be. `line` is the line height of the text it stands for,
@@ -24,7 +21,6 @@ export function Bone({
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const shown = useContext(SkeletonShown);
   const scheme = useElevationScheme();
   const bone = (
     <View
@@ -36,7 +32,6 @@ export function Bone({
           maxWidth: '100%',
           borderRadius: radius,
           backgroundColor: skeletonBone[scheme],
-          opacity: shown ? 1 : 0,
         },
         style,
       ]}
@@ -53,7 +48,6 @@ export function SkeletonGroup({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const shown = useContext(SkeletonShown);
   const { t } = useTranslation('common');
   return (
     <View
@@ -61,7 +55,7 @@ export function SkeletonGroup({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('loading')}
-      style={[{ opacity: shown ? 1 : 0 }, style]}
+      style={style}
     >
       {children}
     </View>

@@ -10,7 +10,7 @@ import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { RowCard } from '@/components/RowCard';
-import { SkeletonGroup, SkeletonShown } from '@/components/Skeleton';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { TransactionRowSkeleton } from '@/components/TransactionRow';
 import { type IconName } from '@/components/Icon';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
@@ -53,8 +53,7 @@ export default function PersonDetailsScreen() {
     error,
     retry,
   } = usePerson(id);
-  const load = useSkeleton(reading);
-  const { loading } = load;
+  const loading = useSkeleton(reading);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -168,99 +167,97 @@ export default function PersonDetailsScreen() {
   }
 
   return (
-    <SkeletonShown.Provider value={load.shown}>
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <View
-          style={[
-            styles.topBar,
-            {
-              paddingTop: insets.top + spacing.space2,
-              paddingBottom: spacing.space2,
-              backgroundColor: colors.background,
-            },
-            headerDividerStyle,
-          ]}
-        >
-          <HeaderCircleButton
-            icon={backArrow}
-            accessibilityLabel={t('details.back')}
-            onPress={back}
-          />
-          {person && !loading ? (
-            <View style={styles.topBarTrailing}>
-              {person.archivedAt ? null : (
-                <HeaderCircleButton
-                  icon="pen"
-                  accessibilityLabel={t('details.edit')}
-                  onPress={() => router.push(`/person/${id}/edit` as Href)}
-                />
-              )}
-              {phone ? (
-                <HeaderCircleButton
-                  icon="phone"
-                  accessibilityLabel={t('details.call')}
-                  onPress={call}
-                />
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.list}>
-          <AppFlatList
-            data={rows}
-            keyExtractor={(tx) => tx.id}
-            contentContainerStyle={[
-              styles.content,
-              { paddingBottom: insets.bottom + spacing.space4 },
-            ]}
-            initialNumToRender={12}
-            windowSize={7}
-            onScrollBeginDrag={hideToasts}
-            ListHeaderComponent={body}
-            // An error alone on the page sits in its middle, as on the other pages.
-            ListHeaderComponentStyle={error || !person ? styles.grow : undefined}
-            renderItem={({ item: tx }) => (
-              <TransactionCard
-                personName={tx.personName}
-                amountMinor={tx.amountMinor}
-                direction={tx.direction}
-                occasionTitle={tx.occasionTitle}
-                date={tx.date}
-                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + spacing.space2,
+            paddingBottom: spacing.space2,
+            backgroundColor: colors.background,
+          },
+          headerDividerStyle,
+        ]}
+      >
+        <HeaderCircleButton
+          icon={backArrow}
+          accessibilityLabel={t('details.back')}
+          onPress={back}
+        />
+        {person && !loading ? (
+          <View style={styles.topBarTrailing}>
+            {person.archivedAt ? null : (
+              <HeaderCircleButton
+                icon="pen"
+                accessibilityLabel={t('details.edit')}
+                onPress={() => router.push(`/person/${id}/edit` as Href)}
               />
             )}
-            ListFooterComponent={footer ?? undefined}
-            ListFooterComponentStyle={styles.grow}
-          />
-          <ToastOverlay>
-            <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
-            <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
-          </ToastOverlay>
-        </View>
-
-        {!loading && !error && person && !person.archivedAt ? (
-          <Fab
-            aboveAction
-            accessibilityLabel={t('details.addTransaction')}
-            onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
-          />
-        ) : null}
-
-        {/* One delete: the person goes with all their transactions; the sheet says how many. */}
-        {confirming && person ? (
-          <DeletePersonSheet
-            name={person.name}
-            count={transactionsFailed ? null : transactions.length}
-            onRetryCount={retryTransactions}
-            deleting={archiving}
-            errorText={archiveError && !archiving ? t(archiveError) : null}
-            onCancel={closeSheet}
-            onDelete={archive}
-          />
+            {phone ? (
+              <HeaderCircleButton
+                icon="phone"
+                accessibilityLabel={t('details.call')}
+                onPress={call}
+              />
+            ) : null}
+          </View>
         ) : null}
       </View>
-    </SkeletonShown.Provider>
+
+      <View style={styles.list}>
+        <AppFlatList
+          data={rows}
+          keyExtractor={(tx) => tx.id}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + spacing.space4 },
+          ]}
+          initialNumToRender={12}
+          windowSize={7}
+          onScrollBeginDrag={hideToasts}
+          ListHeaderComponent={body}
+          // An error alone on the page sits in its middle, as on the other pages.
+          ListHeaderComponentStyle={error || !person ? styles.grow : undefined}
+          renderItem={({ item: tx }) => (
+            <TransactionCard
+              personName={tx.personName}
+              amountMinor={tx.amountMinor}
+              direction={tx.direction}
+              occasionTitle={tx.occasionTitle}
+              date={tx.date}
+              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+            />
+          )}
+          ListFooterComponent={footer ?? undefined}
+          ListFooterComponentStyle={styles.grow}
+        />
+        <ToastOverlay>
+          <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
+          <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
+        </ToastOverlay>
+      </View>
+
+      {!loading && !error && person && !person.archivedAt ? (
+        <Fab
+          aboveAction
+          accessibilityLabel={t('details.addTransaction')}
+          onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
+        />
+      ) : null}
+
+      {/* One delete: the person goes with all their transactions; the sheet says how many. */}
+      {confirming && person ? (
+        <DeletePersonSheet
+          name={person.name}
+          count={transactionsFailed ? null : transactions.length}
+          onRetryCount={retryTransactions}
+          deleting={archiving}
+          errorText={archiveError && !archiving ? t(archiveError) : null}
+          onCancel={closeSheet}
+          onDelete={archive}
+        />
+      ) : null}
+    </View>
   );
 }
 

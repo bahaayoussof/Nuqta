@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
 
-/** A load shorter than this shows no skeleton, so a normal open does not flash one. */
-export const SKELETON_DELAY_MS = 200;
-
 /** How long the debug flag keeps a screen loading. */
 export const SKELETON_TEST_MS = 3000;
 
@@ -14,11 +11,8 @@ export const SKELETON_TEST_MS = 3000;
 const testHoldMs = () =>
   __DEV__ && process.env.EXPO_PUBLIC_TEST_SKELETON === '1' ? SKELETON_TEST_MS : 0;
 
-/**
- * A screen's first load. `loading` picks the skeleton's layout over the content; `shown` says
- * whether its bones are drawn yet.
- */
-export function useSkeleton(dataLoading: boolean): { loading: boolean; shown: boolean } {
+/** Whether a screen still draws its skeleton: while its first read runs (and the debug hold). */
+export function useSkeleton(dataLoading: boolean): boolean {
   const [holdMs] = useState(testHoldMs);
   const [held, setHeld] = useState(holdMs > 0);
   useEffect(() => {
@@ -26,17 +20,5 @@ export function useSkeleton(dataLoading: boolean): { loading: boolean; shown: bo
     const timer = setTimeout(() => setHeld(false), holdMs);
     return () => clearTimeout(timer);
   }, [holdMs]);
-  const loading = dataLoading || held;
-
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!loading) return;
-    const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      setLate(false);
-    };
-  }, [loading]);
-
-  return { loading, shown: loading && late };
+  return dataLoading || held;
 }

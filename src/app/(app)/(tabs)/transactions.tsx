@@ -10,7 +10,7 @@ import { FilterChips } from '@/components/FilterChips';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { SkeletonGroup, SkeletonShown } from '@/components/Skeleton';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
@@ -80,8 +80,7 @@ export default function TransactionsScreen() {
     hasMore,
     isFetchingNextPage,
   } = useTransactionsPage({ query, filters: state.filters });
-  const load = useSkeleton(reading);
-  const { loading } = load;
+  const loading = useSkeleton(reading);
 
   const directionLabel = (value: DirectionFilter) =>
     value === 'all'
@@ -151,66 +150,61 @@ export default function TransactionsScreen() {
   );
 
   return (
-    <SkeletonShown.Provider value={load.shown}>
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <AppHeader variant="root" title={t('title')} />
-        <View style={styles.body}>
-          <AppFlatList
-            data={rows}
-            keyExtractor={(tx) => tx.id}
-            contentContainerStyle={[
-              styles.content,
-              !loading && rows.length === 0 && styles.centered,
-            ]}
-            keyboardShouldPersistTaps="handled"
-            onScrollBeginDrag={hideToasts}
-            initialNumToRender={12}
-            windowSize={7}
-            onEndReached={() => {
-              if (hasMore && !isFetchingNextPage) fetchNextPage();
-            }}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={
-              isFetchingNextPage ? (
-                <ActivityIndicator color={colors.primary} style={styles.loading} />
-              ) : undefined
-            }
-            ListHeaderComponent={
-              <View style={styles.header}>
-                <View style={styles.tools}>
-                  <SearchInput
-                    value={state.query}
-                    onChangeText={(query) => dispatch({ type: 'query', query })}
-                    placeholder={t('search.placeholder')}
-                    clearAccessibilityLabel={t('form.close')}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader variant="root" title={t('title')} />
+      <View style={styles.body}>
+        <AppFlatList
+          data={rows}
+          keyExtractor={(tx) => tx.id}
+          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
+          initialNumToRender={12}
+          windowSize={7}
+          onEndReached={() => {
+            if (hasMore && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={colors.primary} style={styles.loading} />
+            ) : undefined
+          }
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <View style={styles.tools}>
+                <SearchInput
+                  value={state.query}
+                  onChangeText={(query) => dispatch({ type: 'query', query })}
+                  placeholder={t('search.placeholder')}
+                  clearAccessibilityLabel={t('form.close')}
+                />
+                {!loading && !error && counts.all > 0 ? (
+                  <FilterChips
+                    options={chips}
+                    selected={state.filters.direction}
+                    onSelect={(direction) => dispatch({ type: 'chip', direction })}
                   />
-                  {!loading && !error && counts.all > 0 ? (
-                    <FilterChips
-                      options={chips}
-                      selected={state.filters.direction}
-                      onSelect={(direction) => dispatch({ type: 'chip', direction })}
-                    />
-                  ) : null}
-                </View>
+                ) : null}
               </View>
-            }
-            ListEmptyComponent={body ?? undefined}
-            renderItem={renderItem}
-          />
-          <ToastOverlay>
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </ToastOverlay>
-          <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
-        </View>
-        <AddOrImportSheet
-          visible={adding}
-          onClose={() => setAdding(false)}
-          icon="billPlus"
-          label={t('common:add.transaction')}
-          onAdd={openRecord}
+            </View>
+          }
+          ListEmptyComponent={body ?? undefined}
+          renderItem={renderItem}
         />
+        <ToastOverlay>
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
+        <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
       </View>
-    </SkeletonShown.Provider>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="billPlus"
+        label={t('common:add.transaction')}
+        onAdd={openRecord}
+      />
+    </View>
   );
 }
 

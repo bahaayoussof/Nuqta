@@ -56,6 +56,8 @@ export function HomeHeroCard({
   // A photo that failed to load shows the icon instead of a broken frame (a new URL tries again).
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const showPhoto = !!photo && photo !== failedPhoto;
+  // How wide the loading greeting's words are drawn: the name's bone starts after them.
+  const [wordsWidth, setWordsWidth] = useState(0);
 
   const owedToMeMinor = BigInt(owedToMe);
   const iOweMinor = BigInt(iOwe);
@@ -70,11 +72,23 @@ export function HomeHeroCard({
         <View style={styles.headerRow}>
           {loading ? (
             <>
+              {/* The words take the row, as the loaded greeting does: sized to their own text,
+                  «أهلاً بيك» broke onto two lines on Android. */}
               <View style={styles.greetingLoading}>
-                <Text style={[styles.greetingWords, { color: tone.greeting.lead }]}>
+                <Text
+                  style={[styles.greeting, { color: tone.greeting.lead }]}
+                  numberOfLines={1}
+                  onTextLayout={(e) => setWordsWidth(e.nativeEvent.lines[0]?.width ?? 0)}
+                >
                   {t('greeting.plain')}
                 </Text>
-                <Bone width={90} height={16} />
+                {wordsWidth > 0 ? (
+                  <Bone
+                    width={90}
+                    height={16}
+                    style={[styles.nameBone, { start: wordsWidth + 8 }]}
+                  />
+                ) : null}
               </View>
               <Bone width={52} height={52} />
             </>
@@ -185,13 +199,11 @@ const useStyles = createStyles((t) => ({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
-  greetingWords: {
-    fontFamily: t.fontFamily,
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+  nameBone: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -8,
   },
   greetingName: {
     fontWeight: '800',

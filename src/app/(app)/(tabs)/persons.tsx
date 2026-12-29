@@ -10,7 +10,7 @@ import { FilterChips } from '@/components/FilterChips';
 import { PersonRow, PersonRowSkeleton } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
-import { SkeletonGroup, SkeletonShown } from '@/components/Skeleton';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { useSkeleton } from '@/hooks/useSkeleton';
@@ -95,8 +95,7 @@ export default function PersonsScreen() {
     hasMore,
     isFetchingNextPage,
   } = usePersonsPage({ query: deferredQuery, filter });
-  const load = useSkeleton(reading);
-  const { loading } = load;
+  const loading = useSkeleton(reading);
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
@@ -164,60 +163,55 @@ export default function PersonsScreen() {
   );
 
   return (
-    <SkeletonShown.Provider value={load.shown}>
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <AppHeader variant="root" title={t('title')} />
-        <View style={styles.body}>
-          <AppFlatList
-            data={rows}
-            keyExtractor={(person) => person.id}
-            contentContainerStyle={[
-              styles.content,
-              !loading && rows.length === 0 && styles.centered,
-            ]}
-            keyboardShouldPersistTaps="handled"
-            onScrollBeginDrag={hideToasts}
-            initialNumToRender={12}
-            windowSize={7}
-            onEndReached={() => {
-              if (hasMore && !isFetchingNextPage) fetchNextPage();
-            }}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={
-              isFetchingNextPage ? (
-                <ActivityIndicator color={colors.primary} style={styles.loading} />
-              ) : undefined
-            }
-            ListHeaderComponent={
-              <View style={styles.header}>
-                <SearchInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={t('searchPlaceholder')}
-                  clearAccessibilityLabel={t('searchClear')}
-                />
-                {!loading && !error && counts.all > 0 ? (
-                  <FilterChips options={chips} selected={filter} onSelect={setFilter} />
-                ) : null}
-              </View>
-            }
-            ListEmptyComponent={body ?? undefined}
-            renderItem={renderItem}
-          />
-          <ToastOverlay>
-            <Toast visible={deleted} message={t('toast.deleted')} />
-          </ToastOverlay>
-          <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
-        </View>
-        <AddOrImportSheet
-          visible={adding}
-          onClose={() => setAdding(false)}
-          icon="userPlus"
-          label={t('common:add.person')}
-          onAdd={openAddPerson}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader variant="root" title={t('title')} />
+      <View style={styles.body}>
+        <AppFlatList
+          data={rows}
+          keyExtractor={(person) => person.id}
+          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={hideToasts}
+          initialNumToRender={12}
+          windowSize={7}
+          onEndReached={() => {
+            if (hasMore && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <ActivityIndicator color={colors.primary} style={styles.loading} />
+            ) : undefined
+          }
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <SearchInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('searchPlaceholder')}
+                clearAccessibilityLabel={t('searchClear')}
+              />
+              {!loading && !error && counts.all > 0 ? (
+                <FilterChips options={chips} selected={filter} onSelect={setFilter} />
+              ) : null}
+            </View>
+          }
+          ListEmptyComponent={body ?? undefined}
+          renderItem={renderItem}
         />
+        <ToastOverlay>
+          <Toast visible={deleted} message={t('toast.deleted')} />
+        </ToastOverlay>
+        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
       </View>
-    </SkeletonShown.Provider>
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="userPlus"
+        label={t('common:add.person')}
+        onAdd={openAddPerson}
+      />
+    </View>
   );
 }
 

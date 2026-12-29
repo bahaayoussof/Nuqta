@@ -10,13 +10,15 @@ import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
 import PersonDetailsScreen from '@/app/(app)/person/[id]/index';
-import { SKELETON_DELAY_MS } from '@/hooks/useSkeleton';
+import { SKELETON_TEST_MS } from '@/hooks/useSkeleton';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as occasionsModule from '@/features/occasions/useOccasions';
 import * as personsModule from '@/features/persons/usePersons';
 import * as profileModule from '@/features/profile/useProfile';
 import * as transactionsModule from '@/features/transactions/useTransactions';
 import i18n from '@/i18n';
+import { StoreStatusView } from '@/features/startup/StoreStatusView';
+import * as deviceState from '@/services/backup/deviceState';
 import { skeletonBone } from '@/theme/tokens';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id' }));
@@ -38,7 +40,9 @@ const page = { loading: true, error: null, total: 0, isFetchingNextPage: false, 
 
 beforeEach(() => {
   jest.useFakeTimers();
-  jest.spyOn(profileModule, 'useProfile').mockReturnValue({ profile: { currency: 'EGP' } } as never);
+  jest
+    .spyOn(profileModule, 'useProfile')
+    .mockReturnValue({ profile: { currency: 'EGP' } } as never);
   jest.spyOn(dashboardModule, 'useDashboard').mockReturnValue({
     loading: true,
     error: null,
@@ -117,9 +121,6 @@ describe.each(['ar', 'en'])('%s', (language) => {
       expect(words()).toEqual(expect.arrayContaining(keys.map((key) => i18n.t(key))));
       expect(groups().length).toBeGreaterThan(0);
       expect(bones().length).toBeGreaterThan(0);
-      expect(bones().every((bone) => bone.opacity === 0)).toBe(true);
-      wait(SKELETON_DELAY_MS);
-      expect(bones().every((bone) => bone.opacity === 1)).toBe(true);
       expect(groups()[0].props.accessibilityLabel).toBe(i18n.t('common:loading'));
     },
   );
@@ -140,6 +141,47 @@ test('Home while loading: no خالص and no amounts', () => {
   expect(words()).not.toContain('0.00');
 });
 
+// Android measures Tajawal a few px short: sized to its own text, «أهلاً بيك» broke in two.
+test('Home while loading: the greeting takes the row, the name’s bone starts after its words', () => {
+  open(<HomeScreen />);
+  const greeting = () =>
+    tree!.root.findAllByType(Text).find((n) => n.props.children === i18n.t('home:greeting.plain'))!;
+  expect(StyleSheet.flatten(greeting().props.style).flex).toBe(1);
+  expect(greeting().props.numberOfLines).toBe(1);
+  const nameBones = () => bones().filter((bone) => bone.position === 'absolute');
+  expect(nameBones()).toHaveLength(0);
+  act(() => greeting().props.onTextLayout({ nativeEvent: { lines: [{ width: 72 }] } }));
+  expect(nameBones()).toEqual([expect.objectContaining({ start: 80, width: 90 })]);
+});
+
+// One loading look from the start (Zaki, Dec 29): no spinner and "preparing" before the skeleton.
+describe('while the store opens', () => {
+  const show = async (started: boolean) => {
+    jest.spyOn(deviceState, 'isStarted').mockResolvedValue(started);
+    open(<StoreStatusView state="opening" onRetry={jest.fn()} />);
+    await act(async () => {});
+  };
+
+  test('past the start screen: Home’s skeleton with the tab bar, the same bones as Home', async () => {
+    await show(true);
+    expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(words()).toEqual(
+      expect.arrayContaining([i18n.t('home:recent.title'), i18n.t('common:nav.home')]),
+    );
+    const opening = bones().length;
+    act(() => tree!.unmount());
+    open(<HomeScreen />);
+    expect(bones()).toHaveLength(opening);
+  });
+
+  test('a first run: nothing but the background before the start screen', async () => {
+    await show(false);
+    expect(words()).toEqual([]);
+    expect(groups()).toHaveLength(0);
+    expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+});
+
 test('the debug flag holds the skeleton for three seconds over data already read', () => {
   process.env.EXPO_PUBLIC_TEST_SKELETON = '1';
   jest.spyOn(occasionsModule, 'useOccasionsPage').mockReturnValue({
@@ -150,9 +192,8 @@ test('the debug flag holds the skeleton for three seconds over data already read
     totalAll: 0,
   } as never);
   open(<OccasionsScreen />);
-  wait(SKELETON_DELAY_MS);
   expect(groups().length).toBeGreaterThan(0);
-  wait(3000);
+  wait(SKELETON_TEST_MS);
   expect(groups()).toHaveLength(0);
   expect(words()).toContain(i18n.t('occasions:empty.title'));
 });
