@@ -19,6 +19,25 @@
     "seeAll": "See all",
     "empty": "No transactions yet"
   },
+  "getStarted": {
+    "title": "Get started",
+    "progress": "{{done}} of {{total}}",
+    "person": {
+      "title": "Add a person",
+      "body": "Family, friends, anyone",
+      "action": "Add"
+    },
+    "transaction": {
+      "title": "Record a transaction",
+      "body": "Lent or borrowed",
+      "action": "Record"
+    }
+  },
+  "linkAccount": {
+    "title": "Link account",
+    "body": "Your data is only on this phone",
+    "done": "Backup is on"
+  },
   "tour": {
     "next": "Next",
     "skip": "Skip",

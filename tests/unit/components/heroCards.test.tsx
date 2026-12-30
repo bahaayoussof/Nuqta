@@ -2,11 +2,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
+import { HeroBlobs } from '@/components/BalanceHero';
 import { FillSvg } from '@/components/FillSvg';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { Icon } from '@/components/Icon';
 import { KhalisLettering } from '@/components/KhalisLettering';
-import { gradientAcross } from '@/components/HeroBackground';
+import { gradientAcross, HeroBackground } from '@/components/HeroBackground';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import { PersonHeroCard, type PersonHeroCardProps } from '@/features/persons/PersonHeroCard';
 import { colorsLight, heroCard, homeHero } from '@/theme/tokens';
@@ -100,7 +101,8 @@ describe('HomeHeroCard colours', () => {
     expect(mainStops[1].props.stopOpacity).toBe(0);
     expect(blobs[2].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.paid.color);
 
-    const fade = root.findByType(LinearGradient).findAllByType(Stop);
+    // The blobs' own fade: the avatar has a gradient too.
+    const fade = root.findByType(HeroBlobs).findByType(LinearGradient).findAllByType(Stop);
     expect(fade.map((st) => st.props.stopColor)).toEqual([
       colorsLight.background,
       colorsLight.background,
@@ -120,21 +122,49 @@ describe('HomeHeroCard colours', () => {
     expect(flatStyle(texts.find((n) => n.props.children === '1,200')!).color).toBe(
       homeHero.light.amount.paid,
     );
-    expect(root.findByType(Icon).props.color).toBe(homeHero.light.profile.icon);
+    expect(root.findByType(Icon).props.color).toBe(colorsLight.textSecondary);
   });
 
-  test('HomeHeroCard settled state is grey, with no red blob', () => {
-    mockScheme.mockReturnValue('light');
-    act(() => {
-      tree = create(<HomeHeroCard greeting="أهلاً بيك" owedToMe={0n} iOwe={0n} />);
-    });
-    const root = tree!.root;
-    const blobs = root.findAllByType(RadialGradient);
-    expect(blobs).toHaveLength(2);
-    expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);
-    // Owner, Dec 19: the settled word is his own خالص calligraphy, faint - not Tajawal text.
-    const lettering = root.findByType(KhalisLettering);
-    expect(lettering.props.color).toBe(homeHero.light.settled.lettering);
+  // Zaki, Dec 29: the settled header sits on the card the add forms have at their top.
+  test.each(['light', 'dark'] as const)(
+    'HomeHeroCard settled, %s: on the forms’ card with round bottom corners, and no blobs',
+    (scheme) => {
+      mockScheme.mockReturnValue(scheme);
+      act(() => {
+        tree = create(<HomeHeroCard greeting="أهلاً بيك" owedToMe={0n} iOwe={0n} />);
+      });
+      const root = tree!.root;
+      expect(root.findAllByType(HeroBackground)).toHaveLength(1);
+      expect(root.findAllByType(HeroBlobs)).toHaveLength(0);
+      const card = root.findAll((n) => n.type === View && n.props.testID === 'home-hero')[0];
+      expect(flatStyle(card)).toMatchObject({
+        borderBottomLeftRadius: 32,
+        borderBottomRightRadius: 32,
+        overflow: 'hidden',
+      });
+      expect(flatStyle(card.parent!.parent!).boxShadow).toContain('rgba');
+      // The gradient is drawn over the card's own size.
+      act(() => card.props.onLayout({ nativeEvent: { layout: { width: 360, height: 300 } } }));
+      expect(root.findByType(HeroBackground).props).toEqual({ width: 360, height: 300 });
+      // Owner, Dec 19: the settled word is his own خالص calligraphy, faint - not Tajawal text.
+      const lettering = root.findByType(KhalisLettering);
+      expect(lettering.props.color).toBe(homeHero[scheme].settled.lettering);
+    },
+  );
+
+  test('HomeHeroCard with amounts, or loading, keeps the blobs and has no card', () => {
+    for (const props of [
+      { owedToMe: 100n, iOwe: 0n },
+      { owedToMe: 0n, iOwe: 0n, loading: true },
+    ]) {
+      act(() => {
+        tree = create(<HomeHeroCard greeting="أهلاً بيك" {...props} />);
+      });
+      expect(tree!.root.findAllByType(HeroBlobs)).toHaveLength(1);
+      expect(tree!.root.findAllByType(HeroBackground)).toHaveLength(0);
+      act(() => tree!.unmount());
+    }
+    tree = null;
   });
 
   test('HomeHeroCard dark mode uses the dark blobs and its own green and red', () => {
@@ -252,7 +282,8 @@ describe('PersonHeroCard', () => {
     expect(spoken(root)).toEqual(['خالص']);
     const lettering = root.findByType(KhalisLettering).props;
     expect(lettering.color).toBe(homeHero.light.settled.lettering);
-    expect(lettering.width).toBeCloseTo(homeWidth * 0.6);
+    // Home draws the word at 72% of its full size, the person's card at 60%.
+    expect(lettering.width).toBeCloseTo((homeWidth / 0.72) * 0.6);
     const blobs = root.findAllByType(RadialGradient);
     expect(blobs).toHaveLength(2);
     expect(blobs[0].findAllByType(Stop)[0].props.stopColor).toBe(homeHero.light.blob.settled.color);
