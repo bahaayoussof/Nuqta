@@ -16,8 +16,7 @@
   },
   "recent": {
     "title": "Recent transactions",
-    "seeAll": "See all",
-    "empty": "No transactions yet"
+    "seeAll": "See all"
   },
   "getStarted": {
     "title": "Get started",

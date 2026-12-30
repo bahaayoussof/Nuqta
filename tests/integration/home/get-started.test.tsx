@@ -125,12 +125,13 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-test('tour not over: the old empty list, no steps', async () => {
+// The tour is drawn over Home: what is behind it is what stays when it ends.
+test('tour not over: the two steps are there behind it, not an empty list', async () => {
   tour(false);
   dashboard([]);
   await show();
-  expect(texts()).toContain(i18n.t('home:recent.empty'));
-  expect(texts()).not.toContain(i18n.t('home:getStarted.title'));
+  expect(texts()).toContain('خطوات البداية');
+  expect(texts()).not.toContain(i18n.t('home:recent.title'));
 });
 
 test('no transactions: two steps, the person first', async () => {
