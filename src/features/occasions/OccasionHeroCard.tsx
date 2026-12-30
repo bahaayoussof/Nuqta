@@ -9,6 +9,7 @@ import type { OccasionType } from '@/types/occasions';
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
+import { Bone } from '@/components/Skeleton';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
 export interface OccasionHeroCardProps {
@@ -147,6 +148,56 @@ export function OccasionHeroCard({
   );
 }
 
+/**
+ * The page's card before its occasion is read (Zaki's drawing, Dec 29): the same background, the
+ * fixed label over the total, bones for the rest.
+ */
+export function OccasionHeroCardSkeleton() {
+  const styles = useStyles();
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
+  const { t } = useTranslation('occasions');
+  const { muted: mutedColor } = useHeroText();
+  const { width } = useWindowDimensions();
+  const [main, setMain] = useState({ width, height: 200 });
+  return (
+    <View
+      testID="occasion-hero-skeleton"
+      style={[
+        styles.card,
+        {
+          backgroundColor: isDark ? '#121A24' : colors.heroEnd,
+          borderTopWidth: isDark ? 1 : 0,
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'transparent',
+        },
+      ]}
+    >
+      <HeroBackground width={main.width} height={main.height} />
+      <View
+        onLayout={(e) => {
+          const { width: w, height: h } = e.nativeEvent.layout;
+          setMain({ width: w + 2 * PADDING.x, height: h + 2 * PADDING.y });
+        }}
+      >
+        <View style={styles.topRow}>
+          <View style={styles.identity}>
+            <Bone width={148} height={20} line={28} radius={10} />
+            <Bone width={103} height={10} line={17} style={styles.subtitleBone} />
+          </View>
+          <Bone width={46} height={46} radius={16} />
+        </View>
+        <Text style={[styles.totalLabel, { color: mutedColor }]}>{t('details.totalLabel')}</Text>
+        <View style={styles.amountRow}>
+          <View style={styles.amountBones}>
+            <Bone width={158} height={36} line={44} radius={12} />
+            <Bone width={34} height={12} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const useStyles = createStyles((t) => ({
   shadowShell: {
     borderTopLeftRadius: 0,
@@ -186,6 +237,9 @@ const useStyles = createStyles((t) => ({
     lineHeight: 17,
     marginTop: 5,
   },
+  subtitleBone: {
+    marginTop: 5,
+  },
   typeBadge: {
     width: 46,
     height: 46,
@@ -205,6 +259,11 @@ const useStyles = createStyles((t) => ({
     marginTop: 7,
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  amountBones: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   amountGroup: {
     flexDirection: 'row',

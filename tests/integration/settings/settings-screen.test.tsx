@@ -17,7 +17,6 @@ import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { Wordmark } from '@/components/Wordmark';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
-import { SectionTour } from '@/features/onboarding/SectionTour';
 import i18n from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import * as backupService from '@/services/backup/backupService';
@@ -25,11 +24,11 @@ import { resetSecureStoreMock } from '../../mocks/secureStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-const mockNavigate = jest.fn();
-/** Focus effects of the screen and its tour, to run as when the tab comes into view again. */
+const mockDismissTo = jest.fn();
+/** Focus effects of the screen, to run as when the tab comes into view again. */
 const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack, navigate: mockNavigate }),
+  useRouter: () => ({ push: mockPush, back: mockBack, dismissTo: mockDismissTo }),
   useFocusEffect: (effect: () => void) => {
     mockFocus.add(effect);
   },
@@ -62,7 +61,7 @@ beforeEach(async () => {
   mockFocus.clear();
   mockPush.mockClear();
   mockBack.mockClear();
-  mockNavigate.mockClear();
+  mockDismissTo.mockClear();
   setColorScheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
 });
 
@@ -129,40 +128,30 @@ describe('Settings screen', () => {
       k('rows.language'),
       k('language.ar'),
       k('language.en'),
+      k('rows.notifications'),
       'بياناتك',
       k('rows.import'),
       k('rows.export'),
-      'المساعدة',
+      'التطبيق',
+      `الإصدار \u2066${APP_VERSION}\u2069`,
+      'بحث عن تحديث',
       k('rows.about'),
-      'شرح التطبيق',
-      k('rows.support'),
-      k('rows.privacy'),
+      // Last, red words alone (Zaki, Dec 27).
       k('rows.deleteAccount'),
-      // Last, the app's version alone (Zaki, Dec 26).
-      `نُقْطَة \u2066${APP_VERSION}\u2069`,
     ]);
     const headings = tree.root
       .findAllByType(Text)
       .filter((n) => n.props.accessibilityRole === 'header')
       .map((n) => n.props.children);
-    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'بياناتك', 'المساعدة']));
+    expect(headings).toEqual(expect.arrayContaining(['التفضيلات', 'بياناتك', 'التطبيق']));
   });
 
   // 011: Language is a working control now (tests/integration/settings/language-switch.test.tsx).
-  test('(b) the privacy policy opens the in-app policy screen, not the browser', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, 'سياسة الخصوصية').props.onPress());
-    expect(mockPush.mock.calls).toEqual([['/(app)/privacy']]);
-    expect(open).not.toHaveBeenCalled();
-    open.mockRestore();
-  });
-
-  test('(b) Help and support opens the support form', async () => {
-    const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, 'الدعم والمساعدة').props.onPress());
-    expect(mockPush.mock.calls).toEqual([['/(app)/support']]);
-    expect(texts(tree)).not.toContain('لسه هيتعمل');
+  test('(b) the tour, support and privacy rows are gone: they live on About (Zaki, Dec 27)', async () => {
+    const all = texts(await render(<SettingsScreen />));
+    expect(all).not.toContain('شرح التطبيق');
+    expect(all).not.toContain('الدعم والمساعدة');
+    expect(all).not.toContain('سياسة الخصوصية');
   });
 
   test('(b) the hero opens the Google account and backup screen', async () => {
@@ -180,6 +169,21 @@ describe('Settings screen', () => {
     expect(texts(tree)).not.toContain('دفتر النقطة في شيت');
   });
 
+  // Zaki, Dec 28: no row has an icon; the account hero keeps its picture.
+  test('(c) no row of the three groups has an icon', async () => {
+    const tree = await render(<SettingsScreen />);
+    const rows = tree.root.findAllByType(SettingsRow);
+    expect(rows.map((row) => row.props.icon)).toEqual([undefined, undefined, undefined, undefined]);
+    // What is left: the chevrons of import and About. Export has nothing to open yet.
+    const names = rows.flatMap((row) => row.findAllByType(Icon).map((i) => i.props.name));
+    expect(names).toEqual(['chevronLeft', 'chevronLeft']);
+    expect(
+      tree.root
+        .find((n) => n.props?.testID === 'update-row' && n.type === View)
+        .findAllByType(Icon),
+    ).toHaveLength(0);
+  });
+
   test('(c) the header has no screen icon', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAll((n) => n.props?.name === 'settings')).toHaveLength(0);
@@ -191,47 +195,23 @@ describe('Settings screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/(app)/about');
   });
 
-  test('(d) the app tour starts again on Home', async () => {
-    await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
-    await AsyncStorage.setItem('onboarding.settingsTour.v1', '1');
-    const tree = await render(<SettingsScreen />);
-    await act(async () => pressableWith(tree, i18n.t('settings:rows.homeTour')).props.onPress());
-    expect(mockNavigate.mock.calls).toEqual([['/(app)/(tabs)']]);
-    expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
-    expect(await AsyncStorage.getItem('onboarding.settingsTour.v1')).toBeNull();
-  });
-
   test('(d) the rows are 46 high, so that the screen shows whole with Your data; the same row elsewhere keeps its 54', async () => {
     const tree = await render(<SettingsScreen />);
     const rows = tree.root.findAllByType(SettingsRow);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(4);
     const heightOf = (row: ReactTestInstance) => {
       const [box] = row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole);
       const { padding, paddingVertical } = StyleSheet.flatten(box.props.style);
       return 22 + 2 * (paddingVertical ?? padding);
     };
     expect(new Set(rows.map(heightOf))).toEqual(new Set([46]));
+    const update = tree.root.find((n) => n.props?.testID === 'update-row' && n.type === View);
+    expect(StyleSheet.flatten(update.props.style)).toMatchObject({
+      minHeight: 46,
+      paddingVertical: 12,
+    });
     const elsewhere = await render(<SettingsRow icon="book" label="x" onPress={() => {}} />);
     expect(heightOf(elsewhere.root.findByType(SettingsRow))).toBe(54);
-  });
-
-  test('(d) the tour points at the appearance row, then at the replay row', async () => {
-    const tree = await render(<SettingsScreen />);
-    const { steps } = tree.root.findByType(SectionTour).props;
-    const inside = (ref: { current: unknown }, label: string) =>
-      tree.root
-        .findAll((n) => typeof n.type !== 'string' && n.instance === ref.current && n.instance)
-        .some((n) => hasText(n, label));
-    expect(steps).toHaveLength(2);
-    expect(inside(steps[0].target, i18n.t('settings:rows.appearance'))).toBe(true);
-    expect(inside(steps[1].target, i18n.t('settings:rows.homeTour'))).toBe(true);
-  });
-
-  // Zaki, Dec 26: the version is back in Settings, as one small last line, without the update number.
-  test('(e) the last line is the app version alone, with no update number', async () => {
-    const all = texts(await render(<SettingsScreen />));
-    expect(all[all.length - 1]).toBe(`نُقْطَة \u2066${APP_VERSION}\u2069`);
-    expect(all.filter((x) => x.includes(APP_VERSION))).toHaveLength(1);
   });
 
   test('(f) the stored choice is selected; nothing stored → Automatic', async () => {
@@ -396,13 +376,13 @@ describe('Settings account hero', () => {
 describe('Settings danger zone', () => {
   const sheetTitle = () => i18n.t('settings:deleteAccount.title');
 
-  test('the last row is Delete account, and it opens the confirmation, deleting nothing', async () => {
+  test('the last thing is Delete account, red words with no card or icon, and it opens the confirmation, deleting nothing', async () => {
     const remove = jest.spyOn(backupService, 'deleteAccount');
     const tree = await render(<SettingsScreen />);
     const rows = texts(tree);
-    expect(rows.indexOf(i18n.t('settings:rows.deleteAccount'))).toBeGreaterThan(
-      rows.indexOf(i18n.t('settings:rows.privacy')),
-    );
+    expect(rows[rows.length - 1]).toBe(i18n.t('settings:rows.deleteAccount'));
+    const link = pressableWith(tree, i18n.t('settings:rows.deleteAccount'));
+    expect(link.findAllByType(Icon)).toHaveLength(0);
     expect(texts(tree)).not.toContain(sheetTitle());
 
     await act(async () =>
@@ -447,7 +427,7 @@ describe('About screen', () => {
   const longPressable = (tree: ReactTestRenderer) =>
     tree.root.find((n) => n.props?.testID === 'about-numbers' && n.props.onLongPress);
 
-  test('(h) name, tagline, maker, the two paragraphs, the credits, then the version and the update', async () => {
+  test('(h) name, tagline, maker, the paragraphs, the credits, the two links, then the numbers', async () => {
     const tree = await render(<AboutScreen />);
     const all = texts(tree);
     const order = [
@@ -457,6 +437,8 @@ describe('About screen', () => {
       ar.p1,
       ar.p2,
       'حقوق الأيقونات',
+      'شرح التطبيق',
+      'سياسة الخصوصية',
       `الإصدار: \u2066${APP_VERSION}\u2069`,
       `التحديث: \u2066${APP_VERSION}\u2069`,
     ];
@@ -465,29 +447,15 @@ describe('About screen', () => {
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(all.filter((line) => line.includes(APP_VERSION))).toHaveLength(2);
     expect(all).not.toContain(CREDIT);
-    // The numbers 16 under the credits and 8 apart, right after the text (Zaki, Dec 26).
-    const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
-    const numbers = flat(longPressable(tree).props.style);
-    const credits = flat(pressableWith(tree, ar.creditsHeading).props.style);
+    // Plain faded words with no icons (Zaki, Dec 27), in the muted colour.
     const body = tree.root.find(
       (n) => n.type === View && n.props.children?.[2]?.props?.testID === 'about-numbers',
     );
-    expect(flat(body.props.style)).toMatchObject({ gap: 8 });
-    expect(flat(body.props.style).flexGrow).toBeUndefined();
-    expect(credits).toMatchObject({ minHeight: 44, justifyContent: 'flex-end' });
-    expect(numbers).toMatchObject({
+    expect(body.findAllByType(Icon)).toHaveLength(0);
+    expect(StyleSheet.flatten(longPressable(tree).props.style)).toMatchObject({
       minHeight: 44,
-      justifyContent: 'flex-start',
-      marginTop: 8,
-      gap: 8,
+      marginTop: 16,
     });
-    // An icon on each of the three lines (Zaki, Dec 25, look A).
-    const icons = body.findAllByType(Icon).map((n) => [n.props.name, n.props.size]);
-    expect(icons).toEqual([
-      ['copyright', 16],
-      ['tag', 16],
-      ['cloudDownload', 16],
-    ]);
     expect(ar.maker).toBe('عمله بهاء يوسف');
     expect(en.maker).toBe('Made by Bahaa Youssof');
   });
@@ -497,7 +465,9 @@ describe('About screen', () => {
     const tree = await render(<AboutScreen />);
     const link = pressableWith(tree, ar.creditsHeading);
     expect(link.props.accessibilityRole).toBe('button');
-    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    // 18 of text, 6 above and below, and the slop: more than 44 to press.
+    const { paddingVertical } = StyleSheet.flatten(link.props.style);
+    expect(18 + 2 * (Number(paddingVertical) + link.props.hitSlop)).toBeGreaterThanOrEqual(44);
     // Plain text (Zaki, Dec 25); only the licence's link inside the sheet is underlined.
     const line = (node: ReactTestInstance) =>
       StyleSheet.flatten(node.findByType(Text).props.style).textDecorationLine;
@@ -512,6 +482,23 @@ describe('About screen', () => {
     expect(open).toHaveBeenCalledWith('https://creativecommons.org/licenses/by/4.0/');
     await act(async () => tree.root.findByType(BottomSheet).props.onClose());
     expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
+  });
+
+  test('(h4) the tour link shows the tour again, on Home', async () => {
+    await AsyncStorage.setItem('onboarding.homeTour.v1', '1');
+    const tree = await render(<AboutScreen />);
+    await press(tree, 'شرح التطبيق');
+    expect(mockDismissTo.mock.calls).toEqual([['/(app)/(tabs)']]);
+    expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
+  });
+
+  test('(h5) the privacy link opens the in-app policy screen, not the browser', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    open.mockClear();
+    const tree = await render(<AboutScreen />);
+    await press(tree, 'سياسة الخصوصية');
+    expect(mockPush.mock.calls).toEqual([['/(app)/privacy']]);
+    expect(open).not.toHaveBeenCalled();
   });
 
   test('(h3) a long press on the numbers copies them and says so; a failed copy says nothing', async () => {

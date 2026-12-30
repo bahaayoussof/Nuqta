@@ -1,20 +1,24 @@
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
-import { FilterChips } from '@/components/FilterChips';
-import { PersonRow } from '@/features/persons/PersonRow';
+import { Fab, useFabClearance } from '@/components/Fab';
+import { FilterPill, FilterSheet } from '@/components/FilterSheet';
+import { PersonRow, PersonRowSkeleton } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
-import { SectionTour } from '@/features/onboarding/SectionTour';
+import { useSkeleton } from '@/hooks/useSkeleton';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import type { BalanceFilter } from '@/features/persons/search';
+import { transactionsCountsQueryOptions } from '@/features/transactions/queries';
+import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import {
   personsMutationKeys,
@@ -36,16 +40,12 @@ function isBalanceFilter(value: string | undefined): value is BalanceFilter {
 const PersonListRow = memo(function PersonListRow({
   person,
   onOpen,
-  cardRef,
 }: {
   person: PersonListItem;
   onOpen: (id: string) => void;
-  /** Tour target, on the first row only. */
-  cardRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <PersonRow
-      ref={cardRef}
       name={person.name}
       caption={person.relationship}
       balanceMinor={person.balanceMinor}
@@ -57,12 +57,13 @@ const PersonListRow = memo(function PersonListRow({
 
 /**
  * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): title-only root
- * header, the add-person FAB (owner, 2026-12-10), name/relationship search, balance chips with
- * counts, persons (relationship caption) on one grouped surface, and a floating
+ * header, the add-person FAB (owner, 2026-12-10), name/relationship search, balance filter in a
+ * sheet, persons (relationship caption) on one grouped surface, and a floating
  * toast under the header. Loading / error / empty / no-results follow the shared states (§43).
  */
 export default function PersonsScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
@@ -90,41 +91,58 @@ export default function PersonsScreen() {
     persons,
     counts,
     total,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = usePersonsPage({ query: deferredQuery, filter });
+  const loading = useSkeleton(reading);
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
-  const chips = FILTERS.map((value) => ({
+  const filterOptions = FILTERS.map((value) => ({
     value,
-    label: t('filter.chip', { label: filterLabel(value), n: counts[value] }),
+    label: filterLabel(value),
+    count: counts[value],
   }));
+  const [filtering, setFiltering] = useState(false);
+  // Before the first transaction everyone is "settled": nothing to filter (Zaki, Dec 30).
+  const { data: transactionCounts } = useQuery(transactionsCountsQueryOptions);
+  const canFilter = !loading && !error && counts.all > 0 && (transactionCounts?.all ?? 0) > 0;
+  const openFilter = () => {
+    Keyboard.dismiss();
+    setFiltering(true);
+  };
   const clearAll = () => {
     setQuery('');
     setFilter('all');
   };
 
-  // "تم حفظ الشخص" / "تم حذف الشخص" after returning from a save or a delete.
-  const saved = useMutationToast(personsMutationKeys.save);
+  // "تم حذف الشخص" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(personsMutationKeys.archive);
 
   const openAddPerson = () => router.push('/person/new' as Href);
   // With nothing listed yet, the FAB offers the import too.
   const [adding, setAdding] = useState(false);
   const empty = !loading && !error && counts.all === 0;
-  const addPerson = () => (empty ? setAdding(true) : openAddPerson());
-  const addRef = useRef<ViewInstance>(null);
-  const searchRef = useRef<ViewInstance>(null);
-  const cardRef = useRef<ViewInstance>(null);
+  const { hint, dismiss } = useAddHint('persons', empty);
+  const addPerson = () => {
+    dismiss();
+    if (empty) setAdding(true);
+    else openAddPerson();
+  };
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+          <PersonRowSkeleton key={index} index={index} />
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
@@ -151,15 +169,8 @@ export default function PersonsScreen() {
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && persons.length > 0 ? persons : [];
   const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
-  // The first row carries the tour's person-card target.
   const renderItem = useCallback(
-    ({ item, index }: { item: PersonListItem; index: number }) => (
-      <PersonListRow
-        person={item}
-        onOpen={openPerson}
-        cardRef={index === 0 ? cardRef : undefined}
-      />
-    ),
+    ({ item }: { item: PersonListItem }) => <PersonListRow person={item} onOpen={openPerson} />,
     [openPerson],
   );
 
@@ -170,7 +181,11 @@ export default function PersonsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(person) => person.id}
-          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: fabClearance },
+            !loading && rows.length === 0 && styles.centered,
+          ]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -186,16 +201,17 @@ export default function PersonsScreen() {
           }
           ListHeaderComponent={
             <View style={styles.header}>
-              <View ref={searchRef} collapsable={false}>
-                <SearchInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={t('searchPlaceholder')}
-                  clearAccessibilityLabel={t('searchClear')}
-                />
-              </View>
-              {!loading && !error && counts.all > 0 ? (
-                <FilterChips options={chips} selected={filter} onSelect={setFilter} />
+              <SearchInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('searchPlaceholder')}
+                clearAccessibilityLabel={t('searchClear')}
+                onFilterPress={canFilter ? openFilter : undefined}
+                filterAccessibilityLabel={t('common:filter.title')}
+                filterActive={filter !== 'all'}
+              />
+              {filter !== 'all' ? (
+                <FilterPill label={filterLabel(filter)} onClear={() => setFilter('all')} />
               ) : null}
             </View>
           }
@@ -203,41 +219,25 @@ export default function PersonsScreen() {
           renderItem={renderItem}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab ref={addRef} accessibilityLabel={t('common:add.person')} onPress={addPerson} />
+        <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
       </View>
+      {canFilter ? (
+        <FilterSheet
+          visible={filtering}
+          options={filterOptions}
+          selected={filter}
+          onSelect={setFilter}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       <AddOrImportSheet
         visible={adding}
         onClose={() => setAdding(false)}
         icon="userPlus"
         label={t('common:add.person')}
         onAdd={openAddPerson}
-      />
-      <SectionTour
-        id="persons"
-        ready={!loading && !error}
-        steps={[
-          {
-            target: addRef,
-            title: t('common:tour.persons.add.title'),
-            body: t('common:tour.persons.add.body'),
-            radius: FAB_SIZE / 2,
-          },
-          {
-            target: searchRef,
-            title: t('common:tour.persons.search.title'),
-            body: t('common:tour.persons.search.body'),
-            radius: radius.md, // SearchInput corners
-          },
-          rows.length > 0 && {
-            target: cardRef,
-            title: t('common:tour.persons.card.title'),
-            body: t('common:tour.persons.card.body'),
-            radius: radius.md, // PersonRow corners
-          },
-        ]}
       />
     </View>
   );
@@ -257,7 +257,6 @@ const useStyles = createStyles(() => ({
   },
   content: {
     padding: spacing.space4,
-    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,

@@ -1,5 +1,6 @@
 // The notebook export as an Excel file (Zaki, Dec 25): two tabs in the app's language, and the
 // sheet import reads it back whole, in Arabic and English, also after LibreOffice saved it again.
+import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -12,6 +13,7 @@ import {
 } from '@/features/sheetExport/exportFolder';
 import {
   buildNotebook,
+  type ExportOccasion,
   type ExportPerson,
   type ExportTransaction,
   exportFileName,
@@ -24,7 +26,12 @@ import {
 } from '@/features/sheetExport/xlsxWriter';
 import { buildReview, detectColumns, itemState } from '@/features/sheetImport/plan';
 import { workbookTables } from '@/features/sheetImport/workbookTables';
-import { isDateFormat, readXlsx, serialToIso } from '@/features/sheetImport/xlsxReader';
+import {
+  isDateFormat,
+  MAX_UNPACKED_BYTES,
+  readXlsx,
+  serialToIso,
+} from '@/features/sheetImport/xlsxReader';
 import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }] }));
@@ -48,6 +55,7 @@ const T = (
   id: String(++n),
   person_id: pid,
   person_name: null,
+  occasion_id: null,
   occasion_title: occasion,
   direction,
   amount_minor: minor,
@@ -181,12 +189,147 @@ describe('the Excel file', () => {
   });
 });
 
+describe('occasions (Zaki, Dec 27)', () => {
+  const O = (
+    id: string,
+    title: string,
+    type: ExportOccasion['type'],
+    date: string | null,
+    notes: string | null = null,
+  ): ExportOccasion => ({
+    id,
+    title,
+    type,
+    date,
+    notes,
+    created_at: `2026-01-0${id.length}T00:00:00Z`,
+  });
+  // Two of the same name on different days, one undated, one with no transactions at all.
+  const occasions = [
+    O('a', 'فرحي', 'wedding', '2026-05-02', 'قاعة النيل'),
+    O('b', 'فرحي', 'engagement', '2025-01-01'),
+    O('c', 'سبوع مصطفى', 'newborn', null),
+    O('d', 'عيد ميلاد', 'birthday', '2026-09-09'),
+  ];
+  const linked = [
+    { ...T('1', 'RECEIVED', 150000, '2026-05-02', 'فرحي', null), occasion_id: 'a' },
+    { ...T('2', 'PAID', 20000, '2025-01-01', 'فرحي', null), occasion_id: 'b' },
+    { ...T('3', 'PAID', 100000, '2026-01-10', 'سبوع مصطفى', null), occasion_id: 'c' },
+    T('4', 'RECEIVED', 75050, '2026-03-03', null, null),
+  ];
+  const withOccasions = (language: 'ar' | 'en') => {
+    const nb = buildNotebook(persons, linked, language, occasions);
+    return buildWorkbook(nb.sheets, nb.options);
+  };
+
+  it.each(['ar', 'en'] as const)('are read back with each row’s own one (%s)', (language) => {
+    const { table, people, occasions: back } = workbookTables(readXlsx(withOccasions(language)));
+    // The transactions and the people are still taken from their own tabs.
+    expect(table!.rows).toHaveLength(4);
+    expect(people!.size).toBe(5);
+    expect(back!.list).toEqual([
+      { title: 'عيد ميلاد', type: 'birthday', date: '2026-09-09', notes: null, number: null },
+      { title: 'فرحي', type: 'wedding', date: '2026-05-02', notes: 'قاعة النيل', number: null },
+      { title: 'فرحي', type: 'engagement', date: '2025-01-01', notes: null, number: null },
+      { title: 'سبوع مصطفى', type: 'newborn', date: null, notes: null, number: null },
+    ]);
+    // Rows are by person name: أحمد، مصطفى، منى، then هدى, who has no occasion.
+    expect([...back!.byLine]).toEqual([
+      [2, { title: 'فرحي', date: '2026-05-02', number: null }],
+      [3, { title: 'سبوع مصطفى', date: null, number: null }],
+      [4, { title: 'فرحي', date: '2025-01-01', number: null }],
+    ]);
+    // Neither new column is taken for one the import already knows.
+    const targets = detectColumns(table!).map((c) => c.target);
+    expect(targets).toEqual([
+      'name',
+      'date',
+      'received',
+      'paid',
+      'ignore',
+      'ignore',
+      'notes',
+      'ignore',
+      'ignore',
+    ]);
+  });
+
+  it('are numbered when two share name and date, and each row says which one', () => {
+    const twins = [
+      O('a', 'فرحي', 'wedding', '2026-05-02'),
+      O('bb', 'فرحي', 'wedding', '2026-05-02'),
+    ];
+    const rows = [
+      { ...T('1', 'PAID', 100, '2026-05-02', 'فرحي', null), occasion_id: 'bb' },
+      { ...T('2', 'PAID', 200, '2026-05-02', 'فرحي', null), occasion_id: 'a' },
+    ];
+    const nb = buildNotebook(persons, rows, 'ar', twins);
+    const { occasions: back } = workbookTables(readXlsx(buildWorkbook(nb.sheets, nb.options)));
+    expect(back!.list.map((o) => o.number).sort()).toEqual([1, 2]);
+    expect([...back!.byLine.values()].map((r) => r.number)).toEqual([2, 1]);
+  });
+
+  it('have their own tab after the others, with counts and totals', () => {
+    const sheets = readXlsx(withOccasions('ar'));
+    expect(sheets.map((s) => s.name)).toEqual(['المعاملات', 'الأشخاص', 'المناسبات']);
+    expect(sheets[0].rows[0].slice(4, 6)).toEqual(['المناسبة', 'تاريخ المناسبة']);
+    expect(sheets[2].rows[0]).toEqual([
+      'المناسبة',
+      'النوع',
+      'التاريخ',
+      'عدد المعاملات',
+      'إجمالي استلمت',
+      'إجمالي دفعت',
+      'ملاحظات عن المناسبة',
+    ]);
+    expect(sheets[2].rows[1].slice(0, 4)).toEqual(['عيد ميلاد', 'عيد ميلاد', '2026-09-09', '0']);
+    expect(sheets[2].rows[2].slice(0, 5)).toEqual([
+      'فرحي',
+      'زفاف / فرح',
+      '2026-05-02',
+      '1',
+      '1500',
+    ]);
+  });
+
+  it('are nowhere in a notebook that has none, or in an older file', () => {
+    expect(readXlsx(file('ar'))).toHaveLength(2);
+    expect(workbookTables(readXlsx(file('ar'))).occasions).toBeNull();
+    const old = new Uint8Array(
+      readFileSync(join(__dirname, '../../fixtures/sheetExport/ar-resaved-libreoffice.xlsx')),
+    );
+    expect(workbookTables(readXlsx(old)).occasions).toBeNull();
+  });
+
+  it('take a hand-made list with occasion and type columns for gifts, not for occasions', () => {
+    const sheet = {
+      name: 's',
+      rows: [
+        ['الاسم', 'المناسبة', 'النوع', 'دفعت'],
+        ['هدى', 'فرح', 'زفاف', '100'],
+      ],
+    };
+    const { table, occasions: found } = workbookTables([sheet]);
+    expect(found).toBeNull();
+    expect(table!.rows).toHaveLength(1);
+  });
+});
+
 describe('xlsx helpers', () => {
   it('writes columns, dates and text safely', () => {
     expect([0, 25, 26, 701].map(columnLetter)).toEqual(['A', 'Z', 'AA', 'ZZ']);
     expect(excelSerial('2026-12-25')).toBe(46381);
     expect(serialToIso(46381)).toBe('2026-12-25');
     expect(xmlText('a<b & "c"\u0001')).toBe('a&lt;b &amp; &quot;c&quot;');
+  });
+
+  it('refuses a small file that unpacks past the limit', () => {
+    const bytes = zipSync({
+      'xl/workbook.xml': strToU8('<workbook/>'),
+      'xl/sharedStrings.xml': new Uint8Array(MAX_UNPACKED_BYTES),
+    });
+    expect(bytes.length).toBeLessThan(5 * 1024 * 1024);
+    expect(() => readXlsx(bytes)).toThrow('too large');
   });
 
   it('tells date formats from number formats', () => {

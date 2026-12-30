@@ -16,3 +16,16 @@ jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   captureException: jest.fn(),
 }));
+
+// 1.2.0 notifications: expo-notifications, expo-background-task and expo-task-manager are native
+// modules absent in Jest. Every suite gets in-memory stand-ins (tests/mocks/notifications.ts):
+// permission "ask" until a test changes it, and a list of what is scheduled.
+jest.mock(
+  'expo-notifications',
+  () => jest.requireActual('./mocks/notifications').notificationsMock,
+);
+jest.mock(
+  'expo-background-task',
+  () => jest.requireActual('./mocks/notifications').backgroundTaskMock,
+);
+jest.mock('expo-task-manager', () => jest.requireActual('./mocks/notifications').taskManagerMock);

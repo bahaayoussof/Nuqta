@@ -1,32 +1,32 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  View,
-  type ScrollViewInstance,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
 import { Button } from '@/components/Button';
-import { EmptyState } from '@/components/EmptyState';
-import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
+import { HomeRecentSkeleton } from '@/features/home/HomeSkeleton';
 import type { IconName } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { TransactionRow } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
-import { useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
+import { LinkAccountCard } from '@/features/backup/LinkAccountCard';
+import { useBackupActions, useBackupState, useLinkedAccount } from '@/features/backup/useBackup';
 import { backupHealth } from '@/services/backup/backupHealth';
 import { useProfile } from '@/features/profile/useProfile';
+import { GetStarted } from '@/features/home/GetStarted';
+import { useAddFromHere } from '@/features/home/useAddFromHere';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
+import { useTourDone } from '@/features/onboarding/SectionTour';
+import { personsCountsQueryOptions } from '@/features/persons/usePersons';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
@@ -37,33 +37,46 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
 
 /**
  * Home dashboard (008, DESIGN.md §25): hero (ليك / عليك, owner 2026-12-17), then the recent
- * transactions. No net balance and no monthly chart on Home.
- * Reads only: every action is navigation (FR-009).
+ * transactions, or the two first steps while there are none. No net balance and no monthly chart
+ * on Home. Every action is navigation (FR-009) but one: linking a Google account, from its card.
  */
 export default function HomeScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
-  const { profile } = useProfile();
-  const { data: account } = useLinkedAccount();
-  const { loading, error, retry, owedToMe, iOwe, recent } = useDashboard();
+  const { profile, loading: profileLoading } = useProfile();
+  const { data: account, isPending: accountLoading } = useLinkedAccount();
+  const dashboard = useDashboard();
+  const { error, retry, owedToMe, iOwe, recent } = dashboard;
+  const loading = useSkeleton(dashboard.loading);
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
   const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
+  // Until the name is read the header stays as bones: the greeting without it has no comma, and
+  // would show for a moment between the two.
+  const nameLoading = profileLoading || (!name && accountLoading);
   const { data: backupState } = useBackupState();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
   const busy = useHomeBusy(Boolean(error));
+  const { link } = useBackupActions();
+  // Before the first transaction the two steps stand in for the list, behind the tour too.
+  const noTransactions = recent.length === 0;
+  const { data: tourDone } = useTourDone('home');
+  const { data: personCounts, isPending: countingPersons } = useQuery(personsCountsQueryOptions);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
-  const recentRef = useRef<ViewInstance>(null);
+  const addFromHere = useAddFromHere(!loading && !error && recent.length === 0);
+  // Beside the two steps the + stays plain (Zaki, Dec 29, 128-timeline-card.gif).
+  const showsSteps = !loading && !error && noTransactions && tourDone === true;
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = <HomeRecentSkeleton />;
   } else if (error) {
     body = (
       <View style={styles.error}>
@@ -78,43 +91,45 @@ export default function HomeScreen() {
         />
       </View>
     );
+  } else if (noTransactions) {
+    body = countingPersons ? null : (
+      <GetStarted
+        hasPerson={(personCounts?.all ?? 0) > 0}
+        onAddPerson={() => router.push('/person/new' as Href)}
+        onRecord={() => router.push('/transaction/new' as Href)}
+      />
+    );
   } else {
     body = (
       <>
-        <View ref={recentRef} collapsable={false}>
+        <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('recent.title')}
             </Text>
-            {recent.length > 0 ? (
-              <Pressable
-                onPress={() => router.push('/transactions' as Href)}
-                accessibilityRole="button"
-                accessibilityLabel={t('recent.seeAll')}
-                style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllPressed]}
-              >
-                <Text style={[styles.seeAllText, { color: colors.primary }]}>
-                  {t('recent.seeAll')}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => router.push('/transactions' as Href)}
+              accessibilityRole="button"
+              accessibilityLabel={t('recent.seeAll')}
+              style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllPressed]}
+            >
+              <Text style={[styles.seeAllText, { color: colors.primary }]}>
+                {t('recent.seeAll')}
+              </Text>
+            </Pressable>
           </View>
-          {recent.length === 0 ? (
-            <EmptyState icon="bill" title={t('recent.empty')} />
-          ) : (
-            recent.map((tx, index) => (
-              <GroupedRow key={tx.id} first={index === 0} last={index === recent.length - 1}>
-                <TransactionRow
-                  personName={tx.personName}
-                  amountMinor={tx.amountMinor}
-                  direction={tx.direction}
-                  occasionTitle={tx.occasionTitle}
-                  date={tx.date}
-                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-                />
-              </GroupedRow>
-            ))
-          )}
+          {recent.map((tx, index) => (
+            <GroupedRow key={tx.id} first={index === 0} last={index === recent.length - 1}>
+              <TransactionRow
+                personName={tx.personName}
+                amountMinor={tx.amountMinor}
+                direction={tx.direction}
+                occasionTitle={tx.occasionTitle}
+                date={tx.date}
+                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              />
+            </GroupedRow>
+          ))}
         </View>
       </>
     );
@@ -122,7 +137,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: fabClearance }}>
         <HomeHeroCard
           greeting={greeting}
           name={name}
@@ -130,6 +145,8 @@ export default function HomeScreen() {
           alert={health === 'needs_permission' || health === 'failing'}
           owedToMe={owedToMe}
           iOwe={iOwe}
+          loading={loading}
+          nameLoading={nameLoading}
           summaryRef={summaryRef}
           onPressProfile={() => router.push('/(app)/backup' as Href)}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}
@@ -137,18 +154,24 @@ export default function HomeScreen() {
         />
         <View style={styles.lowerContent}>
           <BackupWarning />
+          {!loading && !error && !noTransactions ? <LinkAccountCard link={link} /> : null}
           {body}
         </View>
       </AppScrollView>
-      <Fab ref={addRef} accessibilityLabel={t('common:add.any')} onPress={() => setAdding(true)} />
+      <Fab
+        ref={addRef}
+        accessibilityLabel={t('common:add.any')}
+        label={addFromHere && !showsSteps ? t('common:add.here') : undefined}
+        onPress={() => setAdding(true)}
+      />
       <HomeTour
         ready={!loading && !error}
         scrollRef={scrollRef}
         summaryRef={summaryRef}
-        recentRef={recentRef}
         addRef={addRef}
       />
-      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10). */}
+      {/* Home adds anything: the three adds, each opening its own form (owner, 2026-12-10), then
+            the import from a sheet (Zaki, Dec 28). */}
       <CardSheet
         visible={adding}
         title={t('common:add.any')}
@@ -166,8 +189,16 @@ export default function HomeScreen() {
             }}
           />
         ))}
+        <SettingsRow
+          icon="fileSheet"
+          label={t('common:add.import')}
+          onPress={() => {
+            setAdding(false);
+            router.push('/(app)/sheet-import' as Href);
+          }}
+        />
       </CardSheet>
-      <UpdateSheet blocked={busy || adding} />
+      <UpdateSheet blocked={busy || adding || link.isPending} />
     </View>
   );
 }
@@ -175,9 +206,6 @@ export default function HomeScreen() {
 const useStyles = createStyles((t) => ({
   screen: {
     flex: 1,
-  },
-  content: {
-    paddingBottom: FAB_CLEARANCE,
   },
   lowerContent: {
     padding: spacing.space4,
@@ -210,9 +238,6 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
-  },
-  loading: {
-    paddingVertical: spacing.space8,
   },
   error: {
     alignItems: 'center',

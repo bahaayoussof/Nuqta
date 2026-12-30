@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
+import { tabBarRef } from '@/components/BottomNavigation';
 import { FAB_SIZE } from '@/components/Fab';
 import { radius } from '@/theme/tokens';
 
@@ -10,19 +11,18 @@ import { SectionTour } from './SectionTour';
 type Target = RefObject<ViewInstance | null>;
 
 /**
- * The Home tour: the ليك / عليك summary, recent transactions, add button.
+ * The app's one tour, on Home (Zaki, Dec 28, in place of a tour on each tab): the ليك / عليك
+ * summary, the add button, then the tabs.
  */
 export function HomeTour({
   ready,
   scrollRef,
   summaryRef,
-  recentRef,
   addRef,
 }: {
   ready: boolean;
   scrollRef: RefObject<ScrollViewInstance | null>;
   summaryRef: Target;
-  recentRef: Target;
   addRef: Target;
 }) {
   const { t } = useTranslation('home');
@@ -38,13 +38,6 @@ export function HomeTour({
           body: t('tour.summary.body'),
           scroll: 'top',
         },
-        {
-          target: recentRef,
-          title: t('tour.recent.title'),
-          body: t('tour.recent.body'),
-          radius: radius.lg, // GroupedRow card corners
-          scroll: 'end',
-        },
         // Round button: size/2, so the ring is a true circle. Scrolled to the end, where
         // FAB_CLEARANCE leaves nothing under the button (else a list row shows inside the ring).
         {
@@ -53,6 +46,12 @@ export function HomeTour({
           body: t('tour.add.body'),
           radius: FAB_SIZE / 2,
           scroll: 'end',
+        },
+        {
+          target: tabBarRef,
+          title: t('tour.nav.title'),
+          body: t('tour.nav.body'),
+          radius: radius.lg,
         },
       ]}
     />

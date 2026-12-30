@@ -37,6 +37,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       url: `https://u.expo.dev/${projectId(config)}`,
       checkAutomatically: 'NEVER',
       fallbackToCacheTimeout: 0,
+      // A local Nuqta Dev release never takes the real app's updates (plugins/withDevAppId.js).
+      ...(process.env.NUQTA_DEV_RELEASE === '1' ? { enabled: false } : {}),
     },
     plugins: [
       ...(config.plugins ?? []),

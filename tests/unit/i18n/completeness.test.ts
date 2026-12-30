@@ -104,6 +104,14 @@ const TEMPLATES: Record<string, string[]> = {
   'occasions:row.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.pick.rows.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.inFile.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.footer.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.lost.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.created.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.added.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.addedMany.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.occasions.nth.*': values('first', 'second', 'third', 'fourth', 'other'),
+  'settings:sheetImport.occasions.createNewNth.*': values('third', 'fourth', 'other'),
   'backup:start.foundPersons.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundOccasions.*': values('one', 'two', 'few', 'many'), // countForm
   'backup:start.foundTransactions.*': values('one', 'two', 'few', 'many'), // countForm

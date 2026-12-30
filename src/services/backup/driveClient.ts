@@ -35,6 +35,8 @@ export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
 export const DOWNLOAD_FILE = 'nuqta.download.db';
+/** Far above Drive's error JSON; anything larger on a failed download isn't read. */
+export const MAX_ERROR_BODY_BYTES = 64 * 1024;
 
 export const FOLDER_NAME = 'Nuqta';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -430,7 +432,10 @@ export function createDriveClient(
       // it straight to the file instead. The 401 retry mirrors `call()`: one fresh token, then the
       // error stands. A failed download leaves no file behind, and one past the time limit is
       // cancelled, so it can't write into the next one.
-      const uri = `${FileSystem.documentDirectory ?? ''}SQLite/${DOWNLOAD_FILE}`;
+      if (!FileSystem.documentDirectory) {
+        throw new BackupError('generic', new Error('no document directory'));
+      }
+      const uri = `${FileSystem.documentDirectory}SQLite/${DOWNLOAD_FILE}`;
       const discard = () =>
         FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
       let token = await silentToken();
@@ -460,7 +465,10 @@ export function createDriveClient(
         }
         if (result.status < 200 || result.status >= 300) {
           // A failed download writes Drive's error JSON to the file: read that, not the backup.
-          const body = await FileSystem.readAsStringAsync(uri).catch(() => '');
+          // Only an error's size is read: a part of the backup landed there is not loaded.
+          const landed = await FileSystem.getInfoAsync(uri).catch(() => null);
+          const small = landed?.exists && 'size' in landed && landed.size <= MAX_ERROR_BODY_BYTES;
+          const body = small ? await FileSystem.readAsStringAsync(uri).catch(() => '') : '';
           await discard();
           throw failure(result.status, body);
         }

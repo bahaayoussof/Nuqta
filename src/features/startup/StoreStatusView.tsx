@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
+import { OpeningView } from './OpeningView';
 import { RecoveryActions } from './RecoveryActions';
 import type { StoreGateState } from './useStoreGate';
 
-const BODY: Record<Exclude<StoreGateState, 'ready'>, string> = {
-  opening: 'backup:store.opening',
+const BODY: Record<Exclude<StoreGateState, 'opening' | 'ready'>, string> = {
   failed: 'backup:store.failed',
   upgrade_failed: 'backup:store.upgradeFailed',
   storage_full: 'backup:store.storageFull',
@@ -27,6 +27,8 @@ export function StoreStatusView({
   const { t } = useTranslation();
   const colors = useColors();
   const { fontFamily, typography } = useLanguageTokens();
+  if (state === 'opening') return <OpeningView />;
+
   const textStyle = [
     typography.body,
     { fontFamily, color: colors.textPrimary, textAlign: 'center' as const },
@@ -43,7 +45,6 @@ export function StoreStatusView({
         backgroundColor: colors.background,
       }}
     >
-      {state === 'opening' ? <ActivityIndicator color={colors.textPrimary} /> : null}
       {state === 'update_required' ? (
         <Text
           style={[typography.title, { fontFamily, color: colors.textPrimary, textAlign: 'center' }]}
@@ -55,7 +56,7 @@ export function StoreStatusView({
       <Text style={textStyle} accessibilityLiveRegion="polite">
         {t(BODY[state])}
       </Text>
-      {state === 'opening' ? null : <RecoveryActions state={state} onRetry={onRetry} />}
+      <RecoveryActions state={state} onRetry={onRetry} />
     </View>
   );
 }

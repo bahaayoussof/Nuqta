@@ -2,8 +2,7 @@
   "title": "الأشخاص",
   "searchPlaceholder": "دوّر بالاسم أو القرابة...",
   "filter": {
-    "all": "الكل",
-    "chip": "{{label}} ({{n}})"
+    "all": "الكل"
   },
   "searchClear": "مسح البحث",
   "empty": {
@@ -51,7 +50,6 @@
     "editTitle": "تعديل بيانات الشخص"
   },
   "toast": {
-    "saved": "تم حفظ الشخص",
     "deleted": "تم حذف الشخص"
   },
   "errors": {

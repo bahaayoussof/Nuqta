@@ -23,7 +23,7 @@ import com.google.android.gms.common.AccountPicker
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -35,6 +35,8 @@ import java.util.concurrent.Executor
 private const val REQUEST_AUTHORIZE = 47_201
 private const val REQUEST_CHOOSE_ACCOUNT = 47_202
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
+/** The type some Google versions give the button flow's answer; the same data as the usual one. */
+private const val SIWG_CREDENTIAL_SUFFIX = "TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL"
 
 private class GoogleAuthException(code: String, message: String, cause: Throwable? = null) :
   CodedException(code, message, cause)
@@ -65,31 +67,22 @@ class NuqtaGoogleAuthModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NuqtaGoogleAuth")
 
-    // Google's newer sheet of the accounts on the phone, from the bottom of the screen (Credential
-    // Manager). Like the list below it only answers the chosen email: the ID token that comes with it
-    // is dropped here, and `authorize` asks for Drive. `webClientId` is the project's "Web
-    // application" OAuth client, which Google requires for this sheet; it is not a secret.
-    // E_CANCELLED: the user closed it. E_NO_SHEET: it could not show or finish (no account on the
-    // phone, sign-in prompts turned off, closed too many times in a row, a client not set up), and
-    // the caller opens the list instead.
-    AsyncFunction("chooseAccountInSheet") { webClientId: String, promise: Promise ->
+    // Google's sign-in window, the one behind its "Sign in with Google" button (Credential Manager),
+    // where the user picks the account. Like the list below it only answers the chosen email: the ID
+    // token that comes with it is dropped here, and `authorize` asks for Drive. `webClientId` is the
+    // project's "Web application" OAuth client, which Google requires here; it is not a secret.
+    // E_CANCELLED: the user closed it. E_NO_WINDOW: it could not show or finish (a client not set
+    // up), and the caller opens the list instead.
+    AsyncFunction("chooseAccountInWindow") { webClientId: String, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {
         promise.reject(GoogleAuthException("E_NO_ACTIVITY", "No foreground activity"))
         return@AsyncFunction
       }
       try {
-        // Every account on the phone, and never one picked by itself: after signing out the user
-        // must be able to choose another.
-        val option = GetGoogleIdOption.Builder()
-          .setServerClientId(webClientId)
-          .setFilterByAuthorizedAccounts(false)
-          .setAutoSelectEnabled(false)
-          .build()
+        val option = GetSignInWithGoogleOption.Builder(webClientId).build()
         val request = GetCredentialRequest.Builder()
           .addCredentialOption(option)
-          // With nothing to show it fails at once instead of opening an empty sheet.
-          .setPreferImmediatelyAvailableCredentials(true)
           .build()
         CredentialManager.create(activity).getCredentialAsync(
           activity,
@@ -100,22 +93,22 @@ class NuqtaGoogleAuthModule : Module() {
             override fun onResult(result: GetCredentialResponse) {
               val email = emailOf(result)
               if (email.isNullOrBlank()) {
-                promise.reject(GoogleAuthException("E_NO_SHEET", "The sheet gave no email"))
+                promise.reject(GoogleAuthException("E_NO_WINDOW", "The window gave no email"))
               } else {
                 promise.resolve(email)
               }
             }
 
-            override fun onError(e: GetCredentialException) = promise.reject(sheetError(e))
+            override fun onError(e: GetCredentialException) = promise.reject(windowError(e))
           }
         )
       } catch (e: Exception) {
-        promise.reject(GoogleAuthException("E_NO_SHEET", e.message ?: "Could not show the sheet", e))
+        promise.reject(GoogleAuthException("E_NO_WINDOW", e.message ?: "Could not show the window", e))
       }
     }.runOnQueue(Queues.MAIN)
 
-    // Signing out: Credential Manager forgets the account chosen in the sheet.
-    AsyncFunction("clearSheetChoice") { promise: Promise ->
+    // Signing out: Credential Manager forgets the account chosen in the window.
+    AsyncFunction("clearAccountChoice") { promise: Promise ->
       try {
         CredentialManager.create(context).clearCredentialStateAsync(
           ClearCredentialStateRequest(),
@@ -238,23 +231,25 @@ class NuqtaGoogleAuthModule : Module() {
 
   private fun emailOf(response: GetCredentialResponse): String? {
     val credential = response.credential as? CustomCredential ?: return null
-    if (credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) return null
+    val isGoogle = credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
+      credential.type.endsWith(SIWG_CREDENTIAL_SUFFIX)
+    if (!isGoogle) return null
     // `id` is the account's email (googleid 1.1).
     return GoogleIdTokenCredential.createFrom(credential.data).id
   }
 
   /**
-   * Google also answers "cancelled" when it is not the user who closed the sheet: a client or SHA-1
-   * that is not set up ("Account reauth failed"), or the pause after several closed sheets
+   * Google also answers "cancelled" when it is not the user who closed the window: a client or SHA-1
+   * that is not set up ("Account reauth failed"), or a pause after several closed ones
    * ("temporarily blocked"). Those must open the list, not look like a press that did nothing.
    */
-  private fun sheetError(e: GetCredentialException): CodedException {
+  private fun windowError(e: GetCredentialException): CodedException {
     val message = e.message.orEmpty()
     val closedByUser = e is GetCredentialCancellationException &&
       !message.contains("reauth failed", ignoreCase = true) &&
       !message.contains("temporarily blocked", ignoreCase = true)
     return GoogleAuthException(
-      if (closedByUser) "E_CANCELLED" else "E_NO_SHEET",
+      if (closedByUser) "E_CANCELLED" else "E_NO_WINDOW",
       "${e.javaClass.simpleName}: $message",
       e
     )

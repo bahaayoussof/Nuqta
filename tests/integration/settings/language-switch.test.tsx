@@ -9,7 +9,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import PersonsScreen from '@/app/(app)/(tabs)/persons';
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import TransactionsScreen from '@/app/(app)/(tabs)/transactions';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterSheet } from '@/components/FilterSheet';
 import * as toastModule from '@/hooks/useMutationToast';
 import * as personsModule from '@/features/persons/usePersons';
 import * as transactionsModule from '@/features/transactions/useTransactions';
@@ -163,23 +163,23 @@ describe('Language row (011)', () => {
     expect(texts(tree)).toContain('اللغة');
   });
 
-  test('(c) Transactions keeps its search text and direction filter; chips are translated', async () => {
+  test('(c) Transactions keeps its search text and direction filter; its choices are translated', async () => {
     const tree = await render(<TransactionsScreen />);
     const input = () => tree.root.findByType(TextInput);
     await act(async () => input().props.onChangeText('Om'));
-    await act(async () => tree.root.findByType(FilterChips).props.onSelect('RECEIVED'));
+    await act(async () => tree.root.findByType(FilterSheet).props.onSelect('RECEIVED'));
     const list = tree.root.findByType(ScrollView).instance;
 
     await switchTo('en');
 
     expect(input().props.value).toBe('Om');
-    expect(tree.root.findByType(FilterChips).props.selected).toBe('RECEIVED');
+    expect(tree.root.findByType(FilterSheet).props.selected).toBe('RECEIVED');
     expect(tree.root.findByType(ScrollView).instance).toBe(list);
-    const chipLabels = tree.root
-      .findByType(FilterChips)
+    const filterLabels = tree.root
+      .findByType(FilterSheet)
       .props.options.map((o: { label: string }) => o.label);
-    expect(chipLabels.join(' ')).toMatch(/Received/);
-    expect(chipLabels.join(' ')).not.toMatch(/استلمت/);
+    expect(filterLabels.join(' ')).toMatch(/Received/);
+    expect(filterLabels.join(' ')).not.toMatch(/استلمت/);
   });
 
   test('(d) Persons keeps its search text', async () => {

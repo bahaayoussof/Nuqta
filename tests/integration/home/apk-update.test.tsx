@@ -12,10 +12,12 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import {
   APK_CHECK_INTERVAL_MS,
+  DOWNLOAD_PROGRESS_MS,
   isNewer,
   HASH_FETCH_TIMEOUT_MS,
   parseSha256File,
   pickRelease,
+  APP_DOWNLOAD_TIMEOUT_MS,
   RELEASES_URL,
   resetApkUpdate,
   STUCK_INSTALL_MS,
@@ -686,6 +688,24 @@ test('a failed download shows Try again, which downloads again', async () => {
   expect(useApkUpdate.getState().phase).toBe('downloaded');
 });
 
+test('a download inside the app that never ends is cancelled and offers Try again', async () => {
+  const cancel = jest.fn(async () => undefined);
+  mockCreateDownload.mockImplementationOnce(() => ({
+    downloadAsync: () => new Promise(() => undefined),
+    cancelAsync: cancel,
+  }));
+  await show();
+  jest.useFakeTimers();
+  await act(async () => tree!.root.findByType(Button).props.onPress());
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(APP_DOWNLOAD_TIMEOUT_MS);
+  });
+  jest.useRealTimers();
+  await flush();
+  expect(cancel).toHaveBeenCalled();
+  expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
+});
+
 test('an APK already downloaded earlier is not downloaded again', async () => {
   mockInfo.mockResolvedValue({ exists: true, size: 27_000_000 });
   await show();
@@ -984,5 +1004,92 @@ describe('checking again (Dec 26: a check with no internet held the card for a d
     await appGoes('background');
     await appGoes('active');
     expect(texts()).toEqual(AVAILABLE);
+  });
+});
+
+// Zaki, Dec 26: from 1.2.0 Android's DownloadManager downloads the APK, so leaving or closing the
+// app doesn't cut it off.
+describe("Android's download manager (APKs from 1.2.0)", () => {
+  const native = mockUpdater as typeof mockUpdater & {
+    downloadApk?: jest.Mock;
+    hasDownload?: jest.Mock;
+    downloadedBytes?: jest.Mock;
+    clearDownloads?: jest.Mock;
+  };
+  const path = 'file:///cache/nuqta-1.0.2.apk';
+
+  beforeEach(() => {
+    native.downloadApk = jest.fn(async () => undefined);
+    native.hasDownload = jest.fn(() => false);
+    native.downloadedBytes = jest.fn(() => -1);
+    native.clearDownloads = jest.fn();
+  });
+
+  afterEach(() => {
+    delete native.downloadApk;
+    delete native.hasDownload;
+    delete native.downloadedBytes;
+    delete native.clearDownloads;
+  });
+
+  test('Update hands the APK to Android, and it installs on leave as before', async () => {
+    await show();
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledWith(APK, path, 'Nuqta 1.0.2');
+    expect(mockCreateDownload).not.toHaveBeenCalled();
+    expect(useApkUpdate.getState()).toMatchObject({ phase: 'downloaded', fileUri: path });
+    await goTo('/');
+    await appGoes('background');
+    expect(mockUpdater.installApk).toHaveBeenCalledWith(path);
+  });
+
+  test('a download Android still holds is taken up on the next launch, with no new tap', async () => {
+    native.hasDownload!.mockReturnValue(true);
+    await show();
+    expect(native.hasDownload).toHaveBeenCalledWith('Nuqta 1.0.2');
+    expect(native.downloadApk).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual([]);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('the row fills from what Android says it has in', async () => {
+    let finish!: () => void;
+    native.downloadApk!.mockReturnValueOnce(new Promise<void>((r) => (finish = r)));
+    native.downloadedBytes!.mockReturnValue(16_740_000);
+    await show();
+    await press();
+    await act(async () => new Promise((r) => setTimeout(r, DOWNLOAD_PROGRESS_MS + 100)));
+    expect(native.downloadedBytes).toHaveBeenCalledWith('Nuqta 1.0.2');
+    expect(texts()).toEqual(coming('جاري التحميل 62%'));
+    await act(async () => finish());
+    await flush();
+  });
+
+  test('a failed download shows Try again', async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('failed'), { code: 'E_DOWNLOAD' }),
+    );
+    await show();
+    await press();
+    expect(texts()).toEqual(failed(FAILED_DOWNLOAD));
+    await press();
+    expect(native.downloadApk).toHaveBeenCalledTimes(2);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test("with Android's download service off, the app downloads it itself", async () => {
+    native.downloadApk!.mockRejectedValueOnce(
+      Object.assign(new Error('off'), { code: 'E_UNAVAILABLE' }),
+    );
+    await show();
+    await press();
+    expect(mockCreateDownload).toHaveBeenCalledWith(APK, path);
+    expect(useApkUpdate.getState().phase).toBe('downloaded');
+  });
+
+  test('once up to date, the downloads Android holds are dropped', async () => {
+    mockUpdater.versionName.mockReturnValue('1.0.2');
+    await show();
+    expect(native.clearDownloads).toHaveBeenCalledTimes(1);
   });
 });

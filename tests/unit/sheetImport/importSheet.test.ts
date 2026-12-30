@@ -89,6 +89,18 @@ it('makes a new person for an existing name when asked', async () => {
   expect(persons.filter((p) => p.name === 'هدى')).toHaveLength(2);
 });
 
+it('refuses an item with no amount before writing anything', () => {
+  const item = {
+    line: 2,
+    name: 'سعاد',
+    date: '2026-12-01',
+    direction: 'PAID' as const,
+    amountMinor: null,
+    note: '',
+  };
+  expect(() => planChanges([item as never])).toThrow('failed');
+});
+
 it('saves nothing when one write fails', async () => {
   const items = await itemsFor('الاسم,دفعت,استلمت\nسامي,500,\nكريم,100,');
   const { changes } = planChanges(items);

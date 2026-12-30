@@ -1,13 +1,14 @@
-import { useState, type Ref } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { Icon, type IconName } from '@/components/Icon';
+import { Bone } from '@/components/Skeleton';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, radius, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
-import { OccasionCaption } from './OccasionCaption';
+import { OccasionCaption } from '@/components/OccasionCaption';
 
 export interface OccasionListHeroProps {
   /** Why this one is on top: the next occasion, or the latest. */
@@ -21,9 +22,6 @@ export interface OccasionListHeroProps {
   /** The count in words. */
   countLabel: string;
   onPress: () => void;
-  ref?: Ref<ViewInstance>;
-  /** Coach-mark target: the total and the count; nothing without transactions. */
-  totalRef?: Ref<ViewInstance>;
 }
 
 /**
@@ -40,8 +38,6 @@ export function OccasionListHero({
   count,
   countLabel,
   onPress,
-  ref,
-  totalRef,
 }: OccasionListHeroProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -55,7 +51,6 @@ export function OccasionListHero({
 
   return (
     <Pressable
-      ref={ref}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[
@@ -103,7 +98,7 @@ export function OccasionListHero({
           <Icon name={iconName} size={icon.size} color={text.strong} />
         </View>
         {count > 0 ? (
-          <View ref={totalRef} collapsable={false} style={styles.bottom}>
+          <View style={styles.bottom}>
             <Text
               style={[styles.amount, { color: text.strong }]}
               numberOfLines={1}
@@ -119,6 +114,43 @@ export function OccasionListHero({
         )}
       </View>
     </Pressable>
+  );
+}
+
+/** The card on top before its occasion is read: the same background, bones for the rest. */
+export function OccasionListHeroSkeleton() {
+  const styles = useStyles();
+  const colors = useColors();
+  const isDark = useElevationScheme() === 'dark';
+  const { width } = useWindowDimensions();
+  const [size, setSize] = useState({ width, height: 180 });
+  return (
+    <View
+      testID="occasion-hero-skeleton"
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setSize({ width: w, height: h });
+      }}
+      style={[
+        styles.card,
+        { backgroundColor: isDark ? '#121A24' : colors.heroEnd },
+        isDark && styles.cardDark,
+      ]}
+    >
+      <HeroBackground width={size.width} height={size.height} />
+      <View style={styles.top}>
+        <View style={styles.identity}>
+          <Bone width={76} height={10} line={18} />
+          <Bone width={132} height={18} line={28} />
+          <Bone width={104} height={10} line={18} />
+        </View>
+        <Bone width={icon.size} height={icon.size} radius={radius.DEFAULT} />
+      </View>
+      <View style={styles.bottom}>
+        <Bone width={136} height={32} line={40} radius={radius.md} />
+        <Bone width={66} height={10} />
+      </View>
+    </View>
   );
 }
 

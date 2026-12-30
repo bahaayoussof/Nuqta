@@ -1,11 +1,11 @@
-import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { BalanceStatus } from '@/lib/balance';
 import { formatAmount } from '@/lib/money';
 
 import type { BadgeTone } from '@/components/Badge';
+import { Bone } from '@/components/Skeleton';
 import {
   type ColorRole,
   createStyles,
@@ -43,8 +43,6 @@ export interface PersonRowProps {
   status: BalanceStatus;
   onPress?: () => void;
   accessibilityLabel?: string;
-  /** The card itself (its margin excluded), e.g. a coach-mark target. */
-  ref?: Ref<ViewInstance>;
 }
 
 export function PersonRow({
@@ -54,7 +52,6 @@ export function PersonRow({
   status,
   onPress,
   accessibilityLabel,
-  ref,
 }: PersonRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -68,7 +65,6 @@ export function PersonRow({
 
   return (
     <Pressable
-      ref={ref}
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole="button"
@@ -109,6 +105,24 @@ export function PersonRow({
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/** Widths of the name's bone, row by row. */
+const NAME_WIDTHS = [121, 95, 141, 85, 105];
+
+/** A `PersonRow` not read yet. */
+export function PersonRowSkeleton({ index }: { index: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={[styles.row, { backgroundColor: colors.surface }]}>
+      <View style={styles.identity}>
+        <Bone width={NAME_WIDTHS[index % NAME_WIDTHS.length]} height={13} line={22} />
+        <Bone width={66} height={10} line={16} />
+      </View>
+      <Bone width={52} height={13} />
+    </View>
   );
 }
 

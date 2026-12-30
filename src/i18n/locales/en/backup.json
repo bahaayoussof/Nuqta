@@ -42,7 +42,6 @@
     "twoDays": "Last backup: 2 days ago",
     "yesterday": "Last backup: yesterday, {{time}}"
   },
-  "otherAccount": "Another or new account",
   "reasons": {
     "drive": "Google Drive error",
     "driveFull": "Google Drive is full",
@@ -131,7 +130,6 @@
     "mail": "The app can't open my data.\nState: {{state}}\nApp version: {{version}}\nAndroid: {{os}}",
     "mailSubject": "Nuqta: my data doesn't open",
     "mailUnavailable": "There's no email app on this phone. Write to us at {{email}}.",
-    "opening": "Getting your data ready…",
     "restore": "Restore from Google Drive",
     "restoreBody": "Made {{date}}, with {{persons}}, {{occasions}} and {{transactions}}. It opens in place of the data that doesn't open, and the old file stays on the phone.",
     "retry": "Try again",

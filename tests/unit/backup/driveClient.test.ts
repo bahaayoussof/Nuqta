@@ -8,6 +8,7 @@ import {
   REQUEST_TIMEOUT_MS,
   DOWNLOAD_FILE,
   MAX_BACKUP_DOWNLOAD_BYTES,
+  MAX_ERROR_BODY_BYTES,
   UPLOAD_CHUNK_BYTES,
   type DriveBackup,
   type FetchLike,
@@ -470,6 +471,17 @@ test('a download that lands past 50MB is deleted and refused', async () => {
   await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
     code: 'corrupt',
   });
+  expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+});
+
+test('a failed download reads only an error-sized file, never a part of the backup', async () => {
+  const { drive } = setup([]);
+  mockDownloadAsync.mockResolvedValueOnce({ status: 500 });
+  mockGetInfoAsync.mockResolvedValueOnce({ exists: true, size: MAX_ERROR_BODY_BYTES + 1 });
+  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toBeInstanceOf(
+    BackupError,
+  );
+  expect(mockReadAsStringAsync).not.toHaveBeenCalled();
   expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
 });
 

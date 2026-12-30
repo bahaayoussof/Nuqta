@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFlatList } from '@/components/AppFlatList';
@@ -9,19 +9,23 @@ import { Button } from '@/components/Button';
 import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
+import { RowCard } from '@/components/RowCard';
+import { SkeletonGroup } from '@/components/Skeleton';
+import { TransactionRowSkeleton } from '@/components/TransactionRow';
 import { type IconName } from '@/components/Icon';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
 import { SortButton } from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { TransactionCard } from '@/components/TransactionCard';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/tokens';
 import { useProfile } from '@/features/profile/useProfile';
 import { callPerson } from '@/features/persons/callPerson';
 import { DeletePersonSheet } from '@/features/persons/DeletePersonSheet';
 import { personSubtitle } from '@/features/persons/subtitle';
 import { useMutationToast } from '@/hooks/useMutationToast';
-import { personsMutationKeys, useArchivePerson, usePerson } from '@/features/persons/usePersons';
+import { useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { deriveTotals } from '@/lib/balance';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
@@ -40,13 +44,19 @@ export default function PersonDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { person, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
-    usePerson(id);
+  const {
+    person,
+    transactions,
+    transactionsFailed,
+    retryTransactions,
+    loading: reading,
+    error,
+    retry,
+  } = usePerson(id);
+  const loading = useSkeleton(reading);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const saved = useMutationToast(personsMutationKeys.save);
-  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
   const [callFailed, showCallFailed] = useTimedFlag();
   const phone = person?.phone;
@@ -81,7 +91,21 @@ export default function PersonDetailsScreen() {
   let body;
   let footer = null;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.state} />;
+    body = (
+      <>
+        <PersonHeroCard loading name="" totals={null} currencyLabel={currencyLabel} />
+        <View style={styles.historyHeader}>
+          <CountedTitle title={t('history.title')} count={0} />
+        </View>
+        <SkeletonGroup>
+          {[0, 1, 2, 3, 4].map((index) => (
+            <RowCard key={index}>
+              <TransactionRowSkeleton index={index} />
+            </RowCard>
+          ))}
+        </SkeletonGroup>
+      </>
+    );
   } else if (error || !person) {
     const notFound = error === 'errors.notFound';
     body = (
@@ -160,7 +184,7 @@ export default function PersonDetailsScreen() {
           accessibilityLabel={t('details.back')}
           onPress={back}
         />
-        {person ? (
+        {person && !loading ? (
           <View style={styles.topBarTrailing}>
             {person.archivedAt ? null : (
               <HeaderCircleButton
@@ -208,9 +232,7 @@ export default function PersonDetailsScreen() {
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={callFailed} message={t('details.callFailed')} variant="error" />
-          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
           <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         </ToastOverlay>
       </View>
@@ -286,8 +308,5 @@ const useStyles = createStyles((t) => ({
   delete: {
     marginTop: 'auto',
     paddingTop: FAB_CLEARANCE - spacing.space4,
-  },
-  state: {
-    paddingVertical: spacing.space8,
   },
 }));

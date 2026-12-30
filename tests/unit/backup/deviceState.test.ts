@@ -157,14 +157,45 @@ test('two writes at once keep both changes', async () => {
   });
 });
 
-test("a failed read never replaces the phone's id", async () => {
+test('a Keystore that cannot be written is reported once, and the account is kept', async () => {
+  jest.mocked(Sentry.captureException).mockClear();
+  keystore.failWrites();
+  await writeBackupState({ linkedEmail: EMAIL });
+  await writeBackupState({ linkedName: 'Me' });
+  expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  expect((await readBackupState()).linkedEmail).toBe(EMAIL);
+  keystore.works();
+});
+
+test('a failed read answers with the same id, and never replaces it', async () => {
   const id = await getDeviceId();
+  restart();
+  keystore.failReads();
+  expect(await getDeviceId()).toBe(id);
+  keystore.works();
+  restart();
+  expect(await getDeviceId()).toBe(id);
+});
+
+test('an id made before there was a copy gets one, and survives a failed read', async () => {
+  const id = await getDeviceId();
+  await AsyncStorage.removeItem('nuqta.deviceId'); // as an earlier build left it
+  restart();
+  expect(await getDeviceId()).toBe(id);
+  restart();
+  keystore.failReads();
+  expect(await getDeviceId()).toBe(id);
+});
+
+test('a failed read with no copy: one stand-in, and the Keystore id once it reads again', async () => {
+  const id = await getDeviceId();
+  await AsyncStorage.removeItem('nuqta.deviceId');
   restart();
   keystore.failReads();
   const standIn = await getDeviceId();
   expect(standIn).not.toBe(id);
   restart();
-  expect(await getDeviceId()).toBe(standIn); // one stand-in, not a new id at every start
+  expect(await getDeviceId()).toBe(standIn); // not a new id at every start
   keystore.works();
   restart();
   expect(await getDeviceId()).toBe(id);

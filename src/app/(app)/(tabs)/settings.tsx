@@ -1,18 +1,20 @@
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
+import { useTabBarClearance } from '@/components/BottomNavigation';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { FormGroup } from '@/components/FormGroup';
 import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { Toggle } from '@/components/Toggle';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import { SettingsHero } from '@/features/settings/SettingsHero';
 import { backupNote } from '@/features/backup/backupNote';
@@ -23,8 +25,12 @@ import {
   useBackupState,
   useUnsavedChanges,
 } from '@/features/backup/useBackup';
-import { SectionTour, useResetTours } from '@/features/onboarding/SectionTour';
+import {
+  useNotificationsState,
+  useSetNotifications,
+} from '@/features/notifications/useNotifications';
 import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
+import { UpdateRow } from '@/features/updates/UpdateRow';
 import type { AppearanceChoice } from '@/features/settings/appearance';
 import type { AppLanguage } from '@/features/settings/language';
 import { useAppearance, useSetAppearance } from '@/features/settings/useAppearance';
@@ -36,15 +42,16 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
 /**
  * Settings (010, DESIGN.md §35): root header with the title only, then the account hero with the
  * last backup in it, the preferences, "Your data" with import from a sheet and export to one (the
- * export saves from its row), the rows about the app (with its tour again), and last, on its own,
- * a red "Delete account" row (a sheet whose confirm is held for two seconds). Rows of 46, gaps of
- * 12 and 4 under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B).
- * Language switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google
- * account and backup screen. The very last line is the app's version, as About reads it, with no
- * update number (Zaki, Dec 26).
+ * export saves from its row), "The app" with the update row and About, and last, "Delete account"
+ * as red words alone (a sheet whose confirm is held for two seconds). Rows of 46, gaps of 12 and 4
+ * under headings, so that it shows whole on a 360 × 800 dp phone (Zaki, Dec 25, look B). Language
+ * switches the whole app live (011 contracts/language-ui.md §1). The hero opens the Google account
+ * and backup screen. The app tour and the privacy policy are on About, and help is its "Contact"
+ * (Zaki, Dec 27). No row has an icon; the account hero keeps its picture (Zaki, Dec 28).
  */
 export default function SettingsScreen() {
   const styles = useStyles();
+  const tabBarClearance = useTabBarClearance();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
@@ -54,10 +61,10 @@ export default function SettingsScreen() {
   const { data: backupState } = useBackupState();
   const identity = useAccountIdentity();
   const actions = useBackupActions();
-  const resetTours = useResetTours();
-  const themeRef = useRef<ViewInstance>(null);
-  const replayRef = useRef<ViewInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const notifications = useNotificationsState().data;
+  const setNotifications = useSetNotifications();
+  const notificationsOn = notifications?.status === 'on';
+  const notificationsBlocked = notifications?.status === 'blocked';
   // "today" / "N days ago", and whether something here is not backed up yet, are read again each
   // time the tab comes into view: it stays mounted while people and transactions change elsewhere.
   const [now, setNow] = useState(() => Date.now());
@@ -95,7 +102,12 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <AppScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: tabBarClearance + spacing.space2 },
+        ]}
+      >
         {/* The account leads the page, with the last backup in it (Zaki, Dec 25). */}
         <SettingsHero
           title={identity.name || t('settings:rows.account')}
@@ -107,28 +119,25 @@ export default function SettingsScreen() {
           <Section title={t('settings:sections.preferences')}>
             <FormGroup>
               {[
-                <View key="appearance" ref={themeRef} collapsable={false}>
-                  <PreferenceRow
-                    icon="palette"
-                    label={t('settings:rows.appearance')}
-                    control={
-                      <SegmentedControl<AppearanceChoice>
-                        size="compact"
-                        allowFontScaling
-                        options={APPEARANCE_CHOICES.map((value) => ({
-                          value,
-                          label: t(`settings:appearance.${value}`),
-                        }))}
-                        selected={appearance.data ?? 'system'}
-                        onSelect={(choice) => setAppearance.mutate(choice)}
-                        accessibilityLabel={t('settings:rows.appearance')}
-                      />
-                    }
-                  />
-                </View>,
+                <PreferenceRow
+                  key="appearance"
+                  label={t('settings:rows.appearance')}
+                  control={
+                    <SegmentedControl<AppearanceChoice>
+                      size="compact"
+                      allowFontScaling
+                      options={APPEARANCE_CHOICES.map((value) => ({
+                        value,
+                        label: t(`settings:appearance.${value}`),
+                      }))}
+                      selected={appearance.data ?? 'system'}
+                      onSelect={(choice) => setAppearance.mutate(choice)}
+                      accessibilityLabel={t('settings:rows.appearance')}
+                    />
+                  }
+                />,
                 <PreferenceRow
                   key="language"
-                  icon="language"
                   label={t('settings:rows.language')}
                   control={
                     <SegmentedControl<AppLanguage>
@@ -145,6 +154,34 @@ export default function SettingsScreen() {
                     />
                   }
                 />,
+                // One switch for both notifications (1.2.0, Zaki Dec 26), with no words under it
+                // (Zaki, Dec 28). Blocked by Android: the switch shows off, and turning it on opens
+                // Android's settings for Nuqta.
+                <SettingsRow
+                  short
+                  key="notifications"
+                  label={t('settings:rows.notifications')}
+                  trailing={
+                    <Toggle
+                      // It moves at the tap and stays bright while the choice saves; the saved
+                      // state (off again if Android refused) follows (Zaki, Dec 28).
+                      value={
+                        setNotifications.isPending
+                          ? (setNotifications.variables ?? notificationsOn)
+                          : notificationsOn
+                      }
+                      disabled={!notifications}
+                      accessibilityLabel={
+                        notificationsBlocked
+                          ? `${t('settings:rows.notifications')}, ${t('settings:notifications.blockedHint')}`
+                          : t('settings:rows.notifications')
+                      }
+                      onChange={(on) => {
+                        if (!setNotifications.isPending) setNotifications.mutate(on);
+                      }}
+                    />
+                  }
+                />,
               ]}
             </FormGroup>
           </Section>
@@ -155,14 +192,12 @@ export default function SettingsScreen() {
                 <SettingsRow
                   short
                   key="import"
-                  icon="import"
                   label={t('settings:rows.import')}
                   onPress={() => router.push('/(app)/sheet-import' as Href)}
                 />,
                 <SettingsRow
                   short
                   key="export"
-                  icon="export"
                   label={t('settings:rows.export')}
                   caption={notebookExport.exportRow.caption}
                   onPress={notebookExport.exportRow.onPress}
@@ -170,61 +205,29 @@ export default function SettingsScreen() {
               ]}
             </FormGroup>
           </Section>
-          <Section title={t('settings:sections.help')}>
+          <Section title={t('settings:sections.app')}>
             <FormGroup>
               {[
+                <UpdateRow key="update" version={version} />,
                 <SettingsRow
                   short
                   key="about"
-                  icon="book"
                   label={t('settings:rows.about')}
                   onPress={() => router.push('/(app)/about' as Href)}
-                />,
-                // Under About, not in the first card, where it was tapped by mistake (owner, Dec 17).
-                <View key="homeTour" ref={replayRef} collapsable={false}>
-                  <SettingsRow
-                    short
-                    icon="info"
-                    label={t('settings:rows.homeTour')}
-                    onPress={() => {
-                      // Every section's tour shows again; Home's runs first.
-                      resetTours();
-                      router.navigate('/(app)/(tabs)' as Href);
-                    }}
-                  />
-                </View>,
-                <SettingsRow
-                  short
-                  key="support"
-                  icon="support"
-                  label={t('settings:rows.support')}
-                  onPress={() => router.push('/(app)/support' as Href)}
-                />,
-                <SettingsRow
-                  short
-                  key="privacy"
-                  icon="shield"
-                  label={t('settings:rows.privacy')}
-                  onPress={() => router.push('/(app)/privacy' as Href)}
                 />,
               ]}
             </FormGroup>
           </Section>
-          {/* Danger zone: one red row on its own at the very bottom, no heading (owner, Dec 17). */}
-          <FormGroup>
-            <SettingsRow
-              short
-              icon="alert"
-              destructive
-              label={t('settings:rows.deleteAccount')}
-              onPress={() => setConfirmDelete(true)}
-            />
-          </FormGroup>
-          {version ? (
-            <Text style={[styles.version, { color: colors.textMuted }]}>
-              {t('settings:versionLine', { version })}
+          {/* Danger zone: red words alone at the very bottom, no card or icon (Zaki, Dec 27). */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfirmDelete(true)}
+            style={styles.delete}
+          >
+            <Text style={[styles.deleteLink, { color: colors.destructive }]}>
+              {t('settings:rows.deleteAccount')}
             </Text>
-          ) : null}
+          </Pressable>
         </View>
       </AppScrollView>
       {notebookExport.sheet}
@@ -276,27 +279,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </BottomSheet>
-      <SectionTour
-        id="settings"
-        ready
-        scrollRef={scrollRef}
-        steps={[
-          {
-            target: themeRef,
-            title: t('common:tour.settings.theme.title'),
-            body: t('common:tour.settings.theme.body'),
-            radius: radius.lg, // FormGroup card corners
-            scroll: 'top',
-          },
-          {
-            target: replayRef,
-            title: t('common:tour.settings.replay.title'),
-            body: t('common:tour.settings.replay.body'),
-            radius: radius.lg,
-            scroll: 'end', // on a small screen the row can sit below the fold
-          },
-        ]}
-      />
     </View>
   );
 }
@@ -354,12 +336,16 @@ const useStyles = createStyles((t) => ({
   },
   holdRow: { flexDirection: 'row', gap: spacing.space3 },
   holdSlot: { flex: 1 },
-  // The app's version under everything, small and centred (Zaki, Dec 26).
-  version: {
+  delete: {
     alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.space4,
+  },
+  deleteLink: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-    fontWeight: t.typography.caption.fontWeight,
+    fontSize: t.typography.bodyStrong.fontSize,
+    lineHeight: t.typography.bodyStrong.lineHeight,
+    fontWeight: '500',
   },
 }));

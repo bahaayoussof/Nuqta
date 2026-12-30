@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nuqta",
     "slug": "nuqta",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "icon": "./assets/images/icon.png",
     "scheme": "nuqta",
     "orientation": "portrait",
@@ -37,8 +37,16 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#16A34A"
+        }
+      ],
       "./plugins/withDataExtractionRules",
-      "./plugins/withAndroidBuildSettings"
+      "./plugins/withAndroidBuildSettings",
+      "./plugins/withDevAppId"
     ],
     "experiments": {
       "typedRoutes": true

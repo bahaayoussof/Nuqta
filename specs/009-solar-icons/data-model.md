@@ -69,7 +69,8 @@ aliased (for example `HomeIcon as HomeBoldIcon`), because both styles export the
 | `refresh` | RefreshCw | 31 | broken/refresh | — |
 | `search` | Search | 32 | broken/magnifier | — |
 | `settings` | Settings | 33 | broken/settings | bold/settings |
-| `filter` | SlidersHorizontal | 34 | broken/tuning-4 (closest) | — |
+| `filter` | SlidersHorizontal | 34 | broken/tuning-2 (owner, 2026-12-30) | — |
+| `columns` | (import review header) | 34 | broken/tuning-4 | — |
 | `note` | SquarePen | 35 | broken/pen-new-square | — |
 | `tag` | Tag | 36 | broken/tag | — |
 | `user` | User | 37 | broken/user | — |

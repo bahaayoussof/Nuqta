@@ -98,6 +98,13 @@ const withRows = () => {
     transactions: [],
     counts: { all: 1, RECEIVED: 1, PAID: 0 },
   } as never);
+  jest.spyOn(occasionsModule, 'useOccasionsPage').mockReturnValue({
+    ...list,
+    ...page,
+    featured: null,
+    occasions: [],
+    totalAll: 1,
+  } as never);
 };
 
 test.each([
@@ -105,7 +112,7 @@ test.each([
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
   ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
 ] as const)('%s: FAB adds straight away; no header add button', (_ns, Screen, key, href) => {
-  // People and Transactions add straight away once they have something; empty is below.
+  // Each adds straight away once it has something; empty is below.
   withRows();
   const tree = render(<Screen />);
   // No compact add button in the header (its old `add` label was removed with it).
@@ -120,7 +127,7 @@ test.each([
   expect(mockPush.mock.calls).toEqual([[href]]);
 });
 
-test('home: FAB opens the sheet with the three adds; a row opens its form', () => {
+test('home: FAB opens the sheet with the three adds and the import; a row opens its screen', () => {
   const tree = render(<HomeScreen />);
   const labels = ['transaction', 'person', 'occasion'].map((k) => i18n.t(`common:add.${k}`));
   expect(labels).toEqual(['معاملة', 'شخص', 'مناسبة']);
@@ -129,18 +136,24 @@ test('home: FAB opens the sheet with the three adds; a row opens its form', () =
   act(() => tree.root.findByType(Fab).props.onPress());
   expect(tree.root.findByType(Fab).props.accessibilityLabel).toBe('إضافة');
   expect(sheet().props.visible).toBe(true);
-  const rows = sheet().findAllByType(SettingsRow);
-  expect(rows.map((r) => r.props.label)).toEqual(labels);
-  act(() => rows[1].props.onPress());
-  expect(mockPush.mock.calls).toEqual([['/person/new']]);
+  const rows = () => sheet().findAllByType(SettingsRow);
+  // Zaki, Dec 28: the import stays under the three adds, with a sheet icon.
+  expect(rows().map((r) => r.props.label)).toEqual([...labels, 'استورد من شيت']);
+  expect(rows()[3].props.icon).toBe('fileSheet');
+  act(() => rows()[1].props.onPress());
   expect(sheet().props.visible).toBe(false);
+  act(() => tree.root.findByType(Fab).props.onPress());
+  act(() => rows()[3].props.onPress());
+  expect(sheet().props.visible).toBe(false);
+  expect(mockPush.mock.calls).toEqual([['/person/new'], ['/(app)/sheet-import']]);
 });
 
-// Zaki, Dec 26: an empty People or Transactions list has no buttons; its FAB opens a sheet with
-// the normal add or an import from a sheet.
+// Zaki, Dec 26 (Occasions: Dec 27): an empty list has no buttons; its FAB opens a sheet with the
+// normal add or an import from a sheet.
 test.each([
   ['persons', PersonsScreen, 'person', '/person/new'],
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
+  ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
 ] as const)('%s, empty: FAB opens the sheet with add and import', (_ns, Screen, key, href) => {
   const tree = render(<Screen />);
   const state = tree.root.findByType(StateView);
@@ -154,6 +167,7 @@ test.each([
   expect(sheet().props.visible).toBe(true);
   const rows = () => sheet().findAllByType(SettingsRow);
   expect(rows().map((r) => r.props.label)).toEqual([i18n.t(`common:add.${key}`), 'استورد من شيت']);
+  expect(rows()[1].props.icon).toBe('fileSheet');
   act(() => rows()[0].props.onPress());
   expect(sheet().props.visible).toBe(false);
   open();

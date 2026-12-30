@@ -1,21 +1,24 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
+import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
-import { OccasionListHero } from '@/features/occasions/OccasionListHero';
-import { OccasionRow } from '@/features/occasions/OccasionRow';
+import { OccasionListHero, OccasionListHeroSkeleton } from '@/features/occasions/OccasionListHero';
+import { OccasionRow, OccasionRowSkeleton } from '@/features/occasions/OccasionRow';
 import { SearchInput } from '@/components/SearchInput';
+import { SkeletonGroup } from '@/components/Skeleton';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { useSkeleton } from '@/hooks/useSkeleton';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
-import { SectionTour } from '@/features/onboarding/SectionTour';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
+import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { countForm } from '@/lib/countForm';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
@@ -48,29 +51,17 @@ const OccasionListRow = memo(function OccasionListRow({
   first,
   last,
   onOpen,
-  cardRef,
-  totalRef,
 }: {
   occasion: OccasionPageItem;
   first: boolean;
   last: boolean;
   onOpen: (id: string) => void;
-  /** Tour targets, on the first row when no occasion is on top: the card, its total and count. */
-  cardRef?: RefObject<ViewInstance | null>;
-  totalRef?: RefObject<ViewInstance | null>;
 }) {
   const shown = useOccasionProps()(occasion);
-  const row = (
+  return (
     <GroupedRow first={first} last={last}>
-      <OccasionRow {...shown} onPress={() => onOpen(occasion.id)} totalRef={totalRef} />
+      <OccasionRow {...shown} onPress={() => onOpen(occasion.id)} />
     </GroupedRow>
-  );
-  return cardRef ? (
-    <View ref={cardRef} collapsable={false}>
-      {row}
-    </View>
-  ) : (
-    row
   );
 });
 
@@ -83,6 +74,7 @@ const OccasionListRow = memo(function OccasionListRow({
  */
 export default function OccasionsScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
@@ -98,27 +90,41 @@ export default function OccasionsScreen() {
     occasions,
     total,
     totalAll,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = useOccasionsPage({ query: deferredQuery, today });
+  const loading = useSkeleton(reading);
   const occasionProps = useOccasionProps();
 
-  // "تم حفظ المناسبة" / "تم حذف المناسبة" after returning from a save or a delete.
-  const saved = useMutationToast(occasionsMutationKeys.save);
+  // "تم حذف المناسبة" after returning from a delete. A save says nothing: the list shows it (Zaki, Dec 28).
   const deleted = useMutationToast(occasionsMutationKeys.archive);
 
-  const addOccasion = () => router.push('/occasion/new' as Href);
-  const addRef = useRef<ViewInstance>(null);
-  const cardRef = useRef<ViewInstance>(null);
-  const totalRef = useRef<ViewInstance>(null);
+  const openAddOccasion = () => router.push('/occasion/new' as Href);
+  // With nothing listed yet, the FAB offers the import too.
+  const [adding, setAdding] = useState(false);
+  const empty = !loading && !error && totalAll === 0;
+  const { hint, dismiss } = useAddHint('occasions', empty);
+  const addOccasion = () => {
+    dismiss();
+    if (empty) setAdding(true);
+    else openAddOccasion();
+  };
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4].map((index) => (
+          <GroupedRow key={index} first={index === 0} last={index === 4}>
+            <OccasionRowSkeleton index={index} />
+          </GroupedRow>
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
@@ -145,9 +151,6 @@ export default function OccasionsScreen() {
   const rows = !loading && !error && occasions.length > 0 ? occasions : [];
   const onTop = !loading && !error ? featured : null;
   const nothing = !onTop && rows.length === 0;
-  // The tour points at the card on top, or at the first row when there is none.
-  const firstShown = onTop ?? rows[0];
-  const rowsFirst = !onTop;
   const lastIndex = rows.length - 1;
   const openOccasion = useCallback(
     (id: string) => router.push(`/occasion/${id}` as Href),
@@ -160,11 +163,9 @@ export default function OccasionsScreen() {
         first={index === 0}
         last={index === lastIndex}
         onOpen={openOccasion}
-        cardRef={rowsFirst && index === 0 ? cardRef : undefined}
-        totalRef={rowsFirst && index === 0 ? totalRef : undefined}
       />
     ),
-    [lastIndex, openOccasion, rowsFirst],
+    [lastIndex, openOccasion],
   );
 
   return (
@@ -174,7 +175,11 @@ export default function OccasionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(occasion) => occasion.id}
-          contentContainerStyle={[styles.content, !loading && nothing && styles.centered]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: fabClearance },
+            !loading && nothing && styles.centered,
+          ]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -184,20 +189,31 @@ export default function OccasionsScreen() {
           }}
           onEndReachedThreshold={0.5}
           ListHeaderComponent={
-            <View style={[styles.header, onTop && rows.length > 0 && styles.headerTitled]}>
+            <View
+              style={[
+                styles.header,
+                (loading || (onTop && rows.length > 0)) && styles.headerTitled,
+              ]}
+            >
               <SearchInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder={t('searchPlaceholder')}
                 clearAccessibilityLabel={t('searchClear')}
               />
+              {loading ? (
+                <SkeletonGroup style={styles.topSkeleton}>
+                  <OccasionListHeroSkeleton />
+                  <Text style={[styles.heading, { color: colors.textSecondary }]}>
+                    {t('list.heading')}
+                  </Text>
+                </SkeletonGroup>
+              ) : null}
               {onTop ? (
                 <OccasionListHero
                   {...occasionProps(onTop)}
                   label={t(onTop.upcoming ? 'list.next' : 'list.latest')}
                   onPress={() => openOccasion(onTop.id)}
-                  ref={cardRef}
-                  totalRef={totalRef}
                 />
               ) : null}
               {onTop && rows.length > 0 ? (
@@ -227,35 +243,16 @@ export default function OccasionsScreen() {
           }
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab ref={addRef} accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} />
+        <Fab accessibilityLabel={t('common:add.occasion')} onPress={addOccasion} halo={hint} />
       </View>
-      <SectionTour
-        id="occasions"
-        ready={!loading && !error}
-        steps={[
-          {
-            target: addRef,
-            title: t('common:tour.occasions.add.title'),
-            body: t('common:tour.occasions.add.body'),
-            radius: FAB_SIZE / 2,
-          },
-          firstShown !== undefined && {
-            target: cardRef,
-            title: t('common:tour.occasions.card.title'),
-            body: t('common:tour.occasions.card.body'),
-            radius: radius.lg, // GroupedRow card corners
-          },
-          // Shown only when that occasion has transactions.
-          (firstShown?.transactionCount ?? 0) > 0 && {
-            target: totalRef,
-            title: t('common:tour.occasions.count.title'),
-            body: t('common:tour.occasions.count.body'),
-            radius: radius.sm,
-          },
-        ]}
+      <AddOrImportSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        icon="calendar"
+        label={t('common:add.occasion')}
+        onAdd={openAddOccasion}
       />
     </View>
   );
@@ -275,11 +272,14 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     padding: spacing.space4,
-    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     gap: spacing.space4,
     paddingBottom: spacing.space4,
+  },
+  // The header's own gap between the card and the heading.
+  topSkeleton: {
+    gap: spacing.space4,
   },
   headerTitled: {
     paddingBottom: spacing.space2,

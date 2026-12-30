@@ -15,6 +15,7 @@ import { createStyles, homeHero, useElevationScheme } from '@/theme/tokens';
 
 import { FillSvg } from './FillSvg';
 import { KhalisLettering } from './KhalisLettering';
+import { Bone } from './Skeleton';
 
 /*
  * The parts of the Home hero that a person's card shares with it (Zaki, Dec 24): the colour blobs,
@@ -215,7 +216,7 @@ export function HeroSides({
   currency = 'EGP',
   onPressOwedToMe,
   onPressIOwe,
-  ref,
+  loading,
 }: {
   owedToMeMinor: bigint;
   iOweMinor: bigint;
@@ -223,12 +224,25 @@ export function HeroSides({
   currency?: string;
   onPressOwedToMe?: () => void;
   onPressIOwe?: () => void;
-  ref?: Ref<ViewInstance>;
+  /** The amounts are not read yet: the labels stay, a bone stands for each amount. */
+  loading?: boolean;
 }) {
   return (
-    <View ref={ref} collapsable={false}>
-      <Side kind="received" minor={owedToMeMinor} currency={currency} onPress={onPressOwedToMe} />
-      <Side kind="paid" minor={iOweMinor} currency={currency} onPress={onPressIOwe} />
+    <View>
+      <Side
+        kind="received"
+        minor={owedToMeMinor}
+        currency={currency}
+        onPress={onPressOwedToMe}
+        loading={loading}
+      />
+      <Side
+        kind="paid"
+        minor={iOweMinor}
+        currency={currency}
+        onPress={onPressIOwe}
+        loading={loading}
+      />
     </View>
   );
 }
@@ -238,11 +252,13 @@ function Side({
   minor,
   currency,
   onPress,
+  loading,
 }: {
   kind: 'received' | 'paid';
   minor: bigint;
   currency: string;
   onPress?: () => void;
+  loading?: boolean;
 }) {
   const styles = useStyles();
   const { t, i18n } = useTranslation('home');
@@ -251,12 +267,25 @@ function Side({
   const amount = formatAmount(minor, i18n.language === 'en' ? 'en' : 'ar');
   const side = [styles.side, kind === 'received' ? styles.sideStart : styles.sideEnd];
   const accessibilityLabel = `${label}, ${amount} ${currency}`;
+  const labelRow = (
+    <View style={styles.labelRow}>
+      <View style={[styles.dot, { backgroundColor: homeHero.dot[kind] }]} />
+      <Text style={[styles.label, { color: tone.text.secondary }]}>{label}</Text>
+    </View>
+  );
+  if (loading) {
+    return (
+      <View style={side}>
+        {labelRow}
+        <View style={styles.amountBone}>
+          <Bone width={kind === 'received' ? 158 : 130} height={36} line={44} radius={12} />
+        </View>
+      </View>
+    );
+  }
   const content = (
     <>
-      <View style={styles.labelRow}>
-        <View style={[styles.dot, { backgroundColor: homeHero.dot[kind] }]} />
-        <Text style={[styles.label, { color: tone.text.secondary }]}>{label}</Text>
-      </View>
+      {labelRow}
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -293,7 +322,7 @@ export function HeroSettled({
   ref,
 }: {
   subtitle: string;
-  /** 1 is Home's size. */
+  /** 1 is the word's full size. */
   scale?: number;
   ref?: Ref<ViewInstance>;
 }) {
@@ -376,6 +405,9 @@ const useStyles = createStyles((t) => ({
     includeFontPadding: false,
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
+  },
+  amountBone: {
+    marginTop: 10,
   },
   settledBlock: {
     alignItems: 'center',

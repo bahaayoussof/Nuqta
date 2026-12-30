@@ -324,7 +324,6 @@ export const homeHero = {
     },
     // Settled hero (owner, 2026-12-19): the faint خالص lettering, and the line under it.
     settled: { lettering: '#B9BEC6', subtitle: colorsLight.textMuted },
-    profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
   },
   dark: {
     blob: {
@@ -347,11 +346,6 @@ export const homeHero = {
       settled: '#E2E8F0',
     },
     settled: { lettering: '#383C42', subtitle: '#777A7D' },
-    profile: {
-      background: 'rgba(255, 255, 255, 0.10)',
-      border: 'rgba(255, 255, 255, 0.22)',
-      icon: '#94A3B8',
-    },
   },
   dot: { received: '#22C55E', paid: '#EF4444' },
 } as const;
@@ -364,6 +358,21 @@ export const homeHero = {
 // border/ring).
 
 export const hairlineWidth = 1;
+
+/**
+ * The bones of a loading skeleton (Zaki's drawings, Dec 29). See-through, so they read on the page,
+ * on a card and on a hero's grey blobs alike.
+ */
+export const skeletonBone = {
+  light: 'rgba(100, 116, 139, 0.18)',
+  dark: 'rgba(120, 148, 190, 0.2)',
+} as const;
+
+/** The light that sweeps across the bones (Zaki, Dec 30, 182-name-sweep-comma.gif). */
+export const skeletonShine = {
+  light: { color: '#FFFFFF', opacity: 0.7 },
+  dark: { color: '#BED2F0', opacity: 0.31 },
+} as const;
 
 /**
  * 1px bottom hairline separating a header layer from the page surface below it.

@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { HeroBlobs, HeroSettled, HeroSides } from '@/components/BalanceHero';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
+import { Bone } from '@/components/Skeleton';
 import {
   createStyles,
   heroCard,
@@ -13,7 +14,7 @@ import {
   useElevationScheme,
 } from '@/theme/tokens';
 
-/** The settled خالص beside Home's. */
+/** The settled خالص on a person's card, against its full size (smaller than Home's). */
 const SETTLED_SCALE = 0.6;
 
 /**
@@ -29,6 +30,8 @@ export interface PersonHeroCardProps {
   /** Everything received from this person and everything paid to them; null when not known. */
   totals: { receivedMinor: bigint; paidMinor: bigint } | null;
   currencyLabel: string;
+  /** The person is not read yet: the fixed words and the wallet stay, the rest is bones. */
+  loading?: boolean;
 }
 
 /**
@@ -43,6 +46,7 @@ export function PersonHeroCard({
   notes,
   totals,
   currencyLabel,
+  loading,
 }: PersonHeroCardProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -71,21 +75,30 @@ export function PersonHeroCard({
       >
         <View style={styles.main}>
           {/* Behind this part only: they fade out above the note, whatever its length. */}
-          <HeroBlobs base={card.base} settled={settled} cutTop={BLOBS_CUT_TOP} />
+          <HeroBlobs base={card.base} settled={loading || settled} cutTop={BLOBS_CUT_TOP} />
           <View style={styles.topRow}>
             <View style={styles.identity}>
-              <Text style={[styles.name, { color: tone.primary }]} numberOfLines={2}>
-                {name}
-              </Text>
-              {subtitle ? (
-                <Text
-                  // The caption colour, not Home's grey: this is small text on the strongest colour.
-                  style={[styles.subtitle, { color: homeHero[scheme].caption }]}
-                  numberOfLines={1}
-                >
-                  {subtitle}
-                </Text>
-              ) : null}
+              {loading ? (
+                <>
+                  <Bone width={136} height={20} line={28} radius={10} />
+                  <Bone width={84} height={10} line={17} style={styles.subtitleBone} />
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.name, { color: tone.primary }]} numberOfLines={2}>
+                    {name}
+                  </Text>
+                  {subtitle ? (
+                    <Text
+                      // The caption colour, not Home's grey: this is small text on the strongest colour.
+                      style={[styles.subtitle, { color: homeHero[scheme].caption }]}
+                      numberOfLines={1}
+                    >
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </>
+              )}
             </View>
             <View
               style={[
@@ -102,7 +115,11 @@ export function PersonHeroCard({
             </View>
           </View>
 
-          {totals && settled ? (
+          {loading ? (
+            <View style={styles.sides}>
+              <HeroSides owedToMeMinor={0n} iOweMinor={0n} loading />
+            </View>
+          ) : totals && settled ? (
             <HeroSettled subtitle={t('details.settledSubtitle')} scale={SETTLED_SCALE} />
           ) : totals ? (
             <View style={styles.sides}>
@@ -161,6 +178,9 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 12,
     lineHeight: 17,
+    marginTop: 5,
+  },
+  subtitleBone: {
     marginTop: 5,
   },
   walletBadge: {

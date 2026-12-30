@@ -138,6 +138,13 @@ type StoredState = Partial<Omit<BackupState, 'linkLost'>> & { linked?: boolean }
 /** The Keystore copy as last read or written in this run: a later read that fails answers with it. */
 let lastSecure: SecureState | null = null;
 let readFailureReported = false;
+let writeFailureReported = false;
+
+/** Reported once per run, so how often phones fall back to AsyncStorage is known. */
+function reportWriteFailure(e: unknown): void {
+  if (!writeFailureReported) reportError('backup-keystore', e);
+  writeFailureReported = true;
+}
 
 const KEYSTORE_RETRY_MS = 100;
 
@@ -177,14 +184,19 @@ async function writeSecureState(state: SecureState): Promise<boolean> {
     await SecureStore.setItemAsync(SECURE_STATE, JSON.stringify(state));
     lastSecure = state;
     return true;
-  } catch {
+  } catch (e) {
+    reportWriteFailure(e);
     return false;
   }
 }
 
 let deviceId: string | null = null;
 
-/** A random id for this install, stored with each backup so another device's copy is known. */
+/**
+ * A random id for this install, stored with each backup so another device's copy is known. It
+ * lives in the Keystore with a copy in AsyncStorage (it opens nothing), so a Keystore read that
+ * fails answers with the same id. AsyncStorage stays on this phone (withDataExtractionRules).
+ */
 export async function getDeviceId(): Promise<string> {
   if (deviceId) return deviceId;
   let stored: string | null = null;
@@ -194,20 +206,20 @@ export async function getDeviceId(): Promise<string> {
   } catch {
     readFailed = true;
   }
-  if (!stored) {
-    // An old build kept the id in AsyncStorage; move it over instead of minting a new one.
-    stored = await AsyncStorage.getItem(DEVICE_ID).catch(() => null);
-  }
+  // The copy, or an old build's only record of the id: used instead of minting a new one.
+  const copy = await AsyncStorage.getItem(DEVICE_ID).catch(() => null);
+  if (!stored) stored = copy;
+  else if (stored !== copy) await AsyncStorage.setItem(DEVICE_ID, stored).catch(() => undefined);
   deviceId = stored ?? randomUUID();
   if (!stored) {
     try {
       // After a failed read the Keystore may still hold this phone's id: never write over it, or
       // Drive's backups would look like another phone's from now on.
-      if (readFailed) throw new Error('keystore unreadable');
-      await SecureStore.setItemAsync(DEVICE_ID, deviceId);
-    } catch {
-      await AsyncStorage.setItem(DEVICE_ID, deviceId).catch(() => undefined);
+      if (!readFailed) await SecureStore.setItemAsync(DEVICE_ID, deviceId);
+    } catch (e) {
+      reportWriteFailure(e);
     }
+    await AsyncStorage.setItem(DEVICE_ID, deviceId).catch(() => undefined);
   }
   return deviceId;
 }
@@ -334,4 +346,5 @@ export function resetDeviceIdCache(): void {
   deviceId = null;
   lastSecure = null;
   readFailureReported = false;
+  writeFailureReported = false;
 }

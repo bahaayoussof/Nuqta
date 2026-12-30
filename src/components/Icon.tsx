@@ -37,6 +37,7 @@ import { ExportIcon } from '@solar-icons/react-native/broken/export';
 import { GalleryIcon } from '@solar-icons/react-native/broken/gallery';
 import { GiftIcon } from '@solar-icons/react-native/broken/gift';
 import { GlobalIcon } from '@solar-icons/react-native/broken/global';
+import { BellIcon } from '@solar-icons/react-native/broken/bell';
 import { HandShakeIcon } from '@solar-icons/react-native/broken/hand-shake';
 import { HeadphonesRoundIcon } from '@solar-icons/react-native/broken/headphones-round';
 import { HistoryIcon } from '@solar-icons/react-native/broken/history';
@@ -54,6 +55,7 @@ import { RefreshIcon } from '@solar-icons/react-native/broken/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
 import { ShieldIcon } from '@solar-icons/react-native/broken/shield';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
+import { Tuning2Icon } from '@solar-icons/react-native/broken/tuning-2';
 import { Tuning4Icon } from '@solar-icons/react-native/broken/tuning-4';
 import { UserIcon } from '@solar-icons/react-native/broken/user';
 import { UserHeartIcon } from '@solar-icons/react-native/broken/user-heart';
@@ -133,7 +135,8 @@ export const iconRegistry = {
   bill: { broken: BillListIcon, bold: BillListBoldIcon },
   search: { broken: MagnifierIcon },
   settings: { broken: SettingsIcon, bold: SettingsBoldIcon },
-  filter: { broken: Tuning4Icon },
+  filter: { broken: Tuning2Icon }, // two lines (Zaki, Dec 30, 191-filter-icon.png)
+  columns: { broken: Tuning4Icon }, // the import review's way back to its columns
   note: { broken: PenNewSquareIcon },
   tag: { broken: TagIcon },
   user: { broken: UserIcon },
@@ -175,6 +178,8 @@ export const iconRegistry = {
   // About's small lines (Zaki, Dec 25, look A): the icon credits and the update; the version is `tag`.
   copyright: { broken: CopyrightIcon },
   cloudDownload: { broken: CloudDownloadIcon },
+  // Settings' notifications row (1.2.0, Zaki Dec 26).
+  bell: { broken: BellIcon },
 } satisfies Record<string, { broken: Drawing; bold?: Drawing }>;
 
 export type IconName = keyof typeof iconRegistry;

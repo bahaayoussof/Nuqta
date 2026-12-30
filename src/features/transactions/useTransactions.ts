@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { askForNotificationsOnce } from '@/features/notifications/useNotifications';
 import { occasionsKeys } from '@/features/occasions/useOccasions';
 import { personsKeys } from '@/features/persons/usePersons';
 import { useTapLock } from '@/hooks/useTapLock';
@@ -79,9 +80,11 @@ export function saveTransactionMutationOptions(queryClient: QueryClient) {
     mutationKey: transactionsMutationKeys.save,
     mutationFn: ({ id, input }: SaveTransactionVariables) =>
       id ? repository.updateTransaction(id, input) : repository.createTransaction(input),
-    onSuccess: () => {
+    onSuccess: (_?: unknown, vars?: SaveTransactionVariables) => {
       // Not returned: the screen closes without waiting for every list to read again.
       void afterTransactionWrite(queryClient);
+      // The first new transaction is when notifications are asked about, once (1.2.0).
+      if (vars && !vars.id) void askForNotificationsOnce();
     },
     networkMode: 'always' as const,
   };

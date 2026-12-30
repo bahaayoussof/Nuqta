@@ -1,10 +1,11 @@
 // Drive backup trial: Home greets with the linked Google account's name, and falls back to the
 // name typed on the welcome screen ("Use without an account"). The photo is not shown on Home.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Image, Text } from 'react-native';
+import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
+import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import * as profileModule from '@/features/profile/useProfile';
@@ -64,7 +65,7 @@ const plain = (c: unknown): string =>
         ? ''
         : String(c);
 const texts = () => tree!.root.findAllByType(Text).map((n) => plain(n.props.children));
-const images = () => tree!.root.findAllByType(Image);
+const photo = () => tree!.root.findByType(FadedAvatar).props.photo;
 const localName = (displayName: string | null) =>
   jest
     .spyOn(profileModule, 'useProfile')
@@ -74,7 +75,7 @@ test('linked: the saved name leads (linking saves Google’s, an edit replaces i
   localName('Zaki');
   render({ email: 'me@example.com', name: 'Zaki Youssef', photo: 'https://lh3.example/p.jpg' });
   expect(texts()).toContain(i18n.t('home:greeting.named', { name: 'Zaki' }));
-  expect(images().map((img) => img.props.source)).toEqual([{ uri: 'https://lh3.example/p.jpg' }]);
+  expect(photo()).toBe('https://lh3.example/p.jpg');
 });
 
 test('linked before the name was saved: the Google name fills in', () => {

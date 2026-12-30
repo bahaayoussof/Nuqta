@@ -19,14 +19,39 @@ with USB debugging on.
 
 ```sh
 npm install
-npx expo run:android   # builds and installs a debug build, then starts Metro
+npm run android        # builds and installs a debug build, then starts Metro
 ```
 
+The debug build is **Nuqta Dev** (`com.nuqta.app.dev`), so it installs beside the released app and
+leaves its data alone. `npm run android` passes `--app-id com.nuqta.app.dev`; with a plain
+`npx expo run:android`, pass it yourself or the released app is the one that opens. Linking Google
+in it needs an Android OAuth client for that package and the debug keystore's SHA-1, in the same
+Google Cloud project. Both apps see the same Drive backups on one Google account, so link Nuqta Dev
+to a test account.
+
 Later runs only need `npx expo start`, until something native changes (a package with native code,
-`modules/`, `plugins/`, `app.config.ts`): then run `npx expo run:android` again. Expo Go can't run the
+`modules/`, `plugins/`, `app.config.ts`): then run `npm run android` again. Expo Go can't run the
 app, because it has native modules of its own.
 
 A debug build doesn't check for updates and sends no crash reports.
+
+### A release build beside the released app
+
+Nuqta Dev as a release APK: it runs without Metro. In PowerShell, from the repository:
+
+```powershell
+$env:NUQTA_DEV_RELEASE="1"
+npx expo prebuild --platform android --no-install
+cd android
+.\gradlew assembleRelease
+adb install -r app\build\outputs\apk\release\app-release.apk
+cd ..
+```
+
+With the flag, the release build is `com.nuqta.app.dev`, takes no OTA or APK updates, sends no crash
+reports and uploads no source maps. It is signed with the debug keystore, like the debug build. To
+build the normal release again, clear the flag (`Remove-Item Env:NUQTA_DEV_RELEASE`) and run
+prebuild again.
 
 ## Check it
 

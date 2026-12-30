@@ -1,26 +1,20 @@
 import { useRouter, type Href } from 'expo-router';
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useReducer,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { memo, useCallback, useDeferredValue, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
-import { Fab, FAB_CLEARANCE, FAB_SIZE } from '@/components/Fab';
-import { FilterChips } from '@/components/FilterChips';
+import { Fab, useFabClearance } from '@/components/Fab';
+import { FilterPill, FilterSheet } from '@/components/FilterSheet';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
-import { TransactionRow } from '@/components/TransactionRow';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
-import { SectionTour } from '@/features/onboarding/SectionTour';
+import { SkeletonGroup } from '@/components/Skeleton';
+import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
+import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import {
@@ -44,16 +38,12 @@ const DIRECTIONS: DirectionFilter[] = ['all', 'RECEIVED', 'PAID'];
 const TransactionListRow = memo(function TransactionListRow({
   tx,
   onOpen,
-  rowRef,
 }: {
   tx: TransactionListItem;
   onOpen: (id: string) => void;
-  /** Tour target, on the first row only. */
-  rowRef?: RefObject<ViewInstance | null>;
 }) {
   return (
     <TransactionRow
-      ref={rowRef}
       personName={tx.personName}
       amountMinor={tx.amountMinor}
       direction={tx.direction}
@@ -67,11 +57,12 @@ const TransactionListRow = memo(function TransactionListRow({
 
 /**
  * Transactions List (spec US3, DESIGN.md §29/§30, Stitch `transactions_list_canonical`): title-only
- * root header, the record FAB (owner, 2026-12-10), search (person, occasion, note), direction chips
- * with counts, TransactionRows newest first, and a floating toast under the header.
+ * root header, the record FAB (owner, 2026-12-10), search (person, occasion, note), direction filter
+ * in a sheet, TransactionRows newest first, and a floating toast under the header.
  */
 export default function TransactionsScreen() {
   const styles = useStyles();
+  const fabClearance = useFabClearance();
   const { t } = useTranslation('transactions');
   const colors = useColors();
   const router = useRouter();
@@ -83,37 +74,53 @@ export default function TransactionsScreen() {
     transactions,
     counts,
     total,
-    loading,
+    loading: reading,
     error,
     retry,
     fetchNextPage,
     hasMore,
     isFetchingNextPage,
   } = useTransactionsPage({ query, filters: state.filters });
+  const loading = useSkeleton(reading);
 
   const directionLabel = (value: DirectionFilter) =>
     value === 'all'
       ? t('filter.all')
       : t(value === 'RECEIVED' ? 'direction.received' : 'direction.paid');
-  const chips = DIRECTIONS.map((value) => ({
+  const filterOptions = DIRECTIONS.map((value) => ({
     value,
-    label: t('filter.chip', { label: directionLabel(value), n: counts[value] }),
+    label: directionLabel(value),
+    count: counts[value],
   }));
+  const [filtering, setFiltering] = useState(false);
+  const { direction } = state.filters;
+  const canFilter = !loading && !error && counts.all > 0;
+  const openFilter = () => {
+    Keyboard.dismiss();
+    setFiltering(true);
+  };
 
-  const saved = useMutationToast(transactionsMutationKeys.save);
   const deleted = useMutationToast(transactionsMutationKeys.archive);
   const openRecord = () => router.push('/transaction/new' as Href);
   // With nothing listed yet, the FAB offers the import too.
   const [adding, setAdding] = useState(false);
   const empty = !loading && !error && counts.all === 0;
-  const record = () => (empty ? setAdding(true) : openRecord());
-  const addRef = useRef<ViewInstance>(null);
-  const searchRef = useRef<ViewInstance>(null);
-  const rowRef = useRef<ViewInstance>(null);
+  const { hint, dismiss } = useAddHint('transactions', empty);
+  const record = () => {
+    dismiss();
+    if (empty) setAdding(true);
+    else openRecord();
+  };
 
   let body;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.loading} />;
+    body = (
+      <SkeletonGroup>
+        {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+          <TransactionRowSkeleton key={index} index={index} variant="card" />
+        ))}
+      </SkeletonGroup>
+    );
   } else if (error) {
     body = (
       <StateView
@@ -144,14 +151,9 @@ export default function TransactionsScreen() {
     (id: string) => router.push(`/transaction/${id}` as Href),
     [router],
   );
-  // The first row carries the tour's transaction-row target.
   const renderItem = useCallback(
-    ({ item, index }: { item: TransactionListItem; index: number }) => (
-      <TransactionListRow
-        tx={item}
-        onOpen={openTransaction}
-        rowRef={index === 0 ? rowRef : undefined}
-      />
+    ({ item }: { item: TransactionListItem }) => (
+      <TransactionListRow tx={item} onOpen={openTransaction} />
     ),
     [openTransaction],
   );
@@ -163,7 +165,11 @@ export default function TransactionsScreen() {
         <AppFlatList
           data={rows}
           keyExtractor={(tx) => tx.id}
-          contentContainerStyle={[styles.content, !loading && rows.length === 0 && styles.centered]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: fabClearance },
+            !loading && rows.length === 0 && styles.centered,
+          ]}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={hideToasts}
           initialNumToRender={12}
@@ -179,19 +185,20 @@ export default function TransactionsScreen() {
           }
           ListHeaderComponent={
             <View style={styles.header}>
-              {/* Search and chips: one tour target. */}
-              <View ref={searchRef} collapsable={false} style={styles.tools}>
+              <View style={styles.tools}>
                 <SearchInput
                   value={state.query}
                   onChangeText={(query) => dispatch({ type: 'query', query })}
                   placeholder={t('search.placeholder')}
                   clearAccessibilityLabel={t('form.close')}
+                  onFilterPress={canFilter ? openFilter : undefined}
+                  filterAccessibilityLabel={t('common:filter.title')}
+                  filterActive={direction !== 'all'}
                 />
-                {!loading && !error && counts.all > 0 ? (
-                  <FilterChips
-                    options={chips}
-                    selected={state.filters.direction}
-                    onSelect={(direction) => dispatch({ type: 'chip', direction })}
+                {direction !== 'all' ? (
+                  <FilterPill
+                    label={directionLabel(direction)}
+                    onClear={() => dispatch({ type: 'chip', direction: 'all' })}
                   />
                 ) : null}
               </View>
@@ -201,41 +208,25 @@ export default function TransactionsScreen() {
           renderItem={renderItem}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
           <Toast visible={deleted} message={t('toast.deleted')} />
         </ToastOverlay>
-        <Fab ref={addRef} accessibilityLabel={t('common:add.transaction')} onPress={record} />
+        <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
       </View>
+      {canFilter ? (
+        <FilterSheet
+          visible={filtering}
+          options={filterOptions}
+          selected={direction}
+          onSelect={(value) => dispatch({ type: 'chip', direction: value })}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       <AddOrImportSheet
         visible={adding}
         onClose={() => setAdding(false)}
         icon="billPlus"
         label={t('common:add.transaction')}
         onAdd={openRecord}
-      />
-      <SectionTour
-        id="transactions"
-        ready={!loading && !error}
-        steps={[
-          {
-            target: addRef,
-            title: t('common:tour.transactions.add.title'),
-            body: t('common:tour.transactions.add.body'),
-            radius: FAB_SIZE / 2,
-          },
-          {
-            target: searchRef,
-            title: t('common:tour.transactions.search.title'),
-            body: t('common:tour.transactions.search.body'),
-            radius: radius.md, // SearchInput corners
-          },
-          rows.length > 0 && {
-            target: rowRef,
-            title: t('common:tour.transactions.row.title'),
-            body: t('common:tour.transactions.row.body'),
-            radius: radius.md, // TransactionRow card corners
-          },
-        ]}
       />
     </View>
   );
@@ -255,7 +246,6 @@ const useStyles = createStyles((t) => ({
   },
   content: {
     padding: spacing.space4,
-    paddingBottom: FAB_CLEARANCE,
   },
   header: {
     paddingBottom: spacing.space4,

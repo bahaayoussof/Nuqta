@@ -8,7 +8,9 @@
 // Deliberately error monitoring ONLY: no tracing, profiling, session replay, feedback widget or
 // logs. Replay would record the screen (names, amounts); tracing spans carry route params; log
 // capture could carry record contents. `sendDefaultPii` stays false and the app never calls
-// `Sentry.setUser`: reports carry no identity.
+// `Sentry.setUser`: JS reports carry no identity. The one identifier is the id Sentry counts phones
+// by, a hash of the Android ID written by modules/device-id before the SDK starts. The native SDK
+// also puts it on native crash reports, which don't pass `beforeSend`.
 //
 // PII scrubbing: the app never puts record contents (names, phone numbers, amounts) into an
 // error's message — errors carry codes, not data — and `scrubSentryEvent` is the second line of
@@ -30,6 +32,8 @@
 // must be updated — see the PR.
 import * as Sentry from '@sentry/react-native';
 import type { Breadcrumb, Event } from '@sentry/react-native';
+
+import { isDevApp } from '@/lib/devApp';
 
 /** The Nuqta Sentry project's DSN (public client key). Overridden by `EXPO_PUBLIC_SENTRY_DSN`. */
 export const DEFAULT_SENTRY_DSN =
@@ -88,8 +92,8 @@ export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
 export function initSentry(): void {
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
-    // Test noise from a debug build would hide real crashes (audit Dec 24, #27).
-    enabled: !__DEV__,
+    // Test noise from a debug build or Nuqta Dev would hide real crashes (audit Dec 24, #27).
+    enabled: !__DEV__ && !isDevApp(),
     environment: __DEV__ ? 'development' : 'production',
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,

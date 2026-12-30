@@ -16,24 +16,43 @@
   },
   "recent": {
     "title": "Recent transactions",
-    "seeAll": "See all",
-    "empty": "No transactions yet"
+    "seeAll": "See all"
+  },
+  "getStarted": {
+    "title": "Get started",
+    "progress": "{{done}} of {{total}}",
+    "person": {
+      "title": "Add a person",
+      "body": "Family, friends, anyone",
+      "action": "Add"
+    },
+    "transaction": {
+      "title": "Record a transaction",
+      "body": "Lent or borrowed",
+      "action": "Record"
+    }
+  },
+  "linkAccount": {
+    "title": "Back up your Nuqta",
+    "action": "Link",
+    "close": "Hide",
+    "done": "Backup is on"
   },
   "tour": {
     "next": "Next",
     "skip": "Skip",
     "done": "Done",
     "summary": {
-      "title": "Your summary",
-      "body": "What people owe you and what you owe them. The numbers update on their own."
+      "title": "Owed and owing",
+      "body": "What people owe you and what you owe them, added up for you."
     },
     "add": {
-      "title": "Add button",
-      "body": "Add a transaction, a person or an occasion from here."
+      "title": "Add from here",
+      "body": "A transaction, a person or an occasion, or import your notebook from a sheet."
     },
-    "recent": {
-      "title": "Recent transactions",
-      "body": "Tap any transaction to see its details."
+    "nav": {
+      "title": "Your whole notebook",
+      "body": "People, transactions and occasions. Search inside any of them by name or note."
     }
   },
   "update": {

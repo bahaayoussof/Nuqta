@@ -4,8 +4,9 @@ import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
+import { isDevApp } from '@/lib/devApp';
 import { expectSystemScreen } from '@/lib/systemScreen';
-import { withTimeout } from '@/lib/timeout';
+import { TimeoutError, withTimeout } from '@/lib/timeout';
 import { reportError } from '@/services/diagnostics/sentry';
 
 /**
@@ -21,6 +22,9 @@ import { reportError } from '@/services/diagnostics/sentry';
  * - Home shows a sheet with the version change, the size and an Update button (see UpdateSheet).
  *   After the tap it goes away and the APK downloads in the background. A failure shows the sheet
  *   again with Try again.
+ * - The download is Android's DownloadManager's where the APK has it (1.2.0 on; Zaki, Dec 26): it
+ *   goes on in the background and after the app is closed, waits out a lost connection, and a
+ *   later launch takes it up without asking again. Older APKs download inside the app.
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
@@ -39,16 +43,12 @@ import { reportError } from '@/services/diagnostics/sentry';
  * `.sha256` asset (`nuqta-<tag>.apk.sha256`, published by release.yml next to the APK):
  * the file is hashed natively, streamed in 8 KiB chunks, and compared with the published
  * hash. A mismatch refuses the install, deletes the file and reports to Sentry — a tampered
- * or corrupt download never installs. A release with no `.sha256` asset (cut before the
- * workflow published hashes) still installs, but reports to Sentry: refusing it would
- * brick updates from every older release, and the hash protects the download path, not the
- * release itself — an attacker who could strip the asset from the release listing could
- * also replace the APK and its hash. The same fail-open applies when the native module
- * predates `sha256File` (an APK built before the next native rebuild): the install goes on
- * and reports, so verification becomes effective one native release after this lands.
- * A release that does list a hash is never installed unverified: when the hash can't be read
- * (no connection, a timeout, a malformed file) the install waits, and Try again (or the next
- * leave) reads it again.
+ * or corrupt download never installs. A release with no `.sha256` asset is refused too, and
+ * reported: the release workflow always attaches one (review Dec 23, item 9). The one
+ * fail-open case is a native module that predates `sha256File` (an APK built before that
+ * native rebuild): the install goes on and reports.
+ * When the hash can't be read (no connection, a timeout, a malformed file) the install waits,
+ * and Try again (or the next leave) reads it again.
  */
 export type ApkUpdatePhase =
   'idle' | 'available' | 'downloading' | 'downloaded' | 'installing' | 'failed';
@@ -65,6 +65,8 @@ export const APK_CHECK_INTERVAL_MS = 60 * 1000;
 
 /** How long GitHub may take to list the releases: no answer must not block the updater. */
 export const RELEASES_TIMEOUT_MS = 30 * 1000;
+/** The limit of a download inside the app (no Android download service). */
+export const APP_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 const PLAY_STORE = 'com.android.vending';
 
@@ -81,6 +83,8 @@ interface ApkUpdateState {
   release: ApkRelease | null;
   fileUri: string | null;
   lastCheckAt: number | null;
+  /** The last check got no answer from GitHub (offline, rate limit, a timeout). */
+  checkFailed: boolean;
   failedStep: 'download' | 'install' | 'open' | null;
   /** No native module: the version whose link was opened this launch isn't offered again. */
   openedVersion: string | null;
@@ -99,6 +103,7 @@ const initial: ApkUpdateState = {
   release: null,
   fileUri: null,
   lastCheckAt: null,
+  checkFailed: false,
   failedStep: null,
   openedVersion: null,
   awaitingPermission: false,
@@ -122,9 +127,12 @@ export function resetApkUpdate(): void {
 let listTag: string | null = null;
 let listRelease: ApkRelease | null = null;
 
-/** APK updates run only in release builds on Android that Google Play didn't install. */
+/**
+ * APK updates run only in release builds on Android that Google Play didn't install. Never in
+ * Nuqta Dev: the release on GitHub is the real app.
+ */
 export function apkUpdatesEnabled(): boolean {
-  if (__DEV__ || Platform.OS !== 'android') return false;
+  if (__DEV__ || Platform.OS !== 'android' || isDevApp()) return false;
   if (!NuqtaAppUpdater) return true; // 1.0.0: the browser fallback.
   try {
     return NuqtaAppUpdater.installerPackageName() !== PLAY_STORE;
@@ -318,6 +326,70 @@ export const STUCK_INSTALL_MS = 10_000;
 /** Bumped by every install and by giving one up: a late answer of an older one changes nothing. */
 let installAttempt = 0;
 
+/** The name Android's download notification shows, and how a later launch knows the download. */
+const downloadTitle = (version: string) => `Nuqta ${version}`;
+
+/** Whether Android still holds this version's download (the app was closed meanwhile). */
+function hasDownload(version: string): boolean {
+  try {
+    return NuqtaAppUpdater?.hasDownload?.(downloadTitle(version)) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Stores the download's progress, only when the whole number changes. */
+function showPercent(bytes: number, total: number): void {
+  if (!(total > 0) || !(bytes >= 0)) return;
+  const percent = Math.min(99, Math.floor((bytes / total) * 100));
+  if (percent !== useApkUpdate.getState().percent) useApkUpdate.setState({ percent });
+}
+
+/** How often Android's download is asked how far it is. */
+export const DOWNLOAD_PROGRESS_MS = 500;
+
+/** Bytes of this version's download Android has in, or -1 when it can't say. */
+function heldBytes(version: string): number {
+  try {
+    return NuqtaAppUpdater?.downloadedBytes?.(downloadTitle(version)) ?? -1;
+  } catch {
+    return -1;
+  }
+}
+
+/** Downloads the APK to `path` and gives its file URI. */
+async function fetchApk(release: ApkRelease, path: string): Promise<string> {
+  await FileSystem.deleteAsync(path, { idempotent: true });
+  if (typeof NuqtaAppUpdater?.downloadApk === 'function') {
+    const poll = setInterval(
+      () => showPercent(heldBytes(release.version), release.size),
+      DOWNLOAD_PROGRESS_MS,
+    );
+    try {
+      await NuqtaAppUpdater.downloadApk(release.url, path, downloadTitle(release.version));
+      return path;
+    } catch (e) {
+      // Android's download service is off or missing: download inside the app, as before.
+      if ((e as { code?: string }).code !== 'E_UNAVAILABLE') throw e;
+    } finally {
+      clearInterval(poll);
+    }
+  }
+  const task = FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
+    showPercent(data.totalBytesWritten, data.totalBytesExpectedToWrite || release.size),
+  );
+  // Nothing else ends a stalled download here: past the limit it is cancelled, and the sheet
+  // offers Try again.
+  const result = await withTimeout(APP_DOWNLOAD_TIMEOUT_MS, () => task.downloadAsync()).catch(
+    async (e: unknown) => {
+      if (e instanceof TimeoutError) await task.cancelAsync().catch(() => undefined);
+      throw e;
+    },
+  );
+  if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
+  return result.uri;
+}
+
 async function check(now: number): Promise<void> {
   let release: ApkRelease | null = null;
   try {
@@ -339,14 +411,18 @@ async function check(now: number): Promise<void> {
   } catch {
     // Offline, rate-limited or no answer: say nothing, and don't count it, so the next return to
     // the app checks again.
+    useApkUpdate.setState({ checkFailed: true });
     return;
   }
   // GitHub answered: this counts as a check.
-  useApkUpdate.setState({ lastCheckAt: now });
+  useApkUpdate.setState({ lastCheckAt: now, checkFailed: false });
   const installed = installedVersion();
   if (!release || !installed || !isNewer(release.version, installed)) {
     // Up to date: an APK left from the update that installed it (or an older one) can go.
-    if (NuqtaAppUpdater && installed) await cleanupOldApks(null);
+    if (NuqtaAppUpdater && installed) {
+      NuqtaAppUpdater.clearDownloads?.();
+      await cleanupOldApks(null);
+    }
     return;
   }
   if (!NuqtaAppUpdater) {
@@ -363,6 +439,15 @@ async function check(now: number): Promise<void> {
     useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
     await cleanupOldApks(release.version);
     await afterDownload();
+    return;
+  }
+  // Android holds this version's download (tapped before the app was closed): take it up.
+  if (hasDownload(release.version)) {
+    // Still coming in: the sheet shows it, as after the tap. Already in: it installs on leaving,
+    // not the moment the app opens.
+    const held = heldBytes(release.version);
+    useApkUpdate.setState({ release, fileUri: null, tapped: held >= 0 && held < release.size });
+    await download();
     return;
   }
   useApkUpdate.setState({ phase: 'available', release, fileUri: null, failedStep: null });
@@ -382,26 +467,15 @@ export function checkApkUpdate(now: number = Date.now(), force = false): Promise
   return run(() => check(now));
 }
 
-/** Stores the download's progress, only when the whole number changes. */
-function showPercent(bytes: number, total: number): void {
-  if (!(total > 0) || !(bytes >= 0)) return;
-  const percent = Math.min(99, Math.floor((bytes / total) * 100));
-  if (percent !== useApkUpdate.getState().percent) useApkUpdate.setState({ percent });
-}
-
 async function download(): Promise<void> {
   const { release } = useApkUpdate.getState();
   if (!release) return;
   const path = apkPath(release.version);
   useApkUpdate.setState({ phase: 'downloading', failedStep: null, percent: null });
   try {
-    await FileSystem.deleteAsync(path, { idempotent: true });
-    const result = await FileSystem.createDownloadResumable(release.url, path, {}, (data) =>
-      showPercent(data.totalBytesWritten, data.totalBytesExpectedToWrite || release.size),
-    ).downloadAsync();
-    if (!result || result.status !== 200) throw new Error(`HTTP ${result?.status ?? '?'}`);
+    const fileUri = await fetchApk(release, path);
     await cleanupOldApks(release.version);
-    useApkUpdate.setState({ phase: 'downloaded', fileUri: result.uri });
+    useApkUpdate.setState({ phase: 'downloaded', fileUri });
   } catch {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });

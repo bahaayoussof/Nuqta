@@ -1,10 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
 import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
+import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
+  appMark,
   type ColorRole,
   componentSize,
   createStyles,
@@ -15,6 +17,7 @@ import {
   useElevationScheme,
   useLanguageTokens,
 } from '@/theme/tokens';
+import { DIMMED, fade } from '@/theme/fade';
 
 /**
  * Shared Button primitive (DESIGN.md §11). One implementation, reused everywhere — no
@@ -72,7 +75,7 @@ export interface ButtonProps {
   gradientColors?: readonly [string, string];
   /** Optional border color override (e.g. `rgba(242,109,109,0.55)`). */
   borderColor?: string;
-  /** Optional text/spinner color override. */
+  /** Optional text/loader color override. */
   textColor?: string;
 }
 
@@ -165,6 +168,8 @@ export function Button({
   const borderWidth = variantStyles.borderWidth;
   const textColor = textColorOverride ?? variantStyles.textColor;
   const isDisabled = disabled || loading;
+  // Green on red would not read: a destructive button's dot takes the words' colour.
+  const dotColor = variant.startsWith('destructive') ? textColor : appMark.dotTo;
   const small = size === 'small';
   const compact = size === 'compact' || small;
   const { typography } = useLanguageTokens();
@@ -187,14 +192,15 @@ export function Button({
         compact && styles.compact,
         small && styles.small,
         {
-          backgroundColor,
-          borderColor,
+          // While loading only the fill and the border dim: the loader on them stays at full colour.
+          backgroundColor: loading ? fade(backgroundColor) : backgroundColor,
+          borderColor: loading ? fade(borderColor) : borderColor,
           borderWidth,
           borderRadius: borderRadius ?? radius.md,
           ...(height ? { minHeight: height } : null),
           overflow: gradientColors ? 'hidden' : undefined,
           width: fullWidth ? '100%' : undefined,
-          opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: disabled && !loading ? DIMMED : pressed ? 0.85 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
         },
       ]}
@@ -203,17 +209,16 @@ export function Button({
         <FillSvg>
           <Defs>
             <LinearGradient id="buttonGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={gradientColors[0]} />
-              <Stop offset="1" stopColor={gradientColors[1]} />
+              <Stop offset="0" stopColor={gradientColors[0]} stopOpacity={loading ? DIMMED : 1} />
+              <Stop offset="1" stopColor={gradientColors[1]} stopOpacity={loading ? DIMMED : 1} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#buttonGradient)" />
         </FillSvg>
       ) : null}
-      {loading ? (
-        <ActivityIndicator color={textColor} />
-      ) : iconName ? (
-        <View style={styles.withIcon}>
+      {/* While loading the words stay in place, unseen, so the button keeps its size. */}
+      {iconName ? (
+        <View style={[styles.withIcon, loading && styles.unseen]}>
           <Icon name={iconName} size={BUTTON_ICON} color={textColor} />
           <Text
             style={[
@@ -237,11 +242,21 @@ export function Button({
             small && styles.smallLabel,
             small && smallWords,
             { color: textColor },
+            loading && styles.unseen,
           ]}
         >
           {label}
         </Text>
       )}
+      {loading ? (
+        <View style={[StyleSheet.absoluteFill, styles.loader]} pointerEvents="none">
+          <NuqtaLoader
+            size={compact ? undefined : BUTTON_LOADER}
+            color={textColor}
+            dotColor={dotColor}
+          />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -249,6 +264,13 @@ export function Button({
 const BUTTON_ICON = 20;
 
 const useStyles = createStyles((t) => ({
+  unseen: {
+    opacity: 0,
+  },
+  loader: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // Icon and label centred together; the label may still wrap at a large font size.
   withIcon: {
     flexDirection: 'row',

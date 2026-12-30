@@ -9,14 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { BottomSheet } from '@/components/BottomSheet';
-import { Icon, type IconName } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
+import { useResetTours } from '@/features/onboarding/SectionTour';
 import { AboutHero } from '@/features/settings/AboutHero';
 import { runningOtaNumber, runningUpdate } from '@/features/updates/runningUpdate';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 import { ICON_LICENSE_URL, LATEST_RELEASE_URL, SITE_URL } from '@/lib/links';
-import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 const ABOUT_PARAGRAPHS = ['p1', 'p2'] as const;
 
@@ -24,23 +23,31 @@ const ABOUT_PARAGRAPHS = ['p1', 'p2'] as const;
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
 /**
- * About (010 FR-014/FR-015; the look is Zaki's, Dec 25): Nuqta's mark and name, who made it, and
- * buttons to share it, open the site or write to us; under them what the app does and the icon
- * credit from 009 behind "Icon credits", then right under it the version and the update's short
- * number, the last thing on the page. A long press on them copies both with the update's full id,
- * so a user can tell the developer exactly what is on their phone (improvement 8). Pushed on the
- * `(app)` stack, so no tab bar.
+ * About (010 FR-014/FR-015; the look is Zaki's, Dec 25 and 27): Nuqta's mark and name, who made it,
+ * and buttons to share it, open the site or write to us; under them what the app does, then in
+ * faded lines the icon credit from 009 behind "Icon credits", the app tour again and the privacy
+ * policy, and last the version and the update's short number. A long press on those two copies them
+ * with the update's full id, so a user can tell the developer exactly what is on their phone
+ * (improvement 8). Pushed on the `(app)` stack, so no tab bar.
  */
 export default function AboutScreen() {
   const styles = useStyles();
   const { t } = useTranslation();
   const router = useRouter();
   const colors = useColors();
+  const resetTours = useResetTours();
   const insets = useSafeAreaInsets();
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [copiedVisible, showCopied] = useTimedFlag();
   const version = Constants.expoConfig?.version ?? '';
   const ota = runningOtaNumber(version);
+  const faded = [styles.faded, { color: colors.textMuted }];
+
+  // Every section's tour shows again; Home's runs first.
+  const replayTour = () => {
+    resetTours();
+    router.dismissTo('/(app)/(tabs)' as Href);
+  };
 
   // With nothing on the phone to share with, the button does nothing.
   const share = () =>
@@ -91,13 +98,38 @@ export default function AboutScreen() {
                 {t(`settings:about.${key}`)}
               </Text>
             ))}
-            <Pressable
-              onPress={() => setCreditsOpen(true)}
-              accessibilityRole="button"
-              style={[styles.touch, styles.creditsLine]}
-            >
-              <SmallLine icon="copyright" text={t('settings:about.creditsHeading')} />
-            </Pressable>
+            {/* Close under the text: plain words, then the two links on one line (Zaki, Dec 27). */}
+            <View style={styles.links}>
+              <Pressable
+                onPress={() => setCreditsOpen(true)}
+                accessibilityRole="button"
+                hitSlop={LINK_SLOP}
+                style={styles.link}
+              >
+                <Text style={faded}>{t('settings:about.creditsHeading')}</Text>
+              </Pressable>
+              <View style={styles.pair}>
+                <Pressable
+                  onPress={replayTour}
+                  accessibilityRole="button"
+                  hitSlop={LINK_SLOP}
+                  style={styles.link}
+                >
+                  <Text style={faded}>{t('settings:about.tour')}</Text>
+                </Pressable>
+                <Text style={faded} importantForAccessibility="no">
+                  •
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/(app)/privacy' as Href)}
+                  accessibilityRole="button"
+                  hitSlop={LINK_SLOP}
+                  style={styles.link}
+                >
+                  <Text style={faded}>{t('settings:about.privacy')}</Text>
+                </Pressable>
+              </View>
+            </View>
             <Pressable
               testID="about-numbers"
               onLongPress={() => void copyUpdate()}
@@ -106,10 +138,10 @@ export default function AboutScreen() {
               onAccessibilityAction={(event) => {
                 if (event.nativeEvent.actionName === 'longpress') void copyUpdate();
               }}
-              style={[styles.touch, styles.numbers]}
+              style={styles.numbers}
             >
-              <SmallLine icon="tag" text={t('settings:about.version', { version })} />
-              <SmallLine icon="cloudDownload" text={t('settings:about.ota', { number: ota })} />
+              <Text style={faded}>{t('settings:about.version', { version })}</Text>
+              <Text style={faded}>{t('settings:about.ota', { number: ota })}</Text>
             </Pressable>
           </View>
         </AppScrollView>
@@ -146,21 +178,8 @@ export default function AboutScreen() {
   );
 }
 
-/** A small muted line with its icon at the start, the two centred on each other (Zaki, Dec 25). */
-function SmallLine({ icon, text }: { icon: IconName; text: string }) {
-  const styles = useStyles();
-  const { textMuted } = useColors();
-  const { typography } = useLanguageTokens();
-  const centred = useCentredLabel(typography.caption.fontSize);
-  return (
-    <View style={styles.line}>
-      <Icon name={icon} size={SMALL_ICON} color={textMuted} />
-      <Text style={[styles.small, centred, { color: textMuted }]}>{text}</Text>
-    </View>
-  );
-}
-
-const SMALL_ICON = 16;
+/** The faded links sit close together; this much around each still presses it. */
+const LINK_SLOP = 8;
 /** The least height of something to press. */
 const TOUCH = 44;
 
@@ -173,14 +192,18 @@ const useStyles = createStyles((t) => ({
     alignItems: 'flex-start',
   },
   paragraph: { fontFamily: t.fontFamily, ...t.typography.body },
-  // The two numbers are 8 apart, and 16 under the credits, so they stand on their own (Zaki, Dec
-  // 26). To keep 44 to press, the credits take the space above them, up to the paragraph, and the
-  // numbers start right at their top.
-  creditsLine: { justifyContent: 'flex-end', marginTop: -spacing.space2 },
-  numbers: { justifyContent: 'flex-start', marginTop: spacing.space2, gap: spacing.space2 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2 },
-  // `flexShrink`: a long line wraps beside its icon at a large font size.
-  small: { flexShrink: 1, fontFamily: t.fontFamily, ...t.typography.caption },
+  faded: { fontFamily: t.fontFamily, ...t.typography.secondary },
+  links: { alignSelf: 'stretch', alignItems: 'flex-start' },
+  link: { paddingVertical: spacing.space1 + 2 },
+  // `flexWrap`: at a large font size the second link moves under the first.
+  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.space3 },
+  // A gap above, so the two numbers stand on their own.
+  numbers: {
+    alignItems: 'flex-start',
+    minHeight: TOUCH,
+    marginTop: spacing.space4,
+    gap: spacing.space2,
+  },
   touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },
   underlined: { textDecorationLine: 'underline' },
   ltr: { direction: 'ltr', alignSelf: 'stretch' },

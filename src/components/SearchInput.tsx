@@ -34,6 +34,8 @@ export interface SearchInputProps {
   clearAccessibilityLabel: string;
   onFilterPress?: () => void;
   filterAccessibilityLabel?: string;
+  /** A filter is in use: the icon is drawn full with a dot on it. */
+  filterActive?: boolean;
   /** The field box (the country sheet's fixed 44 height). */
   style?: StyleProp<ViewStyle>;
 }
@@ -45,6 +47,7 @@ export function SearchInput({
   clearAccessibilityLabel,
   onFilterPress,
   filterAccessibilityLabel,
+  filterActive = false,
   style,
 }: SearchInputProps) {
   const styles = useStyles();
@@ -112,7 +115,20 @@ export function SearchInput({
           accessibilityLabel={filterAccessibilityLabel}
           hitSlop={spacing.space3}
         >
-          <Icon name="filter" size={icon.size - spacing.space1} color={colors.textMuted} />
+          <Icon
+            name="filter"
+            size={icon.size - spacing.space1}
+            color={filterActive ? colors.textPrimary : colors.textMuted}
+          />
+          {filterActive ? (
+            <View
+              testID="filter-dot"
+              style={[
+                styles.filterDot,
+                { backgroundColor: colors.received, borderColor: colors.surface },
+              ]}
+            />
+          ) : null}
         </Pressable>
       ) : null}
     </View>
@@ -127,6 +143,15 @@ const useStyles = createStyles((t) => ({
     borderRadius: radius.md,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
+  },
+  filterDot: {
+    position: 'absolute',
+    top: -3,
+    end: -3,
+    width: 9,
+    height: 9,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
   },
   inputWrapper: {
     flex: 1,

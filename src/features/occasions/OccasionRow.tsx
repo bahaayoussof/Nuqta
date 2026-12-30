@@ -1,12 +1,12 @@
-import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
-import { OccasionCaption } from './OccasionCaption';
+import { OccasionCaption } from '@/components/OccasionCaption';
+import { Bone } from '@/components/Skeleton';
 
 /**
  * Canonical OccasionRow (DESIGN.md §16): title over the `type • date` caption, and before a
@@ -23,8 +23,6 @@ export interface OccasionRowProps {
   /** The count in words. */
   countLabel: string;
   onPress: () => void;
-  /** Coach-mark target: the total and the count; nothing without transactions. */
-  totalRef?: Ref<ViewInstance>;
 }
 
 /** What the row's own paddings, the list's and the gap take from the screen's width. */
@@ -43,7 +41,6 @@ export function OccasionRow({
   count,
   countLabel,
   onPress,
-  totalRef,
 }: OccasionRowProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -57,11 +54,7 @@ export function OccasionRow({
   const stacked = width - AROUND - endWidth < DATE * fontScale;
   const total =
     count > 0 ? (
-      <View
-        ref={totalRef}
-        collapsable={false}
-        style={stacked ? styles.totalUnder : styles.totalBeside}
-      >
+      <View style={stacked ? styles.totalUnder : styles.totalBeside}>
         <Text style={[styles.amount, { color: colors.textPrimary }]}>{amount}</Text>
         <Text style={[styles.count, { color: colors.textMuted }]}>{countLabel}</Text>
       </View>
@@ -96,6 +89,35 @@ export function OccasionRow({
         <Icon name={chevron} size={CHEVRON} color={colors.textMuted} />
       </View>
     </Pressable>
+  );
+}
+
+/** Widths of the title's bone, row by row. */
+const TITLE_WIDTHS = [121, 93, 140, 84, 112];
+
+/** An `OccasionRow` not read yet; its chevron is already there. */
+export function OccasionRowSkeleton({ index }: { index: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { i18n } = useTranslation();
+  return (
+    <View style={styles.row}>
+      <View style={styles.identity}>
+        <Bone width={TITLE_WIDTHS[index % TITLE_WIDTHS.length]} height={13} line={22} />
+        <Bone width={84} height={10} line={16} />
+      </View>
+      <View style={styles.end}>
+        <View style={styles.totalBeside}>
+          <Bone width={52} height={13} line={20} />
+          <Bone width={42} height={10} line={16} />
+        </View>
+        <Icon
+          name={i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight'}
+          size={CHEVRON}
+          color={colors.textMuted}
+        />
+      </View>
+    </View>
   );
 }
 

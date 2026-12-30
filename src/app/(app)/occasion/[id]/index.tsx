@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Animated,
   BackHandler,
   Easing,
@@ -22,7 +21,9 @@ import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
-import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
+import { OccasionHeroCard, OccasionHeroCardSkeleton } from '@/features/occasions/OccasionHeroCard';
+import { RowCard } from '@/components/RowCard';
+import { SkeletonGroup } from '@/components/Skeleton';
 import {
   LIST_BUTTON,
   listButtonSlop,
@@ -32,6 +33,8 @@ import {
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { TransactionCard } from '@/components/TransactionCard';
+import { TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useSkeleton } from '@/hooks/useSkeleton';
 import {
   createStyles,
   spacing,
@@ -41,11 +44,7 @@ import {
 } from '@/theme/tokens';
 import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
-import {
-  occasionsMutationKeys,
-  useArchiveOccasion,
-  useOccasion,
-} from '@/features/occasions/useOccasions';
+import { useArchiveOccasion, useOccasion } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
@@ -229,14 +228,20 @@ export default function OccasionDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useProfile();
-  const { occasion, transactions, transactionsFailed, retryTransactions, loading, error, retry } =
-    useOccasion(id);
+  const {
+    occasion,
+    transactions,
+    transactionsFailed,
+    retryTransactions,
+    loading: reading,
+    error,
+    retry,
+  } = useOccasion(id);
+  const loading = useSkeleton(reading);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [query, setQuery] = useState('');
-  const saved = useMutationToast(occasionsMutationKeys.save);
-  const transactionSaved = useMutationToast(transactionsMutationKeys.save);
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
 
   const subtitle = occasion
@@ -282,7 +287,21 @@ export default function OccasionDetailsScreen() {
   let body;
   let footer = null;
   if (loading) {
-    body = <ActivityIndicator color={colors.primary} style={styles.state} />;
+    body = (
+      <>
+        <OccasionHeroCardSkeleton />
+        <View style={styles.historyTitleLoading}>
+          <CountedTitle title={t('history.title')} count={0} />
+        </View>
+        <SkeletonGroup>
+          {[0, 1, 2, 3, 4].map((index) => (
+            <RowCard key={index}>
+              <TransactionRowSkeleton index={index} />
+            </RowCard>
+          ))}
+        </SkeletonGroup>
+      </>
+    );
   } else if (error || !occasion) {
     const notFound = error === 'errors.notFound';
     body = (
@@ -375,7 +394,7 @@ export default function OccasionDetailsScreen() {
           accessibilityLabel={t('details.back')}
           onPress={back}
         />
-        {occasion && !occasion.archivedAt ? (
+        {!loading && occasion && !occasion.archivedAt ? (
           <HeaderCircleButton
             icon="pen"
             accessibilityLabel={t('details.edit')}
@@ -413,8 +432,6 @@ export default function OccasionDetailsScreen() {
           ListFooterComponentStyle={styles.grow}
         />
         <ToastOverlay>
-          <Toast visible={saved} message={t('toast.saved')} />
-          <Toast visible={transactionSaved} message={t('transactions:toast.saved')} />
           <Toast visible={transactionDeleted} message={t('transactions:toast.deleted')} />
         </ToastOverlay>
       </View>
@@ -473,6 +490,14 @@ const useStyles = createStyles((t) => ({
     justifyContent: 'flex-end',
     alignItems: 'center',
     gap: LIST_BUTTON.gap,
+  },
+  // The same place and height as the title's row, which has no buttons to show yet.
+  historyTitleLoading: {
+    marginTop: 24,
+    marginStart: 20,
+    minHeight: SEARCH_FIELD.height,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
   },
   historyTitleWrap: {
     position: 'absolute',
@@ -541,8 +566,5 @@ const useStyles = createStyles((t) => ({
   delete: {
     marginTop: 'auto',
     paddingTop: FAB_CLEARANCE - spacing.space4,
-  },
-  state: {
-    paddingVertical: spacing.space8,
   },
 }));

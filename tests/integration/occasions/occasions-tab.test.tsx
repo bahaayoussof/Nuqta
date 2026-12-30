@@ -1,13 +1,15 @@
 // The Occasions tab (Zaki's drawing 8, Dec 25): one occasion on a card on top, the others in rows.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
 
 import OccasionsScreen from '@/app/(app)/(tabs)/occasions';
+import { Fab } from '@/components/Fab';
 import { SearchInput } from '@/components/SearchInput';
 import { OccasionListHero } from '@/features/occasions/OccasionListHero';
 import { OccasionRow } from '@/features/occasions/OccasionRow';
-import { SectionTour } from '@/features/onboarding/SectionTour';
+import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import i18n from '@/i18n';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -64,9 +66,6 @@ const heading = (r: ReactTestRenderer) =>
     .map((n) => n.props.children);
 const rows = (r: ReactTestRenderer) => r.root.findAllByType(OccasionRow).map((n) => n.props.title);
 const hero = (r: ReactTestRenderer) => r.root.findAllByType(OccasionListHero)[0]?.props;
-/** Which steps the tour has a target for: add, card, total. */
-const tour = (r: ReactTestRenderer) =>
-  r.root.findByType(SectionTour).props.steps.map((s: unknown) => s !== false);
 
 test('the next occasion on top, not again in the rows; then the latest when none is to come', async () => {
   await local.seedOccasion({ title: 'قديمة', occasion_date: '2026-05-01' });
@@ -77,7 +76,6 @@ test('the next occasion on top, not again in the rows; then the latest when none
   expect(hero(r)).toMatchObject({ title: 'النهارده', label: 'المناسبة الجاية' });
   expect(rows(r)).toEqual(['بعيدة', 'قديمة', 'بدون تاريخ']);
   expect(heading(r)).toEqual(['المناسبات']); // Zaki, Dec 25: not "باقي المناسبات"
-  expect(tour(r)).toEqual([true, true, false]); // no transactions: no total to point at
   act(() => hero(r).onPress());
   expect(mockPush).toHaveBeenCalledWith(`/occasion/${next.id}`);
 
@@ -106,7 +104,6 @@ test('one occasion: the card alone, with its total and count in Arabic forms', a
   expect(words(r)).toEqual(expect.arrayContaining(['300.50', 'معاملتين']));
   expect(heading(r)).toEqual([]);
   expect(words(r)).not.toContain('مفيش مناسبات لسه');
-  expect(tour(r)).toEqual([true, true, true]);
   await act(async () => void (await i18n.changeLanguage('en')));
   expect(words(r)).toEqual(expect.arrayContaining(['Latest occasion', '2 transactions']));
 });
@@ -118,7 +115,6 @@ test('no occasion has a date: rows only', async () => {
   expect(hero(r)).toBeUndefined();
   expect(rows(r).sort()).toEqual(['أولى', 'تانية']);
   expect(heading(r)).toEqual([]);
-  expect(tour(r)).toEqual([true, true, false]);
 });
 
 test('a search shows its results as rows only, the one on top among them', async () => {
@@ -136,9 +132,24 @@ test('a search shows its results as rows only, the one on top among them', async
   expect(words(r)).toContain('مفيش نتايج');
 });
 
-test('no occasions: the empty page', async () => {
-  const r = await open();
+test('no occasions: the empty page, with rings on the add button until its first tap', async () => {
+  await AsyncStorage.clear();
+  let r = await open();
   expect(hero(r)).toBeUndefined();
   expect(words(r)).toContain('مفيش مناسبات لسه');
-  expect(tour(r)).toEqual([true, false, false]);
+  expect(r.root.findByType(Fab).props.halo).toBe(true);
+  act(() => r.root.findByType(Fab).props.onPress());
+  expect(r.root.findByType(AddOrImportSheet).props.visible).toBe(true);
+  await settle();
+  expect(r.root.findByType(Fab).props.halo).toBe(false);
+  act(() => r.unmount());
+  r = await open();
+  expect(r.root.findByType(Fab).props.halo).toBe(false);
+});
+
+test('no rings on the add button once there is an occasion', async () => {
+  await AsyncStorage.clear();
+  await local.seedOccasion({ title: 'فرح' });
+  const r = await open();
+  expect(r.root.findByType(Fab).props.halo).toBe(false);
 });

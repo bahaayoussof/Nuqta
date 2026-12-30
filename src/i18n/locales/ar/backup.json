@@ -42,7 +42,6 @@
     "twoDays": "آخر نسخة: من يومين",
     "yesterday": "آخر نسخة: امبارح، {{time}}"
   },
-  "otherAccount": "حساب تاني أو جديد",
   "reasons": {
     "drive": "خطأ من Google Drive",
     "driveFull": "مساحة Google Drive خلصت",
@@ -131,7 +130,6 @@
     "mail": "بيانات التطبيق مش بتفتح عندي.\nالحالة: {{state}}\nإصدار التطبيق: {{version}}\nأندرويد: {{os}}",
     "mailSubject": "نقطة: البيانات مش بتفتح",
     "mailUnavailable": "مفيش تطبيق بريد على الموبايل. ابعت لنا على {{email}}.",
-    "opening": "بنجهّز بياناتك…",
     "restore": "رجّع من Google Drive",
     "restoreBody": "اتعملت {{date}} وفيها {{persons}} و{{occasions}} و{{transactions}}. هتفتح مكان البيانات اللي مش بتفتح، وهنسيب الملف القديم على الموبايل.",
     "retry": "حاول تاني",

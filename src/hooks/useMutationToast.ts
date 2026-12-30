@@ -5,8 +5,8 @@ import { useCallback, useEffect } from 'react';
 import { TOAST_MS } from '@/hooks/useTimedFlag';
 
 /**
- * Whether a finished mutation's success toast should show on this screen (e.g. "تم حفظ الشخص"
- * after returning from a save). True while the successful mutation is in the cache; it is
+ * Whether a finished mutation's success toast should show on this screen (e.g. "تم حذف الشخص"
+ * after returning from a delete). True while the successful mutation is in the cache; it is
  * forgotten after TOAST_MS, or when the user leaves this screen.
  */
 export function useMutationToast(mutationKey: MutationKey): boolean {
