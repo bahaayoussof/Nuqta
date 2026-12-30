@@ -59,8 +59,8 @@ test('choosing a tab starts each screen’s transition once', async () => {
   const screens = (duration: number) =>
     timing.mock.calls.filter(([, config]) => config.duration === duration).map(([value]) => value);
   // The screen left and the screen chosen, and neither cut short by a jump.
-  expect(screens(310)).toHaveLength(2);
-  expect(screens(0).filter((value) => screens(310).includes(value))).toEqual([]);
+  expect(screens(250)).toHaveLength(2);
+  expect(screens(0).filter((value) => screens(250).includes(value))).toEqual([]);
   timing.mockRestore();
 });
 

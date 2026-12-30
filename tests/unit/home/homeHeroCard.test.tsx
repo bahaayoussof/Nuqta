@@ -1,7 +1,9 @@
-import { Image, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { HeroSettled } from '@/components/BalanceHero';
+import { FadedAvatar } from '@/features/backup/FadedAvatar';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
 import { KhalisLettering } from '@/components/KhalisLettering';
 import { Icon } from '@/components/Icon';
@@ -135,21 +137,49 @@ test('the greeting is one line beside the avatar', () => {
   expect(StyleSheet.flatten(greeting.parent!.props.style).flexDirection).toBe('row');
 });
 
-// Phone test, Dec 24: the circle was blank white until the photo arrived.
-test('avatar: the photo over the icon, and the icon alone when it fails or is missing', () => {
+// Zaki, Dec 29: the avatar fades toward its bottom as on the Account screen, with no ring. The icon
+// stays under the photo, so the circle is never blank (phone test, Dec 24).
+test('avatar: the faded photo over the icon, and the icon alone without one; a tap still opens', () => {
+  const onPressProfile = jest.fn();
   act(() => {
     tree = create(
-      <HomeHeroCard greeting="أهلاً" photo="https://lh3.example/p.jpg" owedToMe={1n} iOwe={0n} />,
+      <HomeHeroCard
+        greeting="أهلاً"
+        photo="https://lh3.example/p.jpg"
+        owedToMe={1n}
+        iOwe={0n}
+        onPressProfile={onPressProfile}
+      />,
     );
   });
-  const image = tree!.root.findByType(Image);
-  expect(image.props.source).toEqual({ uri: 'https://lh3.example/p.jpg' });
-  expect(image.props.resizeMode).toBe('cover');
-  expect(StyleSheet.flatten(image.props.style).position).toBe('absolute');
-  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(1);
-  act(() => image.props.onError());
-  expect(tree!.root.findAllByType(Image)).toHaveLength(0);
-  expect(tree!.root.findAllByType(Icon).filter((i) => i.props.name === 'user')).toHaveLength(1);
+  const avatar = tree!.root.findByType(FadedAvatar);
+  expect(avatar.props).toMatchObject({ photo: 'https://lh3.example/p.jpg', size: 52 });
+  expect(avatar.findAllByType(Icon).map((i) => i.props.name)).toEqual(['account']);
+  const button = findButtons(tree!).find((b) => b.props.accessibilityLabel === 'الحساب')!;
+  const style = StyleSheet.flatten(button.props.style({ pressed: false }));
+  expect(style.borderWidth).toBeUndefined();
+  expect(style.backgroundColor).toBeUndefined();
+  act(() => button.props.onPress());
+  expect(onPressProfile).toHaveBeenCalledTimes(1);
+
+  act(() => tree!.update(<HomeHeroCard greeting="أهلاً" owedToMe={1n} iOwe={0n} />));
+  expect(tree!.root.findByType(FadedAvatar).props.photo).toBeNull();
+});
+
+// Zaki, Dec 29: the settled word on Home is drawn at 72% of its full size.
+// The settled block is pulled up under the header row: without this, a tap on the lower part of
+// the avatar landed on that block.
+test('the greeting row is drawn above the block under it, so the whole avatar takes taps', () => {
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  const [row] = r.root.findAll(
+    (n) => n.props.testID === 'home-header-row' && typeof n.type === 'string',
+  );
+  expect(StyleSheet.flatten(row!.props.style).zIndex).toBe(1);
+});
+
+test('settled: the word is smaller on Home', () => {
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  expect(r.root.findByType(HeroSettled).props.scale).toBe(0.72);
 });
 
 test('the amber alert sits on the avatar only when sync needs attention', () => {
@@ -162,7 +192,8 @@ test('the amber alert sits on the avatar only when sync needs attention', () => 
 });
 
 // Owner, Dec 22: the italic word is centred by its drawn ink, measured on the phone, not by a
-// fixed shift. Until the measure comes in it keeps the shift he set by eye (10dp at 76dp).
+// fixed shift. Until the measure comes in it keeps the shift he set by eye (10dp at 76dp, so 7.2dp
+// at Home's 72%).
 test('English settled moves the word so its measured ink sits in the middle', async () => {
   jest.useFakeTimers();
   await i18n.changeLanguage('en');
@@ -175,7 +206,8 @@ test('English settled moves the word so its measured ink sits in the middle', as
     return StyleSheet.flatten(svg.props.style).transform?.[0]?.translateX;
   };
   expect(svgOf()).toBeTruthy();
-  expect(shiftOf()).toBeCloseTo(-10);
+  // The same shift for the word at Home's 72%.
+  expect(shiftOf()).toBeCloseTo(-7.2);
 
   // The drawn word: ink from 120 to 290 in a 390-wide hero, so its middle is at 205, 10 right.
   const word = r.root.findByType(SvgText).instance as { getBBox: () => unknown };

@@ -114,9 +114,9 @@ describe('choosing another tab', () => {
     const timing = jest.spyOn(Animated, 'timing');
     await act(async () => r.update(bar(to)));
     const configs = timing.mock.calls.map(([, config]) => config);
-    // Half the slide down, half back up, inside the 480 of the slide itself.
-    expect(configs.filter((c) => c.duration === 240).map((c) => c.toValue)).toEqual([shrink, 0]);
-    expect(configs.some((c) => c.duration === 480)).toBe(true);
+    // Half the slide down, half back up, inside the 350 of the slide itself.
+    expect(configs.filter((c) => c.duration === 175).map((c) => c.toValue)).toEqual([shrink, 0]);
+    expect(configs.some((c) => c.duration === 350)).toBe(true);
     act(() => r.unmount());
   });
 
@@ -175,8 +175,8 @@ describe('where the bar puts things', () => {
 });
 
 describe('between the tabs’ screens', () => {
-  const at = (progress: number, rtl: boolean) => {
-    const { sceneStyleInterpolator } = screenTransition(false, rtl, 360);
+  const at = (progress: number, rtl: boolean, reduceMotion = false) => {
+    const { sceneStyleInterpolator } = screenTransition(reduceMotion, rtl, 360);
     const { sceneStyle } = sceneStyleInterpolator!({
       current: { progress: new Animated.Value(progress) },
     });
@@ -187,7 +187,7 @@ describe('between the tabs’ screens', () => {
   };
 
   test('a cross-fade with a slide from the side its tab is on, mirrored in Arabic', () => {
-    expect(screenTransition(false, false, 360).transitionSpec!.config.duration).toBe(310);
+    expect(screenTransition(false, false, 360).transitionSpec!.config.duration).toBe(250);
     expect(at(0, false)).toEqual({ opacity: 1, x: 0 });
     expect(at(1, false)).toEqual({ opacity: 0, x: 90 });
     expect(at(-1, false)).toEqual({ opacity: 0, x: -90 });
@@ -196,8 +196,14 @@ describe('between the tabs’ screens', () => {
     expect(at(0.5, false).opacity).toBe(0.5);
   });
 
-  test('with "remove animations" there is none', () => {
-    expect(screenTransition(true, false, 360).animation).toBe('none');
+  test('with "remove animations" it takes no time and nothing slides', () => {
+    const still = screenTransition(true, false, 360);
+    expect(still.transitionSpec!.config.duration).toBe(0);
+    // The styles stay: the setting is read after the first frame, when the screens not shown are
+    // already drawn faded out, and taking the style away left the People tab blank.
+    expect(at(0, false, true)).toEqual({ opacity: 1, x: 0 });
+    expect(Math.abs(at(1, false, true).x)).toBe(0);
+    expect(at(1, false, true).opacity).toBe(0);
   });
 });
 

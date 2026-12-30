@@ -49,7 +49,8 @@ function colourAt(root: ReactTestInstance, base: string, x: number, y: number): 
     const near = Math.max(0, 1 - Math.hypot(x - cx, y - cy) / r);
     color = over(color, rgb(String(stopColor)), Number(stopOpacity) * near);
   }
-  const { y1, y2 } = root.findByType(LinearGradient).props;
+  // The blobs' own fade: Home's avatar has a gradient too.
+  const { y1, y2 } = root.findByType(HeroBlobs).findByType(LinearGradient).props;
   const faded = Math.min(1, Math.max(0, (y - Number(y1)) / (Number(y2) - Number(y1))));
   return over(color, rgb(base), faded);
 }
