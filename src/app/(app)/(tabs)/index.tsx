@@ -46,8 +46,8 @@ export default function HomeScreen() {
   const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
-  const { profile } = useProfile();
-  const { data: account } = useLinkedAccount();
+  const { profile, loading: profileLoading } = useProfile();
+  const { data: account, isPending: accountLoading } = useLinkedAccount();
   const dashboard = useDashboard();
   const { error, retry, owedToMe, iOwe, recent } = dashboard;
   const loading = useSkeleton(dashboard.loading);
@@ -55,6 +55,9 @@ export default function HomeScreen() {
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();
   const greeting = name ? t('greeting.named', { name }) : t('greeting.plain');
+  // Until the name is read the header stays as bones: the greeting without it has no comma, and
+  // would show for a moment between the two.
+  const nameLoading = profileLoading || (!name && accountLoading);
   const { data: backupState } = useBackupState();
   const health = backupState ? backupHealth(backupState).kind : 'unlinked';
   const [adding, setAdding] = useState(false);
@@ -143,6 +146,7 @@ export default function HomeScreen() {
           owedToMe={owedToMe}
           iOwe={iOwe}
           loading={loading}
+          nameLoading={nameLoading}
           summaryRef={summaryRef}
           onPressProfile={() => router.push('/(app)/backup' as Href)}
           onPressOwedToMe={() => router.push(`/persons?filter=negative&at=${Date.now()}` as Href)}

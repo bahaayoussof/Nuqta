@@ -368,6 +368,12 @@ export const skeletonBone = {
   dark: 'rgba(120, 148, 190, 0.2)',
 } as const;
 
+/** The light that sweeps across the bones (Zaki, Dec 30, 182-name-sweep-comma.gif). */
+export const skeletonShine = {
+  light: { color: '#FFFFFF', opacity: 0.7 },
+  dark: { color: '#BED2F0', opacity: 0.31 },
+} as const;
+
 /**
  * 1px bottom hairline separating a header layer from the page surface below it.
  * Uses the theme's `divider` colour in both light and dark themes (no shadow).
