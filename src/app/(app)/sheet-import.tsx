@@ -407,7 +407,7 @@ export default function SheetImportScreen() {
         trailing={
           step === 'review' ? (
             <HeaderIconAction
-              icon="filter"
+              icon="columns"
               accessibilityLabel={t('settings:sheetImport.review.columns')}
               onPress={back}
             />
