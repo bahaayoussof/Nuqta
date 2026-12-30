@@ -2,7 +2,14 @@
 // person's page and an occasion's. Fixed words stay; only the data is bones.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as ReactNative from 'react-native';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
@@ -157,16 +164,76 @@ test('Home while loading: no خالص and no amounts', () => {
 });
 
 // Android measures Tajawal a few px short: sized to its own text, «أهلاً بيك» broke in two.
-test('Home while loading: the greeting takes the row, the name’s bone starts after its words', () => {
-  open(<HomeScreen />);
-  const greeting = () =>
-    tree!.root.findAllByType(Text).find((n) => n.props.children === i18n.t('home:greeting.plain'))!;
-  expect(StyleSheet.flatten(greeting().props.style).flex).toBe(1);
-  expect(greeting().props.numberOfLines).toBe(1);
+test('Home while loading: the greeting and its comma are fixed, the name’s bone is there at once', async () => {
   const nameBones = () => bones().filter((bone) => bone.position === 'absolute');
-  expect(nameBones()).toHaveLength(0);
-  act(() => greeting().props.onTextLayout({ nativeEvent: { lines: [{ width: 72 }] } }));
-  expect(nameBones()).toEqual([expect.objectContaining({ start: 80, width: 90 })]);
+  const comma = { ar: 'أهلاً بيك،', en: 'Welcome,' };
+  for (const [language, expected] of Object.entries(comma)) {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    open(<HomeScreen />);
+    const greeting = () =>
+      tree!.root.findAllByType(Text).find((n) => n.props.children === expected)!;
+    expect(StyleSheet.flatten(greeting().props.style).flex).toBe(1);
+    expect(greeting().props.numberOfLines).toBe(1);
+    // Before the words are measured: an estimate, not nothing.
+    expect(nameBones()).toEqual([expect.objectContaining({ width: 90 })]);
+    act(() => greeting().props.onTextLayout({ nativeEvent: { lines: [{ width: 72 }] } }));
+    expect(nameBones()).toEqual([expect.objectContaining({ start: 77 })]);
+    act(() => tree!.unmount());
+    // The next header that mounts (the store's screen hands over to Home) starts in place.
+    open(<HomeScreen />);
+    expect(nameBones()).toEqual([expect.objectContaining({ start: 77 })]);
+    act(() => tree!.unmount());
+  }
+});
+
+test('the header stays as bones until the name is read, though the data already is', () => {
+  jest.spyOn(dashboardModule, 'useDashboard').mockReturnValue({
+    loading: false,
+    error: null,
+    retry: jest.fn(),
+    owedToMe: 0n,
+    iOwe: 0n,
+    net: 0n,
+    recent: [],
+  } as never);
+  jest
+    .spyOn(profileModule, 'useProfile')
+    .mockReturnValue({ profile: { currency: 'EGP' }, loading: true } as never);
+  open(<HomeScreen />);
+  expect(words()).toContain('أهلاً بيك،');
+  expect(words()).not.toContain(i18n.t('home:greeting.plain'));
+});
+
+const shines = () =>
+  tree!.root.findAll(
+    (n) => (n.type as unknown) === Animated.View && n.props.testID === 'bone-shine',
+  );
+/** The test preset's measuring never answers: give the bones a place on the screen. */
+const layOutBones = () => {
+  // The preset gives every view the same methods.
+  const native = hostViews('bone')[0]!.instance as { measureInWindow: jest.Mock };
+  native.measureInWindow.mockImplementation((found: (x: number, y: number) => void) =>
+    found(40, 100),
+  );
+  act(() => hostViews('bone').forEach((bone) => bone.props.onLayout()));
+  native.measureInWindow.mockReset();
+};
+
+test('a light sweeps every bone', async () => {
+  open(<PersonsScreen />);
+  await act(async () => {});
+  layOutBones();
+  expect(bones().length).toBeGreaterThan(0);
+  expect(shines()).toHaveLength(bones().length);
+});
+
+test('no light when the phone’s “remove animations” setting is on', async () => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  open(<PersonsScreen />);
+  await act(async () => {});
+  layOutBones();
+  expect(bones().length).toBeGreaterThan(0);
+  expect(shines()).toHaveLength(0);
 });
 
 // One loading look from the start (Zaki, Dec 29): no spinner and "preparing" before the skeleton.

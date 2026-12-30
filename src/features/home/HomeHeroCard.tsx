@@ -14,6 +14,15 @@ const AVATAR = 52;
 const CARD_HEIGHT = 320;
 /** The settled word on Home, against its full size: it read too big (Zaki, Dec 29). */
 const SETTLED_SCALE = 0.72;
+/** A space in the greeting's type: between its words and where the name goes. */
+const NAME_GAP = 5;
+/** About how wide the loading words are, until the phone has drawn them once. */
+const WORDS_WIDTH = { rtl: 70, ltr: 85 };
+/**
+ * The widths the phone has drawn. Home's header mounts twice while loading (the screen shown while
+ * the store opens, then Home): the second one puts the name's bone in the same place at once.
+ */
+const drawnWidths = new Map<string, number>();
 
 export interface HomeHeroCardProps {
   greeting: string;
@@ -32,6 +41,8 @@ export interface HomeHeroCardProps {
   summaryRef?: Ref<ViewInstance>;
   /** Nothing is read yet: the fixed words stay, the name, avatar and amounts are bones. */
   loading?: boolean;
+  /** The name is not read yet: the header keeps its loading look, whatever else has arrived. */
+  nameLoading?: boolean;
 }
 
 /**
@@ -54,23 +65,31 @@ export function HomeHeroCard({
   onPressProfile,
   summaryRef,
   loading,
+  nameLoading,
 }: HomeHeroCardProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation('home');
+  const { t, i18n } = useTranslation('home');
   const colors = useColors();
   const isDark = useElevationScheme() === 'dark';
   const tone = isDark ? homeHero.dark : homeHero.light;
   const nameAt = name ? greeting.lastIndexOf(name) : -1;
-  // How wide the loading greeting's words are drawn: the name's bone starts after them.
-  const [wordsWidth, setWordsWidth] = useState(0);
+  // The loading words are the named greeting without its name, comma and all (Zaki, Dec 30). The
+  // name's bone starts after them, and is there from the first frame.
+  const loadingWords = t('greeting.named', { name: '' }).trim();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const wordsKey = `${loadingWords}|${fontScale}`;
+  const [drawn, setDrawn] = useState<{ key: string; width: number } | null>(null);
+  const wordsWidth =
+    drawn?.key === wordsKey
+      ? drawn.width
+      : (drawnWidths.get(wordsKey) ?? WORDS_WIDTH[i18n.dir()] * fontScale);
 
   const owedToMeMinor = BigInt(owedToMe);
   const iOweMinor = BigInt(iOwe);
   const settled = !loading && owedToMeMinor === 0n && iOweMinor === 0n;
   const cardColor = isDark ? '#121A24' : colors.heroEnd;
   // The settled card's gradient is drawn over its own size.
-  const { width: windowWidth } = useWindowDimensions();
   const [card, setCard] = useState({ width: windowWidth, height: CARD_HEIGHT });
 
   return (
@@ -111,7 +130,7 @@ export function HomeHeroCard({
         >
           {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
           <View testID="home-header-row" style={styles.headerRow}>
-            {loading ? (
+            {loading || nameLoading ? (
               <>
                 {/* The words take the row, as the loaded greeting does: sized to their own text,
                   «أهلاً بيك» broke onto two lines on Android. */}
@@ -119,17 +138,20 @@ export function HomeHeroCard({
                   <Text
                     style={[styles.greeting, { color: tone.greeting.lead }]}
                     numberOfLines={1}
-                    onTextLayout={(e) => setWordsWidth(e.nativeEvent.lines[0]?.width ?? 0)}
+                    onTextLayout={(e) => {
+                      const width = e.nativeEvent.lines[0]?.width ?? 0;
+                      if (width <= 0) return;
+                      drawnWidths.set(wordsKey, width);
+                      setDrawn({ key: wordsKey, width });
+                    }}
                   >
-                    {t('greeting.plain')}
+                    {loadingWords}
                   </Text>
-                  {wordsWidth > 0 ? (
-                    <Bone
-                      width={90}
-                      height={16}
-                      style={[styles.nameBone, { start: wordsWidth + 8 }]}
-                    />
-                  ) : null}
+                  <Bone
+                    width={90}
+                    height={16}
+                    style={[styles.nameBone, { start: wordsWidth + NAME_GAP }]}
+                  />
                 </View>
                 <Bone width={AVATAR} height={AVATAR} />
               </>

@@ -15,7 +15,7 @@ export function useProfile() {
     queryFn: async () => (await openLocalStore()).profile(),
     ...LOCAL_READ,
   });
-  return { profile: query.data ?? DEFAULT_PROFILE };
+  return { profile: query.data ?? DEFAULT_PROFILE, loading: query.isPending };
 }
 
 /** Saves the display name Home greets with; Home and the account screen read it again. */
