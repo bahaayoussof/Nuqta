@@ -2,8 +2,7 @@
   "title": "الأشخاص",
   "searchPlaceholder": "دوّر بالاسم أو القرابة...",
   "filter": {
-    "all": "الكل",
-    "chip": "{{label}} ({{n}})"
+    "all": "الكل"
   },
   "searchClear": "مسح البحث",
   "empty": {

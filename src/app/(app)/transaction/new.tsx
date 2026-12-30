@@ -56,11 +56,15 @@ export default function NewTransactionScreen() {
   const isLoading = personsLoading || occasionsLoading;
   // A list that could not be read is not "no people yet" (audit Dec 24, #25).
   const failed = personsError !== null || occasionsError !== null;
+  // A retry keeps the sheet up with its spinner; the first read shows none.
+  const [retrying, setRetrying] = useState(false);
   const retry = () => {
+    setRetrying(true);
     if (personsError) retryPersons();
     if (occasionsError) retryOccasions();
   };
-  const showEmptySheet = isLoading || failed || recordScreenState(persons) === 'noPersons';
+  const showEmptySheet =
+    failed || (isLoading ? retrying : recordScreenState(persons) === 'noPersons');
 
   return (
     <>
@@ -89,7 +93,9 @@ export default function NewTransactionScreen() {
           />
         )}
       </BottomSheet>
-      {showEmptySheet ? null : (
+      {/* Still reading, for a few milliseconds: nothing yet. A sheet with a spinner here rose and
+          fell again each first time the form opened (Zaki, Dec 30). */}
+      {showEmptySheet || isLoading ? null : (
         <View style={[styles.screen, { backgroundColor: colors.background }]}>
           <TransactionHeader
             variant="close"

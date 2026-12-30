@@ -1,12 +1,12 @@
 import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, useFabClearance } from '@/components/Fab';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterPill, FilterSheet } from '@/components/FilterSheet';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
@@ -57,8 +57,8 @@ const TransactionListRow = memo(function TransactionListRow({
 
 /**
  * Transactions List (spec US3, DESIGN.md §29/§30, Stitch `transactions_list_canonical`): title-only
- * root header, the record FAB (owner, 2026-12-10), search (person, occasion, note), direction chips
- * with counts, TransactionRows newest first, and a floating toast under the header.
+ * root header, the record FAB (owner, 2026-12-10), search (person, occasion, note), direction filter
+ * in a sheet, TransactionRows newest first, and a floating toast under the header.
  */
 export default function TransactionsScreen() {
   const styles = useStyles();
@@ -87,10 +87,18 @@ export default function TransactionsScreen() {
     value === 'all'
       ? t('filter.all')
       : t(value === 'RECEIVED' ? 'direction.received' : 'direction.paid');
-  const chips = DIRECTIONS.map((value) => ({
+  const filterOptions = DIRECTIONS.map((value) => ({
     value,
-    label: t('filter.chip', { label: directionLabel(value), n: counts[value] }),
+    label: directionLabel(value),
+    count: counts[value],
   }));
+  const [filtering, setFiltering] = useState(false);
+  const { direction } = state.filters;
+  const canFilter = !loading && !error && counts.all > 0;
+  const openFilter = () => {
+    Keyboard.dismiss();
+    setFiltering(true);
+  };
 
   const deleted = useMutationToast(transactionsMutationKeys.archive);
   const openRecord = () => router.push('/transaction/new' as Href);
@@ -183,12 +191,14 @@ export default function TransactionsScreen() {
                   onChangeText={(query) => dispatch({ type: 'query', query })}
                   placeholder={t('search.placeholder')}
                   clearAccessibilityLabel={t('form.close')}
+                  onFilterPress={canFilter ? openFilter : undefined}
+                  filterAccessibilityLabel={t('common:filter.title')}
+                  filterActive={direction !== 'all'}
                 />
-                {!loading && !error && counts.all > 0 ? (
-                  <FilterChips
-                    options={chips}
-                    selected={state.filters.direction}
-                    onSelect={(direction) => dispatch({ type: 'chip', direction })}
+                {direction !== 'all' ? (
+                  <FilterPill
+                    label={directionLabel(direction)}
+                    onClear={() => dispatch({ type: 'chip', direction: 'all' })}
                   />
                 ) : null}
               </View>
@@ -202,6 +212,15 @@ export default function TransactionsScreen() {
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.transaction')} onPress={record} halo={hint} />
       </View>
+      {canFilter ? (
+        <FilterSheet
+          visible={filtering}
+          options={filterOptions}
+          selected={direction}
+          onSelect={(value) => dispatch({ type: 'chip', direction: value })}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       <AddOrImportSheet
         visible={adding}
         onClose={() => setAdding(false)}

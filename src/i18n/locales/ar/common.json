@@ -31,6 +31,10 @@
       "settled": "خالص"
     }
   },
+  "filter": {
+    "title": "الفلتر",
+    "clear": "شيل الفلتر: {{name}}"
+  },
   "toast": {
     "dismiss": "إغلاق"
   },

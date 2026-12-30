@@ -2,8 +2,7 @@
   "title": "People",
   "searchPlaceholder": "Search by name or relationship...",
   "filter": {
-    "all": "All",
-    "chip": "{{label}} ({{n}})"
+    "all": "All"
   },
   "searchClear": "Clear search",
   "empty": {

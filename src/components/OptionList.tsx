@@ -28,6 +28,8 @@ export interface OptionListItem<T extends string> {
   disabled?: boolean;
   /** Short muted tag at the end of the row, such as "مستخدم". */
   tag?: string | null;
+  /** How many rows the choice holds, at the row's end (the filter sheet). */
+  count?: number;
 }
 
 export interface OptionListProps<T extends string> {
@@ -51,7 +53,7 @@ export function OptionList<T extends string>({
   const colors = useColors();
   const centredTag = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
   const row = (
-    { value, label, icon: iconName, caption, disabled, tag }: OptionListItem<T>,
+    { value, label, icon: iconName, caption, disabled, tag, count }: OptionListItem<T>,
     index: number,
   ) => {
     const isSelected = value === selected;
@@ -61,7 +63,9 @@ export function OptionList<T extends string>({
         onPress={() => onSelect(value)}
         disabled={disabled}
         accessibilityRole="radio"
-        accessibilityLabel={[label, caption, tag].filter(Boolean).join(', ')}
+        accessibilityLabel={[label, caption, tag, count]
+          .filter((part) => part !== undefined && part !== null && part !== '')
+          .join(', ')}
         accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
         style={({ pressed }) => [
           styles.row,
@@ -94,8 +98,14 @@ export function OptionList<T extends string>({
             <Text style={[styles.tagText, centredTag, { color: colors.textMuted }]}>{tag}</Text>
           </View>
         ) : null}
+        {count !== undefined ? (
+          <Text style={[styles.count, { color: colors.textMuted }]}>{count}</Text>
+        ) : null}
         {isSelected ? (
           <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
+        ) : count !== undefined ? (
+          // The tick's room, so that the counts stay in one column.
+          <View style={styles.tickRoom} />
         ) : null}
       </Pressable>
     );
@@ -147,6 +157,12 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
   },
+  count: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
+  tickRoom: { width: icon.size - spacing.space1 },
   disabled: {
     opacity: 0.45,
   },

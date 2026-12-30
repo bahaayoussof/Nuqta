@@ -31,6 +31,10 @@
       "settled": "Settled"
     }
   },
+  "filter": {
+    "title": "Filter",
+    "clear": "Remove filter: {{name}}"
+  },
   "toast": {
     "dismiss": "Dismiss"
   },

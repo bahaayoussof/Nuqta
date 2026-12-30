@@ -55,6 +55,7 @@ import { RefreshIcon } from '@solar-icons/react-native/broken/refresh';
 import { SettingsIcon } from '@solar-icons/react-native/broken/settings';
 import { ShieldIcon } from '@solar-icons/react-native/broken/shield';
 import { TagIcon } from '@solar-icons/react-native/broken/tag';
+import { Tuning2Icon } from '@solar-icons/react-native/broken/tuning-2';
 import { Tuning4Icon } from '@solar-icons/react-native/broken/tuning-4';
 import { UserIcon } from '@solar-icons/react-native/broken/user';
 import { UserHeartIcon } from '@solar-icons/react-native/broken/user-heart';
@@ -134,7 +135,8 @@ export const iconRegistry = {
   bill: { broken: BillListIcon, bold: BillListBoldIcon },
   search: { broken: MagnifierIcon },
   settings: { broken: SettingsIcon, bold: SettingsBoldIcon },
-  filter: { broken: Tuning4Icon },
+  filter: { broken: Tuning2Icon }, // two lines (Zaki, Dec 30, 191-filter-icon.png)
+  columns: { broken: Tuning4Icon }, // the import review's way back to its columns
   note: { broken: PenNewSquareIcon },
   tag: { broken: TagIcon },
   user: { broken: UserIcon },

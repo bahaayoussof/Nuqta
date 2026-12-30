@@ -1,12 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, useFabClearance } from '@/components/Fab';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterPill, FilterSheet } from '@/components/FilterSheet';
 import { PersonRow, PersonRowSkeleton } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
@@ -16,6 +17,7 @@ import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import type { BalanceFilter } from '@/features/persons/search';
+import { transactionsCountsQueryOptions } from '@/features/transactions/queries';
 import { useAddHint } from '@/features/onboarding/useAddHint';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import {
@@ -55,8 +57,8 @@ const PersonListRow = memo(function PersonListRow({
 
 /**
  * Persons List (spec US1/US2, DESIGN.md §27, Stitch `persons_list_canonical`): title-only root
- * header, the add-person FAB (owner, 2026-12-10), name/relationship search, balance chips with
- * counts, persons (relationship caption) on one grouped surface, and a floating
+ * header, the add-person FAB (owner, 2026-12-10), name/relationship search, balance filter in a
+ * sheet, persons (relationship caption) on one grouped surface, and a floating
  * toast under the header. Loading / error / empty / no-results follow the shared states (§43).
  */
 export default function PersonsScreen() {
@@ -100,10 +102,19 @@ export default function PersonsScreen() {
 
   const filterLabel = (value: BalanceFilter) =>
     value === 'all' ? t('filter.all') : t(`common:balance.row.${value}`);
-  const chips = FILTERS.map((value) => ({
+  const filterOptions = FILTERS.map((value) => ({
     value,
-    label: t('filter.chip', { label: filterLabel(value), n: counts[value] }),
+    label: filterLabel(value),
+    count: counts[value],
   }));
+  const [filtering, setFiltering] = useState(false);
+  // Before the first transaction everyone is "settled": nothing to filter (Zaki, Dec 30).
+  const { data: transactionCounts } = useQuery(transactionsCountsQueryOptions);
+  const canFilter = !loading && !error && counts.all > 0 && (transactionCounts?.all ?? 0) > 0;
+  const openFilter = () => {
+    Keyboard.dismiss();
+    setFiltering(true);
+  };
   const clearAll = () => {
     setQuery('');
     setFilter('all');
@@ -195,9 +206,12 @@ export default function PersonsScreen() {
                 onChangeText={setQuery}
                 placeholder={t('searchPlaceholder')}
                 clearAccessibilityLabel={t('searchClear')}
+                onFilterPress={canFilter ? openFilter : undefined}
+                filterAccessibilityLabel={t('common:filter.title')}
+                filterActive={filter !== 'all'}
               />
-              {!loading && !error && counts.all > 0 ? (
-                <FilterChips options={chips} selected={filter} onSelect={setFilter} />
+              {filter !== 'all' ? (
+                <FilterPill label={filterLabel(filter)} onClear={() => setFilter('all')} />
               ) : null}
             </View>
           }
@@ -209,6 +223,15 @@ export default function PersonsScreen() {
         </ToastOverlay>
         <Fab accessibilityLabel={t('common:add.person')} onPress={addPerson} halo={hint} />
       </View>
+      {canFilter ? (
+        <FilterSheet
+          visible={filtering}
+          options={filterOptions}
+          selected={filter}
+          onSelect={setFilter}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       <AddOrImportSheet
         visible={adding}
         onClose={() => setAdding(false)}
