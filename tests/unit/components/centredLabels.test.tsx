@@ -1,11 +1,11 @@
-// Zaki, Dec 24: the words in the filter chips sat above the middle ("الكل (9)"), as the calendar's
+// Zaki, Dec 24: the words in pills and chips sat above the middle ("الكل (9)"), as the calendar's
 // numbers did: Tajawal draws them high. The same in every chip, badge and segment.
 import { StyleSheet, Text, useWindowDimensions, type ViewStyle } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterPill } from '@/components/FilterSheet';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -32,12 +32,7 @@ const direction = {
 
 /** What each is, its element, its font size, and whether it grows with the phone's font size. */
 const PILLS: [string, React.ReactElement, number, boolean][] = [
-  [
-    'filter chips',
-    <FilterChips key="1" options={options} selected="a" onSelect={noop} />,
-    12,
-    true,
-  ],
+  ['filter pill', <FilterPill key="1" label="عليك" onClear={noop} />, 12, true],
   ['badge', <Badge key="2" label="3 معاملات" tone="info" />, 12, true],
   ['summary badge', <Badge key="3" label="عليك" tone="paid" size="summary" />, 13, true],
   [

@@ -4,7 +4,6 @@
     "placeholder": "Search by name, occasion or note..."
   },
   "filter": {
-    "chip": "{{label}} ({{n}})",
     "all": "All"
   },
   "loadFailed": "Couldn't load transactions.",

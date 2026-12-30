@@ -3,14 +3,14 @@ import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, Text, View } from 'react-native';
+import { BackHandler, Keyboard, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader, HeaderIconAction } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { Button } from '@/components/Button';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterPill, FilterSheet } from '@/components/FilterSheet';
 import { FormGroup } from '@/components/FormGroup';
 import { GroupedRow } from '@/components/GroupedRow';
 import { SettingsRow } from '@/components/SettingsRow';
@@ -90,6 +90,8 @@ const NOTHING_RECORDED: ReadonlySet<string> = new Set();
 const NO_OCCASIONS: OccasionIndex = { entries: [], byLine: new Map(), unmatched: new Map() };
 const NO_CHOICES: OccasionChoices = new Map();
 
+const FILTERS: readonly ReviewFilter[] = ['all', 'PAID', 'RECEIVED'];
+
 const signature = (columns: readonly ImportColumn[]) =>
   JSON.stringify(columns.map((c) => [c.index, c.target, c.customName]));
 
@@ -127,6 +129,12 @@ export default function SheetImportScreen() {
   const [review, setReview] = useState<ReviewData | null>(null);
   const [reviewFor, setReviewFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<ReviewFilter>('all');
+  const [filtering, setFiltering] = useState(false);
+  const filterLabels: Record<ReviewFilter, string> = {
+    all: t('settings:sheetImport.review.all'),
+    PAID: t('settings:sheetImport.review.paid'),
+    RECEIVED: t('settings:sheetImport.review.received'),
+  };
   const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>('add');
   const [editing, setEditing] = useState<string | null>(null);
   const [result, setResult] = useState<{ rows: ImportResultRow[]; notes: string[] } | null>(null);
@@ -490,28 +498,23 @@ export default function SheetImportScreen() {
             initialNumToRender={14}
             windowSize={7}
             ListHeaderComponent={
-              <FilterChips
-                options={[
-                  {
-                    value: 'all',
-                    label: t('settings:sheetImport.review.all', { n: summary.counts.all }),
-                  },
-                  {
-                    value: 'PAID',
-                    label: t('settings:sheetImport.review.paid', { n: summary.counts.PAID }),
-                    disabled: summary.counts.PAID === 0,
-                  },
-                  {
-                    value: 'RECEIVED',
-                    label: t('settings:sheetImport.review.received', {
-                      n: summary.counts.RECEIVED,
-                    }),
-                    disabled: summary.counts.RECEIVED === 0,
-                  },
-                ]}
-                selected={filter}
-                onSelect={setFilter}
-              />
+              <View style={styles.filterRow}>
+                {filter !== 'all' ? (
+                  <FilterPill label={filterLabels[filter]} onClear={() => setFilter('all')} />
+                ) : null}
+                <View style={styles.filterGap} />
+                <Button
+                  label={t('common:filter.title')}
+                  icon="filter"
+                  variant="outline"
+                  height={40}
+                  fullWidth={false}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setFiltering(true);
+                  }}
+                />
+              </View>
             }
             ListEmptyComponent={
               <StateView icon="bill" title={t('settings:sheetImport.review.empty')} />
@@ -583,6 +586,21 @@ export default function SheetImportScreen() {
         />
       ) : null}
 
+      {summary ? (
+        <FilterSheet
+          visible={filtering && step === 'review'}
+          options={FILTERS.map((value) => ({
+            value,
+            label: filterLabels[value],
+            count: summary.counts[value],
+            disabled: summary.counts[value] === 0,
+          }))}
+          selected={filter}
+          onSelect={setFilter}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
+
       <ChooseOccasionsSheet
         visible={choosing && step === 'columns'}
         index={occasions}
@@ -608,6 +626,9 @@ const useStyles = createStyles((t) => ({
     paddingBottom: spacing.space4,
   },
   body: { padding: spacing.space4, gap: spacing.space4 },
+  // The filter in use at the start, the button that opens the choices at the end.
+  filterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space3 },
+  filterGap: { flex: 1 },
   // `row` stretches both buttons to the taller one, when a label wraps at a large font size.
   pair: { flexDirection: 'row', gap: spacing.space3 },
   pairMain: { flex: 1.2, flexDirection: 'row' },

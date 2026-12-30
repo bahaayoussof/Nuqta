@@ -289,9 +289,9 @@
       "totalsMatch": "Matches the sheet's totals row.",
       "totalsMismatch": "Differs from the sheet's totals row.",
       "columns": "Columns",
-      "all": "All ({{n}})",
-      "paid": "Paid ({{n}})",
-      "received": "Received ({{n}})",
+      "all": "All",
+      "paid": "Paid",
+      "received": "Received",
       "group": {
         "fix": "Need fixing ({{n}})",
         "existing": "Already in Nuqta ({{n}})",

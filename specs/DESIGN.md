@@ -710,9 +710,9 @@ Visual (reference: the `persons_list_canonical` export): `surface` background, r
 
 Optional filter action (export `tune`): a non-directional Lucide `SlidersHorizontal` icon button at the end of the field (after the clear action when both show), muted, with an accessible label, ≥ 44px hit area. It opens the screen's filter `BottomSheet` (§22). Approved for Persons 2026-10-21 (DA1); Transactions reuses it.
 
-### FilterChips
+### FilterSheet
 
-Quick filters under a SearchInput (reference: `persons_list_canonical`): one row starting at the start edge, gap `space2`, wrapping to a second line if it does not fit (the export scrolls horizontally; React Native's horizontal scroll does not follow the app-language direction, so the row wraps instead); each chip pill-shaped (`radius.full` — chips are a different component from badges, §7), padding `space1` vertical and `space3` horizontal (export `py-1.5 px-3.5` mapped to tokens), caption-size bold label; selected chip `primary` background with `primaryText`; unselected `surface` with subtle elevation and `textSecondary`. Exactly one chip selected; `accessibilityState.selected`. A label may include a count, e.g. `الكل (18)` — counts are derived, never stored or sample numbers. Chips and the filter sheet show the same filter value.
+Every list filter is one sheet (Zaki, 2026-12-30, picture 189; it replaces the chips row): a `BottomSheet` titled `الفلتر` / `Filter` with one row per choice, its count at the row's end and a tick on the one in use. A tap applies it and closes. Counts are derived, never stored. A choice with nothing in it is faded in the import's review only. It opens from the SearchInput's filter button; the icon is drawn full with a dot while a filter is on, and a `primary` pill under the field names it (`عليك ✕`), a tap taking it off. The button shows only once there is a first transaction.
 
 ---
 
@@ -849,7 +849,7 @@ This screen is an approved baseline screen.
 
 The import's `تعديل الصف` sheet is the same form (`ReceiptForm`: amount, direction tab, washed card, date, note, save; Zaki, 2026-12-25) with two differences: the person is a typed name, who may not exist yet, and there is no occasion row. Build any later receipt form on it too.
 
-The import's review (Zaki, 2026-12-25): the columns button is an icon at the header's end; FilterChips; then the rows in groups, each with a heading and count, a group with none not shown: `محتاجة تعديل` (each row with its reason), `موجودين عندك` with one choice for all of them at the heading's end (`هيتضاف عليهم`, the default, or `شخص جديد`), `أشخاص جداد`. A tick means the row will be added. A transaction already in the app (same person, type, amount and date) starts without one, with `المعاملة دي متسجلة عندك` in `warning`; a row the sheet gives no date is compared without one, and says `فيه معاملة بنفس المبلغ عندك`. Pinned footer: `هيتضاف` with the paid and received totals, then the button with the count.
+The import's review (Zaki, 2026-12-25): the columns button is an icon at the header's end; a `الفلتر` outline button at the list's end side (the filter in use as a pill at its start) that opens the FilterSheet (§20); then the rows in groups, each with a heading and count, a group with none not shown: `محتاجة تعديل` (each row with its reason), `موجودين عندك` with one choice for all of them at the heading's end (`هيتضاف عليهم`, the default, or `شخص جديد`), `أشخاص جداد`. A tick means the row will be added. A transaction already in the app (same person, type, amount and date) starts without one, with `المعاملة دي متسجلة عندك` in `warning`; a row the sheet gives no date is compared without one, and says `فيه معاملة بنفس المبلغ عندك`. Pinned footer: `هيتضاف` with the paid and received totals, then the button with the count.
 
 The import's summary: above the table, three cards (`اتضاف`, `متخطي`, `فشل`), the word at the start in its colour, its number under it at the end; pressing one filters the table, pressing it again shows all.
 
@@ -866,7 +866,7 @@ Structure (top to bottom):
   - title `الأشخاص` (screen title) with caption subtitle `سجل الحسابات والعلاقات المالية` below
   - end: compact primary `Button` with leading `UserPlus` icon: `ضيف شخص` (this IS the add-person action)
 - SearchInput, name or relationship search, placeholder `ابحث بالاسم أو الصلة...`, with the filter action (`SlidersHorizontal`) at the end → Persons filter `BottomSheet` (§22): `tune` icon + title `تصفية الأشخاص`, close; section `حالة الرصيد` with a `SegmentedControl` `الكل` / `عليك` / `عنده` / `خالص` (status order positive, negative, settled; dots `paid` / `received` / `neutral` per §5 — approved 2026-12-03, spec 005 R1/R3); actions `تطبيق` (primary, `Check` icon) + `مسح الكل` (neutral). No transaction type / person / occasion / period fields.
-- FilterChips row (§20): `الكل (n)` `عليك (n)` `عنده (n)` `خالص (n)` (status order, approved 2026-12-03, spec 005 R1); counts over all active persons from derived balances; synchronized with the sheet; shown only when the user has persons
+- FilterSheet (§20), `الكل` `عليك` `عنده` `خالص` with counts (status order, approved 2026-12-03, spec 005 R1); counts over all active persons from derived balances; the button shows only once there is a first transaction
 - section header row: start `سجل الأشخاص` (caption, bold, secondary text); end `مرتبة أبجدياً` (caption, muted) — list order is alphabetical
 - grouped PersonRows: one `surface` container, radius `lg`, subtle elevation, subtle dividers
 - footnote under the list, centered caption, muted: `يتم احتساب الرصيد تلقائياً من واقع المعاملات المسجلة`
@@ -930,8 +930,8 @@ Visual reference: the `transactions_list_canonical` export (light, Arabic). Deta
   subtitle `سجل الاستلام والدفع`; end: compact primary `Button` with `Plus`: `سجّل معاملة` → Record
 - SearchInput (`ابحث بالاسم أو المناسبة أو الملاحظة...`, matches person name, occasion title, note)
   with the filter action `تصفية` (`SlidersHorizontal`) at the end → §30
-- FilterChips (direction): `الكل (n)` `استلمت (n)` `دفعت (n)`, dots `received` / `paid`; synchronized
-  with the sheet; shown only when transactions exist
+- FilterSheet (§20), direction: `الكل` `استلمت` `دفعت` with counts; the button shows only when
+  transactions exist
 - section header row: start `جميع المعاملات` (caption bold), end `مرتبة حسب التاريخ` (caption muted);
   order `transaction_date` desc, then newest created first
 - grouped TransactionRows (one surface, radius `lg`, subtle dividers); tap → Transaction Details

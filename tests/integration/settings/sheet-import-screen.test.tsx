@@ -9,7 +9,7 @@ import SheetImportScreen from '@/app/(app)/sheet-import';
 import { AppHeader } from '@/components/AppHeader';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { FilterChips } from '@/components/FilterChips';
+import { FilterSheet } from '@/components/FilterSheet';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
@@ -188,10 +188,12 @@ test('review: the filter with no rows cannot be pressed', async () => {
   await choose('الاسم,استلمت\nسامي,100\nمنى,50');
   await press(label('pick.next'));
   await press(label('columns.next'));
-  const chips = tree!.root
-    .findByType(FilterChips)
-    .findAll((n) => typeof n.props.onPress === 'function' && !!n.props.accessibilityState);
-  expect(chips.map((c) => Boolean(c.props.disabled))).toEqual([false, true, false]);
+  const { options } = tree!.root.findByType(FilterSheet).props;
+  expect(options.map((o: { disabled?: boolean }) => Boolean(o.disabled))).toEqual([
+    false,
+    true,
+    false,
+  ]);
 });
 
 // Zaki's design, Dec 24: the result is a table, one row per item, and the counts are its rows.
@@ -461,14 +463,12 @@ describe('the review in groups', () => {
   test('a filter works across the groups, and an edited name moves its row', async () => {
     await local.seedPerson({ name: 'سامي' });
     await review('الاسم,دفعت,استلمت\nسامي,40,5\nمنى,,10');
-    const chip = (name: string) =>
-      tree!.root
-        .findAll((n) => n.props.accessibilityState?.selected === false && n.props.onPress)
-        .find((n) => n.findAllByType(Text)[0].props.children === name)!;
-    await act(async () => chip('دفعت (1)').props.onPress());
+    const pick = (value: 'all' | 'PAID') =>
+      tree!.root.findByType(FilterSheet).props.onSelect(value);
+    await act(async () => pick('PAID'));
     expect(shown()).toEqual(['existing 1', 'سامي ✓']);
     expect(button(label('review.add')).props.label).toBe('إضافة 3 معاملات');
-    await act(async () => chip('الكل (3)').props.onPress());
+    await act(async () => pick('all'));
 
     const mona = tree!.root.findAllByType(Row).find((r) => r.props.item.name === 'منى')!;
     await act(async () => mona.props.onEdit(mona.props.item.id));
