@@ -100,9 +100,6 @@ const composed = (paths: string[]): Drawing =>
 
 const BillPlusIcon = composed([BILL_OUTLINE, 'M9 11H15M12 8V14']);
 
-/** The Broken `check`'s own points, in one line. */
-const CheckWholeIcon = composed(['M5 13L9 17L19 7']);
-
 /** Tab icons: the only names that have a Bold drawing (FR-004, FR-009). */
 export type BoldIconName = 'home' | 'users' | 'bill' | 'confetti' | 'settings';
 
@@ -119,8 +116,6 @@ export const iconRegistry = {
   calendar: { broken: CalendarIcon },
   calendarMark: { broken: CalendarMarkIcon },
   check: { broken: CheckIcon },
-  // The Broken check has a gap that reads as a split mark inside a small filled dot (Zaki, Dec 29).
-  checkWhole: { broken: CheckWholeIcon },
   chevronDown: { broken: AltArrowDownIcon },
   chevronLeft: { broken: AltArrowLeftIcon },
   chevronRight: { broken: AltArrowRightIcon },

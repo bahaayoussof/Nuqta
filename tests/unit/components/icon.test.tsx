@@ -17,8 +17,6 @@ const NAMES = [
   'calendar',
   'calendarMark',
   'check',
-  // The step's done dot and the "Backup is on" mark (1.2.0, Zaki Dec 29).
-  'checkWhole',
   'chevronDown', // the import review's group choice (Zaki's drawing, Dec 25)
   'chevronLeft',
   'chevronRight',
@@ -85,9 +83,9 @@ const render = (el: React.ReactElement) => {
   return r.toJSON() as { type: string; props: Record<string, unknown> };
 };
 
-test('registry holds exactly the 64 approved names, each with a Broken drawing', () => {
+test('registry holds exactly the 63 approved names, each with a Broken drawing', () => {
   expect(Object.keys(iconRegistry).sort()).toEqual([...NAMES].sort());
-  expect(NAMES).toHaveLength(64);
+  expect(NAMES).toHaveLength(63);
   for (const entry of Object.values(iconRegistry)) expect(entry.broken).toBeTruthy();
 });
 

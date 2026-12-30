@@ -125,7 +125,7 @@ export function GetStarted({
                   </Animated.View>
                   <Animated.View style={[styles.layer, { opacity: step }]}>
                     <View style={[styles.done, { backgroundColor: colors.received }]}>
-                      <Icon name="checkWhole" size={12} color="#FFFFFF" />
+                      <Icon name="check" size={12} color="#FFFFFF" />
                     </View>
                   </Animated.View>
                 </View>
