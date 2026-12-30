@@ -1,6 +1,7 @@
 // Audit Dec 24, #13: when the notebook does not open, the screen says why and offers the ways out,
 // and the developer hears about it.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as SplashScreen from 'expo-splash-screen';
 import { Linking, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -15,6 +16,8 @@ import * as dbFiles from '@/services/db/dbFiles';
 import * as localStore from '@/services/db/localStore';
 import * as sentry from '@/services/diagnostics/sentry';
 import * as support from '@/services/support/supportSender';
+
+jest.mock('expo-splash-screen', () => ({ hide: jest.fn(), preventAutoHideAsync: jest.fn() }));
 
 const found: DriveBackup = {
   id: 'f1',
@@ -68,6 +71,17 @@ const press = async (name: string) => {
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   });
 };
+
+// The splash is held while the store opens, so a message about it has to take it down.
+test('the splash stays while the store opens and goes for a message', async () => {
+  const hide = jest.mocked(SplashScreen.hide);
+  hide.mockClear();
+  await show('opening');
+  expect(hide).not.toHaveBeenCalled();
+  await act(async () => tree!.unmount());
+  await show('failed');
+  expect(hide).toHaveBeenCalled();
+});
 
 test.each([
   ['opening', []],

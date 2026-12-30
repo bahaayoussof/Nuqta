@@ -5,6 +5,7 @@ import { spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 import { OpeningView } from './OpeningView';
 import { RecoveryActions } from './RecoveryActions';
+import { useHideSplash } from './splash';
 import type { StoreGateState } from './useStoreGate';
 
 const BODY: Record<Exclude<StoreGateState, 'opening' | 'ready'>, string> = {
@@ -27,6 +28,8 @@ export function StoreStatusView({
   const { t } = useTranslation();
   const colors = useColors();
   const { fontFamily, typography } = useLanguageTokens();
+  // While the store opens the splash stays; a message about it must be seen.
+  useHideSplash(state !== 'opening');
   if (state === 'opening') return <OpeningView />;
 
   const textStyle = [

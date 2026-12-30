@@ -76,7 +76,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// The other tabs and the notification setup wait for this.
+// The splash and the notification setup wait for this.
 test('Home says when its data is on screen', async () => {
   useHomeShown.setState({ shown: false });
   await render();

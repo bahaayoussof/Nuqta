@@ -1,12 +1,12 @@
-import { BlurTargetView } from 'expo-blur';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { screenTransition } from '@/components/screenTransition';
 import { useAfterHome } from '@/features/startup/afterHome';
+import { useHideSplash } from '@/features/startup/splash';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useColors } from '@/theme/tokens';
 
@@ -61,13 +61,7 @@ function ReportTabs({
 }
 
 /** The bar, drawn again on its own when the tab changes. */
-function DockedBar({
-  store,
-  blurTarget,
-}: {
-  store: NavigationStore;
-  blurTarget: RefObject<ViewInstance | null>;
-}) {
+function DockedBar({ store }: { store: NavigationStore }) {
   const navigation = useSyncExternalStore(store.subscribe, store.get);
   if (!navigation) return null;
   const tabs = navigation.state.routes.flatMap((route, index) => {
@@ -84,7 +78,7 @@ function DockedBar({
       },
     ];
   });
-  return <BottomNavigation tabs={tabs} blurTarget={blurTarget} />;
+  return <BottomNavigation tabs={tabs} />;
 }
 
 /**
@@ -92,17 +86,12 @@ function DockedBar({
  * (Person/Occasion Details, Add/Edit Person/Occasion, Account) live on the parent `(app)` stack,
  * so the bar is hidden on them (DESIGN.md §19).
  *
- * The bar lies over the screens and blurs what is under it (Zaki, Dec 29). Android can only blur
- * a view the bar is not inside, so the screens are in a `BlurTargetView` and the bar beside it. The
- * blur is drawn from the target's children alone, over the window's own background, so the app's
- * background is one of those children: without it the window's colour showed through behind the bar
- * while two screens cross-faded (Zaki, Dec 29: a flicker).
+ * The bar lies over the screens, which fade out under it (`BarGlass`).
  *
  * Switching tabs is smooth only if there is nothing to build while it moves (Zaki, Dec 29: it was
- * not): every tab is drawn once and is not detached from the window when it is left
- * (`detachInactiveScreens`). The others are drawn only after Home shows its data (`useAfterHome`):
- * drawing them with the launch made the app open slowly (Zaki, Dec 30). One tapped before that is
- * drawn on the tap.
+ * not): every tab is drawn once, with the launch (`lazy: false`), and is not detached from the
+ * window when it is left (`detachInactiveScreens`). They are drawn behind the splash, which stays
+ * until Home shows its data (Zaki, Dec 30: smoothness first).
  *
  * `freezeOnBlur`: a tab that is not shown does not re-render. A sync or a save refreshes the
  * persons, occasions and transactions queries; without it every tab opened before re-rendered its
@@ -113,38 +102,34 @@ export default function TabsLayout() {
   const reduceMotion = useReduceMotion();
   const { i18n } = useTranslation();
   const { width } = useWindowDimensions();
-  const screens = useRef<ViewInstance>(null);
   const [store] = useState(createNavigationStore);
-  const afterHome = useAfterHome();
+  // The splash stays until Home shows its data: by then every tab is drawn too.
+  useHideSplash(useAfterHome());
   // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
   // default would flash white in the dark theme.
   const background = { backgroundColor: colors.background };
 
   return (
     <View style={[{ flex: 1 }, background]}>
-      <BlurTargetView ref={screens} style={[{ flex: 1 }, background]}>
-        <View style={[{ flex: 1 }, background]}>
-          <Tabs
-            detachInactiveScreens={false}
-            screenOptions={{
-              headerShown: false,
-              lazy: !afterHome,
-              freezeOnBlur: true,
-              sceneStyle: background,
-              ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),
-            }}
-            tabBar={(props) => <ReportTabs {...props} onChange={store.set} />}
-          >
-            <Tabs.Screen name="index" />
-            <Tabs.Screen name="persons" />
-            {/* In the bar's order: a screen slides in from the side its tab is on. */}
-            <Tabs.Screen name="transactions" />
-            <Tabs.Screen name="occasions" />
-            <Tabs.Screen name="settings" />
-          </Tabs>
-        </View>
-      </BlurTargetView>
-      <DockedBar store={store} blurTarget={screens} />
+      <Tabs
+        detachInactiveScreens={false}
+        screenOptions={{
+          headerShown: false,
+          lazy: false,
+          freezeOnBlur: true,
+          sceneStyle: background,
+          ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),
+        }}
+        tabBar={(props) => <ReportTabs {...props} onChange={store.set} />}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="persons" />
+        {/* In the bar's order: a screen slides in from the side its tab is on. */}
+        <Tabs.Screen name="transactions" />
+        <Tabs.Screen name="occasions" />
+        <Tabs.Screen name="settings" />
+      </Tabs>
+      <DockedBar store={store} />
     </View>
   );
 }

@@ -52,7 +52,7 @@ export default function HomeScreen() {
   const dashboard = useDashboard();
   const { error, retry, owedToMe, iOwe, recent } = dashboard;
   const loading = useSkeleton(dashboard.loading);
-  // The other tabs and the notification setup wait for this.
+  // The splash and the notification setup wait for this.
   useEffect(() => {
     if (!loading) markHomeShown();
   }, [loading]);

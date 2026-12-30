@@ -1,5 +1,5 @@
-// What waits until Home shows its data, so that opening the app does only what Home needs
-// (Zaki, Dec 30: 1.2.0 opened slowly).
+// What waits until Home shows its data: the notification setup, so that opening the app does not
+// wait for it (Zaki, Dec 30: 1.2.0 opened slowly), and the splash, which goes then.
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
