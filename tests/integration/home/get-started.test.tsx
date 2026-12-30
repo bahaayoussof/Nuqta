@@ -2,7 +2,7 @@
 // tour is over, then the "Link account" line above the recent transactions while unlinked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
@@ -98,7 +98,7 @@ const tapCard = async () => {
 /** A step's button and whether it can be seen and pressed. */
 const step = (label: string) => {
   const button = tree!.root.findAll(
-    (n) => n.props.label === label && typeof n.props.onPress === 'function',
+    (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
   )[0];
   let node = button.parent;
   while (node && node.props.accessibilityElementsHidden === undefined) node = node.parent;
@@ -159,23 +159,38 @@ test('a person added: the transaction is the step now', async () => {
   expect(mockPush).toHaveBeenCalledWith('/transaction/new');
 });
 
+/** How visible each step's dot is: the fade of the layer its ring is on. */
+const dots = () =>
+  tree!.root
+    .findAll((n) => n.props.testID === 'get-started-dot' && typeof n.type === 'string')
+    .map((dot) => {
+      let node = dot.parent!;
+      // The layer is the 22 dp box; the dot itself is smaller.
+      while (StyleSheet.flatten(node.props.style)?.width !== 22) node = node.parent!;
+      return StyleSheet.flatten(node.props.style).opacity;
+    });
+
 test.each([
-  [0, 21],
-  [1, 0],
-])('%i person: the steps sit in the middle until the second button shows', async (people, down) => {
+  [0, [1, 0]],
+  [1, [0, 1]],
+])('%i person: the green dot shows in the current step’s ring alone', async (people, seen) => {
   mockPeople = people;
   tour(true);
   dashboard([]);
   await show();
-  const [button] = tree!.root.findAll(
-    (n) =>
-      typeof n.props.onLayout === 'function' && n.props.accessibilityElementsHidden !== undefined,
-  );
-  await act(async () => button.props.onLayout({ nativeEvent: { layout: { height: 30 } } }));
-  const steps = tree!.root.findAll(
-    (n) => n.props.testID === 'get-started-steps' && typeof n.type === 'string',
-  )[0];
-  expect(StyleSheet.flatten(steps.props.style).transform).toEqual([{ translateY: down }]);
+  expect(dots()).toEqual(seen);
+});
+
+test.each([
+  [false, 1],
+  [true, 0],
+])('"remove animations" %s: the dot breathes %i time', async (reduce, loops) => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduce);
+  const loop = jest.spyOn(Animated, 'loop');
+  tour(true);
+  dashboard([]);
+  await show();
+  expect(loop).toHaveBeenCalledTimes(loops);
 });
 
 test('a notebook with transactions: no steps; the card only while unlinked', async () => {
@@ -183,9 +198,9 @@ test('a notebook with transactions: no steps; the card only while unlinked', asy
   dashboard([TX]);
   await show();
   expect(texts()).not.toContain('خطوات البداية');
-  expect(texts()).toContain('اربط الدفتر بحسابك');
-  expect(texts()).toContain('اربط الحساب');
-  expect(texts().indexOf('اربط الحساب')).toBeLessThan(texts().indexOf(i18n.t('home:recent.title')));
+  expect(texts()).toContain('اربط دفترك بحسابك');
+  expect(texts()).toContain('تسجيل');
+  expect(texts().indexOf('تسجيل')).toBeLessThan(texts().indexOf(i18n.t('home:recent.title')));
 
   await act(async () => tree?.unmount());
   mockEmail = 'me@example.com';
@@ -205,7 +220,7 @@ test('two quick taps link once; a cancelled Google screen leaves the card', asyn
   });
   await flush();
   expect(mockLink).toHaveBeenCalledTimes(1);
-  expect(texts()).toContain('اربط الدفتر بحسابك');
+  expect(texts()).toContain('اربط دفترك بحسابك');
   await tapCard();
   expect(mockLink).toHaveBeenCalledTimes(2);
 });

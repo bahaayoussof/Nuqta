@@ -35,7 +35,7 @@
   },
   "linkAccount": {
     "title": "Back up your Nuqta",
-    "action": "Link account",
+    "action": "Link",
     "close": "Hide",
     "done": "Backup is on"
   },

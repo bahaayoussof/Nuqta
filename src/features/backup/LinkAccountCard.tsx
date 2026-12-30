@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Animated, LayoutAnimation, Pressable, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  LayoutAnimation,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useTapLock } from '@/hooks/useTapLock';
 import { DIMMED } from '@/theme/fade';
-import { appMark, createStyles, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { appMark, createStyles, radius, spacing, useColors } from '@/theme/tokens';
 
 import { backupActionErrorKey, useBackupState, type useBackupActions } from './useBackup';
 import { useLinkStripClose } from './useLinkStripClose';
@@ -15,9 +23,18 @@ import { useLinkStripClose } from './useLinkStripClose';
 /** How long "Backup is on" stays before the card goes. */
 export const LINKED_MS = 1200;
 
+/** The × as drawn about 11 dp wide; its button is 44, so it sits 16 from the edge and the words. */
+const CLOSE_ICON = 16;
 /**
- * Home, while no Google account is linked (Zaki, Dec 30, 160-link-strip.png): one slim line above
- * the recent transactions, a × at its start and "Link account" at its end, that runs the Account
+ * Tajawal's letters sit this share of the font size above the middle of their line: its room above
+ * the baseline and below it are uneven. Measured on Zaki's phone (Dec 30), where the words stood
+ * higher than the × beside them.
+ */
+export const TAJAWAL_LIFT = 0.084;
+
+/**
+ * Home, while no Google account is linked (Zaki, Dec 30, 173-link-strip-measures.png): one slim
+ * line above the recent transactions, a × at its start and "Link" at its end, that runs the Account
  * screen's linking. The × hides it (`useLinkStripClose`). A cancelled Google screen leaves it as it
  * was, a failure says why on it, and after a first backup it says so for a moment and goes. A
  * conflict is the app's own sheet; a missing Drive permission, its own warning.
@@ -25,7 +42,8 @@ export const LINKED_MS = 1200;
 export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupActions>['link'] }) {
   const styles = useStyles();
   const colors = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { fontScale } = useWindowDimensions();
   const { data: state } = useBackupState();
   const { closed, close } = useLinkStripClose();
   const reduceMotion = useReduceMotion();
@@ -75,6 +93,9 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
   if (!shown) return null;
 
   const errorKey = isPending ? null : backupActionErrorKey(link.error);
+  // Arabic words come down onto the line of the × (English is in the phone's own font).
+  const drop = i18n.language === 'ar' ? TAJAWAL_LIFT * styles.title.fontSize * fontScale : 0;
+  const onTheLine = { transform: [{ translateY: drop }] };
   const onClose = () => {
     // What is under the line slides up into its place.
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -90,7 +111,7 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
             <View style={[styles.check, { backgroundColor: colors.received }]}>
               <Icon name="check" size={14} color="#FFFFFF" />
             </View>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>
+            <Text style={[styles.title, onTheLine, { color: colors.textSecondary }]}>
               {t('home:linkAccount.done')}
             </Text>
           </View>
@@ -110,7 +131,7 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
                 isPending && styles.dimmed,
               ]}
             >
-              <Icon name="close" size={icon.size - spacing.space1} color={colors.textSecondary} />
+              <Icon name="close" size={CLOSE_ICON} color={colors.textSecondary} />
             </Pressable>
             <Pressable
               testID="link-account"
@@ -120,8 +141,8 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
               onPress={() => lock.run(() => link.mutate(undefined, { onSettled: lock.release }))}
               style={({ pressed }) => [styles.link, pressed && styles.pressed]}
             >
-              <View style={[styles.words, isPending && styles.dimmed]}>
-                <Text style={[styles.title, { color: colors.textPrimary }]}>
+              <View style={[styles.words, onTheLine, isPending && styles.dimmed]}>
+                <Text style={[styles.title, { color: colors.textSecondary }]}>
                   {t('home:linkAccount.title')}
                 </Text>
                 {errorKey ? (
@@ -131,7 +152,7 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
               {isPending ? (
                 <NuqtaLoader color={colors.textPrimary} dotColor={appMark.dotTo} />
               ) : (
-                <Text style={[styles.action, { color: colors.textPrimary }]}>
+                <Text style={[styles.action, onTheLine, { color: colors.textPrimary }]}>
                   {t('home:linkAccount.action')}
                 </Text>
               )}
@@ -146,28 +167,27 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
 const useStyles = createStyles((t) => ({
   // No border (Zaki, Dec 30): the surface alone sets it apart.
   strip: {
-    minHeight: 56,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'stretch',
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
   close: { width: 44, alignItems: 'center', justifyContent: 'center' },
+  // No room at its start: the close button's own is the 16 between the × and the words.
   link: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    paddingStart: spacing.space1,
     paddingEnd: spacing.space4,
-    paddingVertical: spacing.space2,
   },
   // `flex-start`: RTL start alignment follows the app language (bug-035).
-  words: { flex: 1, alignItems: 'flex-start' },
+  words: { flex: 1, alignItems: 'flex-start', paddingVertical: spacing.space2 },
   pressed: { opacity: 0.7 },
   dimmed: { opacity: DIMMED },
-  title: { fontFamily: t.fontFamily, ...t.typography.body },
-  action: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
+  title: { fontFamily: t.fontFamily, ...t.typography.secondary },
+  action: { fontFamily: t.fontFamily, ...t.typography.secondary, fontWeight: '700' },
   error: { fontFamily: t.fontFamily, ...t.typography.secondary },
   done: {
     flex: 1,
