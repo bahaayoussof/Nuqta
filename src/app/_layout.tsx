@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LayoutError, ScreenError } from '@/components/ErrorScreen';
 import { slowMutationCache } from '@/dev/slowMutations';
 import { PreferencesGate } from '@/features/settings/PreferencesGate';
+import { hideSplashLater } from '@/features/startup/splash';
 import { initSentry } from '@/services/diagnostics/sentry';
 
 import '@/i18n';
@@ -26,10 +27,10 @@ const queryClient: QueryClient = (runtime.__nuqtaQueryClient ??= new QueryClient
   mutationCache: slowMutationCache(),
 }));
 
-// Keep the native splash up until the stored appearance is applied and the first view has laid
-// out (010 T016): otherwise the window shows the phone's mode before the chosen one.
+// Keep the native splash up until the stored appearance is applied (010 T016: otherwise the window
+// shows the phone's mode before the chosen one) and the first screen is ready (`features/startup/
+// splash`).
 void SplashScreen.preventAutoHideAsync();
-const hideSplash = () => SplashScreen.hide();
 
 // An error while drawing one screen shows a message in that screen's place; the rest of the app goes
 // on. An error in a layout itself is caught by the layout's own `ErrorBoundary`.
@@ -46,8 +47,8 @@ function RootLayout() {
         {/* Status bar icons follow the theme: dark on light, light on dark. */}
         <StatusBar style="auto" />
         <PreferencesGate>
-          {/* Rendered only after the gate; its first layout hides the splash. */}
-          <View style={{ flex: 1, direction: i18n.dir() }} onLayout={hideSplash}>
+          {/* Rendered only after the gate. */}
+          <View style={{ flex: 1, direction: i18n.dir() }} onLayout={hideSplashLater}>
             <Slot />
           </View>
         </PreferencesGate>

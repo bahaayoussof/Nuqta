@@ -14,6 +14,7 @@ import {
   useStartBackup,
 } from '@/features/backup/useBackup';
 import { NameSheet } from '@/features/profile/NameSheet';
+import { useHideSplash } from '@/features/startup/splash';
 import { StoreStatusView } from '@/features/startup/StoreStatusView';
 import { useMarkStarted, useStoreGate } from '@/features/startup/useStoreGate';
 import { foundBackupWords } from '@/features/backup/foundBackup';
@@ -43,6 +44,7 @@ export default function StartScreen() {
   const [enterFailed, setEnterFailed] = useState(false);
   // Stopped on "Backup found" last time (signed in, not started): offer that backup again.
   const resumed = useStartBackup(gate.state === 'ready');
+  useHideSplash();
 
   if (gate.state !== 'ready') {
     return <StoreStatusView state={gate.state} onRetry={gate.retry} />;

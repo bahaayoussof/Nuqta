@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState } from 'react-native';
 
+import { useAfterHome } from '@/features/startup/afterHome';
 import { checkApkUpdate, useApkUpdate } from '@/features/updates/apkUpdate';
 import { backupsSettled } from '@/services/backup/backupQueue';
 import { saveNotificationPrefs } from '@/services/notifications/notificationPrefs';
@@ -20,23 +21,33 @@ import { NotificationsAskSheet } from './NotificationsAskSheet';
 import { applyNotificationsState, notificationsKey } from './useNotifications';
 
 /**
- * The app side of the notifications (1.2.0), from the app's layout: books the backup reminders at
- * start and again each time the app goes to the background (after the automatic backup that
- * leaving starts), reads Android's permission again when the app comes back (it may have been
- * changed in Android's settings), opens what a tapped notification points to, and counts a version
- * shown on Home's card as announced. Holds the sheet that asks after the first transaction.
+ * The app side of the notifications (1.2.0), from the app's layout: books the backup reminders
+ * once Home shows (`useAfterHome`) and again each time the app goes to the background (after the
+ * automatic backup that leaving starts), reads Android's permission again when the app comes back
+ * (it may have been changed in Android's settings), opens what a tapped notification points to, and
+ * counts a version shown on Home's card as announced. Holds the sheet that asks after the first
+ * transaction.
  */
 export function NotificationsRunner() {
   const qc = useQueryClient();
   const router = useRouter();
   const { i18n } = useTranslation();
 
-  useEffect(() => {
-    const refresh = () =>
+  const afterHome = useAfterHome();
+
+  const refresh = useCallback(
+    () =>
       applyNotificationsState()
         .then((state) => qc.setQueryData(notificationsKey, state))
-        .catch(() => undefined);
-    void setUpChannels().then(refresh);
+        .catch(() => undefined),
+    [qc],
+  );
+
+  useEffect(() => {
+    if (afterHome) void setUpChannels().then(refresh);
+  }, [afterHome, refresh]);
+
+  useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
         void backupsSettled().then(refresh);
@@ -46,12 +57,12 @@ export function NotificationsRunner() {
       }
     });
     return () => sub.remove();
-  }, [qc]);
+  }, [refresh]);
 
   // The channels carry the app's language in Android's settings.
   useEffect(() => {
-    void renameChannels();
-  }, [i18n.language]);
+    if (afterHome) void renameChannels();
+  }, [afterHome, i18n.language]);
 
   // A tap on a notification: Home for a new version (with a fresh check, so the card is there),
   // the account and backup screen for a backup reminder.

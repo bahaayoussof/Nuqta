@@ -9,6 +9,7 @@ import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import { tourKey } from '@/features/onboarding/SectionTour';
 import * as profileModule from '@/features/profile/useProfile';
+import { useHomeShown } from '@/features/startup/afterHome';
 import * as whatsNewModule from '@/features/updates/whatsNew';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import * as personsRepository from '@/services/persons/personsRepository';
@@ -73,6 +74,13 @@ beforeEach(() => {
 afterEach(() => {
   act(() => mounted.splice(0).forEach((tree) => tree.unmount()));
   jest.restoreAllMocks();
+});
+
+// The splash and the notification setup wait for this.
+test('Home says when its data is on screen', async () => {
+  useHomeShown.setState({ shown: false });
+  await render();
+  expect(useHomeShown.getState().shown).toBe(true);
 });
 
 // The two first steps stand on every empty Home the label was for, and beside them the + is plain

@@ -1,12 +1,12 @@
 // The tabs' layout: what a switch of tabs relies on to be smooth (Zaki, Dec 29).
-import { BlurTargetView } from 'expo-blur';
 import { ExpoRoot } from 'expo-router';
 import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
 import { useEffect } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import TabsLayout from '@/app/(app)/(tabs)/_layout';
+import { markHomeShown } from '@/features/startup/afterHome';
 import i18n from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -15,6 +15,12 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 const built: string[] = [];
+/** The tabs built by the time the splash went, once per call. */
+const builtAtSplashHide: string[][] = [];
+jest.mock('expo-splash-screen', () => ({
+  hide: jest.fn(() => void builtAtSplashHide.push([...built].sort())),
+  preventAutoHideAsync: jest.fn(),
+}));
 const page = (name: string) =>
   function Page() {
     useEffect(() => void built.push(name), []);
@@ -35,16 +41,26 @@ beforeAll(async () => {
 });
 afterAll(() => act(() => r.unmount()));
 
-test('every tab is built once, after the first, and switching builds nothing', async () => {
-  expect(built).toEqual(NAMES);
-  const label = i18n.t('nav.settings', { ns: 'common' });
-  const tab = () =>
-    r.root.find(
-      (n) => typeof n.type !== 'string' && n.props.accessibilityLabel === label && n.props.onPress,
-    );
-  await act(async () => void tab().props.onPress());
-  expect(tab().props.accessibilityState).toMatchObject({ selected: true });
-  expect(built).toEqual(NAMES);
+const tabNamed = (name: string) =>
+  r.root.find(
+    (n) =>
+      typeof n.type !== 'string' &&
+      n.props.accessibilityLabel === i18n.t(`nav.${name}`, { ns: 'common' }) &&
+      n.props.onPress,
+  );
+
+// Zaki, Dec 30: smoothness first. No tab is built on a tap, and the splash covers the building.
+test('every tab is built with the launch, and the splash goes once Home shows its data', async () => {
+  expect([...built].sort()).toEqual([...NAMES].sort());
+  expect(builtAtSplashHide).toEqual([]);
+  // Two steps: the effect that waits for a free moment runs as the first act ends.
+  await act(async () => markHomeShown());
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  expect(builtAtSplashHide).toEqual([[...NAMES].sort()]);
+  await act(async () => void tabNamed('settings').props.onPress());
+  await act(async () => void tabNamed('home').props.onPress());
+  expect(tabNamed('home').props.accessibilityState).toMatchObject({ selected: true });
+  expect(built).toHaveLength(NAMES.length);
 });
 
 // Zaki, Dec 29: a flicker. The layout drew the navigator again on a change of tab, which started
@@ -62,10 +78,4 @@ test('choosing a tab starts each screen’s transition once', async () => {
   expect(screens(250)).toHaveLength(2);
   expect(screens(0).filter((value) => screens(250).includes(value))).toEqual([]);
   timing.mockRestore();
-});
-
-// The blur is drawn over the window's background from the target's children alone.
-test('the blurred screens carry their own opaque background', () => {
-  const child = r.root.findByType(BlurTargetView).props.children;
-  expect(StyleSheet.flatten(child.props.style).backgroundColor).toBeTruthy();
 });

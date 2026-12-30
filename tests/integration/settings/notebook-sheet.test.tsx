@@ -26,7 +26,10 @@ jest.mock('@/services/sheetExport/sheetExportService', () => {
   const actual = jest.requireActual('@/services/sheetExport/sheetExportService');
   return {
     ...actual,
-    readExportData: () => mockRead(),
+    hasExportData: async () => {
+      const data = await mockRead();
+      return data.persons.length + data.transactions.length + data.occasions.length > 0;
+    },
     // The real export reports its stages as it goes; here they come once the mock answers.
     exportNotebook: async (
       language: string,

@@ -24,7 +24,7 @@ import {
   clearShareCopies,
   exportNotebook,
   openNotebook,
-  readExportData,
+  hasExportData,
   type ExportStage,
   type SavedExport,
   SheetExportError,
@@ -55,10 +55,7 @@ export function useNotebookExport(): {
 
   const contents = useQuery({
     queryKey: ['sheetExport', 'contents'],
-    queryFn: async () => {
-      const { persons, transactions, occasions } = await readExportData();
-      return persons.length + transactions.length + occasions.length;
-    },
+    queryFn: hasExportData,
     networkMode: 'always',
     gcTime: 0,
   });
@@ -184,7 +181,7 @@ export function useNotebookExport(): {
     clearShareCopies();
   };
 
-  const empty = contents.data === 0;
+  const empty = contents.data === false;
   const exportRow = {
     caption: empty ? t('settings:sheetExport.exportEmpty') : null,
     onPress: empty || save.isPending || !contents.isSuccess ? undefined : exportNow,

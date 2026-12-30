@@ -285,6 +285,16 @@ export async function createLocalStore(db: Db) {
     /** Runs `fn` after every queued write of this store, and before any later one. */
     serial: <T>(fn: () => Promise<T>) => serial(db, fn),
 
+    /** Whether any person, occasion or transaction is there, without reading them. */
+    hasRecords: async (): Promise<boolean> => {
+      const [row] = await db.getAllAsync<{ found: number }>(
+        `SELECT EXISTS(SELECT 1 FROM persons WHERE archived_at IS NULL)
+             OR EXISTS(SELECT 1 FROM transactions WHERE archived_at IS NULL)
+             OR EXISTS(SELECT 1 FROM occasions WHERE archived_at IS NULL) AS found`,
+      );
+      return row.found === 1;
+    },
+
     // Pagination is opt-in (L2): the screens need full lists, so a hard cap would break them.
     // Callers that only need a page pass { limit, offset }.
     list: (entity: Entity, page: { limit?: number; offset?: number } = {}) => {
