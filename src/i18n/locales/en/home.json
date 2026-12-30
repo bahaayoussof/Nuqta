@@ -34,8 +34,9 @@
     }
   },
   "linkAccount": {
-    "title": "Link account",
-    "body": "Your data is only on this phone",
+    "title": "Back up your Nuqta",
+    "action": "Link",
+    "close": "Hide",
     "done": "Backup is on"
   },
   "tour": {
