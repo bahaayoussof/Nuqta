@@ -1,32 +1,43 @@
-import { bowlAt, FRAMES } from '@/components/ui/NuqtaLoader';
+import { arcAt, arcPath, dotRadius, FRAMES } from '@/components/ui/NuqtaLoader';
 
-/** Zaki, Dec 29: the bowl draws from its right end, then empties from that same end. */
+/** Zaki, Dec 30: an arc that stretches and gathers as it turns round the dot. */
 
-const ends = (d: string) => {
-  const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
-  return { from: [n[0], n[1]], large: n[5], to: [n[7], n[8]] };
+const length = (t: number) => {
+  const { tail, head } = arcAt(t);
+  return head - tail;
 };
 
-const RIGHT = [726.2, 451.3];
-const LEFT = [335.9, 346.7];
-
-test('empty at the start of the loop, whole half way through', () => {
-  expect(bowlAt(0)).toBeNull();
-  const whole = ends(bowlAt(0.5)!);
-  expect(whole.from).toEqual(RIGHT);
-  expect(whole.to[0]).toBeCloseTo(LEFT[0], 0);
-  expect(whole.to[1]).toBeCloseTo(LEFT[1], 0);
-  expect(whole.large).toBe(1);
+test('starts short, is longest half way, and gathers again', () => {
+  expect(length(0)).toBeCloseTo(26);
+  expect(length(0.5)).toBeGreaterThan(250);
+  expect(length(0.999)).toBeCloseTo(26, 0);
 });
 
-test('draws with its right end fixed, then empties from that end', () => {
-  expect(ends(bowlAt(0.25)!).from).toEqual(RIGHT);
-  const emptying = ends(bowlAt(0.75)!);
-  expect(emptying.from).not.toEqual(RIGHT);
-  expect(emptying.to[0]).toBeCloseTo(LEFT[0], 0);
-  expect(emptying.to[1]).toBeCloseTo(LEFT[1], 0);
+test('one loop is one full turn, so the end meets the start', () => {
+  expect(arcAt(1).tail - arcAt(0).tail).toBeCloseTo(360);
+  expect(arcAt(1).head - arcAt(0).head).toBeCloseTo(360);
 });
 
-test('every frame after the first has something to draw', () => {
-  for (let i = 1; i < FRAMES; i++) expect(bowlAt(i / FRAMES)).not.toBeNull();
+test('it only ever moves forward', () => {
+  for (let i = 1; i <= FRAMES; i++) {
+    const before = arcAt((i - 1) / FRAMES);
+    const now = arcAt(i / FRAMES);
+    expect(now.tail).toBeGreaterThan(before.tail);
+    expect(now.head).toBeGreaterThan(before.head);
+    expect(now.head - now.tail).toBeLessThan(360);
+  }
+});
+
+test('the dot swells as the arc gets short', () => {
+  expect(dotRadius(0, 26)).toBeGreaterThan(dotRadius(0, 278));
+});
+
+test('every frame is a closed outline with no broken number', () => {
+  for (let i = 0; i < FRAMES; i++) {
+    const { tail, head } = arcAt(i / FRAMES);
+    const d = arcPath(tail, head);
+    expect(d.startsWith('M ')).toBe(true);
+    expect(d.endsWith('Z')).toBe(true);
+    expect(d).not.toMatch(/NaN|undefined/);
+  }
 });

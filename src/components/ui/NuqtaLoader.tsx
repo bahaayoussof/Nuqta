@@ -2,67 +2,91 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { appMark, useColors } from '@/theme/tokens';
 
 /**
- * The app mark as a button's loading state (Zaki, Dec 29: the simple loader,
- * 90-nuqta-loader.gif). The bowl draws from its right end, then empties from that same end; the
- * dot stays still. It is a picture of the mark, so it is never mirrored in right-to-left.
+ * A button's loading state (Zaki, Dec 30: option 3 of 184-button-loaders-v2.gif). An arc turns
+ * round the mark's green dot, stretching and gathering as it goes; it is thin at its tail and
+ * thick at its head, and the dot swells as the arc gets short. It is a picture, so it is never
+ * mirrored in right-to-left. With the phone's animations removed it is one still frame.
  *
- * Every frame of the bowl is drawn once and shown in turn by opacity: that runs on the native
- * thread, so it keeps moving while JavaScript is busy saving or restoring, with no animation
- * library in the app.
+ * Every frame is drawn once and shown in turn by opacity: that runs on the native thread, so it
+ * keeps moving while JavaScript is busy saving or restoring, with no animation library in the app.
  */
 export const LOOP_MS = 1200;
-export const FRAMES = 36;
+export const FRAMES = 60;
 
-// The mark's bowl: a long clockwise arc from its right end (726.2, 451.3) to its left end
-// (335.9, 346.7), radius 215.
-const START = { x: 726.2, y: 451.3 };
-const END = { x: 335.9, y: 346.7 };
-const RADIUS = 215;
-const STROKE = 112;
-const DOT = { x: 512, y: 330, r: 72 };
+/** The size on a full-height button; small buttons and rows keep the default. */
+export const BUTTON_LOADER = 30;
 
-/** The centre of the circle the bowl lies on: the one that makes the arc the long way round. */
-function bowlCentre() {
-  const dx = END.x - START.x;
-  const dy = END.y - START.y;
-  const chord = Math.hypot(dx, dy);
-  const out = Math.sqrt(RADIUS * RADIUS - (chord / 2) ** 2);
+// Everything is drawn in a square 100 across, centred on 0.
+const VIEWBOX = '-50 -50 100 100';
+const RADIUS = 39;
+const TAIL_WIDTH = 7.5;
+const HEAD_WIDTH = 15;
+const DOT_SMALL = 9.5;
+const DOT_BIG = 16.5;
+
+// Degrees. In one loop the arc goes all the way round: `STRETCH` of it by the head running on and
+// the tail catching up, the rest by both drifting together.
+const SHORTEST = 26;
+const STRETCH = 252;
+const DRIFT = 360 - STRETCH;
+
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** The arc at `t` (0 to 1 of the loop), in degrees clockwise from three o'clock. */
+export function arcAt(t: number): { tail: number; head: number } {
+  const base = DRIFT * t - 90;
   return {
-    x: (START.x + END.x) / 2 + (dy / chord) * out,
-    y: (START.y + END.y) / 2 - (dx / chord) * out,
+    tail: base + STRETCH * ease(span(t, 0.42, 1)),
+    head: base + SHORTEST + STRETCH * ease(span(t, 0, 0.55)),
   };
 }
 
-const CENTRE = bowlCentre();
-const degrees = (p: { x: number; y: number }) =>
-  (Math.atan2(p.y - CENTRE.y, p.x - CENTRE.x) * 180) / Math.PI;
-const FROM = degrees(START);
-const SWEEP = (degrees(END) - FROM + 360) % 360;
-
-// A square around the whole mark, its stroke included.
-const BOX = 560;
-const VIEWBOX = `${CENTRE.x - BOX / 2} ${500 - BOX / 2} ${BOX} ${BOX}`;
-
-const ease = (t: number) => t * t * (3 - 2 * t);
-
-const point = (part: number) => {
-  const a = ((FROM + SWEEP * part) * Math.PI) / 180;
-  return `${(CENTRE.x + RADIUS * Math.cos(a)).toFixed(1)} ${(CENTRE.y + RADIUS * Math.sin(a)).toFixed(1)}`;
-};
-
-/** The piece of the bowl on screen at `t` (0 to 1 of the loop), or null when there is none. */
-export function bowlAt(t: number): string | null {
-  const head = t < 0.5 ? ease(t * 2) : 1;
-  const tail = t < 0.5 ? 0 : ease((t - 0.5) * 2);
-  if (head - tail < 0.005) return null;
-  const long = SWEEP * (head - tail) > 180 ? 1 : 0;
-  return `M ${point(tail)} A ${RADIUS} ${RADIUS} 0 ${long} 1 ${point(head)}`;
+/** The dot's radius beside an arc from `tail` to `head`: biggest when the arc is shortest. */
+export function dotRadius(tail: number, head: number): number {
+  return DOT_BIG + (DOT_SMALL - DOT_BIG) * clamp((head - tail - SHORTEST) / STRETCH);
 }
 
-const PATHS = Array.from({ length: FRAMES }, (_, i) => bowlAt(i / FRAMES));
+/** The outline of the tapered, round-ended arc from `tail` to `head`, to be filled. */
+export function arcPath(tail: number, head: number): string {
+  const steps = Math.max(2, Math.ceil((head - tail) / 8));
+  const outer: string[] = [];
+  const inner: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const along = i / steps;
+    const half = (TAIL_WIDTH + (HEAD_WIDTH - TAIL_WIDTH) * along ** 0.7) / 2;
+    const a = ((tail + (head - tail) * along) * Math.PI) / 180;
+    const at = (r: number) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+    outer.push(at(RADIUS + half));
+    inner.unshift(at(RADIUS - half));
+  }
+  const cap = (width: number, to: string) => `A ${width / 2} ${width / 2} 0 0 1 ${to}`;
+  return [
+    `M ${outer[0]} L ${outer.slice(1).join(' L ')}`,
+    cap(HEAD_WIDTH, inner[0]!),
+    `L ${inner.slice(1).join(' L ')}`,
+    cap(TAIL_WIDTH, outer[0]!),
+    'Z',
+  ].join(' ');
+}
+
+const shape = (tail: number, head: number) => ({
+  d: arcPath(tail, head),
+  r: dotRadius(tail, head),
+});
+
+const SHAPES = Array.from({ length: FRAMES }, (_, i) => {
+  const { tail, head } = arcAt(i / FRAMES);
+  return shape(tail, head);
+});
+
+/** Without movement: a long arc, open at the top. */
+const STILL = shape(-55, 235);
 
 /** Frame `i` is opaque for its own 1/FRAMES of the loop and clear for the rest. */
 function frameOpacity(progress: Animated.Value, i: number) {
@@ -82,16 +106,18 @@ export function NuqtaLoader({
   dotColor = appMark.dotTo,
 }: {
   size?: number;
-  /** The bowl: the button's text colour. */
+  /** The arc: the button's text colour. */
   color?: string;
   /** The dot: the mark's green; on a red button, the text colour. */
   dotColor?: string;
 }) {
   const colors = useColors();
-  const bowl = color ?? colors.textPrimary;
+  const arc = color ?? colors.textPrimary;
+  const still = useReduceMotion();
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
+    if (still) return;
     const loop = Animated.loop(
       Animated.timing(progress, {
         toValue: 1,
@@ -102,7 +128,14 @@ export function NuqtaLoader({
     );
     loop.start();
     return () => loop.stop();
-  }, [progress]);
+  }, [progress, still]);
+
+  const draw = ({ d, r }: { d: string; r: number }) => (
+    <Svg width={size} height={size} viewBox={VIEWBOX}>
+      <Path d={d} fill={arc} />
+      <Circle cx={0} cy={0} r={r} fill={dotColor} />
+    </Svg>
+  );
 
   // Decorative: the button itself says it is busy.
   return (
@@ -113,21 +146,16 @@ export function NuqtaLoader({
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height: size }}
     >
-      <Svg width={size} height={size} viewBox={VIEWBOX}>
-        <Circle cx={DOT.x} cy={DOT.y} r={DOT.r} fill={dotColor} />
-      </Svg>
-      {PATHS.map((d, i) =>
-        d ? (
-          <Animated.View
-            key={i}
-            style={[StyleSheet.absoluteFill, { opacity: frameOpacity(progress, i) }]}
-          >
-            <Svg width={size} height={size} viewBox={VIEWBOX}>
-              <Path d={d} fill="none" stroke={bowl} strokeWidth={STROKE} strokeLinecap="round" />
-            </Svg>
-          </Animated.View>
-        ) : null,
-      )}
+      {still
+        ? draw(STILL)
+        : SHAPES.map((frame, i) => (
+            <Animated.View
+              key={i}
+              style={[StyleSheet.absoluteFill, { opacity: frameOpacity(progress, i) }]}
+            >
+              {draw(frame)}
+            </Animated.View>
+          ))}
     </View>
   );
 }

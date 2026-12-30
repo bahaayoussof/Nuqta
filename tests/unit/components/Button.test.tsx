@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -75,6 +76,13 @@ describe('Button destructive-text (012)', () => {
     const filled = await loader('destructive');
     expect(filled.dotColor).toBe(filled.color);
     expect((await loader('destructive-text')).dotColor).toBe(colorsLight.destructive);
+  });
+
+  it('draws the loader at 30 on a full-height button and 24 on a small one', async () => {
+    const size = async (button: ReactElement) =>
+      (await render(button)).root.findByType(NuqtaLoader).props.size;
+    expect(await size(<Button label="x" loading />)).toBe(30);
+    expect(await size(<Button label="x" size="small" loading />)).toBeUndefined();
   });
 
   it('calls onPress, and not when disabled', async () => {
