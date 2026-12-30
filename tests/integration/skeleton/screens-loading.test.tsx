@@ -175,7 +175,12 @@ test('Home while loading: the greeting and its comma are fixed, the name’s bon
     expect(StyleSheet.flatten(greeting().props.style).flex).toBe(1);
     expect(greeting().props.numberOfLines).toBe(1);
     // Before the words are measured: an estimate, not nothing.
-    expect(nameBones()).toEqual([expect.objectContaining({ width: 90 })]);
+    // In the middle of a box the avatar's height, as the words are: no percentages.
+    expect(nameBones()).toEqual([expect.objectContaining({ width: 90, height: 16, top: 18 })]);
+    const box = hostViews('home-header-row')[0]!.findAllByType(View);
+    expect(
+      box.map((n) => StyleSheet.flatten(n.props.style)).filter((s) => s?.height === 52 && s.flex),
+    ).not.toHaveLength(0);
     act(() => greeting().props.onTextLayout({ nativeEvent: { lines: [{ width: 72 }] } }));
     expect(nameBones()).toEqual([expect.objectContaining({ start: 77 })]);
     act(() => tree!.unmount());

@@ -16,6 +16,7 @@ const CARD_HEIGHT = 320;
 const SETTLED_SCALE = 0.72;
 /** A space in the greeting's type: between its words and where the name goes. */
 const NAME_GAP = 5;
+const NAME_BONE_HEIGHT = 16;
 /** About how wide the loading words are, until the phone has drawn them once. */
 const WORDS_WIDTH = { rtl: 70, ltr: 85 };
 /**
@@ -149,7 +150,7 @@ export function HomeHeroCard({
                   </Text>
                   <Bone
                     width={90}
-                    height={16}
+                    height={NAME_BONE_HEIGHT}
                     style={[styles.nameBone, { start: wordsWidth + NAME_GAP }]}
                   />
                 </View>
@@ -266,15 +267,17 @@ const useStyles = createStyles((t) => ({
     fontWeight: '700',
     letterSpacing: -0.4,
   },
+  // As tall as the avatar, so the words and the name's bone share its middle. A `top: '50%'` put
+  // the bone below the words on the phone (Zaki's screenshot, Dec 30).
   greetingLoading: {
     flex: 1,
+    height: AVATAR,
     flexDirection: 'row',
     alignItems: 'center',
   },
   nameBone: {
     position: 'absolute',
-    top: '50%',
-    marginTop: -8,
+    top: (AVATAR - NAME_BONE_HEIGHT) / 2,
   },
   greetingName: {
     fontWeight: '800',
