@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
+import { BUTTON_LOADER, NuqtaLoader } from '@/components/ui/NuqtaLoader';
 import { GoogleLogo } from '@/features/backup/GoogleLogo';
 import {
   componentSize,
@@ -57,7 +57,7 @@ export function GoogleButton({
       ]}
     >
       {busy ? (
-        <NuqtaLoader color={GOOGLE_TEXT} />
+        <NuqtaLoader size={BUTTON_LOADER} color={GOOGLE_TEXT} />
       ) : (
         <View style={styles.content}>
           <GoogleLogo size={20} />
