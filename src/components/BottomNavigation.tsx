@@ -87,7 +87,8 @@ const PILL_RADIUS = radius.md;
 const MIDDLE = 100;
 /** Room in which each name is laid out, centred, so that it is never cut. */
 const LABEL_ROOM = 240;
-const SLIDE_MS = 480;
+/** Zaki, Dec 30: 480 felt a little slow. */
+const SLIDE_MS = 350;
 /** How much of its width and height the pill gives up half way across two tabs or more. */
 const SHRINK_WIDTH = 0.6;
 const SHRINK_HEIGHT = 0.16;

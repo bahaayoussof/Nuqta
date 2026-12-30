@@ -1,7 +1,7 @@
 import { Easing, type Animated } from 'react-native';
 
-/** Done before the tab bar's pill arrives (Zaki, Dec 29: the quick one). */
-export const SCREEN_FADE_MS = 310;
+/** Done before the tab bar's pill arrives (Zaki, Dec 29 and 30: quick). */
+export const SCREEN_FADE_MS = 250;
 /** How far to the side a screen starts from as it comes in, as a share of the screen's width. */
 export const SCREEN_SLIDE = 0.25;
 
