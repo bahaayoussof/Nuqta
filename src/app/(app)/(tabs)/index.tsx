@@ -7,7 +7,6 @@ import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } fro
 import { AppScrollView } from '@/components/AppScrollView';
 import { CardSheet } from '@/components/CardSheet';
 import { Button } from '@/components/Button';
-import { EmptyState } from '@/components/EmptyState';
 import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
 import { HomeHeroCard } from '@/features/home/HomeHeroCard';
@@ -61,7 +60,7 @@ export default function HomeScreen() {
   const [adding, setAdding] = useState(false);
   const busy = useHomeBusy(Boolean(error));
   const { link } = useBackupActions();
-  // Before the first transaction the two steps stand in for the list, once the tour is over.
+  // Before the first transaction the two steps stand in for the list, behind the tour too.
   const noTransactions = recent.length === 0;
   const { data: tourDone } = useTourDone('home');
   const { data: personCounts, isPending: countingPersons } = useQuery(personsCountsQueryOptions);
@@ -89,15 +88,14 @@ export default function HomeScreen() {
         />
       </View>
     );
-  } else if (noTransactions && tourDone !== false) {
-    body =
-      tourDone && !countingPersons ? (
-        <GetStarted
-          hasPerson={(personCounts?.all ?? 0) > 0}
-          onAddPerson={() => router.push('/person/new' as Href)}
-          onRecord={() => router.push('/transaction/new' as Href)}
-        />
-      ) : null;
+  } else if (noTransactions) {
+    body = countingPersons ? null : (
+      <GetStarted
+        hasPerson={(personCounts?.all ?? 0) > 0}
+        onAddPerson={() => router.push('/person/new' as Href)}
+        onRecord={() => router.push('/transaction/new' as Href)}
+      />
+    );
   } else {
     body = (
       <>
@@ -106,35 +104,29 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {t('recent.title')}
             </Text>
-            {recent.length > 0 ? (
-              <Pressable
-                onPress={() => router.push('/transactions' as Href)}
-                accessibilityRole="button"
-                accessibilityLabel={t('recent.seeAll')}
-                style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllPressed]}
-              >
-                <Text style={[styles.seeAllText, { color: colors.primary }]}>
-                  {t('recent.seeAll')}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => router.push('/transactions' as Href)}
+              accessibilityRole="button"
+              accessibilityLabel={t('recent.seeAll')}
+              style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllPressed]}
+            >
+              <Text style={[styles.seeAllText, { color: colors.primary }]}>
+                {t('recent.seeAll')}
+              </Text>
+            </Pressable>
           </View>
-          {recent.length === 0 ? (
-            <EmptyState icon="bill" title={t('recent.empty')} />
-          ) : (
-            recent.map((tx, index) => (
-              <GroupedRow key={tx.id} first={index === 0} last={index === recent.length - 1}>
-                <TransactionRow
-                  personName={tx.personName}
-                  amountMinor={tx.amountMinor}
-                  direction={tx.direction}
-                  occasionTitle={tx.occasionTitle}
-                  date={tx.date}
-                  onPress={() => router.push(`/transaction/${tx.id}` as Href)}
-                />
-              </GroupedRow>
-            ))
-          )}
+          {recent.map((tx, index) => (
+            <GroupedRow key={tx.id} first={index === 0} last={index === recent.length - 1}>
+              <TransactionRow
+                personName={tx.personName}
+                amountMinor={tx.amountMinor}
+                direction={tx.direction}
+                occasionTitle={tx.occasionTitle}
+                date={tx.date}
+                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              />
+            </GroupedRow>
+          ))}
         </View>
       </>
     );
