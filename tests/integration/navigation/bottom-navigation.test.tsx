@@ -1,8 +1,7 @@
 // Spec 009 FR-009: the active tab draws Bold, every other tab (coming-soon Settings included)
 // draws Broken; labels, selected and disabled states are unchanged. Solar is stubbed by
 // tests/mocks/solar{Broken,Bold}.js, so each drawing renders as a host element named after it.
-import { BlurView } from 'expo-blur';
-import { AccessibilityInfo, Animated, PixelRatio, Platform, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
 import { Stop } from 'react-native-svg';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -208,66 +207,13 @@ describe('between the tabs’ screens', () => {
 });
 
 describe('the glass', () => {
-  afterEach(() => jest.restoreAllMocks());
-
-  // What the library hands Android is intensity / factor, which it then multiplies by 4.
-  const softness = ({ intensity, blurReductionFactor }: Record<string, unknown>) =>
-    (0.57735 * (((intensity as number) / (blurReductionFactor as number)) * 4) + 0.5) /
-    PixelRatio.get();
-
-  test('a blur about 5.5 dp soft, from just above the pill, hidden where it starts', async () => {
+  // Zaki, Dec 30: smoothness first, so no blur to draw again on every frame.
+  test('the bar fades in to a nearly solid colour', async () => {
     const r = await render(bar('home'));
-    await act(async () => void (await new Promise((done) => requestAnimationFrame(done))));
-    expect(softness(r.root.findByType(BlurView).props)).toBeCloseTo(5.5, 0);
-    const node = r.root.find((n) => typeof n.type === 'string' && n.props.testID === 'bar-blur');
-    // Under the pill's top: 18 of padding, 2 of the row and the pill's 46; and 4 above it.
-    const blurHeight = StyleSheet.flatten(node.props.style).height as number;
-    expect(blurHeight).toBe(70);
-    // A blur cannot fade in: where it starts, the colour over it is already nearly full.
-    const glass = 80 + 16;
-    const stops = r.root.findAllByType(Stop).map((stop) => ({
-      y: (stop.props.offset as number) * glass,
-      opacity: stop.props.stopOpacity as number,
-    }));
-    const edge = glass - blurHeight;
-    const after = stops.findIndex((stop) => stop.y >= edge);
-    const a = stops[after - 1]!;
-    const b = stops[after]!;
-    expect(a.opacity + ((edge - a.y) / (b.y - a.y)) * (b.opacity - a.opacity)).toBeGreaterThan(
-      0.75,
-    );
-    act(() => r.unmount());
-  });
-
-  // expo-blur only sends the radius to Android when it changes after the target is connected.
-  test('sends the blur strength again a frame after the bar appears', () => {
-    const frames: FrameRequestCallback[] = [];
-    jest
-      .spyOn(globalThis, 'requestAnimationFrame')
-      .mockImplementation((frame) => frames.push(frame));
-    let r!: ReactTestRenderer;
-    act(() => {
-      r = create(bar('home'));
-    });
-    const intensity = () => r.root.findByType(BlurView).props.intensity as number;
-    expect(intensity()).not.toBe(1);
-    act(() => frames.forEach((frame) => frame(0)));
-    expect(intensity()).toBe(1);
-    act(() => r.unmount());
-  });
-
-  test.each([
-    [31, 1, 0.88],
-    [30, 0, 0.97],
-  ])('Android API %d: see-through only where it can blur', async (version, blurViews, tint) => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
-    const r = await render(bar('home'));
-    expect(r.root.findAllByType(BlurView)).toHaveLength(blurViews);
     const opacities = r.root.findAllByType(Stop).map((stop) => stop.props.stopOpacity as number);
     // From clear to the full tint, with no step in between that would show as a line.
     expect(opacities[0]).toBe(0);
-    expect(opacities.at(-1)).toBe(tint);
+    expect(opacities.at(-1)).toBe(0.97);
     act(() => r.unmount());
   });
 });

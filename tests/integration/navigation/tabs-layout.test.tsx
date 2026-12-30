@@ -1,9 +1,8 @@
 // The tabs' layout: what a switch of tabs relies on to be smooth (Zaki, Dec 29).
-import { BlurTargetView } from 'expo-blur';
 import { ExpoRoot } from 'expo-router';
 import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
 import { useEffect } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import TabsLayout from '@/app/(app)/(tabs)/_layout';
@@ -62,10 +61,4 @@ test('choosing a tab starts each screen’s transition once', async () => {
   expect(screens(250)).toHaveLength(2);
   expect(screens(0).filter((value) => screens(250).includes(value))).toEqual([]);
   timing.mockRestore();
-});
-
-// The blur is drawn over the window's background from the target's children alone.
-test('the blurred screens carry their own opaque background', () => {
-  const child = r.root.findByType(BlurTargetView).props.children;
-  expect(StyleSheet.flatten(child.props.style).backgroundColor).toBeTruthy();
 });

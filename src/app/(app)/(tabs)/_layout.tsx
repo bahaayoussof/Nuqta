@@ -1,8 +1,7 @@
-import { BlurTargetView } from 'expo-blur';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { screenTransition } from '@/components/screenTransition';
@@ -60,13 +59,7 @@ function ReportTabs({
 }
 
 /** The bar, drawn again on its own when the tab changes. */
-function DockedBar({
-  store,
-  blurTarget,
-}: {
-  store: NavigationStore;
-  blurTarget: RefObject<ViewInstance | null>;
-}) {
+function DockedBar({ store }: { store: NavigationStore }) {
   const navigation = useSyncExternalStore(store.subscribe, store.get);
   if (!navigation) return null;
   const tabs = navigation.state.routes.flatMap((route, index) => {
@@ -83,7 +76,7 @@ function DockedBar({
       },
     ];
   });
-  return <BottomNavigation tabs={tabs} blurTarget={blurTarget} />;
+  return <BottomNavigation tabs={tabs} />;
 }
 
 /**
@@ -91,11 +84,7 @@ function DockedBar({
  * (Person/Occasion Details, Add/Edit Person/Occasion, Account) live on the parent `(app)` stack,
  * so the bar is hidden on them (DESIGN.md §19).
  *
- * The bar lies over the screens and blurs what is under it (Zaki, Dec 29). Android can only blur
- * a view the bar is not inside, so the screens are in a `BlurTargetView` and the bar beside it. The
- * blur is drawn from the target's children alone, over the window's own background, so the app's
- * background is one of those children: without it the window's colour showed through behind the bar
- * while two screens cross-faded (Zaki, Dec 29: a flicker).
+ * The bar lies over the screens, which fade out under it (`BarGlass`).
  *
  * Switching tabs is smooth only if there is nothing to build while it moves (Zaki, Dec 29: it was
  * not): every tab is drawn once, after the first (`lazy: false`), and is not detached from the
@@ -110,7 +99,6 @@ export default function TabsLayout() {
   const reduceMotion = useReduceMotion();
   const { i18n } = useTranslation();
   const { width } = useWindowDimensions();
-  const screens = useRef<ViewInstance>(null);
   const [store] = useState(createNavigationStore);
   // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
   // default would flash white in the dark theme.
@@ -118,29 +106,25 @@ export default function TabsLayout() {
 
   return (
     <View style={[{ flex: 1 }, background]}>
-      <BlurTargetView ref={screens} style={[{ flex: 1 }, background]}>
-        <View style={[{ flex: 1 }, background]}>
-          <Tabs
-            detachInactiveScreens={false}
-            screenOptions={{
-              headerShown: false,
-              lazy: false,
-              freezeOnBlur: true,
-              sceneStyle: background,
-              ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),
-            }}
-            tabBar={(props) => <ReportTabs {...props} onChange={store.set} />}
-          >
-            <Tabs.Screen name="index" />
-            <Tabs.Screen name="persons" />
-            {/* In the bar's order: a screen slides in from the side its tab is on. */}
-            <Tabs.Screen name="transactions" />
-            <Tabs.Screen name="occasions" />
-            <Tabs.Screen name="settings" />
-          </Tabs>
-        </View>
-      </BlurTargetView>
-      <DockedBar store={store} blurTarget={screens} />
+      <Tabs
+        detachInactiveScreens={false}
+        screenOptions={{
+          headerShown: false,
+          lazy: false,
+          freezeOnBlur: true,
+          sceneStyle: background,
+          ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),
+        }}
+        tabBar={(props) => <ReportTabs {...props} onChange={store.set} />}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="persons" />
+        {/* In the bar's order: a screen slides in from the side its tab is on. */}
+        <Tabs.Screen name="transactions" />
+        <Tabs.Screen name="occasions" />
+        <Tabs.Screen name="settings" />
+      </Tabs>
+      <DockedBar store={store} />
     </View>
   );
 }

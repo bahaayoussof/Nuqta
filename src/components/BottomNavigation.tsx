@@ -1,13 +1,4 @@
-import {
-  createRef,
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { createRef, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
@@ -44,8 +35,8 @@ import {
  * every other tab, coming-soon included, draws Broken (spec 009 FR-004/FR-009). Screen readers get
  * every tab's name from `accessibilityLabel`, shown or not.
  *
- * Docked frosted glass (Zaki, Dec 29): the bar lies over the screens at the bottom, with no border;
- * what scrolls under it is blurred. Screens pad their content with `useTabBarClearance`.
+ * Docked (Zaki, Dec 29): the bar lies over the screens at the bottom, with no border; what scrolls
+ * under it fades out (`BarGlass`). Screens pad their content with `useTabBarClearance`.
  */
 export type BottomTabName = 'home' | 'persons' | 'transactions' | 'occasions' | 'settings';
 
@@ -74,8 +65,6 @@ const ROW_HEIGHT = 50;
 const PILL_HEIGHT = 46;
 /** How far the pill stands above the screen's edge on a phone with gesture navigation. */
 const PILL_GAP = 20;
-/** How far above the pill the blur starts. */
-const BLUR_ABOVE_PILL = 4;
 /**
  * A gesture bar's inset is at most this. A taller one may be a row of system buttons, which the bar
  * has to clear; some phones draw a low one.
@@ -130,14 +119,7 @@ export interface BottomNavigationTab {
  * native thread, so the slide does not stutter while the screen being opened is drawn (Zaki, Dec 29:
  * it did, when the widths themselves were animated).
  */
-export function BottomNavigation({
-  tabs,
-  blurTarget,
-}: {
-  tabs: BottomNavigationTab[];
-  /** What is under the bar, to be blurred. */
-  blurTarget?: RefObject<ViewInstance | null>;
-}) {
+export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
   const styles = useStyles();
   const colors = useColors();
   const scheme = useElevationScheme();
@@ -259,11 +241,7 @@ export function BottomNavigation({
   return (
     // The strip above the bar is only glass: a tap there reaches the screen.
     <View style={[styles.dock, { height: height + GLASS_ABOVE }]} pointerEvents="box-none">
-      <BarGlass
-        height={height + GLASS_ABOVE}
-        blurHeight={paddingBottom + (ROW_HEIGHT - PILL_HEIGHT) / 2 + PILL_HEIGHT + BLUR_ABOVE_PILL}
-        blurTarget={blurTarget}
-      />
+      <BarGlass height={height + GLASS_ABOVE} />
       <View accessibilityRole="tablist" style={[styles.bar, { height, paddingBottom }]}>
         {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
         <View
