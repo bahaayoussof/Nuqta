@@ -77,14 +77,16 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       [
         'expo-splash-screen',
         {
-          // The app's mark in a rounded square, its bowl drawing while the app loads
-          // (assets/splash/splash-logo.xml). No `image` beside `drawable`: it would also put a
-          // bitmap over this file into the launcher background, which fails on the phone.
+          // The app's mark in a rounded square, still (assets/splash/splash-logo.xml); the plugin
+          // below it adds the motion for Android 12 and later. No `image` beside `drawable`: it
+          // would also put a bitmap over this file into the launcher background, which fails on
+          // the phone.
           android: { drawable: { icon: './assets/splash/splash-logo.xml' } },
           backgroundColor: colorsLight.background,
           // One drawable for both: Android uses it on the dark background too.
           dark: { backgroundColor: colorsDark.background },
         },
       ],
+      './plugins/withSplashAnimation',
     ],
   }) as ExpoConfig;

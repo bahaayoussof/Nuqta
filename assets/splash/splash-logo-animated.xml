@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The launch screen's motion, Android 12 and later (Zaki, Dec 30, 180-splash-orbit.gif): in the
+  app icon's rounded square the bowl draws from its right end, the dot appears and drops to the
+  middle of the bowl while both settle at the square's centre, then the bowl turns slowly round
+  the dot, 2.4 s a turn, until the app is ready. It never redraws and never stops.
+
+  Android plays it itself, before any app code runs, and takes it away as soon as the app is
+  ready: it adds no wait, so a quick start shows only the first part.
+
+  Times in ms from the start: 166 to 666 the bowl draws; 566 to 716 the dot appears; 716 to 1066
+  the drop; 1066 to 1666 the turn eases in (45 degrees, so it ends at the turn's speed); then
+  the turn. The first 166 ms are blank on purpose: the window is still opening.
+
+  288 dp with no icon background, so Android shows a circle 192 dp across: the square is 150 dp
+  so that its corners stay inside it. Native: a change here needs a new APK.
+-->
+<animated-vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+    <vector
+        android:width="288dp"
+        android:height="288dp"
+        android:viewportWidth="288"
+        android:viewportHeight="288">
+      <!-- The square, x and y from 69 to 219, with the icon's own gradient. -->
+      <path android:pathData="M 102 69 H 186 A 33 33 0 0 1 219 102 V 186 A 33 33 0 0 1 186 219 H 102 A 33 33 0 0 1 69 186 V 102 A 33 33 0 0 1 102 69 Z">
+        <aapt:attr name="android:fillColor">
+          <gradient
+              android:type="linear"
+              android:startX="31.5"
+              android:startY="31.5"
+              android:endX="256.5"
+              android:endY="256.5"
+              android:startColor="#22304A"
+              android:endColor="#0F172A" />
+        </aapt:attr>
+      </path>
+      <!-- The mark in its own coordinates (nuqta-icon.svg), sized as on the app icon. -->
+      <group
+          android:pivotX="512"
+          android:pivotY="512"
+          android:scaleX="0.188965"
+          android:scaleY="0.188965"
+          android:translateX="-368"
+          android:translateY="-368">
+        <group android:name="bowlDrop">
+          <!-- Both turns are round the bowl's own centre, (512, 470). -->
+          <group
+              android:name="spin"
+              android:pivotX="512"
+              android:pivotY="470">
+            <group
+                android:name="lead"
+                android:pivotX="512"
+                android:pivotY="470">
+              <!-- Unseen until it starts to draw, so no round end shows as a stray dot. -->
+              <path
+                  android:name="bowl"
+                  android:pathData="M 726.2 451.3 A 215 215 0 1 1 335.9 346.7"
+                  android:strokeColor="#F8FAFC"
+                  android:strokeAlpha="0"
+                  android:strokeWidth="112"
+                  android:strokeLineCap="round"
+                  android:trimPathEnd="0" />
+            </group>
+          </group>
+        </group>
+        <group android:name="dotDrop">
+          <path
+              android:name="dot"
+              android:pathData="M 440 330 A 72 72 0 1 1 584 330 A 72 72 0 1 1 440 330 Z"
+              android:fillColor="#2EBD5E"
+              android:fillAlpha="0" />
+        </group>
+      </group>
+    </vector>
+  </aapt:attr>
+
+  <target android:name="bowl">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="trimPathEnd"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:startOffset="166"
+            android:duration="500">
+            <aapt:attr name="android:interpolator">
+              <pathInterpolator android:controlX1="0.3333" android:controlY1="0" android:controlX2="0.6667" android:controlY2="1" />
+            </aapt:attr>
+        </objectAnimator>
+        <objectAnimator
+            android:propertyName="strokeAlpha"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:startOffset="166"
+            android:duration="60"
+            android:interpolator="@android:anim/linear_interpolator" />
+      </set>
+    </aapt:attr>
+  </target>
+
+  <target android:name="dot">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="fillAlpha"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="1"
+            android:startOffset="566"
+            android:duration="150"
+            android:interpolator="@android:anim/linear_interpolator" />
+      </set>
+    </aapt:attr>
+  </target>
+
+  <target android:name="bowlDrop">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="translateY"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="42"
+            android:startOffset="716"
+            android:duration="350">
+            <aapt:attr name="android:interpolator">
+              <pathInterpolator android:controlX1="0.3333" android:controlY1="0" android:controlX2="0.6667" android:controlY2="1" />
+            </aapt:attr>
+        </objectAnimator>
+      </set>
+    </aapt:attr>
+  </target>
+
+  <target android:name="dotDrop">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="translateY"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="182"
+            android:startOffset="716"
+            android:duration="350">
+            <aapt:attr name="android:interpolator">
+              <pathInterpolator android:controlX1="0.3333" android:controlY1="0" android:controlX2="0.6667" android:controlY2="1" />
+            </aapt:attr>
+        </objectAnimator>
+      </set>
+    </aapt:attr>
+  </target>
+
+  <target android:name="lead">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="rotation"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="45"
+            android:startOffset="1066"
+            android:duration="600"
+            android:interpolator="@android:anim/accelerate_interpolator" />
+      </set>
+    </aapt:attr>
+  </target>
+
+  <target android:name="spin">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator
+            android:propertyName="rotation"
+            android:valueType="floatType"
+            android:valueFrom="0"
+            android:valueTo="360"
+            android:startOffset="1666"
+            android:duration="2400"
+            android:repeatCount="infinite"
+            android:interpolator="@android:anim/linear_interpolator" />
+      </set>
+    </aapt:attr>
+  </target>
+</animated-vector>
