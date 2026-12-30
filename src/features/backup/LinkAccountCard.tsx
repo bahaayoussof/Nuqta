@@ -4,27 +4,31 @@ import { AccessibilityInfo, Animated, LayoutAnimation, Pressable, Text, View } f
 
 import { Icon } from '@/components/Icon';
 import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useTapLock } from '@/hooks/useTapLock';
 import { DIMMED } from '@/theme/fade';
 import { appMark, createStyles, icon, radius, spacing, useColors } from '@/theme/tokens';
 
 import { backupActionErrorKey, useBackupState, type useBackupActions } from './useBackup';
+import { useLinkStripClose } from './useLinkStripClose';
 
 /** How long "Backup is on" stays before the card goes. */
 export const LINKED_MS = 1200;
 
 /**
- * Home, while no Google account is linked (Zaki, Dec 29, 127-link-no-button.gif): a card above the
- * recent transactions, tappable as a whole, that runs the Account screen's linking. A cancelled
- * Google screen leaves it as it was, a failure says why on it, and after a first backup it says so
- * for a moment and goes. A conflict is the app's own sheet; a missing Drive permission, its own
- * warning.
+ * Home, while no Google account is linked (Zaki, Dec 30, 160-link-strip.png): one slim line above
+ * the recent transactions, a × at its start and "Link account" at its end, that runs the Account
+ * screen's linking. The × hides it (`useLinkStripClose`). A cancelled Google screen leaves it as it
+ * was, a failure says why on it, and after a first backup it says so for a moment and goes. A
+ * conflict is the app's own sheet; a missing Drive permission, its own warning.
  */
 export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupActions>['link'] }) {
   const styles = useStyles();
   const colors = useColors();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { data: state } = useBackupState();
+  const { closed, close } = useLinkStripClose();
+  const reduceMotion = useReduceMotion();
   const lock = useTapLock();
   const [opacity] = useState(() => new Animated.Value(1));
   const { isPending, isError, reset } = link;
@@ -60,7 +64,8 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
     if (linked && isError) reset();
   }, [linked, isError, reset]);
 
-  const shown = Boolean(state) && (!linked || isPending || done);
+  // A link already on its way, or just done, is seen through even if the line was closed.
+  const shown = Boolean(state) && (isPending || done || (!linked && !closed));
   // Faded out as it left: whole again for the next time it shows (after a sign-out). Not in the
   // fade's own callback, where the card is still on screen for a frame.
   useEffect(() => {
@@ -70,76 +75,107 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
   if (!shown) return null;
 
   const errorKey = isPending ? null : backupActionErrorKey(link.error);
-  const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
+  const onClose = () => {
+    // What is under the line slides up into its place.
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    reset();
+    close();
+  };
 
   return (
     <Animated.View style={{ opacity }}>
-      <Pressable
-        testID="link-account"
-        accessibilityRole="button"
-        accessibilityState={{ busy: isPending, disabled: isPending || done }}
-        disabled={isPending || done}
-        onPress={() => lock.run(() => link.mutate(undefined, { onSettled: lock.release }))}
-        style={({ pressed }) => [
-          styles.card,
-          {
-            backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
-            borderColor: colors.borderDefault,
-          },
-        ]}
-      >
+      <View testID="link-strip" style={[styles.strip, { backgroundColor: colors.surface }]}>
         {done ? (
-          <>
+          <View style={styles.done}>
             <View style={[styles.check, { backgroundColor: colors.received }]}>
               <Icon name="check" size={14} color="#FFFFFF" />
             </View>
-            <View style={styles.words}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>
-                {t('home:linkAccount.done')}
-              </Text>
-            </View>
-          </>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>
+              {t('home:linkAccount.done')}
+            </Text>
+          </View>
         ) : (
           <>
-            {/* While linking only the card dims: the loader stays at full colour. */}
-            <View style={[styles.words, isPending && styles.dimmed]}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>
-                {t('home:linkAccount.title')}
-              </Text>
-              <Text
-                style={[styles.body, { color: errorKey ? colors.error : colors.textSecondary }]}
-              >
-                {errorKey ? t(errorKey) : t('home:linkAccount.body')}
-              </Text>
-            </View>
-            {isPending ? (
-              <NuqtaLoader color={colors.textPrimary} dotColor={appMark.dotTo} />
-            ) : (
-              <Icon name={chevron} size={icon.size - spacing.space1} color={colors.textSecondary} />
-            )}
+            {/* While linking the words and the × dim: the loader stays at full colour. */}
+            <Pressable
+              testID="link-strip-close"
+              accessibilityRole="button"
+              accessibilityLabel={t('home:linkAccount.close')}
+              accessibilityState={{ disabled: isPending }}
+              disabled={isPending}
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.close,
+                pressed && styles.pressed,
+                isPending && styles.dimmed,
+              ]}
+            >
+              <Icon name="close" size={icon.size - spacing.space1} color={colors.textSecondary} />
+            </Pressable>
+            <Pressable
+              testID="link-account"
+              accessibilityRole="button"
+              accessibilityState={{ busy: isPending, disabled: isPending }}
+              disabled={isPending}
+              onPress={() => lock.run(() => link.mutate(undefined, { onSettled: lock.release }))}
+              style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+            >
+              <View style={[styles.words, isPending && styles.dimmed]}>
+                <Text style={[styles.title, { color: colors.textPrimary }]}>
+                  {t('home:linkAccount.title')}
+                </Text>
+                {errorKey ? (
+                  <Text style={[styles.error, { color: colors.error }]}>{t(errorKey)}</Text>
+                ) : null}
+              </View>
+              {isPending ? (
+                <NuqtaLoader color={colors.textPrimary} dotColor={appMark.dotTo} />
+              ) : (
+                <Text style={[styles.action, { color: colors.textPrimary }]}>
+                  {t('home:linkAccount.action')}
+                </Text>
+              )}
+            </Pressable>
           </>
         )}
-      </Pressable>
+      </View>
     </Animated.View>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  card: {
-    minHeight: 72,
+  // No border (Zaki, Dec 30): the surface alone sets it apart.
+  strip: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  close: { width: 44, alignItems: 'center', justifyContent: 'center' },
+  link: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    paddingStart: spacing.space1,
+    paddingEnd: spacing.space4,
+    paddingVertical: spacing.space2,
+  },
+  // `flex-start`: RTL start alignment follows the app language (bug-035).
+  words: { flex: 1, alignItems: 'flex-start' },
+  pressed: { opacity: 0.7 },
+  dimmed: { opacity: DIMMED },
+  title: { fontFamily: t.fontFamily, ...t.typography.body },
+  action: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
+  error: { fontFamily: t.fontFamily, ...t.typography.secondary },
+  done: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
     paddingHorizontal: spacing.space4,
-    paddingVertical: spacing.space3,
-    borderRadius: radius.lg,
-    borderWidth: 1,
   },
-  // `flex-start`: RTL start alignment follows the app language (bug-035).
-  words: { flex: 1, alignItems: 'flex-start' },
-  dimmed: { opacity: DIMMED },
-  title: { fontFamily: t.fontFamily, ...t.typography.bodyStrong },
-  body: { fontFamily: t.fontFamily, ...t.typography.secondary },
   check: {
     width: 22,
     height: 22,
