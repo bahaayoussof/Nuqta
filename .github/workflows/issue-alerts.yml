@@ -1,0 +1,55 @@
+name: Issue alerts
+
+# Looks at Sentry about every half hour and sends a Telegram message only when a new issue
+# appears. No server. See scripts/issue-alerts.js; the secrets are those of stats-report.yml, and
+# SENTRY_STATS_TOKEN also needs Issue & Event: Read.
+#
+# Run it by hand (Actions tab) to check the set-up: it then always answers on Telegram.
+# GitHub runs schedules only from master, and can start them well after their time.
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue-alerts
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    name: Look for new issues
+    if: github.repository == 'bahaayoussof/nuqta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The ids already seen. A cache entry never changes, so each save takes a new key and the
+      # newest one is restored. If the cache is ever lost, the next run starts over quietly.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .alerts-state.json
+          key: issue-alerts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: issue-alerts-
+
+      - name: Check
+        id: check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SENTRY_STATS_TOKEN: ${{ secrets.SENTRY_STATS_TOKEN }}
+        run: node scripts/issue-alerts.js
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.check.outputs.changed == 'true'
+        with:
+          path: .alerts-state.json
+          key: issue-alerts-${{ github.run_id }}-${{ github.run_attempt }}

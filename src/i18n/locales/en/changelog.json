@@ -3,6 +3,36 @@
   "version": "Version {{version}}",
   "done": "Got it",
   "close": "Close",
+  "v120": {
+    "notifications": {
+      "title": "Notifications",
+      "desc": "We remind you to back up your notebook and tell you when a new version is out. Turn them on or off in Settings."
+    },
+    "occasions": {
+      "title": "Occasions in the Excel file",
+      "desc": "Your exported file now includes occasions. On import you choose which to bring back, into existing or new ones."
+    },
+    "start": {
+      "title": "An easier start",
+      "desc": "Get-started steps on Home and a short tour, and you can import your notebook from a sheet with +."
+    },
+    "look": {
+      "title": "A smoother look",
+      "desc": "A new bottom bar that names the section, quicker moves between tabs, and page outlines while loading."
+    },
+    "filter": {
+      "title": "A clearer filter",
+      "desc": "In People, Transactions and import review, you see how many each choice has before you pick it."
+    },
+    "google": {
+      "title": "Easier Google linking",
+      "desc": "Pick your account in Google’s own window, with a card on Home that reminds you to link."
+    },
+    "updates": {
+      "title": "Updates from Settings",
+      "desc": "Settings and About have a fresh look, and you can check for an update yourself."
+    }
+  },
   "v110": {
     "export": {
       "title": "Export to an Excel sheet",
