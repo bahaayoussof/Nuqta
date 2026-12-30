@@ -167,6 +167,16 @@ test('avatar: the faded photo over the icon, and the icon alone without one; a t
 });
 
 // Zaki, Dec 29: the settled word on Home is drawn at 72% of its full size.
+// The settled block is pulled up under the header row: without this, a tap on the lower part of
+// the avatar landed on that block.
+test('the greeting row is drawn above the block under it, so the whole avatar takes taps', () => {
+  const r = renderHero({ owedToMe: 0n, iOwe: 0n });
+  const [row] = r.root.findAll(
+    (n) => n.props.testID === 'home-header-row' && typeof n.type === 'string',
+  );
+  expect(StyleSheet.flatten(row!.props.style).zIndex).toBe(1);
+});
+
 test('settled: the word is smaller on Home', () => {
   const r = renderHero({ owedToMe: 0n, iOwe: 0n });
   expect(r.root.findByType(HeroSettled).props.scale).toBe(0.72);

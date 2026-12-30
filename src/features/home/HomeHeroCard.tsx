@@ -110,7 +110,7 @@ export function HomeHeroCard({
           style={[styles.content, settled && styles.cardContent, { paddingTop: insets.top + 18 }]}
         >
           {/* Greeting at the start edge, avatar at the end edge, on one row (owner, Dec 18). */}
-          <View style={styles.headerRow}>
+          <View testID="home-header-row" style={styles.headerRow}>
             {loading ? (
               <>
                 {/* The words take the row, as the loaded greeting does: sized to their own text,
@@ -227,7 +227,10 @@ const useStyles = createStyles((t) => ({
   cardContent: {
     paddingBottom: 16,
   },
+  // Above what follows it: the settled block is pulled up under this row, and without this it
+  // took the taps on the avatar's lower part.
   headerRow: {
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
