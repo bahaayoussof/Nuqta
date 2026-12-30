@@ -4,7 +4,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
 import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
-import { NuqtaLoader } from './ui/NuqtaLoader';
+import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
   appMark,
   type ColorRole,
@@ -250,7 +250,11 @@ export function Button({
       )}
       {loading ? (
         <View style={[StyleSheet.absoluteFill, styles.loader]} pointerEvents="none">
-          <NuqtaLoader color={textColor} dotColor={dotColor} />
+          <NuqtaLoader
+            size={compact ? undefined : BUTTON_LOADER}
+            color={textColor}
+            dotColor={dotColor}
+          />
         </View>
       ) : null}
     </Pressable>

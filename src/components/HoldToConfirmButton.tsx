@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { NuqtaLoader } from './ui/NuqtaLoader';
+import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
   appMark,
   componentSize,
@@ -146,6 +146,7 @@ export function HoldToConfirmButton({
         <>
           <View style={[StyleSheet.absoluteFill, fillStyle, styles.dimmed]} />
           <NuqtaLoader
+            size={BUTTON_LOADER}
             color={coverLabelColor}
             dotColor={isPrimary ? appMark.dotTo : coverLabelColor}
           />
