@@ -324,7 +324,6 @@ export const homeHero = {
     },
     // Settled hero (owner, 2026-12-19): the faint خالص lettering, and the line under it.
     settled: { lettering: '#B9BEC6', subtitle: colorsLight.textMuted },
-    profile: { background: '#FFFFFF', border: 'rgba(15, 23, 42, 0.06)', icon: '#64748B' },
   },
   dark: {
     blob: {
@@ -347,11 +346,6 @@ export const homeHero = {
       settled: '#E2E8F0',
     },
     settled: { lettering: '#383C42', subtitle: '#777A7D' },
-    profile: {
-      background: 'rgba(255, 255, 255, 0.10)',
-      border: 'rgba(255, 255, 255, 0.22)',
-      icon: '#94A3B8',
-    },
   },
   dot: { received: '#22C55E', paid: '#EF4444' },
 } as const;

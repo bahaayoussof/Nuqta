@@ -1,10 +1,10 @@
-// Home with nothing added: the add button grows a "ضيف من هنا" label (Zaki, Dec 29).
+// The add button's "ضيف من هنا" label, and Home with nothing added (Zaki, Dec 29).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
-import { BottomSheet } from '@/components/BottomSheet';
+import { Fab } from '@/components/Fab';
 import * as backupModule from '@/features/backup/useBackup';
 import * as dashboardModule from '@/features/home/useDashboard';
 import { tourKey } from '@/features/onboarding/SectionTour';
@@ -75,17 +75,27 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('nothing added: the label shows, and tapping it opens the add sheet', async () => {
+// The two first steps stand on every empty Home the label was for, and beside them the + is plain
+// (Zaki, Dec 29). The button can still grow the label.
+test('nothing added: the two steps show and the + is plain', async () => {
   const tree = await render();
+  expect(JSON.stringify(tree.toJSON())).toContain('خطوات البداية');
+  expect(label(tree)).toHaveLength(0);
+});
+
+test('the add button with a label: tapping the label presses it', async () => {
+  const onPress = jest.fn();
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<Fab accessibilityLabel="ضيف" label="ضيف من هنا" onPress={onPress} />);
+  });
+  mounted.push(tree);
   expect(label(tree)).toHaveLength(1);
-  expect(JSON.stringify(tree.toJSON())).toContain('ضيف من هنا');
-  const sheet = () => tree.root.findByType(BottomSheet);
-  expect(sheet().props.visible).toBe(false);
   const press = tree.root
     .findAll((n) => n.props.testID === 'fab-label')[0]
     .findAll((n) => n.props.accessible === false && typeof n.props.onPress === 'function')[0];
   act(() => press.props.onPress());
-  expect(sheet().props.visible).toBe(true);
+  expect(onPress).toHaveBeenCalledTimes(1);
 });
 
 test.each([
