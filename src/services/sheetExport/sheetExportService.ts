@@ -53,6 +53,11 @@ export class SheetExportError extends Error {
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
+/** Whether the export would hold anything. */
+export async function hasExportData(): Promise<boolean> {
+  return (await openLocalStore()).hasRecords();
+}
+
 /** What the export holds, read from the local store (active records only). */
 export async function readExportData(): Promise<{
   persons: ExportPerson[];

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
@@ -27,6 +27,7 @@ import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
 import { useTourDone } from '@/features/onboarding/SectionTour';
 import { personsCountsQueryOptions } from '@/features/persons/usePersons';
+import { markHomeShown } from '@/features/startup/afterHome';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
 const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: Href }[] = [
@@ -51,6 +52,10 @@ export default function HomeScreen() {
   const dashboard = useDashboard();
   const { error, retry, owedToMe, iOwe, recent } = dashboard;
   const loading = useSkeleton(dashboard.loading);
+  // The other tabs and the notification setup wait for this.
+  useEffect(() => {
+    if (!loading) markHomeShown();
+  }, [loading]);
   // The notebook's own name leads (set from Google on linking, editable on the account screen);
   // the linked Google account's name covers a link made before it was kept.
   const name = profile?.displayName?.trim() || account?.name?.trim();

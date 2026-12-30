@@ -6,6 +6,7 @@ import { useWindowDimensions, View, type ViewInstance } from 'react-native';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import { screenTransition } from '@/components/screenTransition';
+import { useAfterHome } from '@/features/startup/afterHome';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useColors } from '@/theme/tokens';
 
@@ -98,8 +99,10 @@ function DockedBar({
  * while two screens cross-faded (Zaki, Dec 29: a flicker).
  *
  * Switching tabs is smooth only if there is nothing to build while it moves (Zaki, Dec 29: it was
- * not): every tab is drawn once, after the first (`lazy: false`), and is not detached from the
- * window when it is left (`detachInactiveScreens`).
+ * not): every tab is drawn once and is not detached from the window when it is left
+ * (`detachInactiveScreens`). The others are drawn only after Home shows its data (`useAfterHome`):
+ * drawing them with the launch made the app open slowly (Zaki, Dec 30). One tapped before that is
+ * drawn on the tap.
  *
  * `freezeOnBlur`: a tab that is not shown does not re-render. A sync or a save refreshes the
  * persons, occasions and transactions queries; without it every tab opened before re-rendered its
@@ -112,6 +115,7 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const screens = useRef<ViewInstance>(null);
   const [store] = useState(createNavigationStore);
+  const afterHome = useAfterHome();
   // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
   // default would flash white in the dark theme.
   const background = { backgroundColor: colors.background };
@@ -124,7 +128,7 @@ export default function TabsLayout() {
             detachInactiveScreens={false}
             screenOptions={{
               headerShown: false,
-              lazy: false,
+              lazy: !afterHome,
               freezeOnBlur: true,
               sceneStyle: background,
               ...screenTransition(reduceMotion, i18n.dir() === 'rtl', width),

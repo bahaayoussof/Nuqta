@@ -7,6 +7,7 @@ import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import TabsLayout from '@/app/(app)/(tabs)/_layout';
+import { markHomeShown } from '@/features/startup/afterHome';
 import i18n from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -35,16 +36,29 @@ beforeAll(async () => {
 });
 afterAll(() => act(() => r.unmount()));
 
-test('every tab is built once, after the first, and switching builds nothing', async () => {
-  expect(built).toEqual(NAMES);
-  const label = i18n.t('nav.settings', { ns: 'common' });
-  const tab = () =>
-    r.root.find(
-      (n) => typeof n.type !== 'string' && n.props.accessibilityLabel === label && n.props.onPress,
-    );
-  await act(async () => void tab().props.onPress());
-  expect(tab().props.accessibilityState).toMatchObject({ selected: true });
-  expect(built).toEqual(NAMES);
+const tabNamed = (name: string) =>
+  r.root.find(
+    (n) =>
+      typeof n.type !== 'string' &&
+      n.props.accessibilityLabel === i18n.t(`nav.${name}`, { ns: 'common' }) &&
+      n.props.onPress,
+  );
+
+// Zaki, Dec 30: drawing every tab with the launch made the app open slowly.
+test('only Home is built until it shows its data; a tab tapped before that is built', async () => {
+  expect(built).toEqual(['index']);
+  await act(async () => void tabNamed('settings').props.onPress());
+  expect(built).toEqual(['index', 'settings']);
+});
+
+test('then every other tab is built once, and switching builds nothing', async () => {
+  // Two steps: the effect that waits for a free moment runs as the first act ends.
+  await act(async () => markHomeShown());
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  expect([...built].sort()).toEqual([...NAMES].sort());
+  await act(async () => void tabNamed('home').props.onPress());
+  expect(tabNamed('home').props.accessibilityState).toMatchObject({ selected: true });
+  expect(built).toHaveLength(NAMES.length);
 });
 
 // Zaki, Dec 29: a flicker. The layout drew the navigator again on a change of tab, which started
