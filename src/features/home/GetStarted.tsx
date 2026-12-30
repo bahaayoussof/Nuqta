@@ -96,7 +96,9 @@ export function GetStarted({
   const { t } = useTranslation('home');
   const [enter] = useState(() => new Animated.Value(0));
   const [step] = useState(() => new Animated.Value(hasPerson ? 1 : 0));
-  const [breath] = useState(() => new Animated.Value(1));
+  // Made at 0: before each turn the loop puts it back to what it was made with, and from 1 the
+  // dot came back at once instead of fading in (Zaki, Dec 30).
+  const [breath] = useState(() => new Animated.Value(0));
 
   useEffect(() => run(enter, 1, 0), [enter]);
   useFocusEffect(useCallback(() => run(step, hasPerson ? 1 : 0, 250), [step, hasPerson]));
