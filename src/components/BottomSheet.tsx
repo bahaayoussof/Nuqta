@@ -17,7 +17,7 @@ import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Icon } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredWords } from './opticalCentring';
 
 import {
   createStyles,
@@ -134,7 +134,7 @@ export function BottomSheet({
   const { height } = useWindowDimensions();
   const { i18n } = useTranslation();
   // The title beside the ✕ and its icon; the sizes are `styles.title`'s and `titleSmall`'s.
-  const centredHeading = useCentredLabel(smallTitle ? 17 : 18);
+  const centredHeading = useCentredWords(smallTitle ? 17 : 18)(title);
 
   // While an action runs, nothing closes the sheet (Back, a tap outside, ✕): if it fails, its error
   // shows here and nowhere else (audit Dec 24, #32).

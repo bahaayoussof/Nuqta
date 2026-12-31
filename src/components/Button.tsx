@@ -3,7 +3,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
-import { useCentredButtonWords, useCentredLabel } from './opticalCentring';
+import { useCentredButtonWords, useCentredLabel, useCentredWords } from './opticalCentring';
 import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
   appMark,
@@ -177,9 +177,8 @@ export function Button({
   const besideIcon = useCentredLabel(
     (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
   );
-  const words = useCentredButtonWords(
-    (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
-  );
+  const smallWords = useCentredButtonWords(typography.caption.fontSize);
+  const words = useCentredWords((compact ? typography.secondary : typography.bodyStrong).fontSize);
 
   return (
     <Pressable
@@ -242,7 +241,7 @@ export function Button({
             fullWidth && styles.fill,
             compact && styles.compactLabel,
             small && styles.smallLabel,
-            words,
+            small ? smallWords : words(label),
             { color: textColor },
             loading && styles.unseen,
           ]}

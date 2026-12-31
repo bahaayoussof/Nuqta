@@ -16,19 +16,10 @@ import {
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
-import {
-  createStyles,
-  hairlineWidth,
-  icon,
-  radius,
-  spacing,
-  useColors,
-  useLanguageTokens,
-} from '@/theme/tokens';
+import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
@@ -85,8 +76,6 @@ export function PhoneField({
   ...input
 }: PhoneFieldProps) {
   const styles = useStyles();
-  // Level with the number beside it, which `TextInput` lowers.
-  const centredCode = useCentredLabel(useLanguageTokens().typography.body.fontSize);
   const colors = useColors();
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -238,7 +227,7 @@ export function PhoneField({
             accessibilityLabel={`${countryTitle}: ${current?.name ?? country} ${dialCode(country)}`}
             hitSlop={spacing.space2}
           >
-            <Text style={[styles.country, centredCode, { color: colors.textPrimary }]}>
+            <Text style={[styles.country, { color: colors.textPrimary }]}>
               {`${countryFlag(country)} ${ltr(dialCode(country))}`}
             </Text>
           </Pressable>

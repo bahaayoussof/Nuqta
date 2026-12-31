@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AppFlatList } from './AppFlatList';
 import { Icon, type IconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredLabel, useCentredWords } from './opticalCentring';
 import {
   createStyles,
   hairlineWidth,
@@ -54,7 +54,7 @@ export function OptionList<T extends string>({
   const { typography } = useLanguageTokens();
   const centredTag = useCentredLabel(typography.caption.fontSize);
   // Beside the icon and the tick. With a caption under it, the two lines are centred as they are.
-  const centredLabel = useCentredLabel(typography.body.fontSize);
+  const centredLabel = useCentredWords(typography.body.fontSize);
   const centredCount = useCentredLabel(typography.secondary.fontSize);
   const row = (
     { value, label, icon: iconName, caption, disabled, tag, count }: OptionListItem<T>,
@@ -86,7 +86,7 @@ export function OptionList<T extends string>({
             style={[
               styles.label,
               isSelected && styles.selectedLabel,
-              !caption && centredLabel,
+              !caption && centredLabel(label),
               { color: colors.textPrimary },
             ]}
           >

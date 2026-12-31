@@ -16,6 +16,7 @@ import { FilterPill } from '@/components/FilterSheet';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { hasDeepTail } from '@/components/opticalCentring';
 import { SettingsRow } from '@/components/SettingsRow';
 import { TextInput } from '@/components/TextInput';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
@@ -110,7 +111,7 @@ test("the sync card's small button: its words are lowered a little, in Arabic on
 test('the tag in a list of options and the tab on the receipt', async () => {
   const list = (
     <OptionList
-      options={[{ value: 'a', label: 'الاسم', tag: 'مستخدم' }]}
+      options={[{ value: 'a', label: 'الأحدث', tag: 'مستخدم' }]}
       selected={null}
       onSelect={noop}
     />
@@ -126,10 +127,22 @@ test('the tag in a list of options and the tab on the receipt', async () => {
 test.each([
   ['default', <Button key="d" label="حفظ" />, 15],
   ['compact', <Button key="c" label="حفظ" size="compact" />, 13],
-])('a %s button with no icon: its words are lowered a little', async (_, el, size) => {
+])('a %s button with no icon: its words come down to the middle', async (_, el, size) => {
   const [label] = await lifts(el, 'ar', 1);
-  expect(label.move).toBeCloseTo(size * 0.06);
+  expect(label.move).toBeCloseTo(size * 0.12);
   expect((await lifts(el, 'en', 1)).map((l) => l.move)).toEqual([0]);
+});
+
+// Zaki's tester (Dec 31): «نوع المناسبة», «زفاف / فرح» ended up 6 px under the middle.
+test('a word with a deep tail stays where it is', async () => {
+  for (const words of ['نوع المناسبة', 'زفاف / فرح', 'تاريخ المناسبة', 'الدعم والمساعدة']) {
+    expect(hasDeepTail(words)).toBe(true);
+  }
+  // The same letters inside a word, or letters that only dip a little.
+  for (const words of ['المعاملات', 'تعديل', 'حذف', 'خطوبة', 'الخصوصية', 'إلغاء']) {
+    expect(hasDeepTail(words)).toBe(false);
+  }
+  expect((await lifts(<Button label="رجوع" />, 'ar', 1)).map((l) => l.move)).toEqual([0]);
 });
 
 // Zaki, Dec 31: «المعاملات» sat above its badge and the buttons on the same row.

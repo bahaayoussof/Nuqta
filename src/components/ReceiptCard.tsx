@@ -25,7 +25,7 @@ import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg
 
 import { useErrorInView } from './errorInView';
 import { Icon } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredLabel, useCentredWords } from './opticalCentring';
 import { textDirection } from '@/lib/bidi';
 import { amountEdit } from '@/lib/money';
 import {
@@ -112,7 +112,7 @@ export function TransactionHeader({
   const { i18n } = useTranslation();
   const rtl = i18n.dir() === 'rtl';
   // Beside the round button; the size is `styles.headerTitle`'s.
-  const centredTitle = useCentredLabel(17);
+  const centredTitle = useCentredWords(17)(title);
 
   const iconName = variant === 'close' ? 'close' : rtl ? 'arrowRight' : 'arrowLeft';
   const titleColor = isDark ? '#F4F7FB' : colors.textPrimary;

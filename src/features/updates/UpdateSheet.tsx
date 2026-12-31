@@ -5,7 +5,7 @@ import { AppState, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { useCentredButtonWords } from '@/components/opticalCentring';
+import { useCentredWords } from '@/components/opticalCentring';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useNotificationsAsk } from '@/features/notifications/useNotifications';
 import { useTourDone } from '@/features/onboarding/SectionTour';
@@ -242,7 +242,7 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   const styles = useStyles();
   const colors = useColors();
   // The download's words stand where the button's were, and sit where they sat.
-  const busyWords = useCentredButtonWords(useLanguageTokens().typography.bodyStrong.fontSize);
+  const busyWords = useCentredWords(useLanguageTokens().typography.bodyStrong.fontSize);
   const { t } = useTranslation('home');
   const [watched, setWatched] = useState<Watched>(null);
   const offer = useOffer(watched);
@@ -315,7 +315,13 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
             accessibilityRole="progressbar"
             style={[styles.busy, { backgroundColor: colors.sheetHandle }]}
           >
-            <Text style={[styles.busyText, busyWords, { color: colors.textPrimary }]}>
+            <Text
+              style={[
+                styles.busyText,
+                busyWords(t('update.downloading')),
+                { color: colors.textPrimary },
+              ]}
+            >
               {busy.percent === null
                 ? t('update.downloading')
                 : t('update.downloadingPercent', { percent: busy.percent })}
