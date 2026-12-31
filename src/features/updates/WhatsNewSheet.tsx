@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { useCentredWords } from '@/components/opticalCentring';
 import type { ChangelogItem } from '@/content/changelog';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
@@ -62,12 +63,16 @@ function VersionLabel({ version }: { version: string }) {
 function Item({ item }: { item: ChangelogItem }) {
   const { t } = useTranslation();
   const styles = useStyles();
+  // Beside the dot; the size is `styles.title`'s.
+  const centred = useCentredWords(15);
   const colors = useColors();
   return (
     <View accessible style={styles.item}>
       <View testID="whats-new-dot" style={[styles.dot, { backgroundColor: colors.textMuted }]} />
       <View style={styles.itemText}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>{t(item.titleKey)}</Text>
+        <Text style={[styles.title, centred(t(item.titleKey)), { color: colors.textPrimary }]}>
+          {t(item.titleKey)}
+        </Text>
         <Text style={[styles.desc, { color: colors.textMuted }]}>{t(item.descKey)}</Text>
       </View>
     </View>

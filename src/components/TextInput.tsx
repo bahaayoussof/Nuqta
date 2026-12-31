@@ -5,12 +5,22 @@ import {
   Text,
   View,
   type TextInputProps as RNTextInputProps,
+  useWindowDimensions,
 } from 'react-native';
 
 import { useErrorInView } from './errorInView';
 import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared TextInput primitive — base of the one shared input family (DESIGN.md §10).
@@ -72,6 +82,14 @@ export function TextInput({
 }: TextInputPrimitiveProps) {
   const styles = useStyles();
   const colors = useColors();
+  const { isArabic, typography } = useLanguageTokens();
+  const { fontScale } = useWindowDimensions();
+  // Arabic words are drawn high, so a note's icon goes up to its first line's, at any text size.
+  const noteIconShift = isArabic ? NOTE_WORDS_MIDDLE * fontScale - NOTE_ICON / 2 : 0;
+  // One line beside an icon or a dial code. A note's icon sits on its first line and stays.
+  const beside = presentation === 'grouped' && !rest.multiline && Boolean(leading ?? leadingIcon);
+  const centredInput = useCentredLabel(typography.body.fontSize);
+  const centredPlaceholder = useCentredLabel(typography.secondary.fontSize);
   const edgeRadii = useGroupEdgeRadii();
   const { i18n } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
@@ -102,6 +120,7 @@ export function TextInput({
           styles.input,
           { color: colors.textPrimary },
           presentation === 'grouped' && !rest.multiline && styles.groupedInput,
+          beside && centredInput,
           presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
           // Pin the value to the screen's start edge: Android aligns by the value's first strong
           // character, so a Latin name in an RTL grouped row would jump to the far edge. With
@@ -131,7 +150,7 @@ export function TextInput({
         >
           <Text
             numberOfLines={rest.multiline ? undefined : 1}
-            style={[styles.placeholder, { color: colors.textMuted }]}
+            style={[styles.placeholder, { color: colors.textMuted }, beside && centredPlaceholder]}
           >
             {placeholder}
           </Text>
@@ -154,7 +173,12 @@ export function TextInput({
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
           {leading ??
             (leadingIcon ? (
-              <Icon name={leadingIcon} size={icon.size - spacing.space1} color={colors.textMuted} />
+              <View
+                testID="field-icon"
+                style={rest.multiline && { transform: [{ translateY: noteIconShift }] }}
+              >
+                <Icon name={leadingIcon} size={NOTE_ICON} color={colors.textMuted} />
+              </View>
             ) : null)}
           <View style={[styles.valueField, ltrDigits && styles.ltr]}>{input}</View>
         </View>
@@ -195,6 +219,11 @@ export function TextInput({
     </View>
   );
 }
+
+/** A leading icon's size. */
+const NOTE_ICON = icon.size - spacing.space1;
+/** Where the middle of an Arabic note's first line of words is drawn, below the line's top. */
+const NOTE_WORDS_MIDDLE = 8;
 
 const useStyles = createStyles((t) => ({
   container: {

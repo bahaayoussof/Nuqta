@@ -21,7 +21,7 @@ function useLowered(fontSize: number, share: number, scales = true): ViewStyle |
 export const useCentredNumber = (fontSize: number) => useLowered(fontSize, 1);
 
 /**
- * For a small button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
+ * For a button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
  * the middle, "ادمج الاتنين" and "حاول تاني", whose tails reach lower, in it. This share leaves each
  * within a dp of the middle, measured by its drawn letters (Zaki, Dec 26).
  */
@@ -35,3 +35,18 @@ export const useCentredButtonWords = (fontSize: number) => useLowered(fontSize, 
  */
 export const useCentredLabel = (fontSize: number, scales?: boolean) =>
   useLowered(fontSize, 0.75, scales);
+
+// ج ح خ ع غ م ي at a word's end or alone, and پ: they drop far below the line in Tajawal.
+const DEEP_TAIL = /[جحخعغمي](?![\u0622-\u064A])|پ/;
+/** Whether any letter of `words` drops that far; harakat don't join or part letters. */
+export const hasDeepTail = (words: string) => DEEP_TAIL.test(words.replace(/[\u064B-\u065F]/g, ''));
+
+/**
+ * For one line of words beside something: a title, a choice, a button (Zaki's tester, Dec 31).
+ * Words with a deep tail already have as much below the middle as above it, so lowering them put
+ * them 6 px under the icon; they stay. The others come down as far as in a chip.
+ */
+export function useCentredWords(fontSize: number) {
+  const lowered = useCentredLabel(fontSize);
+  return (words: string) => (hasDeepTail(words) ? undefined : lowered);
+}

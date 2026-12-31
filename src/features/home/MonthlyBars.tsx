@@ -1,5 +1,7 @@
 import { Text, View } from 'react-native';
 
+import { useCentredLabel } from '@/components/opticalCentring';
+
 import {
   createStyles,
   elevation,
@@ -131,11 +133,13 @@ export function MonthlyBars({ title, receivedLabel, paidLabel, months }: Monthly
 function LegendItem({ label, color }: { label: string; color: string }) {
   const styles = useStyles();
   const colors = useColors();
+  // Beside its dot; the size is `styles.legendText`'s.
+  const centred = useCentredLabel(11);
   return (
     <View style={styles.legendItem}>
       <View style={[styles.dot, { backgroundColor: color }]} />
       {/* Export slate-700; nearest text role is textSecondary (slate-600). */}
-      <Text style={[styles.legendText, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.legendText, centred, { color: colors.textSecondary }]}>{label}</Text>
     </View>
   );
 }

@@ -15,6 +15,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon, type IconName } from '@/components/Icon';
+import { useCentredLabel } from '@/components/opticalCentring';
 import { displayFileName, folderLine } from '@/features/sheetExport/exportFolder';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
@@ -50,6 +51,10 @@ export function useNotebookExport(): {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
   const colors = useColors();
+  // Words beside an icon or the spinner; the sizes are `folderText`'s, `changeText`'s and `stepText`'s.
+  const centredFolder = useCentredLabel(13);
+  const centredChange = useCentredLabel(12.5);
+  const centredStep = useCentredLabel(14);
   const reduceMotion = useReduceMotion();
   const language = i18n.language === 'en' ? 'en' : 'ar';
 
@@ -298,7 +303,10 @@ export function useNotebookExport(): {
                 <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
               </View>
               <View style={styles.fileText}>
-                <Text style={[styles.folderText, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text
+                  style={[styles.folderText, centredFolder, { color: colors.textPrimary }]}
+                  numberOfLines={1}
+                >
                   {saved.folder
                     ? folderLine(
                         (folder) => t('settings:sheetExport.folder', { folder }),
@@ -319,7 +327,7 @@ export function useNotebookExport(): {
                 ]}
               >
                 <Icon name="pen" size={14} color={colors.textPrimary} />
-                <Text style={[styles.changeText, { color: colors.textPrimary }]}>
+                <Text style={[styles.changeText, centredChange, { color: colors.textPrimary }]}>
                   {t('settings:sheetExport.change')}
                 </Text>
               </Pressable>
@@ -385,6 +393,7 @@ export function useNotebookExport(): {
                       style={[
                         styles.stepText,
                         now && styles.stepNow,
+                        centredStep,
                         { color: colors.textPrimary },
                       ]}
                       numberOfLines={1}
@@ -526,6 +535,8 @@ function FileCard({
 }) {
   const styles = useStyles();
   const colors = useColors();
+  // Beside the file's icon; with the red line under it, the two are centred as they are.
+  const centred = useCentredLabel(14);
   return (
     <Card style={styles.card}>
       <View style={styles.fileRow}>
@@ -540,6 +551,7 @@ function FileCard({
           <Text
             style={[
               styles.fileName,
+              !problem && centred,
               { color: problem ? colors.textSecondary : colors.textPrimary },
             ]}
             numberOfLines={2}

@@ -12,7 +12,7 @@ import {
   useLanguageTokens,
 } from '@/theme/tokens';
 
-import { useCentredNumber } from './opticalCentring';
+import { useCentredLabel, useCentredNumber } from './opticalCentring';
 
 const PADDING_Y = 3;
 
@@ -30,6 +30,8 @@ export function CountedTitle({ title, count }: { title: string; count: number })
   const { fontScale } = useWindowDimensions();
   const { fontSize, lineHeight } = typography.caption;
   const centred = useCentredNumber(fontSize);
+  // Beside the badge and the buttons; the size is `styles.title`'s.
+  const centredTitle = useCentredLabel(15);
   const number = formatNumber(count, i18n.language === 'en' ? 'en' : 'ar');
   return (
     <View
@@ -38,7 +40,9 @@ export function CountedTitle({ title, count }: { title: string; count: number })
       accessibilityLabel={count > 0 ? `${title}, ${number}` : title}
       style={styles.row}
     >
-      <Text style={[styles.title, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}>
+      <Text
+        style={[styles.title, centredTitle, { color: isDark ? '#F4F7FB' : colors.textPrimary }]}
+      >
         {title}
       </Text>
       {count > 0 ? (
