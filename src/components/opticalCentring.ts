@@ -75,7 +75,7 @@ const INK = new Map<string, readonly [number, number, number]>(
       ['ع', 440, 0, -375],
       ['ق', 640, 0, -190],
       ['ل', 645, 0, -190],
-      ['م', 440, -10, -315],
+      ['م', 440, -20, -315],
       ['ن', 642, 0, -190],
       ['ه', 473, 0, 0],
       ['و', 440, -190, -190],
@@ -88,7 +88,7 @@ const INK = new Map<string, readonly [number, number, number]>(
   ).flatMap(([letters, ...ink]) => [...letters].map((letter) => [letter, ink] as const)),
 );
 // Anything else that is drawn: a digit, a Latin capital.
-const OTHER_INK = [645, 0, 0] as const;
+const OTHER_INK = [645, -12, -12] as const;
 // Spaces, harakat and direction marks draw nothing that moves the middle.
 const NO_INK = /[\s\u064B-\u065F\u200C-\u200F\u2066-\u2069-]/g;
 const ARABIC_LETTER = /[\u0621-\u064Aپچڤگ]/;
