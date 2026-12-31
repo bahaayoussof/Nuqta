@@ -539,7 +539,7 @@ const useStyles = createStyles((t) => ({
   },
   searchText: {
     fontFamily: t.fontFamily,
-    fontSize: 14,
+    fontSize: t.typography.secondary.fontSize,
     lineHeight: 20,
   },
   searchPlaceholder: {
