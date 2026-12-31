@@ -5,6 +5,7 @@ import {
   Text,
   TextInput as RNTextInput,
   useWindowDimensions,
+  View,
   type ViewStyle,
 } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -177,5 +178,27 @@ test.each([
   const style = StyleSheet.flatten(tree.root.findByType(RNTextInput).props.style) as ViewStyle;
   const move = (style.transform as { translateY: number }[] | undefined)?.[0].translateY ?? 0;
   expect(move).toBeCloseTo(beside * 15 * 0.12);
+  await act(async () => tree.unmount());
+});
+
+// Zaki, Dec 31 (205-note-icon.png): a note's icon sat under its words.
+test.each([
+  ['ar', 1, -2],
+  ['ar', 1.3, 0.4],
+  ['en', 1, 0],
+])("a note's icon meets its first line (%s, text size %s)", async (language, fontScale, shift) => {
+  jest
+    .mocked(useWindowDimensions)
+    .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
+  await act(async () => void (await i18n.changeLanguage(language)));
+  await act(async () => {
+    tree = create(
+      <TextInput presentation="grouped" leadingIcon="note" multiline label="ملاحظات" />,
+    );
+  });
+  const box = tree.root.findAll((n) => n.type === View && n.props.testID === 'field-icon')[0];
+  const style = StyleSheet.flatten(box.props.style) as ViewStyle;
+  const [move] = style.transform as { translateY: number }[];
+  expect(move.translateY).toBeCloseTo(shift);
   await act(async () => tree.unmount());
 });

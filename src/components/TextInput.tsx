@@ -5,6 +5,7 @@ import {
   Text,
   View,
   type TextInputProps as RNTextInputProps,
+  useWindowDimensions,
 } from 'react-native';
 
 import { useErrorInView } from './errorInView';
@@ -81,7 +82,10 @@ export function TextInput({
 }: TextInputPrimitiveProps) {
   const styles = useStyles();
   const colors = useColors();
-  const { typography } = useLanguageTokens();
+  const { isArabic, typography } = useLanguageTokens();
+  const { fontScale } = useWindowDimensions();
+  // Arabic words are drawn high, so a note's icon goes up to its first line's, at any text size.
+  const noteIconShift = isArabic ? NOTE_WORDS_MIDDLE * fontScale - NOTE_ICON / 2 : 0;
   // One line beside an icon or a dial code. A note's icon sits on its first line and stays.
   const beside = presentation === 'grouped' && !rest.multiline && Boolean(leading ?? leadingIcon);
   const centredInput = useCentredLabel(typography.body.fontSize);
@@ -169,7 +173,12 @@ export function TextInput({
         <View style={[styles.valueLine, rest.multiline && styles.valueLineTop]}>
           {leading ??
             (leadingIcon ? (
-              <Icon name={leadingIcon} size={icon.size - spacing.space1} color={colors.textMuted} />
+              <View
+                testID="field-icon"
+                style={rest.multiline && { transform: [{ translateY: noteIconShift }] }}
+              >
+                <Icon name={leadingIcon} size={NOTE_ICON} color={colors.textMuted} />
+              </View>
             ) : null)}
           <View style={[styles.valueField, ltrDigits && styles.ltr]}>{input}</View>
         </View>
@@ -210,6 +219,11 @@ export function TextInput({
     </View>
   );
 }
+
+/** A leading icon's size. */
+const NOTE_ICON = icon.size - spacing.space1;
+/** Where the middle of an Arabic note's first line of words is drawn, below the line's top. */
+const NOTE_WORDS_MIDDLE = 8;
 
 const useStyles = createStyles((t) => ({
   container: {
