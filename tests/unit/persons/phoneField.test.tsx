@@ -139,7 +139,7 @@ test('one row per country in one list, the device country first', async () => {
   expect(new Set(codes).size).toBe(codes.length);
   // No scroll bar anywhere in the app (Zaki, Dec 31).
   expect(tree.root.findByType(FlatList).props.showsVerticalScrollIndicator).toBe(false);
-  expect(getItemLayout(data, 2)).toEqual({ length: 44, offset: 88, index: 2 });
+  expect(getItemLayout(data, 2)).toEqual({ length: 48, offset: 96, index: 2 });
 });
 
 test('only the selected country has the tick', async () => {

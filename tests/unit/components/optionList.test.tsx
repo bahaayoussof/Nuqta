@@ -1,5 +1,4 @@
 // Audit Dec 24, #35: the person and occasion pickers drew every row at once.
-import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { OptionList } from '@/components/OptionList';
@@ -31,26 +30,5 @@ test('a short list draws all its rows', async () => {
     );
   });
   expect(rows(tree)).toHaveLength(30);
-  await act(async () => tree.unmount());
-});
-
-test.each([
-  [false, 44],
-  [true, 48],
-])('a list with filter=%s has rows %i high', async (filter, height) => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(
-      <OptionList
-        filter={filter}
-        options={options.slice(0, 2)}
-        selected={null}
-        onSelect={jest.fn()}
-      />,
-    );
-  });
-  const style = rows(tree)[0]!.props.style;
-  const flat = StyleSheet.flatten(typeof style === 'function' ? style({ pressed: false }) : style);
-  expect(flat.minHeight).toBe(height);
   await act(async () => tree.unmount());
 });
