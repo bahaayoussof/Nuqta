@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
 import { Card } from './Card';
+import { FadeIn } from './FadeIn';
 import { Icon } from './Icon';
 import { useCentredWords } from './opticalCentring';
 
@@ -53,6 +54,8 @@ export interface BottomSheetProps {
   titleNote?: string;
   /** A small icon at the title's start, centred on its first line (export: saved or not). */
   titleIcon?: ReactNode;
+  /** When given, the title fades in over this long (ms) each time its words change (export). */
+  titleFadeMs?: number;
   subtitle?: string;
   /**
    * The title centred, with no ✕ (the notifications ask: Zaki, Dec 28). Its cancel button,
@@ -108,6 +111,7 @@ export function BottomSheet({
   smallTitle = false,
   titleNote,
   titleIcon,
+  titleFadeMs,
   subtitle,
   centredTitle = false,
   closeAccessibilityLabel,
@@ -166,6 +170,20 @@ export function BottomSheet({
     });
     return () => animation.stop();
   }, [visible, rendered, backdrop, slide]);
+
+  const heading = (
+    <Text
+      accessibilityRole="header"
+      style={[
+        styles.title,
+        smallTitle && styles.titleSmall,
+        centredTitle && styles.titleCentred,
+        { color: colors.textPrimary },
+      ]}
+    >
+      {title}
+    </Text>
+  );
 
   const hasFooter = Boolean(
     primaryAction || secondaryAction || extraActions?.length || confirm || cancelLabel || errorText,
@@ -317,17 +335,13 @@ export function BottomSheet({
                   centredTitle ? styles.titleBoxCentred : centredHeading,
                 ]}
               >
-                <Text
-                  accessibilityRole="header"
-                  style={[
-                    styles.title,
-                    smallTitle && styles.titleSmall,
-                    centredTitle && styles.titleCentred,
-                    { color: colors.textPrimary },
-                  ]}
-                >
-                  {title}
-                </Text>
+                {titleFadeMs ? (
+                  <FadeIn key={title} duration={titleFadeMs}>
+                    {heading}
+                  </FadeIn>
+                ) : (
+                  heading
+                )}
                 {titleNote ? (
                   <Text style={[styles.titleNote, { color: colors.textMuted }]}>{titleNote}</Text>
                 ) : null}
