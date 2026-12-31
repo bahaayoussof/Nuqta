@@ -105,8 +105,8 @@ export default function TabsLayout() {
   const [store] = useState(createNavigationStore);
   // The splash stays until Home shows its data: by then every tab is drawn too.
   useHideSplash(useAfterHome());
-  // The app's own colour behind the screens: while two of them cross-fade, the navigator's light
-  // default would flash white in the dark theme.
+  // The app's own colour behind the screens: the navigator's light default would flash white in the
+  // dark theme while they move.
   const background = { backgroundColor: colors.background };
 
   return (

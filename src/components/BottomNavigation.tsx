@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BarGlass, GLASS_ABOVE } from './BarGlass';
+import { BarGlass, GLASS_RAMP } from './BarGlass';
 import { BAR_TAB, barLayout } from './bottomBarLayout';
 import { Icon, type BoldIconName } from './Icon';
 import { useCentredLabel } from './opticalCentring';
@@ -60,11 +60,13 @@ const WIDEST_EM = { ar: 4.5, other: 6.2 };
 const ICON_TAB = 40;
 const BAR_PADDING = spacing.space3;
 // A little taller, mostly above the tabs (Zaki, Dec 29).
-const BAR_PADDING_TOP = spacing.space3;
+const BAR_PADDING_TOP = GLASS_RAMP;
 const ROW_HEIGHT = 50;
 const PILL_HEIGHT = 46;
 /** How far the pill stands above the screen's edge on a phone with gesture navigation. */
 const PILL_GAP = 20;
+/** The room between a screen's last row, and the FAB, and the bar. */
+const GAP_ABOVE = spacing.space4;
 /**
  * A gesture bar's inset is at most this. A taller one may be a row of system buttons, which the bar
  * has to clear; some phones draw a low one.
@@ -83,11 +85,12 @@ const SHRINK_WIDTH = 0.6;
 const SHRINK_HEIGHT = 0.16;
 /** The share of that it gives up on the way to the tab beside. */
 const SHRINK_NEAR = 0.53;
-/** The old name leaves early; the new one appears in the capsule in the slide's last 30%. */
+/**
+ * The old name leaves early; the new one fades in once its icon has arrived, so that the two are
+ * never drawn over each other (Zaki, Dec 31).
+ */
 const LABEL_OUT_MS = 100;
-const LABEL_DELAY_MS = Math.round(SLIDE_MS * 0.7);
-const LABEL_IN_MS = SLIDE_MS - LABEL_DELAY_MS;
-const LABEL_SLIDE = 10;
+const LABEL_IN_MS = 120;
 
 /** The room under the tabs. */
 const bottomPadding = (inset: number) =>
@@ -95,17 +98,17 @@ const bottomPadding = (inset: number) =>
 
 const barHeight = (inset: number) => BAR_PADDING_TOP + ROW_HEIGHT + bottomPadding(inset);
 
-/** What the bar covers at the screen's bottom, without the glass's soft start above it. */
+/** What the bar covers at the screen's bottom. */
 export function useTabBarHeight(): number {
   return barHeight(useSafeAreaInsets().bottom);
 }
 
 /**
- * The room a tab screen leaves at its bottom so that its last row ends above the bar and above the
- * glass's soft start. The FAB stands on it too.
+ * The room a tab screen leaves at its bottom so that its last row ends a little above the bar. The
+ * FAB stands on it too.
  */
 export function useTabBarClearance(): number {
-  return useTabBarHeight() + GLASS_ABOVE;
+  return useTabBarHeight() + GAP_ABOVE;
 }
 
 /** Names' widths as measured, kept so that a bar drawn again is right from its first frame. */
@@ -230,7 +233,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
       ]),
       ...values.name.map((value, i) =>
         i === selected
-          ? timing(value, 1, LABEL_IN_MS, { delay: LABEL_DELAY_MS, easing: Easing.in(Easing.quad) })
+          ? timing(value, 1, LABEL_IN_MS, { delay: SLIDE_MS })
           : timing(value, 0, LABEL_OUT_MS),
       ),
     ]).start();
@@ -244,9 +247,8 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
   const paddingBottom = bottomPadding(insets.bottom);
 
   return (
-    // The strip above the bar is only glass: a tap there reaches the screen.
-    <View style={[styles.dock, { height: height + GLASS_ABOVE }]} pointerEvents="box-none">
-      <BarGlass height={height + GLASS_ABOVE} />
+    <View style={[styles.dock, { height }]} pointerEvents="box-none">
+      <BarGlass height={height} />
       <View accessibilityRole="tablist" style={[styles.bar, { height, paddingBottom }]}>
         {/* What the tour rings: the tabs, without the phone's own gesture area under them. */}
         <View
@@ -327,12 +329,11 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
                   size={labelSize}
                   opacity={values.name[i]!}
                   iconX={values.iconX[i]!}
-                  // The name keeps its place beside its icon, and comes out from there. Rounded, so
-                  // that a float's last digit does not count as a change and draw the name again.
+                  // The name keeps its place beside its icon. Rounded, so that a float's last digit
+                  // does not count as a change and draw the name again.
                   beside={Math.round(
                     layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
                   )}
-                  rtl={rtl}
                   onMeasured={redraw}
                 />
               </View>
@@ -379,7 +380,6 @@ const TabName = memo(function TabName({
   opacity,
   iconX,
   beside,
-  rtl,
   onMeasured,
 }: {
   label: string;
@@ -389,22 +389,13 @@ const TabName = memo(function TabName({
   opacity: Animated.Value;
   iconX: Animated.Value;
   beside: number;
-  rtl: boolean;
   onMeasured: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
   const { typography } = useLanguageTokens();
   const centred = useCentredLabel(size, false);
-  // Beside the icon, plus a little back towards it while the name is still faint.
-  const x = useMemo(
-    () =>
-      Animated.add(
-        Animated.add(iconX, beside),
-        Animated.multiply(Animated.subtract(1, opacity), rtl ? LABEL_SLIDE : -LABEL_SLIDE),
-      ),
-    [iconX, beside, opacity, rtl],
-  );
+  const x = useMemo(() => Animated.add(iconX, beside), [iconX, beside]);
   return (
     <Animated.View style={[styles.name, { opacity, transform: [{ translateX: x }] }]}>
       <Text

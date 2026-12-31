@@ -54,7 +54,9 @@ export default function AppLayout() {
           name="transaction/new"
           options={{
             presentation: 'transparentModal',
-            animation: 'fade',
+            // Up from the bottom and back down, solid: fading it drew it and the screen under it
+            // over each other (Zaki, Dec 31).
+            animation: reduceMotion ? 'none' : 'slide_from_bottom',
             contentStyle: { backgroundColor: 'transparent' },
           }}
         />
