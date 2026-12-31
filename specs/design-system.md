@@ -75,6 +75,12 @@ Outside it: inputs (`TextInput`, `SearchInput`) and a block of lines lowered as 
 (`FormSelector`) keep the hooks in `opticalCentring.ts`, and Home's "Link account" line has its own
 amount.
 
+## A selected choice in a sheet
+
+A list of choices whose selected one is highlighted is built from `HighlightRow`, never its own
+row: the highlight, the flag or icon, the words and the value share one middle, moved by the
+letters each text draws (`inkMiddleEm`). Sizes are `highlightRow` in the theme tokens.
+
 ## What this document does not do
 
 - It does not set concrete token values (colors, spacing scale, type scale) — those come from

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Keyboard, Pressable, Text, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, Text } from 'react-native';
 
 import {
   countryFlag,
@@ -15,11 +15,11 @@ import {
 } from '@/lib/phone';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { IconWords } from '@/components/IconWords';
+import { HighlightRow } from '@/components/HighlightRow';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
-import { createStyles, hairlineWidth, radius, spacing, useColors } from '@/theme/tokens';
+import { createStyles, highlightRow, spacing, useColors } from '@/theme/tokens';
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
@@ -44,66 +44,11 @@ export interface PhoneFieldProps {
   noResultsText: string;
 }
 
-// Fixed heights: `getItemLayout` lets the list open straight at the selected country.
-const ROW_HEIGHT = 44;
+// Fixed height: `getItemLayout` lets the list open straight at the selected country.
+const ROW_HEIGHT = highlightRow.height;
 const SEARCH_HEIGHT = 44;
-const FLAG_WIDTH = 24;
-const PADDING = spacing.space4;
-const GAP = spacing.space3;
-const HIGHLIGHT_SIDE = 6;
 // Dial codes stay `+20` inside Arabic text (LRI … PDI).
 const ltr = (text: string) => `${String.fromCharCode(0x2066)}${text}${String.fromCharCode(0x2069)}`;
-
-/**
- * One row of the picker's card. A component of its own, so that its colours are the sheet's. The
- * selected one has no tick: a highlight behind it and bold words, as on the bottom bar's selected
- * tab (Zaki, Dec 31).
- */
-function CountryRow({
-  country: { code, name, dial },
-  selected,
-  first,
-  onPress,
-}: {
-  country: Country;
-  selected: boolean;
-  first: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityLabel={`${name}, ${dial}`}
-      accessibilityState={{ selected, checked: selected }}
-      style={({ pressed }) => [
-        styles.row,
-        !first && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
-        pressed && { backgroundColor: colors.surfaceSubtle },
-      ]}
-    >
-      {selected ? (
-        <View style={[styles.highlight, { backgroundColor: colors.surfaceSubtle }]} />
-      ) : null}
-      <Text style={styles.flag}>{countryFlag(code)}</Text>
-      <IconWords
-        keepDeepTail
-        numberOfLines={1}
-        ellipsizeMode="tail"
-        style={[styles.name, selected && styles.selectedText, { color: colors.textPrimary }]}
-      >
-        {name}
-      </IconWords>
-      <IconWords
-        style={[styles.dial, selected && styles.selectedText, { color: colors.textSecondary }]}
-      >
-        {ltr(dial)}
-      </IconWords>
-    </Pressable>
-  );
-}
 
 export function PhoneField({
   value,
@@ -178,11 +123,14 @@ export function PhoneField({
   };
 
   const renderItem = ({ item, index }: { item: Country; index: number }) => (
-    <CountryRow
-      country={item}
+    <HighlightRow
       selected={item.code === country}
       first={index === 0}
       onPress={() => pick(item.code)}
+      leading={<Text style={styles.flag}>{countryFlag(item.code)}</Text>}
+      label={item.name}
+      value={ltr(item.dial)}
+      accessibilityLabel={`${item.name}, ${item.dial}`}
     />
   );
 
@@ -262,40 +210,9 @@ const useStyles = createStyles((t) => ({
     height: SEARCH_HEIGHT,
     paddingVertical: 0,
   },
-  // A row of the sheet's one card, with full-width dividers like the app's other lists.
-  row: {
-    height: ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: GAP,
-    paddingHorizontal: PADDING,
-  },
-  // Behind the selected row's content, inside the card.
-  highlight: {
-    position: 'absolute',
-    top: spacing.space1,
-    bottom: spacing.space1,
-    start: HIGHLIGHT_SIDE,
-    end: HIGHLIGHT_SIDE,
-    borderRadius: radius.DEFAULT,
-  },
+  // Without the font's extra padding the flag is drawn on the middle of its box.
   flag: {
-    width: FLAG_WIDTH,
     fontSize: 20,
-    textAlign: 'center',
-  },
-  name: {
-    flex: 1,
-    fontFamily: t.fontFamily,
-    fontSize: 15,
-    lineHeight: t.typography.body.lineHeight,
-  },
-  selectedText: {
-    fontWeight: t.typography.bodyStrong.fontWeight,
-  },
-  dial: {
-    fontFamily: t.fontFamily,
-    fontSize: 13,
-    lineHeight: t.typography.secondary.lineHeight,
+    includeFontPadding: false,
   },
 }));
