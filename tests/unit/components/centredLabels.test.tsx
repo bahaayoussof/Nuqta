@@ -226,3 +226,14 @@ test.each([
   expect(move.translateY).toBeCloseTo(shift);
   await act(async () => tree.unmount());
 });
+
+test('an add sheet row comes down as far as the selected tab; a deep tail stays', async () => {
+  const row = (label: string) => (
+    <SettingsRow likeTab icon="userPlus" label={label} onPress={noop} />
+  );
+  const [added] = await lifts(row('إضافة شخص'), 'ar', 1);
+  expect(added.move).toBeCloseTo(15 * 0.16 * 1.2);
+  const [tail] = await lifts(row('إضافة مبلغ'), 'ar', 1);
+  expect(tail.move).toBe(0);
+  expect((await lifts(row('Add person'), 'en', 1))[0]!.move).toBe(0);
+});
