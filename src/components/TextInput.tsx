@@ -13,6 +13,7 @@ import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
 import { useCentredLabel } from './opticalCentring';
 import {
+  arabicDrop,
   createStyles,
   hairlineWidth,
   icon,
@@ -85,7 +86,7 @@ export function TextInput({
   const { isArabic, typography } = useLanguageTokens();
   const { fontScale } = useWindowDimensions();
   // Arabic words are drawn high, so a note's icon goes up to its first line's, at any text size.
-  const noteIconShift = isArabic ? NOTE_WORDS_MIDDLE * fontScale - NOTE_ICON / 2 : 0;
+  const noteIconShift = isArabic ? arabicDrop.noteWordsMiddle * fontScale - NOTE_ICON / 2 : 0;
   // One line beside an icon or a dial code. A note's icon sits on its first line and stays.
   const beside = presentation === 'grouped' && !rest.multiline && Boolean(leading ?? leadingIcon);
   const centredInput = useCentredLabel(typography.body.fontSize);
@@ -222,8 +223,6 @@ export function TextInput({
 
 /** A leading icon's size. */
 const NOTE_ICON = icon.size - spacing.space1;
-/** Where the middle of an Arabic note's first line of words is drawn, below the line's top. */
-const NOTE_WORDS_MIDDLE = 8;
 
 const useStyles = createStyles((t) => ({
   container: {

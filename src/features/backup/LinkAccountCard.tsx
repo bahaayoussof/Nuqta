@@ -15,7 +15,7 @@ import { NuqtaLoader } from '@/components/ui/NuqtaLoader';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useTapLock } from '@/hooks/useTapLock';
 import { DIMMED } from '@/theme/fade';
-import { appMark, createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { appMark, arabicDrop, createStyles, radius, spacing, useColors } from '@/theme/tokens';
 
 import { backupActionErrorKey, useBackupState, type useBackupActions } from './useBackup';
 import { useLinkStripClose } from './useLinkStripClose';
@@ -25,12 +25,6 @@ export const LINKED_MS = 1200;
 
 /** The × as drawn about 11 dp wide; its button is 44, so it sits 16 from the edge and the words. */
 const CLOSE_ICON = 16;
-/**
- * Tajawal's letters sit this share of the font size above the middle of their line: its room above
- * the baseline and below it are uneven. Measured on Zaki's phone (Dec 30), where the words stood
- * higher than the × beside them.
- */
-export const TAJAWAL_LIFT = 0.084;
 
 /**
  * Home, while no Google account is linked (Zaki, Dec 30, 173-link-strip-measures.png): one slim
@@ -94,7 +88,8 @@ export function LinkAccountCard({ link }: { link: ReturnType<typeof useBackupAct
 
   const errorKey = isPending ? null : backupActionErrorKey(link.error);
   // Arabic words come down onto the line of the × (English is in the phone's own font).
-  const drop = i18n.language === 'ar' ? TAJAWAL_LIFT * styles.title.fontSize * fontScale : 0;
+  const drop =
+    i18n.language === 'ar' ? arabicDrop.linkLineEm * styles.title.fontSize * fontScale : 0;
   const onTheLine = { transform: [{ translateY: drop }] };
   const onClose = () => {
     // What is under the line slides up into its place.

@@ -97,6 +97,32 @@ type Typography = ReturnType<typeof makeTypography>;
 // face, as in CSS). Applied only to the Arabic UI — Tajawal also carries Latin glyphs, and English
 // keeps the system font.
 
+// ---------------------------------------------------------------------------
+// Lowering Arabic words
+// ---------------------------------------------------------------------------
+// Tajawal draws its letters and digits above the middle of their line; the system font (English)
+// is centred. Every amount the app brings Arabic words or their icon down by is here (Zaki,
+// Dec 31). `...Lift` is a share of `tajawalLiftEm`, `...Em` a share of the font size.
+
+export const arabicDrop = {
+  /** How far above the middle Tajawal draws, as a share of the font size (010 T016). */
+  tajawalLiftEm: 0.16,
+  /** A number in a circle or a box: all the way down. */
+  numberLift: 1,
+  /** Words in a chip, a badge or a segment, or beside an icon (Zaki, Dec 24). */
+  labelLift: 0.75,
+  /** A button's own words with nothing beside them (Zaki, Dec 26). */
+  buttonWordsLift: 0.375,
+  /** The selected tab's name, onto its icon's middle (Zaki, Dec 31). */
+  tabNameLift: 1.2,
+  /** The "Link account" line's words, onto the line of its × (Zaki's phone, Dec 30). */
+  linkLineEm: 0.084,
+  /** A tab screen's title, as a share of its own height. */
+  rootTitle: '11%',
+  /** The middle of a note's first line of words, in dp below the line's top: its icon goes there. */
+  noteWordsMiddle: 8,
+} as const;
+
 export type LanguageTokens = {
   isArabic: boolean;
   fontFamily: string | undefined;

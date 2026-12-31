@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './Icon';
 import {
+  arabicDrop,
   createStyles,
   elevation,
   icon,
@@ -272,7 +273,7 @@ const useStyles = createStyles((t) => ({
     flexShrink: 1,
   },
   rootTitleShift: {
-    transform: [{ translateY: '11%' }],
+    transform: [{ translateY: arabicDrop.rootTitle }],
   },
   screenTitle: {
     fontFamily: t.fontFamily,
