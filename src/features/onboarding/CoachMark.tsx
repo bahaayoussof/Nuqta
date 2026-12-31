@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
-import { SCREEN_FADE_MS } from '@/components/screenTransition';
+import { SCREEN_SLIDE_MS } from '@/components/screenTransition';
 import { colorsDark } from '@/theme/palette';
 import { createStyles, radius, SheetScope, spacing, useColors } from '@/theme/tokens';
 
@@ -49,7 +49,7 @@ const EDGE = 16;
 const MAX_WIDTH = 360;
 const RETRY_MS = 50;
 /** A tab's screen slides into place (Zaki, Dec 29): measured again once it has. */
-const SETTLE_MS = SCREEN_FADE_MS + 100;
+const SETTLE_MS = SCREEN_SLIDE_MS + 100;
 const RETRIES = 20;
 const SWIPE_SLOP = 10;
 const SWIPE_MIN = 40;

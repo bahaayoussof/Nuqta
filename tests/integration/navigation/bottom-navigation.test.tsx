@@ -119,6 +119,17 @@ describe('choosing another tab', () => {
     act(() => r.unmount());
   });
 
+  // Zaki, Dec 31: a name coming in while its icon was still moving was drawn over it.
+  test('the new name waits for its icon to arrive', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    const r = await render(bar('home'));
+    const timing = jest.spyOn(Animated, 'timing');
+    await act(async () => r.update(bar('transactions')));
+    const fadeIn = timing.mock.calls.map(([, c]) => c).filter((c) => c.duration === 120);
+    expect(fadeIn.map((c) => [c.toValue, c.delay])).toEqual([[1, 350]]);
+    act(() => r.unmount());
+  });
+
   test('with "remove animations" the new name is just there', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     const timing = jest.spyOn(Animated, 'timing');
@@ -180,29 +191,26 @@ describe('between the tabs’ screens', () => {
       current: { progress: new Animated.Value(progress) },
     });
     return {
-      opacity: Number(JSON.stringify(sceneStyle.opacity)),
+      opacity: sceneStyle.opacity,
       x: Number(JSON.stringify(sceneStyle.transform[0]!.translateX)),
     };
   };
 
-  test('a cross-fade with a slide from the side its tab is on, mirrored in Arabic', () => {
+  // Zaki, Dec 31: a cross-fade drew the two over each other, which read as a flicker.
+  test('the screens push each other, solid, from the side its tab is on, mirrored in Arabic', () => {
     expect(screenTransition(false, false, 360).transitionSpec!.config.duration).toBe(250);
-    expect(at(0, false)).toEqual({ opacity: 1, x: 0 });
-    expect(at(1, false)).toEqual({ opacity: 0, x: 90 });
-    expect(at(-1, false)).toEqual({ opacity: 0, x: -90 });
-    expect(at(1, true)).toEqual({ opacity: 0, x: -90 });
-    // Half way, each is half there: no moment with neither, which read as a blink.
-    expect(at(0.5, false).opacity).toBe(0.5);
+    expect(at(0, false)).toEqual({ opacity: undefined, x: 0 });
+    expect(at(1, false)).toEqual({ opacity: undefined, x: 360 });
+    expect(at(-1, false)).toEqual({ opacity: undefined, x: -360 });
+    expect(at(1, true).x).toBe(-360);
+    // Half way the two meet edge to edge: a whole screen's width between them.
+    expect(at(0.5, false).x - at(-0.5, false).x).toBe(360);
   });
 
-  test('with "remove animations" it takes no time and nothing slides', () => {
-    const still = screenTransition(true, false, 360);
-    expect(still.transitionSpec!.config.duration).toBe(0);
-    // The styles stay: the setting is read after the first frame, when the screens not shown are
-    // already drawn faded out, and taking the style away left the People tab blank.
-    expect(at(0, false, true)).toEqual({ opacity: 1, x: 0 });
-    expect(Math.abs(at(1, false, true).x)).toBe(0);
-    expect(at(1, false, true).opacity).toBe(0);
+  test('with "remove animations" it takes no time and the styles stay', () => {
+    expect(screenTransition(true, false, 360).transitionSpec!.config.duration).toBe(0);
+    expect(at(0, false, true).x).toBe(0);
+    expect(at(1, false, true).x).toBe(360);
   });
 });
 
