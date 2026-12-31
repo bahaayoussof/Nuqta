@@ -49,7 +49,7 @@ export function TransactionRow({
   const styles = useStyles();
   const colors = useColors();
   const elevationScheme = useElevationScheme();
-  const shadow = elevation.elevation1[elevationScheme];
+  const shadow = elevation.card[elevationScheme];
   const { t, i18n } = useTranslation('transactions');
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const amount = amountMinor === 0 ? '-' : formatAmount(amountMinor, language);

@@ -61,7 +61,7 @@ export function PersonHeroCard({
     <View
       style={[
         styles.shadowShell,
-        isDark ? { boxShadow: '0 22px 44px rgba(0, 0, 0, 0.5)' } : heroCard.light.shadow,
+        isDark ? { boxShadow: '0 6px 16px rgba(0, 0, 0, 0.3)' } : heroCard.light.shadow,
       ]}
     >
       <View

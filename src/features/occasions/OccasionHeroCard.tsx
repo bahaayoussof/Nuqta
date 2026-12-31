@@ -56,9 +56,7 @@ export function OccasionHeroCard({
       style={[
         styles.shadowShell,
         {
-          boxShadow: isDark
-            ? '0 22px 44px rgba(0, 0, 0, 0.5)'
-            : '0 12px 28px rgba(15, 23, 42, 0.08)',
+          boxShadow: isDark ? '0 6px 16px rgba(0, 0, 0, 0.3)' : '0 4px 12px rgba(15, 23, 42, 0.05)',
         },
       ]}
     >

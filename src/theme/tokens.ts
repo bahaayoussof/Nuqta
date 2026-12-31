@@ -184,6 +184,26 @@ export const elevation = {
       elevation: 4,
     },
   },
+  /**
+   * The list rows' cards: people, transactions, occasions. Much closer to the card than
+   * `elevation1` (Zaki, Dec 31: too big, in both themes).
+   */
+  card: {
+    light: {
+      shadowColor: 'rgba(15, 23, 42, 0.14)',
+      shadowOffset: { width: 0, height: 1 },
+      shadowRadius: 4,
+      shadowOpacity: 1,
+      elevation: 1,
+    },
+    dark: {
+      shadowColor: 'rgba(0, 0, 0, 0.45)',
+      shadowOffset: { width: 0, height: 1 },
+      shadowRadius: 4,
+      shadowOpacity: 1,
+      elevation: 1,
+    },
+  },
   /** The bottom sheet's own shadow, cast upwards on the scrim. */
   sheet: {
     light: {

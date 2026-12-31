@@ -56,7 +56,7 @@ export function PersonRow({
   const styles = useStyles();
   const colors = useColors();
   const elevationScheme = useElevationScheme();
-  const shadow = elevation.elevation1[elevationScheme];
+  const shadow = elevation.card[elevationScheme];
   const { t, i18n } = useTranslation('common');
   const amount =
     status === 'settled' ? '-' : formatAmount(balanceMinor, i18n.language === 'en' ? 'en' : 'ar');
