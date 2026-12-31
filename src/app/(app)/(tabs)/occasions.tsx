@@ -69,7 +69,7 @@ const OccasionListRow = memo(function OccasionListRow({
  * Occasions List (spec US2, DESIGN.md §33, Stitch `occasions_list`): title-only root header,
  * the add-occasion FAB (owner, 2026-12-10), title search (no filter action), the next or latest
  * occasion on a card of its own, then the others (newest date first, undated last) on one grouped
- * surface, footnote. A search shows its results as rows only. Loading / error / empty / no-results follow the
+ * surface. A search shows its results as rows only. Loading / error / empty / no-results follow the
  * shared states (§43).
  */
 export default function OccasionsScreen() {
@@ -231,11 +231,6 @@ export default function OccasionsScreen() {
           renderItem={renderItem}
           ListFooterComponent={
             <>
-              {!nothing ? (
-                <Text style={[styles.caption, styles.footnote, { color: colors.textMuted }]}>
-                  {t('footnote')}
-                </Text>
-              ) : null}
               {isFetchingNextPage ? (
                 <ActivityIndicator color={colors.primary} style={styles.loading} />
               ) : null}
@@ -290,15 +285,6 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.secondary.lineHeight,
     alignSelf: 'flex-start',
     marginBottom: -spacing.space1,
-  },
-  caption: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-  },
-  footnote: {
-    textAlign: 'center',
-    paddingTop: spacing.space4,
   },
   loading: {
     paddingVertical: spacing.space8,

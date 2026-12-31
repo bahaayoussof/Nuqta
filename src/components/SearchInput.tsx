@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { Icon } from './Icon';
+import { useCentredLabel } from './opticalCentring';
 import {
   createStyles,
   hairlineWidth,
@@ -19,6 +20,7 @@ import {
   useCardShadow,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 
 /**
@@ -56,6 +58,10 @@ export function SearchInput({
   const scheme = useElevationScheme();
   const shadow = useCardShadow();
   const [isFocused, setIsFocused] = useState(false);
+  // Tajawal draws high in its line: lower the words to the middle of the field, beside the icon.
+  const { typography } = useLanguageTokens();
+  const centredInput = useCentredLabel(typography.body.fontSize);
+  const centredPlaceholder = useCentredLabel(typography.secondary.fontSize);
 
   return (
     <View
@@ -86,13 +92,17 @@ export function SearchInput({
           style={[
             styles.input,
             { color: colors.textPrimary, textAlign: i18n.dir() === 'rtl' ? 'right' : 'left' },
+            centredInput,
           ]}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
         />
         {!value && placeholder ? (
           <View pointerEvents="none" style={styles.placeholderOverlay}>
-            <Text numberOfLines={1} style={[styles.placeholder, { color: colors.textMuted }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.placeholder, { color: colors.textMuted }, centredPlaceholder]}
+            >
               {placeholder}
             </Text>
           </View>
