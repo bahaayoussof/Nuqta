@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { hasDeepTail, useCentredBody, useCentredLabel, useCentredNumber } from './opticalCentring';
+import {
+  hasDeepTail,
+  useCentredBody,
+  useCentredLabel,
+  useCentredNumber,
+  useCentredTabName,
+} from './opticalCentring';
 
 export interface IconWordsProps extends TextProps {
   /** Drawn before the words. Leave out where the icon sits outside the words' own box. */
@@ -14,9 +20,9 @@ export interface IconWordsProps extends TextProps {
   keepDeepTail?: boolean;
   /**
    * What goes on the middle: the words as a whole, the letter bodies of a choice's name (every
-   * word by the same amount), or digits.
+   * word by the same amount), digits, or as far down as the selected tab's name.
    */
-  middle?: 'words' | 'body' | 'digits';
+  middle?: 'words' | 'body' | 'digits' | 'tab';
 }
 
 /**
@@ -40,7 +46,8 @@ export function IconWords({
   const asWords = useCentredLabel(fontSize, allowFontScaling !== false);
   const asBody = useCentredBody(fontSize);
   const asDigits = useCentredNumber(fontSize);
-  const lowered = { words: asWords, body: asBody, digits: asDigits }[middle];
+  const asTab = useCentredTabName(fontSize, allowFontScaling !== false);
+  const lowered = { words: asWords, body: asBody, digits: asDigits, tab: asTab }[middle];
   const stays = stacked || (keepDeepTail && typeof children === 'string' && hasDeepTail(children));
   return (
     <>

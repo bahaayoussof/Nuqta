@@ -188,6 +188,7 @@ export default function HomeScreen() {
         {ADDS.map(({ key, icon, href }) => (
           <SettingsRow
             key={key}
+            likeTab
             icon={icon}
             label={t(`common:add.${key}`)}
             onPress={() => {
@@ -197,6 +198,7 @@ export default function HomeScreen() {
           />
         ))}
         <SettingsRow
+          likeTab
           icon="fileSheet"
           label={t('common:add.import')}
           onPress={() => {
