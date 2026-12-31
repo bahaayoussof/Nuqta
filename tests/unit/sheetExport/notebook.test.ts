@@ -371,6 +371,21 @@ describe('xlsx helpers', () => {
     expect(folderName(`${base}1A2B-3C4D%3A/`)).toBeNull();
   });
 
+  // Phone test (Dec 31): "فولدر 2164" for a folder picked from Android's Downloads app.
+  it('has no name for a folder the Downloads app only numbers', () => {
+    const base = 'content://com.android.providers.downloads.documents/tree/';
+    expect(folderName(`${base}msd%3A2164/`)).toBeNull();
+    expect(folderName(`${base}msd%3A2164/document/msd%3A2164/`)).toBeNull();
+    expect(folderName(`${base}msf%3A2247/`)).toBeNull();
+    expect(folderName(`${base}2164/`)).toBeNull();
+    // Its `raw:` addresses hold the path, so the name is there.
+    expect(folderName(`${base}raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FNuqta/`)).toBe('Nuqta');
+    // A folder the user really named with digits keeps its name.
+    expect(
+      folderName('content://com.android.externalstorage.documents/tree/primary%3ADownload%2F2164/'),
+    ).toBe('2164');
+  });
+
   it('reads a picked file’s name only when its address holds it', () => {
     expect(
       readableFileName(
