@@ -112,13 +112,15 @@ test('one occasion: the card alone, with its total and count in Arabic forms', a
   expect(words(r)).toEqual(expect.arrayContaining(['Latest occasion', '2 transactions']));
 });
 
-test('no occasion has a date: rows only', async () => {
+test('no occasion has a date: the last one added on top, with no date', async () => {
   await local.seedOccasion({ title: 'أولى' });
+  // A later moment than the first: the order is by when each was added.
+  await new Promise((resolve) => setTimeout(resolve, 5));
   await local.seedOccasion({ title: 'تانية' });
   const r = await open();
-  expect(hero(r)).toBeUndefined();
-  expect(rows(r).sort()).toEqual(['أولى', 'تانية']);
-  expect(heading(r)).toEqual([]);
+  expect(hero(r)).toMatchObject({ title: 'تانية', label: 'آخر مناسبة', date: null });
+  expect(rows(r)).toEqual(['أولى']);
+  expect(heading(r)).toEqual(['المناسبات']);
 });
 
 test('a search shows its results as rows only, the one on top among them', async () => {

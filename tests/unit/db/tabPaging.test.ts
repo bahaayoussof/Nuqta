@@ -304,10 +304,13 @@ describe('occasions page', () => {
     });
   });
 
-  it('on top: the nearest occasion to come, today included, else the latest; undated never', async () => {
+  it('on top: the nearest occasion to come, today included, else the latest; undated only alone', async () => {
     expect(await featuredOccasion('2026-06-01')).toBeNull();
     await local.seedOccasion({ title: 'بدون تاريخ' });
-    expect(await featuredOccasion('2026-06-01')).toBeNull();
+    expect(await featuredOccasion('2026-06-01')).toMatchObject({
+      title: 'بدون تاريخ',
+      upcoming: false,
+    });
     await seedOccasions(); // May 1, June 15, July 12
     const onTop = async (today: string) => {
       const o = await featuredOccasion(today);

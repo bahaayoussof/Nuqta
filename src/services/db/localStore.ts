@@ -553,14 +553,16 @@ export async function createLocalStore(db: Db) {
 
     /**
      * The occasion at the top of the Occasions tab: the nearest one from `today` on, else the
-     * latest one before it; null when no active occasion has a date.
+     * latest one before it; with no date on any, the last one added (Zaki, Dec 31). Null when
+     * there is no active occasion.
      */
     featuredOccasion: async (today: string): Promise<OccasionSumsRecord | null> => {
       const [row] = await db.getAllAsync<OccasionSumsRecord>(
         `SELECT ${OCCASION_SUMS}
            FROM ${OCCASION_SUMS_FROM}
-          WHERE o.archived_at IS NULL AND o.occasion_date IS NOT NULL
-          ORDER BY (o.occasion_date < ?),
+          WHERE o.archived_at IS NULL
+          ORDER BY (o.occasion_date IS NULL),
+                   (o.occasion_date < ?),
                    CASE WHEN o.occasion_date >= ? THEN o.occasion_date END ASC,
                    o.occasion_date DESC, o.created_at DESC, o.id ASC
           LIMIT 1`,
