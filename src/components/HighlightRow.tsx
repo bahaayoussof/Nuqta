@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { useInkCentred } from './opticalCentring';
+import { useCentredBody, useCentredNumber } from './opticalCentring';
 import { createStyles, hairlineWidth, highlightRow, spacing, useColors } from '@/theme/tokens';
 
 export interface HighlightRowProps {
@@ -19,10 +19,10 @@ export interface HighlightRowProps {
 }
 
 /**
- * One choice in a sheet's card (Zaki, Dec 31). The highlight, what leads the row, the words and
- * the value all share one middle: each text is moved by the letters it draws, so no screen has to
- * tune it. Every row is moved the same way, so picking one shifts nothing. Render it inside the
- * sheet, so that it takes the sheet's colours.
+ * One choice in a sheet's card (Zaki, Dec 31). The highlight, what leads the row, the body of the
+ * words and the digits of the value all share one middle, so no screen has to tune it. Every row
+ * is moved the same way, so picking one shifts nothing. Render it inside the sheet, so that it
+ * takes the sheet's colours.
  */
 export function HighlightRow({
   selected,
@@ -35,8 +35,8 @@ export function HighlightRow({
 }: HighlightRowProps) {
   const styles = useStyles();
   const colors = useColors();
-  const centredLabel = useInkCentred(LABEL_SIZE);
-  const centredValue = useInkCentred(VALUE_SIZE);
+  const centredLabel = useCentredBody(LABEL_SIZE);
+  const centredValue = useCentredNumber(VALUE_SIZE);
   return (
     <Pressable
       onPress={onPress}
@@ -59,7 +59,7 @@ export function HighlightRow({
         style={[
           styles.label,
           selected && styles.selectedText,
-          centredLabel(label),
+          centredLabel,
           { color: colors.textPrimary },
         ]}
       >
@@ -70,7 +70,7 @@ export function HighlightRow({
           style={[
             styles.value,
             selected && styles.selectedText,
-            centredValue(value),
+            centredValue,
             { color: colors.textSecondary },
           ]}
         >

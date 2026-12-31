@@ -78,8 +78,11 @@ amount.
 ## A selected choice in a sheet
 
 A list of choices whose selected one is highlighted is built from `HighlightRow`, never its own
-row: the highlight, the flag or icon, the words and the value share one middle, moved by the
-letters each text draws (`inkMiddleEm`). Sizes are `highlightRow` in the theme tokens.
+row: the highlight, the flag or icon, the body of the words and the digits of the value share one
+middle. Sizes are `highlightRow` in the theme tokens.
+
+No scroll bar shows anywhere in the app: lists and scrolling screens are `AppFlatList` and
+`AppScrollView`, never React Native's own.
 
 ## What this document does not do
 

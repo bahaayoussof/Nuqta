@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Keyboard, Pressable, Text } from 'react-native';
+import { Keyboard, Pressable, Text, type FlatList } from 'react-native';
 
 import {
   countryFlag,
@@ -14,6 +14,7 @@ import {
   type CountryCode,
 } from '@/lib/phone';
 
+import { AppFlatList } from '@/components/AppFlatList';
 import { BottomSheet } from '@/components/BottomSheet';
 import { HighlightRow } from '@/components/HighlightRow';
 import { SearchInput } from '@/components/SearchInput';
@@ -183,7 +184,7 @@ export function PhoneField({
           />
         }
       >
-        <FlatList
+        <AppFlatList
           ref={list}
           data={items}
           keyExtractor={(item) => item.code}

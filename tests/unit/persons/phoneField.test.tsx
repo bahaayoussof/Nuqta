@@ -137,6 +137,8 @@ test('one row per country in one list, the device country first', async () => {
   const codes = data.map((c: { code: string }) => c.code);
   expect(codes[0]).toBe(defaultCountry());
   expect(new Set(codes).size).toBe(codes.length);
+  // No scroll bar anywhere in the app (Zaki, Dec 31).
+  expect(tree.root.findByType(FlatList).props.showsVerticalScrollIndicator).toBe(false);
   expect(getItemLayout(data, 2)).toEqual({ length: 44, offset: 88, index: 2 });
 });
 
