@@ -112,13 +112,6 @@ export function PersonForm({
     () => knownPeople(isSubmitSuccessful ? NO_PEOPLE : people, selfId),
     [isSubmitSuccessful, people, selfId],
   );
-  const phoneSections = useMemo(
-    () => ({
-      device: t('form.phoneCountryDevice'),
-      all: t('form.phoneCountryAll'),
-    }),
-    [t],
-  );
 
   return (
     <FormScreen
@@ -180,7 +173,6 @@ export function PersonForm({
                 searchPlaceholder={t('form.phoneCountrySearch')}
                 closeAccessibilityLabel={t('form.close')}
                 noResultsText={t('form.phoneCountryNone')}
-                sectionTitles={phoneSections}
                 helperText={owner ? t('form.phoneExists', { name: owner.name }) : undefined}
               />
             );

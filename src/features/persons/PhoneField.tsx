@@ -15,12 +15,18 @@ import {
 } from '@/lib/phone';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { Icon } from '@/components/Icon';
 import { IconWords } from '@/components/IconWords';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import {
+  createStyles,
+  hairlineWidth,
+  radius,
+  spacing,
+  useColors,
+  useElevationScheme,
+} from '@/theme/tokens';
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
@@ -43,25 +49,68 @@ export interface PhoneFieldProps {
   searchPlaceholder: string;
   closeAccessibilityLabel: string;
   noResultsText: string;
-  /** Sheet sections: the device's country, then every other country. */
-  sectionTitles: { device: string; all: string };
 }
 
 // Fixed heights: `getItemLayout` lets the list open straight at the selected country.
-const ROW_HEIGHT = 56;
-// Section gap (space6) + the Settings section title (caption line 16 + space2 below).
-const HEADER_HEIGHT = spacing.space6 + 16 + spacing.space2;
+const ROW_HEIGHT = 44;
 const SEARCH_HEIGHT = 44;
 const FLAG_WIDTH = 24;
-const MARGIN = spacing.space4;
 const PADDING = spacing.space4;
 const GAP = spacing.space3;
+const HIGHLIGHT_SIDE = 6;
 // Dial codes stay `+20` inside Arabic text (LRI … PDI).
 const ltr = (text: string) => `${String.fromCharCode(0x2066)}${text}${String.fromCharCode(0x2069)}`;
 
-type Item =
-  | { kind: 'header'; key: string; title: string }
-  | { kind: 'row'; key: string; country: Country; first: boolean; last: boolean };
+/**
+ * One row of the picker's card. A component of its own, so that its colours are the sheet's. The
+ * selected one has no tick: the bottom bar's highlight behind it and bold words (Zaki, Dec 31).
+ */
+function CountryRow({
+  country: { code, name, dial },
+  selected,
+  first,
+  onPress,
+}: {
+  country: Country;
+  selected: boolean;
+  first: boolean;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const scheme = useElevationScheme();
+  // The selected tab's colour (`BottomNavigation`).
+  const highlight = scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={`${name}, ${dial}`}
+      accessibilityState={{ selected, checked: selected }}
+      style={({ pressed }) => [
+        styles.row,
+        !first && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
+        pressed && { backgroundColor: colors.surfaceSubtle },
+      ]}
+    >
+      {selected ? <View style={[styles.highlight, { backgroundColor: highlight }]} /> : null}
+      <Text style={styles.flag}>{countryFlag(code)}</Text>
+      <IconWords
+        keepDeepTail
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[styles.name, selected && styles.selectedText, { color: colors.textPrimary }]}
+      >
+        {name}
+      </IconWords>
+      <IconWords
+        style={[styles.dial, selected && styles.selectedText, { color: colors.textSecondary }]}
+      >
+        {ltr(dial)}
+      </IconWords>
+    </Pressable>
+  );
+}
 
 export function PhoneField({
   value,
@@ -73,7 +122,6 @@ export function PhoneField({
   searchPlaceholder,
   closeAccessibilityLabel,
   noResultsText,
-  sectionTitles,
   ...input
 }: PhoneFieldProps) {
   const styles = useStyles();
@@ -81,52 +129,26 @@ export function PhoneField({
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const list = useRef<FlatList<Item>>(null);
+  const list = useRef<FlatList<Country>>(null);
   // A stored number that is only looked at stays as it is.
   const edited = useRef(false);
 
   const countries = useMemo(() => countryList(i18n.language), [i18n.language]);
   const current = countries.find((c) => c.code === country);
 
-  // Each country once: the device's country only in its own section.
+  // One list: the device's country first, then every other country (Zaki, Dec 31).
   const items = useMemo(() => {
-    const out: Item[] = [];
-    const card = (rows: Country[]) =>
-      rows.forEach((c, i) =>
-        out.push({
-          kind: 'row',
-          key: c.code,
-          country: c,
-          first: i === 0,
-          last: i === rows.length - 1,
-        }),
-      );
-    if (query.trim()) {
-      card(searchCountries(countries, query));
-      return out;
-    }
+    if (query.trim()) return searchCountries(countries, query);
     const device = defaultCountry();
-    out.push({ kind: 'header', key: 'h-d', title: sectionTitles.device });
-    card(countries.filter((c) => c.code === device));
-    out.push({ kind: 'header', key: 'h-a', title: sectionTitles.all });
-    card(countries.filter((c) => c.code !== device));
-    return out;
-  }, [countries, query, sectionTitles]);
+    return [
+      ...countries.filter((c) => c.code === device),
+      ...countries.filter((c) => c.code !== device),
+    ];
+  }, [countries, query]);
 
-  const offsets = useMemo(() => {
-    let y = 0;
-    return items.map((item) => {
-      const at = y;
-      y += item.kind === 'row' ? ROW_HEIGHT : HEADER_HEIGHT;
-      return at;
-    });
-  }, [items]);
-
-  // Open at the selected country when it is in the full list (the device's row shows anyway).
-  const selectedIndex = items.findIndex((it) => it.kind === 'row' && it.country.code === country);
-  const allHeader = items.findIndex((it) => it.key === 'h-a');
-  const initialIndex =
-    !query && allHeader >= 0 && selectedIndex > allHeader ? selectedIndex : undefined;
+  // Open at the selected country (the first row, the device's, shows anyway).
+  const selectedIndex = items.findIndex((c) => c.code === country);
+  const initialIndex = !query && selectedIndex > 0 ? selectedIndex : undefined;
 
   const show = (number: { text: string; country: CountryCode }) => {
     if (number.country !== country) onCountryChange(number.country);
@@ -162,49 +184,14 @@ export function PhoneField({
     setOpen(false);
   };
 
-  const renderItem = ({ item }: { item: Item }) => {
-    if (item.kind === 'header') {
-      return (
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.headerText, { color: colors.textMuted }]}>
-            {item.title}
-          </Text>
-        </View>
-      );
-    }
-    const { code, name, dial } = item.country;
-    const selected = code === country;
-    return (
-      <Pressable
-        onPress={() => pick(code)}
-        accessibilityRole="radio"
-        accessibilityLabel={`${name}, ${dial}`}
-        accessibilityState={{ selected, checked: selected }}
-        style={({ pressed }) => [
-          styles.row,
-          item.first && styles.cardTop,
-          item.last && styles.cardBottom,
-          { backgroundColor: pressed ? colors.surfaceSubtle : colors.surface },
-        ]}
-      >
-        {/* Between rows of one card only: nothing above a card's first row or below its last. */}
-        {item.first ? null : <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
-        <Text style={styles.flag}>{countryFlag(code)}</Text>
-        <IconWords
-          keepDeepTail
-          numberOfLines={1}
-          ellipsizeMode="tail"
-          style={[styles.name, selected && styles.selectedName, { color: colors.textPrimary }]}
-        >
-          {name}
-        </IconWords>
-        <IconWords style={[styles.dial, { color: colors.textSecondary }]}>{ltr(dial)}</IconWords>
-        {selected ? (
-          <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
-        ) : null}
-      </Pressable>
-    );
-  };
+  const renderItem = ({ item, index }: { item: Country; index: number }) => (
+    <CountryRow
+      country={item}
+      selected={item.code === country}
+      first={index === 0}
+      onPress={() => pick(item.code)}
+    />
+  );
 
   return (
     <>
@@ -258,17 +245,12 @@ export function PhoneField({
         <FlatList
           ref={list}
           data={items}
-          keyExtractor={(item) => item.key}
+          keyExtractor={(item) => item.code}
           renderItem={renderItem}
-          getItemLayout={(_, index) => ({
-            length: items[index]?.kind === 'row' ? ROW_HEIGHT : HEADER_HEIGHT,
-            offset: offsets[index] ?? 0,
-            index,
-          })}
+          getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
           initialScrollIndex={initialIndex}
           keyboardShouldPersistTaps="handled"
           accessibilityRole="radiogroup"
-          contentContainerStyle={styles.listContent}
           ListEmptyComponent={<StateView compact icon="search" title={noResultsText} />}
         />
       </BottomSheet>
@@ -287,47 +269,22 @@ const useStyles = createStyles((t) => ({
     height: SEARCH_HEIGHT,
     paddingVertical: 0,
   },
-  listContent: {
-    paddingTop: spacing.space2,
-    paddingBottom: spacing.space6,
-  },
-  // Settings' section title (caption, 500, muted, space2 in from the card edge), above the card.
-  header: {
-    height: HEADER_HEIGHT,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-start',
-    paddingHorizontal: MARGIN + spacing.space2,
-  },
-  headerText: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.caption.fontSize,
-    lineHeight: t.typography.caption.lineHeight,
-    fontWeight: '500',
-    marginBottom: spacing.space2,
-  },
+  // A row of the sheet's one card, with full-width dividers like the app's other lists.
   row: {
     height: ROW_HEIGHT,
-    marginHorizontal: MARGIN,
     flexDirection: 'row',
     alignItems: 'center',
     gap: GAP,
     paddingHorizontal: PADDING,
   },
-  cardTop: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  cardBottom: {
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
-  },
-  // Inset to the name's start, past the flag; `start` follows the sheet's direction.
-  divider: {
+  // Behind the selected row's content, inside the card.
+  highlight: {
     position: 'absolute',
-    top: 0,
-    start: PADDING + FLAG_WIDTH + GAP,
-    end: 0,
-    height: hairlineWidth,
+    top: spacing.space1,
+    bottom: spacing.space1,
+    start: HIGHLIGHT_SIDE,
+    end: HIGHLIGHT_SIDE,
+    borderRadius: radius.md,
   },
   flag: {
     width: FLAG_WIDTH,
@@ -340,8 +297,8 @@ const useStyles = createStyles((t) => ({
     fontSize: 15,
     lineHeight: t.typography.body.lineHeight,
   },
-  selectedName: {
-    fontWeight: '500',
+  selectedText: {
+    fontWeight: t.typography.bodyStrong.fontWeight,
   },
   dial: {
     fontFamily: t.fontFamily,
