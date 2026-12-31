@@ -8,6 +8,7 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, useFabClearance } from '@/components/Fab';
 import { FilterPill, FilterSheet } from '@/components/FilterSheet';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { PersonRow, PersonRowSkeleton } from '@/features/persons/PersonRow';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { SearchInput } from '@/components/SearchInput';
@@ -67,6 +68,7 @@ export default function PersonsScreen() {
   const { t } = useTranslation('persons');
   const colors = useColors();
   const router = useRouter();
+  const open = useOpenScreen();
   // `at` changes on every tap from the Home hero, so the same filter applies again after a chip change.
   const { filter: filterParam, at: filterAt } = useLocalSearchParams<{
     filter?: string;
@@ -168,7 +170,7 @@ export default function PersonsScreen() {
   }
   // Virtualized: re-rendering ~430 rows on every save missed SC-002 with real balances (005 D5).
   const rows = !loading && !error && persons.length > 0 ? persons : [];
-  const openPerson = useCallback((id: string) => router.push(`/person/${id}` as Href), [router]);
+  const openPerson = useCallback((id: string) => open(`/person/${id}`), [open]);
   const renderItem = useCallback(
     ({ item }: { item: PersonListItem }) => <PersonListRow person={item} onOpen={openPerson} />,
     [openPerson],
