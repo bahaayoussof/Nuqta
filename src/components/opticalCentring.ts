@@ -36,6 +36,12 @@ export const useCentredButtonWords = (fontSize: number) => useLowered(fontSize, 
 export const useCentredLabel = (fontSize: number, scales?: boolean) =>
   useLowered(fontSize, 0.75, scales);
 
+/**
+ * For the selected tab's name: the body of its letters on the icon's middle, a dp under where a
+ * chip's words sit (Zaki, Dec 31). It ignores the phone's font size, as the name does.
+ */
+export const useCentredTabName = (fontSize: number) => useLowered(fontSize, 1.2, false);
+
 // ج ح خ ع غ م ي at a word's end or alone, and پ: they drop far below the line in Tajawal.
 const DEEP_TAIL = /[جحخعغمي](?![\u0622-\u064A])|پ/;
 /** Whether any letter of `words` drops that far; harakat don't join or part letters. */
