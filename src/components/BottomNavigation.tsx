@@ -12,9 +12,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarGlass, GLASS_RAMP } from './BarGlass';
-import { BAR_TAB, barLayout } from './bottomBarLayout';
+import { BAR_TAB, barLayout, inkShift } from './bottomBarLayout';
 import { Icon, type BoldIconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredTabName } from './opticalCentring';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   createStyles,
@@ -169,6 +169,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
     labelWidths: shown.map((s) => s.labelWidth),
     selected,
     rtl,
+    shift: shown[selected] ? inkShift(shown[selected].icon, rtl) : 0,
   });
 
   // Each value holds a place or an opacity; they are made where the bar first stands.
@@ -329,11 +330,13 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
                   size={labelSize}
                   opacity={values.name[i]!}
                   iconX={values.iconX[i]!}
-                  // The name keeps its place beside its icon. Rounded, so that a float's last digit
-                  // does not count as a change and draw the name again.
-                  beside={Math.round(
-                    layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
-                  )}
+                  // The name keeps its place beside its icon. Rounded to a half, so that a float's
+                  // last digit does not count as a change and draw the name again.
+                  beside={
+                    Math.round(
+                      (layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2) * 2,
+                    ) / 2
+                  }
                   onMeasured={redraw}
                 />
               </View>
@@ -394,7 +397,7 @@ const TabName = memo(function TabName({
   const styles = useStyles();
   const colors = useColors();
   const { typography } = useLanguageTokens();
-  const centred = useCentredLabel(size, false);
+  const centred = useCentredTabName(size);
   const x = useMemo(() => Animated.add(iconX, beside), [iconX, beside]);
   return (
     <Animated.View style={[styles.name, { opacity, transform: [{ translateX: x }] }]}>

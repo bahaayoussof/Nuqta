@@ -1,3 +1,6 @@
+import type { BoldIconName } from './Icon';
+import { icon as iconTokens } from '@/theme/tokens';
+
 /** Sizes of the bar's tabs, shared by the bar and its layout. */
 export const BAR_TAB = {
   /** The box an icon sits in: the icon alone is this big, the one in the pill a bit smaller. */
@@ -7,6 +10,27 @@ export const BAR_TAB = {
   /** Between the icon and the name. */
   gap: 6,
 };
+
+/** The empty room at the left and right of each Bold drawing, of its 24: read from its paths. */
+const BOLD_SIDES: Record<BoldIconName, readonly [left: number, right: number]> = {
+  home: [2, 2],
+  users: [2, 3],
+  bill: [3, 3],
+  confetti: [3, 1.25],
+  settings: [3, 2],
+};
+/** The room a name leaves past its own letters at the pill's end, measured on the phone. */
+const NAME_SIDE = { ltr: 0, rtl: 1 };
+
+/**
+ * How far the selected icon and name move toward the icon's end of the pill, so that what is drawn
+ * is in its middle: an icon leaves empty room beside its drawing, a name hardly any (Zaki, Dec 31).
+ */
+export function inkShift(icon: BoldIconName, rtl: boolean) {
+  const drawn = iconTokens.size;
+  const beside = (BAR_TAB.iconBox - drawn) / 2 + (BOLD_SIDES[icon][rtl ? 1 : 0] * drawn) / 24;
+  return (beside - NAME_SIDE[rtl ? 'rtl' : 'ltr']) / 2;
+}
 
 export interface TabPlace {
   /** The width of the tab's touch target. */
@@ -27,11 +51,14 @@ export function barLayout({
   labelWidths,
   selected,
   rtl,
+  shift = 0,
 }: {
   width: number;
   labelWidths: number[];
   selected: number;
   rtl: boolean;
+  /** What the selected tab's `inkShift` gives: the pill stays, its icon and name move. */
+  shift?: number;
 }) {
   const { iconBox, pillPadding, gap } = BAR_TAB;
   const count = labelWidths.length;
@@ -41,7 +68,7 @@ export function barLayout({
   const tabs: TabPlace[] = labelWidths.map((labelWidth, index) => {
     const start = index <= selected ? index * slot : (index - 1) * slot + pillWidth;
     const size = index === selected ? pillWidth : slot;
-    const iconStart = start + (index === selected ? pillPadding : (slot - iconBox) / 2);
+    const iconStart = start + (index === selected ? pillPadding - shift : (slot - iconBox) / 2);
     return {
       width: size,
       iconX: mirror(iconStart, iconBox),

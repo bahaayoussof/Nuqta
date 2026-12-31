@@ -7,7 +7,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import * as IconModule from '@/components/Icon';
-import { BAR_TAB, barLayout } from '@/components/bottomBarLayout';
+import { BAR_TAB, barLayout, inkShift } from '@/components/bottomBarLayout';
 import { screenTransition } from '@/components/screenTransition';
 import i18n from '@/i18n';
 
@@ -174,6 +174,30 @@ describe('where the bar puts things', () => {
     }
   });
 
+  // Zaki, Dec 31: the selected icon and name stood off the middle of the highlight.
+  test.each([
+    // The empty room beside each Bold drawing, on its left (English) and right (Arabic).
+    ['home', 0, 2, 2],
+    ['users', 1, 2, 3],
+    ['bill', 2, 3, 3],
+    ['confetti', 3, 3, 1.25],
+    ['settings', 4, 3, 2],
+  ] as const)('%s selected: what is drawn is in the middle of the pill', (icon, i, left, right) => {
+    for (const rtl of [false, true]) {
+      const shift = inkShift(icon, rtl);
+      const { pill, tabs } = barLayout({ width, labelWidths, selected: i, rtl, shift });
+      const { iconX, labelMiddle } = tabs[i]!;
+      const half = labelWidths[i]! / 2;
+      // The 24 drawing sits 1 inside its box; an Arabic name ends 1 short of its own width.
+      const fromLeft = rtl ? labelMiddle - half + 1 - pill.x : iconX + 1 + left - pill.x;
+      const fromRight =
+        pill.x + pill.width - (rtl ? iconX + iconBox - 1 - right : labelMiddle + half);
+      expect(fromLeft).toBeCloseTo(fromRight);
+      // The pill stays where it was.
+      expect(pill).toEqual(barLayout({ width, labelWidths, selected: i, rtl }).pill);
+    }
+  });
+
   test('Arabic is the mirror image of English', () => {
     const ltr = barLayout({ width, labelWidths, selected: 1, rtl: false });
     const rtl = barLayout({ width, labelWidths, selected: 1, rtl: true });
@@ -311,6 +335,26 @@ describe('the name at larger sizes', () => {
       args[1],
     );
     expect(fontSize).toBeGreaterThanOrEqual(11);
+  });
+});
+
+// Zaki, Dec 31: the Arabic name sat a little above the icon's middle.
+describe('the name beside its icon', () => {
+  afterAll(async () => void (await act(async () => void (await i18n.changeLanguage('ar')))));
+
+  // At 15: Tajawal comes down 2.88, the centred system font not at all.
+  test.each([
+    ['ar', 2.88],
+    ['en', 0],
+  ])('%s: lowered by %d', async (language, lowered) => {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    const r = await render(bar('transactions'));
+    for (const text of r.root.findAllByType(Text)) {
+      const { transform } = StyleSheet.flatten(text.props.style);
+      const translateY = (transform as { translateY: number }[] | undefined)?.[0]?.translateY;
+      expect(translateY ?? 0).toBeCloseTo(lowered);
+    }
+    act(() => r.unmount());
   });
 });
 
