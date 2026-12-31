@@ -284,7 +284,7 @@ const useStyles = createStyles((t) => ({
     bottom: spacing.space1,
     start: HIGHLIGHT_SIDE,
     end: HIGHLIGHT_SIDE,
-    borderRadius: radius.md,
+    borderRadius: radius.DEFAULT,
   },
   flag: {
     width: FLAG_WIDTH,
