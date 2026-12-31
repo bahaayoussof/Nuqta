@@ -14,6 +14,7 @@ import {
   TransactionHeader,
 } from '@/components/ReceiptCard';
 import { StateView } from '@/components/StateView';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 import { useArchiveTransaction, useTransaction } from '@/features/transactions/useTransactions';
 import { formatCalendarDate } from '@/lib/dates';
@@ -32,6 +33,7 @@ export default function TransactionDetailsScreen() {
   const isDark = useElevationScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const open = useOpenScreen();
   const { transaction: tx, loading, error, retry } = useTransaction(id);
   const notFound = error === 'errors.notFound';
   const {
@@ -85,7 +87,7 @@ export default function TransactionDetailsScreen() {
               <ReceiptRow
                 label={t('details.person')}
                 value={tx.personName}
-                onPress={() => router.push(`/person/${tx.personId}` as Href)}
+                onPress={() => open(`/person/${tx.personId}`)}
               />
               <ReceiptRow
                 label={t('details.occasion')}

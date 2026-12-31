@@ -107,11 +107,14 @@ const withRows = () => {
   } as never);
 };
 
+/** A screen that needs data opens once its reads land (`useOpenScreen`). */
+const opened = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
+
 test.each([
   ['persons', PersonsScreen, 'person', '/person/new'],
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
   ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
-] as const)('%s: FAB adds straight away; no header add button', (_ns, Screen, key, href) => {
+] as const)('%s: FAB adds straight away; no header add button', async (_ns, Screen, key, href) => {
   // Each adds straight away once it has something; empty is below.
   withRows();
   const tree = render(<Screen />);
@@ -124,6 +127,7 @@ test.each([
   const fab = tree.root.findByType(Fab);
   expect(fab.props.accessibilityLabel).toBe(i18n.t(`common:add.${key}`));
   act(() => fab.props.onPress());
+  await opened();
   expect(mockPush.mock.calls).toEqual([[href]]);
 });
 
@@ -154,24 +158,31 @@ test.each([
   ['persons', PersonsScreen, 'person', '/person/new'],
   ['transactions', TransactionsScreen, 'transaction', '/transaction/new'],
   ['occasions', OccasionsScreen, 'occasion', '/occasion/new'],
-] as const)('%s, empty: FAB opens the sheet with add and import', (_ns, Screen, key, href) => {
-  const tree = render(<Screen />);
-  const state = tree.root.findByType(StateView);
-  expect(state.props.action).toBeUndefined();
-  expect(state.props.secondaryAction).toBeUndefined();
-  const sheet = () => tree.root.findByType(BottomSheet);
-  expect(sheet().props.visible).toBe(false);
-  const open = () => act(() => tree.root.findByType(Fab).props.onPress());
-  open();
-  expect(mockPush).not.toHaveBeenCalled();
-  expect(sheet().props.visible).toBe(true);
-  const rows = () => sheet().findAllByType(SettingsRow);
-  expect(rows().map((r) => r.props.label)).toEqual([i18n.t(`common:add.${key}`), 'استورد من شيت']);
-  expect(rows()[1].props.icon).toBe('fileSheet');
-  act(() => rows()[0].props.onPress());
-  expect(sheet().props.visible).toBe(false);
-  open();
-  act(() => rows()[1].props.onPress());
-  expect(sheet().props.visible).toBe(false);
-  expect(mockPush.mock.calls).toEqual([[href], ['/(app)/sheet-import']]);
-});
+] as const)(
+  '%s, empty: FAB opens the sheet with add and import',
+  async (_ns, Screen, key, href) => {
+    const tree = render(<Screen />);
+    const state = tree.root.findByType(StateView);
+    expect(state.props.action).toBeUndefined();
+    expect(state.props.secondaryAction).toBeUndefined();
+    const sheet = () => tree.root.findByType(BottomSheet);
+    expect(sheet().props.visible).toBe(false);
+    const open = () => act(() => tree.root.findByType(Fab).props.onPress());
+    open();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(sheet().props.visible).toBe(true);
+    const rows = () => sheet().findAllByType(SettingsRow);
+    expect(rows().map((r) => r.props.label)).toEqual([
+      i18n.t(`common:add.${key}`),
+      'استورد من شيت',
+    ]);
+    expect(rows()[1].props.icon).toBe('fileSheet');
+    act(() => rows()[0].props.onPress());
+    expect(sheet().props.visible).toBe(false);
+    await opened();
+    open();
+    act(() => rows()[1].props.onPress());
+    expect(sheet().props.visible).toBe(false);
+    expect(mockPush.mock.calls).toEqual([[href], ['/(app)/sheet-import']]);
+  },
+);

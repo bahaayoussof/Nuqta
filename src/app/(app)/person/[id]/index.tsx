@@ -13,6 +13,7 @@ import { RowCard } from '@/components/RowCard';
 import { SkeletonGroup } from '@/components/Skeleton';
 import { TransactionRowSkeleton } from '@/components/TransactionRow';
 import { type IconName } from '@/components/Icon';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
 import { SortButton } from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
@@ -43,6 +44,7 @@ export default function PersonDetailsScreen() {
   const headerDividerStyle = useHeaderDivider();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const open = useOpenScreen();
   const { profile } = useProfile();
   const {
     person,
@@ -225,7 +227,7 @@ export default function PersonDetailsScreen() {
               direction={tx.direction}
               occasionTitle={tx.occasionTitle}
               date={tx.date}
-              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              onPress={() => open(`/transaction/${tx.id}`)}
             />
           )}
           ListFooterComponent={footer ?? undefined}
@@ -241,7 +243,7 @@ export default function PersonDetailsScreen() {
         <Fab
           aboveAction
           accessibilityLabel={t('details.addTransaction')}
-          onPress={() => router.push(`/transaction/new?personId=${id}` as Href)}
+          onPress={() => open(`/transaction/new?personId=${id}`)}
         />
       ) : null}
 
