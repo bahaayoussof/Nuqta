@@ -16,11 +16,12 @@ import {
 
 import { AppFlatList } from '@/components/AppFlatList';
 import { BottomSheet } from '@/components/BottomSheet';
-import { HighlightRow } from '@/components/HighlightRow';
+import { Icon } from '@/components/Icon';
+import { IconWords } from '@/components/IconWords';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
-import { createStyles, highlightRow, spacing, useColors } from '@/theme/tokens';
+import { choiceRow, createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
@@ -46,10 +47,59 @@ export interface PhoneFieldProps {
 }
 
 // Fixed height: `getItemLayout` lets the list open straight at the selected country.
-const ROW_HEIGHT = highlightRow.height;
+const ROW_HEIGHT = choiceRow.height;
 const SEARCH_HEIGHT = 44;
+const FLAG_WIDTH = 24;
 // Dial codes stay `+20` inside Arabic text (LRI … PDI).
 const ltr = (text: string) => `${String.fromCharCode(0x2066)}${text}${String.fromCharCode(0x2069)}`;
+
+/**
+ * One row of the picker's card, with a tick on the chosen country. A component of its own, so that
+ * its colours are the sheet's.
+ */
+function CountryRow({
+  country: { code, name, dial },
+  selected,
+  first,
+  onPress,
+}: {
+  country: Country;
+  selected: boolean;
+  first: boolean;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={`${name}, ${dial}`}
+      accessibilityState={{ selected, checked: selected }}
+      style={({ pressed }) => [
+        styles.row,
+        !first && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
+        pressed && { backgroundColor: colors.surfaceSubtle },
+      ]}
+    >
+      <Text style={styles.flag}>{countryFlag(code)}</Text>
+      <IconWords
+        middle="body"
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[styles.name, selected && styles.selectedName, { color: colors.textPrimary }]}
+      >
+        {name}
+      </IconWords>
+      <IconWords middle="digits" style={[styles.dial, { color: colors.textSecondary }]}>
+        {ltr(dial)}
+      </IconWords>
+      {selected ? (
+        <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
+      ) : null}
+    </Pressable>
+  );
+}
 
 export function PhoneField({
   value,
@@ -124,14 +174,11 @@ export function PhoneField({
   };
 
   const renderItem = ({ item, index }: { item: Country; index: number }) => (
-    <HighlightRow
+    <CountryRow
+      country={item}
       selected={item.code === country}
       first={index === 0}
       onPress={() => pick(item.code)}
-      leading={<Text style={styles.flag}>{countryFlag(item.code)}</Text>}
-      label={item.name}
-      value={ltr(item.dial)}
-      accessibilityLabel={`${item.name}, ${item.dial}`}
     />
   );
 
@@ -166,6 +213,7 @@ export function PhoneField({
       />
       <BottomSheet
         fill
+        compact
         visible={open}
         title={countryTitle}
         closeAccessibilityLabel={closeAccessibilityLabel}
@@ -211,9 +259,33 @@ const useStyles = createStyles((t) => ({
     height: SEARCH_HEIGHT,
     paddingVertical: 0,
   },
+  // A row of the sheet's one card, with full-width dividers like the app's other lists.
+  row: {
+    height: ROW_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
+    paddingHorizontal: spacing.space4,
+  },
   // Without the font's extra padding the flag is drawn on the middle of its box.
   flag: {
+    width: FLAG_WIDTH,
     fontSize: 20,
+    textAlign: 'center',
     includeFontPadding: false,
+  },
+  name: {
+    flex: 1,
+    fontFamily: t.fontFamily,
+    fontSize: 15,
+    lineHeight: t.typography.body.lineHeight,
+  },
+  selectedName: {
+    fontWeight: '500',
+  },
+  dial: {
+    fontFamily: t.fontFamily,
+    fontSize: 13,
+    lineHeight: t.typography.secondary.lineHeight,
   },
 }));

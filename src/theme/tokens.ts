@@ -181,15 +181,9 @@ export const radius = {
   badge: 4,
 } as const;
 
-/** A selectable row with a highlight behind the chosen one (`HighlightRow`; Zaki, Dec 31). */
-export const highlightRow = {
+/** A row of a list you choose from, in a sheet: a filter, a person, a country (Zaki, Dec 31). */
+export const choiceRow = {
   height: 44,
-  /** The highlight, in from the card: above and below, and at the sides. */
-  inset: spacing.space1,
-  side: 6,
-  radius: radius.DEFAULT,
-  /** The room kept for what leads the row (a flag, an icon), so that the words line up. */
-  leading: 24,
 } as const;
 
 // ---------------------------------------------------------------------------

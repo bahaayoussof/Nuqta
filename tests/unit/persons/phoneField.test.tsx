@@ -1,6 +1,6 @@
 // The country follows a number typed with its code, and the code leaves the field (Zaki, Dec 25).
 import { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput } from 'react-native';
+import { FlatList, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { PhoneField } from '@/features/persons/PhoneField';
@@ -142,7 +142,7 @@ test('one row per country in one list, the device country first', async () => {
   expect(getItemLayout(data, 2)).toEqual({ length: 44, offset: 88, index: 2 });
 });
 
-test('the selected country is shaded and bold, with no tick', async () => {
+test('only the selected country has the tick', async () => {
   await show();
   await act(async () =>
     tree.root
@@ -150,14 +150,11 @@ test('the selected country is shaded and bold, with no tick', async () => {
       .find((n) => String(n.props.accessibilityLabel).startsWith('country:'))!
       .props.onPress(),
   );
-  const selected = tree.root.findAll(
-    (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityState?.selected === true,
-  )[0];
-  expect(selected.props.accessibilityLabel).toContain('+20');
-  const weights = selected
-    .findAllByType(Text)
-    .map((n) => StyleSheet.flatten(n.props.style)?.fontWeight)
-    .filter(Boolean);
-  expect(weights).toHaveLength(2);
-  expect(tree.root.findAllByProps({ name: 'check' })).toHaveLength(0);
+  const radios = tree.root.findAll(
+    (n) => n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function',
+    { deep: false },
+  );
+  const ticked = radios.filter((n) => n.findAllByProps({ name: 'check' }).length > 0);
+  expect(ticked).toHaveLength(1);
+  expect(ticked[0]!.props.accessibilityLabel).toContain('+20');
 });

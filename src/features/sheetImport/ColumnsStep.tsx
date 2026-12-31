@@ -228,6 +228,7 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
       </View>
 
       <BottomSheet
+        compact
         visible={column !== null}
         title={typing ? t('settings:sheetImport.columns.customTitle') : (column?.header ?? '')}
         subtitle={column ? t(`settings:sheetImport.types.${column.type}`) : undefined}

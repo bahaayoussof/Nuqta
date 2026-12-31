@@ -39,6 +39,7 @@ export function FilterSheet<T extends string>({
   const { t } = useTranslation();
   return (
     <BottomSheet
+      compact
       visible={visible}
       title={t('common:filter.title')}
       closeAccessibilityLabel={t('transactions:form.close')}

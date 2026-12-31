@@ -46,8 +46,8 @@ export const useCentredTabName = (fontSize: number) =>
   useLowered(fontSize, arabicDrop.tabNameLift, false);
 
 /**
- * For words inside a highlight, beside a flag or an icon: the body of the letters on the middle,
- * tails and dots left out, so every word sits on one line with the digits at the row's end
+ * For the words of a row you choose, beside a flag, an icon or a tick: the body of the letters on
+ * the middle, tails and dots left out, so every word sits on one line with the row's digits
  * (measured on Zaki's phone, Dec 31: centring a whole word put "مصر" high because of its tail).
  */
 export const useCentredBody = (fontSize: number) => useLowered(fontSize, arabicDrop.bodyLift);
