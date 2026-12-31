@@ -129,6 +129,8 @@ test('renders error outside and below the top card when present', async () => {
   expect(alertsInCard).toHaveLength(0);
 });
 
+const LOSS = 'البيانات القديمة هتضيع ومش هتقدر ترجّعها';
+
 const counted = () => ({
   createdAt: new Date(2026, 9, 12, 21, 40, 0).getTime(),
   persons: 24,
@@ -141,17 +143,14 @@ const selectKeepMine = (tree: ReactTestRenderer) =>
     tree.root.find((n) => n.props?.testID === 'conflict-option-keepMine').props.onPress();
   });
 
-test('says what Drive’s copy holds, and in red what keeping this device’s copy loses', async () => {
+test('says what Drive’s copy holds, and in red that keeping this device’s copy loses it', async () => {
   mockState = { conflict: counted() };
   const tree = await renderSheet();
   expect(texts(tree)).toContain('فيها 24 شخص و3 مناسبات و80 معاملة');
-  expect(texts(tree)).not.toContain('البيانات القديمة هتضيع عليك');
+  expect(texts(tree)).not.toContain(LOSS);
 
   await selectKeepMine(tree);
-  expect(texts(tree)).toContain('البيانات القديمة هتضيع عليك');
-  expect(texts(tree)).toContain(
-    'مش هتقدر ترجّع 24 شخص و3 مناسبات و80 معاملة من التطبيق، ومع تالت نسخة جديدة القديمة هتتمسح من Drive.',
-  );
+  expect(texts(tree)).toContain(LOSS);
 });
 
 test('a kind the copy has none of is left out, and English lists with commas', async () => {
@@ -165,7 +164,5 @@ test('a conflict recorded without counts still warns', async () => {
   const tree = await renderSheet();
   expect(texts(tree).some((s) => s.startsWith('فيها '))).toBe(false);
   await selectKeepMine(tree);
-  expect(texts(tree)).toContain(
-    'مش هتقدر ترجّع القديم من التطبيق، ومع تالت نسخة جديدة هيتمسح من Drive.',
-  );
+  expect(texts(tree)).toContain(LOSS);
 });

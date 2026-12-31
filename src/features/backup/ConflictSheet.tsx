@@ -45,7 +45,7 @@ const RADIO_DOT_SIZE = 7;
 /**
  * The one warning when Drive's newest copy came from another device and was never seen here:
  * merge both (default), keep this device's copy, or restore Drive's copy. Shown over any screen.
- * It says what Drive's copy holds, and in red what keeping this device's copy loses.
+ * It says what Drive's copy holds, and in red that keeping this device's copy loses it.
  */
 export function ConflictSheet() {
   const { t, i18n } = useTranslation();
@@ -124,7 +124,7 @@ export function ConflictSheet() {
         ref={scroller}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        // The red warning opens below the fold on a short screen: bring it up.
+        // The red line opens below the fold on a short screen: bring it up.
         onContentSizeChange={() => {
           if (selected === 'keepMine') scroller.current?.scrollToEnd();
         }}
@@ -190,16 +190,9 @@ export function ConflictSheet() {
                     </View>
                   </View>
                   {isSelected && option.value === 'keepMine' ? (
-                    <View style={[styles.loss, { backgroundColor: colors.destructiveSurface }]}>
-                      <Text style={[styles.lossTitle, { color: colors.destructive }]}>
-                        {t('backup:conflict.lossTitle')}
-                      </Text>
-                      <Text style={[styles.lossBody, { color: colors.destructive }]}>
-                        {counts
-                          ? t('backup:conflict.lossBody', { list: counts })
-                          : t('backup:conflict.lossBodyPlain')}
-                      </Text>
-                    </View>
+                    <Text style={[styles.loss, { color: colors.destructive }]}>
+                      {t('backup:conflict.loss')}
+                    </Text>
                   ) : null}
                 </Pressable>
               );
@@ -249,7 +242,7 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space2 + 2,
   },
   optionRow: {
-    gap: spacing.space3,
+    gap: spacing.space2,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3 + 2,
     borderRadius: radius.lg,
@@ -291,21 +284,13 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
   },
+  // In line with the option's words: past the radio and its gap.
   loss: {
-    alignItems: 'flex-start',
-    gap: spacing.space1,
-    padding: spacing.space3,
-    borderRadius: radius.md,
-  },
-  lossTitle: {
+    alignSelf: 'flex-start',
+    marginStart: RADIO_SIZE + spacing.space3,
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
-    fontWeight: '700',
-    lineHeight: t.typography.secondary.lineHeight,
-  },
-  lossBody: {
-    fontFamily: t.fontFamily,
-    fontSize: t.typography.secondary.fontSize,
+    fontWeight: '500',
     lineHeight: t.typography.secondary.lineHeight,
   },
   actionsRow: {
