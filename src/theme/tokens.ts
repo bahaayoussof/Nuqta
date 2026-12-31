@@ -115,8 +115,8 @@ export const arabicDrop = {
   buttonWordsLift: 0.375,
   /** The selected tab's name, onto its icon's middle (Zaki, Dec 31). */
   tabNameLift: 1.2,
-  /** How far above the baseline the middle of a Tajawal line is (643 up, 357 down). */
-  tajawalLineMiddleEm: 0.143,
+  /** A letter's body, tails left out, onto the middle of a highlight (Zaki's phone, Dec 31). */
+  bodyLift: 0.56,
   /** The "Link account" line's words, onto the line of its × (Zaki's phone, Dec 30). */
   linkLineEm: 0.084,
   /** A tab screen's title, as a share of its own height. */
