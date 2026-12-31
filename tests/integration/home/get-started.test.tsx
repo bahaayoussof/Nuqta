@@ -157,6 +157,8 @@ test('a person added: the transaction is the step now', async () => {
   expect(step('ضيف').hidden).toBe(true);
   expect(step('سجّل').hidden).toBe(false);
   step('سجّل').press();
+  // The form opens once its reads land (`useOpenScreen`).
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
   expect(mockPush).toHaveBeenCalledWith('/transaction/new');
 });
 
