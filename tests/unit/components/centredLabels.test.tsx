@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { AppHeader } from '@/components/AppHeader';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { CountedTitle } from '@/components/CountedTitle';
@@ -26,6 +27,10 @@ import i18n from '@/i18n';
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const noop = () => undefined;
@@ -178,6 +183,25 @@ test.each([
   const style = StyleSheet.flatten(tree.root.findByType(RNTextInput).props.style) as ViewStyle;
   const move = (style.transform as { translateY: number }[] | undefined)?.[0].translateY ?? 0;
   expect(move).toBeCloseTo(beside * 15 * 0.12);
+  await act(async () => tree.unmount());
+});
+
+test.each([
+  ['ar', ['11%']],
+  ['en', []],
+])("a tab screen's title comes down by a share of its height (%s)", async (language, shifts) => {
+  jest
+    .mocked(useWindowDimensions)
+    .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
+  await act(async () => void (await i18n.changeLanguage(language)));
+  await act(async () => {
+    tree = create(<AppHeader variant="root" title="الأشخاص" />);
+  });
+  const found = tree.root
+    .findAll((n) => n.type === View)
+    .flatMap((n) => (StyleSheet.flatten(n.props.style) as ViewStyle | undefined)?.transform ?? [])
+    .map((t) => (t as { translateY: string }).translateY);
+  expect(found).toEqual(shifts);
   await act(async () => tree.unmount());
 });
 

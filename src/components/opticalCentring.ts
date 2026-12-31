@@ -1,12 +1,13 @@
 import { useWindowDimensions, type ViewStyle } from 'react-native';
 
-import { useLanguageTokens } from '@/theme/tokens';
+import { arabicDrop, useLanguageTokens } from '@/theme/tokens';
 
 /**
  * How far above the middle of its line a font draws letters and digits, as a share of the font
- * size. Measured on the phone (010 T016): Tajawal 0.16; the system font (English) is centred, 0.
+ * size. Measured on the phone (010 T016); the system font (English) is centred, 0.
  */
-export const textLiftEm = (fontFamily: string | undefined) => (fontFamily === 'Tajawal' ? 0.16 : 0);
+export const textLiftEm = (fontFamily: string | undefined) =>
+  fontFamily === 'Tajawal' ? arabicDrop.tajawalLiftEm : 0;
 
 /** Lowers text drawn at `fontSize` by a share of its font's lift; none for a centred font. */
 function useLowered(fontSize: number, share: number, scales = true): ViewStyle | undefined {
@@ -18,14 +19,15 @@ function useLowered(fontSize: number, share: number, scales = true): ViewStyle |
 }
 
 /** Lowers a number drawn at `fontSize` to the middle of the circle or box around it. */
-export const useCentredNumber = (fontSize: number) => useLowered(fontSize, 1);
+export const useCentredNumber = (fontSize: number) => useLowered(fontSize, arabicDrop.numberLift);
 
 /**
  * For a button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
  * the middle, "ادمج الاتنين" and "حاول تاني", whose tails reach lower, in it. This share leaves each
  * within a dp of the middle, measured by its drawn letters (Zaki, Dec 26).
  */
-export const useCentredButtonWords = (fontSize: number) => useLowered(fontSize, 0.375);
+export const useCentredButtonWords = (fontSize: number) =>
+  useLowered(fontSize, arabicDrop.buttonWordsLift);
 
 /**
  * The same for the words in a chip, a badge or a segment, "الكل (9)" (Zaki, Dec 24). Three quarters
@@ -34,13 +36,14 @@ export const useCentredButtonWords = (fontSize: number) => useLowered(fontSize, 
  * `scales`: false for text that ignores the phone's font size.
  */
 export const useCentredLabel = (fontSize: number, scales?: boolean) =>
-  useLowered(fontSize, 0.75, scales);
+  useLowered(fontSize, arabicDrop.labelLift, scales);
 
 /**
  * For the selected tab's name: the body of its letters on the icon's middle, a dp under where a
  * chip's words sit (Zaki, Dec 31). It ignores the phone's font size, as the name does.
  */
-export const useCentredTabName = (fontSize: number) => useLowered(fontSize, 1.2, false);
+export const useCentredTabName = (fontSize: number) =>
+  useLowered(fontSize, arabicDrop.tabNameLift, false);
 
 // ج ح خ ع غ م ي at a word's end or alone, and پ: they drop far below the line in Tajawal.
 const DEEP_TAIL = /[جحخعغمي](?![\u0622-\u064A])|پ/;
