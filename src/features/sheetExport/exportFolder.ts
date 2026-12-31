@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { NuqtaFolderName } from '../../../modules/folder-name';
+
 /**
  * The folder the notebook was last exported to (owner, Dec 25): Android keeps the app's access to a
  * folder picked once, so later exports save there without the picker. Erased with the rest of the
@@ -33,30 +35,38 @@ function lastPart(uri: string): string {
   return (at >= 0 && at < parts.length - 1 ? parts[at + 1] : parts[parts.length - 1]) ?? '';
 }
 
-/**
- * A folder picked from Android's Downloads app can be only a number there (`msd:2164`, `msf:2247`,
- * or bare digits), never its name (phone test, Dec 31: the sheet said "فولدر 2164").
- */
-function onlyNumbered(uri: string, id: string): boolean {
-  if (/^ms[df]:\d+$/.test(id)) return true;
-  return uri.startsWith('content://com.android.providers.downloads.documents/') && /^\d+$/.test(id);
+/** The name Android shows for the folder; `null` when it gives none. */
+function androidName(uri: string): string | null {
+  try {
+    return NuqtaFolderName?.displayName(uri)?.trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * The folder's own name from its address: `…/tree/primary%3ADocuments%2FNuqta/` → `Nuqta`; `null`
- * when the address doesn't say (a volume's top folder, a folder that is only numbered).
+ * The folder's name from its address: `…/tree/primary%3ADocuments%2FNuqta/` → `Nuqta`. A folder
+ * the Downloads app numbers gives its number (`msd%3A2164` → `2164`); `null` for a volume's top
+ * folder.
  */
-export function folderName(uri: string): string | null {
+function addressName(uri: string): string | null {
   let path: string;
   try {
     path = decodeURIComponent(lastPart(uri));
   } catch {
     return null;
   }
-  if (onlyNumbered(uri, path)) return null;
   // The part after the volume (`primary:`, `home:`): empty for a volume's top folder.
   const inside = path.includes(':') ? path.slice(path.indexOf(':') + 1) : path;
   return inside.split('/').filter(Boolean).pop() ?? null;
+}
+
+/**
+ * The folder's own name as Android gives it, else what its address says (Zaki, Dec 31: "the
+ * folder's name, or whatever comes back").
+ */
+export function folderName(uri: string): string | null {
+  return androidName(uri) ?? addressName(uri);
 }
 
 /** The saved file's own name from its address (the phone adds " (1)" to a name that's taken). */
