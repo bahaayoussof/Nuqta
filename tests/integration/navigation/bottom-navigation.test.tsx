@@ -313,3 +313,26 @@ describe('the name at larger sizes', () => {
     expect(fontSize).toBeGreaterThanOrEqual(11);
   });
 });
+
+// The fade above the bar was about half the bar's height (Zaki, Dec 31).
+describe('the fade under the bar', () => {
+  test('starts at the bar’s top edge and is full before the pill', async () => {
+    const r = await render(bar('home'));
+    const list = r.root.find(
+      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tablist',
+    );
+    const { height, paddingTop } = StyleSheet.flatten(list.props.style) as {
+      height: number;
+      paddingTop: number;
+    };
+    const stops = r.root.findAllByType(Stop);
+    const first = stops[0]!.props;
+    const last = stops[stops.length - 1]!.props;
+    const tint = r.root.find((n) => n.props.testID === 'bar-tint' && n.props.height !== undefined);
+    expect(tint.props.height).toBe(height);
+    expect(first.stopOpacity).toBe(0);
+    expect(first.offset).toBe(0);
+    expect(last.offset * height).toBeCloseTo(paddingTop);
+    act(() => r.unmount());
+  });
+});
