@@ -25,7 +25,7 @@ import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg
 
 import { useErrorInView } from './errorInView';
 import { Icon } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredLabel, useCentredWords } from './opticalCentring';
 import { textDirection } from '@/lib/bidi';
 import { amountEdit } from '@/lib/money';
 import {
@@ -111,6 +111,8 @@ export function TransactionHeader({
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
   const rtl = i18n.dir() === 'rtl';
+  // Beside the round button; the size is `styles.headerTitle`'s.
+  const centredTitle = useCentredWords(17)(title);
 
   const iconName = variant === 'close' ? 'close' : rtl ? 'arrowRight' : 'arrowLeft';
   const titleColor = isDark ? '#F4F7FB' : colors.textPrimary;
@@ -144,7 +146,7 @@ export function TransactionHeader({
         <Icon name={iconName} size={18} color={titleColor} />
       </Pressable>
       <Text
-        style={[styles.headerTitle, { color: titleColor }]}
+        style={[styles.headerTitle, centredTitle, { color: titleColor }]}
         numberOfLines={1}
         accessibilityRole="header"
       >
@@ -784,6 +786,8 @@ export function ReceiptRow({
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const hasChevron = showChevron ?? Boolean(onPress);
   const field = useErrorInView(errorText);
+  // The label and value beside the chevron; the size is `styles.rowValue`'s.
+  const centred = useCentredLabel(14.5);
 
   const labelColor = colors.textMuted;
   const valueColor = isDark ? '#F4F7FB' : colors.textPrimary;
@@ -793,7 +797,7 @@ export function ReceiptRow({
 
   const content = (
     <View style={styles.rowInner}>
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, hasChevron && centred]}>
         <Text style={[styles.rowLabel, { color: labelColor }]}>{label}</Text>
         {children ?? (
           <Text

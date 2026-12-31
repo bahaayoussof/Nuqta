@@ -4,7 +4,16 @@ import { Pressable, Text, View } from 'react-native';
 import { useErrorInView } from './errorInView';
 import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared FormSelector (DESIGN.md §10, research R6, Stitch `add_edit_occasion_unified_inputs`
@@ -43,6 +52,8 @@ export function FormSelector({
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
+  // The words beside the icon's box and the chevron.
+  const centred = useCentredLabel(useLanguageTokens().typography.bodyStrong.fontSize);
 
   return (
     <Pressable
@@ -65,7 +76,7 @@ export function FormSelector({
       <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
         <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
       </View>
-      <View style={styles.text}>
+      <View style={[styles.text, centred]}>
         <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
         <Text
           numberOfLines={1}
@@ -83,7 +94,7 @@ export function FormSelector({
         ) : null}
       </View>
       {trailingLabel ? (
-        <Text style={[styles.value, { color: colors.primary }]}>{trailingLabel}</Text>
+        <Text style={[styles.value, centred, { color: colors.primary }]}>{trailingLabel}</Text>
       ) : null}
       {onPress ? (
         <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
