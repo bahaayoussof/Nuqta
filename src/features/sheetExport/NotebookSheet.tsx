@@ -5,6 +5,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import {
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { FadeIn } from '@/components/FadeIn';
 import { Icon, type IconName } from '@/components/Icon';
 import { useCentredLabel } from '@/components/opticalCentring';
 import { displayFileName, folderLine } from '@/features/sheetExport/exportFolder';
@@ -31,14 +33,17 @@ import {
   SheetExportError,
   shareNotebook,
 } from '@/services/sheetExport/sheetExportService';
+import { DIMMED } from '@/theme/fade';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 
 /**
  * Settings → "بياناتك" → "تصدير الشيت" (Zaki, Dec 25). The row saves straight away, in the
  * remembered folder or one asked for the first time. The sheet opens once there is a folder and
  * shows the export's real stages as three lines that tick one after another (look 2 of
- * export-saving-2-ideas.png); each line stays at least 400 ms so it can be read, without slowing
- * the save itself. Then it fades (200 ms, same frame) into what happened: the file and its folder
+ * export-saving-2-ideas.png); each line rises and fades in over 350 ms, its tick fades in over the
+ * spinner, and it stays at least 700 ms, without slowing the save itself (Zaki, Dec 31:
+ * 207-export-steps.gif). Then the lines cross-fade, in the same card, into what happened: the file
+ * and its folder
  * in one card with a small "Change", Share and Open side by side, ✕ to close; or the failed card
  * with another folder and Back. While it saves, ✕ is faded and neither it nor Back closes it.
  * Leaving the folder picker without a folder shows nothing.
@@ -83,6 +88,8 @@ export function useNotebookExport(): {
   const [result, setResult] = useState<SavedExport | SheetExportError | null>(null);
   const [opens, setOpens] = useState<boolean | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // The step lines have faded away from over the result.
+  const [linesGone, setLinesGone] = useState(false);
 
   const onStage = (stage: ExportStage, folder?: string | null) => {
     const n = STAGES.indexOf(stage) + 1;
@@ -92,6 +99,7 @@ export function useNotebookExport(): {
     if (n === 1) {
       setOpen(true);
       setPhase('progress');
+      setLinesGone(false);
       if (shownRef.current === 0) setShown(1);
     }
   };
@@ -202,7 +210,9 @@ export function useNotebookExport(): {
   function renderSheet(): ReactNode {
     let title: string;
     let titleIcon: ReactNode;
-    let body: ReactNode;
+    // What happened, inside the card; nothing while it saves.
+    let body: ReactNode = null;
+    let under: ReactNode = null;
     let buttons: PairButton[];
 
     if (phase === 'failed' && failure) {
@@ -239,7 +249,7 @@ export function useNotebookExport(): {
               : []),
           ];
       body = (
-        <FileCard
+        <FileRows
           name={exportFileName(language, todayIso())}
           problem={
             read
@@ -262,7 +272,7 @@ export function useNotebookExport(): {
                   : 'settings:sheetExport.pickHint',
             )}
           </Text>
-        </FileCard>
+        </FileRows>
       );
     } else if (phase === 'saved' && saved) {
       const shareNow = async () => {
@@ -296,50 +306,52 @@ export function useNotebookExport(): {
       ];
       buttons = maybe.filter((b): b is PairButton => b !== null);
       body = (
-        <>
-          <FileCard name={saved.fileName}>
-            <View style={styles.folderRow}>
-              <View style={styles.iconSlot}>
-                <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
-              </View>
-              <View style={styles.fileText}>
-                <Text
-                  style={[styles.folderText, centredFolder, { color: colors.textPrimary }]}
-                  numberOfLines={1}
-                >
-                  {saved.folder
-                    ? folderLine(
-                        (folder) => t('settings:sheetExport.folder', { folder }),
-                        saved.folder,
-                        language,
-                      )
-                    : t('settings:sheetExport.folderPicked')}
-                </Text>
-              </View>
-              <Pressable
-                onPress={save.isPending ? undefined : () => run({ pick: true })}
-                accessibilityRole="button"
-                accessibilityLabel={t('settings:sheetExport.changeFolder')}
-                hitSlop={CHANGE_SLOP}
-                style={({ pressed }) => [
-                  styles.change,
-                  { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Icon name="pen" size={14} color={colors.textPrimary} />
-                <Text style={[styles.changeText, centredChange, { color: colors.textPrimary }]}>
-                  {t('settings:sheetExport.change')}
-                </Text>
-              </Pressable>
+        <FileRows name={saved.fileName}>
+          <View style={styles.folderRow}>
+            <View style={styles.iconSlot}>
+              <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
             </View>
-          </FileCard>
-          {opens === false ? (
+            <View style={styles.fileText}>
+              <Text
+                style={[styles.folderText, centredFolder, { color: colors.textPrimary }]}
+                numberOfLines={1}
+              >
+                {saved.folder
+                  ? folderLine(
+                      (folder) => t('settings:sheetExport.folder', { folder }),
+                      saved.folder,
+                      language,
+                    )
+                  : t('settings:sheetExport.folderPicked')}
+              </Text>
+            </View>
+            <Pressable
+              onPress={save.isPending ? undefined : () => run({ pick: true })}
+              accessibilityRole="button"
+              accessibilityLabel={t('settings:sheetExport.changeFolder')}
+              hitSlop={CHANGE_SLOP}
+              style={({ pressed }) => [
+                styles.change,
+                { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Icon name="pen" size={14} color={colors.textPrimary} />
+              <Text style={[styles.changeText, centredChange, { color: colors.textPrimary }]}>
+                {t('settings:sheetExport.change')}
+              </Text>
+            </Pressable>
+          </View>
+        </FileRows>
+      );
+      if (opens === false) {
+        under = (
+          <FadeIn duration={FADE_MS} reduceMotion={reduceMotion}>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
               {t('settings:sheetExport.noOpener')}
             </Text>
-          ) : null}
-        </>
-      );
+          </FadeIn>
+        );
+      }
     } else {
       title = t('settings:sheetExport.savingTitle');
       titleIcon = <Spinner reduceMotion={reduceMotion} color={colors.textPrimary} />;
@@ -359,62 +371,30 @@ export function useNotebookExport(): {
           disabled: true,
         },
       ];
-      const lines = [
-        t('settings:sheetExport.stepRead'),
-        t('settings:sheetExport.stepBuild'),
-        writeFolder
-          ? folderLine(
-              (folder) => t('settings:sheetExport.stepWrite', { folder }),
-              writeFolder,
-              language,
-            )
-          : t('settings:sheetExport.stepWriteHere'),
-      ];
-      body = (
-        <Card style={[styles.card, styles.steps]}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {/* Only the lines reached so far: the next one fades in under the one just
-                ticked (Zaki, Dec 25); the card keeps room for all three from the start. */}
-            {lines.slice(0, shown).map((line, i) => {
-              const now = i + 1 === shown;
-              return (
-                <FadeIn key={line} reduceMotion={reduceMotion}>
-                  <View style={styles.stepRow}>
-                    <View style={styles.iconSlot}>
-                      {now ? (
-                        <Spinner reduceMotion={reduceMotion} color={colors.textPrimary} />
-                      ) : (
-                        <FadeIn reduceMotion={reduceMotion}>
-                          <Icon name="checkCircle" size={STEP_ICON} color={colors.success} />
-                        </FadeIn>
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        styles.stepText,
-                        now && styles.stepNow,
-                        centredStep,
-                        { color: colors.textPrimary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {line}
-                    </Text>
-                  </View>
-                </FadeIn>
-              );
-            })}
-          </View>
-        </Card>
-      );
     }
+
+    // The lines stay over the result while they fade away from it.
+    const progressing = body === null;
+    const showLines = progressing || (shown > 0 && !linesGone && !reduceMotion);
+    const lines = [
+      t('settings:sheetExport.stepRead'),
+      t('settings:sheetExport.stepBuild'),
+      writeFolder
+        ? folderLine(
+            (folder) => t('settings:sheetExport.stepWrite', { folder }),
+            writeFolder,
+            language,
+          )
+        : t('settings:sheetExport.stepWriteHere'),
+    ];
 
     return (
       <BottomSheet
         visible={open}
         title={title}
+        titleFadeMs={progressing || reduceMotion ? undefined : FADE_MS}
         titleIcon={
-          <FadeIn key={`icon-${phase}`} reduceMotion={reduceMotion}>
+          <FadeIn key={`icon-${phase}`} duration={FADE_MS} reduceMotion={reduceMotion}>
             {titleIcon}
           </FadeIn>
         }
@@ -424,20 +404,80 @@ export function useNotebookExport(): {
         card={false}
         footerGap={spacing.space3}
         errorText={phase === 'saved' ? note : null}
-        confirm={buttons.length > 0 ? <Pair buttons={buttons} /> : undefined}
+        confirm={
+          buttons.length > 0 ? (
+            // From the faded look of the saving state, so they brighten instead of switching.
+            <FadeIn
+              key={`buttons-${phase}`}
+              duration={FADE_MS}
+              reduceMotion={reduceMotion}
+              from={progressing ? 1 : DIMMED}
+            >
+              <Pair buttons={buttons} />
+            </FadeIn>
+          ) : undefined
+        }
       >
-        <FadeIn key={`body-${phase}`} reduceMotion={reduceMotion}>
-          {body}
-        </FadeIn>
+        {/* One card all along: its background stays while what is inside cross-fades. */}
+        <Card style={styles.card}>
+          {body ? (
+            <FadeIn key={`body-${phase}`} duration={FADE_MS} reduceMotion={reduceMotion}>
+              <View style={styles.cardInner}>{body}</View>
+            </FadeIn>
+          ) : null}
+          {showLines ? (
+            <FadeAway key="lines" away={!progressing} onGone={() => setLinesGone(true)}>
+              <View style={[styles.cardInner, styles.steps]}>
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {/* Only the lines reached so far: the next one rises in under the one just
+                      ticked (Zaki, Dec 25 and 31); the card keeps room for all three. */}
+                  {lines.slice(0, shown).map((line, i) => {
+                    const now = i + 1 === shown;
+                    return (
+                      <FadeIn
+                        key={i}
+                        duration={FADE_MS}
+                        rise={LINE_RISE}
+                        reduceMotion={reduceMotion}
+                      >
+                        <View style={styles.stepRow}>
+                          <StepMark
+                            done={!now}
+                            reduceMotion={reduceMotion}
+                            color={colors.textPrimary}
+                          />
+                          <Text
+                            style={[
+                              styles.stepText,
+                              now && styles.stepNow,
+                              centredStep,
+                              { color: colors.textPrimary },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {line}
+                          </Text>
+                        </View>
+                      </FadeIn>
+                    );
+                  })}
+                </View>
+              </View>
+            </FadeAway>
+          ) : null}
+        </Card>
+        {under}
       </BottomSheet>
     );
   }
 }
 
 const STAGES: ExportStage[] = ['read', 'build', 'write'];
-/** Each line stays at least this long, so it can be read (Zaki, Dec 25). */
-export const STAGE_MS = 400;
-const FADE_MS = 200;
+/** Each line stays at least this long, so the steps don't rush by (Zaki, Dec 25 and 31). */
+export const STAGE_MS = 700;
+export const FADE_MS = 350;
+/** How far a new line comes up as it fades in: 24px on a 1080-wide screen. */
+const LINE_RISE = 8;
 const STEP_ICON = 20;
 
 /** The phone's "remove animations" setting. */
@@ -457,20 +497,99 @@ function useReduceMotion(): boolean {
   return reduce;
 }
 
-/** Fades its content in once, over 200 ms; at once with reduced motion. */
-function FadeIn({ children, reduceMotion }: { children: ReactNode; reduceMotion: boolean }) {
-  const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+/** Fades what it holds away when `away`, laid over what comes in its place. */
+function FadeAway({
+  away,
+  onGone,
+  children,
+}: {
+  away: boolean;
+  onGone: () => void;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  const [opacity] = useState(() => new Animated.Value(1));
+  const gone = useRef(onGone);
   useEffect(() => {
-    if (reduceMotion) return;
+    gone.current = onGone;
+  });
+  useEffect(() => {
+    if (!away) {
+      opacity.setValue(1);
+      return;
+    }
     const animation = Animated.timing(opacity, {
-      toValue: 1,
+      toValue: 0,
       duration: FADE_MS,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
-    animation.start();
+    animation.start(({ finished }) => {
+      if (finished) gone.current();
+    });
     return () => animation.stop();
-  }, [opacity, reduceMotion]);
-  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
+  }, [away, opacity]);
+  return (
+    <Animated.View
+      style={[away && styles.over, { opacity }]}
+      pointerEvents={away ? 'none' : 'auto'}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A line's mark: the spinner, then the tick fading in over its place while it fades out. */
+function StepMark({
+  done,
+  reduceMotion,
+  color,
+}: {
+  done: boolean;
+  reduceMotion: boolean;
+  color: string;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const [tick] = useState(() => new Animated.Value(done ? 1 : 0));
+  // The spinner is taken away once the tick covers it.
+  const [ticked, setTicked] = useState(done);
+  useEffect(() => {
+    if (!done) return;
+    if (reduceMotion) {
+      tick.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(tick, {
+      toValue: 1,
+      duration: FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setTicked(true);
+    });
+    return () => animation.stop();
+  }, [done, reduceMotion, tick]);
+  return (
+    <View style={styles.mark}>
+      {done && (ticked || reduceMotion) ? null : (
+        <Animated.View
+          style={[
+            styles.markFill,
+            { opacity: tick.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
+          ]}
+        >
+          <Spinner reduceMotion={reduceMotion} color={color} />
+        </Animated.View>
+      )}
+      {done ? (
+        <Animated.View style={[styles.markFill, { opacity: tick }]}>
+          <Icon name="checkCircle" size={STEP_ICON} color={colors.success} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
 }
 
 /** The turning ring of the line being done; a still ring with reduced motion. */
@@ -520,11 +639,11 @@ function Pair({ buttons }: { buttons: PairButton[] }) {
 }
 
 /**
- * The file card (look 2 of export-sheets-3-looks.png, made smaller, name only, no square behind
+ * The file card's rows (look 2 of export-sheets-3-looks.png, made smaller, name only, no square behind
  * the icon; Zaki, Dec 25): the spreadsheet icon and the file's name, then a line under a divider.
  * Saved: green icon. Failed: grey icon and a short red line under the name.
  */
-function FileCard({
+function FileRows({
   name,
   problem,
   children,
@@ -538,7 +657,7 @@ function FileCard({
   // Beside the file's icon; with the red line under it, the two are centred as they are.
   const centred = useCentredLabel(14);
   return (
-    <Card style={styles.card}>
+    <>
       <View style={styles.fileRow}>
         <View style={styles.iconSlot}>
           <Icon
@@ -566,7 +685,7 @@ function FileCard({
       </View>
       <View style={[styles.divider, { backgroundColor: colors.divider }]} />
       {children}
-    </Card>
+    </>
   );
 }
 
@@ -574,12 +693,17 @@ const useStyles = createStyles((t) => ({
   pair: { flexDirection: 'row', gap: spacing.space3 },
   // As tall as the saved file card (48 + 1 + 48), so the fade into it doesn't move anything.
   steps: { minHeight: 97, justifyContent: 'flex-start', paddingVertical: spacing.space1 },
+  over: { position: 'absolute', top: 0, left: 0, right: 0 },
+  mark: { width: 24, height: STEP_ICON },
+  markFill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.space2, minHeight: 29 },
   stepText: { flex: 1, fontFamily: t.fontFamily, fontSize: 14, lineHeight: 20 },
   stepNow: { fontWeight: t.typography.bodyStrong.fontWeight },
   stepDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   slot: { flex: 1 },
-  card: { marginHorizontal: spacing.space4, paddingHorizontal: spacing.space3 },
+  card: { marginHorizontal: spacing.space4 },
+  // The card's side padding, on what is inside, so the fading lines sit exactly where they were.
+  cardInner: { paddingHorizontal: spacing.space3 },
   fileRow: {
     flexDirection: 'row',
     alignItems: 'center',

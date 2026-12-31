@@ -4,7 +4,14 @@
 // Done; a failed save keeps the frame, filled button first. Leaving the picker shows nothing.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BottomSheet } from '@/components/BottomSheet';
@@ -12,7 +19,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { displayFileName } from '@/features/sheetExport/exportFolder';
-import { useNotebookExport } from '@/features/sheetExport/NotebookSheet';
+import { FADE_MS, STAGE_MS, useNotebookExport } from '@/features/sheetExport/NotebookSheet';
 import i18n from '@/i18n';
 import { SheetExportError } from '@/services/sheetExport/sheetExportService';
 
@@ -119,9 +126,9 @@ afterEach(async () => {
   await i18n.changeLanguage('ar');
 });
 
-// Each line of the saving state stays 400 ms: time is moved on by hand.
+// Each line of the saving state stays 700 ms: time is moved on by hand.
 // React renders (and schedules the next line) between small steps of time.
-const settle = async (ms = 2000) => {
+const settle = async (ms = 3000) => {
   for (let passed = 0; passed <= ms; passed += 50) {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(Math.min(50, ms));
@@ -182,15 +189,61 @@ test('while it saves: the sheet shows the lines one after another, then fades in
   // The buttons to come are there already, faded, so nothing moves at the end.
   expect(tree.root.findAllByType(Button).map((b) => b.props.disabled)).toEqual([true, true]);
   expect(tree.root.findAllByType(Button).map((b) => b.props.icon)).toEqual(['share', undefined]);
-  await settle(400);
+  await settle(STAGE_MS);
   expect(texts()).toEqual(expect.arrayContaining([k('stepRead'), k('stepBuild')]));
   expect(texts()).not.toContain(kf('stepWrite', 'Documents'));
-  await settle(400);
+  await settle(STAGE_MS);
   expect(texts()).toContain(kf('stepWrite', 'Documents'));
   expect(texts()).not.toContain(k('savedTitle'));
-  await settle(400);
+  await settle(STAGE_MS);
   expect(texts()).toContain(k('savedTitle'));
   expect(tree.root.findByType(BottomSheet).props.cancelDisabled).toBe(false);
+});
+
+// Zaki, Dec 31: the steps don't rush; a tick covers its spinner; the result comes in over the lines.
+test('a tick fades in over its spinner, then the lines fade away from over the result', async () => {
+  // A native-driven animation ends at once in tests; on the JS driver it takes its time.
+  const timing = Animated.timing;
+  jest
+    .spyOn(Animated, 'timing')
+    .mockImplementation((value, config) => timing(value, { ...config, useNativeDriver: false }));
+  mockExport.mockResolvedValue(saved);
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle(0);
+  const spinners = () => tree.root.findAllByType(ActivityIndicator).length;
+  const ticks = () => icons().filter((n) => n === 'checkCircle').length;
+  // The title's spinner and the first line's.
+  expect([spinners(), ticks()]).toEqual([2, 0]);
+  await settle(STAGE_MS - 100);
+  expect(texts()).not.toContain(k('stepBuild'));
+  await settle(100);
+  // Mid-fade: the first line's spinner is still under its tick.
+  expect([spinners(), ticks()]).toEqual([3, 1]);
+  await settle(FADE_MS);
+  expect([spinners(), ticks()]).toEqual([2, 1]);
+  for (let i = 0; i < 100 && !texts().includes(k('savedTitle')); i++) {
+    await act(async () => void (await jest.advanceTimersByTimeAsync(20)));
+  }
+  // The result is there with the lines still over it, on their way out.
+  expect(texts()).toEqual(expect.arrayContaining([k('change'), k('stepRead')]));
+  await settle(FADE_MS);
+  expect(texts()).not.toContain(k('stepRead'));
+  expect(texts()).toContain(k('change'));
+  jest.restoreAllMocks();
+});
+
+test('with “remove animations” on, the result replaces the lines at once', async () => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  mockExport.mockResolvedValue(saved);
+  await open();
+  await press(() => exportRow().props.onPress());
+  for (let i = 0; i < 200 && !texts().includes(k('savedTitle')); i++) {
+    await act(async () => void (await jest.advanceTimersByTimeAsync(20)));
+  }
+  expect(texts()).toContain(k('change'));
+  expect(texts()).not.toContain(k('stepRead'));
+  jest.restoreAllMocks();
 });
 
 test('export saves at once: the file card, a small Change, Share and Open side by side, no Done', async () => {
