@@ -75,11 +75,11 @@ Outside it: inputs (`TextInput`, `SearchInput`) and a block of lines lowered as 
 (`FormSelector`) keep the hooks in `opticalCentring.ts`, and Home's "Link account" line has its own
 amount.
 
-## A selected choice in a sheet
+## A list you choose from, in a sheet
 
-A list of choices whose selected one is highlighted is built from `HighlightRow`, never its own
-row: the highlight, the flag or icon, the body of the words and the digits of the value share one
-middle. Sizes are `highlightRow` in the theme tokens.
+Rows are `choiceRow.height` (44) with full-width dividers, and the chosen one has the tick. A
+name goes through `IconWords` with `middle="body"` and a count or code with `middle="digits"`, so
+they share the middle of the flag, icon or tick. Its sheet is `compact`.
 
 No scroll bar shows anywhere in the app: lists and scrolling screens are `AppFlatList` and
 `AppScrollView`, never React Native's own.

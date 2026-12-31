@@ -149,6 +149,7 @@ export function OccasionForm({
                 errorText={fieldState.error?.message && t(fieldState.error.message)}
               />
               <CardSheet
+                compact
                 visible={sheet === 'type'}
                 title={t('form.typeSheetTitle')}
                 closeAccessibilityLabel={t('form.close')}
