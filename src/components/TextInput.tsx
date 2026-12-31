@@ -17,6 +17,7 @@ import {
   createStyles,
   hairlineWidth,
   icon,
+  latinDrop,
   radius,
   spacing,
   useColors,
@@ -90,6 +91,12 @@ export function TextInput({
   // One line beside an icon or a dial code. A note's icon sits on its first line and stays.
   const beside = presentation === 'grouped' && !rest.multiline && Boolean(leading ?? leadingIcon);
   const centredInput = useCentredLabel(typography.body.fontSize);
+  // English typed words sit above their placeholder; beside an icon they come down to it.
+  const typedDrop = !isArabic &&
+    beside &&
+    !leading && {
+      transform: [{ translateY: latinDrop.typedBesideIcon }],
+    };
   const centredPlaceholder = useCentredLabel(typography.secondary.fontSize);
   const edgeRadii = useGroupEdgeRadii();
   const { i18n } = useTranslation();
@@ -122,6 +129,7 @@ export function TextInput({
           { color: colors.textPrimary },
           presentation === 'grouped' && !rest.multiline && styles.groupedInput,
           beside && centredInput,
+          typedDrop,
           presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
           // Pin the value to the screen's start edge: Android aligns by the value's first strong
           // character, so a Latin name in an RTL grouped row would jump to the far edge. With
