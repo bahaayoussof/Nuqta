@@ -183,9 +183,8 @@ export const radius = {
 
 /** A row of a list you choose from, in a sheet: a filter, a person, a country (Zaki, Dec 31). */
 export const choiceRow = {
-  height: 44,
-  /** A filter's few rows: 44 read as too small (Zaki, Dec 31). */
-  filterHeight: 48,
+  // 44 read as too small on the phone (Zaki, Dec 31).
+  height: 48,
 } as const;
 
 // ---------------------------------------------------------------------------

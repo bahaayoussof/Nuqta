@@ -43,8 +43,6 @@ export interface OptionListProps<T extends string> {
    * scrolls by itself, so its sheet must not (`CardSheet scrolls={false}`; audit Dec 24, #35).
    */
   virtualized?: boolean;
-  /** A filter's rows stand taller than the other choice lists'. */
-  filter?: boolean;
 }
 
 export function OptionList<T extends string>({
@@ -52,7 +50,6 @@ export function OptionList<T extends string>({
   selected,
   onSelect,
   virtualized = false,
-  filter = false,
 }: OptionListProps<T>) {
   const styles = useStyles();
   const colors = useColors();
@@ -75,7 +72,6 @@ export function OptionList<T extends string>({
         accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
         style={({ pressed }) => [
           styles.row,
-          filter && styles.filterRow,
           index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
           pressed && !disabled && { backgroundColor: colors.surfaceSubtle },
           disabled && styles.disabled,
@@ -141,13 +137,10 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    // One line stands 44; a name with a caption under it takes what its two lines need.
+    // One line stands `choiceRow.height`; a name with a caption under it takes what its two lines need.
     minHeight: choiceRow.height,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space1,
-  },
-  filterRow: {
-    minHeight: choiceRow.filterHeight,
   },
   // `flex-start`: Text children keep the language start edge in RTL (bug-035).
   text: {

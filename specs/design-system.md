@@ -77,8 +77,7 @@ amount.
 
 ## A list you choose from, in a sheet
 
-Rows are `choiceRow.height` (44; a filter's are `filterHeight`, 48) with full-width dividers, and
-the chosen one has the tick. A
+Rows are `choiceRow.height` (48) with full-width dividers, and the chosen one has the tick. A
 name goes through `IconWords` with `middle="body"` and a count or code with `middle="digits"`, so
 they share the middle of the flag, icon or tick. Its sheet is `compact`.
 
