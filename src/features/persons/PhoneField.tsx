@@ -16,6 +16,7 @@ import {
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
+import { IconWords } from '@/components/IconWords';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
@@ -189,14 +190,15 @@ export function PhoneField({
         {/* Between rows of one card only: nothing above a card's first row or below its last. */}
         {item.first ? null : <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
         <Text style={styles.flag}>{countryFlag(code)}</Text>
-        <Text
+        <IconWords
+          keepDeepTail
           numberOfLines={1}
           ellipsizeMode="tail"
           style={[styles.name, selected && styles.selectedName, { color: colors.textPrimary }]}
         >
           {name}
-        </Text>
-        <Text style={[styles.dial, { color: colors.textSecondary }]}>{ltr(dial)}</Text>
+        </IconWords>
+        <IconWords style={[styles.dial, { color: colors.textSecondary }]}>{ltr(dial)}</IconWords>
         {selected ? (
           <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
         ) : null}

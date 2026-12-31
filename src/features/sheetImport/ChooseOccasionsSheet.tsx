@@ -6,6 +6,7 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { BottomSheet } from '@/components/BottomSheet';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
+import { IconWords } from '@/components/IconWords';
 import { OccasionCaption } from '@/components/OccasionCaption';
 import { countForm } from '@/lib/countForm';
 import { formatCalendarDate } from '@/lib/dates';
@@ -348,10 +349,19 @@ function Head({
               hitSlop={spacing.space3}
               style={styles.choice}
             >
-              <Text style={[styles.caption, { color: colors.success }]}>
+              <IconWords
+                keepDeepTail
+                end={
+                  <Icon
+                    name="chevronDown"
+                    size={icon.size - spacing.space3}
+                    color={colors.success}
+                  />
+                }
+                style={[styles.caption, { color: colors.success }]}
+              >
                 {t(createNew ? 'sheetImport.occasions.createNew' : 'sheetImport.occasions.addInto')}
-              </Text>
-              <Icon name="chevronDown" size={icon.size - spacing.space3} color={colors.success} />
+              </IconWords>
             </Pressable>
           ) : null}
         </View>

@@ -17,7 +17,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { FadeIn } from '@/components/FadeIn';
 import { Icon, type IconName } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
+import { IconWords } from '@/components/IconWords';
 import { displayFileName, folderLine } from '@/features/sheetExport/exportFolder';
 import { exportFileName } from '@/features/sheetExport/notebookExport';
 import { todayIso } from '@/lib/dates';
@@ -56,10 +56,6 @@ export function useNotebookExport(): {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
   const colors = useColors();
-  // Words beside an icon or the spinner; the sizes are `folderText`'s, `changeText`'s and `stepText`'s.
-  const centredFolder = useCentredLabel(13);
-  const centredChange = useCentredLabel(12.5);
-  const centredStep = useCentredLabel(14);
   const reduceMotion = useReduceMotion();
   const language = i18n.language === 'en' ? 'en' : 'ar';
 
@@ -312,8 +308,8 @@ export function useNotebookExport(): {
               <Icon name="folder" size={FOLDER_ICON} color={colors.textSecondary} />
             </View>
             <View style={styles.fileText}>
-              <Text
-                style={[styles.folderText, centredFolder, { color: colors.textPrimary }]}
+              <IconWords
+                style={[styles.folderText, { color: colors.textPrimary }]}
                 numberOfLines={1}
               >
                 {saved.folder
@@ -323,7 +319,7 @@ export function useNotebookExport(): {
                       language,
                     )
                   : t('settings:sheetExport.folderPicked')}
-              </Text>
+              </IconWords>
             </View>
             <Pressable
               onPress={save.isPending ? undefined : () => run({ pick: true })}
@@ -335,10 +331,12 @@ export function useNotebookExport(): {
                 { borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Icon name="pen" size={14} color={colors.textPrimary} />
-              <Text style={[styles.changeText, centredChange, { color: colors.textPrimary }]}>
+              <IconWords
+                icon={<Icon name="pen" size={14} color={colors.textPrimary} />}
+                style={[styles.changeText, { color: colors.textPrimary }]}
+              >
                 {t('settings:sheetExport.change')}
-              </Text>
+              </IconWords>
             </Pressable>
           </View>
         </FileRows>
@@ -446,17 +444,16 @@ export function useNotebookExport(): {
                             reduceMotion={reduceMotion}
                             color={colors.textPrimary}
                           />
-                          <Text
+                          <IconWords
                             style={[
                               styles.stepText,
                               now && styles.stepNow,
-                              centredStep,
                               { color: colors.textPrimary },
                             ]}
                             numberOfLines={1}
                           >
                             {line}
-                          </Text>
+                          </IconWords>
                         </View>
                       </FadeIn>
                     );
@@ -654,8 +651,6 @@ function FileRows({
 }) {
   const styles = useStyles();
   const colors = useColors();
-  // Beside the file's icon; with the red line under it, the two are centred as they are.
-  const centred = useCentredLabel(14);
   return (
     <>
       <View style={styles.fileRow}>
@@ -667,17 +662,17 @@ function FileRows({
           />
         </View>
         <View style={styles.fileText}>
-          <Text
+          <IconWords
+            stacked={Boolean(problem)}
             style={[
               styles.fileName,
-              !problem && centred,
               { color: problem ? colors.textSecondary : colors.textPrimary },
             ]}
             numberOfLines={2}
             accessibilityLabel={name}
           >
             {displayFileName(name)}
-          </Text>
+          </IconWords>
           {problem ? (
             <Text style={[styles.problem, { color: colors.error }]}>{problem}</Text>
           ) : null}

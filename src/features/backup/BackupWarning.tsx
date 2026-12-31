@@ -2,11 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
-import { createStyles, radius, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { IconWords } from '@/components/IconWords';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { dueWarning, warningFor } from '@/services/backup/backupHealth';
 import {
   getBackupState,
@@ -36,7 +36,6 @@ import { backupStateKey, useBackupState } from './useBackup';
  */
 export function BackupWarning() {
   const styles = useStyles();
-  const centred = useCentredLabel(useLanguageTokens().typography.body.fontSize);
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -118,7 +117,7 @@ export function BackupWarning() {
     >
       <Icon name="alert" color={colors.warning} />
       <View style={styles.textSlot}>
-        <Text style={[styles.text, centred, { color: colors.textPrimary }]}>{message}</Text>
+        <IconWords style={[styles.text, { color: colors.textPrimary }]}>{message}</IconWords>
       </View>
     </Pressable>
   );

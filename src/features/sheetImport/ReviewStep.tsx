@@ -4,16 +4,9 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CardSheet } from '@/components/CardSheet';
 import { Icon } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
+import { IconWords } from '@/components/IconWords';
 import { OptionList } from '@/components/OptionList';
-import {
-  createStyles,
-  hairlineWidth,
-  icon,
-  spacing,
-  useColors,
-  useLanguageTokens,
-} from '@/theme/tokens';
+import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 import { countForm } from '@/lib/countForm';
@@ -60,8 +53,15 @@ export function GroupHeading({
             hitSlop={{ top: 14, bottom: 14, left: spacing.space3, right: spacing.space3 }}
             style={({ pressed }) => [styles.choice, pressed && styles.dim]}
           >
-            <Text style={[styles.caption, { color: choiceColor }]}>{labels[mode]}</Text>
-            <Icon name="chevronDown" size={icon.size - spacing.space2} color={choiceColor} />
+            <IconWords
+              keepDeepTail
+              end={
+                <Icon name="chevronDown" size={icon.size - spacing.space2} color={choiceColor} />
+              }
+              style={[styles.caption, { color: choiceColor }]}
+            >
+              {labels[mode]}
+            </IconWords>
           </Pressable>
           <CardSheet
             visible={choosing}
@@ -227,7 +227,6 @@ export const ReviewRow = memo(function ReviewRow({
   const colors = useColors();
   const { t, i18n } = useTranslation();
   // The occasion's name sits beside its icon, so it is brought down to the icon's middle.
-  const besideIcon = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
   const language = i18n.language === 'en' ? 'en' : 'ar';
   const blocked = issue !== null || sharedName;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
@@ -301,18 +300,19 @@ export const ReviewRow = memo(function ReviewRow({
         </Text>
         {occasion !== undefined ? (
           <View style={[styles.occasion, !ticked && styles.dim]}>
-            <Icon name="calendar" size={icon.size - spacing.space3} color={colors.textSecondary} />
-            <Text
+            <IconWords
+              icon={
+                <Icon
+                  name="calendar"
+                  size={icon.size - spacing.space3}
+                  color={colors.textSecondary}
+                />
+              }
               numberOfLines={1}
-              style={[
-                styles.caption,
-                styles.occasionName,
-                besideIcon,
-                { color: colors.textSecondary },
-              ]}
+              style={[styles.caption, styles.occasionName, { color: colors.textSecondary }]}
             >
               {occasion}
-            </Text>
+            </IconWords>
           </View>
         ) : null}
         {lostOccasion !== undefined ? (

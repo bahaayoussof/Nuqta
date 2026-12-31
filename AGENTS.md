@@ -35,3 +35,8 @@ Summary — full rules live in the constitution, not here:
 - `src/services/` — data: `db/` (SQLite), repositories, `backup/`, `sheetImport/`, `diagnostics/`.
 - `src/lib/` — plain helpers (money, dates, search, phone). `src/types/`, `src/i18n/`, `src/dev/` as named.
 - When a feature's component starts being used by a second feature, move it to `src/components/`.
+
+## Words beside an icon
+
+Use `IconWords` (`src/components/IconWords.tsx`), never a bare `Text`, so that Arabic sits on the
+icon's middle. See `specs/design-system.md`.

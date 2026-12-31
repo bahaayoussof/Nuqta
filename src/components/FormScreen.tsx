@@ -12,6 +12,7 @@ import { AppScrollView } from './AppScrollView';
 import { Button } from './Button';
 import { SaveAttempts } from './errorInView';
 import { Icon, type IconName } from './Icon';
+import { IconWords } from './IconWords';
 import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
 
 /**
@@ -133,10 +134,13 @@ export function FormScreen({
 
         {note ? (
           <View style={styles.note}>
-            <Icon name="info" size={icon.size - spacing.space2} color={colors.textMuted} />
-            <Text style={[styles.caption, styles.noteText, { color: colors.textMuted }]}>
+            <IconWords
+              keepDeepTail
+              icon={<Icon name="info" size={icon.size - spacing.space2} color={colors.textMuted} />}
+              style={[styles.caption, styles.noteText, { color: colors.textMuted }]}
+            >
               {note}
-            </Text>
+            </IconWords>
           </View>
         ) : null}
       </AppScrollView>

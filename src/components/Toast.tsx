@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, PanResponder, Text, View } from 'react-native';
+import { Animated, PanResponder, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 
 import { Icon, type IconName } from './Icon';
+import { IconWords } from './IconWords';
 import { createStyles, elevation, radius, spacing, useElevationScheme } from '@/theme/tokens';
 
 /**
@@ -208,9 +209,9 @@ export function Toast({ visible, message, variant = 'success', onDismiss }: Toas
       </View>
 
       <View style={styles.textBlock}>
-        <Text style={[styles.message, { color: BODY_COLOR }]} numberOfLines={2}>
+        <IconWords keepDeepTail style={[styles.message, { color: BODY_COLOR }]} numberOfLines={2}>
           {message}
-        </Text>
+        </IconWords>
       </View>
     </Animated.View>
   );
