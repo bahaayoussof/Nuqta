@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
+import { useCentredButtonWords } from './opticalCentring';
 import {
   appMark,
   componentSize,
@@ -12,6 +13,7 @@ import {
   spacing,
   useColors,
   useElevationScheme,
+  useLanguageTokens,
 } from '@/theme/tokens';
 import { DIMMED, fade } from '@/theme/fade';
 
@@ -57,6 +59,7 @@ export function HoldToConfirmButton({
   const isRtl = i18n.dir(i18n.language) === 'rtl';
   const styles = useStyles();
   const colors = useColors();
+  const words = useCentredButtonWords(useLanguageTokens().typography.bodyStrong.fontSize);
   const isLight = useElevationScheme() === 'light';
   const [progress] = useState(() => new Animated.Value(0));
   // The inside of the border: the fill grows to it, and the white label is laid out on it.
@@ -103,7 +106,7 @@ export function HoldToConfirmButton({
   const baseBg = isPrimary ? colors.sheetCard : 'transparent';
   const fillStyle = { backgroundColor: fillColor };
   const labelText = (color: string) => (
-    <Text numberOfLines={1} style={[styles.label, { color }]}>
+    <Text numberOfLines={1} style={[styles.label, words, { color }]}>
       {label}
     </Text>
   );

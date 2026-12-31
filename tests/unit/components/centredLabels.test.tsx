@@ -5,6 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { CountedTitle } from '@/components/CountedTitle';
 import { FilterPill } from '@/components/FilterSheet';
 import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
@@ -107,12 +108,28 @@ test('the tag in a list of options and the tab on the receipt', async () => {
       onSelect={noop}
     />
   );
-  // The row's own label is not in a box: it stays.
-  expect((await lifts(list, 'ar', 1)).map((l) => l.move)).toEqual([0, 12 * 0.75 * 0.16]);
+  // The row's own label comes down too: it shares the row with the icon and the tick.
+  const [label, tag] = (await lifts(list, 'ar', 1)).map((l) => l.move);
+  expect(label).toBeCloseTo(15 * 0.12);
+  expect(tag).toBeCloseTo(12 * 0.12);
   const tab = await lifts(<ReceiptDirectionTab {...direction} />, 'ar', 1);
   expect(tab.map((l) => l.move)).toEqual([13 * 0.75 * 0.16, 13 * 0.75 * 0.16]);
 });
 
-test('a button with no icon stays', async () => {
-  expect((await lifts(<Button label="حفظ" />, 'ar', 1)).map((l) => l.move)).toEqual([0]);
+test.each([
+  ['default', <Button key="d" label="حفظ" />, 15],
+  ['compact', <Button key="c" label="حفظ" size="compact" />, 13],
+])('a %s button with no icon: its words are lowered a little', async (_, el, size) => {
+  const [label] = await lifts(el, 'ar', 1);
+  expect(label.move).toBeCloseTo(size * 0.06);
+  expect((await lifts(el, 'en', 1)).map((l) => l.move)).toEqual([0]);
+});
+
+// Zaki, Dec 31: «المعاملات» sat above its badge and the buttons on the same row.
+test("a list's title comes down beside its badge, and the number stays centred", async () => {
+  const title = <CountedTitle title="المعاملات" count={3} />;
+  const moves = (await lifts(title, 'ar', 1)).map((l) => l.move);
+  expect(moves[0]).toBeCloseTo(15 * 0.12);
+  expect(moves[1]).toBeCloseTo(12 * 0.16);
+  expect((await lifts(title, 'en', 1)).map((l) => l.move)).toEqual([0, 0]);
 });

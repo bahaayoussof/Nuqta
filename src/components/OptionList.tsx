@@ -51,7 +51,11 @@ export function OptionList<T extends string>({
 }: OptionListProps<T>) {
   const styles = useStyles();
   const colors = useColors();
-  const centredTag = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
+  const { typography } = useLanguageTokens();
+  const centredTag = useCentredLabel(typography.caption.fontSize);
+  // Beside the icon and the tick. With a caption under it, the two lines are centred as they are.
+  const centredLabel = useCentredLabel(typography.body.fontSize);
+  const centredCount = useCentredLabel(typography.secondary.fontSize);
   const row = (
     { value, label, icon: iconName, caption, disabled, tag, count }: OptionListItem<T>,
     index: number,
@@ -82,6 +86,7 @@ export function OptionList<T extends string>({
             style={[
               styles.label,
               isSelected && styles.selectedLabel,
+              !caption && centredLabel,
               { color: colors.textPrimary },
             ]}
           >
@@ -99,7 +104,7 @@ export function OptionList<T extends string>({
           </View>
         ) : null}
         {count !== undefined ? (
-          <Text style={[styles.count, { color: colors.textMuted }]}>{count}</Text>
+          <Text style={[styles.count, centredCount, { color: colors.textMuted }]}>{count}</Text>
         ) : null}
         {isSelected ? (
           <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />

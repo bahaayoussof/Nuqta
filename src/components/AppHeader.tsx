@@ -16,6 +16,8 @@ import {
   useLanguageTokens,
 } from '@/theme/tokens';
 
+import { useCentredLabel } from './opticalCentring';
+
 /**
  * Shared AppHeader primitive (DESIGN.md §18). Consistent title alignment, back/close action,
  * safe-area handling, correct RTL behavior. Used by non-root sub-screens (e.g. Account/Profile,
@@ -94,8 +96,10 @@ export function AppHeader({
   const headerDividerStyle = useHeaderDivider();
   const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
-  const { fontFamily } = useLanguageTokens();
+  const { fontFamily, typography } = useLanguageTokens();
   const rtl = i18n.dir() === 'rtl';
+  // Beside the back or close button. The tab screens' titles have their own shift (`rootTitleShift`).
+  const centredTitle = useCentredLabel(typography.headline.fontSize);
 
   if (variant !== 'default') {
     // Directional back arrow mirrors with the app language (points right in Arabic); X does not.
@@ -132,7 +136,9 @@ export function AppHeader({
             <View
               style={[
                 styles.titleBlock,
-                variant === 'root' && fontFamily === 'Tajawal' && styles.rootTitleShift,
+                variant === 'root'
+                  ? fontFamily === 'Tajawal' && styles.rootTitleShift
+                  : centredTitle,
               ]}
             >
               <Text
@@ -189,7 +195,7 @@ export function AppHeader({
         </View>
 
         <Text
-          style={[styles.title, { color: colors.textPrimary }]}
+          style={[styles.title, centredTitle, { color: colors.textPrimary }]}
           numberOfLines={1}
           accessibilityRole="header"
         >

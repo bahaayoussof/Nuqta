@@ -177,7 +177,9 @@ export function Button({
   const besideIcon = useCentredLabel(
     (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
   );
-  const smallWords = useCentredButtonWords(typography.caption.fontSize);
+  const words = useCentredButtonWords(
+    (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
+  );
 
   return (
     <Pressable
@@ -240,7 +242,7 @@ export function Button({
             fullWidth && styles.fill,
             compact && styles.compactLabel,
             small && styles.smallLabel,
-            small && smallWords,
+            words,
             { color: textColor },
             loading && styles.unseen,
           ]}

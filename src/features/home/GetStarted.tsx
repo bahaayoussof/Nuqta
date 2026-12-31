@@ -6,7 +6,8 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from '@/components/FillSvg';
 import { Icon } from '@/components/Icon';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from '@/components/opticalCentring';
+import { createStyles, radius, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 
 /** The dot of a step sits in a box as high as the title's line. */
 const DOT = 22;
@@ -94,6 +95,8 @@ export function GetStarted({
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation('home');
+  // The words beside each ring, and the action beside them, move together.
+  const centred = useCentredLabel(useLanguageTokens().typography.bodyStrong.fontSize);
   const [enter] = useState(() => new Animated.Value(0));
   const [step] = useState(() => new Animated.Value(hasPerson ? 1 : 0));
   // Made at 0: before each turn the loop puts it back to what it was made with, and from 1 the
@@ -128,7 +131,7 @@ export function GetStarted({
         onPress={onPress}
         style={({ pressed }) => [styles.action, pressed && styles.pressed]}
       >
-        <Text style={[styles.actionText, { color: colors.textPrimary }]}>{label}</Text>
+        <Text style={[styles.actionText, centred, { color: colors.textPrimary }]}>{label}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -193,7 +196,7 @@ export function GetStarted({
             </View>
           </View>
           <View style={[styles.content, styles.gap]}>
-            <View style={styles.words}>
+            <View style={[styles.words, centred]}>
               <Text style={[styles.title, { color: colors.textPrimary }]}>
                 {t('getStarted.person.title')}
               </Text>
@@ -220,7 +223,7 @@ export function GetStarted({
             </View>
           </View>
           <View style={styles.content}>
-            <View style={styles.words}>
+            <View style={[styles.words, centred]}>
               <Animated.Text
                 style={[
                   styles.title,

@@ -21,7 +21,7 @@ function useLowered(fontSize: number, share: number, scales = true): ViewStyle |
 export const useCentredNumber = (fontSize: number) => useLowered(fontSize, 1);
 
 /**
- * For a small button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
+ * For a button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
  * the middle, "ادمج الاتنين" and "حاول تاني", whose tails reach lower, in it. This share leaves each
  * within a dp of the middle, measured by its drawn letters (Zaki, Dec 26).
  */
