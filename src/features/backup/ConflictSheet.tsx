@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { AppScrollView } from '@/components/AppScrollView';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
 import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 import { formatConflictTimestamp } from '@/lib/dates';
@@ -14,6 +16,7 @@ import {
   useBackupState,
   useConflictSheet,
 } from './useBackup';
+import { backupCountsList } from './foundBackup';
 
 export type ConflictChoice = 'merge' | 'keepMine' | 'restore';
 
@@ -42,6 +45,7 @@ const RADIO_DOT_SIZE = 7;
 /**
  * The one warning when Drive's newest copy came from another device and was never seen here:
  * merge both (default), keep this device's copy, or restore Drive's copy. Shown over any screen.
+ * It says what Drive's copy holds, and in red that keeping this device's copy loses it.
  */
 export function ConflictSheet() {
   const { t, i18n } = useTranslation();
@@ -58,6 +62,8 @@ export function ConflictSheet() {
   const failed = actions.merge.error ?? actions.restore.error ?? actions.keepMine.error;
   const errorKey = busy ? null : backupActionErrorKey(failed);
   const direction = i18n.dir(i18n.language);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const counts = conflict ? backupCountsList(t, conflict) : '';
 
   const handleClose = () => {
     if (!busy) setDismissed(true);
@@ -83,50 +89,6 @@ export function ConflictSheet() {
       errorText={errorKey ? t(errorKey) : null}
       confirm={
         <View style={[styles.footerContent, { direction }]}>
-          <View accessibilityRole="radiogroup" style={styles.optionsList}>
-            {OPTIONS.map((option) => {
-              const isSelected = selected === option.value;
-              const label = t(option.titleKey);
-              const hint = t(option.hintKey);
-              return (
-                <Pressable
-                  key={option.value}
-                  testID={`conflict-option-${option.value}`}
-                  onPress={() => setSelected(option.value)}
-                  disabled={busy}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${label}, ${hint}`}
-                  accessibilityState={{ selected: isSelected, checked: isSelected, disabled: busy }}
-                  style={({ pressed }) => [
-                    styles.optionRow,
-                    {
-                      backgroundColor: isSelected ? selectedBg : colors.sheetCard,
-                      borderColor: isSelected ? selectedBorder : colors.borderDefault,
-                    },
-                    pressed && !busy && { opacity: 0.88 },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.radioOuter,
-                      isSelected
-                        ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                        : { backgroundColor: 'transparent', borderColor: colors.borderStrong },
-                    ]}
-                  >
-                    {isSelected ? (
-                      <View style={[styles.radioDot, { backgroundColor: colors.primaryText }]} />
-                    ) : null}
-                  </View>
-                  <View style={styles.optionText}>
-                    <Text style={[styles.optionTitle, { color: colors.textPrimary }]}>{label}</Text>
-                    <Text style={[styles.optionHint, { color: colors.textSecondary }]}>{hint}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
           <View style={[styles.actionsRow, { direction }]}>
             <View style={styles.confirmSlot}>
               <HoldToConfirmButton
@@ -155,23 +117,101 @@ export function ConflictSheet() {
           </Text>
         </View>
       }
+      card={false}
+      scrolls={false}
     >
-      <View style={[styles.infoCard, { direction }]}>
-        <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>
-          {t('backup:conflict.cardTitle')}
-        </Text>
-        <Text style={[styles.infoTime, { color: colors.textSecondary }]}>
-          {conflict ? formatConflictTimestamp(conflict.createdAt, i18n.language) : ''}
-        </Text>
-        <Text style={[styles.infoHint, { color: colors.textMuted }]}>
-          {t('backup:conflict.cardHint')}
-        </Text>
-      </View>
+      <AppScrollView
+        ref={scroller}
+        style={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        // The red line opens below the fold on a short screen: bring it up.
+        onContentSizeChange={() => {
+          if (selected === 'keepMine') scroller.current?.scrollToEnd();
+        }}
+      >
+        <View style={[styles.scrollContent, { direction }]}>
+          <Card style={styles.infoCard}>
+            <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>
+              {t('backup:conflict.cardTitle')}
+            </Text>
+            <Text style={[styles.infoTime, { color: colors.textSecondary }]}>
+              {conflict ? formatConflictTimestamp(conflict.createdAt, i18n.language) : ''}
+            </Text>
+            {counts ? (
+              <Text style={[styles.infoCounts, { color: colors.textPrimary }]}>
+                {t('backup:conflict.holds', { list: counts })}
+              </Text>
+            ) : null}
+          </Card>
+
+          <View accessibilityRole="radiogroup" style={styles.optionsList}>
+            {OPTIONS.map((option) => {
+              const isSelected = selected === option.value;
+              const label = t(option.titleKey);
+              const hint = t(option.hintKey);
+              return (
+                <Pressable
+                  key={option.value}
+                  testID={`conflict-option-${option.value}`}
+                  onPress={() => setSelected(option.value)}
+                  disabled={busy}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${label}, ${hint}`}
+                  accessibilityState={{ selected: isSelected, checked: isSelected, disabled: busy }}
+                  style={({ pressed }) => [
+                    styles.optionRow,
+                    {
+                      backgroundColor: isSelected ? selectedBg : colors.sheetCard,
+                      borderColor: isSelected ? selectedBorder : colors.borderDefault,
+                    },
+                    pressed && !busy && { opacity: 0.88 },
+                  ]}
+                >
+                  <View style={styles.optionHead}>
+                    <View
+                      style={[
+                        styles.radioOuter,
+                        isSelected
+                          ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                          : { backgroundColor: 'transparent', borderColor: colors.borderStrong },
+                      ]}
+                    >
+                      {isSelected ? (
+                        <View style={[styles.radioDot, { backgroundColor: colors.primaryText }]} />
+                      ) : null}
+                    </View>
+                    <View style={styles.optionText}>
+                      <Text style={[styles.optionTitle, { color: colors.textPrimary }]}>
+                        {label}
+                      </Text>
+                      <Text style={[styles.optionHint, { color: colors.textSecondary }]}>
+                        {hint}
+                      </Text>
+                    </View>
+                  </View>
+                  {isSelected && option.value === 'keepMine' ? (
+                    <Text style={[styles.loss, { color: colors.destructive }]}>
+                      {t('backup:conflict.loss')}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </AppScrollView>
     </BottomSheet>
   );
 }
 
 const useStyles = createStyles((t) => ({
+  scroll: {
+    flexGrow: 0,
+  },
+  scrollContent: {
+    gap: spacing.space5,
+    paddingHorizontal: spacing.space4,
+  },
   infoCard: {
     padding: spacing.space4,
     gap: spacing.space1,
@@ -188,9 +228,10 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.secondary.lineHeight,
   },
-  infoHint: {
+  infoCounts: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
+    fontWeight: '700',
     lineHeight: t.typography.secondary.lineHeight,
     marginTop: spacing.space1,
   },
@@ -201,13 +242,16 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space2 + 2,
   },
   optionRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.space3,
+    gap: spacing.space2,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3 + 2,
     borderRadius: radius.lg,
     borderWidth: 1,
+  },
+  optionHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.space3,
   },
   radioOuter: {
     width: RADIO_SIZE,
@@ -238,6 +282,15 @@ const useStyles = createStyles((t) => ({
   optionHint: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
+    lineHeight: t.typography.secondary.lineHeight,
+  },
+  // In line with the option's words: past the radio and its gap.
+  loss: {
+    alignSelf: 'flex-start',
+    marginStart: RADIO_SIZE + spacing.space3,
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.secondary.fontSize,
+    fontWeight: '500',
     lineHeight: t.typography.secondary.lineHeight,
   },
   actionsRow: {

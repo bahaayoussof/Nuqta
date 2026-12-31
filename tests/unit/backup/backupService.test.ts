@@ -527,7 +527,12 @@ test('another device’s unseen backup on Drive: nothing is uploaded, the confli
   const result = await linkDrive();
   expect(result).toEqual({ kind: 'conflict' });
   expect(files).toHaveLength(1);
-  expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock - 1000 });
+  expect((await readBackupState()).conflict).toMatchObject({
+    fileId: theirs,
+    createdAt: clock - 1000,
+    persons: expect.any(Number),
+    transactions: expect.any(Number),
+  });
 });
 
 test('keep this device’s copy: uploads it as the newest backup and clears the conflict', async () => {
@@ -1256,7 +1261,10 @@ test('merge: a backup that holds nothing new uploads nothing and marks this devi
   const theirs = putOnDrive(await otherDeviceBytes([['a', 'Amal', 1]]), 'dev-other', clock + 1000);
   // A backup now sees the other copy on top and records the conflict instead of uploading.
   expect(await backupNow()).toEqual({ kind: 'conflict' });
-  expect((await readBackupState()).conflict).toEqual({ fileId: theirs, createdAt: clock + 1000 });
+  expect((await readBackupState()).conflict).toMatchObject({
+    fileId: theirs,
+    createdAt: clock + 1000,
+  });
 
   expect(await mergeWithLatest()).toBeNull();
   expect(files).toHaveLength(2); // no redundant copy: ours + theirs, the merge uploaded nothing

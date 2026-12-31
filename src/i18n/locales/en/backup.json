@@ -1,19 +1,22 @@
 {
   "conflict": {
     "a11yHint": "Applies the selected option to your Drive backup and device data.",
-    "body": "A backup on Google Drive was made from another device {{date}} and has things this device doesn't. What should we do?",
-    "cardHint": "It has data not present on this device",
-    "cardTitle": "Latest backup on Drive from another device",
+    "cardTitle": "Latest backup on Drive",
     "confirm": "Confirm",
     "holdHint": "Press and hold for 2 seconds to confirm",
+    "holds": "It holds {{list}}",
     "keepMine": "Keep this device's copy",
-    "keepMineHint": "This device's copy becomes the latest on Drive",
+    "keepMineHint": "Only what's on this phone is saved",
     "later": "Later",
+    "listEnd": "{{list}} and {{last}}",
+    "listSeparator": ", ",
+    "loss": "The old data will be lost and you can't get it back",
     "merge": "Merge both",
-    "mergeHint": "Everything from both devices stays, and the latest edit wins",
+    "mergeHint": "The old and the new stay together",
     "restore": "Restore the Drive backup",
-    "restoreHint": "The data on this device will be replaced by the Drive backup",
-    "title": "The Drive backup is different"
+    "restoreHint": "What's on this phone is removed and the old data takes its place",
+    "syncReason": "The Drive backup is different",
+    "title": "You have data saved on Drive"
   },
   "errors": {
     "busy": "Google Drive is busy or not answering right now. Try again in a little while.",
