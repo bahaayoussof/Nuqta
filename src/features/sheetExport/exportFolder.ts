@@ -34,8 +34,17 @@ function lastPart(uri: string): string {
 }
 
 /**
+ * A folder picked from Android's Downloads app can be only a number there (`msd:2164`, `msf:2247`,
+ * or bare digits), never its name (phone test, Dec 31: the sheet said "فولدر 2164").
+ */
+function onlyNumbered(uri: string, id: string): boolean {
+  if (/^ms[df]:\d+$/.test(id)) return true;
+  return uri.startsWith('content://com.android.providers.downloads.documents/') && /^\d+$/.test(id);
+}
+
+/**
  * The folder's own name from its address: `…/tree/primary%3ADocuments%2FNuqta/` → `Nuqta`; `null`
- * when the address doesn't say (a volume's top folder, a cloud folder).
+ * when the address doesn't say (a volume's top folder, a folder that is only numbered).
  */
 export function folderName(uri: string): string | null {
   let path: string;
@@ -44,6 +53,7 @@ export function folderName(uri: string): string | null {
   } catch {
     return null;
   }
+  if (onlyNumbered(uri, path)) return null;
   // The part after the volume (`primary:`, `home:`): empty for a volume's top folder.
   const inside = path.includes(':') ? path.slice(path.indexOf(':') + 1) : path;
   return inside.split('/').filter(Boolean).pop() ?? null;
