@@ -184,6 +184,9 @@ export function ReceiptTextInput(props: RNTextInputProps & { value: string }) {
       placeholderTextColor={colors.textMuted}
       style={[
         styles.input,
+        // Android draws its hint at the input's own size, so an empty field takes the
+        // placeholder's.
+        !props.value && styles.emptyInput,
         {
           color: isDark ? '#F4F7FB' : colors.textPrimary,
           textAlign: i18n.dir() === 'rtl' ? 'right' : 'left',
@@ -257,6 +260,9 @@ const useStyles = createStyles((t) => ({
     fontFamily: t.fontFamily,
     fontSize: 14.5,
     lineHeight: 20,
+  },
+  emptyInput: {
+    fontSize: t.typography.secondary.fontSize,
   },
   footer: {
     paddingHorizontal: 18,

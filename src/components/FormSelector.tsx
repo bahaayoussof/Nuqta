@@ -137,9 +137,10 @@ const useStyles = createStyles((t) => ({
     lineHeight: t.typography.bodyStrong.lineHeight,
     fontWeight: t.typography.bodyStrong.fontWeight,
   },
+  // Every field's placeholder is `secondary`, as `TextInput`'s; the line keeps the row's height.
   placeholder: {
     fontFamily: t.fontFamily,
-    fontSize: t.typography.body.fontSize,
+    fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.body.lineHeight,
   },
   helper: {

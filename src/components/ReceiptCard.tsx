@@ -1027,7 +1027,7 @@ const useStyles = createStyles((t) => ({
   },
   rowPlaceholder: {
     fontFamily: t.fontFamily,
-    fontSize: 14.5,
+    fontSize: t.typography.secondary.fontSize,
     fontWeight: '400',
     lineHeight: 20,
     marginTop: 4,
