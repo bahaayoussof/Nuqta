@@ -36,6 +36,11 @@ import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }] }));
 
+const mockDisplayName = jest.fn<string | null, [string]>(() => null);
+jest.mock('../../../modules/folder-name', () => ({
+  NuqtaFolderName: { displayName: (uri: string) => mockDisplayName(uri) },
+}));
+
 const P = (
   id: string,
   name: string,
@@ -371,19 +376,27 @@ describe('xlsx helpers', () => {
     expect(folderName(`${base}1A2B-3C4D%3A/`)).toBeNull();
   });
 
-  // Phone test (Dec 31): "فولدر 2164" for a folder picked from Android's Downloads app.
-  it('has no name for a folder the Downloads app only numbers', () => {
+  // Phone test (Dec 31): "فولدر 2164" for a folder picked from Android's Downloads app, whose
+  // addresses hold only a number. The app asks Android for the name (Zaki, Dec 31).
+  it('takes the name Android gives a folder the Downloads app only numbers', () => {
     const base = 'content://com.android.providers.downloads.documents/tree/';
-    expect(folderName(`${base}msd%3A2164/`)).toBeNull();
-    expect(folderName(`${base}msd%3A2164/document/msd%3A2164/`)).toBeNull();
-    expect(folderName(`${base}msf%3A2247/`)).toBeNull();
-    expect(folderName(`${base}2164/`)).toBeNull();
-    // Its `raw:` addresses hold the path, so the name is there.
+    mockDisplayName.mockReturnValueOnce('Nuqta');
+    expect(folderName(`${base}msd%3A2164/`)).toBe('Nuqta');
+    expect(mockDisplayName).toHaveBeenLastCalledWith(`${base}msd%3A2164/`);
+  });
+
+  it('shows what the address holds when Android gives no name', () => {
+    const base = 'content://com.android.providers.downloads.documents/tree/';
+    expect(folderName(`${base}msd%3A2164/`)).toBe('2164');
+    expect(folderName(`${base}msd%3A2164/document/msd%3A2164/`)).toBe('2164');
+    mockDisplayName.mockReturnValueOnce('  ');
     expect(folderName(`${base}raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FNuqta/`)).toBe('Nuqta');
-    // A folder the user really named with digits keeps its name.
+    mockDisplayName.mockImplementationOnce(() => {
+      throw new Error('no longer allowed');
+    });
     expect(
-      folderName('content://com.android.externalstorage.documents/tree/primary%3ADownload%2F2164/'),
-    ).toBe('2164');
+      folderName('content://com.android.externalstorage.documents/tree/primary%3ADocuments/'),
+    ).toBe('Documents');
   });
 
   it('reads a picked file’s name only when its address holds it', () => {
