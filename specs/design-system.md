@@ -27,6 +27,8 @@ specifics are assumed here — they are filled in once the approved spec is copi
 - Borders/rings are reserved for semantic states (error, focus, selected), not decoration.
 - One shared input family — text inputs share a common base rather than each screen rolling its
   own.
+- Every input or field placeholder is `typography.secondary.fontSize`; a typed or chosen value
+  keeps its own size.
 - `BottomNavigation` appears only on root/tab screens, never on nested/detail screens.
 - Design values come from typed tokens (`design-system/tokens`), never arbitrary inline values
   (no magic hex colors, no ad hoc spacing numbers in component code).
