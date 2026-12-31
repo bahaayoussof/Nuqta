@@ -21,6 +21,7 @@ import { CountedTitle } from '@/components/CountedTitle';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { OccasionHeroCard, OccasionHeroCardSkeleton } from '@/features/occasions/OccasionHeroCard';
 import { RowCard } from '@/components/RowCard';
 import { SkeletonGroup } from '@/components/Skeleton';
@@ -227,6 +228,7 @@ export default function OccasionDetailsScreen() {
   const headerDividerStyle = useHeaderDivider();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const open = useOpenScreen();
   const { profile } = useProfile();
   const {
     occasion,
@@ -425,7 +427,7 @@ export default function OccasionDetailsScreen() {
               direction={tx.direction}
               occasionTitle={tx.occasionTitle}
               date={tx.date}
-              onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+              onPress={() => open(`/transaction/${tx.id}`)}
             />
           )}
           ListFooterComponent={footer ?? undefined}
@@ -440,7 +442,7 @@ export default function OccasionDetailsScreen() {
         <Fab
           aboveAction
           accessibilityLabel={t('details.addTransaction')}
-          onPress={() => router.push(`/transaction/new?occasionId=${id}` as Href)}
+          onPress={() => open(`/transaction/new?occasionId=${id}`)}
         />
       ) : null}
 

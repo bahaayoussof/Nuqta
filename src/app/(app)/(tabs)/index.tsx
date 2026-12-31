@@ -14,6 +14,7 @@ import { HomeRecentSkeleton } from '@/features/home/HomeSkeleton';
 import type { IconName } from '@/components/Icon';
 import { SettingsRow } from '@/components/SettingsRow';
 import { TransactionRow } from '@/components/TransactionRow';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { BackupWarning } from '@/features/backup/BackupWarning';
@@ -47,6 +48,7 @@ export default function HomeScreen() {
   const { t } = useTranslation('home');
   const colors = useColors();
   const router = useRouter();
+  const open = useOpenScreen();
   const { profile, loading: profileLoading } = useProfile();
   const { data: account, isPending: accountLoading } = useLinkedAccount();
   const dashboard = useDashboard();
@@ -101,7 +103,7 @@ export default function HomeScreen() {
       <GetStarted
         hasPerson={(personCounts?.all ?? 0) > 0}
         onAddPerson={() => router.push('/person/new' as Href)}
-        onRecord={() => router.push('/transaction/new' as Href)}
+        onRecord={() => open('/transaction/new')}
       />
     );
   } else {
@@ -131,7 +133,7 @@ export default function HomeScreen() {
                 direction={tx.direction}
                 occasionTitle={tx.occasionTitle}
                 date={tx.date}
-                onPress={() => router.push(`/transaction/${tx.id}` as Href)}
+                onPress={() => open(`/transaction/${tx.id}`)}
               />
             </GroupedRow>
           ))}
@@ -190,7 +192,7 @@ export default function HomeScreen() {
             label={t(`common:add.${key}`)}
             onPress={() => {
               setAdding(false);
-              router.push(href);
+              open(href as string);
             }}
           />
         ))}

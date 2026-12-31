@@ -76,7 +76,11 @@ test('the next occasion on top, not again in the rows; then the latest when none
   expect(hero(r)).toMatchObject({ title: 'النهارده', label: 'المناسبة الجاية' });
   expect(rows(r)).toEqual(['بعيدة', 'قديمة', 'بدون تاريخ']);
   expect(heading(r)).toEqual(['المناسبات']); // Zaki, Dec 25: not "باقي المناسبات"
-  act(() => hero(r).onPress());
+  // The screen opens once its reads land (`useOpenScreen`).
+  await act(async () => {
+    hero(r).onPress();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  });
   expect(mockPush).toHaveBeenCalledWith(`/occasion/${next.id}`);
 
   act(() => r.unmount());
