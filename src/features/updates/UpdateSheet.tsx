@@ -5,12 +5,20 @@ import { AppState, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { useCentredWords } from '@/components/opticalCentring';
 import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useNotificationsAsk } from '@/features/notifications/useNotifications';
 import { useTourDone } from '@/features/onboarding/SectionTour';
 import { systemScreenOpen } from '@/lib/systemScreen';
 import { backupsSettled } from '@/services/backup/backupQueue';
-import { componentSize, createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import {
+  componentSize,
+  createStyles,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
 
@@ -233,6 +241,8 @@ function megabytes(bytes: number): number {
 export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
   const styles = useStyles();
   const colors = useColors();
+  // The download's words stand where the button's were, and sit where they sat.
+  const busyWords = useCentredWords(useLanguageTokens().typography.bodyStrong.fontSize);
   const { t } = useTranslation('home');
   const [watched, setWatched] = useState<Watched>(null);
   const offer = useOffer(watched);
@@ -305,7 +315,13 @@ export function UpdateSheet({ blocked = false }: { blocked?: boolean }) {
             accessibilityRole="progressbar"
             style={[styles.busy, { backgroundColor: colors.sheetHandle }]}
           >
-            <Text style={[styles.busyText, { color: colors.textPrimary }]}>
+            <Text
+              style={[
+                styles.busyText,
+                busyWords(t('update.downloading')),
+                { color: colors.textPrimary },
+              ]}
+            >
               {busy.percent === null
                 ? t('update.downloading')
                 : t('update.downloadingPercent', { percent: busy.percent })}

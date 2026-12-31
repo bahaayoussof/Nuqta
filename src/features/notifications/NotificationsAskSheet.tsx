@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { createStyles, spacing, useColors } from '@/theme/tokens';
+import { useCentredWords } from '@/components/opticalCentring';
+import { createStyles, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 import { saveNotificationPrefs } from '@/services/notifications/notificationPrefs';
 
 import {
@@ -23,6 +24,7 @@ import {
 export function NotificationsAskSheet() {
   const { t } = useTranslation();
   const styles = useStyles();
+  const centred = useCentredWords(useLanguageTokens().typography.body.fontSize);
   const colors = useColors();
   const qc = useQueryClient();
   const visible = useNotificationsAsk((s) => s.visible);
@@ -60,7 +62,7 @@ export function NotificationsAskSheet() {
               testID="notifications-ask-dot"
               style={[styles.dot, { backgroundColor: colors.textPrimary }]}
             />
-            <Text style={[styles.text, { color: colors.textPrimary }]}>{row}</Text>
+            <Text style={[styles.text, centred(row), { color: colors.textPrimary }]}>{row}</Text>
           </View>
         ))}
       </View>

@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from '@/components/opticalCentring';
+import { createStyles, radius, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 import { dueWarning, warningFor } from '@/services/backup/backupHealth';
 import {
   getBackupState,
@@ -35,6 +36,7 @@ import { backupStateKey, useBackupState } from './useBackup';
  */
 export function BackupWarning() {
   const styles = useStyles();
+  const centred = useCentredLabel(useLanguageTokens().typography.body.fontSize);
   const colors = useColors();
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -116,7 +118,7 @@ export function BackupWarning() {
     >
       <Icon name="alert" color={colors.warning} />
       <View style={styles.textSlot}>
-        <Text style={[styles.text, { color: colors.textPrimary }]}>{message}</Text>
+        <Text style={[styles.text, centred, { color: colors.textPrimary }]}>{message}</Text>
       </View>
     </Pressable>
   );
