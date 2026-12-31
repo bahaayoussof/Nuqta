@@ -11,7 +11,12 @@ const mockRestore = jest.fn();
 const mockSetDismissed = jest.fn();
 
 let mockState: {
-  conflict: { createdAt: number } | null;
+  conflict: {
+    createdAt: number;
+    persons?: number;
+    occasions?: number;
+    transactions?: number;
+  } | null;
 } = {
   conflict: { createdAt: new Date(2026, 11, 20, 15, 59, 0).getTime() },
 };
@@ -72,10 +77,9 @@ test('renders the 3-line top card with the usual date and time and 3 options wit
   const tree = await renderSheet();
   const allText = texts(tree);
 
-  expect(allText).toContain('آخر نسخة على Drive من جهاز تاني');
+  expect(allText).toContain('آخر نسخة على Drive');
   // The app's usual date, with the year and Latin digits, like every other date in the app.
   expect(allText).toContain('20 ديسمبر 2026 · 3:59 م');
-  expect(allText).toContain('فيها بيانات مش موجودة على الجهاز ده');
   expect(allText).toContain('اضغط مطوّل ثانيتين للتأكيد');
 
   const mergeOpt = tree.root.find((n) => n.props?.testID === 'conflict-option-merge');
@@ -123,4 +127,45 @@ test('renders error outside and below the top card when present', async () => {
   );
   const alertsInCard = scrollView.findAll((n) => n.props?.accessibilityRole === 'alert');
   expect(alertsInCard).toHaveLength(0);
+});
+
+const counted = () => ({
+  createdAt: new Date(2026, 9, 12, 21, 40, 0).getTime(),
+  persons: 24,
+  occasions: 3,
+  transactions: 80,
+});
+
+const selectKeepMine = (tree: ReactTestRenderer) =>
+  act(async () => {
+    tree.root.find((n) => n.props?.testID === 'conflict-option-keepMine').props.onPress();
+  });
+
+test('says what Drive’s copy holds, and in red what keeping this device’s copy loses', async () => {
+  mockState = { conflict: counted() };
+  const tree = await renderSheet();
+  expect(texts(tree)).toContain('فيها 24 شخص و3 مناسبات و80 معاملة');
+  expect(texts(tree)).not.toContain('البيانات القديمة هتضيع عليك');
+
+  await selectKeepMine(tree);
+  expect(texts(tree)).toContain('البيانات القديمة هتضيع عليك');
+  expect(texts(tree)).toContain(
+    'مش هتقدر ترجّع 24 شخص و3 مناسبات و80 معاملة من التطبيق، ومع تالت نسخة جديدة القديمة هتتمسح من Drive.',
+  );
+});
+
+test('a kind the copy has none of is left out, and English lists with commas', async () => {
+  await i18n.changeLanguage('en');
+  mockState = { conflict: { ...counted(), occasions: 0 } };
+  const tree = await renderSheet();
+  expect(texts(tree)).toContain('It holds 24 people and 80 transactions');
+});
+
+test('a conflict recorded without counts still warns', async () => {
+  const tree = await renderSheet();
+  expect(texts(tree).some((s) => s.startsWith('فيها '))).toBe(false);
+  await selectKeepMine(tree);
+  expect(texts(tree)).toContain(
+    'مش هتقدر ترجّع القديم من التطبيق، ومع تالت نسخة جديدة هيتمسح من Drive.',
+  );
 });

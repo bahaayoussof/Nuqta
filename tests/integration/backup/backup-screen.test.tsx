@@ -369,7 +369,7 @@ describe('the sync card', () => {
     useConflictSheet.getState().setDismissed(true);
     await render();
     expect(syncCard()).toMatchObject({
-      reason: i18n.t('backup:conflict.title'),
+      reason: i18n.t('backup:conflict.syncReason'),
       button: i18n.t('backup:conflict.merge'),
       icon: 'cloud',
     });

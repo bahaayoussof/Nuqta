@@ -148,7 +148,7 @@ export default function BackupScreen() {
       return {
         ...base,
         tone: 'stale',
-        reason: { text: t('backup:conflict.title'), error: false },
+        reason: { text: t('backup:conflict.syncReason'), error: false },
         action: {
           label: t('backup:conflict.merge'),
           loading: false,

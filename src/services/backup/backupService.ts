@@ -298,8 +298,9 @@ async function backupUnlessConflict(deps: BackupDeps, store: LocalStore): Promis
   if (!deps.isOnline()) return { kind: 'nothing_to_save' };
   const status = await driveStatus(deps, state);
   if (status.kind === 'conflict') {
+    const { id: fileId, createdAt, persons, occasions, transactions } = status.latest;
     await writeBackupState({
-      conflict: { fileId: status.latest.id, createdAt: status.latest.createdAt },
+      conflict: { fileId, createdAt, persons, occasions, transactions },
       lastError: null,
     });
     return { kind: 'conflict' };

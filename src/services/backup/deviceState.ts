@@ -75,7 +75,14 @@ export type BackupState = {
   linkLost: boolean;
 };
 
-type DriveConflict = { fileId: string; createdAt: number };
+/** The counts are Drive's copy's; a conflict recorded by an earlier version has none. */
+type DriveConflict = {
+  fileId: string;
+  createdAt: number;
+  persons?: number;
+  occasions?: number;
+  transactions?: number;
+};
 
 export const EMPTY_BACKUP_STATE: BackupState = {
   linkedEmail: null,
