@@ -95,12 +95,17 @@ const bottomPadding = (inset: number) =>
 
 const barHeight = (inset: number) => BAR_PADDING_TOP + ROW_HEIGHT + bottomPadding(inset);
 
+/** What the bar covers at the screen's bottom, without the glass's soft start above it. */
+export function useTabBarHeight(): number {
+  return barHeight(useSafeAreaInsets().bottom);
+}
+
 /**
  * The room a tab screen leaves at its bottom so that its last row ends above the bar and above the
  * glass's soft start. The FAB stands on it too.
  */
 export function useTabBarClearance(): number {
-  return barHeight(useSafeAreaInsets().bottom) + GLASS_ABOVE;
+  return useTabBarHeight() + GLASS_ABOVE;
 }
 
 /** Names' widths as measured, kept so that a bar drawn again is right from its first frame. */

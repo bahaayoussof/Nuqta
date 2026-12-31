@@ -168,7 +168,7 @@ const useStyles = createStyles((t) => ({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     borderTopWidth: 1,
-    paddingVertical: spacing.space6,
+    paddingVertical: spacing.space5,
     paddingHorizontal: spacing.space6,
     alignItems: 'center',
     overflow: 'hidden',

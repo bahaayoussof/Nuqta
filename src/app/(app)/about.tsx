@@ -83,7 +83,8 @@ export default function AboutScreen() {
       />
       <View style={styles.screen}>
         <AppScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + spacing.space4 }}
+          // Only the phone's own bottom area: more made a page that fits scroll (Zaki, Dec 31).
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
           onScrollBeginDrag={hideToasts}
         >
           <AboutHero
@@ -187,7 +188,7 @@ const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   body: {
     paddingHorizontal: spacing.space6,
-    paddingTop: spacing.space5,
+    paddingTop: spacing.space3,
     gap: spacing.space2,
     alignItems: 'flex-start',
   },
@@ -201,7 +202,7 @@ const useStyles = createStyles((t) => ({
   numbers: {
     alignItems: 'flex-start',
     minHeight: TOUCH,
-    marginTop: spacing.space4,
+    marginTop: spacing.space2,
     gap: spacing.space2,
   },
   touch: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center' },

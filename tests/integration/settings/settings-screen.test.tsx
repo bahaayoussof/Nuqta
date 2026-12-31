@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactElement } from 'react';
-import { Appearance, Linking, Share, StyleSheet, Text, View } from 'react-native';
+import { Appearance, Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -454,7 +454,7 @@ describe('About screen', () => {
     expect(body.findAllByType(Icon)).toHaveLength(0);
     expect(StyleSheet.flatten(longPressable(tree).props.style)).toMatchObject({
       minHeight: 44,
-      marginTop: 16,
+      marginTop: 8,
     });
     expect(ar.maker).toBe('عمله بهاء يوسف');
     expect(en.maker).toBe('Made by Bahaa Youssof');
@@ -490,6 +490,16 @@ describe('About screen', () => {
     await press(tree, 'شرح التطبيق');
     expect(mockDismissTo.mock.calls).toEqual([['/(app)/(tabs)']]);
     expect(await AsyncStorage.getItem('onboarding.homeTour.v1')).toBeNull();
+  });
+
+  test('neither page leaves room under its last row beyond what covers the screen', async () => {
+    const below = (tree: ReactTestRenderer) =>
+      StyleSheet.flatten(tree.root.findByType(ScrollView).props.contentContainerStyle)
+        .paddingBottom;
+    // The tab bar alone: 12 above its 50 row, 18 under it on a phone with no bottom inset.
+    expect(below(await render(<SettingsScreen />))).toBe(80);
+    // No bar on About, and no inset in this test.
+    expect(below(await render(<AboutScreen />))).toBe(0);
   });
 
   test('(h5) the privacy link opens the in-app policy screen, not the browser', async () => {
