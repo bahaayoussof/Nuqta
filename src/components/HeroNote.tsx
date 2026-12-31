@@ -6,6 +6,7 @@ import { textDirection } from '@/lib/bidi';
 import { createStyles, heroCard, spacing, useElevationScheme } from '@/theme/tokens';
 
 import { Icon } from './Icon';
+import { IconWords } from './IconWords';
 
 /** A closed note's lines. */
 const NOTE_LINES = 2;
@@ -64,13 +65,13 @@ export function HeroNote({
         <Icon name="note" size={14} color={tone.icon} />
       </View>
       <View style={styles.body}>
-        <Text
+        <IconWords
           style={[styles.text, { color: tone.label }]}
           numberOfLines={open ? undefined : NOTE_LINES}
           ellipsizeMode="tail"
         >
           {note}
-        </Text>
+        </IconWords>
         {/* The whole note, unseen: a Text cut at two lines cannot say that there was more. */}
         <Text
           testID="hero-note-measure"

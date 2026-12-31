@@ -4,7 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { Icon } from '@/components/Icon';
-import { useCentredLabel } from '@/components/opticalCentring';
+import { IconWords } from '@/components/IconWords';
 import { BACKUP_NOTE_COLORS, BACKUP_NOTE_ICONS } from '@/features/backup/backupCloud';
 import type { BackupNoteTone } from '@/features/backup/backupNote';
 import { FadedAvatar } from '@/features/backup/FadedAvatar';
@@ -15,7 +15,6 @@ import {
   spacing,
   useColors,
   useElevationScheme,
-  useLanguageTokens,
 } from '@/theme/tokens';
 
 const HEIGHT = 76;
@@ -46,8 +45,6 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
   const { strong } = useHeroText();
   const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
-  const { typography } = useLanguageTokens();
-  const centred = useCentredLabel(typography.caption.fontSize);
   const [size, setSize] = useState({ width, height: HEIGHT });
 
   return (
@@ -88,21 +85,25 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
             <View testID="backup-note" style={styles.note}>
               {note ? (
                 <>
-                  <View testID={`backup-note-icon-${note.tone}`}>
-                    <Icon
-                      name={note.tone === 'none' ? 'cloud' : BACKUP_NOTE_ICONS[note.tone]}
-                      size={CLOUD}
-                      color={
-                        note.tone === 'none' ? colors.textSecondary : BACKUP_NOTE_COLORS[note.tone]
-                      }
-                    />
-                  </View>
-                  <Text
+                  <IconWords
+                    icon={
+                      <View testID={`backup-note-icon-${note.tone}`}>
+                        <Icon
+                          name={note.tone === 'none' ? 'cloud' : BACKUP_NOTE_ICONS[note.tone]}
+                          size={CLOUD}
+                          color={
+                            note.tone === 'none'
+                              ? colors.textSecondary
+                              : BACKUP_NOTE_COLORS[note.tone]
+                          }
+                        />
+                      </View>
+                    }
                     // The heroes' caption colour: small words on the glow, so not the hero's own grey.
-                    style={[styles.noteText, centred, { color: homeHero[scheme].caption }]}
+                    style={[styles.noteText, { color: homeHero[scheme].caption }]}
                   >
                     {note.text}
-                  </Text>
+                  </IconWords>
                 </>
               ) : null}
             </View>

@@ -16,6 +16,11 @@ This project uses OpenWolf for context management. Read and follow .wolf/OPENWOL
   `specify` CLI commands is allowed through Bash.
 - Do not modify permission settings or weaken security protections to work around prompts.
 
+## Words beside an icon
+
+Use `IconWords` (`src/components/IconWords.tsx`), never a bare `Text`, so that Arabic sits on the
+icon's middle. See `specs/design-system.md`.
+
 <!-- git-governance:begin -->
 ## Git Workflow & Safety
 

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
-import { createStyles, icon, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { IconWords } from './IconWords';
+import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
 /**
  * One row of the Settings list (DESIGN.md §35, specs/010-settings-screen/contracts/settings-ui.md
@@ -63,25 +63,18 @@ export function SettingsRow({
   const styles = useStyles();
   const colors = useColors();
   const { i18n } = useTranslation();
-  const { typography } = useLanguageTokens();
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
   const clampedProgress = progress !== undefined ? Math.min(100, Math.max(0, progress)) : undefined;
-  // Tajawal draws its words high, so they are lowered to the middle; the icon, the chevron and the
-  // element at the end stay where the row centres them (Zaki, Dec 28).
-  const centredLabel = useCentredLabel(typography.bodyStrong.fontSize, !designSizeText);
-  const centredSmall = useCentredLabel(typography.caption.fontSize);
+  // The words come down to the middle (`IconWords`); the icon, the chevron and the element at the
+  // end stay where the row centres them (Zaki, Dec 28).
   const labelText = (
-    <Text
-      style={[
-        styles.label,
-        centredLabel,
-        { color: destructive ? colors.destructive : colors.textPrimary },
-      ]}
+    <IconWords
+      style={[styles.label, { color: destructive ? colors.destructive : colors.textPrimary }]}
       numberOfLines={singleLine ? 1 : 2}
       allowFontScaling={!designSizeText}
     >
       {label}
-    </Text>
+    </IconWords>
   );
 
   return (
@@ -112,15 +105,11 @@ export function SettingsRow({
             // The caption sits under the label, with the trailing element beside both (1.2.0).
             <View style={styles.labelBlock}>
               {labelText}
-              <Text
-                style={[
-                  styles.caption,
-                  centredSmall,
-                  { color: warning ? colors.warning : colors.textSecondary },
-                ]}
+              <IconWords
+                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
               >
                 {caption}
-              </Text>
+              </IconWords>
             </View>
           ) : (
             labelText
@@ -133,15 +122,11 @@ export function SettingsRow({
           <View style={styles.labelSlot}>
             {labelText}
             {caption ? (
-              <Text
-                style={[
-                  styles.caption,
-                  centredSmall,
-                  { color: warning ? colors.warning : colors.textSecondary },
-                ]}
+              <IconWords
+                style={[styles.caption, { color: warning ? colors.warning : colors.textSecondary }]}
               >
                 {caption}
-              </Text>
+              </IconWords>
             ) : null}
           </View>
           {onPress ? (
@@ -151,7 +136,7 @@ export function SettingsRow({
               color={destructive ? colors.destructive : colors.textMuted}
             />
           ) : value !== undefined ? (
-            <Text style={[styles.value, centredSmall, { color: colors.textMuted }]}>{value}</Text>
+            <IconWords style={[styles.value, { color: colors.textMuted }]}>{value}</IconWords>
           ) : null}
         </>
       )}

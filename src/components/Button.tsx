@@ -3,7 +3,8 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
-import { useCentredButtonWords, useCentredLabel, useCentredWords } from './opticalCentring';
+import { IconWords } from './IconWords';
+import { useCentredButtonWords, useCentredWords } from './opticalCentring';
 import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
   appMark,
@@ -173,10 +174,6 @@ export function Button({
   const small = size === 'small';
   const compact = size === 'compact' || small;
   const { typography } = useLanguageTokens();
-  // Beside an icon, a label that sits high shows (Zaki, Dec 25).
-  const besideIcon = useCentredLabel(
-    (small ? typography.caption : compact ? typography.secondary : typography.bodyStrong).fontSize,
-  );
   const smallWords = useCentredButtonWords(typography.caption.fontSize);
   const words = useCentredWords((compact ? typography.secondary : typography.bodyStrong).fontSize);
 
@@ -220,19 +217,18 @@ export function Button({
       {/* While loading the words stay in place, unseen, so the button keeps its size. */}
       {iconName ? (
         <View style={[styles.withIcon, loading && styles.unseen]}>
-          <Icon name={iconName} size={BUTTON_ICON} color={textColor} />
-          <Text
+          <IconWords
+            icon={<Icon name={iconName} size={BUTTON_ICON} color={textColor} />}
             style={[
               styles.label,
               styles.iconLabel,
               compact && styles.compactLabel,
               small && styles.smallLabel,
-              besideIcon,
               { color: textColor },
             ]}
           >
             {label}
-          </Text>
+          </IconWords>
         </View>
       ) : (
         <Text

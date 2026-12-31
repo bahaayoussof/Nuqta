@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 
-import { createStyles, radius, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
+import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
 
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
+import { IconWords } from './IconWords';
 import { OptionList } from './OptionList';
-import { useCentredLabel } from './opticalCentring';
 
 export interface FilterOption<T extends string> {
   value: T;
@@ -61,7 +61,6 @@ export function FilterPill({ label, onClear }: { label: string; onClear: () => v
   const styles = useStyles();
   const colors = useColors();
   const { t } = useTranslation();
-  const centred = useCentredLabel(useLanguageTokens().typography.caption.fontSize);
   return (
     <Pressable
       testID="filter-pill"
@@ -71,8 +70,12 @@ export function FilterPill({ label, onClear }: { label: string; onClear: () => v
       onPress={onClear}
       style={[styles.pill, { backgroundColor: colors.primary }]}
     >
-      <Text style={[styles.label, centred, { color: colors.primaryText }]}>{label}</Text>
-      <Icon name="close" size={spacing.space3 + 2} color={colors.primaryText} />
+      <IconWords
+        end={<Icon name="close" size={spacing.space3 + 2} color={colors.primaryText} />}
+        style={[styles.label, { color: colors.primaryText }]}
+      >
+        {label}
+      </IconWords>
     </Pressable>
   );
 }

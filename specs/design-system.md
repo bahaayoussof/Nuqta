@@ -58,9 +58,22 @@ These are expected to exist once implementation begins (created per-feature, not
   in it (no separate dialog component)
 - `StateView` — every empty, error and no-results state (DESIGN.md §21)
 - `Toast` / feedback component
+- `IconWords` — words beside an icon (see below)
 
 This list is a planning reference, not a build order — actual creation happens as features need
 them, following the "one purpose = one shared component" rule.
+
+## Words beside an icon
+
+Words beside an icon (a badge, a tick, a chevron) are written with `IconWords`, never a bare
+`Text`: Tajawal draws Arabic high in its line, and `IconWords` lowers it by the size its own style
+gives. The amounts are `arabicDrop` in the theme tokens. It adds no box, so pass the icon as `icon`
+or `end`, or leave both out where the words sit in a box of their own. `stacked`: a second line
+sits under the words. `keepDeepTail`: words whose tail already reaches the middle stay.
+
+Outside it: inputs (`TextInput`, `SearchInput`) and a block of lines lowered as one
+(`FormSelector`) keep the hooks in `opticalCentring.ts`, and Home's "Link account" line has its own
+amount.
 
 ## What this document does not do
 
