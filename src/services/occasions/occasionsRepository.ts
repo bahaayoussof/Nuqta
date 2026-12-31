@@ -122,7 +122,7 @@ export function listOccasionsPage(params: {
 
 /**
  * The occasion the tab puts on top: the nearest one to come, `today` included, else the latest;
- * null when none has a date.
+ * with no date on any, the last one added. Null when there is none.
  */
 export function featuredOccasion(
   today: string,
