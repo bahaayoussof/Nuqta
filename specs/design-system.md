@@ -75,6 +75,15 @@ Outside it: inputs (`TextInput`, `SearchInput`) and a block of lines lowered as 
 (`FormSelector`) keep the hooks in `opticalCentring.ts`, and Home's "Link account" line has its own
 amount.
 
+## A list you choose from, in a sheet
+
+Rows are `choiceRow.height` (48) with full-width dividers, and the chosen one has the tick. A
+name goes through `IconWords` with `middle="body"` and a count or code with `middle="digits"`, so
+they share the middle of the flag, icon or tick. Its sheet is `compact`.
+
+No scroll bar shows anywhere in the app: lists and scrolling screens are `AppFlatList` and
+`AppScrollView`, never React Native's own.
+
 ## What this document does not do
 
 - It does not set concrete token values (colors, spacing scale, type scale) — those come from

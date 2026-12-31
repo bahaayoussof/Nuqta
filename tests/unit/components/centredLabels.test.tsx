@@ -122,9 +122,9 @@ test('the tag in a list of options and the tab on the receipt', async () => {
       onSelect={noop}
     />
   );
-  // The row's own label comes down too: it shares the row with the icon and the tick.
+  // The row's own label comes down onto its letters' body, level with the tick.
   const [label, tag] = (await lifts(list, 'ar', 1)).map((l) => l.move);
-  expect(label).toBeCloseTo(15 * 0.12);
+  expect(label).toBeCloseTo(15 * 0.56 * 0.16);
   expect(tag).toBeCloseTo(12 * 0.12);
   const tab = await lifts(<ReceiptDirectionTab {...direction} />, 'ar', 1);
   expect(tab.map((l) => l.move)).toEqual([13 * 0.75 * 0.16, 13 * 0.75 * 0.16]);
@@ -225,4 +225,15 @@ test.each([
   const [move] = style.transform as { translateY: number }[];
   expect(move.translateY).toBeCloseTo(shift);
   await act(async () => tree.unmount());
+});
+
+test('an add sheet row comes down as far as the selected tab; a deep tail stays', async () => {
+  const row = (label: string) => (
+    <SettingsRow likeTab icon="userPlus" label={label} onPress={noop} />
+  );
+  const [added] = await lifts(row('إضافة شخص'), 'ar', 1);
+  expect(added.move).toBeCloseTo(15 * 0.16 * 1.2);
+  const [tail] = await lifts(row('إضافة مبلغ'), 'ar', 1);
+  expect(tail.move).toBe(0);
+  expect((await lifts(row('Add person'), 'en', 1))[0]!.move).toBe(0);
 });

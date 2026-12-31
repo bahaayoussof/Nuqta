@@ -50,6 +50,8 @@ export interface BottomSheetProps {
   title: string;
   /** A smaller title (the update sheet: Zaki, Dec 26). */
   smallTitle?: boolean;
+  /** Less room above and below a list you choose from (Zaki, Dec 31). */
+  compact?: boolean;
   /** Small muted text beside the title, on its line (What's new: the version). */
   titleNote?: string;
   /** A small icon at the title's start, centred on its first line (export: saved or not). */
@@ -109,6 +111,7 @@ export function BottomSheet({
   visible,
   title,
   smallTitle = false,
+  compact = false,
   titleNote,
   titleIcon,
   titleFadeMs,
@@ -188,7 +191,7 @@ export function BottomSheet({
   const hasFooter = Boolean(
     primaryAction || secondaryAction || extraActions?.length || confirm || cancelLabel || errorText,
   );
-  const bottomPadding = insets.bottom + spacing.space6;
+  const bottomPadding = insets.bottom + (compact ? spacing.space3 : spacing.space6);
   const hasBody = Boolean(children || message);
   // One action and cancel: side by side. Three or more actions stack, cancel plain at the bottom.
   const pair = Boolean(
@@ -313,11 +316,15 @@ export function BottomSheet({
           ]}
         >
           <View
-            style={[styles.handle, { backgroundColor: colors.sheetHandle }]}
+            style={[
+              styles.handle,
+              compact && styles.handleCompact,
+              { backgroundColor: colors.sheetHandle },
+            ]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
-          <View style={styles.header}>
+          <View style={[styles.header, compact && styles.headerCompact]}>
             <View style={styles.headerRow}>
               {titleIcon ? (
                 <View
@@ -436,6 +443,12 @@ const useStyles = createStyles((t) => ({
   header: {
     paddingHorizontal: spacing.space4,
     marginBottom: spacing.space4,
+  },
+  handleCompact: {
+    marginBottom: spacing.space2,
+  },
+  headerCompact: {
+    marginBottom: spacing.space3,
   },
   // Title and ✕ only: the subtitle sits under the whole row, so it never pushes the ✕ down.
   headerRow: {

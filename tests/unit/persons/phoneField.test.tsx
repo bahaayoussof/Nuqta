@@ -4,7 +4,7 @@ import { FlatList, TextInput } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { PhoneField } from '@/features/persons/PhoneField';
-import type { CountryCode } from '@/lib/phone';
+import { defaultCountry, type CountryCode } from '@/lib/phone';
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -28,7 +28,6 @@ function Field({ text, country }: { text: string; country: CountryCode }) {
       searchPlaceholder="search"
       closeAccessibilityLabel="close"
       noResultsText="none"
-      sectionTitles={{ device: 'yours', all: 'all' }}
     />
   );
 }
@@ -55,8 +54,8 @@ const pick = async (country: CountryCode) => {
       .props.onPress(),
   );
   const list = tree.root.findByType(FlatList).props;
-  const item = list.data.find((it: { key: string }) => it.key === country);
-  await act(async () => list.renderItem({ item }).props.onPress());
+  const item = list.data.find((it: { code: string }) => it.code === country);
+  await act(async () => list.renderItem({ item, index: 0 }).props.onPress());
 };
 
 afterEach(async () => {
@@ -124,4 +123,38 @@ test('the country chosen by hand wins', async () => {
   await pick('CA');
   await typeKeys('2125550198');
   expect(now()).toEqual({ text: '(212) 555-0198', country: 'CA' });
+});
+
+test('one row per country in one list, the device country first', async () => {
+  await show();
+  await act(async () =>
+    tree.root
+      .findAll((n) => n.props.accessibilityRole === 'button' && n.props.onPress)
+      .find((n) => String(n.props.accessibilityLabel).startsWith('country:'))!
+      .props.onPress(),
+  );
+  const { data, getItemLayout } = tree.root.findByType(FlatList).props;
+  const codes = data.map((c: { code: string }) => c.code);
+  expect(codes[0]).toBe(defaultCountry());
+  expect(new Set(codes).size).toBe(codes.length);
+  // No scroll bar anywhere in the app (Zaki, Dec 31).
+  expect(tree.root.findByType(FlatList).props.showsVerticalScrollIndicator).toBe(false);
+  expect(getItemLayout(data, 2)).toEqual({ length: 48, offset: 96, index: 2 });
+});
+
+test('only the selected country has the tick', async () => {
+  await show();
+  await act(async () =>
+    tree.root
+      .findAll((n) => n.props.accessibilityRole === 'button' && n.props.onPress)
+      .find((n) => String(n.props.accessibilityLabel).startsWith('country:'))!
+      .props.onPress(),
+  );
+  const radios = tree.root.findAll(
+    (n) => n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function',
+    { deep: false },
+  );
+  const ticked = radios.filter((n) => n.findAllByProps({ name: 'check' }).length > 0);
+  expect(ticked).toHaveLength(1);
+  expect(ticked[0]!.props.accessibilityLabel).toContain('+20');
 });

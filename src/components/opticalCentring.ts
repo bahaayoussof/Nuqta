@@ -40,10 +40,18 @@ export const useCentredLabel = (fontSize: number, scales?: boolean) =>
 
 /**
  * For the selected tab's name: the body of its letters on the icon's middle, a dp under where a
- * chip's words sit (Zaki, Dec 31). It ignores the phone's font size, as the name does.
+ * chip's words sit (Zaki, Dec 31). `scales`: the tab's name ignores the phone's font size; the add
+ * sheet's rows, lowered as far, follow it.
  */
-export const useCentredTabName = (fontSize: number) =>
-  useLowered(fontSize, arabicDrop.tabNameLift, false);
+export const useCentredTabName = (fontSize: number, scales = false) =>
+  useLowered(fontSize, arabicDrop.tabNameLift, scales);
+
+/**
+ * For the words of a row you choose, beside a flag, an icon or a tick: the body of the letters on
+ * the middle, tails and dots left out, so every word sits on one line with the row's digits
+ * (measured on Zaki's phone, Dec 31: centring a whole word put "مصر" high because of its tail).
+ */
+export const useCentredBody = (fontSize: number) => useLowered(fontSize, arabicDrop.bodyLift);
 
 // ج ح خ ع غ م ي at a word's end or alone, and پ: they drop far below the line in Tajawal.
 const DEEP_TAIL = /[جحخعغمي](?![\u0622-\u064A])|پ/;

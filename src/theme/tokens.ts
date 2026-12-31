@@ -115,6 +115,8 @@ export const arabicDrop = {
   buttonWordsLift: 0.375,
   /** The selected tab's name, onto its icon's middle (Zaki, Dec 31). */
   tabNameLift: 1.2,
+  /** A letter's body, tails left out, onto the middle of a highlight (Zaki's phone, Dec 31). */
+  bodyLift: 0.56,
   /** The "Link account" line's words, onto the line of its × (Zaki's phone, Dec 30). */
   linkLineEm: 0.084,
   /** A tab screen's title, as a share of its own height. */
@@ -177,6 +179,12 @@ export const radius = {
   full: 9999,
   /** Locked per DESIGN.md §7/§12 — badges must never become pill-shaped. */
   badge: 4,
+} as const;
+
+/** A row of a list you choose from, in a sheet: a filter, a person, a country (Zaki, Dec 31). */
+export const choiceRow = {
+  // 44 read as too small on the phone (Zaki, Dec 31).
+  height: 48,
 } as const;
 
 // ---------------------------------------------------------------------------

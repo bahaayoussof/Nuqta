@@ -14,6 +14,11 @@ import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 export interface SettingsRowProps {
   /** At the row's start; the Settings screen's rows have none (Zaki, Dec 28). */
   icon?: IconName;
+  /**
+   * With `icon`: the words sit on the icon's middle as the selected tab's do (the add sheets;
+   * Zaki, Dec 31). Words with a deep tail stay put.
+   */
+  likeTab?: boolean;
   /** Up to 2 lines, then wraps. */
   label: string;
   /** A second, smaller line under the label (backup status); in `warning` colour with `warning`. */
@@ -46,6 +51,7 @@ export interface SettingsRowProps {
 
 export function SettingsRow({
   icon: iconName,
+  likeTab = false,
   label,
   caption,
   onPress,
@@ -69,6 +75,8 @@ export function SettingsRow({
   // end stay where the row centres them (Zaki, Dec 28).
   const labelText = (
     <IconWords
+      middle={likeTab && iconName ? 'tab' : 'words'}
+      keepDeepTail={likeTab}
       style={[styles.label, { color: destructive ? colors.destructive : colors.textPrimary }]}
       numberOfLines={singleLine ? 1 : 2}
       allowFontScaling={!designSizeText}

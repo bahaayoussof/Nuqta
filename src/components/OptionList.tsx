@@ -5,6 +5,7 @@ import { Icon, type IconName } from './Icon';
 import { IconWords } from './IconWords';
 import { useCentredLabel } from './opticalCentring';
 import {
+  choiceRow,
   createStyles,
   hairlineWidth,
   icon,
@@ -82,7 +83,7 @@ export function OptionList<T extends string>({
         <View style={styles.text}>
           {/* Beside the icon and the tick. */}
           <IconWords
-            keepDeepTail
+            middle="body"
             stacked={Boolean(caption)}
             style={[
               styles.label,
@@ -104,7 +105,9 @@ export function OptionList<T extends string>({
           </View>
         ) : null}
         {count !== undefined ? (
-          <IconWords style={[styles.count, { color: colors.textMuted }]}>{count}</IconWords>
+          <IconWords middle="digits" style={[styles.count, { color: colors.textMuted }]}>
+            {count}
+          </IconWords>
         ) : null}
         {isSelected ? (
           <Icon name="check" size={icon.size - spacing.space1} color={colors.textPrimary} />
@@ -134,8 +137,10 @@ const useStyles = createStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
-    minHeight: spacing.space10 + spacing.space1,
-    padding: spacing.space4,
+    // One line stands `choiceRow.height`; a name with a caption under it takes what its two lines need.
+    minHeight: choiceRow.height,
+    paddingHorizontal: spacing.space4,
+    paddingVertical: spacing.space1,
   },
   // `flex-start`: Text children keep the language start edge in RTL (bug-035).
   text: {

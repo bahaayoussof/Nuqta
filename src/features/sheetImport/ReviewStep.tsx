@@ -64,6 +64,7 @@ export function GroupHeading({
             </IconWords>
           </Pressable>
           <CardSheet
+            compact
             visible={choosing}
             title={t('sheetImport.review.existingTitle')}
             closeAccessibilityLabel={t('sheetImport.close')}

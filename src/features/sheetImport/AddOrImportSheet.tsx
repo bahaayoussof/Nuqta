@@ -33,8 +33,9 @@ export function AddOrImportSheet({ visible, onClose, icon, label, onAdd }: AddOr
       closeAccessibilityLabel={t('transactions:form.close')}
       onClose={onClose}
     >
-      <SettingsRow icon={icon} label={label} onPress={choose(onAdd)} />
+      <SettingsRow likeTab icon={icon} label={label} onPress={choose(onAdd)} />
       <SettingsRow
+        likeTab
         icon="fileSheet"
         label={t('add.import')}
         onPress={choose(() => router.push('/(app)/sheet-import' as Href))}

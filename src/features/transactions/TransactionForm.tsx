@@ -176,6 +176,7 @@ export function TransactionForm({
                   errorText={fieldError(fieldState.error?.message)}
                 />
                 <CardSheet
+                  compact
                   visible={sheet === 'person'}
                   title={t('form.person')}
                   closeAccessibilityLabel={t('form.close')}
@@ -225,6 +226,7 @@ export function TransactionForm({
                   onPress={() => openSheet('occasion')}
                 />
                 <CardSheet
+                  compact
                   visible={sheet === 'occasion'}
                   title={t('form.occasion')}
                   closeAccessibilityLabel={t('form.close')}
