@@ -6,7 +6,9 @@ import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/to
 import { HeroBackground, useHeroText } from './HeroBackground';
 import { HeroNote } from './HeroNote';
 import { Icon, type IconName } from './Icon';
+import { useCentredHeroTitle } from './opticalCentring';
 
+const TITLE_SIZE = 24;
 const TITLE_LINE = 32;
 const CAPTION_LINE = 16;
 const PADDING = 24;
@@ -81,6 +83,7 @@ export function FormHero({
   const minHeight = bareHeight(fontScale);
   const [size, setSize] = useState({ width, height: minHeight });
   const name = title.trim();
+  const centred = useCentredHeroTitle(TITLE_SIZE);
 
   return (
     <View
@@ -109,7 +112,7 @@ export function FormHero({
           importantForAccessibility="no-hide-descendants"
           style={styles.row}
         >
-          <View style={styles.identity}>
+          <View style={[styles.identity, centred]}>
             <Text
               style={[styles.title, { color: strong }, !name && styles.faded]}
               numberOfLines={2}
@@ -180,7 +183,7 @@ const useStyles = createStyles((t) => ({
   },
   title: {
     fontFamily: t.fontFamily,
-    fontSize: 24,
+    fontSize: TITLE_SIZE,
     fontWeight: '700',
     lineHeight: TITLE_LINE,
   },
