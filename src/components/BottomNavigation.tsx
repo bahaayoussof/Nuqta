@@ -83,11 +83,12 @@ const SHRINK_WIDTH = 0.6;
 const SHRINK_HEIGHT = 0.16;
 /** The share of that it gives up on the way to the tab beside. */
 const SHRINK_NEAR = 0.53;
-/** The old name leaves early; the new one appears in the capsule in the slide's last 30%. */
+/**
+ * The old name leaves early; the new one fades in once its icon has arrived, so that the two are
+ * never drawn over each other (Zaki, Dec 31).
+ */
 const LABEL_OUT_MS = 100;
-const LABEL_DELAY_MS = Math.round(SLIDE_MS * 0.7);
-const LABEL_IN_MS = SLIDE_MS - LABEL_DELAY_MS;
-const LABEL_SLIDE = 10;
+const LABEL_IN_MS = 120;
 
 /** The room under the tabs. */
 const bottomPadding = (inset: number) =>
@@ -230,7 +231,7 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
       ]),
       ...values.name.map((value, i) =>
         i === selected
-          ? timing(value, 1, LABEL_IN_MS, { delay: LABEL_DELAY_MS, easing: Easing.in(Easing.quad) })
+          ? timing(value, 1, LABEL_IN_MS, { delay: SLIDE_MS })
           : timing(value, 0, LABEL_OUT_MS),
       ),
     ]).start();
@@ -327,12 +328,11 @@ export function BottomNavigation({ tabs }: { tabs: BottomNavigationTab[] }) {
                   size={labelSize}
                   opacity={values.name[i]!}
                   iconX={values.iconX[i]!}
-                  // The name keeps its place beside its icon, and comes out from there. Rounded, so
-                  // that a float's last digit does not count as a change and draw the name again.
+                  // The name keeps its place beside its icon. Rounded, so that a float's last digit
+                  // does not count as a change and draw the name again.
                   beside={Math.round(
                     layout.tabs[i]!.labelMiddle - layout.tabs[i]!.iconX - LABEL_ROOM / 2,
                   )}
-                  rtl={rtl}
                   onMeasured={redraw}
                 />
               </View>
@@ -379,7 +379,6 @@ const TabName = memo(function TabName({
   opacity,
   iconX,
   beside,
-  rtl,
   onMeasured,
 }: {
   label: string;
@@ -389,22 +388,13 @@ const TabName = memo(function TabName({
   opacity: Animated.Value;
   iconX: Animated.Value;
   beside: number;
-  rtl: boolean;
   onMeasured: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
   const { typography } = useLanguageTokens();
   const centred = useCentredLabel(size, false);
-  // Beside the icon, plus a little back towards it while the name is still faint.
-  const x = useMemo(
-    () =>
-      Animated.add(
-        Animated.add(iconX, beside),
-        Animated.multiply(Animated.subtract(1, opacity), rtl ? LABEL_SLIDE : -LABEL_SLIDE),
-      ),
-    [iconX, beside, opacity, rtl],
-  );
+  const x = useMemo(() => Animated.add(iconX, beside), [iconX, beside]);
   return (
     <Animated.View style={[styles.name, { opacity, transform: [{ translateX: x }] }]}>
       <Text
