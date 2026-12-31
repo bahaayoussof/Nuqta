@@ -1,0 +1,7 @@
+{
+  "name": "nuqta-folder-name",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The name Android gives a folder picked for the export",
+  "main": "index.ts"
+}
