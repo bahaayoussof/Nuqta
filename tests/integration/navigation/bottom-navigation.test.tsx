@@ -7,7 +7,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { BottomNavigation, type BottomTabName } from '@/components/BottomNavigation';
 import * as IconModule from '@/components/Icon';
-import { BAR_TAB, barLayout } from '@/components/bottomBarLayout';
+import { BAR_TAB, barLayout, inkShift } from '@/components/bottomBarLayout';
 import { screenTransition } from '@/components/screenTransition';
 import i18n from '@/i18n';
 
@@ -171,6 +171,30 @@ describe('where the bar puts things', () => {
         if (i === selected) return;
         expect(tab.iconX + iconBox <= pill.x || tab.iconX >= pill.x + pill.width).toBe(true);
       });
+    }
+  });
+
+  // Zaki, Dec 31: the selected icon and name stood off the middle of the highlight.
+  test.each([
+    // The empty room beside each Bold drawing, on its left (English) and right (Arabic).
+    ['home', 0, 2, 2],
+    ['users', 1, 2, 3],
+    ['bill', 2, 3, 3],
+    ['confetti', 3, 3, 1.25],
+    ['settings', 4, 3, 2],
+  ] as const)('%s selected: what is drawn is in the middle of the pill', (icon, i, left, right) => {
+    for (const rtl of [false, true]) {
+      const shift = inkShift(icon, rtl);
+      const { pill, tabs } = barLayout({ width, labelWidths, selected: i, rtl, shift });
+      const { iconX, labelMiddle } = tabs[i]!;
+      const half = labelWidths[i]! / 2;
+      // The 24 drawing sits 1 inside its box; an Arabic name ends 1 short of its own width.
+      const fromLeft = rtl ? labelMiddle - half + 1 - pill.x : iconX + 1 + left - pill.x;
+      const fromRight =
+        pill.x + pill.width - (rtl ? iconX + iconBox - 1 - right : labelMiddle + half);
+      expect(fromLeft).toBeCloseTo(fromRight);
+      // The pill stays where it was.
+      expect(pill).toEqual(barLayout({ width, labelWidths, selected: i, rtl }).pill);
     }
   });
 
