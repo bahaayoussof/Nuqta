@@ -1,6 +1,12 @@
 // Zaki, Dec 24: the words in pills and chips sat above the middle ("الكل (9)"), as the calendar's
 // numbers did: Tajawal draws them high. The same in every chip, badge and segment.
-import { StyleSheet, Text, useWindowDimensions, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput as RNTextInput,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Badge } from '@/components/Badge';
@@ -11,6 +17,7 @@ import { OptionList } from '@/components/OptionList';
 import { ReceiptDirectionTab } from '@/components/ReceiptCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsRow } from '@/components/SettingsRow';
+import { TextInput } from '@/components/TextInput';
 import { PreferenceRow } from '@/features/settings/PreferenceRow';
 import i18n from '@/i18n';
 
@@ -132,4 +139,30 @@ test("a list's title comes down beside its badge, and the number stays centred",
   expect(moves[0]).toBeCloseTo(15 * 0.12);
   expect(moves[1]).toBeCloseTo(12 * 0.16);
   expect((await lifts(title, 'en', 1)).map((l) => l.move)).toEqual([0, 0]);
+});
+
+// A field's words come down only beside something on their line (Zaki, Dec 31).
+test.each([
+  [
+    'beside an icon',
+    <TextInput key="a" presentation="grouped" leadingIcon="user" label="الاسم" />,
+    1,
+  ],
+  ['alone', <TextInput key="b" presentation="grouped" label="الاسم" />, 0],
+  [
+    'a note, whose icon sits on the first line',
+    <TextInput key="c" presentation="grouped" leadingIcon="note" multiline label="ملاحظات" />,
+    0,
+  ],
+])('a field %s', async (_, el, beside) => {
+  jest
+    .mocked(useWindowDimensions)
+    .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
+  await act(async () => {
+    tree = create(el);
+  });
+  const style = StyleSheet.flatten(tree.root.findByType(RNTextInput).props.style) as ViewStyle;
+  const move = (style.transform as { translateY: number }[] | undefined)?.[0].translateY ?? 0;
+  expect(move).toBeCloseTo(beside * 15 * 0.12);
+  await act(async () => tree.unmount());
 });

@@ -10,7 +10,16 @@ import {
 import { useErrorInView } from './errorInView';
 import { useGroupEdgeRadii } from './groupEdge';
 import { Icon, type IconName } from './Icon';
-import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredLabel } from './opticalCentring';
+import {
+  createStyles,
+  hairlineWidth,
+  icon,
+  radius,
+  spacing,
+  useColors,
+  useLanguageTokens,
+} from '@/theme/tokens';
 
 /**
  * Shared TextInput primitive — base of the one shared input family (DESIGN.md §10).
@@ -72,6 +81,11 @@ export function TextInput({
 }: TextInputPrimitiveProps) {
   const styles = useStyles();
   const colors = useColors();
+  const { typography } = useLanguageTokens();
+  // One line beside an icon or a dial code. A note's icon sits on its first line and stays.
+  const beside = presentation === 'grouped' && !rest.multiline && Boolean(leading ?? leadingIcon);
+  const centredInput = useCentredLabel(typography.body.fontSize);
+  const centredPlaceholder = useCentredLabel(typography.secondary.fontSize);
   const edgeRadii = useGroupEdgeRadii();
   const { i18n } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
@@ -102,6 +116,7 @@ export function TextInput({
           styles.input,
           { color: colors.textPrimary },
           presentation === 'grouped' && !rest.multiline && styles.groupedInput,
+          beside && centredInput,
           presentation === 'grouped' && rest.multiline && styles.groupedMultiline,
           // Pin the value to the screen's start edge: Android aligns by the value's first strong
           // character, so a Latin name in an RTL grouped row would jump to the far edge. With
@@ -131,7 +146,7 @@ export function TextInput({
         >
           <Text
             numberOfLines={rest.multiline ? undefined : 1}
-            style={[styles.placeholder, { color: colors.textMuted }]}
+            style={[styles.placeholder, { color: colors.textMuted }, beside && centredPlaceholder]}
           >
             {placeholder}
           </Text>

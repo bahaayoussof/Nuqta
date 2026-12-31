@@ -7,7 +7,8 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
-import { createStyles, radius, spacing, useColors } from '@/theme/tokens';
+import { useCentredButtonWords } from '@/components/opticalCentring';
+import { createStyles, radius, spacing, useColors, useLanguageTokens } from '@/theme/tokens';
 import { formatConflictTimestamp } from '@/lib/dates';
 
 import {
@@ -50,6 +51,7 @@ const RADIO_DOT_SIZE = 7;
 export function ConflictSheet() {
   const { t, i18n } = useTranslation();
   const styles = useStyles();
+  const centredTitle = useCentredButtonWords(useLanguageTokens().typography.bodyStrong.fontSize);
   const colors = useColors();
   const { data: state } = useBackupState();
   const actions = useBackupActions();
@@ -181,7 +183,9 @@ export function ConflictSheet() {
                       ) : null}
                     </View>
                     <View style={styles.optionText}>
-                      <Text style={[styles.optionTitle, { color: colors.textPrimary }]}>
+                      <Text
+                        style={[styles.optionTitle, centredTitle, { color: colors.textPrimary }]}
+                      >
                         {label}
                       </Text>
                       <Text style={[styles.optionHint, { color: colors.textSecondary }]}>
@@ -258,7 +262,6 @@ const useStyles = createStyles((t) => ({
     height: RADIO_SIZE,
     borderRadius: radius.full,
     borderWidth: 1.5,
-    marginTop: 2,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',

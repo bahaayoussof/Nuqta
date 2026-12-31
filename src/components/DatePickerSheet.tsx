@@ -15,7 +15,7 @@ import {
 
 import { BottomSheet } from './BottomSheet';
 import { Icon, type IconName } from './Icon';
-import { useCentredNumber } from './opticalCentring';
+import { useCentredLabel, useCentredNumber } from './opticalCentring';
 import {
   createStyles,
   hairlineWidth,
@@ -191,6 +191,7 @@ export function DatePickerSheet({
   todayLabel,
 }: DatePickerSheetProps) {
   const styles = useStyles();
+  const centredMonth = useCentredLabel(useLanguageTokens().typography.bodyStrong.fontSize);
   const colors = useColors();
   const { i18n } = useTranslation();
   const language = i18n.language;
@@ -258,7 +259,7 @@ export function DatePickerSheet({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.6}
-              style={[styles.monthLabel, { color: colors.textPrimary }]}
+              style={[styles.monthLabel, centredMonth, { color: colors.textPrimary }]}
             >
               {monthLabel}
             </Text>
