@@ -1,4 +1,3 @@
-import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback, useDeferredValue, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Keyboard, View } from 'react-native';
@@ -12,6 +11,7 @@ import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { SkeletonGroup } from '@/components/Skeleton';
 import { TransactionRow, TransactionRowSkeleton } from '@/components/TransactionRow';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useAddHint } from '@/features/onboarding/useAddHint';
@@ -65,7 +65,7 @@ export default function TransactionsScreen() {
   const fabClearance = useFabClearance();
   const { t } = useTranslation('transactions');
   const colors = useColors();
-  const router = useRouter();
+  const open = useOpenScreen();
   const [state, dispatch] = useReducer(filterReducer, INITIAL_FILTER_STATE);
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const query = useDeferredValue(state.query);
@@ -101,7 +101,7 @@ export default function TransactionsScreen() {
   };
 
   const deleted = useMutationToast(transactionsMutationKeys.archive);
-  const openRecord = () => router.push('/transaction/new' as Href);
+  const openRecord = () => open('/transaction/new');
   // With nothing listed yet, the FAB offers the import too.
   const [adding, setAdding] = useState(false);
   const empty = !loading && !error && counts.all === 0;
@@ -147,10 +147,7 @@ export default function TransactionsScreen() {
   }
   // Rows only when the list state is shown; virtualized (2 000 rows mounted at once took seconds, D5).
   const rows = !loading && !error && transactions.length > 0 ? transactions : [];
-  const openTransaction = useCallback(
-    (id: string) => router.push(`/transaction/${id}` as Href),
-    [router],
-  );
+  const openTransaction = useCallback((id: string) => open(`/transaction/${id}`), [open]);
   const renderItem = useCallback(
     ({ item }: { item: TransactionListItem }) => (
       <TransactionListRow tx={item} onOpen={openTransaction} />

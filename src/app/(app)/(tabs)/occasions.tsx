@@ -7,6 +7,7 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader } from '@/components/AppHeader';
 import { Fab, useFabClearance } from '@/components/Fab';
 import { GroupedRow } from '@/components/GroupedRow';
+import { useOpenScreen } from '@/features/navigation/useOpenScreen';
 import { OccasionListHero, OccasionListHeroSkeleton } from '@/features/occasions/OccasionListHero';
 import { OccasionRow, OccasionRowSkeleton } from '@/features/occasions/OccasionRow';
 import { SearchInput } from '@/components/SearchInput';
@@ -78,6 +79,7 @@ export default function OccasionsScreen() {
   const { t } = useTranslation('occasions');
   const colors = useColors();
   const router = useRouter();
+  const open = useOpenScreen();
   const [query, setQuery] = useState('');
   // The search field updates at once; the list follows at lower priority, so typing stays smooth.
   const deferredQuery = useDeferredValue(query);
@@ -152,10 +154,7 @@ export default function OccasionsScreen() {
   const onTop = !loading && !error ? featured : null;
   const nothing = !onTop && rows.length === 0;
   const lastIndex = rows.length - 1;
-  const openOccasion = useCallback(
-    (id: string) => router.push(`/occasion/${id}` as Href),
-    [router],
-  );
+  const openOccasion = useCallback((id: string) => open(`/occasion/${id}`), [open]);
   const renderItem = useCallback(
     ({ item, index }: { item: OccasionPageItem; index: number }) => (
       <OccasionListRow
