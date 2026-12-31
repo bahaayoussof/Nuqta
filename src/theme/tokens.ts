@@ -184,6 +184,26 @@ export const elevation = {
       elevation: 4,
     },
   },
+  /**
+   * The list rows' cards: people, transactions, occasions. Much closer to the card than
+   * `elevation1` (Zaki, Dec 31: too big, in both themes).
+   */
+  card: {
+    light: {
+      shadowColor: 'rgba(15, 23, 42, 0.14)',
+      shadowOffset: { width: 0, height: 1 },
+      shadowRadius: 4,
+      shadowOpacity: 1,
+      elevation: 1,
+    },
+    dark: {
+      shadowColor: 'rgba(0, 0, 0, 0.45)',
+      shadowOffset: { width: 0, height: 1 },
+      shadowRadius: 4,
+      shadowOpacity: 1,
+      elevation: 1,
+    },
+  },
   /** The bottom sheet's own shadow, cast upwards on the scrim. */
   sheet: {
     light: {
@@ -416,7 +436,7 @@ export function useColors(): Record<ColorRole, string> {
   return dark ? colorsDark : colorsLight;
 }
 
-/** Shadow of a card: `elevation1`, or a stronger one on a light sheet, which is close in tone. */
+/** Shadow of a card: `elevation1`, or its own on a light sheet, which is close in tone. */
 export function useCardShadow(): ViewStyle {
   const scheme = useElevationScheme();
   const inSheet = useContext(SheetScope);
@@ -424,7 +444,8 @@ export function useCardShadow(): ViewStyle {
 }
 
 const sheetCardShadowLight: ViewStyle = {
-  boxShadow: '0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.10)',
+  // Faint (Zaki, Dec 31: the two layers before read as too much).
+  boxShadow: '0 1px 3px rgba(16, 24, 40, 0.07)',
 };
 
 /** Resolves which half of an `elevation.*` shadow pair (light/dark) to use, matching `useColors`. */

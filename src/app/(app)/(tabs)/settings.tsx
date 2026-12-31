@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
-import { useTabBarClearance } from '@/components/BottomNavigation';
+import { useTabBarHeight } from '@/components/BottomNavigation';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { FormGroup } from '@/components/FormGroup';
@@ -51,7 +51,7 @@ const LANGUAGES: AppLanguage[] = ['ar', 'en'];
  */
 export default function SettingsScreen() {
   const styles = useStyles();
-  const tabBarClearance = useTabBarClearance();
+  const tabBarHeight = useTabBarHeight();
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
@@ -102,12 +102,9 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <AppHeader variant="root" title={t('common:nav.settings')} />
-      <AppScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: tabBarClearance + spacing.space2 },
-        ]}
-      >
+      {/* Only what the bar covers: room to spare under the last row made a page that fits scroll
+          (Zaki, Dec 31). */}
+      <AppScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight }]}>
         {/* The account leads the page, with the last backup in it (Zaki, Dec 25). */}
         <SettingsHero
           title={identity.name || t('settings:rows.account')}
@@ -306,9 +303,9 @@ const SHEET_BUTTON_HEIGHT = 48;
 const useStyles = createStyles((t) => ({
   screen: { flex: 1 },
   // The hero meets the header and the screen's sides; the cards keep the usual margin.
-  // 12 between the groups, 4 under a heading and 8 at the end, so the page fits with "Your data"
-  // (Zaki, Dec 25, look B).
-  content: { gap: spacing.space3, paddingBottom: spacing.space2 },
+  // 12 between the groups and 4 under a heading, so the page fits with "Your data" (Zaki, Dec 25,
+  // look B).
+  content: { gap: spacing.space3 },
   groups: { gap: spacing.space3, paddingHorizontal: spacing.space4 },
   // The occasions list's heading. `flex-start`: RTL start alignment follows the app language (bug-035).
   sectionTitle: {

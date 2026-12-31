@@ -78,7 +78,13 @@ export function Fab({
   return (
     <>
       {halo ? (
-        <FabHalo size={SIZE} offset={OFFSET} bottom={tabBarClearance} color={background} />
+        <FabHalo
+          size={SIZE}
+          offset={OFFSET}
+          bottom={tabBarClearance}
+          color={background}
+          scheme={scheme}
+        />
       ) : null}
       {label ? (
         <FabLabel

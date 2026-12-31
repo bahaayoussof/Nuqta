@@ -10,13 +10,13 @@ import {
   useElevationScheme,
 } from '@/theme/tokens';
 
-/** Room around a row for its shadow (`elevation1`: 4 px down, 16 px blur). */
+/** Room around a row for its shadow (`elevation.card`). */
 const SIDE = spacing.space4; // = the lists' horizontal content padding
 const END = spacing.space6;
 
 /**
  * One row of a virtualized grouped list (DESIGN.md §10 "Grouped form surface", §6 Elevation
- * guidance): reads as ONE `surface` group — radius `lg`, subtle `elevation1`, subtle dividers, no
+ * guidance): reads as ONE `surface` group — radius `lg`, subtle `elevation.card`, subtle dividers, no
  * card per row — although every row is its own FlatList cell, so there is no shared container to
  * carry the shadow (`FormGroup` needs all children mounted). Each row carries the shadow and its
  * cell clips it at the inner edges: only the group's outer sides, the first row's top and the last
@@ -36,7 +36,7 @@ export function GroupedRow({
   children: ReactNode;
 }) {
   const colors = useColors();
-  const shadow = elevation.elevation1[useElevationScheme()];
+  const shadow = elevation.card[useElevationScheme()];
 
   return (
     <View
