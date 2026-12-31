@@ -46,6 +46,7 @@ export function FilterSheet<T extends string>({
       onClose={onClose}
     >
       <OptionList
+        filter
         options={options.map((o) => ({ ...o, disabled: o.disabled && o.value !== selected }))}
         selected={selected}
         onSelect={(value) => {
