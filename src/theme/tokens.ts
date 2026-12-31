@@ -416,7 +416,7 @@ export function useColors(): Record<ColorRole, string> {
   return dark ? colorsDark : colorsLight;
 }
 
-/** Shadow of a card: `elevation1`, or a stronger one on a light sheet, which is close in tone. */
+/** Shadow of a card: `elevation1`, or its own on a light sheet, which is close in tone. */
 export function useCardShadow(): ViewStyle {
   const scheme = useElevationScheme();
   const inSheet = useContext(SheetScope);
@@ -424,7 +424,8 @@ export function useCardShadow(): ViewStyle {
 }
 
 const sheetCardShadowLight: ViewStyle = {
-  boxShadow: '0 4px 14px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.10)',
+  // Faint (Zaki, Dec 31: the two layers before read as too much).
+  boxShadow: '0 1px 3px rgba(16, 24, 40, 0.07)',
 };
 
 /** Resolves which half of an `elevation.*` shadow pair (light/dark) to use, matching `useColors`. */

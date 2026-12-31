@@ -61,9 +61,7 @@ export function SettingsHero({ title, photo, note, onPress }: SettingsHeroProps)
       style={({ pressed }) => [
         styles.shell,
         {
-          boxShadow: isDark
-            ? '0 8px 20px rgba(0, 0, 0, 0.35)'
-            : '0 8px 20px rgba(15, 23, 42, 0.08)',
+          boxShadow: isDark ? '0 8px 20px rgba(0, 0, 0, 0.35)' : '0 2px 8px rgba(15, 23, 42, 0.05)',
           opacity: pressed ? 0.85 : 1,
         },
       ]}
