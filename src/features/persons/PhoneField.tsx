@@ -19,14 +19,7 @@ import { IconWords } from '@/components/IconWords';
 import { SearchInput } from '@/components/SearchInput';
 import { StateView } from '@/components/StateView';
 import { TextInput } from '@/components/TextInput';
-import {
-  createStyles,
-  hairlineWidth,
-  radius,
-  spacing,
-  useColors,
-  useElevationScheme,
-} from '@/theme/tokens';
+import { createStyles, hairlineWidth, radius, spacing, useColors } from '@/theme/tokens';
 
 /**
  * The one phone input (grouped row): country button (flag + dial code) opening a searchable
@@ -63,7 +56,8 @@ const ltr = (text: string) => `${String.fromCharCode(0x2066)}${text}${String.fro
 
 /**
  * One row of the picker's card. A component of its own, so that its colours are the sheet's. The
- * selected one has no tick: the bottom bar's highlight behind it and bold words (Zaki, Dec 31).
+ * selected one has no tick: a highlight behind it and bold words, as on the bottom bar's selected
+ * tab (Zaki, Dec 31).
  */
 function CountryRow({
   country: { code, name, dial },
@@ -78,9 +72,6 @@ function CountryRow({
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const scheme = useElevationScheme();
-  // The selected tab's colour (`BottomNavigation`).
-  const highlight = scheme === 'dark' ? colors.surfaceElevated : colors.surfaceSubtle;
   return (
     <Pressable
       onPress={onPress}
@@ -93,7 +84,9 @@ function CountryRow({
         pressed && { backgroundColor: colors.surfaceSubtle },
       ]}
     >
-      {selected ? <View style={[styles.highlight, { backgroundColor: highlight }]} /> : null}
+      {selected ? (
+        <View style={[styles.highlight, { backgroundColor: colors.surfaceSubtle }]} />
+      ) : null}
       <Text style={styles.flag}>{countryFlag(code)}</Text>
       <IconWords
         keepDeepTail
