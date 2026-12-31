@@ -21,6 +21,10 @@ function useLowered(fontSize: number, share: number, scales = true): ViewStyle |
 /** Lowers a number drawn at `fontSize` to the middle of the circle or box around it. */
 export const useCentredNumber = (fontSize: number) => useLowered(fontSize, arabicDrop.numberLift);
 
+/** Lowers a form hero's title, and the line under it with it, to the middle of the icon beside it. */
+export const useCentredHeroTitle = (fontSize: number) =>
+  useLowered(fontSize, arabicDrop.heroTitleLift);
+
 /**
  * For a button's own words, with nothing beside them: "زامن" and "فعّل" sat a dp or more above
  * the middle, "ادمج الاتنين" and "حاول تاني", whose tails reach lower, in it. This share leaves each

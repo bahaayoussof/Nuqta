@@ -109,6 +109,8 @@ export const arabicDrop = {
   tajawalLiftEm: 0.16,
   /** A number in a circle or a box: all the way down. */
   numberLift: 1,
+  /** A form hero's title, its tall letters onto its icon's middle (Zaki, Dec 31). */
+  heroTitleLift: 1.2,
   /** Words in a chip, a badge or a segment, or beside an icon (Zaki, Dec 24). */
   labelLift: 0.75,
   /** A button's own words with nothing beside them (Zaki, Dec 26). */
@@ -121,6 +123,12 @@ export const arabicDrop = {
   rootTitle: '11%',
   /** The middle of a note's first line of words, in dp below the line's top: its icon goes there. */
   noteWordsMiddle: 8,
+} as const;
+
+// The system font (English) is centred in a text, but a field draws it higher than its placeholder.
+export const latinDrop = {
+  /** Typed words beside a field's icon, in dp (Zaki, Dec 31). */
+  typedBesideIcon: 2,
 } as const;
 
 export type LanguageTokens = {
