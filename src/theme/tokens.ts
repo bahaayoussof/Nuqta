@@ -115,6 +115,8 @@ export const arabicDrop = {
   buttonWordsLift: 0.375,
   /** The selected tab's name, onto its icon's middle (Zaki, Dec 31). */
   tabNameLift: 1.2,
+  /** How far above the baseline the middle of a Tajawal line is (643 up, 357 down). */
+  tajawalLineMiddleEm: 0.143,
   /** The "Link account" line's words, onto the line of its × (Zaki's phone, Dec 30). */
   linkLineEm: 0.084,
   /** A tab screen's title, as a share of its own height. */
@@ -177,6 +179,17 @@ export const radius = {
   full: 9999,
   /** Locked per DESIGN.md §7/§12 — badges must never become pill-shaped. */
   badge: 4,
+} as const;
+
+/** A selectable row with a highlight behind the chosen one (`HighlightRow`; Zaki, Dec 31). */
+export const highlightRow = {
+  height: 44,
+  /** The highlight, in from the card: above and below, and at the sides. */
+  inset: spacing.space1,
+  side: 6,
+  radius: radius.DEFAULT,
+  /** The room kept for what leads the row (a flag, an icon), so that the words line up. */
+  leading: 24,
 } as const;
 
 // ---------------------------------------------------------------------------
