@@ -2,7 +2,7 @@
 // tour is over, then the "Link account" line above the recent transactions while unlinked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
@@ -209,6 +209,23 @@ test('a notebook with transactions: no steps; the card only while unlinked', asy
   mockEmail = 'me@example.com';
   await show();
   expect(linkCard()).toBeUndefined();
+});
+
+// The values as they were before they moved into the theme (Zaki, Dec 31).
+test.each([
+  ['ar', 13 * 0.084],
+  ['en', 0],
+])('the link line’s words come down onto the × (%s)', async (language, perScale) => {
+  await act(async () => void (await i18n.changeLanguage(language)));
+  tour(true);
+  dashboard([TX]);
+  await show();
+  const action = tree!.root
+    .findAllByType(Text)
+    .find((n) => plain(n.props.children) === i18n.t('home:linkAccount.action'))!;
+  const { transform } = StyleSheet.flatten(action.props.style);
+  const [move] = transform as { translateY: number }[];
+  expect(move.translateY).toBeCloseTo(perScale * Dimensions.get('window').fontScale);
 });
 
 test('two quick taps link once; a cancelled Google screen leaves the card', async () => {

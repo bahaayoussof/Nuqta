@@ -338,6 +338,26 @@ describe('the name at larger sizes', () => {
   });
 });
 
+// Zaki, Dec 31: the Arabic name sat a little above the icon's middle.
+describe('the name beside its icon', () => {
+  afterAll(async () => void (await act(async () => void (await i18n.changeLanguage('ar')))));
+
+  // At 15: Tajawal comes down 2.88, the centred system font not at all.
+  test.each([
+    ['ar', 2.88],
+    ['en', 0],
+  ])('%s: lowered by %d', async (language, lowered) => {
+    await act(async () => void (await i18n.changeLanguage(language)));
+    const r = await render(bar('transactions'));
+    for (const text of r.root.findAllByType(Text)) {
+      const { transform } = StyleSheet.flatten(text.props.style);
+      const translateY = (transform as { translateY: number }[] | undefined)?.[0]?.translateY;
+      expect(translateY ?? 0).toBeCloseTo(lowered);
+    }
+    act(() => r.unmount());
+  });
+});
+
 // The fade above the bar was about half the bar's height (Zaki, Dec 31).
 describe('the fade under the bar', () => {
   test('starts at the bar’s top edge and is full before the pill', async () => {

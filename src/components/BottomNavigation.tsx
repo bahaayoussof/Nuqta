@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarGlass, GLASS_RAMP } from './BarGlass';
 import { BAR_TAB, barLayout, inkShift } from './bottomBarLayout';
 import { Icon, type BoldIconName } from './Icon';
-import { useCentredLabel } from './opticalCentring';
+import { useCentredTabName } from './opticalCentring';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import {
   createStyles,
@@ -397,7 +397,7 @@ const TabName = memo(function TabName({
   const styles = useStyles();
   const colors = useColors();
   const { typography } = useLanguageTokens();
-  const centred = useCentredLabel(size, false);
+  const centred = useCentredTabName(size);
   const x = useMemo(() => Animated.add(iconX, beside), [iconX, beside]);
   return (
     <Animated.View style={[styles.name, { opacity, transform: [{ translateX: x }] }]}>
