@@ -1,5 +1,12 @@
 # Architecture
 
+> **Partly out of date.** Constitution 2.0.0 removed Supabase, sign-in and server sync (ADR-029).
+> Out of date below: Supabase, PostgreSQL, Auth, OAuth and RLS in the stack; `expo-web-browser`; the
+> per-account keys and stores; every "sync layer" and "Supabase" line under Dependency direction and
+> Rules; and the proposed source structure (`design-system/` is now `components/` and `theme/`).
+> Today: UI → feature hooks → repositories → the SQLite database on the phone, and only
+> `services/backup/` talks to Google. The folder map is in `AGENTS.md`.
+
 ## Approved stack
 
 - React Native
@@ -29,7 +36,7 @@
   session storage is unchanged.) Store discovery when these keys are lost (IR-1): `expo-file-system`
   selected at planning level (ADR-026 final planning decisions) — not a project dependency until
   its gated task (004 T068) is approved and its compatibility verified.
-- Lucide React Native
+- Solar Icons (`@solar-icons/react-native`, ADR-031)
 - typed design tokens
 - React Native StyleSheet
 - EAS Build

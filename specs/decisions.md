@@ -20,7 +20,7 @@ to what Expo supports well.
 ---
 
 ### ADR-002 — Supabase for authentication and cloud persistence
-**Status**: Accepted
+**Status**: Superseded by ADR-029
 
 **Context**: Need auth + a relational cloud database with per-user authorization, without standing
 up custom backend infrastructure.
@@ -33,7 +33,7 @@ Principle IV); no custom server to maintain for MVP.
 ---
 
 ### ADR-003 — Google Drive is not the primary data store
-**Status**: Accepted
+**Status**: Superseded by ADR-029
 
 **Context**: Google Drive was considered as a lightweight, no-backend persistence option.
 
@@ -67,7 +67,8 @@ reconciliation on retry). Not addressed in the MVP. Addressed by ADR-022 (client
 
 ### ADR-005 — TanStack Query owns remote/server state
 **Status**: Accepted — amended by ADR-022 (local store is the read source for offline-first
-entities; TanStack Query keeps the lifecycle)
+entities; TanStack Query keeps the lifecycle).
+Amended by ADR-029: there is no server; TanStack Query owns local reads and writes.
 
 **Decision**: All server/remote data (fetch, cache, mutate, invalidate) goes through TanStack
 Query.
@@ -148,7 +149,7 @@ Occasion-based grouping/filtering must handle transactions with no Occasion grac
 ---
 
 ### ADR-012 — Person deletion uses archive/soft-delete semantics
-**Status**: Accepted
+**Status**: Superseded by ADR-033
 
 **Context**: Persons referenced by transaction history cannot be hard-deleted without destroying
 the user's own financial history.
@@ -239,7 +240,7 @@ detection/merge functionality is out of scope for MVP.
 ---
 
 ### ADR-018 — Email/password is a first-class MVP sign-in method alongside Google
-**Status**: Accepted
+**Status**: Superseded by ADR-029
 
 **Context**: An earlier pass (ADR-002 and `specs/security.md`) framed email/password as a
 possible later addition, with Google OAuth as the only MVP method. That framing was a mistake —
@@ -258,7 +259,7 @@ this decision — those remain out of scope.
 ---
 
 ### ADR-019 — `expo-web-browser` for the Google OAuth browser session
-**Status**: Accepted
+**Status**: Superseded by ADR-029
 
 **Context**: `specs/001-authentication/research.md` (§Google sign-in) decides that Google sign-in
 uses `supabase.auth.signInWithOAuth`, with the consent screen opened in Expo's in-app browser
@@ -320,7 +321,7 @@ visual snapshot tests are introduced (Constitution Principle VII).
 ---
 
 ### ADR-021 — Secure PKCE (S256) for Supabase Auth, with `expo-crypto` as the cryptographic provider
-**Status**: Accepted — runtime compatibility still to be verified on a device (see Consequences)
+**Status**: Superseded by ADR-029
 
 **Context**: Google sign-in exchanges an authorization code (`research.md` §Google sign-in), which
 in `@supabase/supabase-js` is the PKCE flow. The installed auth library chooses the PKCE method
@@ -367,9 +368,7 @@ If a device shows that S256 cannot be produced, T027 is blocked; the requirement
 ---
 
 ### ADR-022 — Local-first storage and synchronization (spec 004)
-**Status**: Accepted. Supersedes ADR-004; amends ADR-005. Open item RB-1 split by ADR-025: RB-1a
-(deletion started on this device) resolved at planning level; RB-1b (deletion elsewhere) open.
-Session-lock part of "Session lock (D3)" superseded by ADR-026 (sync pause; local use continues).
+**Status**: Superseded by ADR-029
 
 **Context**: The app was online-only (ADR-004). Users need Persons and Occasions to work without
 a connection after a successful online sign-in and initialization, with changes saved locally at
@@ -425,7 +424,8 @@ background sync and new synchronized entities each need their own approved spec.
 ---
 
 ### ADR-023 — `expo-sqlite` for the local store
-**Status**: Accepted
+**Status**: Accepted.
+Amended by ADR-029: one database per device (`nuqta.db`), not one per account.
 
 **Decision**: `expo-sqlite` `~57.0.4` (the SDK 57 bundled version) is the local store of
 offline-first entities (ADR-022), one database file per account.
@@ -436,7 +436,8 @@ offline-first entities (ADR-022), one database file per account.
 ---
 
 ### ADR-024 — Local data protection at rest
-**Status**: Accepted
+**Status**: Accepted.
+Amended by ADR-029: there is no session storage; the Drive backup is the one way the data leaves.
 
 **Decision**: OS-level protection (app sandbox + device file-based encryption); the local
 database is excluded from cloud backup and device transfer; release builds are verified
@@ -448,10 +449,7 @@ separately in `specs/security.md`.
 ---
 
 ### ADR-025 — Durable account-deletion record for recoverable deletion outcomes (spec 004)
-**Status**: Accepted (planning level; implementation and live verification pending). Refines
-ADR-016 (deletion mechanics) and ADR-022 (RB-1a). Client-side local-data behavior (store locked
-while uncertain; all local data removed on confirmation) amended by ADR-026; server record and
-protocol unchanged.
+**Status**: Superseded by ADR-029
 
 **Context**: With local-first data (ADR-022) a deletion started on this device can be
 interrupted: the server may delete the account while the app loses the answer, the app may be
@@ -494,12 +492,7 @@ deletions, because a missing record is never treated as proof.
 ---
 
 ### ADR-026 — Local-first usage with sync gating (spec 004)
-**Status**: Accepted (planning level, 2026-10-29; implementation and verification pending).
-Amends ADR-022 (supersedes its session lock) and ADR-025 (client-side local-data behavior).
-Amended 2026-10-29 (see "Amendment" below): OQ-2 resolved at planning level; local-access
-trade-off accepted. Final planning decisions 2026-10-29 (below): Sign out and keep, no sign-out
-deletion without an explicit choice, IR-1 approach (`expo-file-system`, verification pending),
-`{ userId, inactiveSince }` format; RB-1b still release-blocking, RET-1 open.
+**Status**: Superseded by ADR-029
 
 **Context**: ADR-022/ADR-025 locked an account's local data on a rejected session and on an
 uncertain deletion, and removed all local data after a confirmed deletion. User decision
@@ -597,6 +590,7 @@ runtime-verified:
 ### ADR-027 — Local store safety: schema detection before open, file-level removal (spec 007)
 **Status**: Accepted (text approved by the user 2026-12-03; applied by 007 T001-007). **Extends**:
 ADR-022, ADR-023, ADR-026.
+Amended by ADR-029: it guards the one device database.
 
 **Decision**: the schema version is read from the database files before
 any store is opened (WAL-aware, no write; WAL frames read by SQLite's documented recovery rules,
@@ -612,8 +606,7 @@ marker, without opening the database.
 unsupported (accepted limitation, spec FR-025j).
 
 ### ADR-028 — Transactions are synchronized offline-first (specs 005 + 006)
-**Status**: Accepted (text approved by the user 2026-12-07; applied by 006 T001-006). Spec 006 P2
-approves the *scope* (syncing transactions). **Extends**: ADR-022, ADR-026, ADR-027.
+**Status**: Superseded by ADR-029
 
 **Decision**: Transactions use the per-account local store, the single outbox and the foreground
 sync engine of ADR-022, unchanged in scope (one active device, foreground only, Supabase
@@ -628,3 +621,100 @@ transaction that preserves every queued change and the sequence high-water mark.
 
 **Consequences**: Full pull is paged by id and each table ends
 only on an empty page (independent of the server's `max_rows`).
+
+---
+
+### ADR-029 — Local-first on one device, with an optional Google Drive backup
+**Status**: Accepted. Supersedes ADR-002, ADR-003, ADR-018, ADR-019, ADR-021, ADR-022, ADR-025,
+ADR-026 and ADR-028; amends ADR-005, ADR-023, ADR-024 and ADR-027. Recorded after the fact (audit
+2027-01-01) from constitution 2.0.0 to 2.2.0 and PR #39.
+
+**Context**: The app kept each account's data in Supabase, with sign-in and an offline sync engine.
+A Drive backup study and trial (2026-12-11, `spike/drive-backup`) replaced that.
+
+**Decision**:
+- No server, no account and no sign-in. Supabase and server sync are removed.
+- One SQLite database per device (`nuqta.db`) is the source of truth. A notebook kept by the
+  account-based build is copied into it once.
+- Backup is optional: linking a Google account saves full copies to a visible `Nuqta` folder in the
+  user's Drive, with the `drive.file` scope (plus `userinfo.email` and `userinfo.profile`). The app
+  keeps the last 3, and also backs up when the user leaves it after a change, at most every 15
+  minutes.
+- A backup can be restored or merged. A merge keeps, per record, the one with the newest
+  `updated_at`.
+- The app adds no encryption of its own to the database or the backups.
+
+**Consequences**: The app works with no connection and no account. There is no live sync between
+devices. Whoever can open the user's Google account can read the backups.
+
+---
+
+### ADR-030 — Sentry for error reports only
+**Status**: Accepted. Recorded after the fact (audit 2027-01-01) from PR #66, PR #151, PR #204 and
+`src/services/diagnostics/sentry.ts`.
+
+**Context**: A crash on someone's phone is otherwise invisible. The app holds names, phone numbers,
+notes and money about people who never agreed to be in it.
+
+**Decision**:
+- `@sentry/react-native`, stored in Sentry's EU region.
+- Errors only: no tracing, profiling, session replay, logs or `setUser`; `sendDefaultPii` is off.
+- No record contents in a report. Errors carry codes; messages are redacted for phones, emails and
+  long numbers; breadcrumbs lose their data; taps are not recorded at all, because their text is
+  often a name, a note or an amount.
+- Phones are counted by a one-way hash of the Android ID (`modules/device-id`).
+- Debug builds and Nuqta Dev send nothing.
+
+**Consequences**: Crashes can be fixed, without a trail of what the user tapped. No pattern can
+recognise a name, so record contents must never be put in an error. Native crash reports do not pass
+`beforeSend`. The privacy policy in the app must say what is sent.
+
+---
+
+### ADR-031 — Solar Icons behind one `Icon` component
+**Status**: Accepted. Recorded after the fact (audit 2027-01-01) from spec 009
+(`specs/009-solar-icons/research.md` holds the reasons and the rejected options).
+
+**Context**: The owner asked to replace Lucide with Solar Icons, Broken style.
+
+**Decision**: `@solar-icons/react-native` is the only icon package. `src/components/Icon.tsx` is the
+only file that imports it, one icon per subpath, never a barrel (ESLint enforces it). Broken is the
+default; Bold marks the active tab. The app credits the set (CC BY 4.0).
+
+**Consequences**: One file maps every icon name. Removing the Lucide barrel made the bundle about a
+quarter smaller (spec 009 tasks, T022).
+
+---
+
+### ADR-032 — Local notifications only, with no push server
+**Status**: Accepted. Recorded after the fact (audit 2027-01-01) from PR #131 and
+`src/services/notifications/`.
+
+**Context**: A new version was only seen on the Home card, and nothing reminded the user that
+changes had gone without a backup.
+
+**Decision**:
+- Two notifications, both made on the phone with `expo-notifications`: a new APK is available, and a
+  backup reminder every 7 days while there are changes Drive does not have.
+- `expo-background-task` checks GitHub Releases about once a day for a new APK.
+- One switch in Settings, off until the user turns it on.
+- No push notifications and no server (constitution Principle IX keeps push out of scope).
+
+**Consequences**: Android decides when the daily check runs, so the notice can come late or only
+when the app is next opened. Reminders are booked about two months ahead and booked
+again after a backup, a restore or an account change.
+
+---
+
+### ADR-033 — Deleting a person deletes their transactions
+**Status**: Accepted. Supersedes ADR-012. Recorded after the fact (audit 2027-01-01) from PR #68 and
+`src/services/persons/personsRepository.ts`.
+
+**Context**: Deleting a person asked whether to delete them alone or with their transactions.
+
+**Decision**: A person is always deleted for good, together with their transactions. The sheet says
+how many go with them. Each deleted record leaves only a marker, so a backup merge cannot bring it
+back.
+
+**Consequences**: There is no undo in the app, and the balances and occasion totals that included
+those transactions change.

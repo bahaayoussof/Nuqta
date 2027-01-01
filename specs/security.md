@@ -1,5 +1,11 @@
 # Security
 
+> **Partly out of date.** Constitution 2.0.0 removed Supabase, sign-in and server sync (ADR-029).
+> Out of date below: Authentication, Authorization (RLS), the Supabase key, Account deletion, Session
+> handling, per-account stores and sync. Today records leave the phone only through the user's own
+> Drive backup or something the user sends or exports, and never go into a log, an error message or
+> Sentry (ADR-030). The current rules are in constitution Principle IV and `.claude/rules/security.md`.
+
 Principles only — no RLS policy text, no SQL, in this document. Concrete policies are written per
 feature during implementation, following these principles.
 

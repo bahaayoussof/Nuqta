@@ -1,5 +1,9 @@
 # Product
 
+> **Partly out of date.** Constitution 2.0.0 removed Supabase, sign-in and server sync (ADR-029).
+> Out of date below: authentication, cloud persistence, the "sign in" journey and offline
+> synchronization. Today the notebook is on the phone, with an optional Google Drive backup.
+
 ## What nuqta is
 
 Nuqta is a personal social-money ledger mobile app.

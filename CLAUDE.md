@@ -24,9 +24,9 @@ is not settled, so ask before relying on it. Add a rule to the one file that cov
 1. `.specify/memory/constitution.md` is the top authority. Read it before substantial work.
 2. The specs are partly out of date. These still describe Supabase, sign-in, RLS or server sync, which
    constitution 2.0.0 removed: `architecture.md`, `security.md`, `testing-strategy.md`, `product.md`,
-   `data-model.md`, specs 001–007 and 012, and the ADRs about them in `decisions.md` (ADR-002 is still
-   marked Accepted). `DESIGN.md` and `design-system.md` still name Lucide icons. Where a spec disagrees
-   with the constitution or the code, MUST NOT build from it: say so.
+   `data-model.md` (each says at its top which parts), and specs 001–007 and 012. The ADRs about them
+   are marked superseded in `decisions.md`. Where a spec disagrees with the constitution or the code,
+   MUST NOT build from it: say so.
 3. New features go through the Spec Kit flow (`/speckit-specify` and on; constitution, Principle I).
 
 ## Repository inspection: built-in tools only

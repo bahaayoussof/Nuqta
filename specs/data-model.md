@@ -1,5 +1,9 @@
 # Data Model (Conceptual)
 
+> **Partly out of date.** Constitution 2.0.0 removed Supabase, sign-in and server sync (ADR-029).
+> Out of date below: `user_id` ownership, Supabase Auth profiles, account deletion, and archiving a
+> person (ADR-033). The current schema is in `src/services/db/schema.ts`.
+
 This is a **conceptual** data model. No SQL, no migrations, no schema DDL — that belongs to a later
 implementation phase (per feature, under `specs/<feature>/` plans/tasks).
 
