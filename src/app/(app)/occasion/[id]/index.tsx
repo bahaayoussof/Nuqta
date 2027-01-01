@@ -267,7 +267,8 @@ export default function OccasionDetailsScreen() {
   // Read a page at a time, in the picked order and narrowed by the search, the next well before
   // the end. Virtualized like the Transactions list: hundreds of rows mounted at once blanked the
   // screen.
-  const rows = !loading && !error && occasion ? transactions : [];
+  // A history that could not be read in full (rows or totals) shows none of it, as before.
+  const rows = !loading && !error && occasion && !transactionsFailed ? transactions : [];
 
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 

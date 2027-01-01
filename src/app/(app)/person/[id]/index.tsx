@@ -90,7 +90,8 @@ export default function PersonDetailsScreen() {
   const count = summary?.count ?? 0;
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
   // The rows come a page at a time, in the picked order, the next well before the end.
-  const rows = !loading && !error && person ? transactions : [];
+  // A history that could not be read in full (rows or totals) shows none of it, as before.
+  const rows = !loading && !error && person && !transactionsFailed ? transactions : [];
 
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
