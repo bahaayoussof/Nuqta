@@ -96,7 +96,7 @@ let invalidPhonesReported = false;
 
 /**
  * One-time report (dev builds, once per run): stored phones that fail validation, to fix by hand
- * on Edit Person. Nothing is rewritten here.
+ * on Edit Person. Nothing is rewritten here. It prints ids only, never a name or a number.
  */
 function reportInvalidPhones(persons: Person[]): Person[] {
   if (!__DEV__ || invalidPhonesReported || process.env.NODE_ENV === 'test') return persons;
@@ -105,7 +105,7 @@ function reportInvalidPhones(persons: Person[]): Person[] {
   if (invalid.length > 0) {
     console.warn(
       `Phone check: ${invalid.length} stored number(s) fail validation:\n` +
-        invalid.map((p) => `- ${p.name}: ${p.phone}`).join('\n'),
+        invalid.map((p) => `- ${p.id}`).join('\n'),
     );
   }
   return persons;
