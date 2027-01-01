@@ -18,7 +18,6 @@ const F = (title: string, date: string | null, number: number | null = null): Fi
   title,
   date,
   number,
-  type: 'wedding',
   notes: null,
 });
 const R = (title: string, date: string | null, number: number | null = null): OccasionRef => ({

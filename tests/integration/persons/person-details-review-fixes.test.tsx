@@ -175,7 +175,7 @@ test('renaming an occasion refreshes a mounted Transaction Details', async () =>
   await act(async () => {
     await new MutationObserver(qc, saveOccasionMutationOptions(qc)).mutate({
       id: occasion.id,
-      input: { title: 'عقيقة', type: 'wedding', date: null, notes: null },
+      input: { title: 'عقيقة', date: null, notes: null },
     });
   });
 
@@ -190,7 +190,7 @@ test.each([
 ] as const)('%s page: the error fills the page, and trying again loads it', async (...args) => {
   const [kind, Screen, repository, read, title] = args;
   const person = await local.seedPerson({ name: 'أحمد' });
-  const occasion = await local.seedOccasion({ title: 'فرح كريم', occasion_type: 'wedding' });
+  const occasion = await local.seedOccasion({ title: 'فرح كريم' });
   jest.spyOn(repository as never, read as never).mockRejectedValueOnce(new Error('io') as never);
   mockParams.id = kind === 'person' ? person.id : occasion.id;
   const screen = await render(<Screen />, newClient());

@@ -41,7 +41,7 @@ async function resolveForm(values: Partial<OccasionFormValues>) {
   );
 }
 
-const minimal: OccasionInput = { title: 'فرح إسلام', type: 'wedding', date: null, notes: null };
+const minimal: OccasionInput = { title: 'فرح إسلام', date: null, notes: null };
 
 let local: LocalHarness;
 const stored = () => local.store.list('occasion');
@@ -55,8 +55,8 @@ afterEach(() => {
 });
 
 describe('add an occasion (US1)', () => {
-  it('title + type only → stored with date and notes null; the list then contains it', async () => {
-    const parsed = await resolveForm({ title: ' فرح إسلام ', type: 'wedding' });
+  it('a title only → stored with date and notes null; the list then contains it', async () => {
+    const parsed = await resolveForm({ title: ' فرح إسلام ' });
     expect(parsed.values).toEqual(minimal);
 
     const queryClient = newClient();
@@ -74,7 +74,6 @@ describe('add an occasion (US1)', () => {
   it('with a date and notes → both stored', async () => {
     const parsed = await resolveForm({
       title: 'خطوبة كريم',
-      type: 'engagement',
       date: '2025-07-12',
       notes: ' قاعة النيل\nالساعة 8 ',
     });
@@ -85,10 +84,10 @@ describe('add an occasion (US1)', () => {
     expect((await stored())[0]?.occasion_date).toBe('2025-07-12');
   });
 
-  it('a name alone is enough: stored as `other`', async () => {
+  it('a name alone is enough', async () => {
     const parsed = await resolveForm({ title: 'سبوع ياسين' });
     expect(parsed.errors).toEqual({});
-    expect(parsed.values).toMatchObject({ title: 'سبوع ياسين', type: 'other', date: null });
+    expect(parsed.values).toMatchObject({ title: 'سبوع ياسين', date: null });
   });
 
   it('the same title twice creates two separate occasions (FR-003)', async () => {

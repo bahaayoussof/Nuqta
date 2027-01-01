@@ -111,7 +111,6 @@ test('a typed name is added, picked and saved with the transaction', async () =>
   const [occasion] = await local.store.list('occasion');
   expect(occasion).toMatchObject({
     title: 'سبوع ياسين',
-    type: 'other',
     occasion_date: null,
     notes: null,
   });

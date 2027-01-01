@@ -4,11 +4,10 @@ import {
   occasionFormOptions,
   occasionSchema,
 } from '@/features/occasions/schemas';
-import { OCCASION_TYPES } from '@/types/occasions';
 
 /** T010 — data-model.md §Validation (title 1–100 trimmed; date optional; notes ≤ 500). */
 
-const valid = { title: 'فرح إسلام', type: 'wedding', date: '', notes: '' };
+const valid = { title: 'فرح إسلام', date: '', notes: '' };
 
 function parse(values: Partial<typeof valid>) {
   return occasionSchema.safeParse({ ...valid, ...values });
@@ -31,16 +30,6 @@ describe('occasionSchema title', () => {
       data: { title: 'ا'.repeat(100) },
     });
     expect(messages({ title: 'ا'.repeat(101) })).toEqual(['form.titleTooLong']);
-  });
-});
-
-describe('occasionSchema type', () => {
-  it.each(['', 'graduation'])('a type the store would refuse (%p) is rejected', (type) => {
-    expect(parse({ type }).success).toBe(false);
-  });
-
-  it.each(OCCASION_TYPES)('accepts %s', (type) => {
-    expect(parse({ type })).toMatchObject({ success: true, data: { type } });
   });
 });
 
@@ -72,10 +61,9 @@ describe('occasionSchema notes', () => {
 });
 
 describe('occasionFormOptions', () => {
-  it('a new occasion is `other`, with no date', () => {
+  it('a new occasion starts empty, with no date', () => {
     expect(occasionFormOptions.defaultValues).toEqual({
       title: '',
-      type: 'other',
       date: '',
       notes: '',
     });

@@ -205,7 +205,6 @@ describe('the date sheet', () => {
     mockParams.id = (
       await local.seedOccasion({
         title: 'فرح',
-        occasion_type: 'wedding',
         occasion_date: '2025-03-09',
       })
     ).id;

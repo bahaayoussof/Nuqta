@@ -6,7 +6,6 @@ import { parseIsoDate } from '@/lib/dates';
 import {
   OCCASION_NOTES_MAX_LENGTH,
   OCCASION_TITLE_MAX_LENGTH,
-  OCCASION_TYPES,
   type OccasionInput,
 } from '@/types/occasions';
 
@@ -17,8 +16,7 @@ export { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH };
  * Add/Edit Occasion (data-model.md §Validation). Messages are i18next keys in the `occasions`
  * namespace. The date is optional and only ever produced by the picker as `YYYY-MM-DD`.
  *
- * The type is no longer asked for or shown (Zaki, Jan 1; replaces FR-005a). The column stays, for
- * backups, sheets and older versions: a new occasion is `other`, an edit keeps what it had.
+ * An occasion has no type (Zaki, Jan 1; replaces FR-005a).
  */
 export const occasionSchema = z.object({
   title: z
@@ -26,7 +24,6 @@ export const occasionSchema = z.object({
     .trim()
     .min(1, 'form.titleRequired')
     .max(OCCASION_TITLE_MAX_LENGTH, 'form.titleTooLong'),
-  type: z.enum(OCCASION_TYPES),
   date: z
     .string()
     .refine((value) => value === '' || parseIsoDate(value) !== null)
@@ -38,10 +35,9 @@ export const occasionSchema = z.object({
     .transform((value) => (value === '' ? null : value)),
 }) satisfies z.ZodType<OccasionInput, unknown>;
 
-/** Raw form values (strings) before parsing; `type` has no field. */
+/** Raw form values (strings) before parsing. */
 export interface OccasionFormValues {
   title: string;
-  type: string;
   date: string;
   notes: string;
 }
@@ -53,5 +49,5 @@ export const occasionFormOptions = {
     unknown,
     OccasionInput
   >,
-  defaultValues: { title: '', type: 'other', date: '', notes: '' } satisfies OccasionFormValues,
+  defaultValues: { title: '', date: '', notes: '' } satisfies OccasionFormValues,
 };

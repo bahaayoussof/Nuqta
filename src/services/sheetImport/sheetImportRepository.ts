@@ -64,14 +64,14 @@ export function planChanges(
 ): { changes: Change[]; result: SheetImportResult } {
   const changes: Change[] = [];
   const newOccasions = new Map<string, string>();
-  for (const { key, title, type, date, notes } of occasions?.create ?? []) {
+  for (const { key, title, date, notes } of occasions?.create ?? []) {
     const id = newId();
     newOccasions.set(key, id);
     changes.push({
       entity: 'occasion',
       kind: 'create',
       id,
-      values: { title: title.trim(), type, occasion_date: date, notes },
+      values: { title: title.trim(), occasion_date: date, notes },
     });
   }
   const occasionId = (line: number): string | null => {

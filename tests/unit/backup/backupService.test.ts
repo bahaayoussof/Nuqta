@@ -249,7 +249,7 @@ async function otherDeviceBytes(
  * `otherDeviceBytes`, whose tables are always current-schema.
  */
 async function oldVersionBytes(
-  version: 1 | 2,
+  version: 1 | 2 | 4,
   seed: (db: Db) => Promise<void>,
 ): Promise<Uint8Array> {
   otherCount += 1;
@@ -287,6 +287,34 @@ const oldTransaction = (db: Db, id: string, personId: string, minute: number) =>
      VALUES (?, ?, NULL, 'PAID', 100, '2026-12-01', NULL, NULL, ?, ?)`,
     [id, personId, iso(0), iso(minute)],
   );
+
+/** Schema 4 is what 1.1.0 wrote: an occasion still has its type. */
+const oldOccasion = (db: Db, id: string, title: string, type: string, minute: number) =>
+  db.runAsync(
+    `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
+     VALUES (?, ?, ?, '2026-12-01', NULL, NULL, ?, ?)`,
+    [id, title, type, iso(0), iso(minute)],
+  );
+
+const occasionsAndLinks = async () => {
+  const db = requireCurrentStore().db;
+  return {
+    columns: (
+      await db.getAllAsync<{ name: string }>("SELECT name FROM pragma_table_info('occasions')")
+    ).map((c) => c.name),
+    occasions: await db.getAllAsync('SELECT id, title FROM occasions ORDER BY id'),
+    links: await db.getAllAsync('SELECT id, occasion_id FROM transactions ORDER BY id'),
+  };
+};
+
+const schema4Backup = () =>
+  oldVersionBytes(4, async (db) => {
+    await oldPerson(db, 'b', 'Basma', 1);
+    await oldOccasion(db, 'o1', 'فرح أحمد', 'wedding', 1);
+    await oldOccasion(db, 'o2', 'سبوع', 'newborn', 1);
+    await oldTransaction(db, 't1', 'b', 1);
+    await db.runAsync("UPDATE transactions SET occasion_id = 'o1' WHERE id = 't1'");
+  });
 
 function putOnDrive(bytes: Uint8Array, deviceId: string, createdAt: number) {
   files.push({
@@ -345,7 +373,7 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(files).toHaveLength(1);
   expect(files[0]).toMatchObject({
     deviceId: await getDeviceId(),
-    schema: 4, // SCHEMA_VERSION — migration 4 added the folded search columns
+    schema: 5, // SCHEMA_VERSION — migration 5 dropped the occasion type
     persons: 1,
   });
   // The bytes on Drive are a plain SQLite file (no app encryption, owner 2026-12-20), so any
@@ -709,8 +737,8 @@ test('restore drops the backup’s bad rows instead of taking them on trust', as
   putOnDrive(
     await otherDeviceBytes([['b', 'Basma', 1]], undefined, async (other) => {
       await other.db.runAsync(
-        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
-           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        `INSERT INTO occasions (id, title, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', '2026-02-30', NULL, NULL, ?, ?)`,
         [iso(0), iso(1)],
       );
     }),
@@ -915,6 +943,43 @@ test('restore: a version-1 backup migrates (migration 2 cleans the hidden rows) 
   expect(leftovers()).toEqual([]);
 });
 
+test('restore: a 1.1.0 backup comes in whole, its occasions without a type', async () => {
+  const bytes = await schema4Backup();
+  putOnDrive(bytes, 'dev-other', clock - 1000);
+  await restoreLatest();
+  const { columns, occasions, links } = await occasionsAndLinks();
+  expect(columns).not.toContain('type');
+  expect(occasions).toEqual([
+    { id: 'o1', title: 'فرح أحمد' },
+    { id: 'o2', title: 'سبوع' },
+  ]);
+  expect(links).toEqual([{ id: 't1', occasion_id: 'o1' }]);
+  expect(await readBackupState()).toMatchObject({ lastMergeSkipped: null });
+  // The backup on Drive is never modified: the staged copy is what was migrated.
+  expect(files[0].bytes).toEqual(bytes);
+  expect(leftovers()).toEqual([]);
+});
+
+test('merge: a 1.1.0 backup adds its occasions to this device’s, none skipped', async () => {
+  await requireCurrentStore().writeChange('occasion', 'create', 'mine', {
+    title: 'خطوبة كريم',
+    occasion_date: null,
+    notes: null,
+  });
+  putOnDrive(await schema4Backup(), 'dev-other', clock - 1000);
+  await linkDrive();
+  await mergeWithLatest();
+  const { occasions, links } = await occasionsAndLinks();
+  expect(occasions).toEqual([
+    { id: 'mine', title: 'خطوبة كريم' },
+    { id: 'o1', title: 'فرح أحمد' },
+    { id: 'o2', title: 'سبوع' },
+  ]);
+  expect(links).toEqual([{ id: 't1', occasion_id: 'o1' }]);
+  expect(await readBackupState()).toMatchObject({ lastMergeSkipped: { total: 0 } });
+  expect(leftovers()).toEqual([]);
+});
+
 test('restore picks the newest backup of several', async () => {
   putOnDrive(await otherDeviceBytes([['b', 'Basma', 1]]), 'dev-other', clock - 3000);
   const newest = putOnDrive(await otherDeviceBytes([['c', 'Camal', 1]]), 'dev-other', clock - 1000);
@@ -1097,8 +1162,8 @@ test('merge: a row that breaks the app’s limits is skipped, the good rows stil
   putOnDrive(
     await otherDeviceBytes([['b', 'Basma', 2]], undefined, async (other) => {
       await other.db.runAsync(
-        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
-           VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        `INSERT INTO occasions (id, title, occasion_date, notes, archived_at, created_at, updated_at)
+           VALUES ('o1', 'Wedding', '2026-02-30', NULL, NULL, ?, ?)`,
         [iso(0), iso(1)],
       );
     }),
@@ -1131,13 +1196,13 @@ test('merge: a backup with only bad rows merges nothing and reports all of them'
   putOnDrive(
     await otherDeviceBytes([], undefined, async (other) => {
       await other.db.runAsync(
-        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
-         VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+        `INSERT INTO occasions (id, title, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o1', 'Wedding', '2026-02-30', NULL, NULL, ?, ?)`,
         [iso(0), iso(1)],
       );
       await other.db.runAsync(
-        `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
-         VALUES ('o2', 'Birthday', 'birthday', '2026-13-01', NULL, NULL, ?, ?)`,
+        `INSERT INTO occasions (id, title, occasion_date, notes, archived_at, created_at, updated_at)
+         VALUES ('o2', 'Birthday', '2026-13-01', NULL, NULL, ?, ?)`,
         [iso(0), iso(1)],
       );
     }),
@@ -1951,8 +2016,8 @@ describe('an occasion with a damaged row keeps its transactions (audit #14)', ()
       await other.db.execAsync('PRAGMA foreign_keys = OFF');
       if (occasion) {
         await other.db.runAsync(
-          `INSERT INTO occasions (id, title, type, occasion_date, notes, archived_at, created_at, updated_at)
-             VALUES ('o1', 'Wedding', 'wedding', '2026-02-30', NULL, NULL, ?, ?)`,
+          `INSERT INTO occasions (id, title, occasion_date, notes, archived_at, created_at, updated_at)
+             VALUES ('o1', 'Wedding', '2026-02-30', NULL, NULL, ?, ?)`,
           [iso(0), iso(1)],
         );
       }

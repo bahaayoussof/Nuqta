@@ -32,11 +32,7 @@ import {
   TABLE_COLUMNS,
   type RecordTable,
 } from '@/services/db/schema';
-import {
-  OCCASION_NOTES_MAX_LENGTH,
-  OCCASION_TITLE_MAX_LENGTH,
-  OCCASION_TYPES,
-} from '@/types/occasions';
+import { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH } from '@/types/occasions';
 import {
   PERSON_NAME_MAX_LENGTH,
   PERSON_NOTES_MAX_LENGTH,
@@ -238,7 +234,7 @@ export async function replaceWithIncoming(): Promise<LocalStore> {
 /**
  * Rows in the staged backup that break the app's limits (audit M5/L9), as SQL predicates: the
  * merge used to load every incoming row into JS objects to validate them one by one. The
- * predicates mirror the limits the forms enforce (lengths, the occasion type, the direction, the
+ * predicates mirror the limits the forms enforce (lengths, the direction, the
  * amount range, real calendar dates); the phone is not validated, as before — it is a display
  * value, and an old build's format must not block a merge. The merge collects the rows each
  * predicate matches and skips them (see `mergeIncoming`); it never refuses a backup for them.
@@ -270,13 +266,12 @@ const INVALID_WHERE: Record<RecordTable, { where: string; params: SqlParam[] }> 
   occasions: {
     where: `typeof(id) <> 'text' OR length(id) = 0
       OR typeof(title) <> 'text' OR length(title) = 0 OR length(title) > ?
-      OR typeof(type) <> 'text' OR type NOT IN (${OCCASION_TYPES.map(() => '?').join(', ')})
       OR (occasion_date IS NOT NULL AND ${isoDate('occasion_date')})
       OR (notes IS NOT NULL AND (typeof(notes) <> 'text' OR length(notes) > ?))
       OR (archived_at IS NOT NULL AND typeof(archived_at) <> 'text')
       OR typeof(created_at) <> 'text' OR length(created_at) = 0
       OR typeof(updated_at) <> 'text' OR length(updated_at) = 0`,
-    params: [OCCASION_TITLE_MAX_LENGTH, ...OCCASION_TYPES, OCCASION_NOTES_MAX_LENGTH],
+    params: [OCCASION_TITLE_MAX_LENGTH, OCCASION_NOTES_MAX_LENGTH],
   },
   transactions: {
     where: `typeof(id) <> 'text' OR length(id) = 0

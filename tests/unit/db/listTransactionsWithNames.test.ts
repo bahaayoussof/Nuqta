@@ -18,7 +18,7 @@ let db: NodeSqliteDb;
 let store: LocalStore;
 
 const person = (name: string) => ({ name, phone: null, relationship: null, notes: null });
-const occasion = (title: string) => ({ title, type: 'wedding', occasion_date: null, notes: null });
+const occasion = (title: string) => ({ title, occasion_date: null, notes: null });
 const transaction = (person_id: string, occasion_id: string | null, transaction_date: string) => ({
   person_id,
   occasion_id,

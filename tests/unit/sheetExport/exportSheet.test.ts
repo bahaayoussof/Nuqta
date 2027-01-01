@@ -401,13 +401,11 @@ it('takes the occasions too, also one with no transactions', async () => {
   const O1 = 'dddddddd-dddd-4ddd-8ddd-000000000001';
   await store.writeChange('occasion', 'create', O1, {
     title: 'فرحي',
-    type: 'wedding',
     occasion_date: '2026-06-01',
     notes: 'قاعة النيل',
   });
   await store.writeChange('occasion', 'create', 'dddddddd-dddd-4ddd-8ddd-000000000002', {
     title: 'سبوع',
-    type: 'newborn',
     occasion_date: null,
     notes: null,
   });
@@ -417,8 +415,8 @@ it('takes the occasions too, also one with no transactions', async () => {
   await exportNotebook('ar', '2026-12-27');
   const { occasions } = workbookTables(readXlsx(mockFolders.get(DOCS)![0].bytes));
   expect(occasions!.list).toEqual([
-    { title: 'فرحي', type: 'wedding', date: '2026-06-01', notes: 'قاعة النيل', number: null },
-    { title: 'سبوع', type: 'newborn', date: null, notes: null, number: null },
+    { title: 'فرحي', date: '2026-06-01', notes: 'قاعة النيل', number: null },
+    { title: 'سبوع', date: null, notes: null, number: null },
   ]);
   expect([...occasions!.byLine.values()]).toEqual([
     { title: 'فرحي', date: '2026-06-01', number: null },

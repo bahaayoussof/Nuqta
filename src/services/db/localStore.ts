@@ -63,7 +63,7 @@ export const LIST_PAGE_SIZE = 50;
 
 const ENTITIES = {
   person: { table: 'persons', fields: ['name', 'phone', 'relationship', 'notes'] },
-  occasion: { table: 'occasions', fields: ['title', 'type', 'occasion_date', 'notes'] },
+  occasion: { table: 'occasions', fields: ['title', 'occasion_date', 'notes'] },
   transaction: {
     table: 'transactions',
     fields: ['person_id', 'occasion_id', 'direction', 'amount_minor', 'transaction_date', 'note'],
@@ -215,7 +215,7 @@ const isDay = (value: Value | undefined) => isText(value) && parseIsoDate(value)
  * What the table CHECKs can't hold, checked on the row about to be written (review Dec 24): a
  * name or title that is only spaces, and a date that isn't a real `YYYY-MM-DD` day. The forms and
  * the sheet import already produce only valid rows; this keeps any other caller from storing
- * one. Lengths, the amount range, the direction and the occasion type stay with the CHECKs.
+ * one. Lengths, the amount range and the direction stay with the CHECKs.
  */
 function assertWritable(entity: Entity, row: Record<string, Value>): void {
   const ok =

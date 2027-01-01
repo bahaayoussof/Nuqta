@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 describe('edit an occasion (US4)', () => {
-  it('title/type change is stored and invalidates the list and the details', async () => {
+  it('a title change is stored and invalidates the list and the details', async () => {
     const row = await local.seedOccasion({ title: 'فرح', occasion_date: '2025-07-12' });
     const queryClient = newClient();
     await queryClient.fetchQuery(occasionsListQueryOptions);
@@ -59,14 +59,13 @@ describe('edit an occasion (US4)', () => {
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     const occasion = await observer.mutate({
       id: row.id,
-      input: { title: 'خطوبة كريم', type: 'engagement', date: '2025-07-12', notes: null },
+      input: { title: 'خطوبة كريم', date: '2025-07-12', notes: null },
     });
 
-    expect(occasion).toMatchObject({ id: row.id, title: 'خطوبة كريم', type: 'engagement' });
+    expect(occasion).toMatchObject({ id: row.id, title: 'خطوبة كريم' });
     expect(await local.store.list('occasion')).toHaveLength(1);
     expect(JSON.parse((await local.writes())[0]!.payload)).toEqual({
       title: 'خطوبة كريم',
-      type: 'engagement',
     });
     expect(queryClient.getQueryState(occasionsListQueryOptions.queryKey)?.isInvalidated).toBe(true);
     expect(
@@ -80,7 +79,7 @@ describe('edit an occasion (US4)', () => {
       occasion_date: '2025-07-12',
       notes: 'قاعة',
     });
-    const parsed = await resolveForm({ title: 'فرح', type: 'wedding', date: '', notes: '  ' });
+    const parsed = await resolveForm({ title: 'فرح', date: '', notes: '  ' });
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     await observer.mutate({ id: row.id, input: parsed.values as OccasionInput });
@@ -101,13 +100,13 @@ describe('edit an occasion (US4)', () => {
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     await observer.mutate({
       id: first.id,
-      input: { title: 'أ', type: 'wedding', date: '2025-01-01', notes: null },
+      input: { title: 'أ', date: '2025-01-01', notes: null },
     });
     expect(await titles()).toEqual(['ب', 'أ']);
   });
 
   it('an empty title is rejected by the schema before anything is saved', async () => {
-    const parsed = await resolveForm({ title: '  ', type: 'wedding', date: '', notes: '' });
+    const parsed = await resolveForm({ title: '  ', date: '', notes: '' });
     expect(parsed.errors).toMatchObject({ title: { message: 'form.titleRequired' } });
     expect(await local.writes()).toEqual([]);
   });
@@ -117,7 +116,7 @@ describe('edit an occasion (US4)', () => {
     const queryClient = newClient();
     const observer = new MutationObserver(queryClient, saveOccasionMutationOptions(queryClient));
     const error = await observer
-      .mutate({ id: row.id, input: { title: 'جديد', type: 'other', date: null, notes: null } })
+      .mutate({ id: row.id, input: { title: 'جديد', date: null, notes: null } })
       .catch((caught: unknown) => caught);
     expect(occasionsErrorKey(error)).toBe('errors.notFound');
     expect((await local.store.get('occasion', row.id))?.title).toBe('قديمة');

@@ -571,9 +571,9 @@ Layout (RTL shown; mirrors in LTR):
 
 - one row inside the grouped list surface, padding `space4`, subtle divider between rows; whole row one pressable target opening Occasion Details; pressed tint `background`
 - no icon well (Zaki, 2026-12-25): the type's icon is on the card on top of the list only (§33)
-- start, at the row's own padding: title (body strong, `textPrimary`, up to two lines) over the caption `type • date` (caption, `textMuted`; the date is never cut: it moves under the type when the line is too short; omitted when the occasion has none)
+- start, at the row's own padding: title (body strong, `textPrimary`, up to two lines) over the date (caption, `textMuted`; omitted when the occasion has none)
 - end, before a direction-aware chevron: the occasion's total (`amountSmall`, bold, `textPrimary`) over the number of its transactions in words (caption, `textMuted`, `12 معاملة`); neither without transactions. When beside them the date would not fit on one line, they go under it
-- accessibility label: title, type, date, `إجمالي المناسبة` with the amount, count in words
+- accessibility label: title, date, `إجمالي المناسبة` with the amount, count in words
 
 ---
 
@@ -747,7 +747,6 @@ Known uses:
 
 - transaction filters
 - Persons balance filter (approved 2026-10-21)
-- Occasion type picker (approved 2026-10-22): title `نوع المناسبة`; content = shared `OptionList` — one row per choice (optional leading icon, label, `Check` on the selected one; radio role with selected state; pressed tint `background`); tap = choose and close; no footer
 - date picker (`DatePickerSheet`, §10): same sheet, calendar content
 - confirmations and notices (§23): delete person / occasion / transaction, restore, unlink, backup conflict
 - What's new, once after an update: title with the version beside it (`titleNote`, small and muted); rows = 6px `textMuted` dot on the start edge, title 15/500, `textMuted` description 12.5 under it; one primary button. Several versions at once: newest first, each under its label. Content in `src/content/changelog.ts`
@@ -1046,7 +1045,7 @@ Structure (top to bottom):
 
 - AppHeader, root variant: title `سجل المناسبات`; end compact primary `Button` `أضف مناسبة` with `Plus` → Add Occasion; no subtitle, no leading badge
 - shared `SearchInput`, placeholder `بحث في المناسبات...`, clear action; no filter action (no filter approved for occasions); searches the title only
-- `OccasionListHero` (Zaki, 2026-12-25), not while searching: the nearest occasion to come (`المناسبة الجاية`, today included), else the latest (`آخر مناسبة`), on the background of its own page's hero: label, name, `type • date`, the total in large digits, the count in words, the type icon. None when no occasion has a date
+- `OccasionListHero` (Zaki, 2026-12-25), not while searching: the nearest occasion to come (`المناسبة الجاية`, today included), else the latest (`آخر مناسبة`), on the background of its own page's hero: label, name, date, the total in large digits, the count in words, the `calendarMark` icon. None when no occasion has a date
 - under it the heading `المناسبات`, only when there are other occasions
 - the other `OccasionRow`s (§16) in one grouped surface, newest date first, undated last
 - centered muted footnote `توثيق النقطة والواجب لكل مناسبة اجتماعية` (only when occasions exist)
@@ -1054,13 +1053,13 @@ Structure (top to bottom):
 
 States (§43): loading indicator; load error + retry; empty `EmptyState` + add action; no results `EmptyState` + clear search. Toasts `تم حفظ المناسبة` / `تم حذف المناسبة`.
 
-Approved deviations from the export: type icons `Cake` (زفاف / فرح), `Gem` (خطوبة), `BookOpen` (كتب كتاب / عقد قران), `Baby` (سبوع / عقيقة, export smiley), `Gift` (عيد ميلاد, export clock), `CalendarHeart` (أخرى); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count is the real one.
+Approved deviations from the export: one icon for every occasion, `calendarMark`, and no occasion type (Zaki, 2027-01-01); dates always formatted (`12 يوليو 2025`), never relative (`الأسبوع الماضي`); the count is the real one.
 
 ### Occasion Details
 
 Pushed from an `OccasionRow`; same pattern as Person Details (§28, `person_details_canonical`), without a balance.
 
-- AppHeader, detail variant: back (mirrored); title = occasion title; subtitle `type • date` (date omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
+- AppHeader, detail variant: back (mirrored); title = occasion title; subtitle = the date (omitted when unset); end `Pencil` → Edit Occasion (hidden for an archived occasion)
 - at the end of the transactions' title, here and on Person Details, the search and sort buttons (`SortButton`, Zaki, 2026-12-25): 32 boxes (a bit larger than the count badge), radius 10, a 16 icon, 8 apart, the last one on the cards' edge, each 44 to touch without covering the other. The open search field is 44 high
 - section title `المعاملات المرتبطة` (caption bold) + shared `EmptyState` `لا توجد معاملات بعد` while there are none (always, until Transactions)
 - shared `NotesCard` titled `ملاحظات`, only when notes exist
@@ -1087,11 +1086,10 @@ Visual reference: the `add_edit_occasion_unified_inputs` export (add mode, light
 Structure (top to bottom):
 
 - AppHeader, form variant: start close `X`; title `إضافة مناسبة` (edit: `تعديل المناسبة`); nothing at the end
-- live hero `FormHero` (Zaki, 2026-12-25): full width right under the header, bottom corners 32, on the occasion card's background; the name (24 bold, at most two lines), under it `type • date`, the type's icon at the end. What is empty shows as a faded `اسم المناسبة` / `النوع والتاريخ` / `CalendarMark`, and with only a type or only a date that one alone. Its height fits a two-line name from the start, so the fields never move while typing. The note comes last in it as on the occasion's page (`HeroNote`: 12 with its icon, two lines, then `المزيد` / `أقل`), with no divider, and nothing while it is empty; a one-line note under a one-line name moves no field. An opened note scrolls the hero with the fields, and focusing a field closes it. Decorative: hidden from accessibility but for a long note, which can be opened; no input in it. It stays in view above the scrolling fields; from font scale 1.3, or where the screen has less than 600 left beside it, it scrolls with them
+- live hero `FormHero` (Zaki, 2026-12-25): full width right under the header, bottom corners 32, on the occasion card's background; the name (24 bold, at most two lines), under it the date, the `calendarMark` icon at the end. What is empty shows as a faded `اسم المناسبة` / `التاريخ` / `CalendarMark`. Its height fits a two-line name from the start, so the fields never move while typing. The note comes last in it as on the occasion's page (`HeroNote`: 12 with its icon, two lines, then `المزيد` / `أقل`), with no divider, and nothing while it is empty; a one-line note under a one-line name moves no field. An opened note scrolls the hero with the fields, and focusing a field closes it. Decorative: hidden from accessibility but for a long note, which can be opened; no input in it. It stays in view above the scrolling fields; from font scale 1.3, or where the screen has less than 600 left beside it, it scrolls with them
 - grouped form surface:
-  - `اسم المناسبة *` — grouped `TextInput`, leading `Cake` — placeholder `مثال: فرح أحمد ومنى`; max 100
-  - `نوع المناسبة *` — `FormSelector`, leading `Tag` — placeholder `اختر نوع المناسبة`; opens the type picker (§22) with the six types and their icons
-  - `تاريخ المناسبة (اختياري)` — `FormSelector`, leading `CalendarDays` — placeholder `اختر التاريخ`; opens the `DatePickerSheet`
+  - `اسم المناسبة *` — grouped `TextInput`, leading `tag` — placeholder `مثال: فرح أحمد ومنى`; max 100
+  - `تاريخ المناسبة (اختياري)` — `FormSelector`, leading `calendar`, drawn as the fields around it — placeholder `اختر التاريخ`; opens the `DatePickerSheet`
   - `ملاحظات (اختياري)` — grouped multiline `TextInput`, leading `SquarePen` — placeholder `المكان أو قاعة الاحتفال، تفاصيل أخرى...`; max 500
 - info note: `Info` + `يمكنك ربط أي معاملة نقدية بهذه المناسبة مباشرة أثناء التسجيل.`
 - pinned footer: primary `Button` with `Check` `حفظ المناسبة`

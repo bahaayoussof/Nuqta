@@ -198,23 +198,21 @@ describe('occasions (Zaki, Dec 27)', () => {
   const O = (
     id: string,
     title: string,
-    type: ExportOccasion['type'],
     date: string | null,
     notes: string | null = null,
   ): ExportOccasion => ({
     id,
     title,
-    type,
     date,
     notes,
     created_at: `2026-01-0${id.length}T00:00:00Z`,
   });
   // Two of the same name on different days, one undated, one with no transactions at all.
   const occasions = [
-    O('a', 'فرحي', 'wedding', '2026-05-02', 'قاعة النيل'),
-    O('b', 'فرحي', 'engagement', '2025-01-01'),
-    O('c', 'سبوع مصطفى', 'newborn', null),
-    O('d', 'عيد ميلاد', 'birthday', '2026-09-09'),
+    O('a', 'فرحي', '2026-05-02', 'قاعة النيل'),
+    O('b', 'فرحي', '2025-01-01'),
+    O('c', 'سبوع مصطفى', null),
+    O('d', 'عيد ميلاد', '2026-09-09'),
   ];
   const linked = [
     { ...T('1', 'RECEIVED', 150000, '2026-05-02', 'فرحي', null), occasion_id: 'a' },
@@ -233,10 +231,10 @@ describe('occasions (Zaki, Dec 27)', () => {
     expect(table!.rows).toHaveLength(4);
     expect(people!.size).toBe(5);
     expect(back!.list).toEqual([
-      { title: 'عيد ميلاد', type: 'birthday', date: '2026-09-09', notes: null, number: null },
-      { title: 'فرحي', type: 'wedding', date: '2026-05-02', notes: 'قاعة النيل', number: null },
-      { title: 'فرحي', type: 'engagement', date: '2025-01-01', notes: null, number: null },
-      { title: 'سبوع مصطفى', type: 'newborn', date: null, notes: null, number: null },
+      { title: 'عيد ميلاد', date: '2026-09-09', notes: null, number: null },
+      { title: 'فرحي', date: '2026-05-02', notes: 'قاعة النيل', number: null },
+      { title: 'فرحي', date: '2025-01-01', notes: null, number: null },
+      { title: 'سبوع مصطفى', date: null, notes: null, number: null },
     ]);
     // Rows are by person name: أحمد، مصطفى، منى، then هدى, who has no occasion.
     expect([...back!.byLine]).toEqual([
@@ -260,10 +258,7 @@ describe('occasions (Zaki, Dec 27)', () => {
   });
 
   it('are numbered when two share name and date, and each row says which one', () => {
-    const twins = [
-      O('a', 'فرحي', 'wedding', '2026-05-02'),
-      O('bb', 'فرحي', 'wedding', '2026-05-02'),
-    ];
+    const twins = [O('a', 'فرحي', '2026-05-02'), O('bb', 'فرحي', '2026-05-02')];
     const rows = [
       { ...T('1', 'PAID', 100, '2026-05-02', 'فرحي', null), occasion_id: 'bb' },
       { ...T('2', 'PAID', 200, '2026-05-02', 'فرحي', null), occasion_id: 'a' },
@@ -280,21 +275,14 @@ describe('occasions (Zaki, Dec 27)', () => {
     expect(sheets[0].rows[0].slice(4, 6)).toEqual(['المناسبة', 'تاريخ المناسبة']);
     expect(sheets[2].rows[0]).toEqual([
       'المناسبة',
-      'النوع',
       'التاريخ',
       'عدد المعاملات',
       'إجمالي استلمت',
       'إجمالي دفعت',
       'ملاحظات عن المناسبة',
     ]);
-    expect(sheets[2].rows[1].slice(0, 4)).toEqual(['عيد ميلاد', 'عيد ميلاد', '2026-09-09', '0']);
-    expect(sheets[2].rows[2].slice(0, 5)).toEqual([
-      'فرحي',
-      'زفاف / فرح',
-      '2026-05-02',
-      '1',
-      '1500',
-    ]);
+    expect(sheets[2].rows[1].slice(0, 3)).toEqual(['عيد ميلاد', '2026-09-09', '0']);
+    expect(sheets[2].rows[2].slice(0, 4)).toEqual(['فرحي', '2026-05-02', '1', '1500']);
   });
 
   it('are nowhere in a notebook that has none, or in an older file', () => {
@@ -304,6 +292,30 @@ describe('occasions (Zaki, Dec 27)', () => {
       readFileSync(join(__dirname, '../../fixtures/sheetExport/ar-resaved-libreoffice.xlsx')),
     );
     expect(workbookTables(readXlsx(old)).occasions).toBeNull();
+  });
+
+  // Builds before 1.2.0 was released exported a type column beside the name.
+  it('are still read from a file that has the old type column', () => {
+    const tab = {
+      name: 'المناسبات',
+      rows: [
+        [
+          'المناسبة',
+          'النوع',
+          'التاريخ',
+          'عدد المعاملات',
+          'إجمالي استلمت',
+          'إجمالي دفعت',
+          'ملاحظات عن المناسبة',
+        ],
+        ['فرحي', 'زفاف / فرح', '02/05/2026', '0', '', '', 'قاعة النيل'],
+      ],
+    };
+    const { table, occasions: found } = workbookTables([tab]);
+    expect(table).toBeNull();
+    expect(found!.list).toEqual([
+      { title: 'فرحي', date: '2026-05-02', notes: 'قاعة النيل', number: null },
+    ]);
   });
 
   it('take a hand-made list with occasion and type columns for gifts, not for occasions', () => {

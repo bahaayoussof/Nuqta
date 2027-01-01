@@ -122,7 +122,7 @@ export function OccasionPickerSheet({
           onSelect={(value) => {
             if (value !== ADD) return onSelect(value);
             // What the add form would save with the name alone; one tap run saves once.
-            save({ title: name, type: 'other', date: null, notes: null });
+            save({ title: name, date: null, notes: null });
           }}
         />
       )}

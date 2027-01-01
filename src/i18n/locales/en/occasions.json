@@ -15,14 +15,6 @@
     "latest": "Latest occasion",
     "heading": "Occasions"
   },
-  "types": {
-    "wedding": "Wedding",
-    "engagement": "Engagement",
-    "marriage_contract": "Marriage contract",
-    "newborn": "Newborn celebration",
-    "birthday": "Birthday",
-    "other": "Other"
-  },
   "empty": {
     "title": "No occasions yet",
     "body": "Add your first occasion to keep its transactions in one place."
