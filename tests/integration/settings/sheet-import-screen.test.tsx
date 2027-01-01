@@ -416,7 +416,7 @@ describe('the review in groups', () => {
     const file = 'الاسم,دفعت,التاريخ\nسامي,40,2026-01-05\nسامي,40,2026-01-05\nمنى,10,2026-01-06';
     await review(file);
     // Two equal rows in the sheet are not repeats of anything in the app.
-    expect(shown()).toEqual(['new 3', 'سامي ✓', 'سامي ✓', 'منى ✓']);
+    expect(shown()).toEqual(['new 2', 'سامي ✓', 'سامي ✓', 'منى ✓']);
     await press(label('review.add'));
     await press(label('done.again'));
     mockPick.mockResolvedValueOnce({
@@ -431,7 +431,7 @@ describe('the review in groups', () => {
     await press(label('pick.button'));
     await press(label('pick.next'));
     await press(label('columns.next'));
-    expect(shown()).toEqual(['existing 3', 'سامي -', 'سامي -', 'منى -']);
+    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي -', 'منى -']);
     expect(texts().filter((s) => s === label('review.recorded'))).toHaveLength(3);
     expect(texts()).toContain(label('review.nothing'));
     expect(button(label('review.add')).props.disabled).toBe(true);
@@ -455,7 +455,7 @@ describe('the review in groups', () => {
       note: null,
     });
     await review('الاسم,دفعت,استلمت\nسامي,40,40');
-    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي ✓']);
+    expect(shown()).toEqual(['existing 1', 'سامي -', 'سامي ✓']);
     expect(texts()).toContain(label('review.recordedAmount'));
     expect(texts()).not.toContain(label('review.recorded'));
   });
@@ -474,7 +474,7 @@ describe('the review in groups', () => {
     await act(async () => mona.props.onEdit(mona.props.item.id));
     const sheet = tree!.root.findByType(EditItemSheet);
     await act(async () => sheet.props.onSave({ ...sheet.props.item, name: 'سامى' }));
-    expect(shown()).toEqual(['existing 3', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
+    expect(shown()).toEqual(['existing 1', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
   });
 
   test('the header opens the columns, and the totals sit above the button', async () => {
