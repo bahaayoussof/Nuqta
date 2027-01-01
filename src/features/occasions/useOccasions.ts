@@ -21,7 +21,7 @@ import { useTapLock } from '@/hooks/useTapLock';
 import { todayIso } from '@/lib/dates';
 import { LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
-import type { OccasionInput } from '@/types/occasions';
+import type { Occasion, OccasionInput } from '@/types/occasions';
 
 interface OccasionsPageParams {
   query: string;
@@ -238,11 +238,12 @@ export function useOccasion(id: string) {
 }
 
 /**
- * Add (no `id`) or Edit Occasion use case: save, then return to where the user came from. A
+ * Add (no `id`) or Edit Occasion use case: save, then return to where the user came from, or hand
+ * the saved occasion to `onSaved` (the transaction's picker, which calls `unlock` on opening). A
  * second tap while saving is ignored (one tap sequence = one occasion). A `not_found` edit
  * (archived meanwhile) surfaces `errors.notFound`; the screen offers the way back to the list.
  */
-export function useSaveOccasion(id?: string) {
+export function useSaveOccasion(id?: string, onSaved?: (occasion: Occasion) => void) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const mutation = useMutation(saveOccasionMutationOptions(queryClient));
@@ -252,13 +253,20 @@ export function useSaveOccasion(id?: string) {
   const save = useCallback(
     (input: OccasionInput) =>
       lock.run(() =>
-        mutate({ id, input }, { onSuccess: () => router.back(), onError: lock.release }),
+        mutate(
+          { id, input },
+          {
+            onSuccess: (occasion) => (onSaved ? onSaved(occasion) : router.back()),
+            onError: lock.release,
+          },
+        ),
       ),
-    [id, lock, mutate, router],
+    [id, lock, mutate, onSaved, router],
   );
 
   return {
     save,
+    unlock: lock.release,
     saving: isPending,
     errorKey: mutation.isError ? occasionsErrorKey(mutation.error) : null,
   };

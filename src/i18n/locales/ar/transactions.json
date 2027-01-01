@@ -31,20 +31,18 @@
     "helperPaid": "هيتسجل إنك دفعت المبلغ ده",
     "person": "الشخص",
     "personPlaceholder": "اختار الشخص",
-    "personSearch": "دوّر بالاسم...",
+    "personSearch": "دوّر أو اكتب اسم جديد",
     "addPersonNamed": "ضيف \"{{name}}\"",
+    "personNew": "اكتب اسم الشخص عشان تضيفه",
     "occasion": "المناسبة",
     "noOccasion": "بدون مناسبة",
+    "occasionSearch": "دوّر أو اكتب مناسبة جديدة",
+    "addOccasionNamed": "ضيف \"{{name}}\"",
     "date": "التاريخ",
     "note": "ملاحظة",
     "notePlaceholder": "اكتب ملاحظة (اختياري)",
     "save": "حفظ",
     "archivedSuffix": "(محذوف)"
-  },
-  "noPersons": {
-    "title": "مفيش أشخاص لسه",
-    "body": "عشان تسجل معاملة، ضيف الشخص الأول.",
-    "add": "ضيف شخص"
   },
   "validation": {
     "amountRequired": "اكتب المبلغ.",

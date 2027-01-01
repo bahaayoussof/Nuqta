@@ -3,29 +3,25 @@ import { type Control, Controller, useForm, useFormState, useWatch } from 'react
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from 'react-native';
 
-import { CardSheet } from '@/components/CardSheet';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormGroup } from '@/components/FormGroup';
 import { FormHero, formHeroHeight, useFormHeroNote } from '@/components/FormHero';
 import { FormScreen } from '@/components/FormScreen';
 import { FormSelector } from '@/components/FormSelector';
-import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
 import { formatCalendarDate, todayIso } from '@/lib/dates';
-import { useColors } from '@/theme/tokens';
-import { OCCASION_TYPES, type OccasionInput, type OccasionType } from '@/types/occasions';
+import type { OccasionInput } from '@/types/occasions';
 
-import { OccasionCaption } from '@/components/OccasionCaption';
-import { occasionTypeIcon } from './occasionTypes';
+import { OCCASION_ICON } from './occasionIcon';
 import { occasionFormOptions, type OccasionFormValues } from './schemas';
 import type { OccasionsErrorKey } from './useOccasions';
 
 /**
  * The one Add/Edit Occasion form (DESIGN.md §34 + §10, Stitch `add_edit_occasion_unified_inputs`):
- * `FormScreen` with the hero that shows the occasion as it is written, then title, type selector
- * (never preselected, FR-005a), optional date selector and notes in one grouped surface, the link
- * note, and the pinned save button. A failed save keeps every value (FR-018).
+ * `FormScreen` with the hero that shows the occasion as it is written, then title, optional date
+ * selector and notes in one grouped surface, the link note, and the pinned save button. No type
+ * (Zaki, Jan 1). A failed save keeps every value (FR-018).
  */
 export interface OccasionFormProps {
   initialValues?: OccasionFormValues;
@@ -45,29 +41,16 @@ function LiveHero({
   noteOpen: boolean;
   onNoteOpenChange: (open: boolean) => void;
 }) {
-  const [title, type, date, notes] = useWatch({
-    control,
-    name: ['title', 'type', 'date', 'notes'],
-  });
+  const [title, date, notes] = useWatch({ control, name: ['title', 'date', 'notes'] });
   const { t, i18n } = useTranslation('occasions');
-  const colors = useColors();
   return (
     <FormHero
       title={title}
       titlePlaceholder={t('form.heroTitle')}
-      caption={
-        type || date ? (
-          <OccasionCaption
-            type={type && t(`types.${type}`)}
-            date={date ? formatCalendarDate(date, i18n.language) : null}
-            // As at the top of the list: the small words sit on the glow.
-            color={colors.textSecondary}
-          />
-        ) : null
-      }
+      caption={date ? formatCalendarDate(date, i18n.language) : null}
       captionPlaceholder={t('form.heroCaption')}
-      icon={type ? occasionTypeIcon[type as OccasionType] : 'calendarMark'}
-      iconFaded={!type}
+      icon={OCCASION_ICON}
+      iconFaded={!title.trim()}
       notes={notes}
       {...note}
     />
@@ -82,10 +65,10 @@ export function OccasionForm({
   onDirtyChange,
 }: OccasionFormProps) {
   const { t, i18n } = useTranslation('occasions');
-  const [sheet, setSheet] = useState<'type' | 'date' | null>(null);
+  const [sheet, setSheet] = useState<'date' | null>(null);
   // Blur the focused text field first: otherwise Android hands focus back to it when the sheet
   // (a Modal) closes and the keyboard pops up again over the form.
-  const openSheet = (next: 'type' | 'date') => {
+  const openSheet = (next: 'date') => {
     Keyboard.dismiss();
     setSheet(next);
   };
@@ -99,12 +82,6 @@ export function OccasionForm({
   const { noteOpen, onNoteOpenChange, closeNote } = useFormHeroNote();
   // Changes with the first and last letter only, not with each one.
   const hasNote = useWatch({ control, name: 'notes', compute: (notes) => notes.trim() !== '' });
-  const typeOptions = OCCASION_TYPES.map((type) => ({
-    value: type,
-    label: t(`types.${type}`),
-    icon: occasionTypeIcon[type],
-  }));
-
   return (
     <FormScreen
       hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />}
@@ -123,7 +100,7 @@ export function OccasionForm({
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon="cake"
+              leadingIcon="tag"
               label={t('form.title')}
               placeholder={t('form.titlePlaceholder')}
               value={field.value}
@@ -132,39 +109,6 @@ export function OccasionForm({
               onBlur={field.onBlur}
               errorText={fieldState.error?.message && t(fieldState.error.message)}
             />
-          )}
-        />
-        <Controller
-          control={control}
-          name="type"
-          render={({ field, fieldState }) => (
-            <>
-              <FormSelector
-                icon="tag"
-                label={t('form.type')}
-                placeholder={t('form.typePlaceholder')}
-                value={field.value ? t(`types.${field.value}`) : null}
-                onPress={() => openSheet('type')}
-                accessibilityHint={t('form.selectHint')}
-                errorText={fieldState.error?.message && t(fieldState.error.message)}
-              />
-              <CardSheet
-                compact
-                visible={sheet === 'type'}
-                title={t('form.typeSheetTitle')}
-                closeAccessibilityLabel={t('form.close')}
-                onClose={closeSheet}
-              >
-                <OptionList
-                  options={typeOptions}
-                  selected={(field.value || null) as OccasionType | null}
-                  onSelect={(type) => {
-                    field.onChange(type);
-                    closeSheet();
-                  }}
-                />
-              </CardSheet>
-            </>
           )}
         />
         <Controller

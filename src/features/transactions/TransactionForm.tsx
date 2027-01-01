@@ -4,19 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CardSheet } from '@/components/CardSheet';
-import { OptionList, type OptionListItem } from '@/components/OptionList';
+import type { OptionListItem } from '@/components/OptionList';
 import { ReceiptRow } from '@/components/ReceiptCard';
 import { createStyles } from '@/theme/tokens';
-import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
-import { normalizeForSearch } from '@/features/persons/search';
 import { formatPhoneDisplay } from '@/lib/phone';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
-import { PersonSearchRow } from './PersonSearchRow';
+import { OccasionPickerSheet } from './OccasionPickerSheet';
+import { PersonPickerSheet } from './PersonPickerSheet';
 import { ReceiptDateSheet, ReceiptForm } from './ReceiptForm';
 import {
   transactionDefaultValues,
@@ -30,11 +28,6 @@ export function directionView(direction: 'RECEIVED' | 'PAID') {
   return direction === 'RECEIVED'
     ? { tone: 'received' as const, helperKey: 'form.helperReceived' as const }
     : { tone: 'paid' as const, helperKey: 'form.helperPaid' as const };
-}
-
-/** Record screen: the form, or "add the person first" when no active person exists. */
-export function recordScreenState(persons: readonly Person[]): 'form' | 'noPersons' {
-  return persons.some((p) => p.archivedAt === null) ? 'form' : 'noPersons';
 }
 
 /** Person picker rows: active persons only, relationship (or phone) as the second line. */
@@ -86,6 +79,8 @@ export interface TransactionFormProps {
   errorKey: TransactionsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Add only: turns true once the screen has arrived, and the keyboard opens on the amount. */
+  focusAmount?: boolean;
 }
 
 /**
@@ -105,6 +100,7 @@ export function TransactionForm({
   pending,
   errorKey,
   onDirtyChange,
+  focusAmount,
 }: TransactionFormProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -112,14 +108,30 @@ export function TransactionForm({
 
   const [sheet, setSheet] = useState<'person' | 'occasion' | 'date' | null>(null);
   const [personQuery, setPersonQuery] = useState('');
+  const [occasionQuery, setOccasionQuery] = useState('');
   const openSheet = (next: 'person' | 'occasion' | 'date') => {
     Keyboard.dismiss();
     setPersonQuery('');
+    setOccasionQuery('');
     setSheet(next);
   };
   const closeSheet = () => setSheet(null);
-  /** The add-person form over this one, starting with the name searched for; null = closed. */
-  const [addingPerson, setAddingPerson] = useState<string | null>(null);
+  /** Someone added from the picker, shown before the list is read again. */
+  const [added, setAdded] = useState<Person | null>(null);
+  const people = useMemo(
+    () => (added && !persons.some((p) => p.id === added.id) ? [...persons, added] : persons),
+    [persons, added],
+  );
+
+  /** An occasion added from its picker, likewise. */
+  const [addedOccasion, setAddedOccasion] = useState<Occasion | null>(null);
+  const allOccasions = useMemo(
+    () =>
+      addedOccasion && !occasions.some((o) => o.id === addedOccasion.id)
+        ? [addedOccasion, ...occasions]
+        : occasions,
+    [occasions, addedOccasion],
+  );
 
   const form = useForm<TransactionFormValues, unknown, TransactionInput>({
     resolver: transactionResolver,
@@ -130,18 +142,11 @@ export function TransactionForm({
   const { isDirty } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
 
-  // Built and folded once per list, not on every render or keystroke (review Dec 23, item 3).
-  const personOptions = useMemo(() => personPickerOptions(persons), [persons]);
-  const foldedNames = useMemo(
-    () => personOptions.map((o) => normalizeForSearch(o.label)),
-    [personOptions],
+  const personOptions = useMemo(() => personPickerOptions(people), [people]);
+  const occasionOptions = useMemo(
+    () => occasionPickerOptions(allOccasions, t('form.noOccasion')),
+    [allOccasions, t],
   );
-  const foundPersons = useMemo(() => {
-    const query = normalizeForSearch(personQuery);
-    if (query === '') return personOptions;
-    return personOptions.filter((_, i) => foldedNames[i].includes(query));
-  }, [personOptions, foldedNames, personQuery]);
-  const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
   return (
@@ -157,6 +162,7 @@ export function TransactionForm({
           onSave={() => void handleSubmit(onSubmit)()}
           pending={pending}
           errorText={errorKey ? t(errorKey) : null}
+          focusAmount={focusAmount}
         >
           <Controller
             control={control}
@@ -175,36 +181,24 @@ export function TransactionForm({
                   onPress={() => openSheet('person')}
                   errorText={fieldError(fieldState.error?.message)}
                 />
-                <CardSheet
-                  compact
+                <PersonPickerSheet
                   visible={sheet === 'person'}
-                  title={t('form.person')}
-                  closeAccessibilityLabel={t('form.close')}
+                  options={personOptions}
+                  persons={people}
+                  selected={field.value || null}
+                  query={personQuery}
+                  onQueryChange={setPersonQuery}
+                  onSelect={(id) => {
+                    field.onChange(id);
+                    closeSheet();
+                  }}
+                  onAdded={(person) => {
+                    setAdded(person);
+                    setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
+                    closeSheet();
+                  }}
                   onClose={closeSheet}
-                  scrolls={false}
-                  emptyText={foundPersons.length === 0 ? t('persons:noResults.title') : null}
-                  above={
-                    <PersonSearchRow
-                      query={personQuery}
-                      onQueryChange={setPersonQuery}
-                      // Someone new, without leaving the transaction (improvement 7).
-                      onAdd={(name) => {
-                        setAddingPerson(name);
-                        closeSheet();
-                      }}
-                    />
-                  }
-                >
-                  <OptionList
-                    virtualized
-                    options={foundPersons}
-                    selected={field.value || null}
-                    onSelect={(id) => {
-                      field.onChange(id);
-                      closeSheet();
-                    }}
-                  />
-                </CardSheet>
+                />
               </>
             )}
           />
@@ -225,38 +219,28 @@ export function TransactionForm({
                   )}
                   onPress={() => openSheet('occasion')}
                 />
-                <CardSheet
-                  compact
+                <OccasionPickerSheet
                   visible={sheet === 'occasion'}
-                  title={t('form.occasion')}
-                  closeAccessibilityLabel={t('form.close')}
+                  options={occasionOptions}
+                  selected={field.value}
+                  query={occasionQuery}
+                  onQueryChange={setOccasionQuery}
+                  onSelect={(id) => {
+                    field.onChange(id);
+                    closeSheet();
+                  }}
+                  onAdded={(occasion) => {
+                    setAddedOccasion(occasion);
+                    setValue('occasionId', occasion.id, { shouldDirty: true });
+                    closeSheet();
+                  }}
                   onClose={closeSheet}
-                  scrolls={false}
-                >
-                  <OptionList
-                    virtualized
-                    options={occasionOptions}
-                    selected={field.value}
-                    onSelect={(id) => {
-                      field.onChange(id);
-                      closeSheet();
-                    }}
-                  />
-                </CardSheet>
+                />
               </>
             )}
           />
         </ReceiptForm>
         <ReceiptDateSheet visible={sheet === 'date'} onClose={closeSheet} />
-        <AddPersonSheet
-          visible={addingPerson !== null}
-          initialName={addingPerson ?? undefined}
-          onClose={() => setAddingPerson(null)}
-          onAdded={(person) => {
-            setValue('personId', person.id, { shouldDirty: true, shouldValidate: true });
-            setAddingPerson(null);
-          }}
-        />
       </KeyboardAvoidingView>
     </FormProvider>
   );

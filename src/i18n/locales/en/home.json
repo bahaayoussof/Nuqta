@@ -19,16 +19,10 @@
     "seeAll": "See all"
   },
   "getStarted": {
-    "title": "Get started",
-    "progress": "{{done}} of {{total}}",
-    "person": {
-      "title": "Add a person",
-      "body": "Family, friends, anyone",
-      "action": "Add"
-    },
+    "title": "Start here",
     "transaction": {
-      "title": "Record a transaction",
-      "body": "Lent or borrowed",
+      "title": "Record your first transaction",
+      "body": "You can add the person in it",
       "action": "Record"
     }
   },

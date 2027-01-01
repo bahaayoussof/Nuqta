@@ -20,10 +20,14 @@ import { TransactionForm } from '@/features/transactions/TransactionForm';
 import i18n from '@/i18n';
 import { colorsDark, colorsLight } from '@/theme/tokens';
 
+// The page form's pickers save people and occasions; this test never opens them.
+jest.mock('@/features/transactions/PersonPickerSheet', () => ({ PersonPickerSheet: () => null }));
+jest.mock('@/features/transactions/OccasionPickerSheet', () => ({
+  OccasionPickerSheet: () => null,
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('@/features/persons/AddPersonSheet', () => ({ AddPersonSheet: () => null }));
 
 const item: ImportItem = {
   id: '1',

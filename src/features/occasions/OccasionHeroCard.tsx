@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View, useWindowDimensions } from 'react-native';
 
-import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
+import { OCCASION_ICON } from '@/features/occasions/occasionIcon';
 import { formatAmount } from '@/lib/money';
-import type { OccasionType } from '@/types/occasions';
 
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
 import { HeroNote } from '@/components/HeroNote';
@@ -15,7 +14,6 @@ import { createStyles, spacing, useColors, useElevationScheme } from '@/theme/to
 export interface OccasionHeroCardProps {
   title: string;
   subtitle?: string;
-  type: OccasionType;
   notes?: string | null;
   /** null when the transactions could not be read: the card then shows no total. */
   totalMinor: bigint | null;
@@ -25,14 +23,13 @@ export interface OccasionHeroCardProps {
 const PADDING = { x: 22, y: 20 } as const;
 
 /**
- * Full-width occasion detail hero card: title, type and date with the occasion type badge, then the
+ * Full-width occasion detail hero card: title and date with the occasion badge, then the
  * total alone at the start side (Zaki, Dec 24: no received / paid, no boxes), and the note last, as
  * on a person's card.
  */
 export function OccasionHeroCard({
   title,
   subtitle,
-  type,
   notes,
   totalMinor,
   currencyLabel,
@@ -92,14 +89,14 @@ export function OccasionHeroCard({
             </View>
             <View
               style={[
-                styles.typeBadge,
+                styles.badge,
                 {
                   backgroundColor: isDark ? 'rgba(255, 255, 255, 0.07)' : colors.surfaceSubtle,
                   borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : colors.borderDefault,
                 },
               ]}
             >
-              <Icon name={occasionTypeIcon[type]} size={22} color={nameColor} />
+              <Icon name={OCCASION_ICON} size={22} color={nameColor} />
             </View>
           </View>
 
@@ -238,7 +235,7 @@ const useStyles = createStyles((t) => ({
   subtitleBone: {
     marginTop: 5,
   },
-  typeBadge: {
+  badge: {
     width: 46,
     height: 46,
     borderRadius: 16,

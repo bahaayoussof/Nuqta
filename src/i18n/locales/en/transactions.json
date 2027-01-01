@@ -31,20 +31,18 @@
     "helperPaid": "This will be recorded as paid",
     "person": "Person",
     "personPlaceholder": "Choose a person",
-    "personSearch": "Search by name...",
+    "personSearch": "Search or type a new name",
     "addPersonNamed": "Add \"{{name}}\"",
+    "personNew": "Type their name to add them",
     "occasion": "Occasion",
     "noOccasion": "No occasion",
+    "occasionSearch": "Search or type a new occasion",
+    "addOccasionNamed": "Add \"{{name}}\"",
     "date": "Date",
     "note": "Note",
     "notePlaceholder": "Add a note (optional)",
     "save": "Save",
     "archivedSuffix": "(deleted)"
-  },
-  "noPersons": {
-    "title": "No people yet",
-    "body": "Add someone first, then record what you gave or got.",
-    "add": "Add person"
   },
   "validation": {
     "amountRequired": "Enter the amount.",

@@ -83,11 +83,11 @@ test('Home says when its data is on screen', async () => {
   expect(useHomeShown.getState().shown).toBe(true);
 });
 
-// The two first steps stand on every empty Home the label was for, and beside them the + is plain
+// The first step stands on every empty Home the label was for, and beside them the + is plain
 // (Zaki, Dec 29). The button can still grow the label.
-test('nothing added: the two steps show and the + is plain', async () => {
+test('nothing added: the first step shows and the + is plain', async () => {
   const tree = await render();
-  expect(JSON.stringify(tree.toJSON())).toContain('خطوات البداية');
+  expect(JSON.stringify(tree.toJSON())).toContain('ابدأ من هنا');
   expect(label(tree)).toHaveLength(0);
 });
 

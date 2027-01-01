@@ -1,20 +1,16 @@
-// Improvement 7: someone new can be added from the person picker without leaving the transaction, and
-// the person form says when the name or the phone number is already in the notebook.
+// Someone new is added from the transaction's person picker by name alone (Zaki, Jan 1), and the
+// person form says when the name or the phone number is already in the notebook.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { KeyboardAvoidingView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import { Text } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import EditPersonScreen from '@/app/(app)/person/[id]/edit';
 import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
-import { AppScrollView } from '@/components/AppScrollView';
-import { Card } from '@/components/Card';
 import { FormHero } from '@/components/FormHero';
-import { FormScreen } from '@/components/FormScreen';
-import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
-import { PersonSearchRow } from '@/features/transactions/PersonSearchRow';
+import { ReceiptAmountInput } from '@/components/ReceiptCard';
+import { PersonPickerSheet } from '@/features/transactions/PersonPickerSheet';
 import i18n from '@/i18n';
-import { colorsLight, radius, spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
 
@@ -22,11 +18,20 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 const mockParams: { id?: string } = {};
+/** The screen's own listeners, so a test can say that it has arrived. */
+const mockListeners: ((event: { data: { closing: boolean } }) => void)[] = [];
+const mockNavigation = {
+  addListener: (_: string, listener: (typeof mockListeners)[number]) => {
+    mockListeners.push(listener);
+    return () => undefined;
+  },
+};
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
+  useNavigation: () => mockNavigation,
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -85,145 +90,95 @@ const NAME = (p: Record<string, unknown>) => p.label === i18n.t('persons:form.na
 const PHONE = (p: Record<string, unknown>) =>
   p.label === i18n.t('persons:form.phone') && p.country === undefined;
 
-/** The round button beside the search (Zaki's design, Dec 24). */
-const addButton = () =>
-  tree!.root.find((n) => n.props?.testID === 'add-person' && typeof n.props.onPress === 'function');
+/** The picker's last row, which saves the typed name. */
+const addRow = () =>
+  tree!.root.findAll(
+    (n) =>
+      String(n.props?.accessibilityLabel).startsWith('ضيف "') &&
+      typeof n.props.onPress === 'function',
+  )[0];
+const search = (value: string) =>
+  type((p) => p.placeholder === i18n.t('transactions:form.personSearch'), value);
+const openPicker = () => tap(i18n.t('transactions:form.person'));
 
-test('add a person from the picker: the name searched for is filled in, and the amount stays', async () => {
-  await local.seedPerson({ name: 'محمد' });
+test('no people: the form opens, and a typed name is added, picked and saved with the amount', async () => {
   await show(<NewTransactionScreen />);
   await type((p) => p.keyboardType === 'decimal-pad', '250');
-  await tap(i18n.t('transactions:form.person'));
-  await type((p) => p.placeholder === i18n.t('transactions:form.personSearch'), 'سلمى');
-  expect(texts()).toContain(i18n.t('persons:noResults.title'));
-  expect(addButton().props.accessibilityLabel).toBe('ضيف "سلمى"');
-  await act(async () => addButton().props.onPress());
-  await settle();
-  expect(input(NAME).value).toBe('سلمى');
+  await openPicker();
+  expect(texts()).toContain(i18n.t('transactions:form.personNew'));
+  expect(addRow()).toBeUndefined();
 
-  const saves = () =>
-    tree!.root.findAll(
-      (n) => n.props?.saveLabel === undefined && n.props?.label === i18n.t('persons:form.save'),
-    );
-  // The person form's save sits above the transaction's own.
-  await act(async () => saves().at(-1)!.props.onPress?.());
+  await search('  سلمى ');
+  expect(addRow()!.props.accessibilityLabel).toBe('ضيف "سلمى"');
+  await act(async () => addRow()!.props.onPress());
   await settle();
-  const people = await local.store.list('person');
-  const salma = people.find((p) => p.name === 'سلمى');
-  expect(salma).toBeDefined();
+  const [salma] = await local.store.list('person');
+  expect(salma).toMatchObject({ name: 'سلمى', phone: null, relationship: null, notes: null });
+  // Picked: the sheet is gone and the form shows the name.
+  expect(tree!.root.findByType(PersonPickerSheet).props.visible).toBe(false);
+  expect(texts()).toContain('سلمى');
 
   await tap(i18n.t('transactions:form.save'));
   const [tx] = await local.store.list('transaction');
   expect(tx).toMatchObject({ person_id: salma!.id, amount_minor: 25000 });
 });
 
-test('the add button sits after the search, round, as tall as the field, in the primary colours', async () => {
-  await local.seedPerson({ name: 'محمد' });
+test('two quick taps on the row add one person', async () => {
   await show(<NewTransactionScreen />);
-  await tap(i18n.t('transactions:form.person'));
-  expect(addButton().props.accessibilityLabel).toBe(i18n.t('persons:form.addTitle'));
-  // The full-width button at the bottom is gone.
-  expect(tree!.root.findAll((n) => n.props?.label === i18n.t('persons:form.addTitle'))).toEqual([]);
-
-  const row = tree!.root.findByType(PersonSearchRow);
-  const style = () => StyleSheet.flatten(addButton().props.style({ pressed: false }));
-  const field = row.find(
-    (n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function',
-  );
-  // A large text size makes the field taller: the button follows it and stays a circle.
-  await act(async () => field.props.onLayout({ nativeEvent: { layout: { height: 57 } } }));
-  expect(style()).toMatchObject({ width: 57, height: 57, borderRadius: 28.5 });
-  expect(style().backgroundColor).toBe(colorsLight.primary);
-  expect(row.findByProps({ name: 'userPlus' }).props.color).toBe(colorsLight.primaryText);
-
-  // Search first, button second: end edge in both languages, through the row's direction.
-  const order = row
-    .findAll((n) => typeof n.type === 'string')
-    .flatMap((n) => [n.props.onLayout && 'search', n.props.testID === 'add-person' && 'add'])
-    .filter(Boolean);
-  expect(order).toEqual(['search', 'add']);
-});
-
-// Zaki, Dec 24: from inside a transaction the sheet is the fields and the save button only.
-test('the add-person sheet has no hero; the page has it', async () => {
-  await local.seedPerson({ name: 'محمد' });
-  await show(<NewTransactionScreen />);
-  await tap(i18n.t('transactions:form.person'));
-  await act(async () => addButton().props.onPress());
-  await settle();
-  const sheet = tree!.root.findAllByType(AddPersonSheet).find((n) => n.props.visible)!;
-  const shown = sheet.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
-  expect(shown).toContain('إضافة شخص');
-  expect(shown).not.toContain(i18n.t('persons:form.heroCaption'));
-  expect(sheet.findAllByType(FormHero)).toEqual([]);
-
-  // Only as tall as the form, up to the 90% it always took, and it is the sheet that gives way to
-  // the keyboard, not the form inside it.
-  const styles = sheet
-    .findAllByType(View)
-    .map((n) => StyleSheet.flatten(n.props.style) as Record<string, unknown>);
-  const capped = styles.filter((st) => st?.maxHeight === '90%');
-  expect(capped.length).toBeGreaterThan(0);
-  expect(capped.every((st) => st.height === undefined)).toBe(true);
-  const form = sheet.findByType(FormScreen).findByType(KeyboardAvoidingView);
-  expect(form.props.enabled).toBe(false);
-  expect(StyleSheet.flatten(form.props.style)).toEqual({ flexShrink: 1 });
-
-  // A name that is refused still says so there.
-  await type(NAME, 'م');
-  const save = sheet.findAll((n) => n.props?.label === i18n.t('persons:form.save')).at(-1)!;
-  await act(async () => save.props.onPress());
-  await settle();
-  expect(texts()).toContain(i18n.t('persons:form.nameTooShort'));
-
-  await act(async () => tree?.unmount());
-  await show(<NewPersonScreen />);
-  expect(texts()).toContain(i18n.t('persons:form.heroCaption'));
-  expect(tree!.root.findAllByType(FormHero)).toHaveLength(1);
-});
-
-// Zaki, Dec 24: one card (the fields), with the save button on the sheet under it.
-test('the add-person sheet is one card on the sheet; the page keeps its own bottom bar', async () => {
-  const flat = (n: ReactTestInstance) => StyleSheet.flatten(n.props.style) as ViewStyle;
-  /** The bar the save button sits in: the nearest view around it with side padding. */
-  const saveBar = (form: ReactTestInstance) => {
-    let node = form.findByProps({ label: i18n.t('persons:form.save') }).parent!;
-    while (node.type !== View || !flat(node)?.paddingHorizontal) node = node.parent!;
-    return flat(node);
-  };
-  await local.seedPerson({ name: 'محمد' });
-  await show(<NewTransactionScreen />);
-  await tap(i18n.t('transactions:form.person'));
-  await act(async () => addButton().props.onPress());
-  await settle();
-  const form = tree!.root
-    .findAllByType(AddPersonSheet)
-    .find((n) => n.props.visible)!
-    .findByType(FormScreen);
-  // The fields' own card, with the sheet card's fill, and no card around it.
-  const [card, ...others] = form.findAllByType(Card);
-  expect(others).toEqual([]);
-  expect(flat(card.findAllByType(View)[0])).toMatchObject({
-    backgroundColor: colorsLight.sheetCard,
-    borderRadius: radius.lg,
+  await openPicker();
+  await search('سلمى');
+  const { onPress } = addRow()!.props;
+  await act(async () => {
+    onPress();
+    onPress();
   });
-  for (let node = form.parent; node; node = node.parent) expect(node.type).not.toBe(Card);
-  // Card and button share the sheet's side margin; the bar has no fill and no line of its own.
-  const content = StyleSheet.flatten(
-    form.findByType(AppScrollView).props.contentContainerStyle,
-  ) as ViewStyle;
-  const bar = saveBar(form);
-  expect(content.padding).toBe(spacing.space4);
-  expect(bar.paddingHorizontal).toBe(spacing.space4);
-  expect(bar.backgroundColor).toBeUndefined();
-  expect(bar.borderTopWidth).toBeUndefined();
+  await settle();
+  expect(await local.store.list('person')).toHaveLength(1);
+});
 
-  await act(async () => tree?.unmount());
-  await show(<NewPersonScreen />);
-  const page = saveBar(tree!.root.findByType(FormScreen));
-  expect(page.backgroundColor).toBe(colorsLight.background);
-  expect(page.borderTopWidth).toBeGreaterThan(0);
-  expect(texts()).toContain(i18n.t('persons:form.addTitle'));
+test('a name like an existing one shows them and offers to add; the same name does not', async () => {
+  await local.seedPerson({ name: 'أحمد علي' });
+  await show(<NewTransactionScreen />);
+  await openPicker();
+  expect(addRow()).toBeUndefined();
+
+  await search('احمد');
+  expect(texts()).toContain('أحمد علي');
+  expect(addRow()!.props.accessibilityLabel).toBe('ضيف "احمد"');
+
+  // The same name, typed without the hamza.
+  await search('احمد علي');
+  expect(texts()).toContain('أحمد علي');
+  expect(addRow()).toBeUndefined();
+});
+
+test.each([
+  ['م', 'persons:form.nameTooShort'],
+  ['$$', 'persons:form.nameSymbols'],
+])('a name that can’t be saved (%s) says why and offers nothing', async (typed, why) => {
+  await show(<NewTransactionScreen />);
+  await openPicker();
+  await search(typed);
+  expect(texts()).toContain(i18n.t(why));
+  expect(addRow()).toBeUndefined();
+});
+
+test('the keyboard opens on the amount once the screen has arrived, not before', async () => {
+  mockListeners.length = 0;
+  await show(<NewTransactionScreen />);
+  const amount = () => tree!.root.findByType(ReceiptAmountInput).props.focusNow;
+  expect(amount()).toBe(false);
+  // Leaving is a transition too.
+  await act(async () => mockListeners.forEach((hear) => hear({ data: { closing: true } })));
+  expect(amount()).toBe(false);
+  await act(async () => mockListeners.forEach((hear) => hear({ data: { closing: false } })));
+  expect(amount()).toBe(true);
+});
+
+test('there is no add button beside the search', async () => {
+  await show(<NewTransactionScreen />);
+  await openPicker();
+  expect(tree!.root.findAll((n) => n.props?.testID === 'add-person')).toEqual([]);
 });
 
 test('a name or a phone number that is already there gets a hint, and still saves', async () => {
@@ -239,6 +194,12 @@ test('a name or a phone number that is already there gets a hint, and still save
   await tap(i18n.t('persons:form.save'));
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   expect(await local.store.list('person')).toHaveLength(2);
+});
+
+test('the person page keeps its hero', async () => {
+  await show(<NewPersonScreen />);
+  expect(texts()).toContain(i18n.t('persons:form.heroCaption'));
+  expect(tree!.root.findAllByType(FormHero)).toHaveLength(1);
 });
 
 test('editing a person never points at the person themself', async () => {

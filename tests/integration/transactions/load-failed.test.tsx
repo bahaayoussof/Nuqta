@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }),
   useFocusEffect: () => undefined,
+  useNavigation: () => ({ addListener: () => () => undefined }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -103,7 +104,7 @@ test('new transaction: people that could not be read are not "no people yet"', a
     .mockRejectedValue(new Error('disk'));
   await show(<NewTransactionScreen />);
   expect(texts()).toContain(t('form.loadFailed'));
-  expect(texts()).not.toContain(t('noPersons.title'));
+  expect(tree!.root.findAll((n) => n.props?.keyboardType === 'decimal-pad')).toEqual([]);
 
   read.mockRestore();
   await pressRetry();

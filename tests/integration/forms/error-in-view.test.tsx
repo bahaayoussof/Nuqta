@@ -8,7 +8,6 @@ import NewOccasionScreen from '@/app/(app)/occasion/new';
 import NewPersonScreen from '@/app/(app)/person/new';
 import SupportScreen from '@/app/(app)/support';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
-import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import type { ImportItem } from '@/features/sheetImport/plan';
 import i18n from '@/i18n';
@@ -23,6 +22,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
   useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
+  useNavigation: () => ({ addListener: () => () => undefined }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -122,10 +122,7 @@ beforeEach(() => {
   place = { y: 60, height: 90, contentY: 0 };
 });
 
-const sheet = <AddPersonSheet visible onClose={jest.fn()} onAdded={jest.fn()} />;
-
 test.each([
-  ['the add-person sheet', sheet, 'persons:form.save', 'persons:form.nameRequired'],
   [
     'the person page',
     <NewPersonScreen key="p" />,
@@ -179,7 +176,7 @@ test('a transaction: the amount first, then the person', async () => {
 });
 
 test('how far: nothing when it is in view, the field’s top, or its end when it is too tall', async () => {
-  await show(sheet);
+  await show(<NewPersonScreen />);
   const save = i18n.t('persons:form.save');
   place = { y: 210, height: 90, contentY: 0 };
   await press(save);
@@ -215,7 +212,7 @@ test('a hint that comes up while typing is brought into view, once; focusing doe
 });
 
 test('leaving a field with an error, or fixing one, never moves the form', async () => {
-  await show(sheet);
+  await show(<NewPersonScreen />);
   const name = i18n.t('persons:form.name');
   await act(async () => input(name).onChangeText('م'));
   await act(async () => input(name).onBlur());

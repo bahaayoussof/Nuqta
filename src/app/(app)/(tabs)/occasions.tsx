@@ -16,7 +16,6 @@ import { StateView } from '@/components/StateView';
 import { hideToasts, Toast, ToastOverlay } from '@/components/Toast';
 import { useSkeleton } from '@/hooks/useSkeleton';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
-import { occasionTypeIcon } from '@/features/occasions/occasionTypes';
 import { occasionsMutationKeys, useOccasionsPage } from '@/features/occasions/useOccasions';
 import { AddOrImportSheet } from '@/features/sheetImport/AddOrImportSheet';
 import { useAddHint } from '@/features/onboarding/useAddHint';
@@ -30,9 +29,7 @@ function useOccasionProps() {
   const { t, i18n } = useTranslation('occasions');
   return (occasion: OccasionPageItem) => ({
     title: occasion.title,
-    type: t(`types.${occasion.type}`),
     date: occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
-    icon: occasionTypeIcon[occasion.type],
     totalMinor: occasion.totalMinor,
     count: occasion.transactionCount,
     // `countForm`, never i18next plurals (Hermes has no Intl.PluralRules).

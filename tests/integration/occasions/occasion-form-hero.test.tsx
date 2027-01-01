@@ -8,10 +8,8 @@ import NewOccasionScreen from '@/app/(app)/occasion/new';
 import { AppHeader } from '@/components/AppHeader';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormHero } from '@/components/FormHero';
-import { FormSelector } from '@/components/FormSelector';
 import { HeroNote } from '@/components/HeroNote';
 import { Icon } from '@/components/Icon';
-import { OptionList } from '@/components/OptionList';
 import { OccasionHeroCard } from '@/features/occasions/OccasionHeroCard';
 import i18n from '@/i18n';
 import { formatCalendarDate } from '@/lib/dates';
@@ -83,10 +81,6 @@ const skipped = (node: ReactTestInstance | null): boolean =>
   (node.props.importantForAccessibility === 'no-hide-descendants' || skipped(node.parent));
 const title = () => tree!.root.findAllByType(TextInput)[0];
 const type = (text: string) => act(async () => title().props.onChangeText(text));
-const pickType = async (value: string) => {
-  await act(async () => tree!.root.findAllByType(FormSelector)[0].props.onPress());
-  await act(async () => tree!.root.findByType(OptionList).props.onSelect(value));
-};
 const date = () => tree!.root.findByType(DatePickerSheet).props;
 
 test.each(['ar', 'en'] as const)('%s: it fills as the form does', async (language) => {
@@ -104,17 +98,14 @@ test.each(['ar', 'en'] as const)('%s: it fills as the form does', async (languag
   await type('فرح أحمد');
   expect(words()).toEqual(['فرح أحمد', caption]);
 
-  // A date alone, a type alone, then both.
+  // The date under the name, and no type anywhere (Zaki, Jan 1).
   const day = formatCalendarDate('2027-01-20', language);
   await act(async () => date().onSelect('2027-01-20'));
   expect(words()).toEqual(['فرح أحمد', day]);
   expect(faded()).toEqual([]);
   expect(icon()).toBe('calendarMark');
-  await pickType('wedding');
-  expect(words()).toEqual(['فرح أحمد', t('types.wedding'), day]);
-  expect(icon()).toBe('cake');
   await act(async () => date().clear.onPress());
-  expect(words()).toEqual(['فرح أحمد', t('types.wedding')]);
+  expect(words()).toEqual(['فرح أحمد', caption]);
 
   // Emptied again: the stand-in is back, also for spaces alone.
   await type('  ');
@@ -128,6 +119,19 @@ test('the add header says only what the screen is', async () => {
   expect(header.findAllByType(Text).map((n) => n.props.children)).toEqual(['إضافة مناسبة']);
 });
 
+test('the name has a tag, and the date row is drawn as the fields around it (Zaki, Jan 1)', async () => {
+  await show(<NewOccasionScreen />);
+  const rows = tree!.root
+    .findAllByType(Icon)
+    .filter((n) => ['tag', 'calendar', 'note'].includes(n.props.name));
+  expect(rows.map((n) => [n.props.name, n.props.size])).toEqual([
+    ['tag', 20],
+    ['calendar', 20],
+    ['note', 20],
+  ]);
+  expect(new Set(rows.map((n) => n.props.color)).size).toBe(1);
+});
+
 test('editing starts with the hero filled', async () => {
   const occasion = await local.seedOccasion({
     title: 'سبوع يوسف',
@@ -136,8 +140,8 @@ test('editing starts with the hero filled', async () => {
   });
   mockParams.id = occasion.id;
   await show(<EditOccasionScreen />);
-  expect(words()).toEqual(['سبوع يوسف', i18n.t('occasions:types.newborn'), '20 ديسمبر 2026']);
-  expect(icon()).toBe('userHeart');
+  expect(words()).toEqual(['سبوع يوسف', '20 ديسمبر 2026']);
+  expect(icon()).toBe('calendarMark');
   expect(tree!.root.findByType(AppHeader).props.title).toBe('تعديل المناسبة');
 });
 
@@ -267,10 +271,23 @@ describe('the note, last in the hero (Zaki, Dec 25)', () => {
 // Zaki, Dec 25: a strip of the screen showed between the header's line and the hero.
 test("an occasion's own page has its hero right under the header", async () => {
   await act(async () => {
-    tree = create(
-      <OccasionHeroCard title="فرح" type="wedding" totalMinor={0n} currencyLabel="ج.م" />,
-    );
+    tree = create(<OccasionHeroCard title="فرح" totalMinor={0n} currencyLabel="ج.م" />);
   });
   const shell = tree!.toJSON() as { props: { style: unknown } };
   expect(StyleSheet.flatten(shell.props.style as object)).not.toHaveProperty('marginTop');
+});
+
+test('editing an old occasion keeps the type it was stored with', async () => {
+  const occasion = await local.seedOccasion({ title: 'فرح', type: 'wedding' });
+  mockParams.id = occasion.id;
+  await show(<EditOccasionScreen />);
+  await type('فرح أحمد');
+  await act(async () =>
+    tree!.root
+      .findAll((n) => n.props?.label === i18n.t('occasions:form.save') && n.props.onPress)[0]
+      .props.onPress(),
+  );
+  await act(() => new Promise((r) => setTimeout(r, 20)));
+  const [stored] = await local.store.list('occasion');
+  expect(stored).toMatchObject({ title: 'فرح أحمد', type: 'wedding' });
 });

@@ -7,7 +7,6 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { GroupedRow } from '@/components/GroupedRow';
 import { Icon } from '@/components/Icon';
 import { IconWords } from '@/components/IconWords';
-import { OccasionCaption } from '@/components/OccasionCaption';
 import { countForm } from '@/lib/countForm';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
@@ -309,17 +308,11 @@ function Head({
               <Text style={[styles.caption, { color: colors.textMuted }]}>
                 {t('sheetImport.occasions.noneHint')}
               </Text>
-            ) : (
-              <OccasionCaption
-                type={t(`occasions:types.${entry.occasion.type}`)}
-                date={
-                  entry.occasion.date
-                    ? formatCalendarDate(entry.occasion.date, i18n.language)
-                    : null
-                }
-                color={colors.textMuted}
-              />
-            )}
+            ) : entry.occasion.date ? (
+              <Text style={[styles.caption, { color: colors.textMuted }]}>
+                {formatCalendarDate(entry.occasion.date, i18n.language)}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.end}>
             {count > 0 ? (

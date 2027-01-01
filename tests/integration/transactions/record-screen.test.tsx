@@ -13,7 +13,6 @@ import {
   directionView,
   occasionPickerOptions,
   personPickerOptions,
-  recordScreenState,
 } from '@/features/transactions/TransactionForm';
 import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
@@ -86,12 +85,6 @@ test('valid values reach onSubmit as minor units', async () => {
     personId: 'p1',
     occasionId: null,
   });
-});
-
-test('no active persons → noPersons state; any active person → form', () => {
-  expect(recordScreenState([])).toBe('noPersons');
-  expect(recordScreenState([person('a', { archivedAt: 'x' })])).toBe('noPersons');
-  expect(recordScreenState([person('a')])).toBe('form');
 });
 
 test('?personId= pre-selects only an active person', () => {

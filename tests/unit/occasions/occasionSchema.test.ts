@@ -6,7 +6,7 @@ import {
 } from '@/features/occasions/schemas';
 import { OCCASION_TYPES } from '@/types/occasions';
 
-/** T010 — data-model.md §Validation (title 1–100 trimmed; type required; date optional; notes ≤ 500). */
+/** T010 — data-model.md §Validation (title 1–100 trimmed; date optional; notes ≤ 500). */
 
 const valid = { title: 'فرح إسلام', type: 'wedding', date: '', notes: '' };
 
@@ -35,12 +35,8 @@ describe('occasionSchema title', () => {
 });
 
 describe('occasionSchema type', () => {
-  it('unselected → form.typeRequired', () => {
-    expect(messages({ type: '' })).toEqual(['form.typeRequired']);
-  });
-
-  it('unknown type is rejected', () => {
-    expect(messages({ type: 'graduation' })).toEqual(['form.typeRequired']);
+  it.each(['', 'graduation'])('a type the store would refuse (%p) is rejected', (type) => {
+    expect(parse({ type }).success).toBe(false);
   });
 
   it.each(OCCASION_TYPES)('accepts %s', (type) => {
@@ -76,7 +72,12 @@ describe('occasionSchema notes', () => {
 });
 
 describe('occasionFormOptions', () => {
-  it('starts with the type unselected and the date empty (FR-005a)', () => {
-    expect(occasionFormOptions.defaultValues).toEqual({ title: '', type: '', date: '', notes: '' });
+  it('a new occasion is `other`, with no date', () => {
+    expect(occasionFormOptions.defaultValues).toEqual({
+      title: '',
+      type: 'other',
+      date: '',
+      notes: '',
+    });
   });
 });

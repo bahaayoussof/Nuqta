@@ -28,6 +28,8 @@ export interface OptionListItem<T extends string> {
   caption?: string | null;
   /** Shown greyed and can't be picked (import: a meaning another column already has). */
   disabled?: boolean;
+  /** A row that does something (add a person) rather than one of the choices: heavier words. */
+  action?: boolean;
   /** Short muted tag at the end of the row, such as "مستخدم". */
   tag?: string | null;
   /** How many rows the choice holds, at the row's end (the filter sheet). */
@@ -56,7 +58,7 @@ export function OptionList<T extends string>({
   const { typography } = useLanguageTokens();
   const centredTag = useCentredLabel(typography.caption.fontSize);
   const row = (
-    { value, label, icon: iconName, caption, disabled, tag, count }: OptionListItem<T>,
+    { value, label, icon: iconName, caption, disabled, tag, count, action }: OptionListItem<T>,
     index: number,
   ) => {
     const isSelected = value === selected;
@@ -65,11 +67,13 @@ export function OptionList<T extends string>({
         key={value}
         onPress={() => onSelect(value)}
         disabled={disabled}
-        accessibilityRole="radio"
+        accessibilityRole={action ? 'button' : 'radio'}
         accessibilityLabel={[label, caption, tag, count]
           .filter((part) => part !== undefined && part !== null && part !== '')
           .join(', ')}
-        accessibilityState={{ selected: isSelected, checked: isSelected, disabled: !!disabled }}
+        accessibilityState={
+          action ? undefined : { selected: isSelected, checked: isSelected, disabled: !!disabled }
+        }
         style={({ pressed }) => [
           styles.row,
           index > 0 && { borderTopWidth: hairlineWidth, borderTopColor: colors.divider },
@@ -87,7 +91,7 @@ export function OptionList<T extends string>({
             stacked={Boolean(caption)}
             style={[
               styles.label,
-              isSelected && styles.selectedLabel,
+              (isSelected || action) && styles.selectedLabel,
               { color: colors.textPrimary },
             ]}
           >

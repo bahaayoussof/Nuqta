@@ -1,5 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import {
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+  type NativeStackNavigationProp,
+} from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -10,21 +15,20 @@ import { StateView } from '@/components/StateView';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { useOccasions } from '@/features/occasions/useOccasions';
-import { AddPersonSheet } from '@/features/persons/AddPersonSheet';
 import { usePersons } from '@/features/persons/usePersons';
 import {
   initialOccasionId,
   initialPersonId,
   transactionDefaultValues,
 } from '@/features/transactions/schemas';
-import { recordScreenState, TransactionForm } from '@/features/transactions/TransactionForm';
+import { TransactionForm } from '@/features/transactions/TransactionForm';
 import { useSaveTransaction } from '@/features/transactions/useTransactions';
 
 /**
- * Add transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). With no active person
- * the screen renders as a content-sized bottom sheet with the shared StateView; tapping Add
- * person stacks the add-person sheet on top in the same shell and returns with the new person
- * selected.
+ * Add transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). The form opens with or
+ * without people: the person picker adds a new one by name (Zaki, Jan 1). A list that could not be
+ * read shows a sheet with a retry instead. The keyboard opens on the amount by itself, once the
+ * screen has slid up (Zaki, Jan 1).
  */
 export default function NewTransactionScreen() {
   const { personId, occasionId } = useLocalSearchParams<{
@@ -49,9 +53,18 @@ export default function NewTransactionScreen() {
   } = useOccasions();
   const { save, saving, errorKey } = useSaveTransaction(undefined, () => router.back());
 
-  const [addingPerson, setAddingPerson] = useState(false);
-  const [selectedPersonId, setSelectedPersonId] = useState<string | undefined>(undefined);
   const guard = useLeaveGuard(() => router.back());
+
+  // Not before: a keyboard rising while the screen is still moving stutters.
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const [arrived, setArrived] = useState(false);
+  useEffect(
+    () =>
+      navigation.addListener('transitionEnd', (event) => {
+        if (!event.data.closing) setArrived(true);
+      }),
+    [navigation],
+  );
 
   const isLoading = personsLoading || occasionsLoading;
   // A list that could not be read is not "no people yet" (audit Dec 24, #25).
@@ -63,39 +76,30 @@ export default function NewTransactionScreen() {
     if (personsError) retryPersons();
     if (occasionsError) retryOccasions();
   };
-  const showEmptySheet =
-    failed || (isLoading ? retrying : recordScreenState(persons) === 'noPersons');
+  const showLoadSheet = failed || (isLoading && retrying);
 
   return (
     <>
       <BottomSheet
-        visible={showEmptySheet}
+        visible={showLoadSheet}
         title={t('form.titleNew')}
         closeAccessibilityLabel={t('form.close')}
         onClose={() => router.back()}
       >
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.state} />
-        ) : failed ? (
+        ) : (
           <StateView
             compact
             icon="alert"
             title={t('form.loadFailed')}
             action={{ label: t('retry'), onPress: retry }}
           />
-        ) : (
-          <StateView
-            compact
-            icon="users"
-            title={t('noPersons.title')}
-            body={t('noPersons.body')}
-            action={{ label: t('noPersons.add'), onPress: () => setAddingPerson(true) }}
-          />
         )}
       </BottomSheet>
       {/* Still reading, for a few milliseconds: nothing yet. A sheet with a spinner here rose and
           fell again each first time the form opened (Zaki, Dec 30). */}
-      {showEmptySheet || isLoading ? null : (
+      {showLoadSheet || isLoading ? null : (
         <View style={[styles.screen, { backgroundColor: colors.background }]}>
           <TransactionHeader
             variant="close"
@@ -105,7 +109,7 @@ export default function NewTransactionScreen() {
           />
           <TransactionForm
             initialValues={transactionDefaultValues(
-              selectedPersonId ?? initialPersonId(persons, personId),
+              initialPersonId(persons, personId),
               initialOccasionId(occasions, occasionId),
             )}
             persons={persons}
@@ -115,19 +119,11 @@ export default function NewTransactionScreen() {
             pending={saving}
             errorKey={errorKey}
             onDirtyChange={guard.onDirtyChange}
+            focusAmount={arrived}
           />
           <DiscardSheet {...guard.sheet} />
         </View>
       )}
-
-      <AddPersonSheet
-        visible={addingPerson}
-        onClose={() => setAddingPerson(false)}
-        onAdded={(person) => {
-          setSelectedPersonId(person.id);
-          setAddingPerson(false);
-        }}
-      />
     </>
   );
 }

@@ -18,7 +18,7 @@ const cases: [string, ReactElement, string[]][] = [
   ['PersonRow', <PersonRow key="pr" name="A" balanceMinor={700n} status="positive" />, ['7']],
   [
     'OccasionHeroCard',
-    <OccasionHeroCard key="oh" title="A" type="wedding" totalMinor={700n} currencyLabel={CUR} />,
+    <OccasionHeroCard key="oh" title="A" totalMinor={700n} currencyLabel={CUR} />,
     ['7'],
   ],
 ];

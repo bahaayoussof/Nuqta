@@ -38,12 +38,9 @@
     "editTitle": "Edit occasion",
     "close": "Close",
     "heroTitle": "Occasion name",
-    "heroCaption": "Type and date",
+    "heroCaption": "Date",
     "title": "Occasion name *",
     "titlePlaceholder": "e.g. Ahmed & Mona's wedding",
-    "type": "Occasion type *",
-    "typePlaceholder": "Choose occasion type",
-    "typeSheetTitle": "Occasion type",
     "date": "Occasion date (optional)",
     "datePlaceholder": "Choose a date",
     "notes": "Notes (optional)",
@@ -53,7 +50,6 @@
     "save": "Save",
     "titleRequired": "Occasion name is required",
     "titleTooLong": "The occasion name is too long.",
-    "typeRequired": "Choose an occasion type",
     "notesTooLong": "The notes are too long."
   },
   "date": {
