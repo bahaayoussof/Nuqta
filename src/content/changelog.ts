@@ -17,7 +17,11 @@ export type Changelog = Readonly<Record<string, readonly ChangelogItem[]>>;
 
 export const CHANGELOG: Changelog = {
   '1.2.0': [
-    { titleKey: 'changelog:v120.notifications.title', descKey: 'changelog:v120.notifications.desc' },
+    { titleKey: 'changelog:v120.record.title', descKey: 'changelog:v120.record.desc' },
+    {
+      titleKey: 'changelog:v120.notifications.title',
+      descKey: 'changelog:v120.notifications.desc',
+    },
     { titleKey: 'changelog:v120.occasions.title', descKey: 'changelog:v120.occasions.desc' },
     { titleKey: 'changelog:v120.start.title', descKey: 'changelog:v120.start.desc' },
     { titleKey: 'changelog:v120.look.title', descKey: 'changelog:v120.look.desc' },

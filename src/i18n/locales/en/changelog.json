@@ -4,6 +4,10 @@
   "done": "Got it",
   "close": "Close",
   "v120": {
+    "record": {
+      "title": "Faster recording",
+      "desc": "Add the person and the occasion right from the transaction, without adding them first."
+    },
     "notifications": {
       "title": "Notifications",
       "desc": "We remind you to back up your notebook and tell you when a new version is out. Turn them on or off in Settings."
