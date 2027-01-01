@@ -1,20 +1,32 @@
 #!/usr/bin/env node
-// Strips AI attribution lines from the commit message, in place.
-// Every other line is kept exactly as written; trailing blank lines left behind are removed.
+// Rejects a commit message that has "Co-Authored-By:" anywhere in it, whoever or whatever it names
+// (.claude/rules/git.md). The message is left as written, so the line is taken out on purpose.
+// Then strips "Generated with <AI tool>" lines, in place; every other line is kept exactly as written.
 const fs = require('fs');
 
 const file = process.argv[2];
 const text = fs.readFileSync(file, 'utf8');
 const eol = text.includes('\r\n') ? '\r\n' : '\n';
+const lines = text.split(/\r?\n/);
+
+// `git commit -v` puts the diff under this line; Git drops it, and it is not part of the message.
+const scissors = lines.findIndex((line) => /^. -+ >8 -+$/.test(line));
+const message = scissors === -1 ? lines : lines.slice(0, scissors);
+
+const found = message.filter((line) => /co-authored-by\s*:/i.test(line));
+if (found.length > 0) {
+  console.error('commit-msg: commit blocked. This repository does not allow Co-Authored-By:');
+  for (const line of found) console.error(`  ${line.trim()}`);
+  console.error('Remove it and commit again. Your message is saved in .git/COMMIT_EDITMSG.');
+  process.exit(1);
+}
 
 const AI = '(claude|anthropic|copilot|chatgpt|openai|gemini|codex|cursor)';
 const patterns = [
-  new RegExp(`^\\s*co-authored-by:.*\\b${AI}\\b`, 'i'),
   new RegExp(`generated (with|by) \\[?${AI}`, 'i'),
   /🤖\s*generated (with|by)/i,
 ];
 
-const lines = text.split(/\r?\n/);
 const kept = lines.filter((line) => !patterns.some((re) => re.test(line)));
 if (kept.length === lines.length) process.exit(0); // nothing to strip: leave the file untouched
 
