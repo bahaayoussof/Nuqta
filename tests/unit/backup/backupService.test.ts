@@ -373,7 +373,7 @@ test('linking with an empty Drive uploads a backup of this device, with its coun
   expect(files).toHaveLength(1);
   expect(files[0]).toMatchObject({
     deviceId: await getDeviceId(),
-    schema: 5, // SCHEMA_VERSION — migration 5 dropped the occasion type
+    schema: 6, // SCHEMA_VERSION — migration 6 added the big-notebook indexes
     persons: 1,
   });
   // The bytes on Drive are a plain SQLite file (no app encryption, owner 2026-12-20), so any

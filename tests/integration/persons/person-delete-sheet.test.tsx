@@ -175,7 +175,7 @@ test('transactions that could not be read: no Delete until they are counted', as
     note: null,
   });
   const read = jest
-    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .spyOn(transactionsRepository, 'historySummary')
     .mockRejectedValue(new Error('disk'));
   const { buttons, shown } = await openDelete(id);
   const labels = () => buttons().map((b) => b.props.label);

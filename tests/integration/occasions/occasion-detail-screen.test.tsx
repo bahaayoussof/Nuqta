@@ -137,6 +137,8 @@ test('occasion with transactions: shows the total, the count beside the title, a
   );
   expect(sortBtn).toHaveLength(1);
   await act(async () => sortBtn[0].props.onPress());
+  // The other order is read from the store (a page at a time); the rows stay until it lands.
+  await waitFor(() => screen.root.findAllByType(TransactionRow)[0]?.props.date === '2026-09-01');
 
   const rowsOldest = screen.root.findAllByType(TransactionRow);
   expect(rowsOldest.map((r) => r.props.date)).toEqual(['2026-09-01', '2026-09-05']);
@@ -156,7 +158,7 @@ test('the note shows once, in the hero card, also when the transactions cannot b
     notes: 'القاعة عند الكوبري',
   });
   jest
-    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .spyOn(transactionsRepository, 'historySummary')
     .mockRejectedValueOnce(new Error('store read failed'));
   mockParams.id = occasion.id;
   const t = i18n.getFixedT('ar', 'occasions');
@@ -240,11 +242,14 @@ test('history search: filters by person or note, keeps the sort, shows no result
 
   // أحمد by name, and by note («احمد» without its hamza).
   await act(async () => input()[0].props.onChangeText('أحمد'));
+  await waitFor(() => dates().length === 2);
   expect(dates()).toEqual(['2026-09-02', '2026-09-01']);
   await act(async () => button(t('history.sortNewest'))[0].props.onPress());
+  await waitFor(() => dates()[0] === '2026-09-01');
   expect(dates()).toEqual(['2026-09-01', '2026-09-02']);
 
   await act(async () => input()[0].props.onChangeText('خطوبة'));
+  await waitFor(() => dates().length === 0);
   expect(dates()).toEqual([]);
   expect(texts(screen)).toContain(t('history.noResults.title'));
   expect(texts(screen)).toContain(t('history.noResults.body'));

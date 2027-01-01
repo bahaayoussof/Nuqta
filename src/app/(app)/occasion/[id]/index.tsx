@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
@@ -22,6 +22,7 @@ import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { HeaderCircleButton } from '@/components/HeaderCircleButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { useOpenScreen } from '@/features/navigation/useOpenScreen';
+import { HISTORY_PREFETCH_SCREENS } from '@/features/transactions/queries';
 import { OccasionHeroCard, OccasionHeroCardSkeleton } from '@/features/occasions/OccasionHeroCard';
 import { RowCard } from '@/components/RowCard';
 import { SkeletonGroup } from '@/components/Skeleton';
@@ -43,7 +44,6 @@ import {
   useElevationScheme,
   useHeaderDivider,
 } from '@/theme/tokens';
-import { filterOccasionTransactions } from '@/features/occasions/search';
 import { useProfile } from '@/features/profile/useProfile';
 import { useArchiveOccasion, useOccasion } from '@/features/occasions/useOccasions';
 import { useMutationToast } from '@/hooks/useMutationToast';
@@ -230,20 +230,22 @@ export default function OccasionDetailsScreen() {
   const router = useRouter();
   const open = useOpenScreen();
   const { profile } = useProfile();
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [query, setQuery] = useState('');
   const {
     occasion,
     transactions,
+    summary,
     transactionsFailed,
     retryTransactions,
     loading: reading,
     error,
     retry,
-  } = useOccasion(id);
+    fetchMore,
+  } = useOccasion(id, { order: sortOrder, query });
   const loading = useSkeleton(reading);
   const { archive, archiving, errorKey: archiveError, reset } = useArchiveOccasion(id);
   const [confirming, setConfirming] = useState(false);
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [query, setQuery] = useState('');
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
 
   const subtitle = occasion?.date ? formatCalendarDate(occasion.date, i18n.language) : undefined;
@@ -258,24 +260,15 @@ export default function OccasionDetailsScreen() {
   const currency = profile?.currency ?? '';
   const currencyLabel = t(`common:currency.${currency}`, { defaultValue: currency });
 
-  const totalMinor = useMemo(() => {
-    let sum = 0n;
-    for (const tx of transactions) {
-      sum += BigInt(tx.amountMinor);
-    }
-    return sum;
-  }, [transactions]);
-
-  const sortedTransactions = useMemo(
-    () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
-    [transactions, sortOrder],
-  );
-  const foundTransactions = useMemo(
-    () => filterOccasionTransactions(sortedTransactions, query),
-    [sortedTransactions, query],
-  );
-  // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
-  const rows = !loading && !error && occasion ? foundTransactions : [];
+  // Every amount, received and paid, summed in SQL over the whole occasion, not over the pages
+  // read so far (audit Jan 1, M3).
+  const totalMinor = summary === null ? null : summary.receivedMinor + summary.paidMinor;
+  const count = summary?.count ?? 0;
+  // Read a page at a time, in the picked order and narrowed by the search, the next well before
+  // the end. Virtualized like the Transactions list: hundreds of rows mounted at once blanked the
+  // screen.
+  // A history that could not be read in full (rows or totals) shows none of it, as before.
+  const rows = !loading && !error && occasion && !transactionsFailed ? transactions : [];
 
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
@@ -331,20 +324,20 @@ export default function OccasionDetailsScreen() {
           <>
             <HistoryHeader
               title={t('history.title')}
-              count={transactions.length}
+              count={count}
               sortOrder={sortOrder}
               onToggleSort={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
               query={query}
               onQueryChange={setQuery}
-              searchable={transactions.length > 0}
+              searchable={count > 0}
             />
-            {transactions.length === 0 ? (
+            {count === 0 ? (
               <StateView
                 icon="bill"
                 title={t('history.empty.title')}
                 body={t('history.empty.body')}
               />
-            ) : foundTransactions.length === 0 ? (
+            ) : transactions.length === 0 ? (
               <StateView
                 icon="search"
                 title={t('history.noResults.title')}
@@ -408,6 +401,8 @@ export default function OccasionDetailsScreen() {
           initialNumToRender={12}
           windowSize={7}
           onScrollBeginDrag={hideToasts}
+          onEndReached={fetchMore}
+          onEndReachedThreshold={HISTORY_PREFETCH_SCREENS}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={body}
           // An error alone on the page sits in its middle, as on the other pages.

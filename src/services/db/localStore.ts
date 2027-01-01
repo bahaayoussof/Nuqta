@@ -47,6 +47,28 @@ const OCCASION_SUMS_FROM = `occasions o
                         FROM transactions
                        WHERE archived_at IS NULL AND occasion_id IS NOT NULL
                        GROUP BY occasion_id) c ON c.occasion_id = o.id`;
+/**
+ * The count and the sum of the transactions of the occasions in the CTE `chosen` only (audit
+ * Jan 1, N1): a tab page or the occasion on top sums its own few occasions from the index
+ * (`transactions_occasion_idx`), not every transaction of the notebook.
+ */
+const CHOSEN_OCCASION_SUMS = `c AS (
+           SELECT occasion_id, count(*) AS n, CAST(sum(amount_minor) AS TEXT) AS total_minor
+             FROM transactions
+            WHERE archived_at IS NULL AND occasion_id IN (SELECT id FROM chosen)
+            GROUP BY occasion_id
+         )`;
+const CHOSEN_SUMS = `chosen.*, COALESCE(c.n, 0) AS transaction_count,
+                COALESCE(c.total_minor, '0') AS total_minor`;
+const OCCASION_ORDER = (from: string) =>
+  `(${from}.occasion_date IS NULL), ${from}.occasion_date DESC, ${from}.created_at DESC, ${from}.id ASC`;
+
+/** A transactions history order; `oldest` is exactly `newest` read backwards. */
+export type HistoryOrder = 'newest' | 'oldest';
+const HISTORY_ORDER: Record<HistoryOrder, string> = {
+  newest: 't.transaction_date DESC, t.created_at DESC, t.id ASC',
+  oldest: 't.transaction_date ASC, t.created_at ASC, t.id DESC',
+};
 
 /** What a backup's description shows ("12 people, 80 transactions"). */
 export type StoreCounts = { persons: number; occasions: number; transactions: number };
@@ -319,7 +341,15 @@ export async function createLocalStore(db: Db) {
      * resolve (FR-012): the joins do not filter on `archived_at`.
      */
     listTransactionsWithNames: (
-      page: { limit?: number; offset?: number; personId?: string; occasionId?: string } = {},
+      page: {
+        limit?: number;
+        offset?: number;
+        personId?: string;
+        occasionId?: string;
+        /** An occasion's history search: the person's name or the note, folded (audit Jan 1, M3). */
+        query?: string;
+        order?: HistoryOrder;
+      } = {},
     ) => {
       const params: SqlParam[] = [];
       // One person's or one occasion's history (their details screens) reads only its own rows.
@@ -332,12 +362,24 @@ export async function createLocalStore(db: Db) {
         where += ' AND t.occasion_id = ?';
         params.push(page.occasionId);
       }
+      const search = normalizeForSearch(page.query ?? '');
+      if (search !== '') {
+        where += ` AND (p.name_norm LIKE ? ESCAPE '\\' OR t.note_norm LIKE ? ESCAPE '\\')`;
+        const pattern = `%${escapeLikePattern(search)}%`;
+        params.push(pattern, pattern);
+      }
+      // Without an order the rows come newest first as they always did; a paged history passes
+      // one, with the id as the last tie-break so no row moves between two pages.
+      const order =
+        page.order === undefined
+          ? 't.transaction_date DESC, t.created_at DESC'
+          : HISTORY_ORDER[page.order];
       let sql = `SELECT t.*, p.name AS person_name, o.title AS occasion_title
          FROM transactions t
          LEFT JOIN persons p ON p.id = t.person_id
          LEFT JOIN occasions o ON o.id = t.occasion_id
          WHERE ${where}
-         ORDER BY t.transaction_date DESC, t.created_at DESC`;
+         ORDER BY ${order}`;
       if (page.limit !== undefined) {
         sql += ' LIMIT ?';
         params.push(Math.max(0, Math.floor(page.limit)));
@@ -349,6 +391,35 @@ export async function createLocalStore(db: Db) {
       return db.getAllAsync<
         LocalRecord & { person_name: string | null; occasion_title: string | null }
       >(sql, params);
+    },
+
+    /**
+     * One person's or one occasion's history at a glance (audit Jan 1, M3): how many active
+     * transactions, and the sums of what was received and paid, as text for `BigInt`. Read from
+     * the indexes, so the details screens show their totals without reading every row.
+     */
+    historySummary: async (filter: {
+      personId?: string;
+      occasionId?: string;
+    }): Promise<{ count: number; received: string; paid: string }> => {
+      const params: SqlParam[] = [];
+      let where = 'archived_at IS NULL';
+      if (filter.personId !== undefined) {
+        where += ' AND person_id = ?';
+        params.push(filter.personId);
+      }
+      if (filter.occasionId !== undefined) {
+        where += ' AND occasion_id = ?';
+        params.push(filter.occasionId);
+      }
+      const [row] = await db.getAllAsync<{ count: number; received: string; paid: string }>(
+        `SELECT count(*) AS count,
+                CAST(COALESCE(sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor END), 0) AS TEXT) AS received,
+                CAST(COALESCE(sum(CASE WHEN direction = 'PAID' THEN amount_minor END), 0) AS TEXT) AS paid
+           FROM transactions WHERE ${where}`,
+        params,
+      );
+      return row;
     },
 
     /**
@@ -417,14 +488,23 @@ export async function createLocalStore(db: Db) {
       const offset = Math.max(0, Math.floor(params.offset ?? 0));
       const where: string[] = ['p.archived_at IS NULL'];
       const args: SqlParam[] = [];
+      const searched = `(p.name_norm LIKE ? ESCAPE '\\' OR p.relationship_norm LIKE ? ESCAPE '\\')`;
+      const pattern = `%${escapeLikePattern(search)}%`;
       if (search !== '') {
-        where.push(`(p.name_norm LIKE ? ESCAPE '\\' OR p.relationship_norm LIKE ? ESCAPE '\\')`);
-        const pattern = `%${escapeLikePattern(search)}%`;
+        where.push(searched);
         args.push(pattern, pattern);
       }
-      // A status filter compares every person's balance, so it sums the whole history. Without
-      // one, the page is picked first and only its people's transactions are summed.
+      // A status filter compares the balances of every person the search matches, so it sums
+      // their whole history (from the index alone, audit Jan 1 M1); with a search, only the
+      // matching people's. Without a filter, the page is picked first and only its people's
+      // transactions are summed.
       const byStatus = params.status !== undefined && params.status !== 'all';
+      const statusSums =
+        search === ''
+          ? ''
+          : `AND person_id IN (SELECT p.id FROM persons p
+                                WHERE p.archived_at IS NULL AND ${searched})`;
+      const statusArgs: SqlParam[] = search === '' ? [] : [pattern, pattern];
       if (byStatus) {
         const op = params.status === 'positive' ? '>' : params.status === 'negative' ? '<' : '=';
         where.push(
@@ -446,7 +526,7 @@ export async function createLocalStore(db: Db) {
         LocalRecord & { received: string; paid: string; total: number }
       >(
         byStatus
-          ? `WITH ${balances()}
+          ? `WITH ${balances(statusSums)}
              SELECT p.*, ${sums}, COUNT(*) OVER() AS total ${matched}
               ORDER BY ${order('p')}
               LIMIT ? OFFSET ?`
@@ -458,15 +538,15 @@ export async function createLocalStore(db: Db) {
              SELECT page.*, ${sums}
                FROM page LEFT JOIN bal ON bal.person_id = page.id
               ORDER BY ${order('page')}`,
-        [...args, limit, offset],
+        byStatus ? [...statusArgs, ...args, limit, offset] : [...args, limit, offset],
       );
       if (rows.length > 0) return { items: rows, total: rows[0].total };
       // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
       // the total — count the matches directly instead of reporting 0 (a 0 total would make
       // the tab think the search matches nothing and corrupt its paging state).
       const [countRow] = await db.getAllAsync<{ n: number }>(
-        `${byStatus ? `WITH ${balances()}` : ''} SELECT count(*) AS n ${matched}`,
-        args,
+        `${byStatus ? `WITH ${balances(statusSums)}` : ''} SELECT count(*) AS n ${matched}`,
+        byStatus ? [...statusArgs, ...args] : args,
       );
       return { items: rows, total: countRow.n };
     },
@@ -526,12 +606,19 @@ export async function createLocalStore(db: Db) {
         where += ` AND o.title_norm LIKE ? ESCAPE '\\'`;
         args.push(`%${escapeLikePattern(search)}%`);
       }
+      // The page is picked first, then only its occasions' transactions are summed (audit Jan 1,
+      // N1), as the Persons tab does: a scroll or a keystroke no longer sums the whole notebook.
       const rows = await db.getAllAsync<OccasionSumsRecord & { total: number }>(
-        `SELECT ${OCCASION_SUMS}, COUNT(*) OVER() AS total
-           FROM ${OCCASION_SUMS_FROM}
-          WHERE ${where}
-          ORDER BY (o.occasion_date IS NULL), o.occasion_date DESC, o.created_at DESC, o.id ASC
-          LIMIT ? OFFSET ?`,
+        `WITH chosen AS (
+           SELECT o.*, COUNT(*) OVER() AS total
+             FROM occasions o
+            WHERE ${where}
+            ORDER BY ${OCCASION_ORDER('o')}
+            LIMIT ? OFFSET ?
+         ), ${CHOSEN_OCCASION_SUMS}
+         SELECT ${CHOSEN_SUMS}
+           FROM chosen LEFT JOIN c ON c.occasion_id = chosen.id
+          ORDER BY ${OCCASION_ORDER('chosen')}`,
         [...args, limit, offset],
       );
       if (rows.length > 0) return { items: rows, total: rows[0].total };
@@ -557,15 +644,19 @@ export async function createLocalStore(db: Db) {
      * there is no active occasion.
      */
     featuredOccasion: async (today: string): Promise<OccasionSumsRecord | null> => {
+      // Chosen first, then only its own transactions summed (audit Jan 1, N1).
       const [row] = await db.getAllAsync<OccasionSumsRecord>(
-        `SELECT ${OCCASION_SUMS}
-           FROM ${OCCASION_SUMS_FROM}
-          WHERE o.archived_at IS NULL
-          ORDER BY (o.occasion_date IS NULL),
-                   (o.occasion_date < ?),
-                   CASE WHEN o.occasion_date >= ? THEN o.occasion_date END ASC,
-                   o.occasion_date DESC, o.created_at DESC, o.id ASC
-          LIMIT 1`,
+        `WITH chosen AS (
+           SELECT o.*
+             FROM occasions o
+            WHERE o.archived_at IS NULL
+            ORDER BY (o.occasion_date IS NULL),
+                     (o.occasion_date < ?),
+                     CASE WHEN o.occasion_date >= ? THEN o.occasion_date END ASC,
+                     o.occasion_date DESC, o.created_at DESC, o.id ASC
+            LIMIT 1
+         ), ${CHOSEN_OCCASION_SUMS}
+         SELECT ${CHOSEN_SUMS} FROM chosen LEFT JOIN c ON c.occasion_id = chosen.id`,
         [today, today],
       );
       return row ?? null;
@@ -613,16 +704,23 @@ export async function createLocalStore(db: Db) {
         args.push(params.occasionId);
       }
       if (search !== '') {
+        // The same match as the person's name, the occasion's title or the note over the joins,
+        // written as lookups, so the count below reads no join per transaction.
         where.push(
-          `(p.name_norm LIKE ? ESCAPE '\\' OR o.title_norm LIKE ? ESCAPE '\\' OR t.note_norm LIKE ? ESCAPE '\\')`,
+          `(t.person_id IN (SELECT id FROM persons WHERE name_norm LIKE ? ESCAPE '\\')
+            OR t.occasion_id IN (SELECT id FROM occasions WHERE title_norm LIKE ? ESCAPE '\\')
+            OR t.note_norm LIKE ? ESCAPE '\\')`,
         );
         const pattern = `%${escapeLikePattern(search)}%`;
         args.push(pattern, pattern, pattern);
       }
+      // The page walks the date index and stops after its rows; the total is counted on its own
+      // (audit Jan 1, M2). A COUNT(*) OVER() on the page made SQLite read and sort every
+      // matching transaction on every page, with the names joined to each.
       const rows = await db.getAllAsync<
-        LocalRecord & { person_name: string | null; occasion_title: string | null; total: number }
+        LocalRecord & { person_name: string | null; occasion_title: string | null }
       >(
-        `SELECT t.*, p.name AS person_name, o.title AS occasion_title, COUNT(*) OVER() AS total
+        `SELECT t.*, p.name AS person_name, o.title AS occasion_title
            FROM transactions t
            LEFT JOIN persons p ON p.id = t.person_id
            LEFT JOIN occasions o ON o.id = t.occasion_id
@@ -631,19 +729,11 @@ export async function createLocalStore(db: Db) {
           LIMIT ? OFFSET ?`,
         [...args, limit, offset],
       );
-      if (rows.length > 0) return { items: rows, total: rows[0].total };
-      // COUNT(*) OVER() rides on a returned row, so a page past the end has no row to carry
-      // the total — count the matches directly instead of reporting 0 (a 0 total would make
-      // the tab think the search matches nothing and corrupt its paging state).
       const [countRow] = await db.getAllAsync<{ n: number }>(
-        `SELECT count(*) AS n
-           FROM transactions t
-           LEFT JOIN persons p ON p.id = t.person_id
-           LEFT JOIN occasions o ON o.id = t.occasion_id
-          WHERE ${where.join(' AND ')}`,
+        `SELECT count(*) AS n FROM transactions t WHERE ${where.join(' AND ')}`,
         args,
       );
-      return { items: rows, total: countRow.n };
+      return { items: rows.map((row) => ({ ...row, total: countRow.n })), total: countRow.n };
     },
 
     /** What tells one active transaction from another, for the sheet import's review. */

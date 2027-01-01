@@ -14,12 +14,12 @@ import { useCallback, useMemo } from 'react';
 import {
   invalidateTransactionNames,
   LOCAL_READ,
-  occasionCountsQueryOptions,
-  occasionTransactionsQueryOptions,
+  occasionHistoryQueryOptions,
+  occasionSummaryQueryOptions,
 } from '@/features/transactions/queries';
 import { useTapLock } from '@/hooks/useTapLock';
 import { todayIso } from '@/lib/dates';
-import { LIST_PAGE_SIZE } from '@/services/db/localStore';
+import { type HistoryOrder, LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as occasionsRepository from '@/services/occasions/occasionsRepository';
 import type { Occasion, OccasionInput } from '@/types/occasions';
 
@@ -147,16 +147,17 @@ export function archiveOccasionMutationOptions(queryClient: QueryClient) {
   };
 }
 
-/** Active occasions for the Occasions List, in server order (newest date first, undated last). */
+/**
+ * Active occasions, newest date first, undated last, for the transaction forms' occasion picker.
+ * No transaction counts (audit Jan 1, N2): the picker shows none. The Occasions tab reads its own
+ * SQL pages (`useOccasionsPage`).
+ */
 export function useOccasions() {
   const query = useQuery(occasionsListQueryOptions);
-  const counts = useQuery(occasionCountsQueryOptions);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
   return {
     occasions: query.data ?? [],
-    /** 005: active transactions per occasion (`occasionCounts()`); missing id = 0. */
-    transactionCounts: counts.data ?? NO_COUNTS,
     loading: query.isPending && !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
@@ -209,31 +210,55 @@ export function useOccasionsPage(params: OccasionsPageParams) {
   };
 }
 
-const NO_COUNTS: ReadonlyMap<string, number> = new Map();
-
 /**
- * One occasion (active or archived) for Occasion Details / Edit, with its linked transactions
- * (newest first) and their count (005).
+ * One occasion (active or archived) for Occasion Details / Edit, with its linked transactions a
+ * page at a time in the picked order and narrowed by the page's search, and the count and total of
+ * all of them, summed in SQL (audit Jan 1, M3): a big occasion reads one page to open.
  */
-export function useOccasion(id: string) {
+export function useOccasion(
+  id: string,
+  { order = 'newest', query: search = '' }: { order?: HistoryOrder; query?: string } = {},
+) {
   const query = useQuery(occasionDetailQueryOptions(id));
-  const counts = useQuery(occasionCountsQueryOptions);
-  const list = useQuery(occasionTransactionsQueryOptions(id));
+  const summaryQuery = useQuery(occasionSummaryQueryOptions(id));
+  const history = useInfiniteQuery(occasionHistoryQueryOptions(id, order, search));
   const { refetch } = query;
-  const { refetch: refetchList } = list;
+  const { refetch: refetchHistory } = history;
+  const { refetch: refetchSummary } = summaryQuery;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
-  const transactions = useMemo(() => list.data ?? [], [list.data]);
+  const retryTransactions = useCallback(() => {
+    void refetchHistory();
+    void refetchSummary();
+  }, [refetchHistory, refetchSummary]);
+  const transactions = useMemo(
+    () => (history.data?.pages ?? []).flatMap((page) => page.items),
+    [history.data],
+  );
+  const summary = summaryQuery.data ?? null;
+  const historyFailed = history.isError && history.data === undefined;
+  const summaryFailed = summaryQuery.isError && summaryQuery.data === undefined;
   return {
     occasion: query.data ?? null,
+    /** The pages read so far: in the picked order, narrowed by the search. */
     transactions,
+    /** Every active transaction of the occasion: how many, and the sums. */
+    summary,
     // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #25).
-    transactionsFailed: list.isError && list.data === undefined,
+    transactionsFailed: historyFailed || summaryFailed,
     retryTransactions,
-    transactionCount: counts.data?.get(id) ?? 0,
-    loading: (query.isPending || (list.isPending && !list.isError)) && !query.isError,
+    transactionCount: summary?.count ?? 0,
+    loading:
+      (query.isPending ||
+        (history.isPending && !history.isError) ||
+        (summaryQuery.isPending && !summaryQuery.isError)) &&
+      !query.isError,
     error: query.isError ? occasionsErrorKey(query.error) : null,
     retry,
+    // Never while the history is refetching (after a save, or a new order or search).
+    fetchMore: () => {
+      if (history.hasNextPage && !history.isFetching)
+        void history.fetchNextPage({ cancelRefetch: false });
+    },
   };
 }
 

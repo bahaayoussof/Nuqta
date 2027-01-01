@@ -341,7 +341,7 @@ test('migration 5 drops the occasion type and keeps every row, link, index and l
     );
   const before = { occasions: await occasions(), indexes: await indexes() };
 
-  await runMigrations(db);
+  await runMigrations(db, migrations.slice(0, 5));
 
   expect(await userVersion(db)).toBe(5);
   const columns = await db.getAllAsync<{ name: string }>(
@@ -360,5 +360,71 @@ test('migration 5 drops the occasion type and keeps every row, link, index and l
   await expect(db.runAsync("UPDATE occasions SET title = '' WHERE id = 'o1'")).rejects.toThrow(
     /CHECK/,
   );
+  db.close();
+});
+
+// --- migration 6: indexes for big notebooks (audit Jan 1) ---------------------------------------
+
+test('migration 6 only adds indexes: every row and stamp stays, the sums read the index alone', async () => {
+  const db = openNodeSqliteDb();
+  await db.execAsync(OPEN_PRAGMAS);
+  await runMigrations(db, migrations.slice(0, 5)); // what 1.2.0 before this change leaves
+  await insertPerson(db, 'p1', 'Ali');
+  await db.runAsync(
+    `INSERT INTO occasions (id, title, title_norm, occasion_date, notes, archived_at,
+       created_at, updated_at)
+     VALUES ('o1', 'فرح أحمد', 'فرح احمد', '2026-09-01', NULL, NULL, ?, ?)`,
+    [T, T],
+  );
+  await insertTxAt2(db, 't1', 'p1', 'o1');
+  const rows = async () => ({
+    persons: await db.getAllAsync('SELECT * FROM persons ORDER BY id'),
+    occasions: await db.getAllAsync('SELECT * FROM occasions ORDER BY id'),
+    transactions: await db.getAllAsync('SELECT * FROM transactions ORDER BY id'),
+  });
+  const before = await rows();
+
+  await runMigrations(db);
+
+  expect(await userVersion(db)).toBe(6);
+  expect(SCHEMA_VERSION).toBe(6);
+  expect(await rows()).toEqual(before);
+  const columns = async (index: string) =>
+    (await db.getAllAsync<{ name: string }>('SELECT name FROM pragma_index_info(?)', [index])).map(
+      (c) => c.name,
+    );
+  expect(await columns('transactions_person_idx')).toEqual([
+    'person_id',
+    'direction',
+    'amount_minor',
+    'archived_at',
+  ]);
+  expect(await columns('transactions_occasion_idx')).toEqual([
+    'occasion_id',
+    'transaction_date',
+    'created_at',
+    'id',
+    'amount_minor',
+    'archived_at',
+  ]);
+  expect(await columns('persons_name_idx')).toEqual(['name_norm', 'name', 'id']);
+  const plan = async (sql: string) =>
+    (await db.getAllAsync<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`))
+      .map((r) => r.detail)
+      .join(' | ');
+  // A balance and an occasion's total never read the transactions' rows.
+  expect(
+    await plan(
+      `SELECT person_id, sum(CASE WHEN direction = 'RECEIVED' THEN amount_minor ELSE 0 END)
+         FROM transactions WHERE archived_at IS NULL GROUP BY person_id`,
+    ),
+  ).toMatch(/COVERING INDEX transactions_person_idx/);
+  expect(
+    await plan(
+      `SELECT occasion_id, count(*), sum(amount_minor) FROM transactions
+        WHERE archived_at IS NULL AND occasion_id IN ('o1') GROUP BY occasion_id`,
+    ),
+  ).toMatch(/COVERING INDEX transactions_occasion_idx/);
+  expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
   db.close();
 });

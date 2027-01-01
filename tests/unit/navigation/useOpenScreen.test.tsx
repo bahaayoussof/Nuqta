@@ -80,3 +80,15 @@ test('cached data and screens with nothing to read open at once', () => {
   ]);
   expect(read).not.toHaveBeenCalled();
 });
+
+test('the record screen reads only the pickers’ lists, no balance or count (audit Jan 1, N2)', async () => {
+  const balances = jest.spyOn(repository, 'personBalances');
+  const counts = jest.spyOn(repository, 'occasionTransactionCounts');
+  setup()('/transaction/new');
+  await pass(OPEN_WAIT_MS);
+  expect(balances).not.toHaveBeenCalled();
+  expect(counts).not.toHaveBeenCalled();
+  expect(mockPush.mock.calls).toEqual([['/transaction/new']]);
+  balances.mockRestore();
+  counts.mockRestore();
+});
