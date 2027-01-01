@@ -1,0 +1,54 @@
+name: Commit attribution policy
+
+# Fails a pull request when any commit it adds carries the blocked Claude
+# co-author trailer. `.claude/settings.json` stops Claude Code from adding it;
+# this check catches a commit that got it anyway.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  trailer:
+    name: No blocked Claude co-author trailer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so every commit of the pull request can be read.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the pull request's commit messages
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Matched as one whole line, case-sensitive.
+          BLOCKED_TRAILER: "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
+        run: |
+          set -euo pipefail
+
+          # The commits this pull request adds: reachable from its head, not from the base branch.
+          commits=$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")
+
+          count=0
+          blocked=0
+          for sha in $commits; do
+            count=$((count + 1))
+            message=$(git log -1 --format=%B "$sha" | tr -d '\r')
+            if grep -qxF -- "$BLOCKED_TRAILER" <<<"$message"; then
+              blocked=$((blocked + 1))
+              git log -1 --format='Blocked trailer in commit %h: %s' "$sha"
+            fi
+          done
+
+          if [ "$blocked" -gt 0 ]; then
+            echo "::error title=Blocked co-author trailer::${blocked} commit(s) in this pull request contain the line \"${BLOCKED_TRAILER}\". Remove that line from their messages (git commit --amend for the last commit, git rebase -i origin/${BASE_REF} and 'reword' for older ones), then push with git push --force-with-lease."
+            exit 1
+          fi
+
+          echo "Checked ${count} commit(s): the blocked trailer is not there."
