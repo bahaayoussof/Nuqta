@@ -12,6 +12,9 @@
 // by, a hash of the Android ID written by modules/device-id before the SDK starts. The native SDK
 // also puts it on native crash reports, which don't pass `beforeSend`.
 //
+// Touches are not recorded: `Sentry.wrap` would keep a breadcrumb for every tap with the text of
+// what was touched (a person's name, a note, an amount), so `scrubBreadcrumb` drops them all.
+//
 // PII scrubbing: the app never puts record contents (names, phone numbers, amounts) into an
 // error's message — errors carry codes, not data — and `scrubSentryEvent` is the second line of
 // defence: it strips the fields an event could carry data in (`user`, `extra`, `request`,
@@ -57,6 +60,17 @@ function redact(text: string | undefined): string | undefined {
 /** The only event contexts a report may carry: the device and the app, never record data. */
 const SAFE_CONTEXTS = new Set(['os', 'device', 'app', 'runtime', 'culture']);
 
+/**
+ * The breadcrumbs `Sentry.wrap` records for a tap ("Touch event within element: …") and for repeated
+ * taps. Their message is the touched element's label or text, which in Nuqta is often a name, a note
+ * or an amount. No pattern can find a name, so the whole breadcrumb goes (audit Jan 1).
+ */
+const TOUCH_CATEGORIES = new Set(['touch', 'ui.multiClick']);
+
+function isTouch(crumb: Breadcrumb): boolean {
+  return crumb.category !== undefined && TOUCH_CATEGORIES.has(crumb.category);
+}
+
 /** Removes or redacts anything that could carry ledger data from a Sentry event. Exported for tests. */
 export function scrubSentryEvent<T extends Event>(event: T): T {
   event.user = undefined;
@@ -71,9 +85,12 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
   for (const value of event.exception?.values ?? []) {
     value.value = redact(value.value);
   }
-  for (const crumb of event.breadcrumbs ?? []) {
-    crumb.data = undefined;
-    crumb.message = redact(crumb.message);
+  if (event.breadcrumbs) {
+    event.breadcrumbs = event.breadcrumbs.filter((crumb) => !isTouch(crumb));
+    for (const crumb of event.breadcrumbs) {
+      crumb.data = undefined;
+      crumb.message = redact(crumb.message);
+    }
   }
   return event;
 }
@@ -81,10 +98,12 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
 /**
  * Strips a breadcrumb as it is recorded, not only when an event is sent: the SDK copies JS
  * breadcrumbs to the native side, and a native crash report is sent from there without passing
- * `beforeSend` (review Dec 23, item 6). Its data (request URLs with Drive file ids, touch paths)
- * goes, and its message is redacted like an event's. Exported for tests.
+ * `beforeSend` (review Dec 23, item 6). A touch is not recorded at all. Any other breadcrumb loses
+ * its data (request URLs with Drive file ids), and its message is redacted like an event's.
+ * Exported for tests.
  */
-export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb {
+export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb | null {
+  if (isTouch(crumb)) return null;
   return { ...crumb, data: undefined, message: redact(crumb.message) };
 }
 

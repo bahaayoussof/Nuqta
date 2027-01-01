@@ -45,6 +45,17 @@ describe('Sentry PII scrubbing (L8)', () => {
     expect(scrubbed.contexts?.custom).toBeUndefined();
   });
 
+  test('drops the touch breadcrumbs an event already holds, and keeps the others', () => {
+    const scrubbed = scrubSentryEvent<Event>({
+      breadcrumbs: [
+        { category: 'touch', message: 'Touch event within element: Amal' },
+        { category: 'ui.multiClick', message: 'Amal' },
+        { category: 'ui.lifecycle', type: 'navigation' },
+      ],
+    })!;
+    expect(scrubbed.breadcrumbs).toEqual([{ category: 'ui.lifecycle', type: 'navigation' }]);
+  });
+
   test('a clean event passes through unchanged', () => {
     const clean: Event = { message: 'database is locked' };
     expect(scrubSentryEvent(clean)).toEqual(clean);
@@ -102,12 +113,12 @@ describe('scrubBreadcrumb', () => {
     '٠١٠٠١٢٣٤٥٦٧',
     '۰۱۰۰ ۱۲۳ ۴۵۶۷',
   ])('redacts %s, however it is written', (phone) => {
-    expect(scrubBreadcrumb({ message: `called ${phone} now` }).message).toBe('called [phone] now');
+    expect(scrubBreadcrumb({ message: `called ${phone} now` })!.message).toBe('called [phone] now');
   });
 
   test('keeps short numbers, codes and versions', () => {
     const message = 'HTTP 503 after 12 s in 1.0.2 (code 1555)';
-    expect(scrubBreadcrumb({ message }).message).toBe(message);
+    expect(scrubBreadcrumb({ message })!.message).toBe(message);
   });
 
   test('drops the data and redacts the message as the crumb is recorded', () => {
@@ -115,10 +126,17 @@ describe('scrubBreadcrumb', () => {
       category: 'fetch',
       message: 'called 01012345678 and a@b.co',
       data: { url: 'https://www.googleapis.com/drive/v3/files/abc?alt=media' },
-    });
+    })!;
     expect(crumb.data).toBeUndefined();
     expect(crumb.message).toBe('called [phone] and [email]');
     expect(crumb.category).toBe('fetch');
+  });
+
+  // Audit Jan 1: `Sentry.wrap` puts the touched element's label or text in the message.
+  test.each(['touch', 'ui.multiClick'])('records nothing for a %s breadcrumb', (category) => {
+    expect(
+      scrubBreadcrumb({ category, message: 'Touch event within element: Amal, 300' }),
+    ).toBeNull();
   });
 });
 
