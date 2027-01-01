@@ -13,7 +13,6 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
-import { OCCASION_TYPES } from '@/types/occasions';
 import {
   COLUMN_TARGETS,
   COLUMN_TYPES,
@@ -100,7 +99,6 @@ const values = (...v: readonly string[]) => [...v];
  */
 const TEMPLATES: Record<string, string[]> = {
   'common:add.*': values('transaction', 'person', 'occasion'), // Home ADDS
-  'occasions:types.*': values(...OCCASION_TYPES),
   'occasions:row.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.pick.rows.*': values('one', 'two', 'few', 'many'), // countForm

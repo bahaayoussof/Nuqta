@@ -34,7 +34,6 @@ const person = (id: string, over: Partial<Person> = {}): Person =>
 const occasion = (id: string, over: Partial<Occasion> = {}): Occasion => ({
   id,
   title: `O ${id}`,
-  type: 'wedding',
   date: null,
   notes: null,
   archivedAt: null,

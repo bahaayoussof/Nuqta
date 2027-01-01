@@ -1,14 +1,11 @@
-import arOccasions from '@/i18n/locales/ar/occasions.json';
-import enOccasions from '@/i18n/locales/en/occasions.json';
 import { defaultCountry, parsePhone } from '@/lib/phone';
 import { normalizeForSearch } from '@/lib/search';
-import type { OccasionType } from '@/types/occasions';
 
 import type { Cell, SheetColumn, WorkbookOptions, WorkbookSheet } from './xlsxWriter';
 
 /**
  * Notebook export, pure part (owner, Dec 25): the whole notebook as the tabs of one Excel file, in
- * the app's language at the moment of export (headers, tab names, dates, file name, occasion types;
+ * the app's language at the moment of export (headers, tab names, dates, file name;
  * names, notes, occasion titles and relationships stay as written).
  *
  * - Transactions: one row per transaction, grouped by person in name order, oldest first. Its
@@ -17,7 +14,7 @@ import type { Cell, SheetColumn, WorkbookOptions, WorkbookSheet } from './xlsxWr
  *   received and paid (no net figure, as on the person page), then the person's notes; a totals
  *   row at the end, which the import never reads as a person.
  * - Occasions (Zaki, Dec 27), only when there are any: one row per occasion, also one with no
- *   transactions, in the Occasions tab's order, with its type, date, how many transactions, the
+ *   transactions, in the Occasions tab's order, with its date, how many transactions, the
  *   totals received and paid, and its notes. The Transactions tab then also has each occasion's
  *   date, which tells apart occasions of the same name. When two share name and date as well,
  *   both tabs also number them. The tab stays after the other two, so an older Nuqta still takes
@@ -35,7 +32,6 @@ export interface ExportPerson {
 export interface ExportOccasion {
   id: string;
   title: string;
-  type: OccasionType;
   date: string | null;
   notes: string | null;
   created_at: string;
@@ -79,9 +75,7 @@ export const NOTEBOOK_COPY = {
     occasionsTab: 'المناسبات',
     occasionDate: 'تاريخ المناسبة',
     occasionNumber: 'رقم المناسبة',
-    type: 'النوع',
     occasionNotes: 'ملاحظات عن المناسبة',
-    types: arOccasions.types,
   },
   en: {
     transactionsTab: 'Transactions',
@@ -104,9 +98,7 @@ export const NOTEBOOK_COPY = {
     occasionsTab: 'Occasions',
     occasionDate: 'Occasion date',
     occasionNumber: 'Occasion number',
-    type: 'Type',
     occasionNotes: 'Occasion notes',
-    types: enOccasions.types,
   },
 } as const;
 
@@ -321,7 +313,6 @@ function occasionSheet(
     name: k.occasionsTab,
     columns: [
       { header: k.occasion, kind: 'text' },
-      { header: k.type, kind: 'text' },
       { header: k.date, kind: 'date' },
       { header: k.count, kind: 'count' },
       { header: k.totalReceived, kind: 'money' },
@@ -333,7 +324,6 @@ function occasionSheet(
       const { count, received, paid } = sums.get(o.id) ?? { count: 0, received: 0n, paid: 0n };
       return [
         text(o.title),
-        text(k.types[o.type]),
         o.date ? { kind: 'date', iso: o.date } : null,
         { kind: 'count', value: count },
         received > 0n ? { kind: 'money', minor: received, tone: 'received' } : null,

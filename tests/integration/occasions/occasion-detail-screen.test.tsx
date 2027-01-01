@@ -67,7 +67,6 @@ const newClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: I
 test('empty occasion: no count, shows StateView, FAB opens add transaction with occasionId', async () => {
   const occasion = await local.seedOccasion({
     title: 'فرح سارة',
-    occasion_type: 'wedding',
     occasion_date: '2026-08-15',
   });
   mockParams.id = occasion.id;
@@ -92,7 +91,6 @@ test('occasion with transactions: shows the total, the count beside the title, a
   const person = await local.seedPerson({ name: 'أحمد' });
   const occasion = await local.seedOccasion({
     title: 'فرح كريم',
-    occasion_type: 'wedding',
     occasion_date: '2026-09-01',
   });
   await transactionsRepository.createTransaction({
@@ -155,7 +153,6 @@ test('occasion with transactions: shows the total, the count beside the title, a
 test('the note shows once, in the hero card, also when the transactions cannot be read', async () => {
   const occasion = await local.seedOccasion({
     title: 'فرح كريم',
-    occasion_type: 'wedding',
     notes: 'القاعة عند الكوبري',
   });
   jest
@@ -194,7 +191,7 @@ test('the note shows once, in the hero card, also when the transactions cannot b
 test('history search: filters by person or note, keeps the sort, shows no results, closes back', async () => {
   const ahmed = await local.seedPerson({ name: 'أحمد' });
   const sara = await local.seedPerson({ name: 'سارة' });
-  const occasion = await local.seedOccasion({ title: 'فرح كريم', occasion_type: 'wedding' });
+  const occasion = await local.seedOccasion({ title: 'فرح كريم' });
   const add = (personId: string, date: string, note: string | null) =>
     transactionsRepository.createTransaction({
       direction: 'RECEIVED',

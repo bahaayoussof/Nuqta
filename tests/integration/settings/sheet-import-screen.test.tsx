@@ -416,7 +416,7 @@ describe('the review in groups', () => {
     const file = 'الاسم,دفعت,التاريخ\nسامي,40,2026-01-05\nسامي,40,2026-01-05\nمنى,10,2026-01-06';
     await review(file);
     // Two equal rows in the sheet are not repeats of anything in the app.
-    expect(shown()).toEqual(['new 3', 'سامي ✓', 'سامي ✓', 'منى ✓']);
+    expect(shown()).toEqual(['new 2', 'سامي ✓', 'سامي ✓', 'منى ✓']);
     await press(label('review.add'));
     await press(label('done.again'));
     mockPick.mockResolvedValueOnce({
@@ -431,7 +431,7 @@ describe('the review in groups', () => {
     await press(label('pick.button'));
     await press(label('pick.next'));
     await press(label('columns.next'));
-    expect(shown()).toEqual(['existing 3', 'سامي -', 'سامي -', 'منى -']);
+    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي -', 'منى -']);
     expect(texts().filter((s) => s === label('review.recorded'))).toHaveLength(3);
     expect(texts()).toContain(label('review.nothing'));
     expect(button(label('review.add')).props.disabled).toBe(true);
@@ -455,7 +455,7 @@ describe('the review in groups', () => {
       note: null,
     });
     await review('الاسم,دفعت,استلمت\nسامي,40,40');
-    expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي ✓']);
+    expect(shown()).toEqual(['existing 1', 'سامي -', 'سامي ✓']);
     expect(texts()).toContain(label('review.recordedAmount'));
     expect(texts()).not.toContain(label('review.recorded'));
   });
@@ -474,7 +474,7 @@ describe('the review in groups', () => {
     await act(async () => mona.props.onEdit(mona.props.item.id));
     const sheet = tree!.root.findByType(EditItemSheet);
     await act(async () => sheet.props.onSave({ ...sheet.props.item, name: 'سامى' }));
-    expect(shown()).toEqual(['existing 3', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
+    expect(shown()).toEqual(['existing 1', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
   });
 
   test('the header opens the columns, and the totals sit above the button', async () => {
@@ -603,10 +603,9 @@ describe('a file with occasions', () => {
       note: null,
       created_at: '2026-05-02T10:00:00Z',
     });
-    const occasion = (id: string, title: string, date: string, type: 'wedding' | 'other') => ({
+    const occasion = (id: string, title: string, date: string) => ({
       id,
       title,
-      type,
       date,
       notes: null,
       created_at: '2026-01-01T00:00:00Z',
@@ -618,10 +617,7 @@ describe('a file with occasions', () => {
       ],
       [tx('t1', 'منى', 'o1', 200000), tx('t2', 'هدى', 'o2', 100000), tx('t3', 'هدى', null, 500)],
       'ar',
-      [
-        occasion('o1', 'فرح أحمد', '2026-05-02', 'wedding'),
-        occasion('o2', 'سبوع', '2026-01-10', 'other'),
-      ],
+      [occasion('o1', 'فرح أحمد', '2026-05-02'), occasion('o2', 'سبوع', '2026-01-10')],
     );
     return buildWorkbook(notebook.sheets, notebook.options);
   };
@@ -672,16 +668,6 @@ describe('a file with occasions', () => {
     expect(texts()).toContain('اتعملت مناسبتين.');
   });
 
-  // No screen shows a type (Zaki, Jan 1), but an old one and a new one still come through.
-  test('the sheet keeps each occasion’s stored type', async () => {
-    await open();
-    expect(texts().join()).not.toContain('زفاف');
-    await continueToReview();
-    await press('إضافة 3 معاملات');
-    const types = (await local.store.list('occasion')).map((o) => `${o.title}:${o.type}`);
-    expect(types.sort()).toEqual(['سبوع:other', 'فرح أحمد:wedding']);
-  });
-
   test('an open occasion is one card, with the gap after its last row', async () => {
     await open();
     await tap(`${label('occasions.showRows')}, فرح أحمد`);
@@ -710,7 +696,6 @@ describe('a file with occasions', () => {
   test('adds into the occasion that is there, or makes another when asked', async () => {
     const existing = {
       title: 'فرح أحمد',
-      type: 'wedding',
       occasion_date: '2026-05-02',
       notes: null,
     };
@@ -735,7 +720,7 @@ describe('a file with occasions', () => {
   });
 
   test('two there with the same name and date: asks which, and adds into that one', async () => {
-    const same = { title: 'فرح أحمد', type: 'wedding', occasion_date: '2026-05-02', notes: null };
+    const same = { title: 'فرح أحمد', occasion_date: '2026-05-02', notes: null };
     await local.store.writeChange('occasion', 'create', 'o-first', same);
     await local.store.writeChange('occasion', 'create', 'o-second', same);
     await local.db.runAsync('UPDATE occasions SET created_at = ? WHERE id = ?', [
@@ -874,7 +859,6 @@ describe('a file with occasions', () => {
     const twins = ['2025-01-01', '2024-01-01'].map((date, i) => ({
       id: `o${i}`,
       title: 'فرح',
-      type: 'wedding' as const,
       date,
       notes: null,
       created_at: '2026-01-01T00:00:00Z',

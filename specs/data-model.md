@@ -57,7 +57,7 @@ Principle III mandates precision-safe representation.
 ### occasions
 
 - **Purpose**: a social event context (wedding, birthday, etc.) that groups related transactions.
-- **Conceptual fields**: id, user_id (owner), title, type/category, date, notes, created_at,
+- **Conceptual fields**: id, user_id (owner), title, date, notes, created_at,
   updated_at.
 - **Ownership**: scoped to the owning user.
 - **Relationships**: may have many Transactions. The link is optional on the Transaction side — a

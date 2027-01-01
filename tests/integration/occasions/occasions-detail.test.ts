@@ -49,7 +49,6 @@ describe('occasion details (US3)', () => {
     expect(result.data).toMatchObject({
       id: row.id,
       title: 'فرح إسلام',
-      type: 'wedding',
       date: '2025-07-12',
       notes: 'قاعة النيل',
       archivedAt: null,

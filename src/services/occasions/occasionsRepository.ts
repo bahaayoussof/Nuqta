@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { type LocalStore, openLocalStore } from '@/services/db/localStore';
 import { LocalStoreError } from '@/services/db/db';
 import { reportError } from '@/services/diagnostics/sentry';
-import type { Occasion, OccasionInput, OccasionType } from '@/types/occasions';
+import type { Occasion, OccasionInput } from '@/types/occasions';
 
 /**
  * Occasions data access (contracts/occasions-service.md, Constitution VIII). Every call reads and
@@ -26,7 +26,6 @@ export class OccasionsRepositoryError extends Error {
 interface OccasionRow {
   id: string;
   title: string;
-  type: OccasionType;
   occasion_date: string | null;
   notes: string | null;
   archived_at: string | null;
@@ -38,7 +37,6 @@ function mapOccasionRow(row: OccasionRow): Occasion {
   return {
     id: row.id,
     title: row.title,
-    type: row.type,
     date: row.occasion_date,
     notes: row.notes,
     archivedAt: row.archived_at,
@@ -48,9 +46,8 @@ function mapOccasionRow(row: OccasionRow): Occasion {
 }
 
 /** The editable columns of a create/update — never `user_id` or `archived_at`. */
-const toColumns = ({ title, type, date, notes }: OccasionInput) => ({
+const toColumns = ({ title, date, notes }: OccasionInput) => ({
   title,
-  type,
   occasion_date: date,
   notes,
 });

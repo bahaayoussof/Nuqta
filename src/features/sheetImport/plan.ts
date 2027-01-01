@@ -512,7 +512,10 @@ export function summarize(review: ReviewData, context: ReviewContext): ReviewSum
   return { toAdd, paidMinor, receivedMinor, counts, totals };
 }
 
-/** One cell of the review list: a group's heading, or a row and where it stands in its group. */
+/**
+ * One cell of the review list: a group's heading, or a row and where it stands in its group. The
+ * heading counts what its words name: the people of `existing` and `new`, the rows of `fix`.
+ */
 export type ReviewEntry =
   | { kind: 'heading'; group: ReviewGroup; count: number }
   | { kind: 'row'; item: ImportItem; state: ItemState; first: boolean; last: boolean };
@@ -523,8 +526,11 @@ export function reviewEntries(items: readonly ImportItem[], context: ReviewConte
   return REVIEW_GROUPS.flatMap((group): ReviewEntry[] => {
     const own = rows.filter((row) => row.state.group === group);
     if (own.length === 0) return [];
+    // One person for all the rows with their name, as the import saves them.
+    const count =
+      group === 'fix' ? own.length : new Set(own.map((row) => foldLabel(row.item.name))).size;
     return [
-      { kind: 'heading', group, count: own.length },
+      { kind: 'heading', group, count },
       ...own.map((row, i) => ({
         kind: 'row' as const,
         ...row,

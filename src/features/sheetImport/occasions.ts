@@ -1,5 +1,4 @@
 import { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH } from '@/types/occasions';
-import type { OccasionType } from '@/types/occasions';
 
 import { foldLabel, type ImportItem } from './plan';
 import type { FileOccasion, FileOccasions, OccasionRef } from './workbookTables';
@@ -129,7 +128,6 @@ export const occasionOf = (index: OccasionIndex, item: Pick<ImportItem, 'line'>)
 export interface NewOccasion {
   key: string;
   title: string;
-  type: OccasionType;
   date: string | null;
   notes: string | null;
 }
@@ -172,11 +170,10 @@ export function chooseOccasions(
       continue;
     }
     const title = entry.existingId === null ? entry.occasion.title : newName(entry, choice);
-    const { type, date, notes } = entry.occasion;
+    const { date, notes } = entry.occasion;
     create.push({
       key: entry.key,
       title,
-      type,
       date,
       notes: notes && notes.length <= OCCASION_NOTES_MAX_LENGTH ? notes : null,
     });

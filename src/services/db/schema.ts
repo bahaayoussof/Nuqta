@@ -1,11 +1,7 @@
 import { LocalStoreError, type Db } from './db';
 
 import { normalizeForSearch } from '@/lib/search';
-import {
-  OCCASION_NOTES_MAX_LENGTH,
-  OCCASION_TITLE_MAX_LENGTH,
-  OCCASION_TYPES,
-} from '@/types/occasions';
+import { OCCASION_NOTES_MAX_LENGTH, OCCASION_TITLE_MAX_LENGTH } from '@/types/occasions';
 import {
   PERSON_NAME_MAX_LENGTH,
   PERSON_NOTES_MAX_LENGTH,
@@ -45,7 +41,24 @@ import {
  *   row so a `LIKE` can match it. SQLite has no Arabic folding, so the columns are maintained
  *   in JS by every write through `applyChange` and backfilled here once for existing rows (and
  *   by the legacy import for rows copied from the old build).
+ * 5 — occasions have no type any more (Zaki, Jan 1): the column goes, every row stays.
  */
+
+/**
+ * The occasion types schemas 1–4 stored. Only migration 3 and its blockers read them, for a store or
+ * a backup that old; migration 5 drops the column.
+ */
+const SCHEMA_3_OCCASION_TYPES = [
+  'wedding',
+  'engagement',
+  'marriage_contract',
+  'newborn',
+  'birthday',
+  'other',
+]
+  .map((t) => `'${t}'`)
+  .join(', ');
+
 /**
  * Rows migration 3 refuses, as SELECTs returning their ids: rows that break the limits the
  * forms enforce, and transactions pointing at a person or occasion that is not there. The
@@ -82,7 +95,7 @@ export const MIGRATION_3_BLOCKERS: readonly MigrationBlocker[] = [
     reason: 'invalid_data',
     idsSql: `SELECT id FROM occasions
       WHERE length(title) NOT BETWEEN 1 AND ${OCCASION_TITLE_MAX_LENGTH}
-         OR type NOT IN (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})
+         OR type NOT IN (${SCHEMA_3_OCCASION_TYPES})
          OR (notes IS NOT NULL AND length(notes) > ${OCCASION_NOTES_MAX_LENGTH})`,
   },
   {
@@ -196,7 +209,7 @@ export const migrations: MigrationStep[] = [
       create table occasions_new (
         id text primary key,
         title text not null check (length(title) between 1 and ${OCCASION_TITLE_MAX_LENGTH}),
-        type text not null check (type in (${OCCASION_TYPES.map((t) => `'${t}'`).join(', ')})),
+        type text not null check (type in (${SCHEMA_3_OCCASION_TYPES})),
         occasion_date text null,
         notes text null check (notes is null or length(notes) <= ${OCCASION_NOTES_MAX_LENGTH}),
         archived_at text null,
@@ -243,6 +256,9 @@ export const migrations: MigrationStep[] = [
     `);
     await backfillSearchText(tx);
   },
+  // 5 — no occasion type. The column has no index and only its own CHECK, so SQLite drops it in
+  // place: the rows, their ids and the transactions that point at them are not touched.
+  `ALTER TABLE occasions DROP COLUMN type;`,
 ];
 
 export const SCHEMA_VERSION = migrations.length;
@@ -268,7 +284,6 @@ export const TABLE_COLUMNS: Record<RecordTable, readonly string[]> = {
     'id',
     'title',
     'title_norm',
-    'type',
     'occasion_date',
     'notes',
     'archived_at',

@@ -57,7 +57,6 @@ test('a blank person name or occasion title, or a bad occasion date, is refused'
   await expect(
     store.writeChange('occasion', 'create', 'o1', {
       title: 'Wedding',
-      type: 'wedding',
       occasion_date: '2026-04-31',
       notes: null,
     }),

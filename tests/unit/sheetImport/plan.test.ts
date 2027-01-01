@@ -254,11 +254,13 @@ describe('the groups and the repeats', () => {
     expect(lines(known)).toEqual([
       'fix 1',
       'سامي - badAmount',
-      'existing 3',
+      // Two of هدى's rows and one of علي's: two people (Zaki, Jan 1).
+      'existing 2',
       'هدى - recorded',
       'هدى ✓',
       'علي - shared',
-      'new 2',
+      // Both of منى's rows are one person to add.
+      'new 1',
       // The same row twice in the sheet is not a repeat of anything in Nuqta.
       'منى ✓',
       'منى ✓',
@@ -267,9 +269,17 @@ describe('the groups and the repeats', () => {
     expect(lines(nobody)).toHaveLength(8);
   });
 
+  // Rows to fix are counted as rows; people are counted as the import saves them, however the name
+  // is spelt from row to row.
+  it('counts people, not rows, and one person for one name spelt two ways', () => {
+    const { items } = review('الاسم,دفعت\nأحمد,10\nاحمد,20\nمنى,30\nأحمد,40\nسامي,x\nسامي,y');
+    const headings = lines(nobody, items).filter((l) => /^(fix|existing|new) \d+$/.test(l));
+    expect(headings).toEqual(['fix 2', 'new 2']);
+  });
+
   it('as new people nothing is a repeat, and nobody is unclear', () => {
     expect(lines({ ...known, mode: 'create' }).slice(2, 6)).toEqual([
-      'existing 3',
+      'existing 2',
       'هدى ✓',
       'هدى ✓',
       'علي ✓',

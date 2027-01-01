@@ -314,3 +314,51 @@ test('a clean store migrates to schema 3 with the foreign keys and CHECKs in pla
   expect(await db.getAllAsync('SELECT id FROM transactions')).toEqual([{ id: 't1' }]);
   db.close();
 });
+
+// --- migration 5: no occasion type (Zaki, Jan 1) ------------------------------------------------
+
+test('migration 5 drops the occasion type and keeps every row, link, index and limit', async () => {
+  const db = openNodeSqliteDb();
+  await db.execAsync(OPEN_PRAGMAS); // foreign keys on, as the app opens it
+  await runMigrations(db, migrations.slice(0, 4)); // what 1.1.0 left on a phone
+  await insertPerson(db, 'p1', 'Ali');
+  await db.runAsync(
+    `INSERT INTO occasions (id, title, title_norm, type, occasion_date, notes, archived_at,
+       created_at, updated_at)
+     VALUES ('o1', 'فرح أحمد', 'فرح احمد', 'wedding', '2026-09-01', 'note', NULL, ?, ?),
+            ('o2', 'سبوع', 'سبوع', 'newborn', NULL, NULL, NULL, ?, ?)`,
+    [T, T, T, T],
+  );
+  await insertTxAt2(db, 't1', 'p1', 'o1');
+  const occasions = () =>
+    db.getAllAsync(
+      `SELECT id, title, title_norm, occasion_date, notes, archived_at, created_at, updated_at
+       FROM occasions ORDER BY id`,
+    );
+  const indexes = () =>
+    db.getAllAsync(
+      "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' ORDER BY tbl_name, name",
+    );
+  const before = { occasions: await occasions(), indexes: await indexes() };
+
+  await runMigrations(db);
+
+  expect(await userVersion(db)).toBe(5);
+  const columns = await db.getAllAsync<{ name: string }>(
+    "SELECT name FROM pragma_table_info('occasions')",
+  );
+  expect(columns.map((c) => c.name)).not.toContain('type');
+  // The stamps too, so the next merge sees nothing as changed.
+  expect({ occasions: await occasions(), indexes: await indexes() }).toEqual(before);
+  expect(await db.getAllAsync('SELECT id, occasion_id FROM transactions')).toEqual([
+    { id: 't1', occasion_id: 'o1' },
+  ]);
+  expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
+  await expect(
+    db.runAsync("UPDATE transactions SET occasion_id = 'ghost' WHERE id = 't1'"),
+  ).rejects.toThrow(/FOREIGN KEY/);
+  await expect(db.runAsync("UPDATE occasions SET title = '' WHERE id = 'o1'")).rejects.toThrow(
+    /CHECK/,
+  );
+  db.close();
+});

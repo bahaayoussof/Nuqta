@@ -98,7 +98,7 @@ export async function openLocalHarness(_unused?: string, path?: string): Promise
     seedPerson: (fields) =>
       seed('person', 'persons', { phone: null, relationship: null, notes: null }, fields),
     seedOccasion: (fields) =>
-      seed('occasion', 'occasions', { type: 'wedding', occasion_date: null, notes: null }, fields),
+      seed('occasion', 'occasions', { occasion_date: null, notes: null }, fields),
     activate: () => setCurrentStore(store),
     close: () => {
       setCurrentStore(null);

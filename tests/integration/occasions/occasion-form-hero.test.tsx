@@ -98,7 +98,7 @@ test.each(['ar', 'en'] as const)('%s: it fills as the form does', async (languag
   await type('فرح أحمد');
   expect(words()).toEqual(['فرح أحمد', caption]);
 
-  // The date under the name, and no type anywhere (Zaki, Jan 1).
+  // The date under the name.
   const day = formatCalendarDate('2027-01-20', language);
   await act(async () => date().onSelect('2027-01-20'));
   expect(words()).toEqual(['فرح أحمد', day]);
@@ -135,7 +135,6 @@ test('the name has a tag, and the date row is drawn as the fields around it (Zak
 test('editing starts with the hero filled', async () => {
   const occasion = await local.seedOccasion({
     title: 'سبوع يوسف',
-    type: 'newborn',
     occasion_date: '2026-12-20',
   });
   mockParams.id = occasion.id;
@@ -275,19 +274,4 @@ test("an occasion's own page has its hero right under the header", async () => {
   });
   const shell = tree!.toJSON() as { props: { style: unknown } };
   expect(StyleSheet.flatten(shell.props.style as object)).not.toHaveProperty('marginTop');
-});
-
-test('editing an old occasion keeps the type it was stored with', async () => {
-  const occasion = await local.seedOccasion({ title: 'فرح', type: 'wedding' });
-  mockParams.id = occasion.id;
-  await show(<EditOccasionScreen />);
-  await type('فرح أحمد');
-  await act(async () =>
-    tree!.root
-      .findAll((n) => n.props?.label === i18n.t('occasions:form.save') && n.props.onPress)[0]
-      .props.onPress(),
-  );
-  await act(() => new Promise((r) => setTimeout(r, 20)));
-  const [stored] = await local.store.list('occasion');
-  expect(stored).toMatchObject({ title: 'فرح أحمد', type: 'wedding' });
 });

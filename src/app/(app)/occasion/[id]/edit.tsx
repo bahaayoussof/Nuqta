@@ -48,7 +48,6 @@ export default function EditOccasionScreen() {
       <OccasionForm
         initialValues={{
           title: occasion.title,
-          type: occasion.type,
           date: occasion.date ?? '',
           notes: occasion.notes ?? '',
         }}

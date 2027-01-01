@@ -18,7 +18,6 @@ import {
 } from '@/features/sheetExport/notebookExport';
 import { withSystemScreen } from '@/lib/systemScreen';
 import { openLocalStore } from '@/services/db/localStore';
-import type { OccasionType } from '@/types/occasions';
 
 /**
  * Settings → Your notebook as a sheet → Export (owner, Dec 25, version 2 of export-flow.png): no
@@ -93,7 +92,6 @@ export async function readExportData(): Promise<{
     occasions: occasions.map((o) => ({
       id: o.id,
       title: str(o.title) ?? '',
-      type: o.type as OccasionType,
       date: str(o.occasion_date),
       notes: str(o.notes),
       created_at: o.created_at,
