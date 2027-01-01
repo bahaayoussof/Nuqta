@@ -8,6 +8,7 @@ import EditPersonScreen from '@/app/(app)/person/[id]/edit';
 import NewPersonScreen from '@/app/(app)/person/new';
 import NewTransactionScreen from '@/app/(app)/transaction/new';
 import { FormHero } from '@/components/FormHero';
+import { ReceiptAmountInput } from '@/components/ReceiptCard';
 import { PersonPickerSheet } from '@/features/transactions/PersonPickerSheet';
 import i18n from '@/i18n';
 
@@ -17,11 +18,20 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
 const mockParams: { id?: string } = {};
+/** The screen's own listeners, so a test can say that it has arrived. */
+const mockListeners: ((event: { data: { closing: boolean } }) => void)[] = [];
+const mockNavigation = {
+  addListener: (_: string, listener: (typeof mockListeners)[number]) => {
+    mockListeners.push(listener);
+    return () => undefined;
+  },
+};
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
   useFocusEffect: () => undefined,
+  useNavigation: () => mockNavigation,
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -151,6 +161,18 @@ test.each([
   await search(typed);
   expect(texts()).toContain(i18n.t(why));
   expect(addRow()).toBeUndefined();
+});
+
+test('the keyboard opens on the amount once the screen has arrived, not before', async () => {
+  mockListeners.length = 0;
+  await show(<NewTransactionScreen />);
+  const amount = () => tree!.root.findByType(ReceiptAmountInput).props.focusNow;
+  expect(amount()).toBe(false);
+  // Leaving is a transition too.
+  await act(async () => mockListeners.forEach((hear) => hear({ data: { closing: true } })));
+  expect(amount()).toBe(false);
+  await act(async () => mockListeners.forEach((hear) => hear({ data: { closing: false } })));
+  expect(amount()).toBe(true);
 });
 
 test('there is no add button beside the search', async () => {

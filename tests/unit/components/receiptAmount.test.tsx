@@ -275,3 +275,27 @@ test('toneScope="amountBlock" fades the state gradient to 0 above the perforatio
   expect(cardStops[1].props.stopOpacity).toBeCloseTo(cardStops[0].props.stopOpacity / 5);
   act(() => cardTree.unmount());
 });
+
+test('a new transaction: the field takes the focus once, when told to', () => {
+  const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => undefined);
+  const el = (focusNow: boolean, value = '') => (
+    <ReceiptAmountInput
+      value={value}
+      onChangeText={jest.fn()}
+      color="#000000"
+      placeholderColor="#999999"
+      accessibilityLabel="Amount"
+      focusNow={focusNow}
+    />
+  );
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(el(false));
+  });
+  expect(focus).not.toHaveBeenCalled();
+  act(() => tree.update(el(true)));
+  act(() => tree.update(el(true, '5')));
+  expect(focus).toHaveBeenCalledTimes(1);
+  act(() => tree.unmount());
+  focus.mockRestore();
+});

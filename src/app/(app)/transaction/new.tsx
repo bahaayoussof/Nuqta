@@ -1,5 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import {
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+  type NativeStackNavigationProp,
+} from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -22,7 +27,8 @@ import { useSaveTransaction } from '@/features/transactions/useTransactions';
 /**
  * Add transaction (spec US1, DESIGN.md §26, Stitch `add_transaction`). The form opens with or
  * without people: the person picker adds a new one by name (Zaki, Jan 1). A list that could not be
- * read shows a sheet with a retry instead.
+ * read shows a sheet with a retry instead. The keyboard opens on the amount by itself, once the
+ * screen has slid up (Zaki, Jan 1).
  */
 export default function NewTransactionScreen() {
   const { personId, occasionId } = useLocalSearchParams<{
@@ -48,6 +54,17 @@ export default function NewTransactionScreen() {
   const { save, saving, errorKey } = useSaveTransaction(undefined, () => router.back());
 
   const guard = useLeaveGuard(() => router.back());
+
+  // Not before: a keyboard rising while the screen is still moving stutters.
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const [arrived, setArrived] = useState(false);
+  useEffect(
+    () =>
+      navigation.addListener('transitionEnd', (event) => {
+        if (!event.data.closing) setArrived(true);
+      }),
+    [navigation],
+  );
 
   const isLoading = personsLoading || occasionsLoading;
   // A list that could not be read is not "no people yet" (audit Dec 24, #25).
@@ -102,6 +119,7 @@ export default function NewTransactionScreen() {
             pending={saving}
             errorKey={errorKey}
             onDirtyChange={guard.onDirtyChange}
+            focusAmount={arrived}
           />
           <DiscardSheet {...guard.sheet} />
         </View>

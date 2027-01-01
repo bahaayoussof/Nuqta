@@ -306,6 +306,8 @@ export interface ReceiptAmountInputProps {
   color: string;
   placeholderColor: string;
   accessibilityLabel: string;
+  /** Turns true once: the field takes the focus, and the keyboard opens (a new transaction). */
+  focusNow?: boolean;
 }
 
 /**
@@ -329,6 +331,7 @@ export function ReceiptAmountInput({
   color,
   placeholderColor,
   accessibilityLabel,
+  focusNow = false,
 }: ReceiptAmountInputProps) {
   const styles = useStyles();
   const fit = useAmountFit(value || '0');
@@ -347,6 +350,9 @@ export function ReceiptAmountInput({
     if (next.text !== typed) setCaret({ at: next.caret });
   };
   const fontSize = fit.fontSize(CARET_ROOM);
+  useEffect(() => {
+    if (focusNow) inputRef.current?.focus();
+  }, [focusNow]);
   // Android's Back closes the keyboard but leaves the field focused, so the next tap is no new
   // focus and the caret stays wherever it landed. Leaving the field makes that tap a fresh start.
   useEffect(() => {

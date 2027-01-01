@@ -40,6 +40,8 @@ export interface ReceiptFormProps {
   pending?: boolean;
   /** A failed save, above the button. */
   errorText?: string | null;
+  /** Turns true once: the keyboard opens on the amount. */
+  focusAmount?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export function ReceiptForm({
   onSave,
   pending = false,
   errorText,
+  focusAmount,
 }: ReceiptFormProps) {
   const styles = useStyles();
   const colors = useColors();
@@ -92,6 +95,7 @@ export function ReceiptForm({
                       color={directionColor}
                       placeholderColor={colors.textMuted}
                       accessibilityLabel={`${t('form.amount')}, ${t('form.currency')}`}
+                      focusNow={focusAmount}
                     />
                   }
                   amountError={fieldError(amountFieldState.error?.message)}

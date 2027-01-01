@@ -79,6 +79,8 @@ export interface TransactionFormProps {
   errorKey: TransactionsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Add only: turns true once the screen has arrived, and the keyboard opens on the amount. */
+  focusAmount?: boolean;
 }
 
 /**
@@ -98,6 +100,7 @@ export function TransactionForm({
   pending,
   errorKey,
   onDirtyChange,
+  focusAmount,
 }: TransactionFormProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -144,6 +147,7 @@ export function TransactionForm({
           onSave={() => void handleSubmit(onSubmit)()}
           pending={pending}
           errorText={errorKey ? t(errorKey) : null}
+          focusAmount={focusAmount}
         >
           <Controller
             control={control}
