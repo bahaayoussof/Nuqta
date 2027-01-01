@@ -106,7 +106,7 @@ test('a failed read of the transactions shows no total, never a 0 or خالص, u
   const person = await local.seedPerson({ name: 'محمد' });
   await pay(person.id, 'PAID', 5000);
   const read = jest
-    .spyOn(transactionsRepository, 'listTransactionsFor')
+    .spyOn(transactionsRepository, 'historySummary')
     .mockRejectedValueOnce(new Error('store read failed'));
   mockParams.id = person.id;
   const t = i18n.getFixedT('ar');

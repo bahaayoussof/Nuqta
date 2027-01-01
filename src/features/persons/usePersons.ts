@@ -17,13 +17,14 @@ import {
   invalidateTransactionNames,
   LOCAL_READ,
   transactionsKeys,
-  personTransactionsQueryOptions,
+  personHistoryQueryOptions,
+  personSummaryQueryOptions,
 } from '@/features/transactions/queries';
-import { useBalances, type PersonBalances } from '@/features/transactions/useBalances';
+import { type PersonBalances } from '@/features/transactions/useBalances';
 import { useTapLock } from '@/hooks/useTapLock';
 import { deriveBalance, type BalanceStatus } from '@/lib/balance';
 import { invalidStoredPhones } from '@/lib/phone';
-import { LIST_PAGE_SIZE } from '@/services/db/localStore';
+import { type HistoryOrder, LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as personsRepository from '@/services/persons/personsRepository';
 import type { Person, PersonInput } from '@/types/persons';
 
@@ -66,15 +67,21 @@ function compareNames(language: string) {
   return collator.compare;
 }
 
+/** Alphabetical for the active language, as the forms' person picker lists them. */
+export function sortPersonsByName(persons: readonly Person[], language: string): Person[] {
+  const compare = compareNames(language);
+  return [...persons].sort((a, b) => compare(a.name, b.name));
+}
+
 export function toPersonListItems(
   persons: Person[],
   language: string,
   balances: PersonBalances = new Map(),
 ): PersonListItem[] {
-  const compare = compareNames(language);
-  return [...persons]
-    .sort((a, b) => compare(a.name, b.name))
-    .map((person) => ({ ...person, ...(balances.get(person.id) ?? NO_BALANCE) }));
+  return sortPersonsByName(persons, language).map((person) => ({
+    ...person,
+    ...(balances.get(person.id) ?? NO_BALANCE),
+  }));
 }
 
 // 004: reads and writes hit the local store, so TanStack's online detection never pauses them.
@@ -235,26 +242,24 @@ export function archivePersonMutationOptions(queryClient: QueryClient) {
   };
 }
 
-/** Active persons for the Persons List, sorted and with derived balances. */
+/**
+ * Active persons, alphabetical, for the transaction forms' person picker. No balances (audit Jan
+ * 1, N2): the picker shows none, and waiting for every person's sum held the form back on a big
+ * notebook. The Persons tab reads its own SQL pages (`usePersonsPage`).
+ */
 export function usePersons() {
   const { i18n } = useTranslation();
   const query = useQuery(personsListQueryOptions);
-  const balances = useBalances();
   const { refetch, data } = query;
-  const retryBalances = balances.retry;
-  const retry = useCallback(() => {
-    void refetch();
-    retryBalances();
-  }, [refetch, retryBalances]);
+  const retry = useCallback(() => void refetch(), [refetch]);
   const persons = useMemo(
-    () => (data ? toPersonListItems(data, i18n.language, balances.byPerson ?? undefined) : []),
-    [data, i18n.language, balances.byPerson],
+    () => (data ? sortPersonsByName(data, i18n.language) : []),
+    [data, i18n.language],
   );
-  const failed = query.isError ? query.error : balances.error;
   return {
     persons,
-    loading: (query.isPending || balances.loading) && failed === null,
-    error: failed !== null ? personsErrorKey(failed) : null,
+    loading: query.isPending && !query.isError,
+    error: query.isError ? personsErrorKey(query.error) : null,
     retry,
   };
 }
@@ -299,26 +304,50 @@ export function usePersonsPage({ query, filter }: { query: string; filter: Balan
 }
 
 /**
- * One person (active or archived) for Person Details / Edit, with its active transactions newest
- * first (history).
+ * One person (active or archived) for Person Details / Edit, with their active transactions a
+ * page at a time in the picked order (history), and the count and sums of all of them, summed in
+ * SQL (audit Jan 1, M3): opening a person with hundreds of transactions reads one page.
  */
-export function usePerson(id: string) {
+export function usePerson(id: string, order: HistoryOrder = 'newest') {
   const query = useQuery(personDetailQueryOptions(id));
-  const list = useQuery(personTransactionsQueryOptions(id));
+  const summaryQuery = useQuery(personSummaryQueryOptions(id));
+  const history = useInfiniteQuery(personHistoryQueryOptions(id, order));
   const { refetch } = query;
-  const { refetch: refetchList } = list;
+  const { refetch: refetchHistory } = history;
+  const { refetch: refetchSummary } = summaryQuery;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const retryTransactions = useCallback(() => void refetchList(), [refetchList]);
-  const transactions = useMemo(() => list.data ?? [], [list.data]);
+  const retryTransactions = useCallback(() => {
+    void refetchHistory();
+    void refetchSummary();
+  }, [refetchHistory, refetchSummary]);
+  const transactions = useMemo(
+    () => (history.data?.pages ?? []).flatMap((page) => page.items),
+    [history.data],
+  );
+  const historyFailed = history.isError && history.data === undefined;
+  const summaryFailed = summaryQuery.isError && summaryQuery.data === undefined;
   return {
     person: query.data ?? null,
+    /** The pages read so far, in the picked order. */
     transactions,
+    /** Every active transaction of theirs: how many, and what was received and paid. */
+    summary: summaryQuery.data ?? null,
     // Never read, so an empty `transactions` doesn't mean "none" (audit Dec 24, #24).
-    transactionsFailed: list.isError && list.data === undefined,
+    transactionsFailed: historyFailed || summaryFailed,
     retryTransactions,
-    loading: (query.isPending || (list.isPending && !list.isError)) && !query.isError,
+    loading:
+      (query.isPending ||
+        (history.isPending && !history.isError) ||
+        (summaryQuery.isPending && !summaryQuery.isError)) &&
+      !query.isError,
     error: query.isError ? personsErrorKey(query.error) : null,
     retry,
+    // Never while the history is refetching (after a save): a next page read against changed data
+    // would skip or repeat rows.
+    fetchMore: () => {
+      if (history.hasNextPage && !history.isFetching)
+        void history.fetchNextPage({ cancelRefetch: false });
+    },
   };
 }
 

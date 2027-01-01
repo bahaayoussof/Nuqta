@@ -42,6 +42,9 @@ import {
  *   in JS by every write through `applyChange` and backfilled here once for existing rows (and
  *   by the legacy import for rows copied from the old build).
  * 5 — occasions have no type any more (Zaki, Jan 1): the column goes, every row stays.
+ * 6 — indexes for big notebooks (audit Jan 1, M1 M2 N1 N2): a person's or an occasion's sums are
+ *   read from an index alone, without touching the rows, and the Persons tab's order has its own
+ *   index. Only indexes change: every row, id and stamp stays as it was.
  */
 
 /**
@@ -259,6 +262,25 @@ export const migrations: MigrationStep[] = [
   // 5 — no occasion type. The column has no index and only its own CHECK, so SQLite drops it in
   // place: the rows, their ids and the transactions that point at them are not touched.
   `ALTER TABLE occasions DROP COLUMN type;`,
+  // 6 — indexes for big notebooks. The two transaction indexes keep their names and their
+  // `archived_at IS NULL` condition, and now also hold what the sums read (direction and amount,
+  // and `archived_at` itself, which SQLite needs in the index to answer from it alone): a balance,
+  // a status filter or an occasion's total is summed from the index, without reading the rows.
+  // The occasion's index also holds its history's order, so the occasion's page reads its first
+  // rows without sorting all of them. The Persons tab's order (folded name, then name, then id)
+  // gets its own index. A contains-search (`LIKE '%…%'`) can't use any index; it scans the
+  // persons or occasions, which are few.
+  `
+  DROP INDEX transactions_person_idx;
+  CREATE INDEX transactions_person_idx
+    ON transactions(person_id, direction, amount_minor, archived_at)
+    WHERE archived_at IS NULL;
+  DROP INDEX transactions_occasion_idx;
+  CREATE INDEX transactions_occasion_idx
+    ON transactions(occasion_id, transaction_date DESC, created_at DESC, id, amount_minor, archived_at)
+    WHERE archived_at IS NULL;
+  CREATE INDEX persons_name_idx ON persons(name_norm, name, id) WHERE archived_at IS NULL;
+  `,
 ];
 
 export const SCHEMA_VERSION = migrations.length;

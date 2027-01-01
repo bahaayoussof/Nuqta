@@ -14,6 +14,7 @@ import { SkeletonGroup } from '@/components/Skeleton';
 import { TransactionRowSkeleton } from '@/components/TransactionRow';
 import { type IconName } from '@/components/Icon';
 import { useOpenScreen } from '@/features/navigation/useOpenScreen';
+import { HISTORY_PREFETCH_SCREENS } from '@/features/transactions/queries';
 import { PersonHeroCard } from '@/features/persons/PersonHeroCard';
 import { SortButton } from '@/components/SortButton';
 import { StateView } from '@/components/StateView';
@@ -28,7 +29,6 @@ import { personSubtitle } from '@/features/persons/subtitle';
 import { useMutationToast } from '@/hooks/useMutationToast';
 import { useArchivePerson, usePerson } from '@/features/persons/usePersons';
 import { transactionsMutationKeys } from '@/features/transactions/useTransactions';
-import { deriveTotals } from '@/lib/balance';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 
 /**
@@ -46,19 +46,21 @@ export default function PersonDetailsScreen() {
   const router = useRouter();
   const open = useOpenScreen();
   const { profile } = useProfile();
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const {
     person,
     transactions,
+    summary,
     transactionsFailed,
     retryTransactions,
     loading: reading,
     error,
     retry,
-  } = usePerson(id);
+    fetchMore,
+  } = usePerson(id, sortOrder);
   const loading = useSkeleton(reading);
   const { archive, archiving, errorKey: archiveError, reset } = useArchivePerson(id);
   const [confirming, setConfirming] = useState(false);
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
   const [callFailed, showCallFailed] = useTimedFlag();
   const phone = person?.phone;
@@ -77,16 +79,18 @@ export default function PersonDetailsScreen() {
   const currency = profile?.currency ?? '';
   const currencyLabel = t(`common:currency.${currency}`, { defaultValue: currency });
 
-  const sortedTransactions = useMemo(
-    () => (sortOrder === 'newest' ? transactions : [...transactions].reverse()),
-    [transactions, sortOrder],
-  );
+  // Summed in SQL over all their transactions, not over the pages read so far (audit Jan 1, M3).
   const totals = useMemo(
-    () => (transactionsFailed ? null : deriveTotals(transactions)),
-    [transactions, transactionsFailed],
+    () =>
+      transactionsFailed || summary === null
+        ? null
+        : { receivedMinor: summary.receivedMinor, paidMinor: summary.paidMinor },
+    [summary, transactionsFailed],
   );
+  const count = summary?.count ?? 0;
   // Virtualized like the Transactions list: hundreds of rows mounted at once blanked the screen.
-  const rows = !loading && !error && person ? sortedTransactions : [];
+  // The rows come a page at a time, in the picked order, the next well before the end.
+  const rows = !loading && !error && person ? transactions : [];
 
   const backArrow: IconName = i18n.dir() === 'rtl' ? 'arrowRight' : 'arrowLeft';
 
@@ -123,7 +127,7 @@ export default function PersonDetailsScreen() {
   } else {
     body = (
       <>
-        {/* Both totals come from the history itself; unread, none show (the failure is below). */}
+        {/* Both totals cover their whole history; unread, none show (the failure is below). */}
         <PersonHeroCard
           name={person.name}
           subtitle={subtitle || undefined}
@@ -133,7 +137,7 @@ export default function PersonDetailsScreen() {
         />
 
         <View style={styles.historyHeader}>
-          <CountedTitle title={t('history.title')} count={transactions.length} />
+          <CountedTitle title={t('history.title')} count={count} />
           <SortButton
             order={sortOrder}
             onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
@@ -148,7 +152,7 @@ export default function PersonDetailsScreen() {
             title={t('transactions:loadFailed')}
             action={{ label: t('retry'), onPress: retryTransactions }}
           />
-        ) : transactions.length === 0 ? (
+        ) : count === 0 ? (
           <StateView icon="bill" title={t('history.empty.title')} body={t('history.empty.body')} />
         ) : null}
       </>
@@ -217,6 +221,8 @@ export default function PersonDetailsScreen() {
           initialNumToRender={12}
           windowSize={7}
           onScrollBeginDrag={hideToasts}
+          onEndReached={fetchMore}
+          onEndReachedThreshold={HISTORY_PREFETCH_SCREENS}
           ListHeaderComponent={body}
           // An error alone on the page sits in its middle, as on the other pages.
           ListHeaderComponentStyle={error || !person ? styles.grow : undefined}
@@ -251,7 +257,7 @@ export default function PersonDetailsScreen() {
       {confirming && person ? (
         <DeletePersonSheet
           name={person.name}
-          count={transactionsFailed ? null : transactions.length}
+          count={transactionsFailed || summary === null ? null : count}
           onRetryCount={retryTransactions}
           deleting={archiving}
           errorText={archiveError && !archiving ? t(archiveError) : null}

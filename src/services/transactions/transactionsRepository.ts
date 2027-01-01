@@ -1,6 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 
-import { type LocalStore, type LocalRecord, openLocalStore } from '@/services/db/localStore';
+import {
+  type HistoryOrder,
+  LIST_PAGE_SIZE as HISTORY_PAGE_SIZE,
+  type LocalStore,
+  type LocalRecord,
+  openLocalStore,
+} from '@/services/db/localStore';
 import { LocalStoreError } from '@/services/db/db';
 import { reportError } from '@/services/diagnostics/sentry';
 import type { Direction, Transaction, TransactionInput } from '@/types/transactions';
@@ -110,15 +116,46 @@ export function listActiveTransactions(): Promise<TransactionListItem[]> {
 }
 
 /**
- * One person's or one occasion's active transactions (their details screens' history), in the
- * same order and with the same names as the full list, read with the person or occasion index
- * instead of loading every transaction and filtering them (review Dec 23, item 2).
+ * One page of a person's or an occasion's history (their details screens, audit Jan 1 M3), in the
+ * order picked there, optionally narrowed by the occasion page's search (the person's name or the
+ * note). It reads one row past the page to know whether another page follows, so no count runs.
  */
-export function listTransactionsFor(filter: {
+export function listHistoryPage(params: {
   personId?: string;
   occasionId?: string;
-}): Promise<TransactionListItem[]> {
-  return local(async (store) => (await store.listTransactionsWithNames(filter)).map(toListItem));
+  order: HistoryOrder;
+  query?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: TransactionListItem[]; hasMore: boolean }> {
+  const limit = Math.max(1, Math.floor(params.limit ?? HISTORY_PAGE_SIZE));
+  return local(async (store) => {
+    const rows = await store.listTransactionsWithNames({
+      personId: params.personId,
+      occasionId: params.occasionId,
+      order: params.order,
+      query: params.query,
+      limit: limit + 1,
+      offset: params.offset ?? 0,
+    });
+    return { items: rows.slice(0, limit).map(toListItem), hasMore: rows.length > limit };
+  });
+}
+
+/** A person's or an occasion's history at a glance: the count and the sums, as `bigint`. */
+export function historySummary(filter: { personId?: string; occasionId?: string }): Promise<{
+  count: number;
+  receivedMinor: bigint;
+  paidMinor: bigint;
+}> {
+  return local(async (store) => {
+    const row = await store.historySummary(filter);
+    return {
+      count: row.count,
+      receivedMinor: BigInt(row.received),
+      paidMinor: BigInt(row.paid),
+    };
+  });
 }
 
 /**

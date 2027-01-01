@@ -68,6 +68,8 @@ beforeEach(() => {
   jest.spyOn(personsModule, 'usePerson').mockReturnValue({
     person: undefined,
     transactions: [],
+    summary: null,
+    fetchMore: jest.fn(),
     transactionsFailed: false,
     retryTransactions: jest.fn(),
     loading: true,
@@ -77,6 +79,8 @@ beforeEach(() => {
   jest.spyOn(occasionsModule, 'useOccasion').mockReturnValue({
     occasion: undefined,
     transactions: [],
+    summary: null,
+    fetchMore: jest.fn(),
     transactionsFailed: false,
     retryTransactions: jest.fn(),
     loading: true,

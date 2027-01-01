@@ -13,10 +13,10 @@ import {
 } from '@/features/occasions/useOccasions';
 import { personDetailQueryOptions, personsListQueryOptions } from '@/features/persons/usePersons';
 import {
-  balancesQueryOptions,
-  occasionCountsQueryOptions,
-  occasionTransactionsQueryOptions,
-  personTransactionsQueryOptions,
+  occasionHistoryQueryOptions,
+  occasionSummaryQueryOptions,
+  personHistoryQueryOptions,
+  personSummaryQueryOptions,
 } from '@/features/transactions/queries';
 import { transactionDetailQueryOptions } from '@/features/transactions/useTransactions';
 
@@ -33,25 +33,33 @@ function missingReads(client: QueryClient, href: string): Promise<void>[] {
     if (state?.data !== undefined && !state.isInvalidated) return;
     reads.push(client.prefetchQuery(options));
   };
+  // A details screen's history: its first page, in the order the screen opens with.
+  const readPages = (queryKey: QueryKey, prefetch: () => Promise<void>) => {
+    const state = client.getQueryState(queryKey);
+    if (state?.data !== undefined && !state.isInvalidated) return;
+    reads.push(prefetch());
+  };
   // `/kind/id`; a longer path (an edit) or another screen needs nothing here.
   const [, kind, id, more] = href.split('?')[0].split('/');
   if (more !== undefined || id === undefined) return reads;
   if (kind === 'transaction' && id === 'new') {
+    // The pickers' lists only: the form shows no balance and no count (audit Jan 1, N2).
     read(personsListQueryOptions);
-    read(balancesQueryOptions);
     read(occasionsListQueryOptions);
-    read(occasionCountsQueryOptions);
   } else if (id === 'new') {
     return reads;
   } else if (kind === 'transaction') {
     read(transactionDetailQueryOptions(id));
   } else if (kind === 'person') {
     read(personDetailQueryOptions(id));
-    read(personTransactionsQueryOptions(id));
+    read(personSummaryQueryOptions(id));
+    const history = personHistoryQueryOptions(id);
+    readPages(history.queryKey, () => client.prefetchInfiniteQuery(history));
   } else if (kind === 'occasion') {
     read(occasionDetailQueryOptions(id));
-    read(occasionTransactionsQueryOptions(id));
-    read(occasionCountsQueryOptions);
+    read(occasionSummaryQueryOptions(id));
+    const history = occasionHistoryQueryOptions(id);
+    readPages(history.queryKey, () => client.prefetchInfiniteQuery(history));
   }
   return reads;
 }

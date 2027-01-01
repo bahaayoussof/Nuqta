@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
-import { LIST_PAGE_SIZE } from '@/services/db/localStore';
+import { type HistoryOrder, LIST_PAGE_SIZE } from '@/services/db/localStore';
 import * as repository from '@/services/transactions/transactionsRepository';
 
 import type { TransactionFilters } from './search';
@@ -21,6 +21,12 @@ export const transactionsKeys = {
   /** Under `list`: a person or occasion rename refreshes it with the full list. */
   forPerson: (id: string) => ['transactions', 'list', 'person', id] as const,
   forOccasion: (id: string) => ['transactions', 'list', 'occasion', id] as const,
+  personHistory: (id: string, order: HistoryOrder) =>
+    ['transactions', 'list', 'person', id, { order }] as const,
+  occasionHistory: (id: string, order: HistoryOrder, query: string) =>
+    ['transactions', 'list', 'occasion', id, { order, query }] as const,
+  personSummary: (id: string) => ['transactions', 'summary', 'person', id] as const,
+  occasionSummary: (id: string) => ['transactions', 'summary', 'occasion', id] as const,
   page: (params: { query: string; filters: TransactionFilters }) =>
     ['transactions', 'page', params] as const,
   counts: ['transactions', 'counts'] as const,
@@ -57,19 +63,67 @@ export const transactionsListQueryOptions = queryOptions({
   ...LOCAL_READ,
 });
 
-/** One person's active transactions, newest first (Person details history). */
-export const personTransactionsQueryOptions = (personId: string) =>
-  queryOptions({
-    queryKey: transactionsKeys.forPerson(personId),
-    queryFn: () => repository.listTransactionsFor({ personId }),
+type HistoryPage = Awaited<ReturnType<typeof repository.listHistoryPage>>;
+
+/**
+ * How far ahead of the end of a details screen's history the next page is read, in screen
+ * heights (`onEndReachedThreshold`): a page is about five screens of rows, so the next one lands
+ * while two are still left to scroll, and the list never waits at its end.
+ */
+export const HISTORY_PREFETCH_SCREENS = 2;
+
+/** The next page starts after every row read so far, while the last page says one follows. */
+const nextHistoryOffset = (last: HistoryPage, pages: HistoryPage[]) =>
+  last.hasMore ? pages.reduce((n, page) => n + page.items.length, 0) : undefined;
+
+/**
+ * One person's active transactions, a page at a time, in the order picked on their page (audit
+ * Jan 1, M3: a person with hundreds of transactions no longer reads them all to open). A new
+ * order keeps the rows on screen until its first page lands.
+ */
+export const personHistoryQueryOptions = (personId: string, order: HistoryOrder = 'newest') =>
+  infiniteQueryOptions({
+    queryKey: transactionsKeys.personHistory(personId, order),
+    queryFn: ({ pageParam }) => repository.listHistoryPage({ personId, order, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextHistoryOffset,
+    placeholderData: keepPreviousData,
     ...LOCAL_READ,
   });
 
-/** One occasion's active transactions, newest first (Occasion details history). */
-export const occasionTransactionsQueryOptions = (occasionId: string) =>
+/**
+ * One occasion's active transactions, a page at a time, in the order picked on its page and
+ * narrowed by its search (the person's name or the note). A new order or search keeps the rows
+ * on screen until its first page lands, instead of an empty list on every keystroke.
+ */
+export const occasionHistoryQueryOptions = (
+  occasionId: string,
+  order: HistoryOrder = 'newest',
+  query = '',
+) =>
+  infiniteQueryOptions({
+    queryKey: transactionsKeys.occasionHistory(occasionId, order, query.trim()),
+    queryFn: ({ pageParam }) =>
+      repository.listHistoryPage({ occasionId, order, query: query.trim(), offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextHistoryOffset,
+    placeholderData: keepPreviousData,
+    ...LOCAL_READ,
+  });
+
+/** A person's transaction count and what was received and paid, summed in SQL. */
+export const personSummaryQueryOptions = (personId: string) =>
   queryOptions({
-    queryKey: transactionsKeys.forOccasion(occasionId),
-    queryFn: () => repository.listTransactionsFor({ occasionId }),
+    queryKey: transactionsKeys.personSummary(personId),
+    queryFn: () => repository.historySummary({ personId }),
+    ...LOCAL_READ,
+  });
+
+/** An occasion's transaction count and its sums, summed in SQL. */
+export const occasionSummaryQueryOptions = (occasionId: string) =>
+  queryOptions({
+    queryKey: transactionsKeys.occasionSummary(occasionId),
+    queryFn: () => repository.historySummary({ occasionId }),
     ...LOCAL_READ,
   });
 
