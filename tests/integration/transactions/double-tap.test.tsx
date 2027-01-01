@@ -70,8 +70,6 @@ const button = (label: string) =>
   tree!.root.findAll((n) => n.props?.label === label && typeof n.props.onPress === 'function')[0]
     .props as { onPress: () => void };
 
-const tapRow = (label: string) => button(label).onPress();
-
 /** Two taps on the button as drawn: both reach the same handler, as two quick touches do. */
 async function doubleTap(label: string) {
   const { onPress } = button(label);
@@ -134,12 +132,6 @@ test('a new person is saved once on a double tap', async () => {
 test('a new occasion is saved once on a double tap', async () => {
   await show(<NewOccasionScreen />);
   await type(i18n.t('occasions:form.title'), 'فرح أحمد');
-  await act(async () => tapRow(i18n.t('occasions:form.type')));
-  await act(async () =>
-    tree!.root
-      .findAll((n) => Array.isArray(n.props?.options) && typeof n.props.onSelect === 'function')[0]
-      .props.onSelect('wedding'),
-  );
   await doubleTap(i18n.t('occasions:form.save'));
   expect(await local.store.list('occasion')).toHaveLength(1);
 });

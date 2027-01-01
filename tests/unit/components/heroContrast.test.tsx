@@ -142,13 +142,7 @@ test('dark: the small words of an occasion read on its lightest colour', () => {
   mockScheme.mockReturnValue('dark');
   act(() => {
     tree = create(
-      <OccasionHeroCard
-        title="فرح محمد"
-        subtitle="فرح"
-        type="wedding"
-        totalMinor={875000n}
-        currencyLabel="ج.م"
-      />,
+      <OccasionHeroCard title="فرح محمد" subtitle="فرح" totalMinor={875000n} currencyLabel="ج.م" />,
     );
   });
   const { root } = tree!;

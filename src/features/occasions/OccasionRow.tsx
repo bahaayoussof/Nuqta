@@ -5,18 +5,16 @@ import { Icon } from '@/components/Icon';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, spacing, useColors } from '@/theme/tokens';
 
-import { OccasionCaption } from '@/components/OccasionCaption';
 import { Bone } from '@/components/Skeleton';
 
 /**
- * Canonical OccasionRow (DESIGN.md §16): title over the `type • date` caption, and before a
+ * Canonical OccasionRow (DESIGN.md §16): title over its date, when it has one, and before a
  * direction-aware chevron the occasion's total over the number of its transactions (Zaki's drawing
  * 8, Dec 25); neither when there are none. No type icon: that is on the card on top only. One
  * pressable row inside a grouped surface; the parent draws dividers.
  */
 export interface OccasionRowProps {
   title: string;
-  type: string;
   date: string | null;
   totalMinor: bigint;
   count: number;
@@ -35,7 +33,6 @@ const DATE = 80;
 
 export function OccasionRow({
   title,
-  type,
   date,
   totalMinor,
   count,
@@ -66,7 +63,6 @@ export function OccasionRow({
       accessibilityRole="button"
       accessibilityLabel={[
         title,
-        type,
         date,
         ...(count > 0
           ? [`${t('details.totalLabel')} ${amount} ${t('common:currency.EGP')}`, countLabel]
@@ -81,7 +77,7 @@ export function OccasionRow({
         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
           {title}
         </Text>
-        <OccasionCaption type={type} date={date} color={colors.textMuted} />
+        {date ? <Text style={[styles.date, { color: colors.textMuted }]}>{date}</Text> : null}
         {stacked ? total : null}
       </View>
       <View style={styles.end}>
@@ -142,6 +138,11 @@ const useStyles = createStyles((t) => ({
     fontSize: t.typography.bodyStrong.fontSize,
     fontWeight: t.typography.bodyStrong.fontWeight,
     lineHeight: t.typography.bodyStrong.lineHeight,
+  },
+  date: {
+    fontFamily: t.fontFamily,
+    fontSize: t.typography.caption.fontSize,
+    lineHeight: t.typography.caption.lineHeight,
   },
   end: {
     flexDirection: 'row',

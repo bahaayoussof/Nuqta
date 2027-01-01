@@ -3,20 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { HeroBackground, useHeroText } from '@/components/HeroBackground';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { Bone } from '@/components/Skeleton';
 import { formatAmount } from '@/lib/money';
 import { createStyles, icon, radius, spacing, useColors, useElevationScheme } from '@/theme/tokens';
 
-import { OccasionCaption } from '@/components/OccasionCaption';
+import { OCCASION_ICON } from './occasionIcon';
 
 export interface OccasionListHeroProps {
   /** Why this one is on top: the next occasion, or the latest. */
   label: string;
   title: string;
-  type: string;
   date: string | null;
-  icon: IconName;
   totalMinor: bigint;
   count: number;
   /** The count in words. */
@@ -31,9 +29,7 @@ export interface OccasionListHeroProps {
 export function OccasionListHero({
   label,
   title,
-  type,
   date,
-  icon: iconName,
   totalMinor,
   count,
   countLabel,
@@ -56,7 +52,6 @@ export function OccasionListHero({
       accessibilityLabel={[
         label,
         title,
-        type,
         date,
         ...(count > 0
           ? [`${t('details.totalLabel')} ${amount} ${t('common:currency.EGP')}`, countLabel]
@@ -91,9 +86,9 @@ export function OccasionListHero({
             <Text style={[styles.title, { color: text.strong }]} numberOfLines={2}>
               {title}
             </Text>
-            <OccasionCaption type={type} date={date} color={text.muted} />
+            {date ? <Text style={[styles.small, { color: text.muted }]}>{date}</Text> : null}
           </View>
-          <Icon name={iconName} size={icon.size} color={text.strong} />
+          <Icon name={OCCASION_ICON} size={icon.size} color={text.strong} />
         </View>
         {count > 0 ? (
           <View style={styles.bottom}>

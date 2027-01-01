@@ -406,7 +406,6 @@ describe('OccasionHeroCard note', () => {
         <OccasionHeroCard
           title="فرح أحمد"
           subtitle="فرح"
-          type="wedding"
           notes={notes}
           totalMinor={totalMinor}
           currencyLabel="ج.م"

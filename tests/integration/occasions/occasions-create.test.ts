@@ -85,10 +85,10 @@ describe('add an occasion (US1)', () => {
     expect((await stored())[0]?.occasion_date).toBe('2025-07-12');
   });
 
-  it('the type must be chosen: an unselected type is rejected before anything is saved', async () => {
-    const parsed = await resolveForm({ title: 'فرح' });
-    expect(parsed.errors).toMatchObject({ type: { message: 'form.typeRequired' } });
-    expect(await local.writes()).toEqual([]);
+  it('a name alone is enough: stored as `other`', async () => {
+    const parsed = await resolveForm({ title: 'سبوع ياسين' });
+    expect(parsed.errors).toEqual({});
+    expect(parsed.values).toMatchObject({ title: 'سبوع ياسين', type: 'other', date: null });
   });
 
   it('the same title twice creates two separate occasions (FR-003)', async () => {

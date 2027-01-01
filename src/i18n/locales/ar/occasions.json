@@ -38,12 +38,9 @@
     "editTitle": "تعديل المناسبة",
     "close": "إغلاق",
     "heroTitle": "اسم المناسبة",
-    "heroCaption": "النوع والتاريخ",
+    "heroCaption": "التاريخ",
     "title": "اسم المناسبة *",
     "titlePlaceholder": "مثال: فرح أحمد ومنى",
-    "type": "نوع المناسبة *",
-    "typePlaceholder": "اختار نوع المناسبة",
-    "typeSheetTitle": "نوع المناسبة",
     "date": "تاريخ المناسبة (اختياري)",
     "datePlaceholder": "اختار التاريخ",
     "notes": "ملاحظات (اختياري)",
@@ -53,7 +50,6 @@
     "save": "حفظ",
     "titleRequired": "اسم المناسبة مطلوب",
     "titleTooLong": "اسم المناسبة طويل أوي.",
-    "typeRequired": "اختار نوع المناسبة",
     "notesTooLong": "الملاحظات طويلة أوي."
   },
   "date": {

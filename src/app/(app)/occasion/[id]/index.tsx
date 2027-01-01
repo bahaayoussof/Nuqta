@@ -246,14 +246,7 @@ export default function OccasionDetailsScreen() {
   const [query, setQuery] = useState('');
   const transactionDeleted = useMutationToast(transactionsMutationKeys.archive);
 
-  const subtitle = occasion
-    ? [
-        t(`types.${occasion.type}`),
-        occasion.date ? formatCalendarDate(occasion.date, i18n.language) : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : undefined;
+  const subtitle = occasion?.date ? formatCalendarDate(occasion.date, i18n.language) : undefined;
 
   const back = () => router.back();
   const toList = () => router.dismissTo('/occasions' as Href);
@@ -321,8 +314,7 @@ export default function OccasionDetailsScreen() {
       <>
         <OccasionHeroCard
           title={occasion.title}
-          subtitle={subtitle || undefined}
-          type={occasion.type}
+          subtitle={subtitle}
           notes={occasion.notes}
           totalMinor={transactionsFailed ? null : totalMinor}
           currencyLabel={currencyLabel}

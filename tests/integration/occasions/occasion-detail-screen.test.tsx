@@ -124,7 +124,8 @@ test('occasion with transactions: shows the total, the count beside the title, a
   // The occasion's own date in the card, and not the last transaction's.
   const card = screen.root.findByType(OccasionHeroCard).findAllByType(Text);
   const inCard = card.map((n) => String(n.props.children));
-  expect(inCard).toContain('زفاف / فرح · 1 سبتمبر 2026');
+  expect(inCard).toContain('1 سبتمبر 2026');
+  expect(inCard.join()).not.toContain('زفاف');
   expect(inCard.join()).not.toContain('5 سبتمبر');
 
   const rowsNewest = screen.root.findAllByType(TransactionRow);

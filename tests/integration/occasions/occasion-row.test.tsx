@@ -15,7 +15,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const base = {
   title: 'فرح أحمد',
-  type: 'زفاف / فرح',
   date: '15 ديسمبر 2026' as string | null,
   totalMinor: 1850050n,
   count: 12,
@@ -41,43 +40,23 @@ const label = (r: ReactTestRenderer) =>
 describe('the row', () => {
   test('the total over the count; a screen reader hears what each number is', () => {
     const r = render(<OccasionRow {...base} />);
-    expect(texts(r)).toEqual([
-      'فرح أحمد',
-      '•',
-      'زفاف / فرح',
-      '•',
-      '15 ديسمبر 2026',
-      '18,500.50',
-      '12 معاملة',
-    ]);
-    expect(label(r)).toBe(
-      'فرح أحمد, زفاف / فرح, 15 ديسمبر 2026, إجمالي المناسبة 18,500.50 ج.م, 12 معاملة',
-    );
+    expect(texts(r)).toEqual(['فرح أحمد', '15 ديسمبر 2026', '18,500.50', '12 معاملة']);
+    expect(label(r)).toBe('فرح أحمد, 15 ديسمبر 2026, إجمالي المناسبة 18,500.50 ج.م, 12 معاملة');
   });
 
-  test('no type icon: the arrow is the only one', () => {
+  test('no occasion icon: the arrow is the only one', () => {
     const r = render(<OccasionRow {...base} />);
     expect(r.root.findAllByType(Icon).map((n) => n.props.name)).toEqual(['chevronLeft']);
   });
 
   test('no transactions: no zero and no count', () => {
     const r = render(<OccasionRow {...base} count={0} totalMinor={0n} date={null} />);
-    expect(texts(r)).toEqual(['فرح أحمد', '•', 'زفاف / فرح']);
-    expect(label(r)).toBe('فرح أحمد, زفاف / فرح, مفيش معاملات لسه');
+    expect(texts(r)).toEqual(['فرح أحمد']);
+    expect(label(r)).toBe('فرح أحمد, مفيش معاملات لسه');
   });
 
-  test('the date can drop under the type, and the first dot of a line falls outside', () => {
+  test('nothing but a very long name is ever cut', () => {
     const r = render(<OccasionRow {...base} />);
-    const host = (match: (s: Record<string, unknown>) => boolean) =>
-      r.root.findAll(
-        (n) => typeof n.type === 'string' && match(StyleSheet.flatten(n.props.style) ?? {}),
-      );
-    const parts = host((s) => s.flexWrap === 'wrap');
-    expect(parts).toHaveLength(1);
-    const dot = StyleSheet.flatten(r.root.findAllByType(Text)[1].props.style);
-    expect(StyleSheet.flatten(parts[0].props.style).marginStart).toBe(-(dot.width as number));
-    expect(host((s) => s.overflow === 'hidden')).toHaveLength(1);
-    // Nothing but a very long name is ever cut.
     expect(r.root.findAllByType(Text).filter((n) => n.props.numberOfLines)).toHaveLength(1);
   });
 
@@ -102,27 +81,22 @@ describe('the row', () => {
 
 describe('the card on top', () => {
   test('why it is there, the occasion, its total and count', () => {
-    const r = render(<OccasionListHero {...base} icon="calendar" label="المناسبة الجاية" />);
+    const r = render(<OccasionListHero {...base} label="المناسبة الجاية" />);
     expect(texts(r)).toEqual([
       'المناسبة الجاية',
       'فرح أحمد',
-      '•',
-      'زفاف / فرح',
-      '•',
       '15 ديسمبر 2026',
       '18,500.50',
       '12 معاملة',
     ]);
-    expect(r.root.findByType(Icon).props.name).toBe('calendar');
+    expect(r.root.findByType(Icon).props.name).toBe('calendarMark');
     expect(label(r)).toContain('المناسبة الجاية, فرح أحمد');
     act(() => r.root.findByType(OccasionListHero).props.onPress());
     expect(base.onPress).toHaveBeenCalled();
   });
 
   test('no transactions: says so, with no zero', () => {
-    const r = render(
-      <OccasionListHero {...base} icon="calendar" label="آخر مناسبة" count={0} totalMinor={0n} />,
-    );
+    const r = render(<OccasionListHero {...base} label="آخر مناسبة" count={0} totalMinor={0n} />);
     expect(texts(r).at(-1)).toBe('مفيش معاملات لسه');
     expect(texts(r)).not.toContain('0');
   });

@@ -36,6 +36,8 @@
     "personNew": "اكتب اسم الشخص عشان تضيفه",
     "occasion": "المناسبة",
     "noOccasion": "بدون مناسبة",
+    "occasionSearch": "دوّر أو اكتب مناسبة جديدة",
+    "addOccasionNamed": "ضيف \"{{name}}\"",
     "date": "التاريخ",
     "note": "ملاحظة",
     "notePlaceholder": "اكتب ملاحظة (اختياري)",

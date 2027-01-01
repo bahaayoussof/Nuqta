@@ -603,10 +603,10 @@ describe('a file with occasions', () => {
       note: null,
       created_at: '2026-05-02T10:00:00Z',
     });
-    const occasion = (id: string, title: string, date: string) => ({
+    const occasion = (id: string, title: string, date: string, type: 'wedding' | 'other') => ({
       id,
       title,
-      type: 'wedding' as const,
+      type,
       date,
       notes: null,
       created_at: '2026-01-01T00:00:00Z',
@@ -618,7 +618,10 @@ describe('a file with occasions', () => {
       ],
       [tx('t1', 'منى', 'o1', 200000), tx('t2', 'هدى', 'o2', 100000), tx('t3', 'هدى', null, 500)],
       'ar',
-      [occasion('o1', 'فرح أحمد', '2026-05-02'), occasion('o2', 'سبوع', '2026-01-10')],
+      [
+        occasion('o1', 'فرح أحمد', '2026-05-02', 'wedding'),
+        occasion('o2', 'سبوع', '2026-01-10', 'other'),
+      ],
     );
     return buildWorkbook(notebook.sheets, notebook.options);
   };
@@ -667,6 +670,16 @@ describe('a file with occasions', () => {
       rows: ['منى:فرح أحمد', 'هدى:-', 'هدى:سبوع'],
     });
     expect(texts()).toContain('اتعملت مناسبتين.');
+  });
+
+  // No screen shows a type (Zaki, Jan 1), but an old one and a new one still come through.
+  test('the sheet keeps each occasion’s stored type', async () => {
+    await open();
+    expect(texts().join()).not.toContain('زفاف');
+    await continueToReview();
+    await press('إضافة 3 معاملات');
+    const types = (await local.store.list('occasion')).map((o) => `${o.title}:${o.type}`);
+    expect(types.sort()).toEqual(['سبوع:other', 'فرح أحمد:wedding']);
   });
 
   test('an open occasion is one card, with the gap after its last row', async () => {

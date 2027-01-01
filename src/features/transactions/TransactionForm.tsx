@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CardSheet } from '@/components/CardSheet';
-import { OptionList, type OptionListItem } from '@/components/OptionList';
+import type { OptionListItem } from '@/components/OptionList';
 import { ReceiptRow } from '@/components/ReceiptCard';
 import { createStyles } from '@/theme/tokens';
 import { useReportDirty } from '@/hooks/useLeaveGuard';
@@ -14,6 +13,7 @@ import type { Occasion } from '@/types/occasions';
 import type { Person } from '@/types/persons';
 import type { TransactionInput } from '@/types/transactions';
 
+import { OccasionPickerSheet } from './OccasionPickerSheet';
 import { PersonPickerSheet } from './PersonPickerSheet';
 import { ReceiptDateSheet, ReceiptForm } from './ReceiptForm';
 import {
@@ -108,9 +108,11 @@ export function TransactionForm({
 
   const [sheet, setSheet] = useState<'person' | 'occasion' | 'date' | null>(null);
   const [personQuery, setPersonQuery] = useState('');
+  const [occasionQuery, setOccasionQuery] = useState('');
   const openSheet = (next: 'person' | 'occasion' | 'date') => {
     Keyboard.dismiss();
     setPersonQuery('');
+    setOccasionQuery('');
     setSheet(next);
   };
   const closeSheet = () => setSheet(null);
@@ -119,6 +121,16 @@ export function TransactionForm({
   const people = useMemo(
     () => (added && !persons.some((p) => p.id === added.id) ? [...persons, added] : persons),
     [persons, added],
+  );
+
+  /** An occasion added from its picker, likewise. */
+  const [addedOccasion, setAddedOccasion] = useState<Occasion | null>(null);
+  const allOccasions = useMemo(
+    () =>
+      addedOccasion && !occasions.some((o) => o.id === addedOccasion.id)
+        ? [addedOccasion, ...occasions]
+        : occasions,
+    [occasions, addedOccasion],
   );
 
   const form = useForm<TransactionFormValues, unknown, TransactionInput>({
@@ -131,7 +143,10 @@ export function TransactionForm({
   useReportDirty(isDirty, onDirtyChange);
 
   const personOptions = useMemo(() => personPickerOptions(people), [people]);
-  const occasionOptions = occasionPickerOptions(occasions, t('form.noOccasion'));
+  const occasionOptions = useMemo(
+    () => occasionPickerOptions(allOccasions, t('form.noOccasion')),
+    [allOccasions, t],
+  );
   const fieldError = (message?: string) => (message ? t(message) : undefined);
 
   return (
@@ -204,24 +219,23 @@ export function TransactionForm({
                   )}
                   onPress={() => openSheet('occasion')}
                 />
-                <CardSheet
-                  compact
+                <OccasionPickerSheet
                   visible={sheet === 'occasion'}
-                  title={t('form.occasion')}
-                  closeAccessibilityLabel={t('form.close')}
+                  options={occasionOptions}
+                  selected={field.value}
+                  query={occasionQuery}
+                  onQueryChange={setOccasionQuery}
+                  onSelect={(id) => {
+                    field.onChange(id);
+                    closeSheet();
+                  }}
+                  onAdded={(occasion) => {
+                    setAddedOccasion(occasion);
+                    setValue('occasionId', occasion.id, { shouldDirty: true });
+                    closeSheet();
+                  }}
                   onClose={closeSheet}
-                  scrolls={false}
-                >
-                  <OptionList
-                    virtualized
-                    options={occasionOptions}
-                    selected={field.value}
-                    onSelect={(id) => {
-                      field.onChange(id);
-                      closeSheet();
-                    }}
-                  />
-                </CardSheet>
+                />
               </>
             )}
           />

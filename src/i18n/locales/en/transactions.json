@@ -36,6 +36,8 @@
     "personNew": "Type their name to add them",
     "occasion": "Occasion",
     "noOccasion": "No occasion",
+    "occasionSearch": "Search or type a new occasion",
+    "addOccasionNamed": "Add \"{{name}}\"",
     "date": "Date",
     "note": "Note",
     "notePlaceholder": "Add a note (optional)",
