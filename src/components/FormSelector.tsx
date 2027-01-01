@@ -16,11 +16,11 @@ import {
 } from '@/theme/tokens';
 
 /**
- * Shared FormSelector (DESIGN.md §10, research R6, Stitch `add_edit_occasion_unified_inputs`
- * variant approved 2026-10-25): a grouped-form row — rounded icon well at the start, caption label
- * stacked over the value (or a muted placeholder when nothing is chosen) and the error text,
- * direction-aware chevron at the end. The whole row is one button that opens the caller's picker
- * (usually a `BottomSheet`). Lives inside a `FormGroup`.
+ * Shared FormSelector (DESIGN.md §10): a grouped-form row drawn as a grouped `TextInput` is —
+ * caption label above, then the icon beside the value (or a muted placeholder when nothing is
+ * chosen), then the error text — with a direction-aware chevron at the end (Zaki, Jan 1: the rows
+ * of one form look alike). The whole row is one button that opens the caller's picker (usually a
+ * `BottomSheet`). Lives inside a `FormGroup`.
  */
 export interface FormSelectorProps {
   label: string;
@@ -52,8 +52,10 @@ export function FormSelector({
   const { i18n } = useTranslation();
   // Chevrons are directional: "forward" points left in RTL.
   const chevron = i18n.dir() === 'rtl' ? 'chevronLeft' : 'chevronRight';
-  // The words beside the icon's box and the chevron.
-  const centred = useCentredLabel(useLanguageTokens().typography.bodyStrong.fontSize);
+  // The words beside the icon, lowered as `TextInput`'s are.
+  const { typography } = useLanguageTokens();
+  const centredValue = useCentredLabel(typography.bodyStrong.fontSize);
+  const centredPlaceholder = useCentredLabel(typography.secondary.fontSize);
 
   return (
     <Pressable
@@ -73,20 +75,21 @@ export function FormSelector({
         },
       ]}
     >
-      <View style={[styles.well, { backgroundColor: colors.surfaceSubtle }]}>
-        <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textSecondary} />
-      </View>
-      <View style={[styles.text, centred]}>
+      <View style={styles.text}>
         <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
-        <Text
-          numberOfLines={1}
-          style={[
-            value ? styles.value : styles.placeholder,
-            { color: value ? colors.textPrimary : colors.textMuted },
-          ]}
-        >
-          {value ?? placeholder}
-        </Text>
+        <View style={styles.valueLine}>
+          <Icon name={iconName} size={icon.size - spacing.space1} color={colors.textMuted} />
+          <Text
+            numberOfLines={1}
+            style={[
+              value ? styles.value : styles.placeholder,
+              { color: value ? colors.textPrimary : colors.textMuted },
+              value ? centredValue : centredPlaceholder,
+            ]}
+          >
+            {value ?? placeholder}
+          </Text>
+        </View>
         {errorText ? (
           <Text accessibilityLiveRegion="polite" style={[styles.helper, { color: colors.error }]}>
             {errorText}
@@ -94,7 +97,7 @@ export function FormSelector({
         ) : null}
       </View>
       {trailingLabel ? (
-        <Text style={[styles.value, centred, { color: colors.primary }]}>{trailingLabel}</Text>
+        <Text style={[styles.value, centredValue, { color: colors.primary }]}>{trailingLabel}</Text>
       ) : null}
       {onPress ? (
         <Icon name={chevron} size={icon.size - spacing.space2} color={colors.textMuted} />
@@ -111,27 +114,26 @@ const useStyles = createStyles((t) => ({
     padding: spacing.space4,
     borderRadius: radius.md,
   },
-  // Export `w-9 h-9 rounded-xl`: 36 dp well.
-  well: {
-    width: spacing.space8 + spacing.space1,
-    height: spacing.space8 + spacing.space1,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   // `flex-start`, not stretch: a stretched Text aligns by its first strong character, so a Latin
   // value would jump to the far edge in RTL (same as OccasionRow).
   text: {
     flex: 1,
     alignItems: 'flex-start',
+    gap: spacing.space1,
   },
   label: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.caption.fontSize,
     lineHeight: t.typography.caption.lineHeight,
-    fontWeight: t.typography.caption.fontWeight,
+    fontWeight: t.typography.bodyStrong.fontWeight,
+  },
+  valueLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.space3,
   },
   value: {
+    flexShrink: 1,
     fontFamily: t.fontFamily,
     fontSize: t.typography.bodyStrong.fontSize,
     lineHeight: t.typography.bodyStrong.lineHeight,
@@ -139,6 +141,7 @@ const useStyles = createStyles((t) => ({
   },
   // Every field's placeholder is `secondary`, as `TextInput`'s; the line keeps the row's height.
   placeholder: {
+    flexShrink: 1,
     fontFamily: t.fontFamily,
     fontSize: t.typography.secondary.fontSize,
     lineHeight: t.typography.body.lineHeight,

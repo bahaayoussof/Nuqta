@@ -119,6 +119,19 @@ test('the add header says only what the screen is', async () => {
   expect(header.findAllByType(Text).map((n) => n.props.children)).toEqual(['إضافة مناسبة']);
 });
 
+test('the name has a tag, and the date row is drawn as the fields around it (Zaki, Jan 1)', async () => {
+  await show(<NewOccasionScreen />);
+  const rows = tree!.root
+    .findAllByType(Icon)
+    .filter((n) => ['tag', 'calendar', 'note'].includes(n.props.name));
+  expect(rows.map((n) => [n.props.name, n.props.size])).toEqual([
+    ['tag', 20],
+    ['calendar', 20],
+    ['note', 20],
+  ]);
+  expect(new Set(rows.map((n) => n.props.color)).size).toBe(1);
+});
+
 test('editing starts with the hero filled', async () => {
   const occasion = await local.seedOccasion({
     title: 'سبوع يوسف',

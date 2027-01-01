@@ -100,7 +100,7 @@ export function OccasionForm({
           render={({ field, fieldState }) => (
             <TextInput
               presentation="grouped"
-              leadingIcon={OCCASION_ICON}
+              leadingIcon="tag"
               label={t('form.title')}
               placeholder={t('form.titlePlaceholder')}
               value={field.value}
