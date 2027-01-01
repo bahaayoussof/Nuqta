@@ -92,6 +92,10 @@ test.each([
   expect(pills()).toHaveLength(1);
   const label = sheet().options.find((o: { value: string }) => o.value === value).label;
   expect(pills()[0].props.label).toBe(label);
+  // The list holds what the pick counted: علي paid, so he is the one row (Jan 1 tester report).
+  expect(names()).toContain('علي');
+  expect(names()).not.toContain('منى');
+  expect(names()).not.toContain(i18n.getFixedT('ar')('persons:noResults.title'));
 
   await act(async () => pills()[0].props.onClear());
   await settle();
