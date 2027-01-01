@@ -36,7 +36,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               'الأشخاص الذين تضيفهم: الاسم، ورقم الهاتف وصلة القرابة والملاحظات إن أدخلتها.',
-              'المناسبات: العنوان والنوع والتاريخ والملاحظات.',
+              'المناسبات: العنوان والتاريخ والملاحظات.',
               'المعاملات: الشخص والمناسبة، وهل المبلغ دخل أم خرج، والمبلغ والتاريخ والملاحظة.',
               'إعداداتك: الاسم الذي يحيّيك به التطبيق، والعملة، واللغة، والمظهر.',
               'إذا ربطت حساب Google: البريد الإلكتروني للحساب، والاسم، ورابط الصورة الشخصية، ووقت آخر نسخة احتياطية.',
@@ -209,7 +209,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               'People you add: name, and the phone number, relationship and notes if you enter them.',
-              'Occasions: title, type, date and notes.',
+              'Occasions: title, date and notes.',
               'Transactions: the person, the occasion, whether money came in or went out, the amount, the date and a note.',
               'Your settings: the name the app greets you with, currency, language and appearance.',
               "If you link Google: the account's email address, name, profile photo link, and when the last backup was made.",
