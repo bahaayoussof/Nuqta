@@ -1,12 +1,36 @@
-# OpenWolf
+# Nuqta: instructions for Claude Code
 
-@.wolf/OPENWOLF.md
+Arabic-first Android app (Expo, React Native, TypeScript) that records money given and received at
+occasions. Local-first: the data is in SQLite on the phone, with an optional Google Drive backup.
+There is no server and no account. See `README.md` for setup and commands.
 
-This project uses OpenWolf for context management. Read and follow .wolf/OPENWOLF.md every session. Check .wolf/cerebrum.md before generating code. Check .wolf/anatomy.md before reading files.
+## Where the rules are
 
-## Development Workflow Rules
+| File | Covers | Loaded |
+|---|---|---|
+| `.claude/rules/git.md` | Git safety, branches, commit and PR messages, no `Co-Authored-By` | always |
+| `.claude/rules/security.md` | Secrets, user data, logs, Google access | always |
+| `.claude/rules/architecture.md` | Layers, folders, state, TypeScript, when to write an ADR | with `src/` files |
+| `.claude/rules/data.md` | Money, SQLite, migrations, backup and merge | with data files |
+| `.claude/rules/ui.md` | Components, tokens, icons, Arabic/RTL, texts | with UI files |
+| `.claude/rules/testing.md` | What to test, and how | with `tests/` and logic files |
+| `.claude/rules/release.md` | Versions, OTA updates, native changes | with release and native files |
 
-### Repository inspection: built-in tools only
+In these files, MUST and MUST NOT are mandatory; "Recommended" is a preference; "Needs confirmation"
+is not settled, so ask before relying on it. Add a rule to the one file that covers its topic, not here.
+
+## Which source wins
+
+1. `.specify/memory/constitution.md` is the top authority. Read it before substantial work.
+2. The specs are partly out of date. These still describe Supabase, sign-in, RLS or server sync, which
+   constitution 2.0.0 removed: `architecture.md`, `security.md`, `testing-strategy.md`, `product.md`,
+   `data-model.md`, specs 001–007 and 012, and the ADRs about them in `decisions.md` (ADR-002 is still
+   marked Accepted). `DESIGN.md` and `design-system.md` still name Lucide icons. Where a spec disagrees
+   with the constitution or the code, MUST NOT build from it: say so.
+3. New features go through the Spec Kit flow (`/speckit-specify` and on; constitution, Principle I).
+
+## Repository inspection: built-in tools only
+
 - Use the built-in Read, Grep and Glob tools exclusively for reading files, searching text,
   listing files and counting lines.
 - Do not use Bash commands containing `cd`, `grep`, `head`, `tail`, `wc`, `cat`, `sed`, `echo`,
@@ -16,28 +40,12 @@ This project uses OpenWolf for context management. Read and follow .wolf/OPENWOL
   `specify` CLI commands is allowed through Bash.
 - Do not modify permission settings or weaken security protections to work around prompts.
 
-## Words beside an icon
+## OpenWolf
 
-Use `IconWords` (`src/components/IconWords.tsx`), never a bare `Text`, so that Arabic sits on the
-icon's middle. See `specs/design-system.md`.
+@.wolf/OPENWOLF.md
 
-<!-- git-governance:begin -->
-## Git Workflow & Safety
+This project uses OpenWolf for context management. Read and follow .wolf/OPENWOLF.md every session.
+Check .wolf/cerebrum.md before generating code. Check .wolf/anatomy.md before reading files.
 
-Branch naming convention and Git write-action safety rules are defined in
-`.specify/memory/constitution.md` (Principle X — Agent Safety and Change Discipline; and the Git
-Branching Convention section). Read them before any Git-related work.
-
-Summary — full rules live in the constitution, not here:
-- Default integration branch: `master`. Never renamed to `main`.
-- Branch prefixes: `feature/<NNN>-<name>`, `fix/`, `hotfix/`, `chore/`, `refactor/`, `docs/`,
-  `test/`, `spike/`, `release/<version>`.
-- Exception: when I invoke `/speckit-specify` (new feature), the agent may create and switch to that
-  feature's branch `feature/<NNN>-<slug>` (naming per `.specify/extensions/git/git-config.yml`).
-  All other Git write operations still need my explicit request. Full wording: constitution Principle X.
-- Read-only Git commands (`status`, `diff`, `log`, `branch` listing) are always allowed.
-- Every Git write operation (add, commit, push, pull, merge, rebase, reset, stash, tag, branch
-  create/switch/rename/delete, PR create/merge, and anything else that mutates repo state) requires
-  the user's explicit request for that exact operation — never inferred from finishing a task,
-  phase, test run, or `/speckit-implement`.
-<!-- git-governance:end -->
+Only `OPENWOLF.md` is in Git; the other `.wolf/` files are local to one machine. Where they are
+missing (a fresh clone, a cloud session), skip the steps that need them and say so once.

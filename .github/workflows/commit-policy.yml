@@ -1,0 +1,55 @@
+name: Commit policy
+
+# Fails a pull request when any commit it brings in has "Co-Authored-By:" anywhere in its message,
+# whoever or whatever it names (.claude/rules/git.md). It checks every commit of the PR, merge
+# commits included, not only the latest one. Same test as the local hook, .githooks/commit-msg.
+#
+# It cannot see the commit that merging creates: GitHub writes that one after the checks pass. Leave
+# the trailer out of the merge or squash message by hand.
+#
+# The job's name, "No Co-Authored-By trailers", is the name to pick as a required check. Renaming it
+# breaks that setting.
+
+on:
+  pull_request:
+    # "edited" is there for a PR moved to another base branch, which changes its commits.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commit-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  no-co-authored-by:
+    name: No Co-Authored-By trailers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The whole history, so every commit of the PR and its base branch are here.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The base is the branch as it is now, not the event's base.sha: that one can be older, and
+      # commits merged from an up-to-date master would then count as this PR's.
+      - name: Check every commit of the pull request
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          RANGE="refs/remotes/origin/$BASE_REF..$HEAD_SHA"
+          COUNT=$(git rev-list --count "$RANGE")
+          BAD=$(git rev-list --regexp-ignore-case --extended-regexp \
+            --grep='co-authored-by[[:space:]]*:' "$RANGE")
+          if [ -n "$BAD" ]; then
+            echo "::error::Commits in this PR have Co-Authored-By in their message, which this repository does not allow. Remove it from their messages."
+            for SHA in $BAD; do
+              git log -1 --format='%h %s' "$SHA"
+            done
+            exit 1
+          fi
+          echo "Checked $COUNT commits: none has Co-Authored-By."

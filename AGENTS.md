@@ -22,6 +22,10 @@ Summary — full rules live in the constitution, not here:
   create/switch/rename/delete, PR create/merge, and anything else that mutates repo state) requires
   the user's explicit request for that exact operation — never inferred from finishing a task,
   phase, test run, or `/speckit-implement`.
+- Exception: when the user invokes `/speckit-specify` (new feature), the agent may create and switch to
+  that feature's branch `feature/<NNN>-<slug>`.
+- A commit message never has a `Co-Authored-By:` trailer, for any person, tool or model, and its
+  subject is `Area: what changed`. Full rule: `.claude/rules/git.md`.
 <!-- git-governance:end -->
 
 ## Folder structure
