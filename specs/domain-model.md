@@ -1,5 +1,8 @@
 # Domain Model
 
+> The money rules below are current. "Authenticated User" wording is older than ADR-029: there is no
+> account, and the User is the owner of the notebook on the phone.
+
 ## Entities
 
 - **User** — the authenticated account owner. All owned data is scoped to a User.
@@ -85,7 +88,7 @@ owes the user (`عنده` / `ليك فلوس`, green `received` family); zero = 
   Occasions have no "closed" state in MVP. See ADR-015.
 - **Multi-currency** — out of scope. MVP uses one preferred currency per user/profile (default
   EGP); transactions do not carry independent currencies. See ADR-013.
-- **Person deletion** — archive/soft-delete, not cascade-delete. See ADR-012.
+- **Person deletion** — deletes the person's transactions with them. See ADR-033.
 - **Transaction audit trail** — none in MVP; `created_at`/`updated_at` are sufficient. See
   ADR-014.
 - **Account deletion** — permanent deletion of owned data after explicit confirmation, no

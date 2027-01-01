@@ -254,7 +254,10 @@ Use one icon family only.
 
 Approved implementation direction:
 
-- Lucide React Native
+- Solar Icons, Broken style, Bold for the active tab (ADR-031)
+
+Where a line below names a Lucide icon, it means the matching Solar drawing
+(`specs/009-solar-icons/data-model.md`).
 
 Rules:
 

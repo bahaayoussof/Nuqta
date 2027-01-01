@@ -20,7 +20,7 @@ specifics are assumed here — they are filled in once the approved spec is copi
   has one.
 - No duplicate visual/component patterns — similar appearance does not justify a duplicated
   implementation (see below).
-- One icon family (Lucide React Native) — no mixing icon sets.
+- One icon family (Solar Icons, through `src/components/Icon.tsx`, ADR-031) — no mixing icon sets.
 - Badge radius = 4px.
 - Default surfaces have no visible border.
 - Subtle elevation for standalone surfaces (not borders).

@@ -10,7 +10,7 @@ as the visual source of truth, per `specs/design-system.md`).
 
 ## The constitution governs everything
 
-`.specify/memory/constitution.md` (v1.0.0) is the top-level authority. Every document in `/specs`,
+`.specify/memory/constitution.md` is the top-level authority. Every document in `/specs`,
 every feature spec/plan/tasks, and all code MUST remain consistent with it. If a conflict is found,
 the constitution wins and the inconsistent document must be corrected or flagged — never silently
 worked around.
@@ -55,7 +55,7 @@ amendment first.
 
 ## Planned Feature Order
 
-1. Authentication
+1. Authentication (removed since, ADR-029)
 2. Persons
 3. Occasions
 4. Transactions
@@ -74,8 +74,7 @@ respected.
   (it aggregates/surfaces all of them).
 - **Occasions** and **Transactions** link optionally (a transaction may exist without an
   Occasion — ADR-011, `specs/domain-model.md`).
-- **Authentication** is foundational — Persons/Occasions/Transactions/Settings all assume an
-  authenticated user exists.
+- There is no account or sign-in: every feature works on the notebook on the phone (ADR-029).
 
 ## Documents in this directory
 

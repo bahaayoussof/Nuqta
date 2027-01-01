@@ -1,5 +1,9 @@
 # Testing Strategy
 
+> **Partly out of date.** Constitution 2.0.0 removed Supabase, sign-in and server sync (ADR-029).
+> Out of date below: sign-in, sync, fake Supabase backends, RLS and account-deletion tests. The
+> current testing rules are in `.claude/rules/testing.md`.
+
 ## Unit tests (highest priority — Constitution Principle VII)
 
 - Balance calculation (`total_received - total_paid` and edge cases: zero, all-received,
