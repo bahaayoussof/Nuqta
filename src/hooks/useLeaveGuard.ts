@@ -7,21 +7,19 @@ import { BackHandler } from 'react-native';
  * (`onDirtyChange`, `useReportDirty`), the screen closes through `close`, and `sheet` goes to
  * `DiscardSheet`. A form with nothing changed closes at once. A save leaves by itself and never
  * asks.
- *
- * `inSheet`: the form is in a `BottomSheet`, whose own back press already calls `close`.
  */
-export function useLeaveGuard(leave: () => void, { inSheet = false } = {}) {
+export function useLeaveGuard(leave: () => void) {
   const [dirty, setDirty] = useState(false);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
-    if (!dirty || inSheet) return;
+    if (!dirty) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setAsking(true);
       return true;
     });
     return () => sub.remove();
-  }, [dirty, inSheet]);
+  }, [dirty]);
 
   return {
     onDirtyChange: useCallback((next: boolean) => {

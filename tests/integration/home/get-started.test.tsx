@@ -1,5 +1,5 @@
-// Home before and just after the first transaction (Zaki, Dec 29): the two first steps once the
-// tour is over, then the "Link account" line above the recent transactions while unlinked.
+// Home before and just after the first transaction (Zaki, Dec 29 and Jan 1): one step, record it;
+// then the "Link account" line above the recent transactions while unlinked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AccessibilityInfo, Animated, Dimensions, StyleSheet, Text } from 'react-native';
@@ -95,19 +95,6 @@ const tapCard = async () => {
   await act(async () => linkCard().props.onPress());
   await flush();
 };
-/** A step's button and whether it can be seen and pressed. */
-const step = (label: string) => {
-  const button = tree!.root.findAll(
-    (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
-  )[0];
-  let node = button.parent;
-  while (node && node.props.accessibilityElementsHidden === undefined) node = node.parent;
-  return {
-    press: () => act(() => button.props.onPress()),
-    hidden: node!.props.accessibilityElementsHidden,
-  };
-};
-
 beforeEach(async () => {
   await act(async () => {
     await i18n.changeLanguage('ar');
@@ -126,62 +113,39 @@ afterEach(async () => {
 });
 
 // The tour is drawn over Home: what is behind it is what stays when it ends.
-test('tour not over: the two steps are there behind it, not an empty list', async () => {
+test('tour not over: the step is there behind it, not an empty list', async () => {
   tour(false);
   dashboard([]);
   await show();
-  expect(texts()).toContain('خطوات البداية');
+  expect(texts()).toContain('ابدأ من هنا');
   expect(texts()).not.toContain(i18n.t('home:recent.title'));
 });
 
-test('no transactions: two steps, the person first', async () => {
-  tour(true);
-  dashboard([]);
-  await show();
-  expect(texts()).toContain('خطوات البداية');
-  expect(texts()).toContain('0 من 2');
-  expect(texts()).not.toContain(i18n.t('home:recent.title'));
-  expect(linkCard()).toBeUndefined();
-  expect(step('سجّل').hidden).toBe(true);
-  expect(step('ضيف').hidden).toBe(false);
-  step('ضيف').press();
-  expect(mockPush).toHaveBeenCalledWith('/person/new');
-});
-
-test('a person added: the transaction is the step now', async () => {
-  mockPeople = 1;
-  tour(true);
-  dashboard([]);
-  await show();
-  expect(texts()).toContain('1 من 2');
-  expect(step('ضيف').hidden).toBe(true);
-  expect(step('سجّل').hidden).toBe(false);
-  step('سجّل').press();
-  // The form opens once its reads land (`useOpenScreen`).
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
-  expect(mockPush).toHaveBeenCalledWith('/transaction/new');
-});
-
-/** How visible each step's dot is: the fade of the layer its ring is on. */
-const dots = () =>
-  tree!.root
-    .findAll((n) => n.props.testID === 'get-started-dot' && typeof n.type === 'string')
-    .map((dot) => {
-      let node = dot.parent!;
-      // The layer is the 22 dp box; the dot itself is smaller.
-      while (StyleSheet.flatten(node.props.style)?.width !== 22) node = node.parent!;
-      return StyleSheet.flatten(node.props.style).opacity;
-    });
-
-test.each([
-  [0, [1, 0]],
-  [1, [0, 1]],
-])('%i person: the green dot shows in the current step’s ring alone', async (people, seen) => {
+test.each([0, 1])('no transactions, %i person: one step, record the first one', async (people) => {
   mockPeople = people;
   tour(true);
   dashboard([]);
   await show();
-  expect(dots()).toEqual(seen);
+  expect(texts()).toContain('ابدأ من هنا');
+  expect(texts()).toContain('سجّل أول معاملة');
+  expect(texts()).not.toContain('ضيف شخص');
+  expect(texts()).not.toContain(i18n.t('home:recent.title'));
+  expect(linkCard()).toBeUndefined();
+  // One green dot.
+  expect(
+    tree!.root.findAll((n) => n.props.testID === 'get-started-dot' && typeof n.type === 'string'),
+  ).toHaveLength(1);
+  await act(() =>
+    tree!.root
+      .find(
+        (n) =>
+          n.props.testID === 'get-started-transaction' && typeof n.props.onPress === 'function',
+      )
+      .props.onPress(),
+  );
+  // The form opens once its reads land (`useOpenScreen`).
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
+  expect(mockPush).toHaveBeenCalledWith('/transaction/new');
 });
 
 test.each([
@@ -200,7 +164,7 @@ test('a notebook with transactions: no steps; the card only while unlinked', asy
   tour(true);
   dashboard([TX]);
   await show();
-  expect(texts()).not.toContain('خطوات البداية');
+  expect(texts()).not.toContain('ابدأ من هنا');
   expect(texts()).toContain('اربط دفترك بحسابك');
   expect(texts()).toContain('تسجيل');
   expect(texts().indexOf('تسجيل')).toBeLessThan(texts().indexOf(i18n.t('home:recent.title')));

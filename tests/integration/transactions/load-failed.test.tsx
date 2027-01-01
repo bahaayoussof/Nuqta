@@ -103,7 +103,7 @@ test('new transaction: people that could not be read are not "no people yet"', a
     .mockRejectedValue(new Error('disk'));
   await show(<NewTransactionScreen />);
   expect(texts()).toContain(t('form.loadFailed'));
-  expect(texts()).not.toContain(t('noPersons.title'));
+  expect(tree!.root.findAll((n) => n.props?.keyboardType === 'decimal-pad')).toEqual([]);
 
   read.mockRestore();
   await pressRetry();

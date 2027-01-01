@@ -27,8 +27,6 @@ import type { PersonsErrorKey } from './usePersons';
  */
 export interface PersonFormProps {
   initialValues?: PersonFormValues;
-  /** Adding: the name to start with (typed in the person picker's search). */
-  initialName?: string;
   /**
    * The people already in the notebook: a name or phone one of them has gets a hint under its field.
    * Only a hint, since two people can share a name. `selfId`: the person being edited.
@@ -40,8 +38,6 @@ export interface PersonFormProps {
   errorKey: PersonsErrorKey | null;
   /** Told whether the form holds changes that are not saved (`useLeaveGuard`). */
   onDirtyChange?: (dirty: boolean) => void;
-  /** In the sheet over a transaction: the fields and the save button only (Zaki, Dec 24). */
-  inSheet?: boolean;
 }
 
 const NO_PEOPLE: readonly Person[] = [];
@@ -80,14 +76,12 @@ function LiveHero({
 
 export function PersonForm({
   initialValues,
-  initialName,
   people = NO_PEOPLE,
   selfId,
   onSubmit,
   pending,
   errorKey,
   onDirtyChange,
-  inSheet = false,
 }: PersonFormProps) {
   const { t } = useTranslation('persons');
   // Editing: the stored name saves unchanged even when it breaks the name rule (lib/names).
@@ -98,7 +92,7 @@ export function PersonForm({
   );
   const { control, handleSubmit, setValue } = useForm<PersonFormValues, unknown, PersonInput>({
     ...options,
-    defaultValues: initialValues ?? emptyPersonValues(initialName),
+    defaultValues: initialValues ?? emptyPersonValues(),
   });
   const { isDirty, isSubmitSuccessful, submitCount } = useFormState({ control });
   useReportDirty(isDirty, onDirtyChange);
@@ -115,12 +109,7 @@ export function PersonForm({
 
   return (
     <FormScreen
-      inSheet={inSheet}
-      hero={
-        inSheet ? undefined : (
-          <LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />
-        )
-      }
+      hero={<LiveHero control={control} noteOpen={noteOpen} onNoteOpenChange={onNoteOpenChange} />}
       heroHeight={formHeroHeight(hasNote, noteOpen)}
       saveLabel={t('form.save')}
       onSave={handleSubmit(onSubmit)}

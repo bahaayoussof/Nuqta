@@ -1,4 +1,4 @@
-// The current step's dot on Home (Zaki, Dec 30): it fades in as slowly as it fades out, every time.
+// The step's dot on Home (Zaki, Dec 30): it fades in as slowly as it fades out, every time.
 import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 const pass = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
-/** How visible the first step's dot is now, read off its animated value. */
+/** How visible the step's dot is now, read off its animated value. */
 const opacity = () => {
   const [dot] = tree!.root.findAll(
     (n) => n.props.testID === 'get-started-dot' && typeof n.type !== 'string',
@@ -41,7 +41,7 @@ const opacity = () => {
 
 test('a slow fade in and a slow fade out, the second time round too', async () => {
   await act(async () => {
-    tree = create(<GetStarted hasPerson={false} onAddPerson={jest.fn()} onRecord={jest.fn()} />);
+    tree = create(<GetStarted onRecord={jest.fn()} />);
   });
   const seen: number[] = [];
   let at = 0;

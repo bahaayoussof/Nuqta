@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +26,6 @@ import { useAddFromHere } from '@/features/home/useAddFromHere';
 import { useDashboard } from '@/features/home/useDashboard';
 import { HomeTour } from '@/features/onboarding/HomeTour';
 import { useTourDone } from '@/features/onboarding/SectionTour';
-import { personsCountsQueryOptions } from '@/features/persons/usePersons';
 import { markHomeShown } from '@/features/startup/afterHome';
 import { UpdateSheet, useHomeBusy } from '@/features/updates/UpdateSheet';
 
@@ -39,7 +37,7 @@ const ADDS: { key: 'transaction' | 'person' | 'occasion'; icon: IconName; href: 
 
 /**
  * Home dashboard (008, DESIGN.md §25): hero (ليك / عليك, owner 2026-12-17), then the recent
- * transactions, or the two first steps while there are none. No net balance and no monthly chart
+ * transactions, or the first step while there are none. No net balance and no monthly chart
  * on Home. Every action is navigation (FR-009) but one: linking a Google account, from its card.
  */
 export default function HomeScreen() {
@@ -70,15 +68,14 @@ export default function HomeScreen() {
   const [adding, setAdding] = useState(false);
   const busy = useHomeBusy(Boolean(error));
   const { link } = useBackupActions();
-  // Before the first transaction the two steps stand in for the list, behind the tour too.
+  // Before the first transaction the first step stands in for the list, behind the tour too.
   const noTransactions = recent.length === 0;
   const { data: tourDone } = useTourDone('home');
-  const { data: personCounts, isPending: countingPersons } = useQuery(personsCountsQueryOptions);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const summaryRef = useRef<ViewInstance>(null);
   const addRef = useRef<ViewInstance>(null);
   const addFromHere = useAddFromHere(!loading && !error && recent.length === 0);
-  // Beside the two steps the + stays plain (Zaki, Dec 29, 128-timeline-card.gif).
+  // Beside the first step the + stays plain (Zaki, Dec 29, 128-timeline-card.gif).
   const showsSteps = !loading && !error && noTransactions && tourDone === true;
 
   let body;
@@ -99,13 +96,7 @@ export default function HomeScreen() {
       </View>
     );
   } else if (noTransactions) {
-    body = countingPersons ? null : (
-      <GetStarted
-        hasPerson={(personCounts?.all ?? 0) > 0}
-        onAddPerson={() => router.push('/person/new' as Href)}
-        onRecord={() => open('/transaction/new')}
-      />
-    );
+    body = <GetStarted onRecord={() => open('/transaction/new')} />;
   } else {
     body = (
       <>
