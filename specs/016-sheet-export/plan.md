@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/016-sheet-export/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `16be84a`, not work to be done. The only open work is the follow-up at the end, which belongs to other branches. The choices behind the code are in [research.md](research.md).
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `16be84a`, not work to be done. The follow-up at the end was done afterwards, and the flows and errors below describe the code after it (#213). The choices behind the code are in [research.md](research.md).
 
 ## Summary
 
@@ -31,12 +31,12 @@ The export reads every record from the notebook, arranges them as tables, writes
 
 **Storage**:
 
-| What              | Where                                                                        |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Records           | SQLite, read only                                                            |
-| Remembered folder | AsyncStorage, `nuqta.exportFolder`                                           |
-| Exported file     | The user's folder                                                            |
-| Share copy        | `notebook-share` in the app's cache, deleted at the next share or on closing |
+| What              | Where                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Records           | SQLite, read only                                                                                  |
+| Remembered folder | AsyncStorage, `nuqta.exportFolder`                                                                 |
+| Exported file     | The user's folder                                                                                  |
+| Share copy        | `notebook-share` in the app's cache, deleted at the next share, on closing, or by "Delete account" |
 
 **Testing**: Jest. The service tests run on real SQLite with a simulated folder, and read the file back through the import. Two fixtures were saved again by LibreOffice. The Kotlin module has no automated tests.
 
@@ -53,7 +53,7 @@ The export reads every record from the notebook, arranges them as tables, writes
 - The import reads this file, so a change to tab names or headers must be checked against `workbookTables.ts` and `plan.ts`.
 - A change to the folder-name module or `expo-sharing` needs a new APK. The TypeScript side can go out as an OTA update.
 
-**Scale/Scope**: 4 feature files, 1 service file, 1 native module, and one row in Settings
+**Scale/Scope**: 4 feature files, 2 service files, 1 native module, and one row in Settings
 
 ## Constitution Check
 
@@ -67,7 +67,7 @@ _Checked on 2027-01-02 against constitution 2.2.0, after the fact, and again aft
 | IV. Security            | Not met as written    | It allows data to leave the phone only through the Drive backup. The owner will amend it (see Follow-up). Files go only where the user saves or sends them. |
 | V. Design System        | Met                   | Shared `BottomSheet`, `Button`, `Card`, `FadeIn`, `Icon`, `IconWords` and `SettingsRow`.                                                                    |
 | VI. Arabic/RTL          | Met                   | Screen texts are in `ar/settings.json` and `en/settings.json`. The file's own words are in `NOTEBOOK_COPY`, in both languages.                              |
-| VII. Tests              | Met, with a gap       | The file, the folder handling and the sheet's states are tested. Closing the folder picker after a failure is not (Findings 1 and 2).                       |
+| VII. Tests              | Met                   | The file, the folder handling and the sheet's states are tested, also closing the folder picker after a failure (#213).                                     |
 | VIII. Boundaries        | Met, with a deviation | The screen uses a hook, and the service reads the store. The service also takes functions from the feature folder, the opposite of the usual direction.     |
 | IX. Scope               | Met                   | No server and no scheduled export.                                                                                                                          |
 | X. Agent Safety         | Met for this document | Documentation only.                                                                                                                                         |
@@ -94,7 +94,8 @@ specs/016-sheet-export/
 modules/folder-name/             # native: the name Android shows for a folder
 
 src/services/sheetExport/
-└── sheetExportService.ts        # read, save, share, open, and the error type
+├── sheetExportService.ts        # read, save, share, open, and the error type
+└── shareDir.ts                  # the cache folder of the share copy
 
 src/features/sheetExport/
 ├── NotebookSheet.tsx            # the hook behind the Settings row, and the sheet
@@ -117,24 +118,27 @@ tests/fixtures/sheetExport/      # files saved again by LibreOffice, Arabic and 
 
 ## How the main flows run
 
-**Export with a remembered folder**: read → build the file → save in the folder → saved sheet. When the save fails: forget the folder → open the picker → read and build again → save there.
+**Export with a remembered folder**: read → build the file → save in the folder → saved sheet. When the folder is gone or no longer allowed: forget it → open the picker → read and build again → save there. If the picker is closed, the failed sheet shows. Any other failure goes straight to the failed sheet, and the folder stays remembered.
 
 **Export with no folder, or "Change"**: open the picker → read → build → save → remember the folder. Closing the picker ends the export with no result.
 
-**"Try again" after a failed save**: the same folder, with no picker, when it still exists. Otherwise it goes on as an ordinary export.
+**"Try again" after a failed save**: the same folder, with no picker, when it still exists. Otherwise the picker opens.
 
-**What the sheet shows**: the service reports each step as it starts. The first one opens the sheet. Each line stays for its 700 ms, then the sheet changes to saved or failed. A closed picker reports no result, which is the cause of Findings 1 and 2.
+**What the sheet shows**: the service reports each step as it starts. The first one opens the sheet. Each line stays for its 700 ms, then the sheet changes to saved or failed. A closed picker changes nothing on a sheet that is already up; the last result is cleared only when a new save starts.
+
+**A save that fails halfway**: the file is made before it is filled, so the service deletes it. An earlier export is never touched.
 
 ### Errors
 
-| Code           | When                                                           | What the user sees                                                                   |
-| -------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `read_failed`  | The notebook could not be read, or the file could not be built | "Nuqta couldn't read your notebook", with "Try again"                                |
-| `write_failed` | The picker failed, or saving in the chosen folder failed       | "Not saved in …", with "Pick another folder", and "Try again" when a folder is known |
-| (none)         | Saving in the remembered folder failed                         | The folder picker opens, with no message                                             |
-| (none)         | The user closed the picker                                     | Nothing, except after a failure (Findings 1 and 2)                                   |
+| Code           | When                                                                                                            | What the user sees                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `read_failed`  | The notebook could not be read, or the file could not be built                                                  | "Nuqta couldn't read your notebook", with "Try again"                                           |
+| `storage_full` | Android says there is no room, or less is left than the file needs                                              | "Not saved in …" and "Device storage is full…", with both buttons                               |
+| `write_failed` | The picker failed, saving failed for another reason, or the remembered folder is gone and the picker was closed | "Not saved in …", with "Pick another folder", and "Try again" when the folder can be used again |
+| (none)         | The remembered folder is gone or no longer allowed                                                              | The folder picker opens                                                                         |
+| (none)         | The user closed the picker with no save started                                                                 | Nothing: the sheet or Settings stays as it was                                                  |
 
-None of them is reported to Sentry (Finding 8).
+Unexpected ones go to Sentry as `sheet export: <step> failed (<kinds of error>)` with the place in the app's code. Android's own message is left out, because it can hold the file's or the folder's name. A full phone, a lost folder and a closed picker are not reported.
 
 ## Complexity Tracking
 
@@ -144,12 +148,12 @@ None of them is reported to Sentry (Finding 8).
 | Principle IV: data leaves the phone by export | The user asks for it each time. The constitution was not updated when the export was added | None; the owner will amend the constitution |
 | A native module only to read a folder's name  | `expo-file-system` reads the name from the address, which is a number for Downloads (#193) | "The folder you picked", as #188 did        |
 
-## Follow-up (not part of this branch)
+## Follow-up
 
-These are the owner's decisions of 2027-01-02. The fixes are tasks T020 to T024 in [tasks.md](tasks.md), and how to do each one is not decided here.
+These are the owner's decisions of 2027-01-02. The fixes are tasks T020 to T025 in [tasks.md](tasks.md).
 
-- **One pull request**: findings 1, 2 and 3.
-- **Another pull request**: findings 5 and 6. Finding 5 changes the policy inside the app only. The web page waits until before the app is published on Google Play, so until then the two will differ. The note at the top of `privacyPolicy.ts`, which says to change them together, must allow for that.
+- **Findings 1, 2, 3 and 8**: done in #213.
+- **Findings 5 and 6**: done in the same pull request, as a commit of their own. Finding 5 changes the policy inside the app only. The web page waits until before the app is published on Google Play, so until then the two will differ. The note at the top of `privacyPolicy.ts` says so.
 - **Later changes, not yet placed in a pull request**: the constitution's Principle IV, the line about exported files in the "Delete account" sheet, and the currency in the file.
 - **Before the next release**: the phone tester exports to a folder inside Downloads and checks its name.
 - **With the import's fixes**: a decision on finding 4.

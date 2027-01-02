@@ -1,7 +1,8 @@
 // From the published policy page (bahaa.qzz.io/nuqta/privacy/, nuqta-site.zip, Dec 17), with the crash
-// report and update section added Dec 24 (audit #2), and the device code Dec 27 (1.2.0). The page
-// needs the same text.
-// Keep the two in step: change the page and this file together. Links are written [text](url).
+// report and update section added Dec 24 (audit #2), the device code Dec 27 (1.2.0), and the sheet
+// export Jan 2. The page doesn't have these yet: Zaki brings it in line before Nuqta goes on Google
+// Play (spec 016, Clarifications). After that, change the page and this file together.
+// Links are written [text](url).
 import type { PrivacyPolicy } from './privacyPolicyTypes';
 
 export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
@@ -22,7 +23,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               'دفترك محفوظ على موبايلك. ليس لدينا أي خوادم، ولا يصلنا دفترك ولا بيانات حسابك على Google. ما قد يصلنا ثلاثة أشياء فقط: رسالة تختار أنت إرسالها لنا من صفحة التواصل في التطبيق، وتقرير تقني قصير إذا حدث خطأ في التطبيق، وإشارة عند فتحه فيها إصدار التطبيق ورمز يمثّل موبايلك لنعرف عدد الأجهزة.',
-              'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد اسمه «Nuqta» داخل Google Drive الخاص بك. المجلد ظاهر لك في Drive، ولا يكتب التطبيق في أي مكان غيره. لا نستطيع نحن الاطلاع عليه.',
+              'إذا ربطت Google Drive، يحفظ التطبيق نسخًا من دفترك في مجلد اسمه «Nuqta» داخل Google Drive الخاص بك. المجلد ظاهر لك في Drive، ولا يكتب التطبيق في أي مكان غيره في Drive. لا نستطيع نحن الاطلاع عليه.',
               'لا يحتوي نُقْطَة على إعلانات، ولا يتتبع ما تفعله داخل التطبيق. تفاصيل ما يُرسله عن الأعطال والتحديثات في قسم «تقارير الأعطال والتحديثات».',
               'يمكنك حذف حسابك وكل بياناتك في أي وقت من «حذف الحساب» في آخر الإعدادات.',
             ],
@@ -45,7 +46,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           },
           {
             kind: 'p',
-            text: 'تبقى هذه البيانات على الموبايل. يستبعد التطبيق دفتره من النسخ الاحتياطي التلقائي في أندرويد ومن النقل بين الأجهزة، فلا يُنسخ خارج الموبايل إلا عبر النسخ الاحتياطي على Google Drive داخل التطبيق، إذا فعّلته.',
+            text: 'تبقى هذه البيانات على الموبايل. يستبعد التطبيق دفتره من النسخ الاحتياطي التلقائي في أندرويد ومن النقل بين الأجهزة، فلا يخرج من الموبايل إلا بطريقتين، وكلتاهما بيدك: النسخ الاحتياطي على Google Drive داخل التطبيق، إذا فعّلته، وملف تحفظه أو ترسله بنفسك.',
           },
           {
             kind: 'p',
@@ -95,6 +96,10 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'p',
             text: 'بيانات دفترك لا تصل إلينا أصلًا، ولا نبيع أي بيانات ولا نؤجرها ولا ننقلها لأحد، بما فيها رسائل التواصل. يتصل التطبيق بخدمة Google فقط بعد أن تربط حسابك، لإجراء النسخ الاحتياطي الذي طلبته وعرض اسم حسابك وصورته. ويتصل بخدمات Sentry وExpo وGitHub للأعطال والتحديثات وعدّ الأجهزة فقط، كما هو موضح في القسم التالي.',
           },
+          {
+            kind: 'p',
+            text: 'عندما تستخدم «تصدير الشيت»، ينشئ التطبيق على موبايلك ملف Excel فيه الأشخاص وأرقام هواتفهم، والمعاملات، والمناسبات، والملاحظات، ويحفظه في المجلد الذي تختاره. الملف غير محمي بكلمة مرور، فيستطيع قراءته كل من يمكنه فتحه. وإذا ضغطت «شارك»، يذهب إلى التطبيق الذي تختاره ويخضع لسياسة الخصوصية الخاصة به. لا يصل إلينا هذا الملف.',
+          },
         ],
       },
       {
@@ -119,7 +124,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             items: [
               'على الموبايل: يبقى دفترك حتى تمسحه. عند حذف شخص أو مناسبة أو معاملة، يُمسح من الموبايل ولا يدخل في النسخ الاحتياطية الجديدة. إذا حذفت شخصًا واحتفظت بمعاملاته، يبقى اسمه فقط مع هذه المعاملات. لمسح كل شيء من الموبايل، استخدم «حذف الحساب» الموضح أدناه، أو احذف التطبيق، أو افتح إعدادات أندرويد > التطبيقات > نُقْطَة > مساحة التخزين > محو مساحة التخزين (قد تختلف الأسماء حسب الموبايل).',
               'تسجيل الخروج: من الإعدادات > الحساب > «تسجيل الخروج». يطلب التطبيق من Google إلغاء وصوله إلى Drive، ويزيل بيانات حسابك من التطبيق. يبقى دفترك على الموبايل، وتبقى نسخك في Drive.',
-              'حذف الحساب: اضغط «حذف الحساب» في آخر الإعدادات، ثم اضغط مطولًا على «احذف حسابي» لمدة ثانيتين. إن كنت مسجلًا بحساب Google، يحذف التطبيق مجلد «Nuqta» ونسخك فيه من Drive نهائيًا، ويطلب من Google إلغاء وصوله. ثم يمسح دفترك وكل بيانات التطبيق من الموبايل، ما عدا اختيارك للغة والمظهر. لا يمكن التراجع عن الحذف.',
+              'حذف الحساب: اضغط «حذف الحساب» في آخر الإعدادات، ثم اضغط مطولًا على «احذف حسابي» لمدة ثانيتين. إن كنت مسجلًا بحساب Google، يحذف التطبيق مجلد «Nuqta» ونسخك فيه من Drive نهائيًا، ويطلب من Google إلغاء وصوله. ثم يمسح دفترك وكل بيانات التطبيق من الموبايل، ما عدا اختيارك للغة والمظهر. أما الملفات التي صدّرتها فتبقى حيث حفظتها، وحذفها بيدك. لا يمكن التراجع عن الحذف.',
               'النسخ الأقدم: يحتفظ التطبيق بآخر 3 نسخ في Drive، فقد تبقى فيها بيانات حذفتها حتى تحل محلها نسخ أحدث. لإزالتها فورًا، احذف نسخ نُقْطَة من Drive كما في الخطوة التالية.',
               'النسخ في Drive: «حذف الحساب» يحذفها لك. ولحذفها بنفسك مع الإبقاء على حسابك، احذف مجلد «Nuqta» من Google Drive ثم أفرغ سلة المهملات. تخضع البيانات المحذوفة من Drive لمواعيد الحذف لدى Google.',
               'يمكنك إلغاء وصول التطبيق في أي وقت من حساب Google عبر [myaccount.google.com/permissions](https://myaccount.google.com/permissions).',
@@ -195,7 +200,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'list',
             items: [
               "Your notebook is kept on your phone. We don't run any servers, and we never receive your notebook or your Google account data. Only three things can reach us: a message you choose to send from the app's contact page, a short technical report when the app hits an error, and a signal when the app opens with its version and a code that stands for your phone, so we know how many phones use it.",
-              'If you link Google Drive, the app saves copies of your notebook in a folder named "Nuqta" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else. We can\'t see it.',
+              'If you link Google Drive, the app saves copies of your notebook in a folder named "Nuqta" in your own Google Drive. You can see the folder in Drive, and the app writes nowhere else in your Drive. We can\'t see it.',
               'Nuqta has no ads and doesn\'t track what you do in the app. What it sends about errors and updates is described under "Crash reports and updates".',
               'You can delete your account and all your data at any time with Delete account at the bottom of Settings.',
             ],
@@ -218,7 +223,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           },
           {
             kind: 'p',
-            text: "This data stays on the phone. The app excludes its notebook from Android's automatic backup and from phone-to-phone transfer, so it leaves the phone only through Nuqta's own Google Drive backup, if you turn it on.",
+            text: "This data stays on the phone. The app excludes its notebook from Android's automatic backup and from phone-to-phone transfer, so it leaves the phone in two ways only, both up to you: Nuqta's own Google Drive backup, if you turn it on, and a file you save or send yourself.",
           },
           {
             kind: 'p',
@@ -271,6 +276,10 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             kind: 'p',
             text: "Your notebook data never reaches us, and we don't sell, rent or transfer any data to anyone, support messages included. The app talks to Google only after you link your account, to run the backup you asked for and to show your account's name and photo. It talks to Sentry, Expo and GitHub only for errors, updates and counting phones, as described in the next section.",
           },
+          {
+            kind: 'p',
+            text: 'When you use "Export to a sheet", the app makes an Excel file on your phone with your people and their phone numbers, transactions, occasions and notes, and saves it in the folder you pick. The file has no password, so anyone who can open it can read it. If you press Share, it goes to the app you choose, under that app\'s own privacy policy. We never receive this file.',
+          },
         ],
       },
       {
@@ -295,7 +304,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
             items: [
               "On your phone: your notebook stays until you erase it. When you delete a person, occasion or transaction, it's removed from the phone and left out of new backups. If you delete a person but keep their transactions, only that person's name stays with those transactions. To erase everything from the phone, use Delete account, described below, or uninstall Nuqta, or open Android Settings > Apps > Nuqta > Storage > Clear storage (names vary by phone).",
               'Signing out: in Nuqta, open Settings > Account > Sign out. The app asks Google to end its access to your Drive and removes your account details from the app. Your notebook stays on the phone and your backups stay in Drive.',
-              'Deleting your account: in Nuqta, tap Delete account at the bottom of Settings, then hold "Delete account" for 2 seconds. If you\'re signed in with Google, the app permanently deletes the "Nuqta" folder and your backups in it from Drive, and asks Google to end its access. It then erases your notebook and all app data from the phone, except your language and appearance choices. This can\'t be undone.',
+              'Deleting your account: in Nuqta, tap Delete account at the bottom of Settings, then hold "Delete account" for 2 seconds. If you\'re signed in with Google, the app permanently deletes the "Nuqta" folder and your backups in it from Drive, and asks Google to end its access. It then erases your notebook and all app data from the phone, except your language and appearance choices. Files you exported stay where you saved them, and deleting those is up to you. This can\'t be undone.',
               "Older backups: the app keeps the 3 newest backups in Drive, so data you deleted can stay in them until newer backups replace them. To remove it right away, delete Nuqta's backups from Drive as described next.",
               'Backups in Drive: Delete account removes them for you. To remove them yourself and keep your account, delete the "Nuqta" folder from Google Drive, then empty the bin. Data deleted from Drive follows Google\'s own deletion timeline.',
               "You can remove the app's access at any time from your Google account at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).",
