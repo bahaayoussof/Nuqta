@@ -54,6 +54,7 @@ Commit `d854b17` (the `drive.file` scope, the visible `Nuqta` folder, backup hea
 | #180             | 2026-12-31     | The conflict sheet says what Drive's copy holds and warns before it is lost                                                                        |
 | #201, #202       | 2027-01-01     | Notebook format 5 and 6, which are also the backup format                                                                                          |
 | #205             | 2027-01-01     | ADR-029 records the decision                                                                                                                       |
+| #218             | Not merged yet | Findings 1, 2, 5 and 6: backups of any size, retries on every return, the permission warning, and what "Delete account" leaves on Drive            |
 
 The feature was released through #54 (1.0.0), #78 (1.0.1), #127 (1.1.0) and #177 (1.2.0). Pull requests that only moved files or changed shared styling (#41, #93, #163, #173, #185, #191, #192 and similar) are left out.
 
@@ -82,7 +83,7 @@ The owner reviewed this spec and answered its open questions. Where the history 
 - Q: Should the user be able to restore an older backup? → A: Owner decision: no, only the newest with data, as today (FR-021).
 - Q: What should "Delete account" do with the Drive backups (Finding 2)? → A: Owner decision: the app deletes them itself whenever an account is linked, as today. With no linked account it cannot reach them, so the sheet says that a backup on Drive stays there and how to delete it (FR-039).
 - Q: Should the three backups be shared by all phones on the account? → A: Owner decision: yes, as today (FR-015).
-- Findings 1, 2, 5 and 6 are to be fixed later, in a separate branch and pull request. The other findings stay listed, with no fix planned.
+- Findings 1, 2, 5 and 6 are to be fixed in a separate branch and pull request, which is #218. The other findings stay listed, with no fix planned.
 
 ## User Scenarios & Testing _(mandatory)_
 

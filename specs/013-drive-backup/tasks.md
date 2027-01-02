@@ -10,7 +10,7 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 **Tests**: The test files named here exist. They were not run while writing this list.
 
-**Update 2027-01-02**: T035 to T038 were done afterwards in #218, with their tests run. They are not yet tried on a phone.
+**Update 2027-01-02**: T035 to T038, which the note above calls open, were done afterwards in #218, with their tests run. They are not yet tried on a phone.
 
 ## Format: `[ID] [Story] Description (pull requests)`
 
@@ -32,7 +32,7 @@ The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 con
 - [x] T003 Error codes and their texts in `src/services/backup/errors.ts`, with only real network failures counted as offline (#39, #69)
 - [x] T004 Device state in `src/services/backup/deviceState.ts`: account and Drive ids in SecureStore, the rest in AsyncStorage, a stable installation id, and "sign in again" when the account cannot be read (#39, #66, #100, #160)
 - [x] T005 Scopes, accounts and in-memory tokens in `src/services/backup/googleAuth.ts` (#39, `d854b17`, #98)
-- [x] T006 Drive client in `src/services/backup/driveClient.ts`: one `Nuqta` folder, lists read to the end, upload in parts, 50 MiB download limit, time limits and checksums (#39, `d854b17`, #66, #69, #100, #159)
+- [x] T006 Drive client in `src/services/backup/driveClient.ts`: one `Nuqta` folder, lists read to the end, upload in parts, 50 MiB download limit (removed in T035), time limits and checksums (#39, `d854b17`, #66, #69, #100, #159)
 - [x] T007 Snapshot, staging and checks in `src/services/backup/storeFiles.ts` and `src/services/db/dbFiles.ts` (#39, #69, #91, #95)
 - [x] T008 One backup action at a time in `src/services/backup/backupQueue.ts`, with app updates waiting for it (#39, #91)
 - [x] T009 Network state without a request in `src/services/backup/connectivity.ts` (#69)
@@ -110,6 +110,7 @@ From the owner, 2027-01-02, for version 1.2.0:
 | Restore                                           | Not confirmed                  |
 | Merge                                             | Not confirmed                  |
 | Signing out on one phone stops backups on another | Not verified; needs two phones |
+| The fixes of #218                                 | Not tried                      |
 
 ---
 
