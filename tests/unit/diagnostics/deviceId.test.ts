@@ -13,6 +13,7 @@ const kotlin = read(
 test('sentry-android is the version whose install id file was checked', () => {
   // If this fails after an upgrade: open io.sentry.android.core.Installation and Scope.startSession
   // in the new version's sources. Sessions must still take their id from filesDir/INSTALLATION.
+  // Check the folders in src/services/diagnostics/waitingReports.ts too.
   const gradle = read('node_modules/@sentry/react-native/android/build.gradle');
   expect(gradle).toContain("def sentryAndroidVersion = '8.67.0'");
   expect(kotlin).toContain('private const val SENTRY_ID_FILE = "INSTALLATION"');

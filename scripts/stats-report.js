@@ -1,8 +1,9 @@
 // Nuqta's user numbers on Telegram, for .github/workflows/stats-report.yml.
 //   node scripts/stats-report.js            sends the report
 //   node scripts/stats-report.js chat-id    tells whoever messaged the bot their chat id
-// Phones come from Sentry's release health (the random number each install sends when the app
-// opens; debug builds send nothing). Downloads come from the APKs on this repository's Releases.
+// Phones come from Sentry's release health (the code each phone sends when the app opens, a hash of
+// its Android ID since 1.2.0; debug builds and Nuqta Dev send nothing since spec 018, T022, and
+// older ones are still counted). Downloads come from the APKs on this repository's Releases.
 //
 // The repository is public, so its Actions logs are too: nothing here prints a number, a chat id,
 // a token or a response body. Errors say which service refused and with which status, no more.

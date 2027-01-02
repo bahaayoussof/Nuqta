@@ -18,9 +18,9 @@
 
 ## 3. A list of what may stay, not of what must go
 
-- **Decision**: Of the groups of facts in a report, only five may stay: the system, the phone, the app, the runtime and the language settings.
-- **Rationale**: The comment says a report may carry "the device and the app, never record data" (`sentry.ts:60`). The phone's group also holds its id and more (Finding 4).
-- **Alternatives considered**: None recorded.
+- **Decision**: A report from the app code keeps only listed fields of five groups: the system, the phone, the app, the runtime and the language settings. Labels have a list too (#217). Before, the five groups stayed whole.
+- **Rationale**: The owner wants only what helps to fix a fault, and a list of what stays also keeps out what an upgrade adds.
+- **Alternatives considered**: Naming every fact in the policy and removing none, which was this pull request's first version. A list of what to remove, which an upgrade would outgrow.
 
 ## 4. Taps are dropped whole
 
@@ -37,7 +37,7 @@
 ## 6. A test that stops an upgrade
 
 - **Decision**: A test fails when Sentry's Android library isn't 8.67.0.
-- **Rationale**: The id depends on a file that the library doesn't promise to keep (`deviceId.test.ts`).
+- **Rationale**: The id, and deleting the waiting reports, depend on files that the library doesn't promise to keep (`deviceId.test.ts`).
 - **Alternatives considered**: None recorded.
 
 ## 7. Held at 8.39.0
@@ -52,11 +52,11 @@
 - **Rationale**: They aren't bugs and would bury the real ones (`sentry.ts:132`). The narrower rule keeps bugs from hiding as "no internet" (`e3f4d00`, `3ec751e`).
 - **Alternatives considered**: None recorded.
 
-## 9. Test builds are switched off by a setting
+## 9. Sentry isn't started in test builds
 
-- **Decision**: `enabled: false` in debug builds and in Nuqta Dev.
-- **Rationale**: Their noise would hide real crashes (`sentry.ts:114`, #162).
-- **Alternatives considered**: None recorded. Not starting Sentry at all would also stop the Android side (Finding 3).
+- **Decision**: `initSentry` returns before `Sentry.init` in debug builds and in Nuqta Dev (#217).
+- **Rationale**: Their noise would hide real crashes (#162), and their phones would count as users. Only `Sentry.init` starts the Android side: the library's own manifest sets `io.sentry.auto-init` to false, and the Expo plugin's `useNativeInit` is off.
+- **Alternatives considered**: `enabled: false`, which is how it was. The library doesn't read it before starting its Android side (Finding 3). `enableNative: false` as well, which still starts the app side for nothing.
 
 ## 10. The screen recorder is left out of the APK
 
@@ -75,6 +75,18 @@
 - **Decision**: The app carries only the names from Sentry's list that Sentry reads.
 - **Rationale**: A smaller download. A test compares the short list with the installed library (`d49b625`).
 - **Alternatives considered**: None recorded.
+
+## 13. Waiting reports are deleted as files
+
+- **Decision**: "Delete account" deletes the `.envelope` files and what is in `outbox/`, under the app's cache folder `sentry/` (#217).
+- **Rationale**: The library offers no call for it. It is running at that moment, watches the outbox folder, and keeps the current visit's state beside the reports, so the folders stay.
+- **Alternatives considered**: Deleting the whole `sentry/` folder.
+
+## 14. What the app code can change in Android's own reports
+
+- **Decision**: Turn off three parts of the Android trail from the app code: system events, network state and taps (#217). Leave the facts about the phone to the next APK (T028).
+- **Rationale**: The library passes those three settings to its Android side. It passes none for the facts: they are added by Android code after the app's settings are read, and the app code can't run on a native report.
+- **Alternatives considered**: Turning off Android crash reports, which would hide real crashes.
 
 ## Still unknown
 

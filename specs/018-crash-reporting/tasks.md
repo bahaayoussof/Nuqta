@@ -8,7 +8,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/sentry-report.md](contracts/sentry-report.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T022 to T027, the fixes the owner chose, and they belong to other branches.
+> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T022 to T025, the first of the fixes the owner chose, were done afterwards in #217. The only open tasks are T026 to T028, which belong to other branches.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -33,7 +33,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 - [x] T004 Start Sentry for errors only, before the first screen, in `src/services/diagnostics/sentry.ts` and `src/app/_layout.tsx` (#66)
 - [x] T005 `reportError`, which names the area and never throws, in `src/services/diagnostics/sentry.ts` (#66)
-- [x] T006 The app code sends nothing in debug builds (#103) or in Nuqta Dev (#162), in `src/services/diagnostics/sentry.ts` and `src/lib/devApp.ts`, with a test in `tests/unit/updates/devApp.test.ts`. The Android side still sends (Finding 3)
+- [x] T006 The app code sends nothing in debug builds (#103) or in Nuqta Dev (#162), in `src/services/diagnostics/sentry.ts` and `src/lib/devApp.ts`, with a test in `tests/unit/updates/devApp.test.ts`. The Android side still sent, until T022
 
 ---
 
@@ -81,7 +81,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 **Independent Test**: Steps 1 and 2 of [quickstart.md](quickstart.md).
 
-- [x] T018 [US4] The policy in the app describes crash reports (#102) and the phone's code (#151), in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. It isn't complete (Finding 4), and the published page is out of date (Finding 1)
+- [x] T018 [US4] The policy in the app describes crash reports (#102) and the phone's code (#151), in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. T023 completed it. The published page is out of date (Finding 1)
 
 ---
 
@@ -101,20 +101,21 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 Not to be done on `feature/018-crash-reporting`. The details are in the spec's [Findings](spec.md#findings), and how to do each one is decided in its own branch. Each fix in the app comes with a test that fails without it.
 
-### Pull request A: what is sent, and what the policy says
+### Pull request A (#217): what is sent, and what the policy says
 
-- [ ] T022 Finding 3: Sentry doesn't start at all in debug builds and Nuqta Dev, in `src/services/diagnostics/sentry.ts`, with a test in `tests/unit/diagnostics/sentry.test.ts`
-- [ ] T023 Finding 4: the policy names everything a report holds, or the report stops holding it, in `src/features/settings/privacyPolicy.ts` and `src/services/diagnostics/sentry.ts`, with tests in `tests/unit/settings/privacyPolicy.test.ts` and `tests/unit/diagnostics/sentry.test.ts`
-- [ ] T024 [P] Finding 8: "Delete account" removes the reports waiting on the phone, in `src/services/backup/eraseDevice.ts`, with a new test
-- [ ] T025 Finding 9: correct the old comments, in `src/services/diagnostics/sentry.ts`, `scripts/stats-report.js` and `.github/workflows/release.yml`
+- [x] T022 Finding 3 (FR-008): Sentry doesn't start at all in debug builds and Nuqta Dev, in `src/services/diagnostics/sentry.ts` and `src/app/_layout.tsx`, with tests in `tests/unit/diagnostics/sentry.test.ts`, `tests/unit/updates/devApp.test.ts` and `tests/unit/diagnostics/sentryStart.test.ts`, which runs Sentry's real library
+- [x] T023 Finding 4 (FR-010, FR-011, FR-015, FR-023): reports from the app code hold only the facts on a list, the Android side records less in its trail, and the policy names what is left, in `src/services/diagnostics/sentry.ts` and `src/features/settings/privacyPolicy.ts`, with tests in `tests/unit/diagnostics/sentry.test.ts`, `tests/unit/diagnostics/sentryStart.test.ts` and `tests/unit/settings/privacyPolicy.test.ts`
+- [x] T024 [P] Finding 8 (FR-006): "Delete account" removes the reports waiting on the phone, in `src/services/diagnostics/waitingReports.ts` and `src/services/backup/eraseDevice.ts`, with a test in `tests/unit/diagnostics/waitingReports.test.ts`
+- [x] T025 Finding 9: correct the old comments, in `src/services/diagnostics/sentry.ts`, `scripts/stats-report.js` and `.github/workflows/release.yml`
 
 ### With the import and export fixes
 
-- [ ] T026 Finding 7: an unexpected failure while reading or writing a sheet is reported, without the file's contents, in `src/features/sheetImport/useSheetImport.ts` and `src/services/sheetExport/sheetExportService.ts`, with tests in `tests/integration/settings/sheet-import-screen.test.tsx` and `tests/unit/sheetExport/exportSheet.test.ts`
+- [ ] T026 Finding 7 (FR-002): an unexpected failure while saving an import or writing an export is reported, without the file's contents, in `src/services/sheetImport/sheetImportRepository.ts` (#212) and `src/services/sheetExport/sheetExportService.ts` (#213), with a test for each. Tick it once both are on `master`, and add the two areas to FR-002 and to [data-model.md](data-model.md). A file that can't be read isn't reported: spec 015 leaves it out (FR-028), and the user gets a message
 
 ### With the next APK
 
 - [ ] T027 Finding 6: upload the file that gives Android crash reports their real names, in `app.config.ts` or `plugins/withAndroidBuildSettings.js`. It can be checked only on a real build
+- [ ] T028 Finding 5: crash reports from the Android side hold the same short list of facts as FR-010. The root check has a setting in the manifest (`io.sentry.enable-root-check`); the rest needs Kotlin code that runs on each report before it is sent, for example in `modules/device-id/`. Then the policy's sentence about these reports goes, in `src/features/settings/privacyPolicy.ts`
 
 ---
 
@@ -125,7 +126,7 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 - **With a later policy change**: how long Sentry keeps reports.
 - **When the first report from 1.1.0 or 1.2.0 arrives**: check that it shows real file names (quickstart step 5).
 - **Before publishing on Google Play**: decide again about an off switch, and fill in the Data Safety form.
-- **Accepted as it is**: Finding 5.
+- **Accepted as it is**: the error text of Android crash reports (Finding 5).
 
 ## What was tried on a phone
 
@@ -144,8 +145,8 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 - T001 to T021 are done. Every story rests on the Setup and Foundational phases.
 - T022, T023 and T025 change `sentry.ts` and go in order. T024 doesn't depend on them but ships in the same pull request.
 - T024 changes the same file as task T024 of spec 016 (the export's share copy). Whichever comes second starts from the other.
-- T026 waits for the import and export fixes, which are being made in another pull request.
-- T027 waits for the next APK.
+- T026 waits for the import and export fixes, #212 and #213.
+- T027 and T028 wait for the next APK.
 
 ### Parallel example
 
@@ -153,4 +154,4 @@ In pull request A, T024 can be worked on beside T022 and T023, because it touche
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. In pull request A, T022 comes first: until it is fixed, every test build adds to the numbers the owner reads.
+The feature is complete and released, so there is no first version to plan. In pull request A, T022 came first: until it was fixed, every test build added to the numbers the owner reads.
