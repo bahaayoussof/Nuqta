@@ -4,18 +4,18 @@
 
 One entry in the phone's small storage: `onboarding.homeTour.v1`. It is not in the notebook or in a backup.
 
-| Value   | Meaning                              |
-| ------- | ------------------------------------ |
-| missing | Not seen: the tour shows on Home     |
-| `1`     | Finished or skipped                  |
+| Value   | Meaning                          |
+| ------- | -------------------------------- |
+| missing | Not seen: the tour shows on Home |
+| `1`     | Finished or skipped              |
 
-| Event                                              | The mark          |
-| -------------------------------------------------- | ----------------- |
-| "Done" or "Skip"                                   | Set               |
-| "App tour" in About                                | Removed           |
-| "Delete account", a reinstall                      | Removed           |
-| A restore, a merge, a sign-out, an update          | Unchanged         |
-| The app is closed in the middle of the tour        | Unchanged         |
+| Event                                       | The mark  |
+| ------------------------------------------- | --------- |
+| "Done", "Skip" or Back                      | Set       |
+| "App tour" in About                         | Removed   |
+| "Delete account", a reinstall               | Removed   |
+| A restore, a merge, a sign-out, an update   | Unchanged |
+| The app is closed in the middle of the tour | Unchanged |
 
 The step isn't kept, so an interrupted tour starts again from step 1.
 

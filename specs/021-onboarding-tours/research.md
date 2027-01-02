@@ -34,8 +34,20 @@
 - **Rationale**: The first open after an update can have both to show, and the sheet comes first (`tests/unit/onboarding/tourWaits.test.tsx`).
 - **Alternatives considered**: None recorded.
 
-## 6. Decided on 2027-01-02, not built yet
+## 6. Back (decided on 2027-01-02, built in #220)
 
 - **Decision**: Back acts like "Skip" (DC-001).
 - **Rationale**: The owner's decision. No reason was recorded with it.
-- **Alternatives considered**: Doing nothing, as today.
+- **Alternatives considered**: Doing nothing, as it did until then.
+
+## 7. A step that fits on neither side of the lit part (#220)
+
+- **Decision**: The card keeps its whole text and covers a little of the lit part, on the side with more room. Only a card taller than the screen scrolls.
+- **Rationale**: Everything can be read at once, with nothing to discover. The look at the normal font size doesn't change.
+- **Alternatives considered**: Scrolling the text inside the room that is left. It hides most of the text behind a gesture that nothing shows.
+
+## 8. What a screen reader hears (#220)
+
+- **Decision**: The step is announced, and the reader's focus is left where it is.
+- **Rationale**: The focus stays on "Next", so the next step is one double tap away.
+- **Alternatives considered**: Moving the focus to the title, which puts "Skip" and "Next" after it on every step.
