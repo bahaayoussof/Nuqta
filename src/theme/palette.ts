@@ -68,8 +68,8 @@ export const colorsLight = {
   // 004 blocked-record badge (DESIGN.md §43 Sync state): the warning hue at a subtle surface tone.
   warningSurface: '#FEF3C7',
 
-  // 012 profile hero (spec FR-002): light = white to #F7F8FB, wordmark near-black (opacity in
-  // tokens.ts `heroWordmarkOpacity`).
+  // 012 profile hero (spec FR-002): light = white to #F7F8FB. `wordmark` near-black is the start
+  // screen's نُقْطة.
   heroStart: '#FFFFFF',
   heroEnd: '#F7F8FB',
   wordmark: '#0F172A',

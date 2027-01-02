@@ -13,7 +13,7 @@ import { createStyles, spacing, useColors, useHeaderDivider } from '@/theme/toke
 import { AccountHeroCard } from '@/features/backup/AccountHeroCard';
 import { lastBackupText } from '@/features/backup/backupNote';
 import { GoogleButton } from '@/features/backup/GoogleButton';
-import { SyncCard, type SyncCardProps } from '@/features/backup/SyncCard';
+import type { SyncRowProps } from '@/features/backup/SyncRow';
 import { NameSheet } from '@/features/profile/NameSheet';
 import { useSetDisplayName } from '@/features/profile/useProfile';
 import {
@@ -40,9 +40,9 @@ const SIDE_BY_SIDE_FROM = 340;
 
 /**
  * Account (Settings → the account card): the Google account in the hero, the header's pen for the
- * name, then the sync card with the one step syncing needs now: "Sync" while this device has
- * unsaved data, "Try again" after a failure, "Turn on" without Drive permission, or the merge. The
- * bottom of the screen has "Restore" only when Drive holds a backup (after a confirmation), and
+ * name. The hero's last row is syncing, with the one step it needs now: "Sync" while this device
+ * has unsaved data, "Try again" after a failure, "Turn on" without Drive permission, or the merge.
+ * The bottom of the screen has "Restore" only when Drive holds a backup (after a confirmation), and
  * "Sign out" (unlink) always; a spacer keeps them there when the content is short.
  */
 export default function BackupScreen() {
@@ -60,7 +60,7 @@ export default function BackupScreen() {
   const [nameSavedVisible, showNameSaved] = useTimedFlag();
   const [editingName, setEditingName] = useState(false);
   const setDisplayName = useSetDisplayName();
-  // "today" / "yesterday" in the sync card, read when the screen opens.
+  // "today" / "yesterday" in the sync row, read when the screen opens.
   const [openedAt] = useState(() => Date.now());
   // A backup Drive already held when an empty phone linked: offered before anything else.
   const [found, setFound] = useState<DriveBackup | null>(null);
@@ -106,7 +106,7 @@ export default function BackupScreen() {
     actions.enable.isPending ||
     actions.restore.isPending ||
     actions.unlink.isPending;
-  // A failed sync shows in its card, and the rest at the bottom, above the button that fixes it.
+  // A failed sync shows in its row, and the rest at the bottom, above the button that fixes it.
   const syncError = busy
     ? null
     : backupActionErrorKey(
@@ -117,7 +117,7 @@ export default function BackupScreen() {
     : (backupActionErrorKey((linked ? null : actions.link.error) ?? actions.restore.error) ??
       (state?.linkLost ? 'backup:screen.signInAgain' : null));
 
-  const sync = (): SyncCardProps | null => {
+  const sync = (): SyncRowProps | null => {
     if (!linked || !state) return null;
     const health = backupHealth(state).kind;
     const at = state.lastSuccessAt;
@@ -189,7 +189,7 @@ export default function BackupScreen() {
     if (at === null) return { ...base, tone: 'none' };
     return { ...base, tone: 'ok', done: unsaved.data === false ? t('backup:sync.done') : null };
   };
-  const syncCard = sync();
+  const syncRow = sync();
 
   // Two buttons at the bottom share a row; a single one takes it all.
   const { width, fontScale } = useWindowDimensions();
@@ -234,8 +234,8 @@ export default function BackupScreen() {
             onAddName={() => setEditingName(true)}
             email={email}
             photo={photo}
+            sync={syncRow}
           />
-          {syncCard ? <SyncCard {...syncCard} /> : null}
 
           <View style={styles.spacer} />
 
@@ -389,7 +389,7 @@ const useStyles = createStyles((t) => ({
   pair: { flexDirection: 'row', gap: spacing.space3 },
   half: { flex: 1 },
   group: { gap: spacing.space3 },
-  // At least a gap when the content fills the screen; the sync card's sides.
+  // At least a gap when the content fills the screen.
   spacer: { flexGrow: 1, minHeight: spacing.space6 },
   actions: { paddingHorizontal: spacing.space4, gap: spacing.space3 },
   text: { fontFamily: t.fontFamily, ...t.typography.body, textAlign: 'auto' },

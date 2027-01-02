@@ -1,5 +1,5 @@
 // The Account screen (Zaki's design, Dec 25): the photo, name and email in the hero, the header's
-// pen for the name, the sync card with the one step syncing needs now, and at the bottom "Restore"
+// pen for the name, the hero's sync row with the one step syncing needs now, and at the bottom "Restore"
 // when Drive holds a backup with data that this device does not already have, and "Sign out"
 // whenever Google is linked.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,7 +13,9 @@ import { writeBackupState } from '@/services/backup/deviceState';
 import { BackupError } from '@/services/backup/errors';
 import type { DriveBackup } from '@/services/backup/driveClient';
 import i18n from '@/i18n';
+import { colorsLight } from '@/theme/palette';
 import { Icon } from '@/components/Icon';
+import { Wordmark } from '@/components/Wordmark';
 import { useConflictSheet } from '@/features/backup/useBackup';
 import { BACKUP_NOTE_COLORS } from '@/features/backup/backupCloud';
 
@@ -149,9 +151,9 @@ const nameButton = () =>
       typeof n.props.onPress === 'function' &&
       n.props.icon === 'pen',
   );
-/** What the sync card shows, or null without one. */
-const syncCard = () => {
-  const [card] = tree!.root.findAll((n) => n.props?.testID === 'sync-card');
+/** What the sync row shows, or null without one. */
+const syncRow = () => {
+  const [card] = tree!.root.findAll((n) => n.props?.testID === 'sync-row');
   if (!card) return null;
   const text = (id: string) => {
     const [node] = card.findAll((n) => n.props?.testID === id);
@@ -162,9 +164,9 @@ const syncCard = () => {
   return {
     last: text('sync-last'),
     reason: text('sync-reason'),
-    // Read out by TalkBack only (Zaki, Dec 26): no word on the card.
-    spoken: (card.findAll((n) => n.props?.testID === 'sync-title')[0]?.props.accessibilityLabel ??
-      null) as string | null,
+    // Read out by TalkBack: the title, the last backup and, when all is saved, "Synced".
+    spoken: card.findAll((n) => n.props?.testID === 'sync-last')[0]?.props
+      .accessibilityLabel as string,
     icon: icon.name as string,
     color: icon.color as string,
     button: (button?.props.label as string | undefined) ?? null,
@@ -187,7 +189,7 @@ test('not linked: the name to write, no email or sync card, and only the Google 
   expect(texts()).toContain(label('link'));
   expect(texts()).toContain(label('nameEmpty'));
   expect(texts().filter((s) => s.includes('@'))).toEqual([]);
-  expect(syncCard()).toBeNull();
+  expect(syncRow()).toBeNull();
   for (const key of ['restore', 'unlink']) expect(texts()).not.toContain(label(key));
 });
 
@@ -197,20 +199,21 @@ test('linked, empty notebook, nothing on Drive: only Sign out', async () => {
   expect(texts()).toContain(label('unlink'));
   expect(texts()).not.toContain(label('restore'));
   // Nothing to back up: neither a button nor a claim that it is synced.
-  expect(syncCard()).toMatchObject({
+  expect(syncRow()).toMatchObject({
     last: label('noBackupYet'),
     icon: 'cloud',
     button: null,
-    spoken: null,
+    spoken: `${syncLabel('title')}, ${label('noBackupYet')}`,
   });
 });
 
-test('unsaved data shows Sync in the card; a backup on Drive shows Restore before Sign out', async () => {
+test('unsaved data shows Sync in the row; a backup on Drive shows Restore before Sign out', async () => {
   await linked();
   await harness.seedPerson({ name: 'Amal' });
   onDrive = [backup];
   await render();
-  expect(syncCard()).toMatchObject({ button: syncLabel('now'), spoken: null, reason: null });
+  expect(syncRow()).toMatchObject({ button: syncLabel('now'), reason: null });
+  expect(syncRow()!.spoken).not.toContain(syncLabel('done'));
   const all = texts();
   expect(all).toContain(label('restore'));
   expect(all.indexOf(syncLabel('now'))).toBeLessThan(all.indexOf(label('restore')));
@@ -240,9 +243,9 @@ test('data already on Drive: a green cloud, no word and no button; TalkBack says
     lastSuccessAt: Date.UTC(2026, 11, 12),
   });
   await render();
-  expect(syncCard()).toMatchObject({
+  expect(syncRow()).toMatchObject({
     button: null,
-    spoken: `${syncLabel('title')}, ${syncLabel('done')}`,
+    spoken: `${syncLabel('title')}, ${syncRow()!.last}, ${syncLabel('done')}`,
     icon: 'cloudCheck',
     color: BACKUP_NOTE_COLORS.ok,
   });
@@ -267,14 +270,14 @@ describe('this device’s last backup is no longer on Drive', () => {
 
   test('Sync shows, and no last backup is claimed', async () => {
     await render();
-    expect(syncCard()).toMatchObject({ button: syncLabel('now'), last: label('noBackupYet') });
+    expect(syncRow()).toMatchObject({ button: syncLabel('now'), last: label('noBackupYet') });
     expect(last()).toEqual([]);
   });
 
   test('offline: the last backup stays and nothing is offered', async () => {
     driveError = 'offline';
     await render();
-    expect(syncCard()!.button).toBeNull();
+    expect(syncRow()!.button).toBeNull();
     expect(texts()).not.toContain(label('noBackupYet'));
     expect(last()).toHaveLength(1);
   });
@@ -282,7 +285,7 @@ describe('this device’s last backup is no longer on Drive', () => {
   test('the permission was taken back too: turning Drive on is offered', async () => {
     driveError = 'permission';
     await render();
-    expect(syncCard()).toMatchObject({
+    expect(syncRow()).toMatchObject({
       button: syncLabel('enable'),
       reason: i18n.t('backup:reasons.permission'),
       icon: 'cloudOff',
@@ -334,8 +337,8 @@ test('linked without a name or photo: the email alone and the placeholder avatar
   expect(tree!.root.findAll((n) => n.props?.testID === 'google-account-photo')).toHaveLength(0);
 });
 
-// Zaki, Dec 25: syncing sits in a card like a transaction's, with its button inside.
-describe('the sync card', () => {
+// Zaki, Jan 2: syncing is the hero's last row, its one step a link.
+describe('the sync row', () => {
   const yesterday = () => Date.now() - 24 * 60 * 60 * 1000;
 
   test('a failed backup keeps the last good date, says why in red, and offers to try again', async () => {
@@ -347,19 +350,18 @@ describe('the sync card', () => {
       lastError: 'offline',
     });
     await render();
-    expect(syncCard()).toMatchObject({
+    expect(syncRow()).toMatchObject({
       icon: 'cloudOff',
       color: BACKUP_NOTE_COLORS.failed,
       reason: i18n.t('backup:errors.offline'),
       button: syncLabel('retry'),
-      spoken: null,
     });
-    expect(syncCard()!.last).toContain('امبارح');
-    // Said once, in the card.
+    expect(syncRow()!.last).toContain('امبارح');
+    // Said once, in the row.
     expect(texts().filter((s) => s === i18n.t('backup:errors.offline'))).toHaveLength(1);
   });
 
-  test('a conflict: the card says so and its button opens the choice again', async () => {
+  test('a conflict: the row says so and its link opens the choice again', async () => {
     await harness.seedPerson({ name: 'Amal' });
     await writeBackupState({
       linkedEmail: 'me@example.com',
@@ -368,33 +370,68 @@ describe('the sync card', () => {
     });
     useConflictSheet.getState().setDismissed(true);
     await render();
-    expect(syncCard()).toMatchObject({
+    expect(syncRow()).toMatchObject({
       reason: i18n.t('backup:conflict.syncReason'),
       button: i18n.t('backup:conflict.merge'),
       icon: 'cloud',
     });
-    await act(async () => syncCard()!.props!.onPress());
+    await act(async () => syncRow()!.props!.onPress());
     expect(useConflictSheet.getState().dismissed).toBe(false);
   });
 
-  test('it sits 12 under the hero, with the radius of the Settings cards', async () => {
+  test('it is inside the hero, under the photo and name, and no higher with its link', async () => {
     await linked();
     await render();
-    const [card] = tree!.root.findAll(
-      (n) => n.props?.testID === 'sync-card' && n.props.style !== undefined,
-    );
-    expect(flat(card)).toMatchObject({ marginTop: 12, borderRadius: 16 });
+    const hero = () =>
+      tree!.root.find((n) => n.props?.testID === 'account-hero' && typeof n.type === 'string');
+    const parts = () =>
+      hero()
+        .findAll(
+          (n) => typeof n.type === 'string' && /^(account-identity|sync-row)$/.test(n.props.testID),
+        )
+        .map((n) => n.props.testID);
+    expect(parts()).toEqual(['account-identity', 'sync-row']);
+    const line = () =>
+      flat(tree!.root.find((n) => n.props?.testID === 'sync-line' && typeof n.type === 'string'));
+    const without = line().minHeight;
+    expect(syncRow()!.button).toBeNull();
+    // The caption's line and a small button's padding.
+    expect(without).toBe(28);
+    await act(async () => tree!.unmount());
+    qc.clear();
+    await harness.seedPerson({ name: 'Amal' });
+    await render();
+    expect(syncRow()!.button).toBe(syncLabel('now'));
+    expect(line().minHeight).toBe(without);
   });
 
-  test('two Nuqta folders on Drive: the warning is in the card, beside its normal state', async () => {
+  test('the step is a bold link in the primary colour: no fill, border or underline', async () => {
+    await linked();
+    await harness.seedPerson({ name: 'Amal' });
+    await render();
+    expect(syncRow()!.props).toMatchObject({ variant: 'link' });
+    const [words] = tree!.root
+      .find((n) => n.props?.testID === 'sync-row' && typeof n.type === 'string')
+      .findAll((n) => n.type === Text && n.props.children === syncLabel('now'));
+    expect(flat(words)).toMatchObject({ color: colorsLight.primary, fontWeight: '700' });
+    expect(flat(words).textDecorationLine).toBeUndefined();
+  });
+
+  test('the hero has no نُقْطة behind the account', async () => {
+    await linked();
+    await render();
+    expect(tree!.root.findAllByType(Wordmark)).toHaveLength(0);
+  });
+
+  test('two Nuqta folders on Drive: the warning is in the row, beside its normal state', async () => {
     await harness.seedPerson({ name: 'Amal' });
     await writeBackupState({ linkedEmail: 'me@example.com', driveFolderDuplicate: true });
     await render();
-    expect(syncCard()!.texts).toContain(label('folderDuplicate'));
-    expect(syncCard()!.button).toBe(syncLabel('now'));
+    expect(syncRow()!.texts).toContain(label('folderDuplicate'));
+    expect(syncRow()!.button).toBe(syncLabel('now'));
   });
 
-  test('while it runs the button is busy, and the bottom buttons wait', async () => {
+  test('while it runs the link is busy, and the bottom buttons wait', async () => {
     await linked();
     await harness.seedPerson({ name: 'Amal' });
     await render();
@@ -406,15 +443,15 @@ describe('the sync card', () => {
       await waiting;
       throw new BackupError('drive_full');
     };
-    await act(async () => syncCard()!.props!.onPress());
+    await act(async () => syncRow()!.props!.onPress());
     await settle();
-    expect(syncCard()!.props).toMatchObject({ loading: true, disabled: true });
+    expect(syncRow()!.props).toMatchObject({ loading: true, disabled: true });
     const signOut = () =>
       tree!.root.find((n) => n.props?.label === label('unlink') && n.props.variant);
     expect(signOut().props.disabled).toBe(true);
     await act(async () => answer!());
     await settle();
-    expect(syncCard()).toMatchObject({
+    expect(syncRow()).toMatchObject({
       reason: i18n.t('backup:errors.driveFull'),
       button: syncLabel('retry'),
     });
@@ -430,7 +467,7 @@ describe('the sync card', () => {
       lastSuccessAt: tomorrow,
     });
     await render();
-    expect(syncCard()!.last).toContain('النهارده');
+    expect(syncRow()!.last).toContain('النهارده');
   });
 });
 
@@ -477,9 +514,7 @@ describe('the bottom buttons', () => {
     await linked();
     onDrive = [backup];
     await render();
-    expect(texts()).toEqual(
-      expect.arrayContaining(['Restore', 'Sign out', 'Sync', 'No backup yet']),
-    );
+    expect(texts()).toEqual(expect.arrayContaining(['Restore', 'Sign out', 'No backup yet']));
   });
 });
 

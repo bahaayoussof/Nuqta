@@ -4,7 +4,7 @@ import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { FillSvg } from './FillSvg';
 import { Icon, type IconName } from './Icon';
 import { IconWords } from './IconWords';
-import { useCentredButtonWords, useCentredWords } from './opticalCentring';
+import { useCentredButtonWords, useCentredLabel, useCentredWords } from './opticalCentring';
 import { BUTTON_LOADER, NuqtaLoader } from './ui/NuqtaLoader';
 import {
   appMark,
@@ -35,6 +35,8 @@ import { DIMMED, fade } from '@/theme/fade';
  * `plain`: muted text, no border or fill — the lightest action, e.g. that sheet's cancel.
  * `outline`: muted text in a 1px `borderDefault` outline, no fill — a sheet's cancel beside its
  * one action.
+ * `link`: bold words in the primary colour, no border, fill or underline — "Sync" in the Account
+ * screen's hero (Zaki, Jan 2).
  *
  * Labelled buttons are text, with an optional icon at the label's start (the export sheet's
  * "شارك", Zaki, Dec 25), in the label's colour. Icon-only actions (close, back, FAB) are their own
@@ -48,7 +50,8 @@ export type ButtonVariant =
   | 'destructive-outline'
   | 'destructive-text'
   | 'plain'
-  | 'outline';
+  | 'outline'
+  | 'link';
 
 /**
  * `compact` is the small header action of DESIGN.md §27 (`ضيف شخص`); its hit area stays ≥ 44px
@@ -141,6 +144,13 @@ function variantStyle(variant: ButtonVariant, colors: Record<ColorRole, string>,
         borderWidth: 1,
         textColor: colors.textSecondary,
       };
+    case 'link':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        borderWidth: 0,
+        textColor: colors.primary,
+      };
   }
 }
 
@@ -176,6 +186,8 @@ export function Button({
   const { typography } = useLanguageTokens();
   const smallWords = useCentredButtonWords(typography.caption.fontSize);
   const words = useCentredWords((compact ? typography.secondary : typography.bodyStrong).fontSize);
+  // A link stands on a line of words: it comes down as far as they do, to share their baseline.
+  const linkWords = useCentredLabel(typography.caption.fontSize);
 
   return (
     <Pressable
@@ -237,7 +249,8 @@ export function Button({
             fullWidth && styles.fill,
             compact && styles.compactLabel,
             small && styles.smallLabel,
-            small ? smallWords : words(label),
+            variant === 'link' && styles.linkLabel,
+            variant === 'link' ? linkWords : small ? smallWords : words(label),
             { color: textColor },
             loading && styles.unseen,
           ]}
@@ -318,5 +331,11 @@ const useStyles = createStyles((t) => ({
   },
   smallLabel: {
     fontSize: t.typography.caption.fontSize,
+  },
+  // Tajawal Bold: medium white words read like the grey ones beside them. The caption's line,
+  // as theirs.
+  linkLabel: {
+    fontWeight: '700',
+    lineHeight: t.typography.caption.lineHeight,
   },
 }));

@@ -41,7 +41,7 @@ Commit `d854b17` (the `drive.file` scope, the visible `Nuqta` folder, backup hea
 | #100             | 2026-12-24     | Drive's clock orders backups; time limits; "sign in again"; checksum on download                                                                   |
 | #103             | 2026-12-24     | Ways out when the notebook does not open                                                                                                           |
 | #105             | 2026-12-24     | Notices that Drive lost the last backup. It also added "undo a restore for a week" and removed it again at the owner's request                     |
-| #107, #126       | 2026-12-25, 26 | The Account screen and its sync card                                                                                                               |
+| #107, #126       | 2026-12-25, 26 | The Account screen and its sync card (since Jan 2, a row at the foot of its hero)                                                                  |
 | #117             | 2026-12-25     | The account row in Settings                                                                                                                        |
 | #110             | 2026-12-25     | The account list shows every time an account is linked                                                                                             |
 | #123             | 2026-12-26     | Google's newer account sheet                                                                                                                       |

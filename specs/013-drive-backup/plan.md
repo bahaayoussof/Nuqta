@@ -114,7 +114,7 @@ src/features/backup/
 ├── ConflictSheet.tsx            # merge, keep this phone's, restore, later
 ├── BackupWarning.tsx            # Home's warning and the retry timer
 ├── LinkAccountCard.tsx, useLinkStripClose.ts   # Home's "Link account" line
-├── AccountHeroCard.tsx, FadedAvatar.tsx, SyncCard.tsx   # Account screen
+├── AccountHeroCard.tsx, FadedAvatar.tsx, SyncRow.tsx      # Account screen
 ├── GoogleButton.tsx, GoogleLogo.tsx
 └── backupNote.ts, backupCloud.ts, backupStatusText.ts, foundBackup.ts   # words and icons
 
