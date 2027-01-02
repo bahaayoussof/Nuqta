@@ -7,6 +7,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
 import { legacyStoreFiles } from '@/services/db/legacyStore';
 import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
+import { SHARE_DIR } from '@/services/sheetExport/shareDir';
 
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
 import { DOWNLOAD_FILE } from './driveClient';
@@ -36,7 +37,7 @@ export async function eraseDevice(): Promise<void> {
       ...brokenStoreFiles(),
     ];
     for (const file of files) await deleteDbFiles(file);
-    await deletePickedImages();
+    await deleteCacheCopies();
     await eraseSecureState();
     const keys = await AsyncStorage.getAllKeys();
     await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
@@ -45,14 +46,19 @@ export async function eraseDevice(): Promise<void> {
 }
 
 /**
- * The photos picked for a support message: the image picker copies each one into the app's cache
- * and never deletes it. Best effort: the cache is the phone's to clear too.
+ * What the user's own files left in the app's cache. The photos picked for a support message: the
+ * image picker copies each one there and never deletes it. The copy of an exported sheet made for
+ * sharing: it goes when its sheet closes, but stays if the app is stopped before that (spec 016,
+ * finding 6). Best effort: the cache is the phone's to clear too.
  */
-async function deletePickedImages(): Promise<void> {
-  try {
-    const cache = FileSystem.cacheDirectory;
-    if (cache) await FileSystem.deleteAsync(`${cache}ImagePicker`, { idempotent: true });
-  } catch {
-    // Nothing to tell the user: the account is erased either way.
+async function deleteCacheCopies(): Promise<void> {
+  const cache = FileSystem.cacheDirectory;
+  if (!cache) return;
+  for (const dir of ['ImagePicker', SHARE_DIR]) {
+    try {
+      await FileSystem.deleteAsync(`${cache}${dir}`, { idempotent: true });
+    } catch {
+      // Nothing to tell the user: the account is erased either way.
+    }
   }
 }

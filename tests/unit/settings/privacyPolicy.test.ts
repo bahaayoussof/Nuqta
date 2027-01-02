@@ -47,3 +47,15 @@ test('policySpans splits [text](url) links out of a sentence', () => {
   ]);
   expect(policySpans('No links')).toEqual([{ text: 'No links' }]);
 });
+
+// Spec 016, finding 5: it said the notebook leaves the phone only through the Drive backup.
+test.each([
+  ['ar', ['تصدير الشيت', 'ملف تحفظه أو ترسله بنفسك', 'الملفات التي صدّرتها فتبقى حيث حفظتها']],
+  [
+    'en',
+    ['Export to a sheet', 'a file you save or send yourself', 'Files you exported stay where'],
+  ],
+] as const)('%s: says the notebook can leave in a file the user exports', (lang, lines) => {
+  const all = JSON.stringify(PRIVACY_POLICY[lang]);
+  for (const line of lines) expect(all).toContain(line);
+});
