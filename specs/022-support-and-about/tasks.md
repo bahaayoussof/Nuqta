@@ -80,23 +80,23 @@ There was no foundational work: no story needs another.
 
 ---
 
-## Phase 7: Follow-up, in one small pull request for the app, made elsewhere
+## Phase 7: Follow-up, in one small pull request for the app (#223)
 
-Not to be done on `feature/022-support-and-about`. The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes-not-built-yet). Each fix comes with a test that fails without it.
+Done in #223, not on `feature/022-support-and-about`. The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes).
 
-- [x] T014 [US1] Finding 1, DC-001: on Android, back from the mail app always shows `settings:support.opened`, never `settings:support.sent`, and the message and the photos stay, in `src/services/support/supportSender.ts` and `src/app/(app)/support.tsx`. The tests in `tests/unit/support/supportSender.test.ts` must use Android's real answer, which is always "sent". When only a plain mail link worked, the text about adding the picture stays (FR-006)
+- [x] T014 [US1] Finding 1, DC-001 (FR-008): on Android, back from the mail app always shows `settings:support.opened`, never `settings:support.sent`, and the message and the photos stay, in `src/services/support/supportSender.ts` and `src/app/(app)/support.tsx`. The tests in `tests/unit/support/supportSender.test.ts` must use Android's real answer, which is always "sent". When only a plain mail link worked, the text about adding the picture stays (FR-006)
 - [ ] T015 [US2] Dropped by the owner on 2027-01-02 (DC-002): no new library, and photos go as the user picked them, in `src/app/(app)/support.tsx` (no change). Was: ~~remove every hidden detail, the place included, from each photo before it goes to the mail app, and keep the right rotation~~
-- [x] T016 [US4] Finding 3, DC-003: name the name, the app's version, the Android version, the update number and the details a photo's file holds, in both languages, in `src/features/settings/privacyPolicy.ts`, with its date, and correct the part on children. The name stays filled in
-- [x] T017 [US1] Finding 4, DC-004: with no mail app, the button copies the whole message and the address, in `src/app/(app)/support.tsx`, with its texts in `src/i18n/locales/{ar,en}/settings.json`
-- [x] T018 [US1] Finding 5, DC-005: the same sheet as the other forms before closing with something typed or picked, in `src/app/(app)/support.tsx`, with `src/components/DiscardSheet.tsx` and `src/hooks/useLeaveGuard.ts`. After DC-001 the message stays, so the sheet also shows when closing after the mail app
-- [x] T019 [US2] Finding 6, DC-006: delete a photo's copy when it is removed from the form, and the rest when the form closes, in `src/app/(app)/support.tsx` and `src/features/support/pickedImages.ts`. Not on the way back from the mail app: the photos stay then, and the mail app may still be reading them
-- [x] T020 [US1] Finding 7, DC-007: Android's own version (15, not 35) and the update number, in `src/lib/phoneSystem.ts`, `src/features/support/supportEmail.ts` and `src/app/(app)/support.tsx`, and the Android version also in `src/features/startup/RecoveryActions.tsx`
+- [x] T016 [US4] Finding 3, DC-003 (FR-015): name the name, the app's version, the Android version, the update number and the details a photo's file holds, in both languages, in `src/features/settings/privacyPolicy.ts`, with its date, and correct the part on children. The name stays filled in
+- [x] T017 [US1] Finding 4, DC-004 (FR-007): with no mail app, the button copies the whole message and the address, in `src/app/(app)/support.tsx`, with its texts in `src/i18n/locales/{ar,en}/settings.json`
+- [x] T018 [US1] Finding 5, DC-005 (FR-017): the same sheet as the other forms before closing with something typed or picked, in `src/app/(app)/support.tsx`, with `src/components/DiscardSheet.tsx` and `src/hooks/useLeaveGuard.ts`. After DC-001 the message stays, so the sheet also shows when closing after the mail app
+- [x] T019 [US2] Finding 6, DC-006 (FR-018): delete a photo's copy when it is removed from the form, and the rest when the form closes, in `src/app/(app)/support.tsx` and `src/features/support/pickedImages.ts`. Not on the way back from the mail app: the photos stay then, and the mail app may still be reading them
+- [x] T020 [US1] Finding 7, DC-007 (FR-002): Android's own version (15, not 35) and the update number, in `src/lib/phoneSystem.ts`, `src/features/support/supportEmail.ts` and `src/app/(app)/support.tsx`, and the Android version also in `src/features/startup/RecoveryActions.tsx`
 
 ---
 
 ## Phase 8: Outside the app's code
 
-- [ ] T021 Add steps 1 to 3 of [quickstart.md](quickstart.md) to the tester's prompt: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app. Step 4 follows with T014. Step 6 is left out, since T015 is dropped
+- [ ] T021 Add steps 1 to 3 of [quickstart.md](quickstart.md) to the tester's prompt: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app. Step 4 can go with them, now that T014 is done. Step 6 is left out, since T015 is dropped
 - [ ] T022 The policy page on the website gets the same text as T016. A separate change, outside this repository
 
 ---
@@ -109,7 +109,7 @@ Not to be done on `feature/022-support-and-about`. The details are in the spec's
 | Sending a message, with photos or without | Never tried          | Owner, 2027-01-02                 |
 | No internet, or no mail app               | Never tried          | Owner, 2027-01-02                 |
 | About and the policy screen               | No test found        | No commit or pull request says so |
-| The findings                              | Not tried on a phone | Spec                              |
+| The findings, and the fixes of #223       | Not tried on a phone | Spec                              |
 
 ## Dependencies & Execution Order
 
@@ -124,4 +124,4 @@ T021 changes no file of the app, so it can be done beside any of them.
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. In the later pull request T014 comes first: until then, users may wait for replies to messages that were never sent.
+The feature is complete and released, so there is no first version to plan. In #223, T014 came first: until it is released, users may wait for replies to messages that were never sent.

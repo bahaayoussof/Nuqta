@@ -4,24 +4,26 @@
 
 **Input**: Feature specification from `specs/022-support-and-about/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `69b5e4c`, not work to be done. The follow-up at the end is decided, and belongs to another branch. The choices behind the code are in [research.md](research.md).
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `69b5e4c`, not work to be done. The follow-up at the end was done afterwards (#223), and the tables below describe the code after it. The choices behind the code are in [research.md](research.md).
 
 ## Summary
 
 Three screens, and one small service that opens the mail app.
 
-| Topic                        | How it works today                                                   | Where                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| The form                     | Kept only while it is open                                           | `src/app/(app)/support.tsx`                                           |
-| The email's words            | Built from the form, in the app's language                           | `src/features/support/supportEmail.ts`                                |
-| Opening the mail app         | The mail library first, then a plain mail link, then "no mail app"   | `src/services/support/supportSender.ts`                               |
-| The photos                   | The phone's picker; each photo is copied, made smaller, and attached | `support.tsx`, `expo-image-picker`                                    |
-| A notebook that doesn't open | Uses the same service with its own words                             | `src/features/startup/RecoveryActions.tsx`                            |
-| About                        | The top part, two paragraphs, the links and the two numbers          | `src/app/(app)/about.tsx`, `src/features/settings/AboutHero.tsx`      |
-| The links                    | Three fixed addresses                                                | `src/lib/links.ts`                                                    |
-| The two numbers              | The app's version, and the running update's number                   | `src/features/updates/runningUpdate.ts`                               |
-| The policy                   | Its text is part of the app, in both languages                       | `src/app/(app)/privacy.tsx`, `src/features/settings/privacyPolicy.ts` |
-| "Delete account"             | Deletes the copies of picked photos                                  | `src/services/backup/eraseDevice.ts`                                  |
+| Topic                        | How it works today                                                     | Where                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| The form                     | Kept only while it is open; closing it with something in it asks first | `src/app/(app)/support.tsx`, `DiscardSheet`, `useLeaveGuard`          |
+| The email's words            | Built from the form, in the app's language                             | `src/features/support/supportEmail.ts`                                |
+| Opening the mail app         | The mail library first, then a plain mail link, then "no mail app"     | `src/services/support/supportSender.ts`                               |
+| Android's version            | As its owner knows it, such as 15                                      | `src/lib/phoneSystem.ts`                                              |
+| The photos' copies           | Deleted when a photo is removed and when the form closes               | `src/features/support/pickedImages.ts`                                |
+| The photos                   | The phone's picker; each photo is copied, made smaller, and attached   | `support.tsx`, `expo-image-picker`                                    |
+| A notebook that doesn't open | Uses the same service with its own words                               | `src/features/startup/RecoveryActions.tsx`                            |
+| About                        | The top part, two paragraphs, the links and the two numbers            | `src/app/(app)/about.tsx`, `src/features/settings/AboutHero.tsx`      |
+| The links                    | Three fixed addresses                                                  | `src/lib/links.ts`                                                    |
+| The two numbers              | The app's version, and the running update's number                     | `src/features/updates/runningUpdate.ts`                               |
+| The policy                   | Its text is part of the app, in both languages                         | `src/app/(app)/privacy.tsx`, `src/features/settings/privacyPolicy.ts` |
+| "Delete account"             | Deletes the copies of picked photos                                    | `src/services/backup/eraseDevice.ts`                                  |
 
 ## Technical Context
 
@@ -29,9 +31,9 @@ Three screens, and one small service that opens the mail app.
 
 **Primary Dependencies**: `expo-mail-composer` 58.0.4, `expo-image-picker` 58.0.10, `expo-clipboard`
 
-**Storage**: None. Copies of picked photos stay in the app's temporary files (Finding 6).
+**Storage**: None. Copies of picked photos are in the app's temporary files while the form is open.
 
-**Testing**: Jest. The tests replace the mail library, so they can't show Finding 1.
+**Testing**: Jest. The tests replace the mail library and, since #223, give Android's real answer, which is always "sent".
 
 **Target Platform**: Android 7 and later
 
@@ -47,18 +49,18 @@ Three screens, and one small service that opens the mail app.
 
 _Checked on 2027-01-02 against constitution 2.2.0, after the fact, and again after the documents below were written. The result was the same._
 
-| Principle               | Status                | Notes                                                                                                                                                                              |
-| ----------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I. Spec-Driven          | Partly met when built | About and the credit had spec 010. The help form, the policy screen and today's About had none.                                                                                    |
-| II. Simplicity          | Met                   | It uses the phone's mail app, picker and share sheet.                                                                                                                              |
-| III. Domain Correctness | Not applicable        | It doesn't touch money or records.                                                                                                                                                 |
-| IV. Security            | Met, with gaps        | Nothing leaves without the user. The policy leaves some of it out (Finding 3). A photo's hidden details stay by the owner's choice (Finding 2), so the policy names them (DC-003). |
-| V. Design System        | Met                   | It uses the shared form, sheet, button and toast.                                                                                                                                  |
-| VI. Arabic/RTL          | Met                   | Every text is in both languages. The credit stays left to right.                                                                                                                   |
-| VII. Tests              | Met, with a gap       | The form, the email, About and the policy have tests. They assume an answer that Android doesn't give (Finding 1).                                                                 |
-| VIII. Boundaries        | Met                   | The mail app is reached through one service.                                                                                                                                       |
-| IX. Scope               | Met                   | No server and no third-party service.                                                                                                                                              |
-| X. Agent Safety         | Met for this document | Documentation only.                                                                                                                                                                |
+| Principle               | Status                | Notes                                                                                                                                                                               |
+| ----------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I. Spec-Driven          | Partly met when built | About and the credit had spec 010. The help form, the policy screen and today's About had none.                                                                                     |
+| II. Simplicity          | Met                   | It uses the phone's mail app, picker and share sheet.                                                                                                                               |
+| III. Domain Correctness | Not applicable        | It doesn't touch money or records.                                                                                                                                                  |
+| IV. Security            | Met                   | Nothing leaves without the user, and the policy names all of it since #223. A photo's hidden details stay by the owner's choice (Finding 2), so the policy names them too (DC-003). |
+| V. Design System        | Met                   | It uses the shared form, sheet, button and toast.                                                                                                                                   |
+| VI. Arabic/RTL          | Met                   | Every text is in both languages. The credit stays left to right.                                                                                                                    |
+| VII. Tests              | Met                   | The form, the email, About and the policy have tests. Each fix of #223 in the form and the email has one too.                                                                       |
+| VIII. Boundaries        | Met                   | The mail app is reached through one service.                                                                                                                                        |
+| IX. Scope               | Met                   | No server and no third-party service.                                                                                                                                               |
+| X. Agent Safety         | Met for this document | Documentation only.                                                                                                                                                                 |
 
 ## Project Structure
 
@@ -82,7 +84,9 @@ There is no `contracts/` folder: the email's content is in the spec and in [data
 
 ```text
 src/app/(app)/{support,about,privacy}.tsx      # the three screens
-src/features/support/supportEmail.ts           # the email's words
+src/features/support/supportEmail.ts           # the email's words, and the text to copy
+src/features/support/pickedImages.ts           # deletes the copies of picked photos
+src/lib/phoneSystem.ts                         # Android's own version
 src/services/support/supportSender.ts          # opens the mail app
 src/features/settings/AboutHero.tsx            # the top of About
 src/features/settings/privacyPolicy.ts         # the policy's text
@@ -105,12 +109,12 @@ tests/integration/start/store-status.test.tsx
 | -------------------------------------- | --------------- | ----------------------------- |
 | Principle I: help built without a spec | No reason found | None now; spec 022 records it |
 
-## Follow-up (not part of this branch)
+## Follow-up
 
-These are the owner's decisions of 2027-01-02. The tasks are in [tasks.md](tasks.md), and how to do each one is decided in that branch.
+These are the owner's decisions of 2027-01-02. The tasks are in [tasks.md](tasks.md).
 
-- **One small pull request for the app, made elsewhere**: Findings 1 and 3 to 7 (DC-001 and DC-003 to DC-007), all without native code. Finding 2 would have needed `expo-image-manipulator` and a new APK, so the owner dropped DC-002 on 2027-01-02.
+- **Done in #223**: Findings 1 and 3 to 7 (DC-001 and DC-003 to DC-007), all without native code. Finding 2 would have needed `expo-image-manipulator` and a new APK, so the owner dropped DC-002 on 2027-01-02.
 - **The policy page on the website**: a separate change.
 - **For the tester**: one real message with a picture, one try with no internet, and one on a phone with no mail app.
 
-Finding 8 is done on this branch, in `specs/010-settings-screen/`.
+Finding 8 was done with the spec, in `specs/010-settings-screen/`.

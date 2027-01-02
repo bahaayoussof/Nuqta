@@ -12,7 +12,7 @@
 
 ## 2. What the app adds to a message
 
-- **Decision**: The app's version and the Android number.
+- **Decision**: The app's version and Android's. #223 added the quick update, and shows Android's version as its owner knows it.
 - **Rationale**: So a reply can match the build the user runs (`supportEmail.ts:15`).
 - **Alternatives considered**: None recorded.
 
@@ -55,9 +55,9 @@ Read in `node_modules` on 2027-01-02, and not tried on a phone.
 
 - **Rotation**: the picker draws the smaller copy from the photo as it is shown, and leaves the rotation mark out of the details it copies. So the copy should already be upright. This mattered only for DC-002, which the owner dropped on 2027-01-02.
 
-## 9. Decided on 2027-01-02, not built yet
+## 9. Decided on 2027-01-02, built in #223
 
-- **Decision**: DC-001 to DC-007 in the [spec](spec.md#decided-changes-not-built-yet).
+- **Decision**: DC-001 and DC-003 to DC-007 in the [spec](spec.md#decided-changes).
 - **Rationale**: The owner's decisions. No reasons were recorded with them.
-- **Alternatives considered**: Today's behaviour, which the Findings describe.
-- **Already in the app and usable**: the sheet of the other forms (`src/components/DiscardSheet.tsx`, `src/hooks/useLeaveGuard.ts`), the update number (`src/features/updates/runningUpdate.ts`), and Android's own version, which React Native gives as `Platform.constants.Release`.
+- **Alternatives considered**: The behaviour before it, which the Findings describe.
+- **Already in the app and used for it**: the sheet of the other forms (`src/components/DiscardSheet.tsx`, `src/hooks/useLeaveGuard.ts`), the update number (`src/features/updates/runningUpdate.ts`), and Android's own version, which React Native gives as `Platform.constants.Release`.
