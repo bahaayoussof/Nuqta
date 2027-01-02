@@ -1,6 +1,6 @@
 // From the published policy page (bahaa.qzz.io/nuqta/privacy/, nuqta-site.zip, Dec 17), with the crash
-// report and update section added Dec 24 (audit #2), the device code Dec 27 (1.2.0), and what a
-// support message carries Jan 2 (spec 022 DC-003). The page needs the same text.
+// report and update section added Dec 24 (audit #2), and the device code Dec 27 (1.2.0). The page
+// needs the same text.
 // Keep the two in step: change the page and this file together. Links are written [text](url).
 import type { PrivacyPolicy } from './privacyPolicyTypes';
 
