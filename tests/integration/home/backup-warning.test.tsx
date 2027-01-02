@@ -1,6 +1,7 @@
 // The backup warning on Home (2026-12-17): shown when backups start failing, not again on the next
-// launch, gone after a success; a tap goes to Settings, whose first row is the backup row. A "no
-// internet" failure is tried once more first (2026-12-19): it warns only when that fails too.
+// launch, gone after a success; a tap goes to the Account screen for a missing permission, and to
+// Settings, whose first row is the backup row, for the rest. A "no internet" failure is tried once
+// more first (2026-12-19): it warns only when that fails too.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
@@ -86,18 +87,25 @@ const failing = {
   warningsShown: 0,
 };
 
-test('shows on the first failure, once; a tap opens Settings', async () => {
+test('a missing permission shows once; a tap opens the Account screen, where the button is', async () => {
   await AsyncStorage.setItem('nuqta.backup', JSON.stringify(failing));
   await launch();
   expect(texts()).toEqual([PERMISSION]);
   expect((await readBackupState()).warningsShown).toBe(1);
 
   await act(async () => tree!.root.findByProps({ accessibilityRole: 'button' }).props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith('/settings');
+  expect(mockNavigate).toHaveBeenCalledWith('/(app)/backup');
   expect(texts()).toEqual([]);
 
   await launch(); // next launch, still failing, day 0
   expect(texts()).toEqual([]);
+});
+
+test('any other failure: a tap opens Settings', async () => {
+  await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ ...failing, lastError: 'busy' }));
+  await launch();
+  await act(async () => tree!.root.findByProps({ accessibilityRole: 'button' }).props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('/settings');
 });
 
 test("the phone can't read its Google account: asks to sign in again, and a tap opens the Account screen", async () => {
@@ -184,3 +192,38 @@ test('a retryable failure is tried again on the backoff delay, even with no bann
   expect(texts()).toEqual([]);
   setTimeoutSpy.mockRestore();
 });
+
+test('the waits are scheduled again after a return that failed the same way', async () => {
+  const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+  const scheduled = () => setTimeoutSpy.mock.calls.filter(([, ms]) => ms === 60_000).length;
+  await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ ...failing, lastError: 'busy' }));
+  await launch(); // the waits are spent: nothing is due
+  expect(scheduled()).toBe(0);
+
+  // Back in the app: the retry failed with the same error, and the next one is due in a minute.
+  mockDelay.mockReturnValue(60_000);
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 2));
+    await client.invalidateQueries();
+  });
+  await flush();
+  expect(scheduled()).toBeGreaterThan(0);
+  setTimeoutSpy.mockRestore();
+});
+
+test.each([
+  ['a conflict waits for the user', { conflict: { fileId: 'f9', createdAt: 1 } }],
+  ['the account cannot be read', { linkedEmail: null, linked: true }],
+])(
+  'no retry is scheduled while %s: it would be due again at once, without end',
+  async (_, part) => {
+    mockDelay.mockImplementation(((lastError: unknown) => (lastError ? 0 : null)) as never);
+    await AsyncStorage.setItem(
+      'nuqta.backup',
+      JSON.stringify({ ...failing, lastError: 'busy', warningsShown: 3, ...part }),
+    );
+    await launch();
+    await flush();
+    expect(mockRetry).not.toHaveBeenCalled();
+  },
+);

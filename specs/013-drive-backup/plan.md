@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/013-drive-backup/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `67be6de`, not work to be done. The only open work is the follow-up at the end, which belongs to another branch.
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `67be6de`, not work to be done. The follow-up at the end was done afterwards (#218), and the flows, limits and errors below describe the code after it.
 
 ## Summary
 
@@ -17,7 +17,7 @@ The notebook is one SQLite file. A backup is a clean copy of that file, uploaded
 | Access token         | Asked from Google Play Services for the linked account by name; kept in memory                                                                      | `googleAuth.ts`                             |
 | Copy of the notebook | `VACUUM INTO` a snapshot file, deleted after the upload                                                                                             | `storeFiles.ts`                             |
 | Upload               | Drive resumable upload in 256 KiB parts, then a checksum comparison                                                                                 | `driveClient.ts`, `backupService.ts`        |
-| Download             | To a file, up to 50 MiB, with a checksum comparison                                                                                                 | `driveClient.ts`                            |
+| Download             | To a file, of any size, with a checksum comparison                                                                                                  | `driveClient.ts`                            |
 | Checks before use    | Version read from the file's bytes, triggers and views refused, `integrity_check`, upgrade of the copy, bad rows dropped                            | `storeFiles.ts`, `dbFiles.ts`               |
 | Swap                 | The new file is moved to `nuqta.db.next`, which is the point of no return; an interrupted swap is finished at the next open                         | `dbFiles.ts`, `localStore.ts`               |
 | Conflict             | Drive's newest file is not the one this phone last took in, and carries another installation id                                                     | `backupService.ts`                          |
@@ -51,7 +51,7 @@ The notebook is one SQLite file. A backup is a clean copy of that file, uploaded
 **Constraints**:
 
 - The app works fully offline. Being offline is never recorded as a failed backup by an automatic run.
-- Time limits: 30 seconds for a request, 60 seconds for an upload part, 5 minutes for a download.
+- Time limits: 30 seconds for a request, 60 seconds for an upload part. A download has no limit on the whole: it ends after 2 minutes with no data.
 - Errors and reports carry codes and counts, never record contents.
 - The web client ID of the earlier Supabase sign-in must stay in the Google Cloud project.
 - Changing the native module needs a new APK. The TypeScript side can go out as an OTA update.
@@ -140,18 +140,18 @@ tests/integration/               # backup/backup-screen, home/backup-warning, ho
 
 **Merge** (`mergeWithLatest`): the same download and checks → merge in one transaction → upload the result, or only mark the phone as in sync when neither side had anything new.
 
-**Delete account** (`deleteAccount`): delete the Drive folders → end Google access → erase the phone. An error at the first step stops the rest.
+**Delete account** (`deleteAccount`): check that the linked account is still what the sheet told the user → delete the Drive folders → end Google access → erase the phone. An error at any step stops the rest. With no linked account, or one that cannot be read, the middle two steps are left out, and the sheet says so beforehand.
 
 ### Errors
 
-| Kind                          | Codes                                                                         | What happens                                      |
-| ----------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| Passes by itself              | `offline`, `unavailable`, `busy`                                              | Tried again on return, then after 1 and 5 minutes |
-| Needs the user                | `permission`, `reconsent`, `drive_full`, `storage_full`                       | Shown, never retried by itself                    |
-| The backup cannot be used     | `corrupt`, `newer_schema`, `not_found`, `orphaned_references`, `invalid_data` | Shown; the notebook is untouched                  |
-| The user closed a screen      | `cancelled`                                                                   | Nothing shown, nothing recorded                   |
-| This build cannot link Google | `setup`                                                                       | Shown, never retried by itself                    |
-| Unexpected                    | `generic`                                                                     | Shown, and reported without record contents       |
+| Kind                          | Codes                                                                         | What happens                                            |
+| ----------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Passes by itself              | `offline`, `unavailable`, `busy`                                              | Tried again on every return, then after 1 and 5 minutes |
+| Needs the user                | `permission`, `reconsent`, `drive_full`, `storage_full`                       | Shown, never retried by itself                          |
+| The backup cannot be used     | `corrupt`, `newer_schema`, `not_found`, `orphaned_references`, `invalid_data` | Shown; the notebook is untouched                        |
+| The user closed a screen      | `cancelled`                                                                   | Nothing shown, nothing recorded                         |
+| This build cannot link Google | `setup`                                                                       | Shown, never retried by itself                          |
+| Unexpected                    | `generic`                                                                     | Shown, and reported without record contents             |
 
 ## Complexity Tracking
 
@@ -160,6 +160,15 @@ tests/integration/               # backup/backup-screen, home/backup-warning, ho
 | Principle I: built without a spec                   | It started as a trial branch (`spike/drive-backup`, PR #39) and grew through pull requests | None now; spec 013 records it        |
 | Principle VIII: `start.tsx` uses the store directly | No reason found                                                                            | Not part of this feature's follow-up |
 
-## Follow-up (not part of this branch)
+## Follow-up (done in #218)
+
+Findings 1, 2, 5 and 6 were fixed on 2027-01-02, as tasks T035 to T038, in TypeScript only:
+
+- **1**: the size limit is gone. `withTimeout` can be restarted, so a download is limited by silence and not by its length.
+- **2**: the sheet has one more sentence when nothing is linked, and `deleteAccount` takes what the sheet said and stops when it is no longer true.
+- **5**: Home's permission warning opens the Account screen, as the "sign in again" one did.
+- **6**: `retryOnReturn` starts the waits over, and Home schedules the next retry after every read of the backup state. It schedules none while a conflict waits or no account is linked.
+
+The note written before them:
 
 The owner wants findings 1, 2, 5 and 6 of the [spec](spec.md#findings) fixed in a separate branch and pull request. They are listed in [tasks.md](tasks.md). How to fix them is not decided here. The other findings have no fix planned.

@@ -18,7 +18,7 @@ import {
   linkedAccount,
   mergeWithLatest,
   restoreLatest,
-  retryFailedBackup,
+  retryOnReturn,
   unlinkDrive,
 } from '@/services/backup/backupService';
 import { currentStoreOrNull } from '@/services/db/localStore';
@@ -159,9 +159,12 @@ export function useBackupActions() {
       ...settle,
     }),
     deleteAccount: useMutation({
-      mutationFn: () => deleteAccount(),
+      /** `driveToo`: whether the sheet said that the Drive backups go too. */
+      mutationFn: (driveToo: boolean) => deleteAccount(driveToo),
       ...LOCAL,
       onSuccess: () => afterErase(qc),
+      // The sheet's text follows the account as it is now.
+      onError: () => refreshState(qc),
     }),
   };
 }
@@ -182,7 +185,7 @@ export function useAutoBackup(enabled: boolean) {
           .then(() => refreshState(qc))
           .catch((e: unknown) => reportError('auto-backup', e));
       } else if (next === 'active') {
-        void retryFailedBackup()
+        void retryOnReturn()
           .then(() => refreshState(qc))
           .catch((e: unknown) => reportError('auto-backup', e));
       }

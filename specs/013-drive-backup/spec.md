@@ -8,7 +8,7 @@
 
 **Input**: User description: "Write a retroactive Spec Kit spec for one shipped feature: Google Drive backup and restore, including the Google account chooser."
 
-> **Retroactive spec.** The feature shipped before this document was written. It describes what the code does on `master` at `67be6de` (2027-01-01, app version 1.2.0), not what was planned. Every behaviour below was read in the code. Reasons come from commit messages, pull requests and ADRs, and are given only where one of them states the reason. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed is in [Open questions](#open-questions). Problems noticed while writing are in [Findings](#findings) and are not fixed here.
+> **Retroactive spec.** The feature shipped before this document was written. It describes what the code does on `master` at `67be6de` (2027-01-01, app version 1.2.0), not what was planned. Every behaviour below was read in the code. Reasons come from commit messages, pull requests and ADRs, and are given only where one of them states the reason. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed is in [Open questions](#open-questions). Problems noticed while writing are in [Findings](#findings). Findings 1, 2, 5 and 6 were fixed afterwards in #218, and the requirements they touch now describe the fixed behaviour.
 
 ## Context
 
@@ -54,6 +54,7 @@ Commit `d854b17` (the `drive.file` scope, the visible `Nuqta` folder, backup hea
 | #180             | 2026-12-31     | The conflict sheet says what Drive's copy holds and warns before it is lost                                                                        |
 | #201, #202       | 2027-01-01     | Notebook format 5 and 6, which are also the backup format                                                                                          |
 | #205             | 2027-01-01     | ADR-029 records the decision                                                                                                                       |
+| #218             | Not merged yet | Findings 1, 2, 5 and 6: backups of any size, retries on every return, the permission warning, and what "Delete account" leaves on Drive            |
 
 The feature was released through #54 (1.0.0), #78 (1.0.1), #127 (1.1.0) and #177 (1.2.0). Pull requests that only moved files or changed shared styling (#41, #93, #163, #173, #185, #191, #192 and similar) are left out.
 
@@ -77,11 +78,12 @@ The owner reviewed this spec and answered its open questions. Where the history 
 - Q: Is the "Sign in with Google" window (#155) final, or still a trial? → A: Final (FR-002).
 - Q: Were the phone tests done? → A: On 1.2.0, linking a Google account and updating from 1.1.0 passed. Restore and merge on 1.2.0 are not confirmed (Open question 1).
 - Q: Does signing out on one phone stop backups on another phone with the same account? → A: Not verified. It probably does; recorded as an assumption that needs a test with two phones (Open question 2).
-- Q: Are 3 backups, 15 minutes between automatic backups, the 50 MiB limit and the warnings at 7 and 30 days right? → A: Owner decision: keep them (FR-012, FR-015, FR-023, FR-035).
+- Q: Are 3 backups, 15 minutes between automatic backups, the 50 MiB limit and the warnings at 7 and 30 days right? → A: Owner decision: keep them (FR-012, FR-015, FR-035). Later the same day he dropped the 50 MiB limit: any backup the app makes must be restorable (FR-023).
 - Q: Should a merge leave out the notebook's name and currency? → A: Owner decision: yes, as today (FR-033).
 - Q: Should the user be able to restore an older backup? → A: Owner decision: no, only the newest with data, as today (FR-021).
+- Q: What should "Delete account" do with the Drive backups (Finding 2)? → A: Owner decision: the app deletes them itself whenever an account is linked, as today. With no linked account it cannot reach them, so the sheet says that a backup on Drive stays there and how to delete it (FR-039).
 - Q: Should the three backups be shared by all phones on the account? → A: Owner decision: yes, as today (FR-015).
-- Findings 1, 2, 5 and 6 are to be fixed later, in a separate branch and pull request. The other findings stay listed, with no fix planned.
+- Findings 1, 2, 5 and 6 are to be fixed in a separate branch and pull request, which is #218. The other findings stay listed, with no fix planned.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -140,7 +142,7 @@ A linked user records transactions and leaves the app. The app backs up on the w
 2. **Given** nothing changed since the last backup, **When** the user leaves the app or taps "Sync", **Then** nothing is uploaded.
 3. **Given** no connection, **When** the user leaves the app, **Then** no attempt is made and nothing is recorded as a failure.
 4. **Given** no connection, **When** the user taps "Sync", **Then** the screen says there is no internet and no failure is recorded.
-5. **Given** a backup that failed because of the connection or because Drive was busy, **When** the app is in front again, **Then** it tries once more at once, then after 1 minute, then after 5 minutes, then stops.
+5. **Given** a backup that failed because of the connection or because Drive was busy, **When** the app is in front again, **Then** it tries once more at once, then after 1 minute, then after 5 minutes, then stops until the user comes back to the app again.
 6. **Given** a fourth backup was uploaded and checked, **When** it is done, **Then** the three newest backups remain in the folder.
 7. **Given** the notebook is empty and never held a record, **When** a backup is due, **Then** nothing is uploaded, so an empty copy never pushes out real ones.
 
@@ -181,6 +183,7 @@ A user whose backups stopped sees it on Home, in Settings and on the Account scr
 4. **Given** the phone can no longer read which account was linked, **When** the app starts, **Then** Home asks the user to sign in again, at every start until they do.
 5. **Given** Settings is open, **Then** the account row shows the last backup with a green cloud when all is saved, amber when something is not on Drive or rows were skipped, and red when the last backup failed.
 6. **Given** the last backup was deleted from Drive, **When** the app next reads Drive, **Then** the phone's data counts as unsaved again.
+7. **Given** Home's warning that Google's permission is missing, **When** the user taps it, **Then** the Account screen opens, where the button that turns backup on is.
 
 ---
 
@@ -198,7 +201,8 @@ A user signs out of Google and keeps the notebook, or deletes the account and re
 2. **Given** no connection, **When** the user signs out, **Then** the phone is signed out all the same.
 3. **Given** a linked account, **When** the user holds "Delete account" for 2 seconds, **Then** the app's `Nuqta` folders are deleted from Drive, Google access ends, and the phone keeps only the language and appearance settings.
 4. **Given** Drive cannot be reached, **When** the user deletes the account, **Then** an error shows and nothing on the phone is erased.
-5. **Given** no linked account, **When** the user deletes the account, **Then** only the phone is erased.
+5. **Given** no linked account, or one the phone can no longer read, **When** the user opens the "Delete account" sheet, **Then** it says that a backup on Google Drive, if there is one, stays there and that the account must be linked first to delete it. Confirming erases only the phone.
+6. **Given** the sheet is open, **When** the user confirms and the linked account is no longer what the sheet was drawn for, **Then** nothing is deleted anywhere, an error shows and the sheet's text is corrected.
 
 ---
 
@@ -226,7 +230,7 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 - **Wrong phone clock**: Drive's own time orders the backups. A last backup or a failure dated in the future does not stop automatic backups or warnings.
 - **Upload damaged on the way**: the file's checksum is compared; the bad upload is removed and no older backup is deleted.
 - **Download damaged on the way**: the checksum does not match, so the file is dropped and the user is told to try again.
-- **Backup larger than 50 MiB**: refused on restore (see Finding 1).
+- **A very large backup**: restored like any other; only the phone's free space limits it. The download may take as long as it needs while data keeps arriving, and stops after 2 minutes with none (#218).
 - **Drive full, phone full, Drive busy, no connection, permission missing**: each has its own message.
 - **Transaction whose occasion is missing from the backup**: it is kept without the occasion. A transaction whose person is missing is skipped.
 - **Another Google account on the same phone**: its access is never used for the linked account's backup.
@@ -259,7 +263,7 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 - **FR-015**: After a checked upload the app MUST keep the three newest backups in the folder, counting all devices together, and delete the rest. It MUST NOT delete the one just uploaded.
 - **FR-016**: The app MUST compare each upload with Drive's checksum, and MUST remove a damaged upload without deleting any older backup.
 - **FR-017**: With no connection, an automatic backup MUST be skipped without recording a failure, and an action the user started MUST say there is no internet.
-- **FR-018**: A failure caused by the connection, by Drive being busy or by Google's services being unavailable MUST be retried when the app returns to the front, then after 1 and 5 minutes. Other failures MUST NOT be retried by themselves.
+- **FR-018**: A failure caused by the connection, by Drive being busy or by Google's services being unavailable MUST be retried when the app returns to the front, then after 1 and 5 minutes. Every return to the app MUST start this over. Other failures MUST NOT be retried by themselves.
 - **FR-019**: Backup, restore, merge, linking, signing out and deleting the account MUST run one at a time, and an app update MUST NOT restart the app during a backup.
 - **FR-020**: When Drive no longer holds this phone's last backup, the app MUST count the data as unsaved again.
 
@@ -267,7 +271,7 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 
 - **FR-021**: Restore MUST use Drive's newest backup that holds data, and the Account screen MUST offer it only when this phone does not already hold Drive's newest copy.
 - **FR-022**: Before restoring from the Account screen the user MUST confirm, and MUST be warned when the phone has unsaved changes.
-- **FR-023**: A backup MUST be checked before it touches the notebook: its version is read from the file and its integrity is verified. One that is damaged, over 50 MiB, made by a newer app, or carrying database code (triggers or views) MUST be refused.
+- **FR-023**: A backup MUST be checked before it touches the notebook: its version is read from the file and its integrity is verified. One that is damaged, made by a newer app, or carrying database code (triggers or views) MUST be refused. A backup MUST NOT be refused for its size: any backup the app saved can be restored.
 - **FR-024**: A backup from an older version MUST be upgraded in a copy on the phone. The file on Drive MUST NOT change.
 - **FR-025**: Rows that break the app's limits, and transactions with no person, MUST be left out, counted and shown in Settings. A transaction whose occasion is missing MUST be kept without it.
 - **FR-026**: A restore that fails or is interrupted MUST leave either the old notebook or the complete restored one.
@@ -285,14 +289,14 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 **Status and warnings**
 
 - **FR-034**: Settings MUST show when the last backup was and whether anything is unsaved, failed or skipped. The Account screen MUST offer the one action needed now: sync, try again, turn on, or merge.
-- **FR-035**: Home MUST warn when backups start failing and again after 7 and 30 days, only while the phone holds unsaved data, and never because of the connection.
+- **FR-035**: Home MUST warn when backups start failing and again after 7 and 30 days, only while the phone holds unsaved data, and never because of the connection. A warning that needs Google (the Drive permission, or a new sign-in) MUST open the Account screen.
 - **FR-036**: When the linked account cannot be read from the phone's secure storage, the app MUST ask the user to sign in again and MUST NOT overwrite what is stored.
 - **FR-037**: An unexpected failure MUST be reported as an error with no record contents. Skipped rows MUST be reported as counts only. Expected failures MUST NOT be reported. (Finding 8 lists an exception.)
 
 **Signing out, deleting and recovering**
 
 - **FR-038**: Signing out MUST end the link on the phone even with no connection, MUST ask Google to revoke access when it can, and MUST leave the notebook and the Drive backups in place.
-- **FR-039**: "Delete account" on a linked phone MUST delete every `Nuqta` folder the app made, including ones in Drive's bin, before erasing the phone. If that fails, the phone MUST be left as it was.
+- **FR-039**: "Delete account" on a linked phone MUST delete every `Nuqta` folder the app made, including ones in Drive's bin, before erasing the phone. If that fails, the phone MUST be left as it was. With no linked account, or one that cannot be read, it MUST erase only the phone, and the sheet MUST say beforehand that a backup on Drive stays there. It MUST NOT delete anything when the sheet said otherwise than what it is about to do.
 - **FR-040**: "Delete account" MUST erase the notebook, its copies, the linked account and every setting except language and appearance.
 - **FR-041**: When the notebook does not open, the app MUST offer a restore from Drive and MUST first keep a copy of the file that does not open.
 
@@ -344,18 +348,18 @@ The other questions were answered on 2027-01-02 (see [Clarifications](#clarifica
 
 ## Findings
 
-Found by reading the code, not by running the app. Ordered by how much they could hurt the user. None is fixed here. The owner wants findings 1, 2, 5 and 6 fixed later, in a separate branch and pull request; the others stay listed.
+Found by reading the code, not by running the app. Ordered by how much they could hurt the user. Findings 1, 2, 5 and 6 were fixed in #218; the others stay listed, with no fix planned. The file and line numbers are those of `67be6de`.
 
-1. **A backup over 50 MiB can be saved but not restored.** Nothing checks the size on upload, while the download refuses it and reports it as damaged (`src/services/backup/driveClient.ts:20`, `:425`). A notebook that large is unlikely, but the user would learn of it only when restoring.
-2. **"Delete account" can leave the backups on Drive without saying so.** When the phone cannot read its linked account, the account counts as not linked, so only the phone is erased and the sheet shows the phone-only text (`src/services/backup/backupService.ts:446`, `src/app/(app)/(tabs)/settings.tsx:269`).
+1. **Fixed in #218. A backup over 50 MiB can be saved but not restored.** Nothing checks the size on upload, while the download refuses it and reports it as damaged (`src/services/backup/driveClient.ts:20`, `:425`). A notebook that large is unlikely, but the user would learn of it only when restoring. The 5-minute limit on a whole download did the same to a smaller backup on a slow connection.
+2. **Fixed in #218. "Delete account" can leave the backups on Drive without saying so.** When the phone cannot read its linked account, the account counts as not linked, so only the phone is erased and the sheet shows the phone-only text (`src/services/backup/backupService.ts:446`, `src/app/(app)/(tabs)/settings.tsx:269`).
 3. **Two phones backing up at the same moment can miss the conflict.** Drive is read first and the upload follows, with nothing to stop another upload in between (`backupService.ts:299` to `:313`). Both files are kept, and the phone whose copy is no longer on top is asked at its next backup.
 4. **Restore and merge may use a different backup from the one shown.** Both take Drive's newest at that moment, not the file whose date and counts the user saw (`backupService.ts:677`, `:730`).
-5. **The permission warning leads to the wrong place.** Home says "Tap to turn it on" but opens Settings, where nothing turns it on; the button is on the Account screen, one more tap away (`src/features/backup/BackupWarning.tsx:110`).
-6. **Retries do not start again when the user comes back.** After three failed retries the app stops. The code's comments say that coming back restarts them, but only a successful backup, a retry that finds the phone offline, or a restart of the app does (`backupService.ts:504`, `:566`). Automatic backups on leaving the app still run.
+5. **Fixed in #218. The permission warning leads to the wrong place.** Home says "Tap to turn it on" but opens Settings, where nothing turns it on; the button is on the Account screen, one more tap away (`src/features/backup/BackupWarning.tsx:110`).
+6. **Fixed in #218. Retries do not start again when the user comes back.** After three failed retries the app stops. The code's comments say that coming back restarts them, but only a successful backup, a retry that finds the phone offline, or a restart of the app does (`backupService.ts:504`, `:566`). Automatic backups on leaving the app still run. Fixing it showed a second fault on Home: with a waiting conflict or an unreadable account on top of an earlier failure, the retry that could do nothing was scheduled again at once, without end.
 7. **The skipped-rows note hides the last backup date for too long.** Later backups do not clear it, so Settings keeps showing it until the next merge, restore or sign-in (`backupNote.ts:49`, `backupService.ts:239`). The Account screen does not show it at all.
 8. **Some unexpected failures are not reported.** In `linkDrive` and `enableDrive` the Google part runs outside the code that reports errors, unlike the start screen's linking (`backupService.ts:359`, `:378`).
 9. **The red "lost for good" line can be stronger than the truth.** After "Keep this device's copy", the other copy stays on Drive until newer backups push it out, although the app gives no way to restore it.
 10. **The privacy policy is slightly out of date.** It names a "Back up your data" button that is now "Sync", and its list of details stored with a backup leaves out the number of deleted records (`src/features/settings/privacyPolicy.ts:78`, `:79`, `:254`, `:255`).
 11. **The constitution's merge rule is narrower than the code.** Principle IX says the newest `updated_at` wins. In the code a deletion wins even over a newer edit, which fits ADR-033 but is not written in the constitution.
 12. **A newer backup is refused only after a full download.** Its version is stored with the file on Drive but is not checked before downloading.
-13. **Leftovers.** `backupStatusText` and its `status.*` texts are used only by tests, and the `warning.offline` and `errors.cancelled` texts are never shown. A comment in `BackupWarning.tsx:35` says the connection is checked every minute; it is every five.
+13. **Leftovers.** `backupStatusText` and its `status.*` texts are used only by tests, and the `warning.offline` and `errors.cancelled` texts are never shown. (The wrong comment in `BackupWarning.tsx:35` was corrected in #218.)

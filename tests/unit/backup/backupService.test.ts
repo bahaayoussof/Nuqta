@@ -32,6 +32,7 @@ import {
   OFFLINE_RETRY_POLL_MS,
   restoreLatest,
   retryFailedBackup,
+  retryOnReturn,
   setBackupDeps,
   unlinkDrive,
 } from '@/services/backup/backupService';
@@ -1752,6 +1753,39 @@ describe('a failed backup is tried again when the app is back on screen', () => 
     list.mockRestore();
   });
 
+  test('coming back to the app starts the waits over: at once, then a minute, then five', async () => {
+    await failedOnLeaving(new BackupError('busy'));
+    const list = jest.spyOn(drive, 'list').mockRejectedValue(new BackupError('busy'));
+    await retryFailedBackup();
+    clock += BACKOFF_DELAYS_MS[0];
+    await retryFailedBackup();
+    clock += BACKOFF_DELAYS_MS[1];
+    await retryFailedBackup(); // the third failure: the waits are spent
+    expect(nextRetryDelayMs('busy', clock, true)).toBeNull();
+
+    list.mockClear();
+    await retryOnReturn();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(nextRetryDelayMs('busy', clock, true)).toBe(BACKOFF_DELAYS_MS[0]);
+    clock += BACKOFF_DELAYS_MS[0];
+    await retryFailedBackup();
+    expect(nextRetryDelayMs('busy', clock, true)).toBe(BACKOFF_DELAYS_MS[1]);
+    clock += BACKOFF_DELAYS_MS[1];
+    list.mockRestore();
+    await expect(retryFailedBackup()).resolves.toMatchObject({ kind: 'backed_up' });
+  });
+
+  test('coming back retries only what clears by itself', async () => {
+    await failedOnLeaving(new BackupError('drive_full'));
+    const list = jest.spyOn(drive, 'list');
+    for (const lastError of ['drive_full', 'permission', 'generic'] as const) {
+      await writeBackupState({ lastError });
+      list.mockClear();
+      await expect(retryOnReturn()).resolves.toBeNull();
+      expect(list).not.toHaveBeenCalled();
+    }
+  });
+
   test('offline: the retry makes no attempt, records nothing, and waits for no backoff', async () => {
     await failedOnLeaving(new BackupError('offline'));
     const { lastAttemptAt, failingSince } = await readBackupState();
@@ -1842,7 +1876,7 @@ describe('delete account', () => {
     const id = await getDeviceId();
     expect(files).toHaveLength(1);
 
-    await deleteAccount();
+    await deleteAccount(true);
 
     expect(drive.removeFolder).toHaveBeenCalledTimes(1);
     expect(auth.unlink).toHaveBeenCalledTimes(1);
@@ -1861,7 +1895,7 @@ describe('delete account', () => {
     driveAllowed = false;
     (auth.reconsent as jest.Mock).mockRejectedValueOnce(new BackupError('cancelled'));
 
-    await expect(deleteAccount(deps, erase)).rejects.toBeInstanceOf(BackupError);
+    await expect(deleteAccount(true, deps, erase)).rejects.toBeInstanceOf(BackupError);
 
     expect(erase).not.toHaveBeenCalled();
     expect(auth.unlink).not.toHaveBeenCalled();
@@ -1873,11 +1907,42 @@ describe('delete account', () => {
     await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
     const erase = jest.fn(async () => undefined);
 
-    await deleteAccount(deps, erase);
+    await deleteAccount(false, deps, erase);
 
     expect(drive.removeFolder).not.toHaveBeenCalled();
     expect(auth.unlink).not.toHaveBeenCalled();
     expect(erase).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['said the backups go, and the account can no longer be read', true],
+    ['said a backup stays, and the account can be read again', false],
+  ])('when the sheet %s: nothing is deleted anywhere', async (_, driveToo) => {
+    await fillPhone();
+    if (driveToo) {
+      resetSecureStoreMock(); // the Keystore lost the account
+      resetDeviceIdCache();
+      expect(await readBackupState()).toMatchObject({ linkedEmail: null, linkLost: true });
+    }
+    const erase = jest.fn(async () => undefined);
+
+    await expect(deleteAccount(driveToo, deps, erase)).rejects.toMatchObject({ code: 'generic' });
+
+    expect(drive.removeFolder).not.toHaveBeenCalled();
+    expect(auth.unlink).not.toHaveBeenCalled();
+    expect(erase).not.toHaveBeenCalled();
+    expect(files).toHaveLength(1);
+    expect(await names()).toEqual(['Amal']);
+  });
+
+  test('the linked account cannot be read and the sheet said so: the phone is wiped, Drive is not asked', async () => {
+    await fillPhone();
+    resetSecureStoreMock();
+    resetDeviceIdCache();
+    await deleteAccount(false);
+    expect(drive.removeFolder).not.toHaveBeenCalled();
+    expect(files).toHaveLength(1);
+    expect(readdirSync(mockDir)).toEqual([]);
   });
 });
 
@@ -2097,7 +2162,7 @@ test('restoring over a notebook that does not open keeps its file until the acco
   await restoreLatest(); // a notebook that opens leaves no copy behind
   expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual(kept);
 
-  await deleteAccount();
+  await deleteAccount(true);
   expect(readdirSync(mockDir).filter((f) => f.startsWith('nuqta.broken-'))).toEqual([]);
 });
 
