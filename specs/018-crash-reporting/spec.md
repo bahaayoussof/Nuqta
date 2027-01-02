@@ -73,7 +73,7 @@ The policy and id columns describe each APK as released.
 
 ### Session 2027-01-02
 
-The owner approved this spec and answered its five questions. The app's code has not changed.
+The owner approved this spec and answered its five questions. The fixes that followed are in #217.
 
 - Q: Do reports already in Sentry hold names, notes or amounts? → A: Yes, three issues do: NUQTA-1, NUQTA-8 and NUQTA-9. All 21 reports in 10 issues were searched for names and amounts on 2027-01-02; only a few were opened in full. The three come from test or debug builds, not from users. Deleting them is the owner's step. Their contents must never be copied into the repository.
 - Q: What about phones still on 1.0.1 and 1.1.0? → A: Still open. An update for them is a separate decision of the owner, and a possible exception to spec 017's rule (Open question 1).
@@ -86,7 +86,7 @@ The owner also saw `com.nuqta.app.dev` 1.1.0 and 1.2.0 among Sentry's releases, 
 - Q: Should anything from Nuqta Dev reach Sentry? → A: No. Sentry doesn't start there at all, or in a debug build, and the policy names everything that the real app sends (#217).
 - Q: Are all those facts about the phone needed? → A: No. Reports from the app code keep only what helps to fix a fault (FR-010), and the policy gets shorter with them (#217). Reports from the Android side can't be cut down the same way without a new APK, so the policy covers their extra facts in one sentence until then (task T028).
 
-**When the findings will be fixed**: Findings 3, 4, 8 and 9 went in one pull request, #217, the same day. Finding 7 goes with the import and export fixes. Finding 6 goes with the next APK. Finding 5 stays accepted. Finding 1 is the web page, which is the owner's decision. Finding 2 is already fixed for 1.2.0 by update 1.2.0.1; the rest is Open question 1.
+**When the findings will be fixed**: Findings 3, 4, 8 and 9 went in one pull request, #217, the same day. Finding 7 goes with the import and export fixes, in #212 and #213. Finding 6 goes with the next APK. Finding 5 stays accepted. Finding 1 is the web page, which is the owner's decision. Finding 2 is already fixed for 1.2.0 by update 1.2.0.1; the rest is Open question 1.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -201,7 +201,7 @@ The app's code is compressed before release. Source maps turn a position in it b
 **What is sent**
 
 - **FR-009**: An error report MUST hold the error's kind, text and position in the code, the area, the app's version and build, and the quick update's id.
-- **FR-010**: A report from the app code MUST hold only these facts about the phone: maker, model, Android version, language, memory, storage, connection type and the phone's id. They come from a list of what may stay, so that a fact added by an upgrade of Sentry's library stays out (#217).
+- **FR-010**: A report from the app code MUST hold only these facts about the phone: maker, brand, model, Android version, language, memory, storage, whether it is online and how, and the phone's id. They come from a list of what may stay, so that a fact added by an upgrade of Sentry's library stays out (#217).
 - **FR-011**: A report holds a short trail of what happened before the error, such as the app opening, moving to the background or a request. The Android side MUST NOT record the battery, the screen, the network's state (with the use of a VPN) or taps in it (#217).
 - **FR-012**: The "app opened" signal MUST hold only the phone's id, the version, the times, the number of errors and how the visit ended.
 - **FR-013**: Screen recording, screenshots, performance tracing and log collection MUST stay off, and the app MUST NOT tell Sentry who the user is.

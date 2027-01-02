@@ -52,4 +52,4 @@ The tag `scope` on a report names where a handled failure came from. Errors that
 | `whats-new`       | The "What's new" mark                                    | Nothing                              | `whatsNew.ts`                     |
 | `apk-update`      | An APK with a wrong, missing or malformed hash           | No connection                        | `apkUpdate.ts`                    |
 
-Import and export have no scope (Finding 7).
+Import and export have no scope on this branch (Finding 7). #212 adds `sheet-import` and #213 adds `sheet-export`.

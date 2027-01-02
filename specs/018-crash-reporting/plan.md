@@ -154,7 +154,7 @@ tests/unit/updates/devApp.test.ts
 These are the owner's decisions of 2027-01-02. The fixes are in [tasks.md](tasks.md), and how to do each one is decided in its own branch.
 
 - **Done in #217**: Findings 3, 4, 8 and 9, without native code.
-- **With the import and export fixes**: Finding 7.
+- **With the import and export fixes**: Finding 7, in #212 (saving an import) and #213 (the export).
 - **With the next APK**: Finding 6, and fewer facts in Android crash reports (T028).
 - **The owner's steps**: delete NUQTA-1, NUQTA-8 and NUQTA-9 in Sentry, turn on the option not to store internet addresses, and decide about the published page (Finding 1).
 - **Needs a decision**: an update for 1.0.1 and 1.1.0 (Finding 2; spec, Open question 1).
