@@ -8,7 +8,7 @@
 
 **Input**: User description: "Write a retroactive spec for notifications: what is sent and when, the permission request and a refusal, what a tap opens, both languages, what happens after a phone restart, sign-out and Delete account, and whether a notification can show a name or an amount on the lock screen."
 
-> **Retroactive spec.** The feature was built and released before this document. It was written from `master` at commit `f9e98ab` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers are in [Clarifications](#clarifications). What isn't confirmed is in [Open questions](#open-questions). The seven [Findings](#findings) and the two [decided changes](#decided-changes) were done afterwards in #219, and everything else here now describes the app after it.
+> **Retroactive spec.** The feature was built and released before this document. It was written from `master` at commit `f9e98ab` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers are in [Clarifications](#clarifications). What isn't confirmed is in [Open questions](#open-questions). The seven [Findings](#findings) and the two [decided changes](#decided-changes) were done afterwards in #222, and everything else here now describes the app after it.
 
 ## Context
 
@@ -36,9 +36,9 @@ One switch in Settings turns both on or off. It is off until the user turns it o
 | #157 | 2026-12-28 | The switch moves at the tap and doesn't flicker while it saves                           |
 | #178 | 2026-12-30 | Notifications are set up after Home shows, so the app opens faster                       |
 | #205 | 2027-01-01 | The decision record, ADR-032                                                             |
-| #219 | not merged | The seven findings, reminders at 20:00, and fewer of them with no account linked          |
+| #222 | not merged | The seven findings, reminders at 20:00, and fewer of them with no account linked          |
 
-All but #219 reached users in 1.2.0 (2027-01-01). Versions 1.0.0, 1.0.1 and 1.1.0 send no notifications. They need native code, so a quick update can't bring them.
+All but #222 reached users in 1.2.0 (2027-01-01). Versions 1.0.0, 1.0.1 and 1.1.0 send no notifications. They need native code, so a quick update can't bring them.
 
 ### What each notification says
 
@@ -73,11 +73,11 @@ The owner approved this spec and answered its questions. The app's code had not 
 - Q: At what time of day should a reminder come? → A: Always at 20:00, the phone's local time. A decided change.
 - Q: Should someone who doesn't link Google Drive keep getting the reminder every week? → A: Every week for the first 3, then every month. A decided change. With a linked account it stays every 7 days.
 - Q: What do the first 3 count from after signing out of Google? → A: From the day of the sign-out.
-- Q: When are the findings fixed? → A: All 7, and both changes, in one later pull request (#219).
+- Q: When are the findings fixed? → A: All 7, and both changes, in one later pull request (#222).
 
 ### Decided changes
 
-Both were built in #219 and are part of FR-008 now.
+Both were built in #222 and are part of FR-008 now.
 
 - **DC-001**: Every reminder MUST come at 20:00 local time. In 1.2.0 it came at the time of day the app first noticed the change.
 - **DC-002**: While no Google account is linked, a reminder MUST come every week for the first 3, and every month after that, counted from the day of the sign-out for someone who signed out. In 1.2.0 it came every 7 days. With a linked account it stays every 7 days. A month here is 30 days.
@@ -175,7 +175,7 @@ Notifications, and their names in Android's settings, are in Arabic or English, 
 ### Edge Cases
 
 - **Phone restart**: booked reminders are put back after the restart. One that was due while the phone was off is lost, and the next comes at its own time. The daily check also goes on.
-- **App update**: booked reminders are put back after the new version installs. The ones that 1.2.0 booked, at its own times, are replaced the first time the app opens with #219, and the days go on from the same date.
+- **App update**: booked reminders are put back after the new version installs. The ones that 1.2.0 booked, at its own times, are replaced the first time the app opens with #222, and the days go on from the same date.
 - **Sign-out from Google**: the whole notebook counts as not backed up again, so the reminders start again from that day, with "Your notebook is only on this phone". The switch stays as it was.
 - **"Delete account"**: the switch goes back to off, and the sheet can ask again after the next first transaction. The booked reminders, anything of Nuqta's on screen and the daily check go too.
 - **Restore or merge**: after a restore nothing is waiting, so the reminders stop as it ends. After a merge they stop only once the result is on Drive.
@@ -276,7 +276,7 @@ The other questions were answered on 2027-01-02 (see [Clarifications](#clarifica
 
 ## Findings
 
-Findings 1, 3 and 4 were confirmed on 2027-01-02 by running the app's own code with a simulated Android side. The others were found by reading the app's code and, for 2, 3 and 6, the library's. None was tried on a phone. They are ordered by harm, and describe 1.2.0. All were fixed in #219, each with a test that fails without its fix; the line in italics says how.
+Findings 1, 3 and 4 were confirmed on 2027-01-02 by running the app's own code with a simulated Android side. The others were found by reading the app's code and, for 2, 3 and 6, the library's. None was tried on a phone. They are ordered by harm, and describe 1.2.0. All were fixed in #222, each with a test that fails without its fix; the line in italics says how.
 
 1. **"Delete account" leaves the booked reminders.** It clears the choices, but never cancels what Android holds (`src/services/backup/eraseDevice.ts`). The app is then on the start screen, where the code that cancels reminders doesn't run. Until someone starts a new notebook, up to 8 weekly reminders can still come about the deleted one, such as "Your notebook is only on this phone". A tap opens the start screen, and can then jump to the backup screen once a new notebook starts. Uninstalling the app ends them. *Fixed: the erase cancels what is booked, removes what is on screen, stops the daily check and forgets the last tap. It waits for a booking under way, so none comes back.*
 2. **Notifications already shown are never removed.** A backup cancels the coming reminders but not the one on screen, so "7 days of changes aren't backed up" stays after everything is on Drive. The booked reminders also have different ids, so if the app isn't opened they pile up: 7 days, 14 days, 21 days, up to 8. Turning the switch off and "Delete account" don't remove them either. Nothing in the app removes a shown notification; only a tap, a swipe or a phone restart does. *Fixed: a reminder on screen goes when nothing is waiting or the switch is turned off, and only the newest stays. The app can't run when one comes, so an older one goes at the next daily check or opening, not at that moment.*

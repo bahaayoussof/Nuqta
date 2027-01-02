@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/020-notifications/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It was written from `master` at `f9e98ab`. The follow-up at the end was done afterwards (#219), and everything here describes the code after it. The choices behind the code are in [research.md](research.md).
+> **Retroactive plan.** The feature was built before this plan. It was written from `master` at `f9e98ab`. The follow-up at the end was done afterwards (#222), and everything here describes the code after it. The choices behind the code are in [research.md](research.md).
 
 ## Summary
 
@@ -156,7 +156,7 @@ None of these is reported to Sentry.
 | 8 reminders booked, not one        | They must still come when the app isn't opened (`backupReminder.ts:13`)   | One, which would stop after the first week   |
 | A background task                  | A new version was seen only on Home (#131, ADR-032)                       | Home's offer alone, as it was before         |
 
-## Follow-up (done in #219)
+## Follow-up (done in #222)
 
 These are the owner's decisions of 2027-01-02, done the same day as tasks T019 to T027 in [tasks.md](tasks.md).
 

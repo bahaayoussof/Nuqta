@@ -8,7 +8,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/notification-content.md](contracts/notification-content.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T019 to T028 are the ones the owner chose on 2027-01-02. T019 to T027 were done in #219, and only T028, on a phone, is open.
+> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T019 to T028 are the ones the owner chose on 2027-01-02. T019 to T027 were done in #222, and only T028, on a phone, is open.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -94,7 +94,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 ---
 
-## Phase 8: Follow-up, in #219
+## Phase 8: Follow-up, in #222
 
 The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes). Each fix comes with a test that fails without it. Removing notifications has its own file, `src/services/notifications/bookings.ts`, which `eraseDevice.ts` can load (research.md, 15).
 
@@ -127,12 +127,12 @@ The details are in the spec's [Findings](spec.md#findings) and [decided changes]
 | A reminder after a phone restart              | No test found        | Owner, 2027-01-02. From the library's code only       |
 | Both notifications on the released 1.2.0      | No test found        | Owner, 2027-01-02                                     |
 | The findings                                  | Not tried on a phone | 1, 3 and 4 by running the app's code with a simulated Android; the others by reading |
-| The fixes and both changes (#219)             | Not tried on a phone | Automated tests only, with a simulated Android        |
+| The fixes and both changes (#222)             | Not tried on a phone | Automated tests only, with a simulated Android        |
 
 ## Dependencies & Execution Order
 
 - T001 to T018 are done. Every story rests on the Setup and Foundational phases.
-- T019 to T027 are in one pull request (#219).
+- T019 to T027 are in one pull request (#222).
 - T019, T020, T022 and T027 change `notifications.ts` and go in order.
 - T026 comes before T027: both change `backupReminder.ts`.
 - T023 and T024 both change `NotificationsRunner.tsx` and go in order.
@@ -146,4 +146,4 @@ T021 touches files that no other task changes, so it can be worked on beside any
 
 ## Implementation Strategy
 
-The feature is complete and released, so there was no first version to plan. #219 changes TypeScript only, so it can go out as a quick update on 1.2.0.
+The feature is complete and released, so there was no first version to plan. #222 changes TypeScript only, so it can go out as a quick update on 1.2.0.

@@ -2,7 +2,7 @@
 
 **Date**: 2027-01-02 | **Plan**: [plan.md](plan.md)
 
-> **Retroactive**, and brought up to #219. A guide for checking that the feature works. It is not a record of a test. What is known about phone tests is in [tasks.md](tasks.md).
+> **Retroactive**, and brought up to #222. A guide for checking that the feature works. It is not a record of a test. What is known about phone tests is in [tasks.md](tasks.md).
 
 ## Automated tests
 

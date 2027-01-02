@@ -2,7 +2,7 @@
 
 **Date**: 2027-01-02 | **Plan**: [plan.md](plan.md)
 
-> **Retroactive.** Choices 1 to 11 were made before this document; 12 to 15 are from #219. These choices were made while building. Reasons come from commits, pull requests, code comments and ADR-032. "None recorded" means no source names another option or a reason.
+> **Retroactive.** Choices 1 to 11 were made before this document; 12 to 15 are from #222. These choices were made while building. Reasons come from commits, pull requests, code comments and ADR-032. "None recorded" means no source names another option or a reason.
 
 ## 1. Made on the phone
 
@@ -26,7 +26,7 @@
 
 - **Decision**: Wait for the backup that leaving starts, then book.
 - **Rationale**: The comments give the order, not the reason. Booking after it means a backup that worked cancels the reminders.
-- **Alternatives considered**: None recorded. Since #219 they are also booked when the backup state changes, which covers a backup, a restore and a change of account that end with the app open.
+- **Alternatives considered**: None recorded. Since #222 they are also booked when the backup state changes, which covers a backup, a restore and a change of account that end with the app open.
 
 ## 5. A daily background task for new versions
 
@@ -55,7 +55,7 @@
 ## 9. Android's settings when it can't ask
 
 - **Decision**: Keep the choice as "on" and open Android's settings.
-- **Rationale**: Allowing it there is then enough (`useNotifications.ts:55`). It also happened right after a refusal, which no source says was meant; #219 ended that.
+- **Rationale**: Allowing it there is then enough (`useNotifications.ts:55`). It also happened right after a refusal, which no source says was meant; #222 ended that.
 - **Alternatives considered**: None recorded.
 
 ## 10. Set up after Home shows
