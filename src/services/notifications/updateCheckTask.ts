@@ -13,6 +13,7 @@ import {
 } from '@/features/updates/apkUpdate';
 import { withTimeout } from '@/lib/timeout';
 
+import { inTurn, keepNewestReminder, stopUpdateCheck, UPDATE_CHECK_TASK } from './bookings';
 import { loadNotificationPrefs, saveNotificationPrefs } from './notificationPrefs';
 import { notificationsActive, postUpdateNotification } from './notifications';
 
@@ -23,9 +24,9 @@ import { notificationsActive, postUpdateNotification } from './notifications';
  * some makers' own settings) not until Nuqta is opened, when Home's card shows it anyway.
  *
  * Defined when the JS starts (index.ts imports this file first), because Android may start the JS
- * just to run it, with no screen.
+ * just to run it, with no screen. It is the only code of ours that runs while the app is closed, so
+ * it also keeps the backup reminders on screen to the newest one.
  */
-export const UPDATE_CHECK_TASK = 'nuqta-update-check';
 
 /** About once a day; Android treats it as the least wait, not a timetable. */
 export const UPDATE_CHECK_MINUTES = 24 * 60;
@@ -74,6 +75,7 @@ export async function runUpdateCheck(): Promise<void> {
 
 TaskManager.defineTask(UPDATE_CHECK_TASK, async () => {
   try {
+    await inTurn(keepNewestReminder);
     await runUpdateCheck();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
@@ -84,13 +86,12 @@ TaskManager.defineTask(UPDATE_CHECK_TASK, async () => {
 /** Starts the daily check while notifications are on, and stops it otherwise. Never throws. */
 export async function syncUpdateCheck(active: boolean): Promise<void> {
   try {
-    const registered = await TaskManager.isTaskRegisteredAsync(UPDATE_CHECK_TASK);
-    if (active && !registered) {
+    if (!active) {
+      await stopUpdateCheck();
+    } else if (!(await TaskManager.isTaskRegisteredAsync(UPDATE_CHECK_TASK))) {
       await BackgroundTask.registerTaskAsync(UPDATE_CHECK_TASK, {
         minimumInterval: UPDATE_CHECK_MINUTES,
       });
-    } else if (!active && registered) {
-      await BackgroundTask.unregisterTaskAsync(UPDATE_CHECK_TASK);
     }
   } catch {
     // No background tasks on this phone (or in a test): Home's card still shows a new version.

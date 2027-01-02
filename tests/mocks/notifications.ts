@@ -11,22 +11,44 @@ const state = {
   /** What a request answers: grant, or refuse (and whether Android can ask again). */
   requestAnswer: 'grant' as 'grant' | 'deny' | 'block',
   scheduled: new Map<string, { content: unknown; trigger: unknown }>(),
+  /** On screen now, by id, with when each came. */
+  shown: new Map<string, { content: unknown; date: number }>(),
   channels: new Map<string, unknown>(),
   tasks: new Set<string>(),
   definitions: new Map<string, () => Promise<unknown>>(),
   lastResponse: null as unknown,
+  listeners: new Set<(response: unknown) => void>(),
 };
 
 export function resetNotificationsMock() {
   state.permission = { granted: false, canAskAgain: true, status: 'undetermined' };
   state.requestAnswer = 'grant';
   state.scheduled.clear();
+  state.shown.clear();
+  state.listeners.clear();
   state.channels.clear();
   state.tasks.clear();
   state.lastResponse = null;
 }
 
 export const notificationsState = state;
+
+/** Android's clock reaches `now`: every booked reminder that is due goes on screen. */
+export function deliverDue(now: number) {
+  for (const [id, { content, trigger }] of [...state.scheduled]) {
+    const date = (trigger as { date?: number }).date;
+    if (date === undefined || date > now) continue;
+    state.scheduled.delete(id);
+    state.shown.set(id, { content, date });
+  }
+}
+
+/** The user taps a notification that holds `data`, with the app running. */
+export function tapNotification(data: unknown, identifier = 'tapped') {
+  const response = { notification: { date: 0, request: { identifier, content: { data } } } };
+  state.lastResponse = response;
+  for (const listener of [...state.listeners]) listener(response);
+}
 
 export const notificationsMock = {
   AndroidImportance: { DEFAULT: 5, HIGH: 6, LOW: 3 },
@@ -63,7 +85,21 @@ export const notificationsMock = {
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
     state.scheduled.delete(id);
   }),
-  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => state.scheduled.clear()),
+  getPresentedNotificationsAsync: jest.fn(async () =>
+    [...state.shown].map(([identifier, { content, date }]) => ({
+      date,
+      request: { identifier, content, trigger: null },
+    })),
+  ),
+  dismissNotificationAsync: jest.fn(async (id: string) => {
+    state.shown.delete(id);
+  }),
+  dismissAllNotificationsAsync: jest.fn(async () => state.shown.clear()),
+  addNotificationResponseReceivedListener: jest.fn((listener: (response: unknown) => void) => {
+    state.listeners.add(listener);
+    return { remove: () => void state.listeners.delete(listener) };
+  }),
   getLastNotificationResponse: jest.fn(() => state.lastResponse),
   clearLastNotificationResponse: jest.fn(() => {
     state.lastResponse = null;

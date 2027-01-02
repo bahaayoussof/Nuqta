@@ -8,13 +8,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * - `lastUpdateVersion`: the newest APK version already told about, by a notification or Home's
  *   card, so each version is announced once.
  * - `unsavedSince`: when the app first saw changes that Drive doesn't have yet; the backup reminders
- *   count their 7-day steps from it. Null while everything is backed up.
+ *   count their days from it. Null while everything is backed up.
+ * - `linked`: whether a Google account was linked at the last look, so a sign-out is noticed and the
+ *   days count from it. Null before the first look, and on a phone that had 1.2.0 before this.
  */
 export interface NotificationPrefs {
   enabled: boolean;
   asked: boolean;
   lastUpdateVersion: string | null;
   unsavedSince: number | null;
+  linked: boolean | null;
 }
 
 export const NOTIFICATION_PREFS_KEY = 'nuqta.notifications';
@@ -24,6 +27,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   asked: false,
   lastUpdateVersion: null,
   unsavedSince: null,
+  linked: null,
 };
 
 /** Missing, unreadable or malformed → the defaults (switch off, never asked). */
@@ -39,6 +43,7 @@ export function parseNotificationPrefs(raw: string | null): NotificationPrefs {
         typeof v.unsavedSince === 'number' && Number.isFinite(v.unsavedSince)
           ? v.unsavedSince
           : null,
+      linked: typeof v.linked === 'boolean' ? v.linked : null,
     };
   } catch {
     return { ...DEFAULT_NOTIFICATION_PREFS };

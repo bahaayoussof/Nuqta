@@ -4,10 +4,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
+import { Linking } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import SettingsScreen from '@/app/(app)/(tabs)/settings';
 import { Toggle } from '@/components/Toggle';
+import { loadNotificationPrefs } from '@/services/notifications/notificationPrefs';
 
 import { notificationsState, resetNotificationsMock } from '../../mocks/notifications';
 import { resetSecureStoreMock } from '../../mocks/secureStore';
@@ -90,4 +92,36 @@ test('when Android refuses, it goes back off', async () => {
   await tick();
   await tick();
   expect(toggle().props.value).toBe(false);
+});
+
+// Spec 020, Finding 3: a refusal that Android won't ask about again threw the user into Android's
+// settings at once, and kept the choice as on.
+describe('a refusal just given is an answer', () => {
+  const openSettings = jest.spyOn(Linking, 'openSettings');
+  beforeEach(() => openSettings.mockReset().mockResolvedValue());
+  afterAll(() => openSettings.mockRestore());
+  const tap = async () => {
+    await act(async () => toggle().props.onChange(true));
+    await tick();
+    await tick();
+  };
+
+  test.each(['deny', 'block'] as const)(
+    '%s: no settings, and the choice is off',
+    async (answer) => {
+      notificationsState.requestAnswer = answer;
+      await tap();
+      expect(openSettings).not.toHaveBeenCalled();
+      expect(await loadNotificationPrefs()).toMatchObject({ enabled: false, asked: true });
+      expect(toggle().props.value).toBe(false);
+    },
+  );
+
+  test('a later tap, when Android can’t ask any more, opens them, and allowing there is enough', async () => {
+    notificationsState.requestAnswer = 'block';
+    await tap();
+    await tap();
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect((await loadNotificationPrefs()).enabled).toBe(true);
+  });
 });
