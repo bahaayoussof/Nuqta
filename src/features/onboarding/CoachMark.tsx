@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
@@ -16,8 +17,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { AppScrollView } from '@/components/AppScrollView';
 import { Button } from '@/components/Button';
 import { SCREEN_SLIDE_MS } from '@/components/screenTransition';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colorsDark } from '@/theme/palette';
 import { createStyles, radius, SheetScope, spacing, useColors } from '@/theme/tokens';
 
@@ -74,22 +77,27 @@ export function slideFrom(step: 1 | -1 | 0, layout: 'ltr' | 'rtl'): number {
   return -swipeStep(step, layout) * SLIDE;
 }
 
-/** Where the dialog goes: below the hole, else above; `null` = neither side fits. */
+/**
+ * Where the dialog goes: below the hole, else above. With no room on either side (a very large font
+ * on a small screen) it keeps its whole text and goes to the roomier side's edge of the screen,
+ * over as little of the lit part as it can. `height` is never more than the screen's.
+ */
 export function placeDialog(
   hole: Hole,
   height: number,
   screen: { top: number; bottom: number },
-): { top: number } | null {
-  if (hole.b + GAP + height <= screen.bottom) return { top: hole.b + GAP };
-  if (hole.y - GAP - height >= screen.top) return { top: hole.y - GAP - height };
-  return null;
+): number {
+  if (hole.b + GAP + height <= screen.bottom) return hole.b + GAP;
+  if (hole.y - GAP - height >= screen.top) return hole.y - GAP - height;
+  return screen.bottom - hole.b >= hole.y - screen.top ? screen.bottom - height : screen.top;
 }
 
 /**
  * Coach-mark tour: one dim overlay with the target cut out and ringed in its own shape, and a dialog
- * anchored below the target (above when there is no room), never over it. When neither side fits
- * the body drops to two lines. A tap on the dim area and Android back do nothing; only the dialog
- * actions move the tour. Mount it to show it.
+ * anchored below the target (above when there is no room), and over it only when neither side has
+ * room. Its text is never cut: taller than the screen, it scrolls. A tap on the dim area does
+ * nothing; Android back is the same as "Skip" (021 DC-001). A screen reader hears each step and its
+ * number. Mount it to show it.
  */
 export function CoachMark({
   steps,
@@ -107,10 +115,8 @@ export function CoachMark({
   const [step, setStep] = useState(0);
   // Keyed by step so a new step never draws the previous step's hole; `rect: null` = not found.
   const [measured, setMeasured] = useState<{ step: number; rect: Box | null } | null>(null);
-  // The dialog's measured heights for this step: full body, and body cut to two lines.
-  const [heights, setHeights] = useState<{ step: number; full?: number; short?: number } | null>(
-    null,
-  );
+  // The dialog's own height for this step, with its whole text.
+  const [natural, setNatural] = useState<{ step: number; height: number } | null>(null);
   const {
     target: targetRef,
     scroll,
@@ -164,50 +170,44 @@ export function CoachMark({
       }
     : null;
 
-  // Placement is computed from the dialog's measured height before it is shown: the full body
-  // first; when neither side fits, the two-line body (rendered, measured, then placed).
+  // Placement is computed from the dialog's measured height before it is shown.
   const screen = { top: insets.top + EDGE, bottom: H - insets.bottom - EDGE };
-  const own = heights?.step === step ? heights : null;
-  const compact = hole !== null && own?.full !== undefined && !placeDialog(hole, own.full, screen);
-  const height = (compact ? own?.short : own?.full) ?? 0;
+  const room = screen.bottom - screen.top;
+  const fullHeight = natural?.step === step ? natural.height : 0;
+  const tall = fullHeight > room;
+  const height = Math.min(fullHeight, room);
   const width = Math.min(MAX_WIDTH, W - EDGE * 2);
   let top: number | null = null;
   let left = (W - width) / 2;
   if (target !== undefined && height > 0) {
-    if (!hole) top = (H - height) / 2;
-    else {
-      const place = placeDialog(hole, height, screen);
-      if (place) top = place.top;
-      else {
-        // ponytail: still too tall at two lines → the roomier side, clamped to the screen; can
-        // only touch the target on a target taller than about two thirds of the screen.
-        const below = screen.bottom - hole.b;
-        const above = hole.y - screen.top;
-        top =
-          below >= above
-            ? Math.min(hole.b + GAP, screen.bottom - height)
-            : Math.max(hole.y - GAP - height, screen.top);
-      }
-    }
     if (hole) {
+      top = placeDialog(hole, height, screen);
       const center = (hole.x + hole.r) / 2;
       left = Math.min(Math.max(center - width / 2, EDGE), W - EDGE - width);
+    } else {
+      top = tall ? screen.top : (H - height) / 2;
     }
   }
   const onDialogLayout = (h: number) => {
-    const key = compact ? 'short' : 'full';
-    if (own?.[key] === h) return;
-    setHeights({ ...own, step, [key]: h });
+    // Once it scrolls, its height is the screen's and not its own.
+    if (tall || fullHeight === h) return;
+    setNatural({ step, height: h });
   };
 
   // The card slides in the direction of travel (next = rightwards in Arabic, leftwards in English)
-  // once it is placed for the new step; the ring just jumps. 0 = no slide (the first step).
+  // once it is placed for the new step; the ring just jumps. 0 = no slide (the first step). With the
+  // phone's "remove animations" on, nothing slides.
   const layout = i18n.dir();
   const [dir, setDir] = useState<1 | -1 | 0>(0);
   const [slide] = useState(() => new Animated.Value(0));
+  const still = useReduceMotion();
   const shown = top !== null;
   useEffect(() => {
     if (!shown) return;
+    if (still) {
+      slide.setValue(0);
+      return;
+    }
     slide.setValue(slideFrom(dir, layout));
     const animation = Animated.timing(slide, {
       toValue: 0,
@@ -217,7 +217,14 @@ export function CoachMark({
     });
     animation.start();
     return () => animation.stop();
-  }, [shown, step, dir, slide, layout]);
+  }, [shown, step, dir, slide, layout, still]);
+
+  // A new step changes the card under a screen reader's focus, which stays on "Next": it is told.
+  const progress = t('tour.progress', { current: step + 1, total: steps.length });
+  useEffect(() => {
+    if (shown) AccessibilityInfo.announceForAccessibility(`${progress}. ${title}. ${body}`);
+  }, [shown, progress, title, body]);
+
   const go = (d: 1 | -1) => {
     setDir(d);
     setStep(step + d);
@@ -232,6 +239,13 @@ export function CoachMark({
     if (to >= 0 && to < steps.length) go(d);
   };
 
+  const words = (
+    <>
+      <Title text={title} accessibilityLabel={`${progress}. ${title}`} />
+      <Body text={body} />
+    </>
+  );
+
   return (
     <Modal
       visible
@@ -239,8 +253,8 @@ export function CoachMark({
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
-      // Back does nothing: only the dialog's actions move the tour.
-      onRequestClose={() => {}}
+      // Back is the same as "Skip", on the last step too.
+      onRequestClose={onFinish}
     >
       {/* Window coordinates are physical: lay out left-to-right; the dialog sets its own direction. */}
       <View style={[StyleSheet.absoluteFill, { direction: 'ltr' }]}>
@@ -257,6 +271,7 @@ export function CoachMark({
               top: top ?? 0,
               left,
               width,
+              maxHeight: tall ? room : undefined,
               opacity: top === null ? 0 : 1,
               transform: [{ translateX: slide }],
             }}
@@ -264,10 +279,16 @@ export function CoachMark({
             onHeight={onDialogLayout}
             onSwipe={swipe}
           >
-            <Title text={title} />
-            <Body text={body} compact={compact} />
+            {tall ? (
+              // The scroll bar stays in view: nothing else says that there is more to read.
+              <AppScrollView style={styles.scroll} showsVerticalScrollIndicator persistentScrollbar>
+                {words}
+              </AppScrollView>
+            ) : (
+              words
+            )}
             <View style={styles.actions}>
-              <Dots count={steps.length} current={step} />
+              <Dots count={steps.length} current={step} still={still} />
               <View style={styles.buttons}>
                 {/* Not on the last step: there "Done" closes the tour just the same. */}
                 {last ? null : (
@@ -307,6 +328,7 @@ function Dialog({
     top: number;
     left: number;
     width: number;
+    maxHeight: number | undefined;
     opacity: number;
     transform: [{ translateX: Animated.Value }];
   };
@@ -341,7 +363,8 @@ function Dialog({
   );
 }
 
-function Title({ text }: { text: string }) {
+/** `accessibilityLabel` is the title with the step's number, which the dots only show. */
+function Title({ text, accessibilityLabel }: { text: string; accessibilityLabel: string }) {
   const styles = useStyles();
   const colors = useColors();
   // A row across the content width so the title can flex: 1 along it (the dialog is a column).
@@ -349,7 +372,7 @@ function Title({ text }: { text: string }) {
     <View style={styles.titleRow}>
       <Text
         accessibilityRole="header"
-        numberOfLines={2}
+        accessibilityLabel={accessibilityLabel}
         style={[styles.title, { color: colors.textPrimary }]}
       >
         {text}
@@ -358,24 +381,18 @@ function Title({ text }: { text: string }) {
   );
 }
 
-function Body({ text, compact }: { text: string; compact: boolean }) {
+function Body({ text }: { text: string }) {
   const styles = useStyles();
   const colors = useColors();
-  return (
-    <Text
-      numberOfLines={compact ? 2 : undefined}
-      style={[styles.body, { color: colors.textSecondary }]}
-    >
-      {text}
-    </Text>
-  );
+  return <Text style={[styles.body, { color: colors.textSecondary }]}>{text}</Text>;
 }
 
 /**
  * Progress, no counter text: the current step a 16x6 pill, the others 6x6 dots. The pill's width
- * moves to the new step over 220ms.
+ * moves to the new step over 220ms, or at once when `still`. Hidden from a screen reader, which hears
+ * the number with the title.
  */
-function Dots({ count, current }: { count: number; current: number }) {
+function Dots({ count, current, still }: { count: number; current: number; still: boolean }) {
   const styles = useStyles();
   const colors = useColors();
   const [widths] = useState(() =>
@@ -386,14 +403,14 @@ function Dots({ count, current }: { count: number; current: number }) {
       widths.map((w, i) =>
         Animated.timing(w, {
           toValue: i === current ? DOT_ON : DOT,
-          duration: STEP_MS,
+          duration: still ? 0 : STEP_MS,
           useNativeDriver: false,
         }),
       ),
     );
     animation.start();
     return () => animation.stop();
-  }, [current, widths]);
+  }, [current, widths, still]);
   return (
     <View
       style={styles.dots}
@@ -438,6 +455,12 @@ const useStyles = createStyles((t) => ({
     paddingBottom: 15,
     // Start-aligned through the layout direction (right in Arabic), not textAlign (bug-035).
     alignItems: 'flex-start',
+  },
+  // Only when the text is taller than the screen: it gives way, and the buttons stay in view.
+  scroll: {
+    alignSelf: 'stretch',
+    flexGrow: 0,
+    flexShrink: 1,
   },
   // Title and body take the full width: a start-aligned Text is sized to its measured width, and
   // Android measures Tajawal a few px short, so «دوّر وفلتر» broke its last word onto a second
