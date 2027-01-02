@@ -91,9 +91,11 @@ export function useNotebookExport(): {
     const n = STAGES.indexOf(stage) + 1;
     if (stage === 'write') setWriteFolder(folder ?? null);
     setReached((r) => Math.max(r, n));
-    // The first stage opens the sheet (after the picker, when there is one).
+    // The first stage opens the sheet (after the picker, when there is one), and only now does the
+    // last result go: a picker closed with no folder leaves the sheet as it was.
     if (n === 1) {
       setOpen(true);
+      setResult(null);
       setPhase('progress');
       setLinesGone(false);
       if (shownRef.current === 0) setShown(1);
@@ -155,10 +157,9 @@ export function useNotebookExport(): {
     setNote(null);
     setReached(0);
     setShown(0);
-    setResult(null);
     save.mutate(how, {
       onSuccess: (outcome) => {
-        // No folder picked: an open "saved" sheet stays as it was; otherwise nothing shows.
+        // No folder picked: an open sheet, saved or failed, stays as it was; otherwise nothing shows.
         if (outcome.status !== 'saved') return;
         setResult(outcome);
         setOpens(null);
@@ -232,7 +233,7 @@ export function useNotebookExport(): {
               key: 'another',
               label: t('settings:sheetExport.pickAnother'),
               onPress: () => run({ pick: true }),
-              loading: save.isPending,
+              loading: save.isPending && save.variables?.pick === true,
             },
             ...(again
               ? [
@@ -261,11 +262,13 @@ export function useNotebookExport(): {
         >
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             {t(
-              read
-                ? 'settings:sheetExport.readHint'
-                : again
-                  ? 'settings:sheetExport.retryHint'
-                  : 'settings:sheetExport.pickHint',
+              failure.category === 'storage_full'
+                ? 'settings:sheetExport.fullHint'
+                : read
+                  ? 'settings:sheetExport.readHint'
+                  : again
+                    ? 'settings:sheetExport.retryHint'
+                    : 'settings:sheetExport.pickHint',
             )}
           </Text>
         </FileRows>

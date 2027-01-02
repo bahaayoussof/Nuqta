@@ -148,6 +148,7 @@
     "pickHint": "Pick another folder, or make a new one.",
     "retryHint": "Try again, or pick another folder.",
     "readHint": "Nothing was saved. Try again.",
+    "fullHint": "Device storage is full. Free up space and try again.",
     "pickAnother": "Pick another folder",
     "retry": "Try again"
   },

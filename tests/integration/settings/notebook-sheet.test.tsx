@@ -59,7 +59,13 @@ jest.mock('@/services/sheetExport/sheetExportService', () => {
         }
         return out;
       } catch (e) {
-        if ((e as { category?: string }).category === 'read_failed') onStage?.('read');
+        const { category, folder } = e as { category?: string; folder?: string | null };
+        if (category === 'read_failed') onStage?.('read');
+        if (category !== 'read_failed' && folder && !pick) {
+          onStage?.('read');
+          onStage?.('build');
+          onStage?.('write', folder);
+        }
         throw e;
       }
     },
@@ -369,6 +375,65 @@ test('Try again saves in the same folder, no folder screen, through the three li
   expect(texts()).toContain(k('savingTitle'));
   await settle();
   expect(texts()).toContain(k('savedTitle'));
+});
+
+// Spec 016, finding 2: it said "Saving your notebook" with nothing being saved.
+test('closing the folder screen from the failed sheet leaves the sheet as it was', async () => {
+  let close!: (v: unknown) => void;
+  mockExport
+    .mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Documents', DOCS))
+    .mockReturnValueOnce(new Promise((r) => (close = r)))
+    .mockResolvedValueOnce(saved);
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  const before = texts();
+  await press(() => button(k('pickAnother')).props.onPress());
+  await settle();
+  // Under the folder screen too.
+  expect(texts()).not.toContain(k('savingTitle'));
+  await act(async () => close({ status: 'canceled' }));
+  await settle();
+  expect(texts()).toEqual(before);
+  expect(buttons()).toEqual([k('pickAnother'), k('retry')]);
+  // Its buttons still work, and so does ✕.
+  await press(() => button(k('retry')).props.onPress());
+  await settle();
+  expect(mockExport).toHaveBeenLastCalledWith('ar', expect.any(String), {
+    pick: false,
+    into: DOCS,
+  });
+  expect(texts()).toContain(k('savedTitle'));
+  await press(() => tree.root.findByType(BottomSheet).props.onClose());
+  expect(shown()).toBe(false);
+});
+
+// Spec 016, finding 1: the remembered folder was gone, and the folder screen was closed.
+test('a lost folder with no other picked: the failed sheet, which closes', async () => {
+  mockExport.mockRejectedValueOnce(new SheetExportError('write_failed', undefined, 'Nuqta', null));
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  expect(texts()).toEqual(
+    expect.arrayContaining([k('failedTitle'), kf('notSavedIn', 'Nuqta'), k('pickHint')]),
+  );
+  expect(buttons()).toEqual([k('pickAnother')]);
+  await press(() => tree.root.findByType(BottomSheet).props.onClose());
+  expect(shown()).toBe(false);
+});
+
+// Spec 016, finding 3.
+test('a full phone: the failed sheet says so', async () => {
+  mockExport.mockRejectedValueOnce(
+    new SheetExportError('storage_full', undefined, 'Documents', DOCS),
+  );
+  await open();
+  await press(() => exportRow().props.onPress());
+  await settle();
+  expect(texts()).toEqual(
+    expect.arrayContaining([k('failedTitle'), kf('notSavedIn', 'Documents'), k('fullHint')]),
+  );
+  expect(buttons()).toEqual([k('pickAnother'), k('retry')]);
 });
 
 test('X closes the failed sheet to Settings', async () => {
