@@ -146,7 +146,7 @@ A user taps "App tour" in About, and the tour shows again on Home.
 - **FR-009**: "Delete account" MUST clear the mark. A restore, a merge and a sign-out MUST NOT change it.
 - **FR-010**: If the mark can't be read, the tour MUST NOT show.
 - **FR-011**: A screen reader MUST hear each new step with its number.
-- **FR-012**: Nothing in the tour MUST slide while the phone's "remove animations" setting is on.
+- **FR-012**: The card and the dots MUST NOT slide while the phone's "remove animations" setting is on.
 - **FR-013**: Home MUST be at its top when the tour ends.
 
 ### Key Entities
