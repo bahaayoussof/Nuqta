@@ -33,4 +33,4 @@
 
 - The two open items are deliberate. A retroactive spec gives file and line references, so that each claim can be checked. Specs 013 to 021 do the same.
 - The owner's answers are under "Clarifications" in the spec, and what they change is under "Decided changes".
-- "Meets measurable outcomes" has one known gap, which SC-003 names (Finding 1).
+- "Meets measurable outcomes" had one known gap, which SC-003 names (Finding 1). #223 closed it.

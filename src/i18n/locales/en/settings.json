@@ -109,9 +109,11 @@
     "opened": "If you sent the message from your mail app, we’ll reply to your email.",
     "openedWithoutImage": "Your mail opened without the picture. Add it there before you send.",
     "noMailTitle": "No mail app",
-    "noMailBody": "Send your message to {{email}}",
-    "copyEmail": "Copy the email",
-    "copied": "Email copied",
+    "noMailBody": "Copy your message and send it to {{email}} from any mail.",
+    "copyMessage": "Copy the message",
+    "copied": "Message and address copied",
+    "copyTo": "To: {{email}}",
+    "copySubject": "Subject: {{subject}}",
     "ok": "OK",
     "mail": {
       "subject": "Nuqta: {{kind}} from {{name}}",
@@ -119,6 +121,8 @@
       "name": "Name: {{name}}",
       "kind": "Type: {{kind}}",
       "app": "App version: {{version}}",
+      "update": "Update: {{update}}",
+      "noUpdate": "Update: none",
       "device": "Phone: {{os}} {{version}}"
     }
   },
