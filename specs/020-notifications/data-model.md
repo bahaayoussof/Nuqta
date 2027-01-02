@@ -13,7 +13,8 @@ One entry, `nuqta.notifications`, in the phone's small storage (`src/services/no
 | `enabled`           | yes or no      | no      | The user wants notifications. It doesn't say that Android allows them        |
 | `asked`             | yes or no      | no      | The sheet was answered, or the switch was used                               |
 | `lastUpdateVersion` | text or none   | none    | The last version announced, by a notification or by Home                     |
-| `unsavedSince`      | time or none   | none    | When the app first saw a change that Drive doesn't have. Kept even while notifications are off |
+| `unsavedSince`      | time or none   | none    | When the app first saw a change that Drive doesn't have, or the sign-out if it came later. Kept even while notifications are off |
+| `linked`            | yes, no or none | none   | Whether a Google account was linked at the last look. None on a phone that comes from 1.2.0, until the first look |
 
 Changes are saved one after another, so two quick ones don't undo each other.
 
@@ -33,7 +34,7 @@ Android holds them, with a copy kept by the library so that they survive a resta
 | Part    | Value                                                            |
 | ------- | ---------------------------------------------------------------- |
 | Id      | `backup-reminder-1` to `backup-reminder-8`                       |
-| Time    | `unsavedSince` + 7, 14, 21… days; only times still to come       |
+| Time    | 20:00 local, on the day `unsavedSince` + 7, 14, 21… days; only times still to come. With no account linked: + 7, 14, 21, 51, 81… days |
 | Text    | Fixed when booked. See [contracts/notification-content.md](contracts/notification-content.md) |
 | Channel | `backup`                                                         |
 
@@ -49,11 +50,12 @@ Android holds them, with a copy kept by the library so that they survive a resta
 | -------------------------------------------------------------- | ------------------------------------- |
 | The app first sees a change that Drive doesn't have            | The time it was seen                  |
 | More changes                                                   | Same                                  |
-| The app sees that nothing is waiting                           | None; the reminders are cancelled     |
-| The app can't tell, or the notebook is closed                  | None; the reminders are cancelled (Finding 4) |
-| Sign-out from Google                                           | Kept, or set at the next look         |
-| "Delete account"                                               | None; the reminders stay (Finding 1)  |
+| The app sees that nothing is waiting                           | None; the reminders are cancelled, and one on screen goes |
+| The app can't tell, or the notebook is closed                  | Same, and so are the reminders        |
+| Sign-out from Google                                           | The time it was noticed               |
+| Linking an account                                             | Same, until a backup takes the changes |
+| "Delete account"                                               | None; nothing stays booked or on screen |
 
 ## The daily check
 
-One task, `nuqta-update-check`, held by Android. It is registered while the status is `on`, and removed at the next look otherwise. "Delete account" doesn't remove it, but it then stops at its first step because the choice is off.
+One task, `nuqta-update-check`, held by Android. It is registered while the status is `on`, and removed at the next look otherwise. "Delete account" removes it too. Before it looks for a version, it leaves only the newest reminder on screen.
