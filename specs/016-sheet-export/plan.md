@@ -50,7 +50,7 @@ The export reads every record from the notebook, arranges them as tables, writes
 
 - It works with no connection.
 - The whole file is built in memory, and stays there while the saved sheet may still share it.
-- The import reads this file, so a change to tab names or headers must be checked against `workbookTables.ts` and `plan.ts`.
+- The import reads this file, so a change to tab names, headers, the order of the rows or the form of a phone number must be checked against `workbookTables.ts`, `plan.ts` and `sheetImportRepository.ts`.
 - A change to the folder-name module or `expo-sharing` needs a new APK. The TypeScript side can go out as an OTA update.
 
 **Scale/Scope**: 4 feature files, 1 service file, 1 native module, and one row in Settings
@@ -152,4 +152,4 @@ These are the owner's decisions of 2027-01-02. The fixes are tasks T020 to T024 
 - **Another pull request**: findings 5 and 6. Finding 5 changes the policy inside the app only. The web page waits until before the app is published on Google Play, so until then the two will differ. The note at the top of `privacyPolicy.ts`, which says to change them together, must allow for that.
 - **Later changes, not yet placed in a pull request**: the constitution's Principle IV, the line about exported files in the "Delete account" sheet, and the currency in the file.
 - **Before the next release**: the phone tester exports to a folder inside Downloads and checks its name.
-- **With the import's fixes**: a decision on finding 4.
+- **With the import's fixes**: a decision on finding 4. Finding 7 was fixed with them in #212 (task T026).

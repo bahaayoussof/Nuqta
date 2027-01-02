@@ -12,7 +12,7 @@ import {
   summarize,
 } from '@/features/sheetImport/plan';
 import { peopleWithoutRows, workbookTables } from '@/features/sheetImport/workbookTables';
-import { readXlsx } from '@/features/sheetImport/xlsxReader';
+import { readXlsx, type XlsxSheet } from '@/features/sheetImport/xlsxReader';
 import { systemScreenOpen } from '@/lib/systemScreen';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 import { exportNotebook, SheetExportError } from '@/services/sheetExport/sheetExportService';
@@ -23,7 +23,8 @@ import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb'
 jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
-jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'EG' }] }));
+let mockRegion = 'EG';
+jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: mockRegion }] }));
 
 const mockFolders = new Map<string, { name: string; mime: string | null; bytes: Uint8Array }[]>();
 const mockBroken = new Set<string>();
@@ -66,6 +67,7 @@ let db: NodeSqliteDb;
 let store: LocalStore;
 
 beforeEach(async () => {
+  mockRegion = 'EG';
   await AsyncStorage.clear();
   mockFolders.clear();
   mockBroken.clear();
@@ -279,8 +281,11 @@ async function freshPhone() {
 }
 
 /** The import as the screen runs it, everything ticked, people already here added to. */
-async function importBack(bytes: Uint8Array) {
-  const { table, people } = workbookTables(readXlsx(bytes));
+async function importBack(
+  bytes: Uint8Array,
+  edit: (sheets: XlsxSheet[]) => XlsxSheet[] = (sheets) => sheets,
+) {
+  const { table, people } = workbookTables(edit(readXlsx(bytes)));
   const review = buildReview(table!, detectColumns(table!), '2030-01-01');
   const existing = existingPeople(await store.list('person'));
   const context = { existing, recorded: await listRecorded(), mode: 'add' as const };
@@ -380,6 +385,138 @@ it('a file with only people, no transactions, imports too', async () => {
     ['سامي', null, null, null],
     ['هدى', '+201012345678', 'بنت خالتي', null],
   ]);
+});
+
+// Spec 015, finding 6 (Zaki, Jan 2): correcting a name in the file must not leave the old one too.
+describe('a name corrected among the transactions of Nuqta’s own file', () => {
+  const people: [string, string, string | null, string | null, string | null][] = [
+    ['1', 'أحمد سامى', null, null, 'ساكن جنبنا'],
+    ['2', 'بسمة علي', null, null, 'زميلة الشغل'],
+    ['3', 'هاني فؤاد', '+201012345678', 'خالي', null],
+    ['4', 'ياسر نبيل', null, 'صاحبي', null],
+    ['5', 'يمنى خالد', null, null, null],
+  ];
+  // Everybody gave the same on the same day, and the last one has no transactions.
+  const gifts = ['1', '2', '3', '3', '4'];
+  const id = (n: string) => `aaaaaaaa-aaaa-4aaa-8aaa-00000000010${n}`;
+
+  const exported = async () => {
+    await freshPhone();
+    for (const [n, name, phone, relationship, notes] of people)
+      await store.writeChange('person', 'create', id(n), { name, phone, relationship, notes });
+    for (const [i, n] of gifts.entries())
+      await store.writeChange('transaction', 'create', `bbbbbbbb-bbbb-4bbb-8bbb-00000000010${i}`, {
+        person_id: id(n),
+        occasion_id: null,
+        direction: 'RECEIVED',
+        amount_minor: 50000,
+        transaction_date: '2026-06-01',
+        note: null,
+      });
+    await exportNotebook('ar', '2026-12-25');
+    const { bytes } = mockFolders.get(DOCS)![0];
+    await freshPhone();
+    return bytes;
+  };
+  /** Changes the transactions' rows only, as a user who corrects the first tab does. */
+  const rows =
+    (change: (rows: string[][]) => string[][]) =>
+    ([transactions, ...rest]: XlsxSheet[]): XlsxSheet[] => {
+      const [head, ...data] = transactions.rows;
+      return [{ ...transactions, rows: [head, ...change(data)] }, ...rest];
+    };
+  const rename = (names: Record<string, string>) =>
+    rows((data) => data.map(([name, ...cells]) => [names[name] ?? name, ...cells]));
+
+  it('gives the person the new name once, with their details, and leaves the others alone', async () => {
+    const bytes = await exported();
+    const { alone, result } = await importBack(
+      bytes,
+      rename({ 'أحمد سامى': 'أحمد سالم', 'بسمة علي': 'بسمة علاء', 'هاني فؤاد': 'هاني فاروق' }),
+    );
+    expect(alone.map((p) => p.name)).toEqual(['يمنى خالد']);
+    expect(result).toEqual({ persons: 5, transactions: 5 });
+    expect(await personRows()).toEqual([
+      ['أحمد سالم', null, null, 'ساكن جنبنا'],
+      ['بسمة علاء', null, null, 'زميلة الشغل'],
+      ['هاني فاروق', '+201012345678', 'خالي', null],
+      ['ياسر نبيل', null, 'صاحبي', null],
+      ['يمنى خالد', null, null, null],
+    ]);
+  });
+
+  it('corrected to someone else in the file: one person, with the details either had', async () => {
+    const bytes = await exported();
+    const { result } = await importBack(bytes, rename({ 'ياسر نبيل': 'بسمة علي' }));
+    expect(result).toEqual({ persons: 4, transactions: 5 });
+    expect((await personRows())[1]).toEqual(['بسمة علي', null, 'صاحبي', 'زميلة الشغل']);
+  });
+
+  it.each([
+    ['sorted another way', (data: string[][]) => [...data].reverse()],
+    ['with a row taken out', (data: string[][]) => data.slice(1)],
+  ])('a file %s: nobody is dropped on a guess', async (_, change) => {
+    const bytes = await exported();
+    const { alone } = await importBack(bytes, (sheets) =>
+      rows(change)(rename({ 'ياسر نبيل': 'ياسر نبيه' })(sheets)),
+    );
+    expect(alone.map((p) => p.name)).toContain('ياسر نبيل');
+  });
+
+  it('a row that now belongs to somebody with another phone doesn’t take the old person’s', async () => {
+    const bytes = await exported();
+    const { alone } = await importBack(
+      bytes,
+      rows((data) =>
+        data.map((row) =>
+          row[0] === 'هاني فؤاد'
+            ? row.map((c, i) => (i === 0 ? 'سيد عمر' : c === '010 12345678' ? '011 12345678' : c))
+            : row,
+        ),
+      ),
+    );
+    expect(alone.map((p) => p.name)).toEqual(['هاني فؤاد', 'يمنى خالد']);
+  });
+});
+
+// Spec 015, finding 4 (Zaki, Jan 2).
+describe('phone numbers between phones set to different countries', () => {
+  const NUMBERS = ['+201012345678', '+20221234567', '+966501234567', '+821012345678'];
+  const between = async (from: string, to: string) => {
+    await freshPhone();
+    for (const [i, phone] of NUMBERS.entries())
+      await store.writeChange('person', 'create', `aaaaaaaa-aaaa-4aaa-8aaa-00000000020${i}`, {
+        name: `شخص رقم ${i}`,
+        phone,
+        relationship: null,
+        notes: null,
+      });
+    mockRegion = from;
+    await exportNotebook('ar', '2026-12-25');
+    const { bytes } = mockFolders.get(DOCS)![0];
+    await freshPhone();
+    mockRegion = to;
+    await importBack(bytes);
+    return (await personRows()).map((p) => p[1]);
+  };
+
+  it.each([
+    ['EG', 'SA'],
+    ['EG', 'KR'],
+    ['SA', 'EG'],
+    ['KR', 'EG'],
+    ['US', 'SA'],
+  ])('exported on %s, imported on %s: every number is the same', async (from, to) => {
+    expect(await between(from, to)).toEqual(NUMBERS);
+  });
+
+  it('a file exported before this on a Saudi phone still reads on one', async () => {
+    mockRegion = 'SA';
+    await importSheet([], undefined, undefined, [
+      { name: 'منى خالد', phone: '050 123 4567', relationship: null, notes: null },
+    ]);
+    expect((await personRows()).find((p) => p[0] === 'منى خالد')![1]).toBe('+966501234567');
+  });
 });
 
 it('a CSV or someone else’s sheet adds no one beyond its rows', () => {

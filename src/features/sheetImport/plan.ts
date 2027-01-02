@@ -49,7 +49,12 @@ const HEADER_ALIASES: Record<'name' | 'paid' | 'received' | 'notes' | 'date', re
   date: ['التاريخ', 'تاريخ', 'date'],
 };
 
-const TOTAL_LABELS = [
+/**
+ * The words of a totals row's label. Every word of the label has to be one of these, with a total
+ * among them ("المجموع الكلي", "إجمالي 2025"): a name that only starts like one ("مجموع الشلة") may
+ * be somebody's gift, so it stays in the review for the user to judge.
+ */
+const TOTAL_WORDS = [
   'الاجمالي',
   'اجمالي',
   'الاجماليات',
@@ -57,26 +62,35 @@ const TOTAL_LABELS = [
   'مجموع',
   'total',
   'totals',
-  'grand total',
+  'subtotal',
   'sum',
+];
+const TOTAL_QUALIFIERS = [
+  ...['كلي', 'الكلي', 'عام', 'العام', 'نهائي', 'النهائي', 'كل', 'الكل', 'سنة', 'السنة'],
+  ...['المبالغ', 'المبلغ', 'النقطة', 'نقطة', 'الحساب', 'المدفوع', 'المستلم', 'دفعت', 'استلمت'],
+  ...['grand', 'overall', 'final', 'all', 'sub', 'amount', 'amounts', 'paid', 'received', 'year'],
 ];
 
 /** Header or name folded for comparing: Arabic letter forms, case, spaces and punctuation. */
 export function foldLabel(text: string): string {
-  return normalizeForSearch(text).replace(/[\s._\-:()/\\*#]+/g, '');
+  return normalizeForSearch(text).replace(LABEL_GAPS, '');
 }
+const LABEL_GAPS = /[\s._\-:()/\\*#]+/g;
 
 const ALIAS_INDEX = new Map<string, ColumnTarget>(
   (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).flatMap((target) =>
     HEADER_ALIASES[target].map((a) => [foldLabel(a), target] as const),
   ),
 );
-const TOTALS = new Set(TOTAL_LABELS.map(foldLabel));
+const TOTALS = new Set(TOTAL_WORDS.map(foldLabel));
+const TOTALS_MORE = new Set(TOTAL_QUALIFIERS.map(foldLabel));
 
 export interface SheetTable {
   headers: string[];
   /** Data rows, each with its line number in the file (1 = header line). */
   rows: { line: number; cells: string[] }[];
+  /** The sheet has no header row: `headers` are the values of a row that is in `rows` too. */
+  headerless?: true;
 }
 
 /** How far down the headers are looked for, under a title or a blank line or two. */
@@ -84,21 +98,47 @@ const HEADER_SEARCH_ROWS = 10;
 
 /**
  * The headers: the first of the top rows that has a name column's header and another known one, or
- * else the first row with anything in it. What stands above them is a title, not data. Empty rows
- * are dropped. `null` when nothing is left.
+ * else a name column's alone, or else the first row with more than one cell filled. What stands
+ * above them is a title, not data. When that last one holds an amount or a date, the sheet has no
+ * headers: every row is data, and that row's own values stand for the headers, only to tell the
+ * columns apart. Empty rows are dropped. `null` when nothing is left.
  */
 export function toTable(cells: string[][]): SheetTable | null {
   const lines = cells
     .map((row, i) => ({ line: i + 1, cells: row }))
     .filter((r) => r.cells.some((c) => c.trim() !== ''));
   if (lines.length === 0) return null;
-  const known = (row: string[]) => row.flatMap((c) => ALIAS_INDEX.get(foldLabel(c)) ?? []);
-  const found = lines.slice(0, HEADER_SEARCH_ROWS).findIndex(({ cells: row }) => {
-    const targets = new Set(known(row));
-    return targets.has('name') && targets.size > 1;
-  });
-  const [head, ...rows] = lines.slice(Math.max(found, 0));
-  return { headers: head.cells.map((h) => h.trim()), rows };
+  const top = lines.slice(0, HEADER_SEARCH_ROWS).map((r) => r.cells);
+  const known = (row: string[]) =>
+    new Set(row.filter((c) => !isPersonHere(c, row)).flatMap((c) => aliasOf(c) ?? []));
+  let head = top.findIndex((row) => known(row).has('name') && known(row).size > 1);
+  if (head === -1)
+    head = top.findIndex((row) => row.some((c) => aliasOf(c) === 'name' && !isAsmaa(c)));
+  const found = head !== -1;
+  if (!found)
+    head = Math.max(
+      top.findIndex((row) => row.filter((c) => c.trim() !== '').length > 1),
+      0,
+    );
+  const headers = lines[head].cells.map((h) => h.trim());
+  if (found || !headers.some(isValue)) return { headers, rows: lines.slice(head + 1) };
+  const width = lines.reduce((n, { cells: row }) => Math.max(n, row.length), 0);
+  return {
+    headers: Array.from({ length: width }, (_, i) => headers[i] ?? ''),
+    rows: lines,
+    headerless: true,
+  };
+}
+
+const aliasOf = (cell: string) => ALIAS_INDEX.get(foldLabel(cell));
+/** "أسماء" is a header ("names") and a woman's name; beside an amount or a date it is the name. */
+const isAsmaa = (cell: string) => foldLabel(cell) === foldLabel('أسماء');
+const isPersonHere = (cell: string, row: readonly string[]) => isAsmaa(cell) && row.some(isValue);
+
+/** An amount, a date or another number: what a row of data holds and a row of headers doesn't. */
+function isValue(cell: string): boolean {
+  const bare = toLatin(cell).replace(POUND, '');
+  return /\d/.test(bare) && !/\p{L}/u.test(bare);
 }
 
 const DIGITS = /[٠-٩۰-۹]/g;
@@ -117,6 +157,9 @@ export function parseSheetDate(cell: string): string | null {
   return parseIsoDate(iso) ? iso : null;
 }
 
+/** The Egyptian pound's signs and words around an amount. */
+const POUND = /ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi;
+
 type Amount = { ok: true; minor: number } | { ok: false; negative: boolean };
 
 /**
@@ -124,7 +167,7 @@ type Amount = { ok: true; minor: number } | { ok: false; negative: boolean };
  * ignored. Another currency ($100) is not an amount: Nuqta counts in pounds (audit Dec 24, #31).
  */
 export function readAmount(cell: string): Amount {
-  let s = cell.replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi, '').replace(/[\s ‎‏⁦-⁩]/g, '');
+  let s = cell.replace(POUND, '').replace(/[\s ‎‏⁦-⁩]/g, '');
   if (s === '' || s === '-') return { ok: true, minor: 0 };
   let negative = false;
   if (/^\(.*\)$/.test(s)) {
@@ -141,8 +184,17 @@ export function readAmount(cell: string): Amount {
   return parsed.ok ? { ok: true, minor: parsed.minor } : { ok: false, negative: false };
 }
 
-const isTotalsRow = (cells: readonly string[], nameIndex: number | null) =>
-  nameIndex !== null && TOTALS.has(foldLabel(cells[nameIndex] ?? ''));
+function isTotalsRow(cells: readonly string[], nameIndex: number | null): boolean {
+  if (nameIndex === null) return false;
+  const words = toLatin(cells[nameIndex] ?? '')
+    .split(LABEL_GAPS)
+    .map(foldLabel)
+    .filter((w) => w !== '');
+  return (
+    words.some((w) => TOTALS.has(w)) &&
+    words.every((w) => TOTALS.has(w) || TOTALS_MORE.has(w) || /^\d+$/.test(w))
+  );
+}
 
 /** A column's type from its values: all dates, all numbers, else text. */
 function detectType(values: readonly string[]): ColumnType {
@@ -161,12 +213,12 @@ function detectType(values: readonly string[]): ColumnType {
  */
 export function detectColumns(table: SheetTable): ImportColumn[] {
   const taken = new Set<ColumnTarget>();
-  const nameGuess = table.headers.findIndex((h) => ALIAS_INDEX.get(foldLabel(h)) === 'name');
+  const nameGuess = table.headers.findIndex((h) => aliasOf(h) === 'name');
   const dataRows = table.rows.filter(
     (r) => !isTotalsRow(r.cells, nameGuess === -1 ? null : nameGuess),
   );
   return table.headers.map((header, index) => {
-    let target = ALIAS_INDEX.get(foldLabel(header)) ?? 'ignore';
+    let target = (table.headerless ? undefined : aliasOf(header)) ?? 'ignore';
     if (target !== 'ignore' && taken.has(target)) target = 'ignore';
     taken.add(target);
     return {
@@ -308,7 +360,7 @@ export function readTotal(cell: string): SheetTotal {
   if (amount.ok) return BigInt(amount.minor);
   if (amount.negative) return 'unreadable';
   const s = toLatin(cell)
-    .replace(/ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi, '')
+    .replace(POUND, '')
     .replace(/[\s\u00a0\u200e\u200f\u2066-\u2069,٬]/g, '')
     .replace(/٫/g, '.');
   const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);

@@ -8,8 +8,9 @@ import {
 } from '@/features/sheetImport/plan';
 import type { AppOccasion, OccasionWrites } from '@/features/sheetImport/occasions';
 import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
-import { toE164 } from '@/lib/phone';
+import { parsePhone, toE164 } from '@/lib/phone';
 import { LocalStoreError } from '@/services/db/db';
+import { reportError } from '@/services/diagnostics/sentry';
 import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
 import { type Change, openLocalStore } from '@/services/db/localStore';
 
@@ -17,11 +18,18 @@ import { type Change, openLocalStore } from '@/services/db/localStore';
 const fit = (value: string | null | undefined, max: number): string | null =>
   value && value.length <= max ? value : null;
 
-/** A phone from the file in the one form the app stores, or none when it isn't a valid number. */
+/**
+ * A phone from the file in the one form the app stores, or none when it isn't a valid number. One
+ * without its country's code came from an export on a phone set to that country: Egypt when it's
+ * written just as the export writes an Egyptian number (the same digits can be a number in Korea
+ * too), else this phone's country, else Egypt.
+ */
 const storedPhone = (value: string | null | undefined): string | null => {
   if (!value) return null;
   try {
-    return toE164(value);
+    const egyptian = parsePhone(value, 'EG');
+    if (egyptian?.isValid() && egyptian.formatNational() === value.trim()) return egyptian.number;
+    return toE164(value) ?? toE164(value, 'EG');
   } catch {
     return null;
   }
@@ -172,6 +180,7 @@ export async function importSheet(
     await (await openLocalStore()).writeMany(changes);
   } catch (e) {
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    if (!full) reportError('sheet-import', e);
     throw new SheetImportError(full ? 'storage_full' : 'failed', e);
   }
   return result;
