@@ -58,7 +58,7 @@ Only when the notebook has occasions. One row each, newest date first, undated o
 - **Amounts** are in pounds, exact to the piaster, as numbers. The file does not name the currency.
 - **Dates** are spreadsheet dates, shown as `dd/mm/yyyy` in Arabic and `d mmm yyyy` in English.
 - **Text** is stored as text, so `=1+1` is never a formula. Characters a workbook can't hold are removed.
-- **Phones** of the phone's own country are written the local way, and others in the international way.
+- **Phones** are written the local way when they are Egyptian and the phone is set to Egypt, and in the international way otherwise. The import reads a local number written that way as Egyptian on any phone.
 - **Look**: Arabic tabs open right to left. The header row stays in view and has filters. Received is green and paid is red.
 
 ## What the import relies on
@@ -66,3 +66,4 @@ Only when the notebook has occasions. One row each, newest date first, undated o
 - It knows the columns by their headers, in both languages, so a changed header must be matched in the import.
 - It finds the People and Occasions tabs by their headers too, and takes the transactions from the first other tab. An older Nuqta does not know the Occasions tab, so that tab must stay after the first.
 - It skips the totals row by its label.
+- It uses the order of the rows and the People tab's counts: the transactions stand person by person, in that tab's order. That is how a name corrected in the transactions is known to be the same person.

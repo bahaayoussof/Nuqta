@@ -10,7 +10,8 @@ import type { XlsxSheet } from './xlsxReader';
  * in Arabic or English, even saved again by Excel or Google Sheets), each person's relationship,
  * phone and notes are read from it for the people the import creates; its totals row is never
  * a person. The people on that tab with no transactions in the file are added too (Zaki, Dec 25),
- * so an export brought back on an empty phone has everyone: see `peopleWithoutRows`.
+ * so an export brought back on an empty phone has everyone: see `peopleWithoutRows`. Someone whose
+ * name was corrected among the transactions isn't one of them: see `withCorrectedNames`.
  * The Occasions tab (Zaki, Dec 27) is never taken for the transactions; it is read as the file has
  * it, with each transaction row's own occasion. What the import does with them isn't decided yet.
  */
@@ -138,11 +139,15 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
   const [name, relationship, phone, notes] = [NAME, RELATIONSHIP, PHONE, NOTES].map((n) =>
     at(peopleTab, n),
   );
+  const count = at(peopleTab, COUNT);
   const people = new Map<string, PersonDetails>();
+  const counts: { key: string; rows: number }[] = [];
   for (const { cells } of peopleTab.rows) {
     const shown = (cells[name] ?? '').trim();
     const key = foldLabel(shown);
-    if (key === '' || TOTAL.has(key) || people.has(key)) continue;
+    if (key === '' || TOTAL.has(key)) continue;
+    counts.push({ key, rows: Number(cells[count] || NaN) });
+    if (people.has(key)) continue;
     people.set(key, {
       name: shown,
       relationship: cell(cells, relationship),
@@ -150,7 +155,62 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
       notes: cell(cells, notes),
     });
   }
-  return { table, people, occasions };
+  return { table, people: withCorrectedNames(people, counts, table), occasions };
+}
+
+/**
+ * The People tab after a name was corrected among the transactions only: the person goes under the
+ * new name with all their details, instead of being there twice. Nuqta writes the transactions
+ * person by person, in this tab's order and as many as its count says, so a row's place tells whose
+ * it was. That is trusted only while everyone who still has rows has them in their own place and
+ * the row still carries that person's phone and relationship; in a file that was sorted, or had rows
+ * taken out, nobody is moved.
+ */
+function withCorrectedNames(
+  people: ReadonlyMap<string, PersonDetails>,
+  counts: readonly { key: string; rows: number }[],
+  table: SheetTable | null,
+): PeopleDetails {
+  if (!table || counts.some(({ rows }) => !Number.isInteger(rows) || rows < 0)) return people;
+  const total = counts.reduce((n, { rows }) => n + rows, 0);
+  if (table.rows.length < total) return people;
+  const [name, phone, relationship] = [NAME, PHONE, RELATIONSHIP].map((n) => at(table, n));
+  const nameAt = (cells: readonly string[]) => foldLabel(cells[name] ?? '');
+  const present = new Set(table.rows.map(({ cells }) => nameAt(cells)));
+
+  const corrected: { from: string; to: string }[] = [];
+  let next = 0;
+  for (const { key, rows } of counts) {
+    const own = table.rows.slice(next, next + rows).map(({ cells }) => cells);
+    next += rows;
+    if (present.has(key)) {
+      if (own.some((cells) => nameAt(cells) !== key && people.has(nameAt(cells)))) return people;
+      continue;
+    }
+    const names = new Set(own.map(nameAt));
+    const details = people.get(key)!;
+    const theirs = own.every(
+      (cells) =>
+        cell(cells, phone) === details.phone && cell(cells, relationship) === details.relationship,
+    );
+    const [to] = names;
+    if (names.size === 1 && to !== '' && theirs) corrected.push({ from: key, to });
+  }
+  if (corrected.length === 0) return people;
+
+  const result = new Map(people);
+  for (const { from, to } of corrected) {
+    const details = people.get(from)!;
+    const has = result.get(to);
+    result.delete(from);
+    result.set(to, {
+      name: has?.name ?? table.rows.find(({ cells }) => nameAt(cells) === to)!.cells[name] ?? '',
+      relationship: has?.relationship ?? details.relationship,
+      phone: has?.phone ?? details.phone,
+      notes: has?.notes ?? details.notes,
+    });
+  }
+  return result;
 }
 
 /**

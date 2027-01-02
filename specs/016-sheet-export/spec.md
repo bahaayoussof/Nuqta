@@ -135,7 +135,7 @@ The user wants another folder, or the save failed and they need a way forward.
 - **Two people with the same name** have a row each on the People tab. On the Transactions tab only their relationship and phone can tell them apart (Finding 4).
 - **Two occasions with the same name and date** are numbered on both tabs, oldest first. The number column is there only when this happens.
 - **A deleted person whose transactions were kept** still appears by name, with no other details.
-- **A phone number** of the phone's own country is written the local way, and any other in the international way.
+- **A phone number** is written the local way when it is Egyptian and the phone is set to Egypt, and in the international way otherwise.
 - **A folder Android gives no name for** shows the last part of its address, which may be a number. Whether a folder picked from Downloads shows its real name is not confirmed on a phone (Open question 1). The top folder of the phone's storage shows as "The folder you picked".
 - **Changing the app's language** changes the next file. Files already saved stay as they are.
 - **With "remove animations" on**, nothing moves or fades. The steps still take their time.
@@ -200,7 +200,7 @@ These outcomes were written from the finished feature. No targets were recorded 
 - **SC-001**: After the first export, saving a new file takes one tap.
 - **SC-002**: The number of people, transactions and occasions in the file, and the totals received and paid, match the app exactly.
 - **SC-003**: No export changes the notebook or an earlier exported file.
-- **SC-004**: A file imported on an empty phone set to the same country gives the same people, transactions, amounts, dates and occasions, when no two people share a name. (Finding 4 is the gap.)
+- **SC-004**: A file imported on an empty phone gives the same people, transactions, amounts, dates and occasions, when no two people share a name. (Finding 4 is the gap.)
 - **SC-005**: After any export that does not finish, the user is told what happened, or is back in Settings as it was. (Findings 1 to 3 are the gaps.)
 
 ## Assumptions
@@ -227,7 +227,7 @@ Findings 1 to 4 were confirmed by running the app's own code with made-up data a
 4. **People with the same name become one person after a round trip.** The import matches people by name, so all their transactions go to one person, and the second one's details are lost (`src/features/sheetImport/workbookTables.ts:145`). The file numbers occasions that look the same, but not people.
 5. **The privacy policy leaves out the export.** It says the notebook's data leaves the phone "only through Nuqta's own Google Drive backup" (`src/features/settings/privacyPolicy.ts:221`, and `:48` in Arabic). `.claude/rules/security.md` asks for the policy to change together with what is sent. The policy also has a web page that must match.
 6. **A shared copy can outlive "Delete account".** The copy is deleted when the sheet closes or at the next share. If the app is stopped while the sheet is open, the copy stays in the app's cache, and "Delete account" does not remove it (`src/services/backup/eraseDevice.ts:33`). Other apps can't reach the cache, and Android may clear it.
-7. **A phone number can be lost between countries.** A number of the phone's own country is written without its country code (`src/features/sheetExport/notebookExport.ts:119`). A phone set to another country finds it invalid when importing and drops it with no message (`src/services/sheetImport/sheetImportRepository.ts:21`).
+7. **A phone number can be lost between countries.** Fixed after this spec, with the import's fixes: see the edge cases. A number of the phone's own country is written without its country code (`src/features/sheetExport/notebookExport.ts:119`). A phone set to another country finds it invalid when importing and drops it with no message (`src/services/sheetImport/sheetImportRepository.ts:21`).
 8. **Failures are not reported.** A failed read or save never reaches `reportError`, so an unexpected fault in the export would not be seen.
 9. **The row can be dead with no explanation.** If checking whether there is anything to export fails, the row can't be pressed and says nothing (`NotebookSheet.tsx:196`).
 10. **Documents that don't mention the export.**

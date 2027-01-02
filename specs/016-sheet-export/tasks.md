@@ -109,7 +109,8 @@ Not to be done on `feature/016-sheet-export`. The details are in the spec's [Fin
 - **Before the next release**: the phone tester checks the name of a folder inside Downloads (quickstart step 8).
 - **Before publishing on Google Play**: the policy's web page is brought in line with T023.
 - **With the import's fixes**: a decision on Finding 4.
-- **No fix planned**: Findings 7 to 10.
+- **Fixed with the import's fixes**: Finding 7.
+- **No fix planned**: Findings 8 to 10.
 
 ## What was tried on a phone
 
