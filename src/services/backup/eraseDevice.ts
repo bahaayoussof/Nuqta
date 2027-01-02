@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { deleteWaitingReports } from '@/services/diagnostics/waitingReports';
 import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
 import { legacyStoreFiles } from '@/services/db/legacyStore';
 import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
@@ -39,6 +40,7 @@ export async function eraseDevice(): Promise<void> {
     for (const file of files) await deleteDbFiles(file);
     await deleteCacheCopies();
     await eraseSecureState();
+    await deleteWaitingReports();
     const keys = await AsyncStorage.getAllKeys();
     await AsyncStorage.multiRemove(keys.filter((key) => !KEPT_KEYS.includes(key)));
     resetDeviceIdCache();

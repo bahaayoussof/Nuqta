@@ -17,7 +17,7 @@ import '@/i18n';
 
 // Crash and error reporting (audit L8): error monitoring only, with PII scrubbing. The DSN is
 // configured in the app (src/services/diagnostics/sentry.ts); EXPO_PUBLIC_SENTRY_DSN overrides it.
-initSentry();
+const reporting = initSentry();
 
 // One client per JS runtime. Fast Refresh re-runs this module (editing a locale file reaches it
 // through '@/i18n'); a new client here left mounted screens' queries on the old one, so a save
@@ -57,4 +57,5 @@ function RootLayout() {
   );
 }
 
-export default Sentry.wrap(RootLayout);
+// Where Sentry isn't started (debug builds, Nuqta Dev) its wrapper would only warn about that.
+export default reporting ? Sentry.wrap(RootLayout) : RootLayout;

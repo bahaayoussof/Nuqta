@@ -9,7 +9,7 @@
 | What                    | Where                                | Set                              | Removed                                                        |
 | ----------------------- | ------------------------------------ | -------------------------------- | -------------------------------------------------------------- |
 | The phone's id          | App's private files, `INSTALLATION`  | At every start, before Sentry    | On uninstall. The next install writes the same one             |
-| Reports waiting         | App's cache, `sentry/`. At most 30   | When a report is made            | When sent. Not by "Delete account" (Finding 8)                 |
+| Reports waiting         | App's cache, `sentry/`. At most 30   | When a report is made            | When sent, or by "Delete account" (#217)                        |
 | Trail                   | In memory, at most 100 entries, with a copy on the Android side | As things happen | When the app closes, unless a crash report carries it |
 
 "Delete account" doesn't change the id.
@@ -52,4 +52,4 @@ The tag `scope` on a report names where a handled failure came from. Errors that
 | `whats-new`       | The "What's new" mark                                    | Nothing                              | `whatsNew.ts`                     |
 | `apk-update`      | An APK with a wrong, missing or malformed hash           | No connection                        | `apkUpdate.ts`                    |
 
-Import and export have no scope (Finding 7).
+Import and export have no scope on this branch (Finding 7). #212 adds `sheet-import` and #213 adds `sheet-export`.

@@ -39,6 +39,24 @@ test('every text is filled and its links are well formed', () => {
   }
 });
 
+// Spec 018, finding 4: it named only the error, the version, the model and the Android version.
+test.each([
+  [
+    'ar',
+    'تقارير الأعطال والتحديثات',
+    'الخطأ ومكانه,إصدار التطبيق,آخر تحديث,نوع الموبايل,إصدار أندرويد,اللغة,الذاكرة,التخزين,نوع الاتصال,سجل قصير,ما تضغط عليه,جزء أندرويد,تفاصيل تقنية أخرى,30 ثانية,مدة الاستخدام,في كل تقرير,التقارير المنتظرة',
+  ],
+  [
+    'en',
+    'Crash reports and updates',
+    'its place in the code,app version,last update,type of phone,Android version,language,memory,storage,type of internet connection,short record,record what you tap,Android part,other technical details,30 seconds,how long you used it,in every crash report,still waiting',
+  ],
+] as const)('%s: names everything a crash report holds', (lang, heading, facts) => {
+  const section = PRIVACY_POLICY[lang].sections.find((s) => s.heading === heading);
+  const text = JSON.stringify(section);
+  for (const fact of facts.split(',')) expect(text).toMatch(new RegExp(fact));
+});
+
 test('policySpans splits [text](url) links out of a sentence', () => {
   expect(policySpans('See [Google](https://g.co/x) now.')).toEqual([
     { text: 'See ' },

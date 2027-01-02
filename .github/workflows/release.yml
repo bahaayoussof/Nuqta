@@ -13,7 +13,7 @@ name: Release
 #      the tag, with the APK and its hash attached and the notes from
 #      release-notes/<tag>.md. The app verifies a downloaded APK against that hash
 #      before installing it (src/features/updates/apkUpdate.ts); a release without
-#      the hash still installs, but reports it to Sentry.
+#      the hash is refused, and the app reports it to Sentry.
 #      Write that file in the same PR as the version change: what the app does, what it solves
 #      and what's new, in plain words, with no PR links or PR lists (owner, Dec 18). Without the
 #      file the run stops before it tags or builds anything.
