@@ -18,9 +18,9 @@
 
 ## 3. A list of what may stay, not of what must go
 
-- **Decision**: Of the groups of facts in a report, only five may stay: the system, the phone, the app, the runtime and the language settings.
-- **Rationale**: The comment says a report may carry "the device and the app, never record data" (`sentry.ts:60`). The phone's group also holds its id and more, which the policy names (Finding 4).
-- **Alternatives considered**: None recorded.
+- **Decision**: A report from the app code keeps only listed fields of five groups: the system, the phone, the app, the runtime and the language settings. Labels have a list too (#217). Before, the five groups stayed whole.
+- **Rationale**: The owner wants only what helps to fix a fault, and a list of what stays also keeps out what an upgrade adds.
+- **Alternatives considered**: Naming every fact in the policy and removing none, which was this pull request's first version. A list of what to remove, which an upgrade would outgrow.
 
 ## 4. Taps are dropped whole
 
@@ -81,6 +81,12 @@
 - **Decision**: "Delete account" deletes the `.envelope` files and what is in `outbox/`, under the app's cache folder `sentry/` (#217).
 - **Rationale**: The library offers no call for it. It is running at that moment, watches the outbox folder, and keeps the current visit's state beside the reports, so the folders stay.
 - **Alternatives considered**: Deleting the whole `sentry/` folder.
+
+## 14. What the app code can change in Android's own reports
+
+- **Decision**: Turn off three parts of the Android trail from the app code: system events, network state and taps (#217). Leave the facts about the phone to the next APK (T028).
+- **Rationale**: The library passes those three settings to its Android side. It passes none for the facts: they are added by Android code after the app's settings are read, and the app code can't run on a native report.
+- **Alternatives considered**: Turning off Android crash reports, which would hide real crashes.
 
 ## Still unknown
 

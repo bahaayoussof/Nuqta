@@ -14,12 +14,25 @@
 | `scope`, the area                     | On handled failures                                                     | No                                            |
 | User field                            | Removed                                                                 | The phone's id                                |
 | Extra data, request details           | Removed                                                                 | As the library sets them                      |
-| Phone, system, app, language settings | Yes, with the phone's id, battery, storage and more (FR-010)            | Yes                                           |
+| Phone, system, app, language settings | Only the fields listed below                                            | All that the library adds (FR-018)            |
+| Labels (tags)                         | The area, the quick update, and the app's engine and failing module     | As the library sets them, with the installer  |
 | Any other group of facts              | Removed                                                                 | As the library sets them                      |
-| Trail                                 | Without data or taps, and its text cleaned                              | App code's entries clean. Android's own as they are |
+| Trail                                 | Without data or taps, and its text cleaned                              | App code's entries clean. Android's own without battery, screen, network state or taps |
 | Internet address                      | Sentry is told not to work it out                                       | Seen with the connection                      |
 
 Installs without update 1.2.0.1 also have taps in the trail (Finding 2).
+
+## The facts that stay in a report from the app code
+
+| Group    | Fields                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Phone    | Id, maker, brand, model, language, memory (size, free, low), storage (size, free), online, connection type and generation |
+| System   | Name and version                                                                                     |
+| App      | Package, name, version, build                                                                        |
+| Runtime  | Name and version                                                                                     |
+| Settings | Language                                                                                             |
+
+The list is `ALLOWED_FACTS` in `src/services/diagnostics/sentry.ts`. A new field there goes in the policy too.
 
 ## Placeholders
 

@@ -20,10 +20,10 @@
 // PII scrubbing: the app never puts record contents (names, phone numbers, amounts) into an
 // error's message — errors carry codes, not data — and `scrubSentryEvent` is the second line of
 // defence: it strips the fields an event could carry data in (`user`, `extra`, `request`,
-// breadcrumb data, non-device contexts) and redacts anything that looks like a phone number, an
-// email address or a long number in any message text. A name cannot be redacted by pattern, so the
-// first line (never put data in errors) is the one that matters; do not add record contents to an
-// error, a breadcrumb or `extra` and expect this to save it.
+// breadcrumb data, every fact and tag not on a list) and redacts anything that looks like a phone
+// number, an email address or a long number in any message text. A name cannot be redacted by
+// pattern, so the first line (never put data in errors) is the one that matters; do not add record
+// contents to an error, a breadcrumb or `extra` and expect this to save it.
 //
 // Source-map upload: the wizard's code changes are already in place (the
 // `@sentry/react-native/expo` config plugin in app.config.ts and the Metro serializer in
@@ -57,8 +57,54 @@ function redact(text: string | undefined): string | undefined {
     .replace(LONG_NUMBER_RE, '[number]');
 }
 
-/** The only event contexts a report may carry: the device and the app, never record data. */
-const SAFE_CONTEXTS = new Set(['os', 'device', 'app', 'runtime', 'culture']);
+/**
+ * The only facts a report may carry, by group: what helps to fix a fault, and the phone's id, which
+ * tells how many phones it happened on. The SDK adds many more by itself (battery, processor, time
+ * zone, screen, boot time, root, permissions), and an upgrade can add others, so this lists what
+ * stays (owner, Jan 2). A new field here goes in the privacy policy too. Native crash reports don't
+ * pass through here: the SDK puts all of its facts in them.
+ */
+const ALLOWED_FACTS = new Map<string, readonly string[]>(
+  Object.entries({
+    device: [
+      'id',
+      'manufacturer',
+      'brand',
+      'model',
+      'locale',
+      'memory_size',
+      'free_memory',
+      'low_memory',
+      'storage_size',
+      'free_storage',
+      'online',
+      'connection_type',
+      'connection_effective_type',
+    ],
+    os: ['name', 'version'],
+    app: ['app_identifier', 'app_name', 'app_version', 'app_build'],
+    runtime: ['name', 'version'],
+    culture: ['locale'],
+  }),
+);
+
+/** The labels a report may carry: the area that failed, the app's code and the quick update. */
+const ALLOWED_TAGS = new Set([
+  'scope',
+  'hermes',
+  'event.origin',
+  'event.environment',
+  'turbo_module.name',
+  'turbo_module.method',
+  'expo.updates.update_id',
+  'expo.updates.channel',
+  'expo.updates.runtime_version',
+  'expo.updates.emergency_launch',
+]);
+
+function pick<T extends object>(from: T, allowed: (key: string) => boolean): T {
+  return Object.fromEntries(Object.entries(from).filter(([key]) => allowed(key))) as T;
+}
 
 /**
  * The breadcrumbs `Sentry.wrap` records for a tap ("Touch event within element: …") and for repeated
@@ -77,10 +123,13 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
   event.extra = undefined;
   event.request = undefined;
   if (event.contexts) {
-    for (const key of Object.keys(event.contexts)) {
-      if (!SAFE_CONTEXTS.has(key)) delete event.contexts[key];
+    for (const [group, facts] of Object.entries(event.contexts)) {
+      const allowed = ALLOWED_FACTS.get(group);
+      if (allowed && facts) event.contexts[group] = pick(facts, (key) => allowed.includes(key));
+      else delete event.contexts[group];
     }
   }
+  if (event.tags) event.tags = pick(event.tags, (key) => ALLOWED_TAGS.has(key));
   event.message = redact(event.message);
   for (const value of event.exception?.values ?? []) {
     value.value = redact(value.value);
@@ -123,6 +172,11 @@ export function initSentry(): boolean {
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
     beforeBreadcrumb: scrubBreadcrumb,
+    // The Android side's own trail, which a native crash report carries as it is: no battery, screen
+    // or airplane mode, no network state (with whether a VPN is on), and no taps.
+    enableSystemEventBreadcrumbs: false,
+    enableNetworkEventBreadcrumbs: false,
+    enableUserInteractionBreadcrumbs: false,
   });
   return true;
 }

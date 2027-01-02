@@ -8,7 +8,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/sentry-report.md](contracts/sentry-report.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T022 to T025, the first of the fixes the owner chose, were done afterwards in #217. The only open tasks are T026 and T027, which belong to other branches.
+> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T022 to T025, the first of the fixes the owner chose, were done afterwards in #217. The only open tasks are T026 to T028, which belong to other branches.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -104,7 +104,7 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 ### Pull request A (#217): what is sent, and what the policy says
 
 - [x] T022 Finding 3: Sentry doesn't start at all in debug builds and Nuqta Dev, in `src/services/diagnostics/sentry.ts` and `src/app/_layout.tsx`, with tests in `tests/unit/diagnostics/sentry.test.ts`, `tests/unit/updates/devApp.test.ts` and `tests/unit/diagnostics/sentryStart.test.ts`, which runs Sentry's real library
-- [x] T023 Finding 4: the policy names everything a report holds, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. The reports hold what they held
+- [x] T023 Finding 4: reports from the app code hold only the facts on a list, the Android side records less in its trail, and the policy names what is left, in `src/services/diagnostics/sentry.ts` and `src/features/settings/privacyPolicy.ts`, with tests in `tests/unit/diagnostics/sentry.test.ts`, `tests/unit/diagnostics/sentryStart.test.ts` and `tests/unit/settings/privacyPolicy.test.ts`
 - [x] T024 [P] Finding 8: "Delete account" removes the reports waiting on the phone, in `src/services/diagnostics/waitingReports.ts` and `src/services/backup/eraseDevice.ts`, with a test in `tests/unit/diagnostics/waitingReports.test.ts`
 - [x] T025 Finding 9: correct the old comments, in `src/services/diagnostics/sentry.ts`, `scripts/stats-report.js` and `.github/workflows/release.yml`
 
@@ -115,6 +115,7 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 ### With the next APK
 
 - [ ] T027 Finding 6: upload the file that gives Android crash reports their real names, in `app.config.ts` or `plugins/withAndroidBuildSettings.js`. It can be checked only on a real build
+- [ ] T028 Finding 5: crash reports from the Android side hold the same short list of facts as FR-010. The root check has a setting in the manifest (`io.sentry.enable-root-check`); the rest needs Kotlin code that runs on each report before it is sent, for example in `modules/device-id/`. Then the policy's sentence about these reports goes, in `src/features/settings/privacyPolicy.ts`
 
 ---
 
@@ -125,7 +126,7 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 - **With a later policy change**: how long Sentry keeps reports.
 - **When the first report from 1.1.0 or 1.2.0 arrives**: check that it shows real file names (quickstart step 5).
 - **Before publishing on Google Play**: decide again about an off switch, and fill in the Data Safety form.
-- **Accepted as it is**: Finding 5.
+- **Accepted as it is**: the error text of Android crash reports (Finding 5).
 
 ## What was tried on a phone
 
@@ -145,7 +146,7 @@ Not to be done on `feature/018-crash-reporting`. The details are in the spec's [
 - T022, T023 and T025 change `sentry.ts` and go in order. T024 doesn't depend on them but ships in the same pull request.
 - T024 changes the same file as task T024 of spec 016 (the export's share copy). Whichever comes second starts from the other.
 - T026 waits for the import and export fixes, which are being made in another pull request.
-- T027 waits for the next APK.
+- T027 and T028 wait for the next APK.
 
 ### Parallel example
 

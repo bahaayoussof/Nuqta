@@ -44,12 +44,12 @@ test.each([
   [
     'ar',
     'تقارير الأعطال والتحديثات',
-    'صلاحياته,ثُبّت,الشركة المصنّعة,الطراز,المعالج,إصدار أندرويد,اللغة,المنطقة الزمنية,الشاشة,الذاكرة,التخزين,البطارية,نوع الاتصال,آخر تشغيل,root,سجل قصير,VPN,30 ثانية,مدة الاستخدام,في كل تقرير,التقارير المنتظرة',
+    'الخطأ ومكانه,إصدار التطبيق,آخر تحديث,نوع الموبايل,إصدار أندرويد,اللغة,الذاكرة,التخزين,نوع الاتصال,سجل قصير,ما تضغط عليه,جزء أندرويد,تفاصيل تقنية أخرى,30 ثانية,مدة الاستخدام,في كل تقرير,التقارير المنتظرة',
   ],
   [
     'en',
     'Crash reports and updates',
-    'permissions,installed from,maker,model,processor,Android version,language,time zone,screen,memory,storage,battery,type of internet connection,last started,rooted,short record,VPN,30 seconds,how long you used it,in every crash report,still waiting',
+    'its place in the code,app version,last update,type of phone,Android version,language,memory,storage,type of internet connection,short record,record what you tap,Android part,other technical details,30 seconds,how long you used it,in every crash report,still waiting',
   ],
 ] as const)('%s: names everything a crash report holds', (lang, heading, facts) => {
   const section = PRIVACY_POLICY[lang].sections.find((s) => s.heading === heading);

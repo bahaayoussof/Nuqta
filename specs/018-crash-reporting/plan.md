@@ -21,6 +21,7 @@ One file starts Sentry, cleans what the app code sends and offers `reportError` 
 | Phone's id          | A hash of the Android ID, written to the file where Sentry's library looks for its own id               | `modules/device-id/`                                        |
 | Test builds         | Sentry isn't started in a debug build or under a `.dev` app id, so neither side runs                    | `sentry.ts`, `src/lib/devApp.ts`                            |
 | Delete account      | The reports waiting on the phone are deleted                                                            | `waitingReports.ts`, `src/services/backup/eraseDevice.ts`   |
+| Facts about the phone | Reports from the app code keep a short list. The Android side adds its own to the ones it makes       | `sentry.ts`                                                 |
 | No screen recording | The recorder is left out of the APK                                                                     | `plugins/withAndroidBuildSettings.js`                       |
 | Source maps, APK    | Sentry's Expo plugin uploads them during the build                                                      | `app.config.ts`, `metro.config.js`                          |
 | Source maps, update | The last step of the workflow uploads them                                                              | `.github/workflows/ota-update.yml`                          |
@@ -154,9 +155,9 @@ These are the owner's decisions of 2027-01-02. The fixes are in [tasks.md](tasks
 
 - **Done in #217**: Findings 3, 4, 8 and 9, without native code.
 - **With the import and export fixes**: Finding 7.
-- **With the next APK**: Finding 6.
+- **With the next APK**: Finding 6, and fewer facts in Android crash reports (T028).
 - **The owner's steps**: delete NUQTA-1, NUQTA-8 and NUQTA-9 in Sentry, turn on the option not to store internet addresses, and decide about the published page (Finding 1).
 - **Needs a decision**: an update for 1.0.1 and 1.1.0 (Finding 2; spec, Open question 1).
 - **With a later policy change**: the retention period.
 - **Before Google Play**: decide again about an off switch, and fill in the Data Safety form.
-- **Accepted as it is**: Finding 5.
+- **Accepted as it is**: the error text of Android crash reports (Finding 5).

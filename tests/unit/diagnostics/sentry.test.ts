@@ -45,6 +45,69 @@ describe('Sentry PII scrubbing (L8)', () => {
     expect(scrubbed.contexts?.custom).toBeUndefined();
   });
 
+  // Owner, Jan 2: only what helps to fix a fault. The fields are those sentry-android 8.67.0 sends.
+  test('keeps the facts on the list, and drops the rest and any new one', () => {
+    const device = {
+      id: 'hash',
+      manufacturer: 'OnePlus',
+      brand: 'OnePlus',
+      model: 'NE2215',
+      locale: 'ar_EG',
+      memory_size: 8,
+      free_memory: 2,
+      low_memory: false,
+      storage_size: 128,
+      free_storage: 9,
+      online: true,
+      connection_type: 'wifi',
+      connection_effective_type: '4g',
+    };
+    const app = { app_identifier: 'com.nuqta.app', app_name: 'Nuqta', app_version: '1.2.0' };
+    const scrubbed = scrubSentryEvent({
+      contexts: {
+        device: {
+          ...device,
+          battery_level: 40,
+          charging: true,
+          battery_temperature: 30,
+          timezone: 'Africa/Cairo',
+          boot_time: '2027-01-01',
+          processor_count: 8,
+          processor_frequency: 3000,
+          chipset: 'QTI',
+          archs: ['arm64-v8a'],
+          screen_width_pixels: 1080,
+          screen_dpi: 450,
+          orientation: 'portrait',
+          something_new: 1,
+        },
+        os: { name: 'Android', version: '15', rooted: true, kernel_version: '5', build: 'x' },
+        app: {
+          ...app,
+          app_build: '16',
+          app_start_time: '2027-01-02',
+          permissions: { CAMERA: 'not_granted' },
+        },
+        culture: { locale: 'ar-EG', timezone: 'Africa/Cairo', calendar: 'gregory' },
+        something_new: { a: 1 },
+        constructor: { a: 1 },
+      },
+      tags: {
+        scope: 'store',
+        'expo.updates.update_id': 'u1',
+        isSideLoaded: 'true',
+        installerStore: 'com.android.chrome',
+      },
+    } as unknown as Event)!;
+    expect(scrubbed.contexts).toEqual({
+      device,
+      os: { name: 'Android', version: '15' },
+      app: { ...app, app_build: '16' },
+      culture: { locale: 'ar-EG' },
+    });
+    expect(scrubbed.tags).toEqual({ scope: 'store', 'expo.updates.update_id': 'u1' });
+  });
+
   test('drops the touch breadcrumbs an event already holds, and keeps the others', () => {
     const scrubbed = scrubSentryEvent<Event>({
       breadcrumbs: [
