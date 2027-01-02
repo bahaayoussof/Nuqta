@@ -1110,7 +1110,7 @@ Dec 25). From top to bottom:
 
 - the account, one full-width row of 76 under the header, on the background of the forms' hero: the
   Google photo (48, fading downward), the name on one line, and under it the last backup. No
-  email, and no نُقْطة (that is the Account screen's). A tap opens the Account screen
+  email, and no نُقْطة. A tap opens the Account screen
 - under the heading `التفضيلات`: المظهر, اللغة, استيراد من شيت
 - under the heading `المساعدة`: عن نُقْطَة, شرح التطبيق, الدعم والمساعدة, سياسة الخصوصية
 - حذف الحساب, alone and red, with no heading
@@ -1125,7 +1125,7 @@ Rules:
   Account screen has the retry. Without Google it says how to link it
 - the row's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
   on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
-  screen's sync card; red after a failure
+  screen's sync row; red after a failure
 - canonical BottomNavigation
 
 ---
@@ -1144,13 +1144,13 @@ Look (Zaki, Dec 25):
 
 - the header is the Person Details one: back, and a pen that edits the name only; the email comes from
   Google and is never edited
-- the hero has the Google photo in the middle, the name and the email centred under it, in the greys of
-  a settled person's card, over the faint نُقْطة wordmark, which ends above the name;
-  the photo's lower half fades to nothing, so the wordmark shows through it
-- under it one sync card, laid out as a transaction's card: a cloud, "Sync" over the last backup, and at
-  the end the word "Synced" or the one button needed now (sync, try again, turn on, merge); the reason
-  sits inside the card, red for a failure
-- without a linked account there is no sync card
+- the hero (Zaki, Jan 2) has the Google photo (88, fading downward) at the start, as on Settings, and
+  the name over the email beside it, in the greys of a settled person's card; no نُقْطة
+- syncing is the hero's last row, on one line, with no card and no "Sync" word: a cloud and the last
+  backup at the start, and at the end the one step needed now (sync, try again, turn on, merge) as a
+  link in the primary colour, bold, not underlined. The row is as high with the link as without it
+- a failure's reason (red) and a Drive folder warning sit under that row, inside the hero
+- without a linked account there is no sync row
 
 Bottom action area:
 

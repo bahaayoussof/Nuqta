@@ -1,32 +1,18 @@
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { HeroBlobs } from '@/components/BalanceHero';
-import { WORDMARK_ASPECT, Wordmark } from '@/components/Wordmark';
-import {
-  createStyles,
-  heroCard,
-  heroWordmarkOpacity,
-  homeHero,
-  spacing,
-  useColors,
-  useElevationScheme,
-} from '@/theme/tokens';
+import { createStyles, heroCard, homeHero, spacing, useElevationScheme } from '@/theme/tokens';
 
 import { FadedAvatar } from './FadedAvatar';
+import { SyncRow, type SyncRowProps } from './SyncRow';
 
 /** Keeps an email left-to-right inside Arabic text. */
 const isolateLtr = (text: string) => `\u2066${text}\u2069`;
 
 /** As on a person's card: the colours start above it, as if from the top of the screen. */
 const BLOBS_CUT_TOP = 100;
-const PADDING = 46;
+const PADDING_TOP = 28;
 const AVATAR = 88;
-const AVATAR_GAP = 20;
-/** The wordmark ends above the name at this width, and gets smaller on a narrow screen. */
-const WORDMARK_MAX = 270;
-const WORDMARK_SHARE = 0.69;
-/** Fainter than in the other heroes: it is larger here, and behind the photo. */
-const WORDMARK_FADE = 0.75;
 
 export interface AccountHeroCardProps {
   /** The name Home greets with; empty shows `namePlaceholder`, which opens the name to edit. */
@@ -36,12 +22,14 @@ export interface AccountHeroCardProps {
   /** The linked Google account; without one there is no email line. Shown only, never edited. */
   email: string | null;
   photo: string | null;
+  /** Syncing, the hero's last row; null without a linked account. */
+  sync?: SyncRowProps | null;
 }
 
 /**
- * The Account screen's hero (Zaki, Dec 25): the Google photo in the middle, the name and the email
- * centred under it, over the faint نُقْطة wordmark. The colours are the greys of a settled person's
- * card: no money here.
+ * The Account screen's hero (Zaki, Jan 2): the Google photo at the start (the right in Arabic), as
+ * on Settings, the name and the email beside it, and syncing on a row of its own at the foot. No
+ * نُقْطة behind them. The colours are the greys of a settled person's card: no money here.
  */
 export function AccountHeroCard({
   name,
@@ -49,6 +37,7 @@ export function AccountHeroCard({
   onAddName,
   email,
   photo,
+  sync,
 }: AccountHeroCardProps) {
   const styles = useStyles();
   const scheme = useElevationScheme();
@@ -63,6 +52,7 @@ export function AccountHeroCard({
       ]}
     >
       <View
+        testID="account-hero"
         style={[
           styles.card,
           { backgroundColor: card.base },
@@ -72,58 +62,33 @@ export function AccountHeroCard({
         ]}
       >
         <HeroBlobs base={card.base} settled cutTop={BLOBS_CUT_TOP} />
-        {/* To drop the word, remove this line and `HeroWordmark`. */}
-        <HeroWordmark />
 
-        <View style={styles.avatar}>
+        <View testID="account-identity" style={styles.identity}>
           <FadedAvatar photo={photo} size={AVATAR} />
+          <View style={styles.texts}>
+            <Text
+              testID="account-name"
+              onPress={name ? undefined : onAddName}
+              accessibilityRole={name ? 'header' : 'button'}
+              style={[styles.name, { color: name ? card.text.primary : card.text.label }]}
+              numberOfLines={2}
+            >
+              {name || namePlaceholder}
+            </Text>
+            {email ? (
+              <Text
+                // The caption colour, as the person's subtitle: small text on the strongest colour.
+                style={[styles.email, { color: homeHero[scheme].caption }]}
+                numberOfLines={1}
+                ellipsizeMode="middle"
+              >
+                {isolateLtr(email)}
+              </Text>
+            ) : null}
+          </View>
         </View>
-
-        <Text
-          testID="account-name"
-          onPress={name ? undefined : onAddName}
-          accessibilityRole={name ? 'header' : 'button'}
-          style={[styles.name, { color: name ? card.text.primary : card.text.label }]}
-          numberOfLines={2}
-        >
-          {name || namePlaceholder}
-        </Text>
-        {email ? (
-          <Text
-            // The caption colour, as the person's subtitle: small text on the strongest colour.
-            style={[styles.email, { color: homeHero[scheme].caption }]}
-            numberOfLines={1}
-            ellipsizeMode="middle"
-          >
-            {isolateLtr(email)}
-          </Text>
-        ) : null}
+        {sync ? <SyncRow {...sync} /> : null}
       </View>
-    </View>
-  );
-}
-
-/** The faint نُقْطة behind the photo, whole, ending above the name. */
-function HeroWordmark() {
-  const styles = useStyles();
-  const colors = useColors();
-  const scheme = useElevationScheme();
-  const { width } = useWindowDimensions();
-  const wordmarkWidth = Math.min(WORDMARK_MAX, width * WORDMARK_SHARE);
-  return (
-    <View
-      testID="account-wordmark"
-      // Its foot stays at one height, whatever the width.
-      style={[styles.wordmark, { top: 5 + (WORDMARK_MAX - wordmarkWidth) * WORDMARK_ASPECT }]}
-      pointerEvents="none"
-      accessible={false}
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Wordmark
-        width={wordmarkWidth}
-        color={colors.wordmark}
-        opacity={heroWordmarkOpacity[scheme] * WORDMARK_FADE}
-      />
     </View>
   );
 }
@@ -137,35 +102,32 @@ const useStyles = createStyles((t) => ({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     borderTopWidth: 1,
-    paddingVertical: PADDING,
-    paddingHorizontal: 30,
-    alignItems: 'center',
+    paddingTop: PADDING_TOP,
+    paddingBottom: spacing.space5,
+    paddingHorizontal: spacing.space6,
+    gap: spacing.space4,
     overflow: 'hidden',
   },
-  wordmark: {
-    position: 'absolute',
-    start: 0,
-    end: 0,
+  identity: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.space4,
   },
-  avatar: {
-    marginBottom: AVATAR_GAP,
+  // `flex-start`: RTL start alignment follows the app language, not the text's first letter.
+  texts: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: spacing.space1,
   },
-  // Both take the card's width: a centred Tajawal line measured to its own width can lose a word.
   name: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
     fontFamily: t.fontFamily,
     fontSize: 22,
     fontWeight: '500',
     lineHeight: 28,
   },
   email: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
     fontFamily: t.fontFamily,
     fontSize: 14,
     lineHeight: 20,
-    marginTop: spacing.space1,
   },
 }));

@@ -338,7 +338,7 @@ describe('Settings account hero', () => {
     expect(iconTone(tree)).toBe('backup-note-icon-ok');
   });
 
-  test('no نُقْطة wordmark in the row: it stays on the Account screen (Zaki, Dec 25)', async () => {
+  test('no نُقْطة wordmark in the row (Zaki, Dec 25)', async () => {
     const tree = await render(<SettingsScreen />);
     expect(tree.root.findAllByType(Wordmark)).toHaveLength(0);
   });

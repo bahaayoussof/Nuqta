@@ -83,6 +83,7 @@ _Checked on 2027-01-02 against constitution 2.2.0, after the fact._
 specs/013-drive-backup/
 ├── spec.md
 ├── plan.md      # this file
+├── checklists/requirements.md   # the check of the update of 2027-01-02
 └── tasks.md
 ```
 
@@ -114,7 +115,7 @@ src/features/backup/
 ├── ConflictSheet.tsx            # merge, keep this phone's, restore, later
 ├── BackupWarning.tsx            # Home's warning and the retry timer
 ├── LinkAccountCard.tsx, useLinkStripClose.ts   # Home's "Link account" line
-├── AccountHeroCard.tsx, FadedAvatar.tsx, SyncCard.tsx   # Account screen
+├── AccountHeroCard.tsx, FadedAvatar.tsx, SyncRow.tsx      # Account screen
 ├── GoogleButton.tsx, GoogleLogo.tsx
 └── backupNote.ts, backupCloud.ts, backupStatusText.ts, foundBackup.ts   # words and icons
 
@@ -163,3 +164,49 @@ tests/integration/               # backup/backup-screen, home/backup-warning, ho
 ## Follow-up (not part of this branch)
 
 The owner wants findings 1, 2, 5 and 6 of the [spec](spec.md#findings) fixed in a separate branch and pull request. They are listed in [tasks.md](tasks.md). How to fix them is not decided here. The other findings have no fix planned.
+
+## Update 2027-01-02: the Account screen's header
+
+**Input**: [User Story 8](spec.md), FR-044 to FR-049. Branch `feature/account-hero-row`, PR #208.
+
+### Summary
+
+The sync card goes. The header becomes a row of photo, name and email, with the sync row under it. The states, their texts and their actions stay as they were.
+
+### Technical Context
+
+No new dependency, data, permission or text. It is TypeScript only, so it needs no new APK. Nothing is unknown, so there is no `research.md`, `data-model.md` or `contracts/` for this update.
+
+### Constitution Check
+
+| Principle        | Status           | Notes                                                                                 |
+| ---------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| I. Spec-Driven   | Not met in order | The owner approved drawings and the code was written first; this update records it.   |
+| II. Simplicity   | Met              | The card becomes a row. No new shared component.                                      |
+| V. Design System | Met              | The link is a variant of the shared `Button`, so progress and the disabled look stay. |
+| VI. Arabic/RTL   | Met              | Start and end follow the app's language.                                              |
+| VII. Tests       | Met              | `tests/integration/backup/backup-screen.test.tsx`.                                    |
+| X. Agent Safety  | Met              | Its own branch and pull request; merged only on the owner's word.                     |
+
+The other principles are not touched: no record, no permission and no layer changes.
+
+### Decisions
+
+- **The link is a `Button` variant**, not a tappable `Text`: it keeps the touch area, the loader and the lock against a second press. A separate link component was rejected as a near copy.
+- **The row keeps the link's height when there is no link** (FR-046), so nothing under the header moves.
+- **The wordmark leaves this screen only.** The start screen keeps it.
+
+### Source Code
+
+```text
+src/app/(app)/backup.tsx                   # hands the sync row to the header
+src/features/backup/AccountHeroCard.tsx    # photo beside name and email, then the sync row
+src/features/backup/SyncRow.tsx            # replaces SyncCard.tsx
+src/components/Button.tsx                  # the `link` variant
+```
+
+`specs/DESIGN.md` §36 describes the same screen.
+
+### How to check
+
+On a phone, with a test Google account: open the Account screen with everything saved; add a record and come back; tap "Sync"; repeat with no connection; switch to English and the light theme; sign out.

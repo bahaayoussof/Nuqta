@@ -6,13 +6,13 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 **Input**: [spec.md](spec.md) and [plan.md](plan.md)
 
-> **Retroactive task list.** Tasks T001 to T034 describe work that is already on `master` at `67be6de`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T035 to T038, for a separate branch.
+> **Retroactive task list.** Tasks T001 to T034 describe work that is already on `master` at `67be6de`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. Open: T035 to T038, for a separate branch, and T044, a phone check of the update of 2027-01-02.
 
 **Tests**: The test files named here exist. They were not run while writing this list.
 
 ## Format: `[ID] [Story] Description (pull requests)`
 
-The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 conflict and merge, US5 warnings, US6 sign out and delete, US7 recovery.
+The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 conflict and merge, US5 warnings, US6 sign out and delete, US7 recovery, US8 the Account screen's header.
 
 ---
 
@@ -44,7 +44,7 @@ The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 con
 - [x] T012 [US1] Link, then back up or offer the backup found: `linkDrive` and `enableDrive` in `src/services/backup/backupService.ts` (#39, `d854b17`)
 - [x] T013 [US1] One Google button that opens Google's window, with Android's account list behind it: `src/features/backup/GoogleButton.tsx`, `googleAuth.ts` (#110, #123, #154, #155)
 - [x] T014 [US1] Keep a name the user typed: `keepGoogleName` in `backupService.ts` (#124)
-- [x] T015 [US1] Account screen `src/app/(app)/backup.tsx` with `AccountHeroCard.tsx` and `SyncCard.tsx` (#39, #107, #126)
+- [x] T015 [US1] Account screen `src/app/(app)/backup.tsx` with `AccountHeroCard.tsx` and `SyncCard.tsx` (#39, #107, #126). T040 replaced the card
 - [x] T016 [US1] Home's "Link account" line: `LinkAccountCard.tsx`, `useLinkStripClose.ts` (#167, #171)
 - [x] T017 [US1] No app restart under Google's screens: `src/lib/systemScreen.ts` (#143, #144)
 - [x] T018 [US1] Tests: `tests/integration/backup/backup-screen.test.tsx`, `tests/integration/home/get-started.test.tsx`
@@ -122,6 +122,19 @@ Not to be done on `feature/013-drive-backup`. The numbers are those of the spec'
 
 Findings 3, 4 and 7 to 13 stay listed in the spec, with no fix planned.
 
+## Phase 10: User Story 8 - See the linked account and sync from one place (Priority: P2)
+
+Added 2027-01-02. **Independent test**: see [User Story 8](spec.md).
+
+- [x] T039 [US8] Add the `link` variant in `src/components/Button.tsx` (FR-045, FR-048) (#208)
+- [x] T040 [US8] Replace the sync card with `src/features/backup/SyncRow.tsx` (FR-045 to FR-049) (#208)
+- [x] T041 [US8] Lay out the header in `src/features/backup/AccountHeroCard.tsx` and pass it the row from `src/app/(app)/backup.tsx` (FR-044) (#208)
+- [x] T042 [US8] Cover the row, the link and the header in `tests/integration/backup/backup-screen.test.tsx` (#208)
+- [x] T043 [P] [US8] Update `specs/DESIGN.md` §36 (#208)
+- [ ] T044 [US8] Check it on a phone, as in [plan.md](plan.md) under "How to check" (SC-008, SC-009)
+
+---
+
 ## Dependencies
 
-T001 to T034 are done. T035 to T038 do not depend on each other.
+T001 to T034 and T039 to T043 are done. T035 to T038 do not depend on each other. T044 needs T039 to T042.

@@ -306,9 +306,6 @@ export const componentSize = {
   attachmentDashedWidth: 1.5,
 } as const;
 
-/** 012 profile hero watermark opacity per scheme (spec FR-002: dark 10%, light 7%). */
-export const heroWordmarkOpacity = { dark: 0.1, light: 0.07 } as const;
-
 /**
  * The person's and the account's hero card: its base under Home's colour blobs (`homeHero`), its
  * texts and badge.
