@@ -4,10 +4,9 @@
 import {
   CHUNK_TIMEOUT_MS,
   createDriveClient,
-  DOWNLOAD_TIMEOUT_MS,
+  DOWNLOAD_SILENCE_MS,
   REQUEST_TIMEOUT_MS,
   DOWNLOAD_FILE,
-  MAX_BACKUP_DOWNLOAD_BYTES,
   MAX_ERROR_BODY_BYTES,
   UPLOAD_CHUNK_BYTES,
   type DriveBackup,
@@ -452,26 +451,19 @@ test('download writes the backup to the SQLite directory, with the token', async
     'https://www.googleapis.com/drive/v3/files/abc?alt=media',
     DOWNLOAD_URI,
     { headers: { Authorization: 'Bearer token-1' }, md5: true },
+    expect.any(Function),
   );
   expect(auth.invalidate).not.toHaveBeenCalled();
   expect(mockDeleteAsync).not.toHaveBeenCalled();
 });
 
-test('a backup past 50MB is refused before any network', async () => {
+test('a big backup is downloaded like any other: what was saved can be restored', async () => {
   const { drive } = setup([]);
-  await expect(
-    drive.download({ id: 'abc', size: MAX_BACKUP_DOWNLOAD_BYTES + 1 } as DriveBackup),
-  ).rejects.toMatchObject({ code: 'corrupt' });
-  expect(mockDownloadAsync).not.toHaveBeenCalled();
-});
-
-test('a download that lands past 50MB is deleted and refused', async () => {
-  const { drive } = setup([]);
-  mockGetInfoAsync.mockResolvedValueOnce({ exists: true, size: MAX_BACKUP_DOWNLOAD_BYTES + 1 });
-  await expect(drive.download({ id: 'abc', size: 3 } as DriveBackup)).rejects.toMatchObject({
-    code: 'corrupt',
-  });
-  expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });
+  const size = 200 * 1024 * 1024;
+  mockGetInfoAsync.mockResolvedValue({ exists: true, size });
+  await drive.download({ id: 'abc', size } as DriveBackup);
+  expect(mockDownloadAsync).toHaveBeenCalledTimes(1);
+  expect(mockDeleteAsync).not.toHaveBeenCalled();
 });
 
 test('a failed download reads only an error-sized file, never a part of the backup', async () => {
@@ -672,14 +664,57 @@ describe('a request that never answers', () => {
     expect(src.closed).toBe(true);
   });
 
-  test('a download is cancelled and its file deleted', async () => {
+  test('a download goes on as long as bytes keep coming, however long it takes', async () => {
+    mockCancelAsync.mockClear();
+    let finish = (_: { status: number }) => {};
+    let progress = () => {};
+    mockDownloadAsync.mockImplementationOnce(((...args: unknown[]) => {
+      progress = args[3] as () => void;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    }) as never);
+    const { drive } = setup([]);
+    const result = drive.download({ id: 'abc', size: 3 } as DriveBackup);
+    for (let i = 0; i < 10; i++) {
+      await jest.advanceTimersByTimeAsync(DOWNLOAD_SILENCE_MS - 1);
+      progress();
+    }
+    finish({ status: 200 });
+    await expect(result).resolves.toBeUndefined();
+    expect(mockCancelAsync).not.toHaveBeenCalled();
+    progress(); // a late event leaves no timer behind
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  test('a download that stops halfway is cancelled too', async () => {
+    mockCancelAsync.mockClear();
+    let progress = () => {};
+    mockDownloadAsync.mockImplementationOnce(((...args: unknown[]) => {
+      progress = args[3] as () => void;
+      return silent();
+    }) as never);
+    const { drive } = setup([]);
+    const result = expect(
+      drive.download({ id: 'abc', size: 3 } as DriveBackup),
+    ).rejects.toMatchObject({ code: 'busy' });
+    await jest.advanceTimersByTimeAsync(1000);
+    progress();
+    await jest.advanceTimersByTimeAsync(DOWNLOAD_SILENCE_MS - 1);
+    expect(mockCancelAsync).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await result;
+    expect(mockCancelAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('a silent download is cancelled and its file deleted', async () => {
     mockCancelAsync.mockClear();
     mockDownloadAsync.mockImplementationOnce(silent);
     const { drive } = setup([]);
     const result = expect(
       drive.download({ id: 'abc', size: 3 } as DriveBackup),
     ).rejects.toMatchObject({ code: 'busy' });
-    await jest.advanceTimersByTimeAsync(DOWNLOAD_TIMEOUT_MS);
+    await jest.advanceTimersByTimeAsync(DOWNLOAD_SILENCE_MS);
     await result;
     expect(mockCancelAsync).toHaveBeenCalledTimes(1);
     expect(mockDeleteAsync).toHaveBeenCalledWith(DOWNLOAD_URI, { idempotent: true });

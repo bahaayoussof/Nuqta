@@ -394,6 +394,8 @@ describe('Settings danger zone', () => {
       texts(tree).some((s) => s.includes(i18n.t('settings:deleteAccount.bodyDeviceOnly'))),
     ).toBe(true);
     expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.irreversible'));
+    // Nothing is linked, so the app can't delete a backup that may be on Drive: it says so.
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.driveStays'));
     expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.cancel'));
     expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.holdHint'));
     expect(remove).not.toHaveBeenCalled();
@@ -408,12 +410,31 @@ describe('Settings danger zone', () => {
     );
     await tick();
     expect(texts(tree).some((s) => s.includes(i18n.t('settings:deleteAccount.body')))).toBe(true);
+    expect(texts(tree)).not.toContain(i18n.t('settings:deleteAccount.driveStays'));
     const hold = tree.root.find((n) => n.props?.testID === 'hold-to-confirm' && n.props.onPressIn);
     await act(async () =>
       hold.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }),
     );
     await tick();
     expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith(true);
+  });
+
+  test('the linked account cannot be read: the sheet says a Drive backup stays, and deletes only here', async () => {
+    await AsyncStorage.setItem('nuqta.backup', JSON.stringify({ linked: true, lastSuccessAt: 1 }));
+    const remove = jest.spyOn(backupService, 'deleteAccount').mockResolvedValue(undefined);
+    const tree = await render(<SettingsScreen />);
+    await act(async () =>
+      pressableWith(tree, i18n.t('settings:rows.deleteAccount')).props.onPress(),
+    );
+    await tick();
+    expect(texts(tree)).toContain(i18n.t('settings:deleteAccount.driveStays'));
+    const hold = tree.root.find((n) => n.props?.testID === 'hold-to-confirm' && n.props.onPressIn);
+    await act(async () =>
+      hold.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }),
+    );
+    await tick();
+    expect(remove).toHaveBeenCalledWith(false);
   });
 });
 

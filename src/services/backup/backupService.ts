@@ -437,13 +437,26 @@ export function unlinkDrive(deps = defaultDeps()): Promise<void> {
  * "Delete account": Drive goes first, the "Nuqta" folder with every backup in it, then Google's
  * access ends and this phone's notebook and account are erased, so the app opens on the start
  * screen like a first run. When Drive can't be reached nothing changes on the phone and the error
- * shows: erasing here while the backups stay on Drive is not what the user asked for. Not linked:
- * only the phone is erased.
+ * shows: erasing here while the backups stay on Drive is not what the user asked for. Not linked,
+ * or the linked account can't be read: only the phone is erased, and the sheet says that a backup
+ * on Drive stays there.
+ *
+ * `driveToo` is what that sheet told the user. When the account read now says otherwise (the
+ * Keystore failed, or answers again, since the sheet was drawn) nothing is deleted anywhere: the
+ * sheet is read again and the user decides on what is true.
  */
-export function deleteAccount(deps = defaultDeps(), erase: () => Promise<void> = eraseDevice) {
+export function deleteAccount(
+  driveToo: boolean,
+  deps = defaultDeps(),
+  erase: () => Promise<void> = eraseDevice,
+) {
   return exclusive(async () => {
     try {
-      if ((await readBackupState()).linkedEmail) {
+      const linked = Boolean((await readBackupState()).linkedEmail);
+      if (linked !== driveToo) {
+        throw new BackupError('generic', new Error('linked account changed under the sheet'));
+      }
+      if (linked) {
         await withConsent(deps, () => deps.drive.removeFolder());
         await deps.auth.unlink();
       }
@@ -588,6 +601,16 @@ export function retryFailedBackup(deps = defaultDeps()): Promise<BackupResult | 
   });
   retrying = run;
   return run;
+}
+
+/**
+ * The app came back to the front: the waits start over, so a failure whose retries were spent is
+ * tried at once, then after one and five minutes again. Only the waits: which failures are tried
+ * again at all is still `clearsByItself`.
+ */
+export function retryOnReturn(deps = defaultDeps()): Promise<BackupResult | null> {
+  resetBackoff();
+  return retryFailedBackup(deps);
 }
 
 /**

@@ -13,13 +13,6 @@ const RESUMABLE = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=r
 const FIELDS = 'id,name,createdTime,size,md5Checksum,appProperties';
 
 /**
- * The largest backup the app downloads: a Nuqta notebook is a few hundred kilobytes at most, so
- * a file past this is not one of ours (or not worth the memory). Refused before any network, and
- * checked again against what actually landed.
- */
-export const MAX_BACKUP_DOWNLOAD_BYTES = 50 * 1024 * 1024;
-
-/**
  * One chunk of a resumable upload: Drive requires every chunk but the last to be a multiple of
  * 256 KiB, so the upload reads the snapshot file in chunks of exactly this size.
  */
@@ -31,7 +24,12 @@ export const UPLOAD_CHUNK_BYTES = 256 * 1024;
  */
 export const REQUEST_TIMEOUT_MS = 30 * 1000;
 export const CHUNK_TIMEOUT_MS = 60 * 1000;
-export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * A download may take as long as it needs while bytes keep coming, and ends after this long with
+ * none: a limit on the whole would refuse a big backup on a slow connection every time. Longer than
+ * the 60 seconds after which Android itself reports a dead connection, which is the clearer error.
+ */
+export const DOWNLOAD_SILENCE_MS = 2 * 60 * 1000;
 
 /** The downloaded backup, in expo-sqlite's directory, until `stageIncomingFile` takes it. */
 export const DOWNLOAD_FILE = 'nuqta.download.db';
@@ -98,8 +96,8 @@ export type DriveClient = {
   uploadFile(source: UploadSource, props: BackupProps): Promise<DriveBackup>;
   /**
    * Downloads the backup to `DOWNLOAD_FILE` in expo-sqlite's directory (never into memory: a
-   * backup is an unbounded file). Refuses a backup past `MAX_BACKUP_DOWNLOAD_BYTES` before any
-   * network, and checks what actually landed afterwards.
+   * backup is an unbounded file). There is no size limit, as there is none on the upload: any
+   * backup the app saved can be restored (owner, 2027-01-02).
    */
   download(backup: DriveBackup): Promise<void>;
   remove(id: string): Promise<void>;
@@ -422,15 +420,9 @@ export function createDriveClient(
       }
     },
     async download(backup) {
-      if (backup.size > MAX_BACKUP_DOWNLOAD_BYTES) {
-        throw new BackupError(
-          'corrupt',
-          new Error(`backup is ${backup.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
-        );
-      }
       // `fetch` would hold the whole file in memory (`arrayBuffer`); a file-system download writes
       // it straight to the file instead. The 401 retry mirrors `call()`: one fresh token, then the
-      // error stands. A failed download leaves no file behind, and one past the time limit is
+      // error stands. A failed download leaves no file behind, and one that went silent is
       // cancelled, so it can't write into the next one.
       if (!FileSystem.documentDirectory) {
         throw new BackupError('generic', new Error('no document directory'));
@@ -443,13 +435,18 @@ export function createDriveClient(
       let md5: string | undefined;
       for (;;) {
         let result: { status: number; md5?: string };
+        let bytesCame = () => {};
         const task = FileSystem.createDownloadResumable(
           `${API}/${encodeURIComponent(backup.id)}?alt=media`,
           uri,
           { headers: { Authorization: `Bearer ${token}` }, md5: true },
+          () => bytesCame(),
         );
         try {
-          const done = await withTimeout(DOWNLOAD_TIMEOUT_MS, () => task.downloadAsync());
+          const done = await withTimeout(DOWNLOAD_SILENCE_MS, (_signal, restart) => {
+            bytesCame = restart;
+            return task.downloadAsync();
+          });
           if (!done) throw new Error('download ended with no result');
           result = done;
         } catch (e) {
@@ -480,15 +477,6 @@ export function createDriveClient(
       if (md5 && backup.md5 && md5.toLowerCase() !== backup.md5.toLowerCase()) {
         await discard();
         throw new BackupError('busy', new Error('downloaded backup does not match'));
-      }
-      // The size Drive reported may be missing or wrong: check what actually landed.
-      const info = await FileSystem.getInfoAsync(uri).catch(() => null);
-      if (info?.exists && 'size' in info && info.size > MAX_BACKUP_DOWNLOAD_BYTES) {
-        await discard();
-        throw new BackupError(
-          'corrupt',
-          new Error(`downloaded backup is ${info.size} bytes, over ${MAX_BACKUP_DOWNLOAD_BYTES}`),
-        );
       }
     },
     async remove(id) {

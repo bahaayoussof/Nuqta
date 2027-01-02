@@ -23,16 +23,18 @@ import { backupStateKey, useBackupState } from './useBackup';
 /**
  * Home's backup warning: shown when backups start failing, again after 7 and 30 days, never on
  * every launch (it counts as seen once shown). Gone as soon as a backup succeeds, or once tapped;
- * the tap opens Settings, whose first row is the backup row. Before it shows, a failure that
- * clears by itself (no internet) is tried once more: it shows only when that try fails too, so a
- * backup that failed as the app left the screen never warns on a working connection. It shows
- * only while this device holds data Drive doesn't have yet.
+ * the tap opens the Account screen when Google has to be asked (Drive permission, a new sign-in),
+ * where the button is, and otherwise Settings, whose first row is the backup row. Before it
+ * shows, a failure that clears by itself (no internet) is tried once more: it shows only when that
+ * try fails too, so a backup that failed as the app left the screen never warns on a working
+ * connection. It shows only while this device holds data Drive doesn't have yet.
  *
  * Offline is normal for an offline-first app, so it never gets a banner: the backup screen's
  * status line still says so, and the retry below still runs when the connection is back. The
  * retry is not tied to a banner showing: a failure that clears by itself is tried again after
  * the backoff delay (a minute, then five), and while offline the component polls the connection
- * once a minute — one OS network-state read, no network — until it is back.
+ * every five minutes (one OS network-state read, no network) until it is back. Coming back to the
+ * app starts those waits over (`retryOnReturn`).
  */
 export function BackupWarning() {
   const styles = useStyles();
@@ -40,7 +42,7 @@ export function BackupWarning() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: state } = useBackupState();
+  const { data: state, dataUpdatedAt } = useBackupState();
   const [shown, setShown] = useState(false);
   /** "Sign in again" was tapped: gone for this run, back at the next start if nothing changed. */
   const [signInSeen, setSignInSeen] = useState(false);
@@ -75,7 +77,10 @@ export function BackupWarning() {
 
   // The retry runs whether or not a banner shows: it is what clears a stale "no internet" once
   // the connection is back, and what gives up (backoff spent) on a failure that will not clear.
-  const lastError = state?.lastError ?? null;
+  // Every read of the state schedules it again: a return to the app starts the waits over, and a
+  // retry that fails then leaves the same error behind. Not while signed out or while a conflict
+  // waits for the user: a retry does nothing then, and would be due again at once, without end.
+  const lastError = state?.linkedEmail && !state.conflict ? state.lastError : null;
   useEffect(() => {
     const delay = nextRetryDelayMs(lastError, Date.now(), isDeviceOnline());
     if (delay === null) return;
@@ -86,17 +91,19 @@ export function BackupWarning() {
         .finally(() => setTick((t) => t + 1));
     }, delay);
     return () => clearTimeout(timer);
-  }, [lastError, tick, qc]);
+  }, [lastError, dataUpdatedAt, tick, qc]);
 
   // The phone can't read its Google account: no backup runs, so it is said at every start.
   const signInAgain = Boolean(state?.linkLost) && !signInSeen;
   // A success clears `lastError`: the warning goes with it. Its text follows the latest failure.
   if (!state) return null;
+  const warning = shown && state.lastError ? warningFor(state.lastError) : null;
   let message: string;
   if (signInAgain) message = t('backup:warning.signInAgain');
-  else if (shown && state.lastError && warningFor(state.lastError) !== 'offline') {
-    message = backupWarningText(t, warningFor(state.lastError), state, i18n.language);
+  else if (warning && warning !== 'offline') {
+    message = backupWarningText(t, warning, state, i18n.language);
   } else return null;
+  const askGoogle = signInAgain || warning === 'permission';
 
   return (
     <Pressable
@@ -104,10 +111,8 @@ export function BackupWarning() {
       accessibilityLabel={message}
       onPress={() => {
         setShown(false);
-        if (signInAgain) {
-          setSignInSeen(true);
-          router.navigate('/(app)/backup' as Href);
-        } else router.navigate('/settings' as Href);
+        if (signInAgain) setSignInSeen(true);
+        router.navigate((askGoogle ? '/(app)/backup' : '/settings') as Href);
       }}
       style={({ pressed }) => [
         styles.banner,

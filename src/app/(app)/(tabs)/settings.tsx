@@ -247,7 +247,7 @@ export default function SettingsScreen() {
                   accessibilityHint={t('settings:deleteAccount.a11yHint')}
                   height={SHEET_BUTTON_HEIGHT}
                   loading={actions.deleteAccount.isPending}
-                  onConfirm={() => actions.deleteAccount.mutate()}
+                  onConfirm={() => actions.deleteAccount.mutate(linked)}
                 />
               </View>
               <View style={styles.holdSlot}>
@@ -265,15 +265,17 @@ export default function SettingsScreen() {
       >
         <View style={styles.deleteBody}>
           <Text style={[styles.deleteText, { color: colors.textSecondary }]}>
-            {t(
-              backupState?.linkedEmail
-                ? 'settings:deleteAccount.body'
-                : 'settings:deleteAccount.bodyDeviceOnly',
-            )}{' '}
+            {t(linked ? 'settings:deleteAccount.body' : 'settings:deleteAccount.bodyDeviceOnly')}{' '}
             <Text style={[styles.deleteStrong, { color: colors.textPrimary }]}>
               {t('settings:deleteAccount.irreversible')}
             </Text>
           </Text>
+          {/* No account to reach Drive with: a backup there is not deleted (Zaki, Jan 2). */}
+          {linked ? null : (
+            <Text style={[styles.deleteText, { color: colors.textSecondary }]}>
+              {t('settings:deleteAccount.driveStays')}
+            </Text>
+          )}
         </View>
       </BottomSheet>
     </View>
@@ -317,7 +319,7 @@ const useStyles = createStyles((t) => ({
     paddingHorizontal: spacing.space2,
   },
   // The sheet's body card, laid out like a sheet `message` (start-aligned, bug-035).
-  deleteBody: { padding: spacing.space4, alignItems: 'flex-start' },
+  deleteBody: { padding: spacing.space4, gap: spacing.space3, alignItems: 'flex-start' },
   deleteText: {
     fontFamily: t.fontFamily,
     fontSize: t.typography.body.fontSize,
