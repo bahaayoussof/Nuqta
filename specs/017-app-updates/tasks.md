@@ -8,7 +8,7 @@ description: 'Task list for 017 App updates (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/published-update.md](contracts/published-update.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T028 describe work that is already on `master` at `2dbe290`, and the GitHub setting of 2027-01-02. They are grouped by user story, not in the order the work was done. `[x]` means the code or setting exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T029 to T033, the fixes the owner chose, and they belong to other branches.
+> **Retroactive task list.** Tasks T001 to T028 describe work that is already on `master` at `2dbe290`, and the GitHub setting of 2027-01-02. They are grouped by user story, not in the order the work was done. `[x]` means the code or setting exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T029 to T033, the fixes the owner chose, were done afterwards on their own branch (#211).
 
 **Tests**: The test files named here exist.
 
@@ -117,16 +117,13 @@ description: 'Task list for 017 App updates (retroactive)'
 
 Not to be done on `feature/017-app-updates`. The details are in the spec's [Findings](spec.md#findings), and how to do each one is decided in its own branch. Each fix comes with a test that fails without it.
 
-### Pull request A: updates that get stuck or interrupt
+### Pull request A (#211): updates that get stuck or interrupt
 
-- [ ] T029 Finding 2: an instruction to return to the APK's own code is downloaded and applied, in `src/features/updates/appUpdate.ts`, with a test in `tests/integration/home/update-sheet.test.tsx`
-- [ ] T030 Finding 4: a failure doesn't stay once the update is withdrawn, and new versions are looked for again, in `src/features/updates/appUpdate.ts`, with a test in `tests/unit/updates/appUpdateTimeout.test.ts`
-- [ ] T031 Finding 5: a check with no answer doesn't count towards the hour, in `src/features/updates/appUpdate.ts`, with a test in `tests/unit/updates/appUpdateTimeout.test.ts`
-- [ ] T032 [P] Finding 3: an APK found at the start never opens Android's screens without a tap, in `src/features/updates/apkUpdate.ts`, with a test in `tests/integration/home/apk-update.test.tsx`
-
-### With the export's fixes (spec 016, its tasks T020 to T022)
-
-- [ ] T033 [P] Finding 6: a restart or install waits for a running export, in `src/features/updates/UpdateRunner.tsx` and `src/services/sheetExport/sheetExportService.ts`
+- [x] T029 Finding 2 (FR-032): an instruction to return to the APK's own code is downloaded and applied, in `src/features/updates/appUpdate.ts`, with a test in `tests/integration/home/update-sheet.test.tsx`
+- [x] T030 Finding 4 (SC-006): a failure doesn't stay once the update is withdrawn, and new versions are looked for again, in `src/features/updates/appUpdate.ts`, with a test in `tests/integration/home/update-sheet.test.tsx`
+- [x] T031 Finding 5 (FR-001): a check with no answer doesn't count towards the hour, in `src/features/updates/appUpdate.ts`, with a test in `tests/integration/home/update-sheet.test.tsx`
+- [x] T032 [P] Finding 3 (FR-014): an APK found at the start never opens Android's screens without a tap, in `src/features/updates/apkUpdate.ts`, with a test in `tests/integration/home/apk-update.test.tsx`
+- [x] T033 [P] Finding 6 (FR-016, and FR-008 of spec 016): leaving during an export starts no restart or install, in `src/lib/unfinishedWork.ts`, `src/features/updates/UpdateRunner.tsx` and `src/services/sheetExport/sheetExportService.ts`, with tests in `tests/integration/home/update-sheet.test.tsx` and `tests/unit/sheetExport/exportSheet.test.ts`
 
 ---
 
@@ -140,20 +137,19 @@ Not to be done on `feature/017-app-updates`. The details are in the spec's [Find
 
 ## What was tried on a phone
 
-| Behaviour                                        | Status                  | Source                                                                        |
-| ------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------- |
-| Quick updates in general                         | Used by released apps   | Nine numbered updates of 1.1.0; owner's reports in code comments (Dec 26)     |
-| From 1.2.0 to a newer version                    | Not confirmed           | Owner, 2027-01-02                                                             |
-| The Settings row                                 | Not recorded            | #148 says "Not tried on a phone"                                              |
-| The time limit on a download inside the app      | Not recorded            | #159 says "Not tried on a phone"                                              |
-| Approval before publishing                       | Set, no run since       | GitHub, 2027-01-02                                                            |
-| The findings                                     | Not tried               | Spec                                                                          |
+| Behaviour                                   | Status                | Source                                                                    |
+| ------------------------------------------- | --------------------- | ------------------------------------------------------------------------- |
+| Quick updates in general                    | Used by released apps | Nine numbered updates of 1.1.0; owner's reports in code comments (Dec 26) |
+| From 1.2.0 to a newer version               | Not confirmed         | Owner, 2027-01-02                                                         |
+| The Settings row                            | Not recorded          | #148 says "Not tried on a phone"                                          |
+| The time limit on a download inside the app | Not recorded          | #159 says "Not tried on a phone"                                          |
+| Approval before publishing                  | Set, no run since     | GitHub, 2027-01-02                                                        |
+| The findings, and their fixes in #211       | Not tried             | Spec                                                                      |
 
 ## Dependencies & Execution Order
 
 - T001 to T028 are done. Every story rests on the Setup and Foundational phases. US3 uses the code of US1 and US2. US5 uses the release check of US2.
-- T029, T030 and T031 change the same file and go in order. T032 doesn't depend on them but ships in the same pull request.
-- T033 waits for the export's pull request.
+- T029, T030 and T031 change the same file and go in order. T032 and T033 don't depend on them but ship in the same pull request.
 
 ### Parallel example
 
@@ -161,4 +157,4 @@ In pull request A, T032 can be worked on beside T029 to T031, because it touches
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. In pull request A, T029 comes first: until it is fixed, one way to undo a bad quick update does nothing.
+The feature is complete and released, so there is no first version to plan. In pull request A, T029 came first: until then, one way to undo a bad quick update did nothing.

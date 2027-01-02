@@ -23,6 +23,7 @@ import * as tourModule from '@/features/onboarding/SectionTour';
 import { OtaUpdateRunner } from '@/features/updates/UpdateRunner';
 import i18n from '@/i18n';
 import { withSystemScreen } from '@/lib/systemScreen';
+import { withUnfinishedWork } from '@/lib/unfinishedWork';
 import * as backupQueue from '@/services/backup/backupQueue';
 
 /** The sheet on Home, with the checks that the app's layout runs (UpdateRunner). */
@@ -157,6 +158,7 @@ beforeEach(async () => {
   useAppUpdate.setState({
     phase: 'idle',
     lastCheckAt: null,
+    checkFailed: false,
     sizeBytes: null,
     approved: false,
     tapped: false,
@@ -285,6 +287,26 @@ test('a screen the app opened (a folder picker) is not leaving: the restart wait
   expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
+test('leaving while the sheet is being saved does not restart; the next leave does', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await show();
+  await goTo('/settings');
+  let save!: () => void;
+  const saving = withUnfinishedWork(() => new Promise<void>((r) => (save = r)));
+  await appGoes('background');
+  expect(mockReload).not.toHaveBeenCalled();
+  save();
+  await saving;
+  await flush();
+  // Saved while they were away: the result waits for them, so still no restart.
+  expect(mockReload).not.toHaveBeenCalled();
+
+  await appGoes('active');
+  await appGoes('background');
+  expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
 test('back from a screen the app opened, a closed sheet stays closed', async () => {
   sizes['https://assets.test/bundle'] = 12 * MB;
   mockCheck.mockResolvedValue(AVAILABLE);
@@ -409,6 +431,38 @@ test('a failed download offers Try again', async () => {
   expect(mockCheck).toHaveBeenCalledTimes(2);
   expect(useAppUpdate.getState().phase).toBe('ready');
   expect(texts()).toEqual([]); // no banner once it's ready
+});
+
+test('a failed update that was withdrawn goes away, and the next one is offered again', async () => {
+  sizes['https://assets.test/bundle'] = 12 * MB;
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockRejectedValueOnce(new Error('offline'));
+  await show();
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(texts()).toEqual(failed());
+
+  mockCheck.mockResolvedValue({ isAvailable: false });
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(texts()).toEqual([]);
+  expect(useAppUpdate.getState().phase).toBe('idle'); // `idle` lets the APK check run again
+
+  // Their OK was for the withdrawn one: another big update asks.
+  mockCheck.mockResolvedValue(AVAILABLE);
+  await act(async () => updateInBackground(Date.now(), true));
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(texts()).toEqual(offer('13 MB'));
+});
+
+test('a failed download stays offered when the next check gets no answer', async () => {
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockRejectedValueOnce(new Error('offline'));
+  await show();
+  mockCheck.mockRejectedValue(new Error('offline'));
+  await act(async () => button().props.onPress());
+  await flush();
+  expect(texts()).toEqual(failed());
 });
 
 test('on mobile data an update up to 10 MB downloads by itself; a bigger one waits', async () => {
@@ -580,6 +634,51 @@ test('checks at most once an hour', async () => {
   expect(mockCheck).toHaveBeenCalledTimes(1);
   await act(async () => updateInBackground(1_000 + CHECK_INTERVAL_MS));
   expect(mockCheck).toHaveBeenCalledTimes(2);
+});
+
+test('a check with no answer does not count: the next return to the app checks again', async () => {
+  mockCheck.mockRejectedValueOnce(new Error('offline'));
+  await show();
+  expect(mockCheck).toHaveBeenCalledTimes(1);
+
+  mockCheck.mockResolvedValue(AVAILABLE);
+  mockFetch.mockResolvedValue(NEW);
+  await appGoes('background');
+  await appGoes('active');
+  expect(mockCheck).toHaveBeenCalledTimes(2);
+  expect(useAppUpdate.getState().phase).toBe('ready');
+});
+
+// What expo-updates answers when the newest thing published is "roll back to embedded".
+describe('a roll back to the code inside the APK', () => {
+  const ROLLBACK = { isAvailable: false, isRollBackToEmbedded: true };
+  const ROLLED_BACK = { isNew: false, isRollBackToEmbedded: true };
+
+  beforeEach(() => {
+    mockCheck.mockResolvedValue(ROLLBACK);
+    mockFetch.mockResolvedValue(ROLLED_BACK);
+  });
+
+  test('is taken by itself, also on mobile data, and applies when the user leaves', async () => {
+    mockUpdater = { isUnmeteredNetwork: () => false, versionName: () => '1.0.1' };
+    await show();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual([]);
+    expect(mockReload).not.toHaveBeenCalled();
+
+    await appGoes('background');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  test('on that code already: recorded, with no restart', async () => {
+    mockEmbedded = true;
+    await show();
+    // Still fetched: it keeps a withdrawn update that is on the phone from opening next time.
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(useAppUpdate.getState().phase).toBe('idle');
+    await appGoes('background');
+    expect(mockReload).not.toHaveBeenCalled();
+  });
 });
 
 test('does nothing in a dev build', async () => {

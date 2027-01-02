@@ -17,6 +17,7 @@ import {
   XLSX_MIME,
 } from '@/features/sheetExport/notebookExport';
 import { withSystemScreen } from '@/lib/systemScreen';
+import { withUnfinishedWork } from '@/lib/unfinishedWork';
 import { openLocalStore } from '@/services/db/localStore';
 
 /**
@@ -170,8 +171,15 @@ async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
  * read until there is a folder, so the file holds what's in Nuqta at that moment.
  * `into`: "Try again" after a failed save (Zaki, Dec 25): the same folder again, no folder screen,
  * remembered once it works; a folder that is gone or no longer allowed opens the folder screen.
+ * While it runs no update restarts the app, even if the user leaves it: that cut the save off.
  */
-export async function exportNotebook(
+export function exportNotebook(
+  ...how: Parameters<typeof saveNotebook>
+): Promise<SheetExportOutcome> {
+  return withUnfinishedWork(() => saveNotebook(...how));
+}
+
+async function saveNotebook(
   language: ExportLanguage,
   today: string,
   {

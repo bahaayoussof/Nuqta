@@ -157,7 +157,7 @@ The user wants another folder, or the save failed and they need a way forward.
 - **FR-005**: The first export MUST ask for a folder with Android's own picker. The app MUST remember a folder once a save in it works, and later exports MUST use it without asking.
 - **FR-006**: When saving in the remembered folder fails, the app MUST forget it and ask for a folder. (Finding 3: it does this for any failure, and gives no reason.)
 - **FR-007**: The file MUST be named "دفتر النقطة" or "Nuqta notebook", then the day's date (`2026-12-25`) and `.xlsx`. It MUST NOT replace an existing file.
-- **FR-008**: The app MUST NOT restart itself for an update while the folder picker or Android's share sheet is open.
+- **FR-008**: The app MUST NOT restart itself for an update while the folder picker or Android's share sheet is open, or while the file is being made and saved (#211).
 
 **What the file holds**
 

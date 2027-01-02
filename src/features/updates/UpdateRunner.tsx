@@ -1,8 +1,9 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { systemScreenOpen } from '@/lib/systemScreen';
+import { workUnfinished } from '@/lib/unfinishedWork';
 import { backupsSettled } from '@/services/backup/backupQueue';
 
 import {
@@ -91,6 +92,13 @@ export function ApkUpdateRunner() {
 }
 
 /**
+ * The app went to the background because the user left it: not for a screen the app opened itself,
+ * and not while something is still being saved (the next leave counts then).
+ */
+const leftApp = (next: AppStateStatus) =>
+  next === 'background' && !systemScreenOpen() && !workUnfinished();
+
+/**
  * Restarts on the downloaded update when the user leaves the app from one of the tabs. Mounted
  * only once the download is done, so the route is read only then.
  */
@@ -103,7 +111,7 @@ function RestartOnLeave() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       // After the automatic backup that leaving the app starts: a restart now would cut it off.
-      if (next === 'background' && !systemScreenOpen()) {
+      if (leftApp(next)) {
         void backupsSettled().then(() => restartOnLeave(pathnameRef.current));
       }
     });
@@ -126,7 +134,7 @@ function InstallOnLeave() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       // After the automatic backup that leaving the app starts: Android stops the app to install.
-      if (next !== 'background' || systemScreenOpen()) return;
+      if (!leftApp(next)) return;
       if (isSafeToRestart(pathnameRef.current)) {
         // The backup can take a while: only while the user is still away from a tab.
         void backupsSettled().then(() => installApkOnLeave(() => awayFromTab(pathnameRef.current)));
