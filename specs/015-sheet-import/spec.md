@@ -56,7 +56,8 @@ Many people already keep their gift money in a sheet. The import brings that lis
 - Q: Should the import read every tab, and what about people with no amount? → A: Answered in [spec 019](../019-import-tabs/spec.md#clarifications). They were open questions 1 and 2 of this spec's first draft.
 - Q: Which findings get fixed, and when? → A: Findings 1 to 5 before PR #212 and PR #215 merge, on another branch. Findings 6 to 17 later.
 - Q: Should "Add" under a type filter add the hidden rows too? → A: **Later change**: when a filter is on, "Add" only clears the filter, so that every ticked row is visible. The next press adds. (Finding 3.)
-- Q: Is a bare `£` Egyptian? → A: **Later change**: no. A lone `£` is refused like `$`. `E£` is still the Egyptian pound.
+- Q: Is a bare `£` Egyptian? → A: **Later change**: no. A lone `£` is refused like `$`. `E£` is still the Egyptian pound. This is fixed before the merge too, together with Finding 2.
+- Q: What should editing an unticked row do? → A: **Later change**: a row the user unticked stays unticked after an edit. (Finding 4.)
 - Q: Is the month's name enough for sheets that write the month first? → A: Yes. No change.
 - Q: Should an ordinary sheet's phone, relationship and occasion columns be read? → A: No. They are read only from Nuqta's own file.
 
@@ -281,11 +282,11 @@ These outcomes were written from the finished feature. No targets were recorded 
 - People write the day before the month. `05/06/2026` is 5 June, and the month's name in the review is enough to notice a sheet that means otherwise.
 - Files come from Google Sheets, Excel, LibreOffice or Nuqta. Old `.xls` files aren't supported.
 - Imported records are ordinary records. The next backup includes them, and they are removed one at a time.
-- PR #212 and PR #215 merge with Findings 1 to 5 fixed. This spec describes them before those fixes, and is updated once they are merged.
+- PR #212 and PR #215 merge with Findings 1 to 5 fixed, and with a lone `£` refused. This spec describes them before those fixes, and is updated once they are merged.
 
 ## Findings
 
-Findings 1, 2, 4 to 10, 12 to 14 and 16 were confirmed by running the import's own functions, and its edit sheet, on made-up data (for Finding 14, only the long note). The others were found by reading. None was tried on a phone, and neither pull request was. They are ordered by harm. The first draft's Findings 1 to 6 are fixed by #212 and #215. Of the ones below, 1 to 5 are to be fixed before those two merge, and 6 to 17 later.
+Findings 1, 2, 4 to 10, 12 to 14 and 16 were confirmed by running the import's own functions, and its edit sheet, on made-up data (for Finding 14, only the long note). The others were found by reading. None was tried on a phone, and neither pull request was. They are ordered by harm. The first draft's Findings 1 to 6 are fixed by #212 and #215. Of the ones below, 1 to 5 are to be fixed before those two merge, along with the lone `£`, and 6 to 17 later.
 
 1. **A date that couldn't be read can be saved as today with no warning.** The edit sheet opens on today's date, as if the file said so, and saving it clears the problem even when the date wasn't touched (`src/features/sheetImport/EditItemSheet.tsx:118`). It is worse when the amount is unreadable too: only the amount is flagged (`src/features/sheetImport/plan.ts:361`), so the user never hears about the date. A person with no amount whose date can't be read has the same problem once given an amount.
 2. **In Excel, an amount in another currency is read as pounds.** A cell that shows `$100.00` holds the number 100 and a format, and the reader drops the format (`src/features/sheetImport/xlsxReader.ts:161`). The row arrives ticked as 100 pounds. Only `$100` typed as text, or in a CSV, is refused.
