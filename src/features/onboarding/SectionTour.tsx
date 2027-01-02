@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type RefObject } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 
+import { useBackupState, useConflictSheet } from '@/features/backup/useBackup';
 import { useWhatsNew } from '@/features/updates/whatsNew';
 
 import { CoachMark, type CoachStep } from './CoachMark';
@@ -52,7 +53,8 @@ export function useResetTours() {
 /**
  * A coach-mark tour, once: shown when its screen is focused and its data has rendered. A step
  * whose target is not rendered is passed as `false` and left out (the dots follow the real count).
- * It waits for the "What's new" sheet to close.
+ * It waits for the backup conflict, which asks for a decision, and for the "What's new" sheet to
+ * close. When it ends, the screen goes back to its top: a step may have scrolled it.
  */
 export function SectionTour({
   id,
@@ -67,6 +69,8 @@ export function SectionTour({
 }) {
   const { data: done } = useTourDone(id);
   const { data: whatsNew, isPending: whatsNewPending } = useWhatsNew();
+  const { data: backup, isPending: backupPending } = useBackupState();
+  const conflictDismissed = useConflictSheet((s) => s.dismissed);
   const setDone = useSetTourDone();
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -79,5 +83,10 @@ export function SectionTour({
   const shown = steps.filter((s): s is CoachStep => s !== false);
   if (!ready || !focused || done !== false || shown.length === 0) return null;
   if (whatsNewPending || whatsNew?.open) return null;
-  return <CoachMark steps={shown} scrollRef={scrollRef} onFinish={() => setDone(id, true)} />;
+  if (backupPending || (backup?.conflict && !conflictDismissed)) return null;
+  const finish = () => {
+    setDone(id, true);
+    scrollRef?.current?.scrollTo({ y: 0, animated: false });
+  };
+  return <CoachMark steps={shown} scrollRef={scrollRef} onFinish={finish} />;
 }
