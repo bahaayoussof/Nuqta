@@ -15,6 +15,8 @@ import {
   listRecorded,
   planChanges,
 } from '@/services/sheetImport/sheetImportRepository';
+import { LocalStoreError } from '@/services/db/db';
+import * as sentry from '@/services/diagnostics/sentry';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 
 import { type NodeSqliteDb, openNodeSqliteDb } from '../../helpers/nodeSqliteDb';
@@ -108,6 +110,20 @@ it('saves nothing when one write fails', async () => {
   changes[changes.length - 1].values.amount_minor = 0;
   await expect(store.writeMany(changes)).rejects.toThrow();
   expect(await store.counts()).toEqual({ persons: 1, occasions: 0, transactions: 0 });
+});
+
+it('reports a save that failed for an unknown reason, and not a full phone', async () => {
+  const report = jest.spyOn(sentry, 'reportError').mockImplementation(() => {});
+  const items = await itemsFor('الاسم,دفعت\nسامي,500');
+  const write = jest.spyOn(store, 'writeMany');
+  write.mockRejectedValueOnce(new LocalStoreError('storage_full'));
+  await expect(importSheet(items)).rejects.toMatchObject({ category: 'storage_full' });
+  expect(report).not.toHaveBeenCalled();
+  const fault = new LocalStoreError('io');
+  write.mockRejectedValueOnce(fault);
+  await expect(importSheet(items)).rejects.toMatchObject({ category: 'failed' });
+  expect(report.mock.calls).toEqual([['sheet-import', fault]]);
+  report.mockRestore();
 });
 
 it('the same file a second time: every row is already there, a deleted one is not', async () => {

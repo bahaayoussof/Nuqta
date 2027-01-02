@@ -108,15 +108,16 @@ const text = (value: string | null | undefined): Cell => {
 };
 
 /**
- * A stored phone (`+201012345678`) as people write it: `010 12345678` for the phone's own
- * country, `+966 50 123 4567` for any other; as stored when it doesn't parse.
+ * A stored phone (`+201012345678`) as people write it: `010 12345678` for an Egyptian number on a
+ * phone set to Egypt, `+966 50 123 4567` for any other, so that the import can read it on a phone
+ * set to another country; as stored when it doesn't parse.
  */
 export function phoneText(stored: string | null): Cell {
   if (!stored) return null;
   try {
     const phone = parsePhone(stored);
     if (phone?.isValid()) {
-      const own = phone.country === defaultCountry();
+      const own = phone.country === 'EG' && defaultCountry() === 'EG';
       return { kind: 'text', value: own ? phone.formatNational() : phone.formatInternational() };
     }
   } catch {
