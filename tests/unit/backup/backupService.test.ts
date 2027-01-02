@@ -833,10 +833,18 @@ describe('the store is gone while the app is up', () => {
   test('Fast Refresh: the module runs again with no store of its own, and reads still work', async () => {
     await putPerson(requireCurrentStore().db, 'a', 'Amal', 1);
     let again!: typeof personsRepository;
+    let closeAgain!: typeof closeLocalStore;
     jest.isolateModules(() => {
       again = jest.requireActual('@/services/persons/personsRepository');
+      closeAgain = jest.requireActual('@/services/db/localStore').closeLocalStore;
     });
-    expect(await again.getPerson('a')).toMatchObject({ name: 'Amal' });
+    try {
+      expect(await again.getPerson('a')).toMatchObject({ name: 'Amal' });
+    } finally {
+      // The second module opened the file itself. Left open, Windows refuses to delete it (EPERM),
+      // and every test after this one fails.
+      await closeAgain();
+    }
   });
 
   test('a restore that fails after closing it: the next read finishes the restore', async () => {
