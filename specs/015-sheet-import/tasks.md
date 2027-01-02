@@ -8,7 +8,7 @@ description: 'Task list for 015 Import from a sheet (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** T001 to T018 describe code that exists on `feature/019-import-tabs` at `0e0a9c3`. T020 to T030 were added to it at `0d07f64`. `[x]` means the code exists, not that it was tried on a phone. The tasks for tabs and people with no amount are in [spec 019](../019-import-tabs/tasks.md). The open tasks belong to other branches.
+> **Retroactive task list.** T001 to T018 describe code that exists on `feature/019-import-tabs` at `0e0a9c3`. T020 to T030 were added to it at `0d07f64`, and T032 to T035 at `e02cbaf`. `[x]` means the code exists, not that it was tried on a phone. The tasks for tabs and people with no amount are in [spec 019](../019-import-tabs/tasks.md). The open tasks belong to other branches.
 
 **Tests**: The test files named here exist.
 
@@ -91,14 +91,14 @@ The lone `£` and every finding that needs no new sentence. By the owner's decis
 - [x] T029 [US4] Findings 10 and 11: empty occasions, and leaving with edited rows, in `src/app/(app)/sheet-import.tsx` and `src/features/sheetImport/occasions.ts`
 - [x] T030 Finding 17, all but its message: the unnamed column, the count of rows, CSV and Excel named together, and the service's imports, in `src/app/(app)/sheet-import.tsx`, `src/features/sheetImport/ColumnsStep.tsx`, `src/services/sheetImport/sheetImportRepository.ts`, `src/services/sheetImport/recordedKey.ts`, `src/lib/search.ts` and `README.md`
 
-## Phase 11: Findings that wait for their wording, before the same merge
+## Phase 11: Findings that needed a sentence, before the same merge
 
-Each needs the owner's approval of its sentence in the [spec](spec.md#waiting-for-the-owner), and comes with a test. They share the locale files, so they aren't marked [P].
+In the words the owner approved on 2027-01-02 ([spec](spec.md#approved-sentences)). They are on `feature/019-import-tabs` at `e02cbaf`, with their tests in `tests/integration/settings/sheet-import-screen.test.tsx`.
 
-- [ ] T032 [US4] Finding 13: say that an occasion's date couldn't be read, in `src/features/sheetImport/workbookTables.ts`, `src/features/sheetImport/occasions.ts`, `src/features/sheetImport/ChooseOccasionsSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`
-- [ ] T033 [US4] Finding 14, the rest: say which detail of a person or an occasion is left out, in `src/features/sheetImport/plan.ts`, `src/features/sheetImport/ReviewStep.tsx`, `src/features/sheetImport/ChooseOccasionsSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json` (after T032)
-- [ ] T034 [US5] Finding 15: "Needs fixing" in place of "Failed", in `src/features/sheetImport/SummaryStep.tsx` and `src/i18n/locales/{ar,en}/settings.json`
-- [ ] T035 [US6] Finding 17, the message: don't blame the people when something else can't be read, in `src/i18n/locales/{ar,en}/settings.json`
+- [x] T032 [US4] Finding 13: say that an occasion's date couldn't be read, in `src/features/sheetImport/workbookTables.ts`, `src/features/sheetImport/occasions.ts`, `src/features/sheetImport/ChooseOccasionsSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`
+- [x] T033 [US4] Finding 14, the rest: say which detail of a person or an occasion is left out, in `src/services/sheetImport/personDetails.ts`, `src/features/sheetImport/tabs.ts`, `src/features/sheetImport/occasions.ts`, `src/features/sheetImport/ReviewStep.tsx`, `src/features/sheetImport/ChooseOccasionsSheet.tsx`, `src/app/(app)/sheet-import.tsx` and `src/i18n/locales/{ar,en}/settings.json`
+- [x] T034 [US5] Finding 15: "Needs fixing" in place of "Failed", in `src/i18n/locales/{ar,en}/settings.json`
+- [x] T035 [US6] Finding 17, the message: don't blame the people when something else can't be read, in `src/i18n/locales/{ar,en}/settings.json`
 
 ## Phase 12: After the merge
 
@@ -106,9 +106,8 @@ Each needs the owner's approval of its sentence in the [spec](spec.md#waiting-fo
 
 ## Dependencies & Execution Order
 
-- T001 to T018 and T020 to T030 are done. T002 to T004 come before every story; US2 to US5 build on US1.
-- T032 to T035 wait for the owner's approval of the wording, and come before #212 and #215 merge. Only T033 needs another of them.
-- T019 needs the files on the phone. It can start now, and the sentences of T032 to T035 are checked once they are built.
+- T001 to T018, T020 to T030 and T032 to T035 are done. T002 to T004 come before every story; US2 to US5 build on US1.
+- T019 needs the files on the phone. Nothing else is left before #212 and #215 merge.
 - T031 keeps its number but comes last: it needs the merge.
 
 ## Implementation Strategy

@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/015-sheet-import/spec.md`
 
-> **Retroactive plan.** It describes how the code works on `feature/019-import-tabs` at `0d07f64`, not work to be done. The tabs and people with no amount have their own [plan](../019-import-tabs/plan.md).
+> **Retroactive plan.** It describes how the code works on `feature/019-import-tabs` at `e02cbaf`, not work to be done. The tabs and people with no amount have their own [plan](../019-import-tabs/plan.md).
 
 ## Summary
 
@@ -79,7 +79,7 @@ src/features/sheetImport/
 ├── EditItemSheet.tsx, TickMark.tsx
 ├── AddOrImportSheet.tsx              # the entry from empty lists
 └── useSheetImport.ts                 # the reads and the save
-src/services/sheetImport/sheetImportRepository.ts, recordedKey.ts
+src/services/sheetImport/sheetImportRepository.ts, recordedKey.ts, personDetails.ts
 src/i18n/locales/{ar,en}/settings.json    # sheetImport.*
 
 tests/unit/sheetImport/, tests/unit/sheetExport/

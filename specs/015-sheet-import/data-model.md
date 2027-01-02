@@ -55,4 +55,4 @@ With "New person" chosen, rows four and five start ticked. Saving the edit sheet
 
 ## Result row (`ImportResultRow`)
 
-Name, amount and outcome: `added` (ticked), `skipped` (not ticked) or `failed` (still had a problem; Finding 15).
+Name, amount and outcome: `added` (ticked), `skipped` (not ticked) or `failed` (still had a problem), which the user reads as "Needs fixing".

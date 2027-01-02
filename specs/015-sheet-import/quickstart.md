@@ -8,7 +8,7 @@
 npx jest tests/unit/sheetImport tests/unit/sheetExport tests/integration/settings/sheet-import-screen.test.tsx
 ```
 
-Expected: every test passes. Last run on 2027-01-02 at `0d07f64`: passed.
+Expected: every test passes. Last run on 2027-01-02 at `e02cbaf`: passed.
 
 ## On a phone
 
@@ -35,3 +35,13 @@ Steps 10 to 14 use one small sheet, made in Google Sheets with the headers ال�
 14. **Leaving**: edit a row, go back to the first step, then press Back, and then «اختار ملف تاني». Expected: both ask first, and "stay" keeps the edit.
 15. **Subtotals**: import a sheet with two blocks of rows, each with its own total row. Expected: no line about the total above «إضافة».
 16. **Nuqta's own file**: correct a person's name in the review and add. Expected: the new person has their phone and notes. Import the same file again. Expected: no empty occasion is made.
+
+### The approved sentences
+
+Steps 17 to 19 use Nuqta's own exported file, changed in Google Sheets and saved as Excel, on a phone that doesn't have its people and occasions.
+
+17. **Occasion**: on the occasions tab, type a word in place of one occasion's date, and a text of more than 500 characters as its notes. Expected: both sentences show under its name when the occasions are chosen, and go when it is unticked.
+18. **Person**: on the people tab, give a person with two transactions the phone 12, a relationship of more than 50 characters and notes of more than 500. Expected: three sentences on their first row in the review only. Untick that row. Expected: they move to the second.
+19. **Result**: add a sheet with one row whose amount is a word. Expected: the row and its card read "Needs fixing", not "Failed".
+
+The message for a notebook that can't be read has no step: a phone can't be made to show it. Its test covers it.
