@@ -28,7 +28,7 @@ Nothing leaves until the user presses Send in the mail app. Then the developer's
 | The message         | What they type                                                                                         | Yes                                                  |
 | Up to 5 photos      | Only the ones they pick                                                                                | Yes, but not the details inside the file (Finding 2) |
 | The app's version   | Added by the app, such as "App version: 1.2.0"                                                         | Yes, in the mail                                     |
-| The quick update    | Added by the app: its number and the start of its id, or "Update: none"                                | Yes, in the mail                                     |
+| The quick update    | Added by the app: its number and the first 8 characters of its id, or "Update: none"                   | Yes, in the mail                                     |
 | The Android version | Added by the app, such as "Phone: Android 15"                                                          | Yes, in the mail                                     |
 
 **The app adds nothing else.** No person, occasion, amount or note from the notebook goes in, and no phone model or ID. A name or an amount does go if the user types it or if it shows in a photo they pick.
@@ -77,6 +77,7 @@ The owner approved this spec and answered its questions, the sixth later the sam
 - Q: Should the hidden details be removed from photos? → A: Yes at first (all of them, the place included, keeping the right rotation). Replaced later the same day by the answer below.
 - Q: When are the findings fixed? → A: Findings 1 to 7 later, in one small pull request for the app, made elsewhere. Finding 8 here. The policy page on the website is a separate change. (Finding 2 was dropped later the same day, below.)
 - Q: Removing a photo's hidden details needs an image library that the app doesn't have, and a new APK. Should the app get one? → A: No. "مش عايز اي اضافات علي التطبيق": no addition of any kind to the app, and the photos go exactly as the user picked them ("يبعت الصور المرفوعه علي طول"). DC-002 is dropped, and Finding 2 stays.
+- Q: Does the user see everything in the message before sending it? → A: Everything but the details hidden inside photo files. The policy must say so, and name the first 8 characters of the quick update's id beside its number (DC-003, #223).
 
 ### Decided changes
 
@@ -84,11 +85,11 @@ Done in #223, but for DC-002, which was dropped.
 
 - **DC-001** (Finding 1): On Android, when the user comes back from the mail app, the form MUST show "If you sent the message from your mail app, we'll reply to your email" (`settings:support.opened`), and MUST NOT show "Your message was sent" (`settings:support.sent`). It MUST keep the message and the photos.
 - **DC-002** (Finding 2): Dropped by the owner on 2027-01-02. A photo MUST go to the mail app exactly as the user picked it, and the app MUST NOT get a new library for it.
-- **DC-003** (Finding 3): The name MUST stay filled in. The policy in the app MUST name everything a message carries: also the name, the app's version, the Android version, with DC-007 the update number, and, since DC-002 is dropped, the details that a photo's file holds.
+- **DC-003** (Finding 3): The name MUST stay filled in. The policy in the app MUST name everything a message carries: also the name, the app's version, the Android version, with DC-007 the update number and the first 8 characters of its id, and, since DC-002 is dropped, the details that a photo's file holds. It MUST say that the user can't see those details before sending.
 - **DC-004** (Finding 4): With no mail app, the copy button MUST copy the whole message and the address.
 - **DC-005** (Finding 5): Closing the form with something typed or picked MUST show the same "close without saving?" sheet as the other forms.
 - **DC-006** (Finding 6): The app's copies of picked photos MUST be deleted once the form no longer needs them.
-- **DC-007** (Finding 7): The email MUST show Android's own version, such as 15 and not 35, and the update number.
+- **DC-007** (Finding 7): The email MUST show Android's own version, such as 15 and not 35, and the update number with the first 8 characters of its id.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -195,7 +196,7 @@ A user with a problem or a question writes it in the app and sends it from their
 **Privacy policy**
 
 - **FR-014**: The policy MUST be readable in the app, in its language, with no connection, and MUST link to the published page.
-- **FR-015**: The policy MUST name everything a support message carries, the details inside a photo's file among them.
+- **FR-015**: The policy MUST name everything a support message carries, the first 8 characters of the quick update's id and the details inside a photo's file among them. It MUST say that everything but those details can be seen before sending.
 
 **All three**
 

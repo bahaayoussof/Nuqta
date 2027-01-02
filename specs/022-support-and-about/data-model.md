@@ -6,15 +6,15 @@ Nothing is saved in the notebook, in the phone's small storage or in a backup.
 
 ## A support message
 
-| Part             | Rule                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| To               | The developer's address, which the policy also shows                                                                   |
-| Subject          | "Nuqta: Question from NAME", or "Nuqta: Question" with no name                                                         |
-| Name             | Optional. Its line is left out when it is empty                                                                        |
-| Type             | "Complaint" or "Question"                                                                                              |
-| Message          | Required. Spaces at its ends are removed                                                                               |
-| Last three lines | "App version: 1.2.0", "Update: 1.2.0.1" with the first 8 letters of its id, or "Update: none", and "Phone: Android 15" |
-| Photos           | 0 to 5 images, made smaller                                                                                            |
+| Part             | Rule                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| To               | The developer's address, which the policy also shows                                                                      |
+| Subject          | "Nuqta: Question from NAME", or "Nuqta: Question" with no name                                                            |
+| Name             | Optional. Its line is left out when it is empty                                                                           |
+| Type             | "Complaint" or "Question"                                                                                                 |
+| Message          | Required. Spaces at its ends are removed                                                                                  |
+| Last three lines | "App version: 1.2.0", "Update: 1.2.0.1" with the first 8 characters of its id, or "Update: none", and "Phone: Android 15" |
+| Photos           | 0 to 5 images, made smaller                                                                                               |
 
 The words follow the app's language. The email from the screen of a notebook that doesn't open has its own subject, and holds the state, the app's version and the Android version.
 

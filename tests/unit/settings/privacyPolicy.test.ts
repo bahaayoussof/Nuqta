@@ -39,6 +39,16 @@ test('every text is filled and its links are well formed', () => {
   }
 });
 
+// Spec 022 DC-003: the email carries both, and a photo's hidden details can't be seen in it.
+test('the support part names the update id and excepts the details hidden in photos', () => {
+  const ar = JSON.stringify(PRIVACY_POLICY.ar);
+  expect(ar).toContain('وأول 8 خانات من معرّفه');
+  expect(ar).toContain('ما عدا التفاصيل المخفية داخل ملفات الصور');
+  const en = JSON.stringify(PRIVACY_POLICY.en);
+  expect(en).toContain('the first 8 characters of its id');
+  expect(en).toContain('Apart from the details hidden inside photo files');
+});
+
 test('policySpans splits [text](url) links out of a sentence', () => {
   expect(policySpans('See [Google](https://g.co/x) now.')).toEqual([
     { text: 'See ' },

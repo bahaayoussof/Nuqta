@@ -163,7 +163,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك، والاسم المكتوب في الرسالة (يملؤه التطبيق من دفترك أو حساب Google، ويمكنك تغييره أو مسحه)، وما كتبته، وأي صور أرفقتها كما اخترتها، بما في ملفاتها من تفاصيل مثل تاريخ التصوير، وإصدار التطبيق، ورقم التحديث السريع الذي يعمل به، وإصدار أندرويد على موبايلك. كل ذلك مكتوب في الرسالة، فتراه قبل أن ترسلها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
+            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك، والاسم المكتوب في الرسالة (يملؤه التطبيق من دفترك أو حساب Google، ويمكنك تغييره أو مسحه)، وما كتبته، وأي صور أرفقتها كما اخترتها، بما في ملفاتها من تفاصيل مثل تاريخ التصوير، وإصدار التطبيق، ورقم التحديث السريع الذي يعمل به، وأول 8 خانات من معرّفه، وإصدار أندرويد على موبايلك. ما عدا التفاصيل المخفية داخل ملفات الصور، كل ذلك مكتوب في الرسالة أو مرفق بها، فتراه قبل أن ترسلها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
           },
         ],
       },
@@ -339,7 +339,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, the name in the message (the app fills it in from your notebook or Google account, and you can change or clear it), what you wrote, any photos you attached as you picked them, with the details their files hold, such as the date they were taken, the app's version, the number of the quick update it runs, and your phone's Android version. All of it is written in the message, so you see it before you send. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
+            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, the name in the message (the app fills it in from your notebook or Google account, and you can change or clear it), what you wrote, any photos you attached as you picked them, with the details their files hold, such as the date they were taken, the app's version, the number of the quick update it runs and the first 8 characters of its id, and your phone's Android version. Apart from the details hidden inside photo files, all of it is written in the message or attached to it, so you see it before you send. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
           },
         ],
       },
