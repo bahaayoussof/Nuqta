@@ -714,6 +714,25 @@ test('an APK already downloaded earlier is not downloaded again', async () => {
   expect(mockCreateDownload).not.toHaveBeenCalled();
 });
 
+// An APK downloaded in an earlier launch and not installed opened Android's screen on every start.
+test.each([
+  ['the install needs its screen', true],
+  ['installing apps is not allowed yet', false],
+])('an APK left from an earlier launch opens nothing by itself when %s', async (_n, allowed) => {
+  mockUpdater.canInstallSilently.mockReturnValue(false);
+  mockUpdater.canRequestPackageInstalls.mockReturnValue(allowed);
+  mockInfo.mockResolvedValue({ exists: true, size: 27_000_000 });
+  await show();
+  expect(mockUpdater.openInstallPermissionSettings).not.toHaveBeenCalled();
+  expect(mockUpdater.installApk).not.toHaveBeenCalled();
+  expect(texts()).toEqual(AVAILABLE);
+
+  await press();
+  expect(mockUpdater.openInstallPermissionSettings).toHaveBeenCalledTimes(allowed ? 0 : 1);
+  expect(mockUpdater.installApk).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  expect(mockCreateDownload).not.toHaveBeenCalled();
+});
+
 describe('hash verification before install', () => {
   const capture = () => Sentry.captureException as jest.Mock;
 
@@ -1051,6 +1070,26 @@ describe("Android's download manager (APKs from 1.2.0)", () => {
     expect(texts()).toEqual([]);
     expect(useApkUpdate.getState().phase).toBe('downloaded');
   });
+
+  test.each([
+    ['silently', true],
+    ["with Android's screen", false],
+  ])(
+    'one that finished while the app was closed, installed %s: not at start',
+    async (_n, silent) => {
+      mockUpdater.canInstallSilently.mockReturnValue(silent);
+      native.hasDownload!.mockReturnValue(true);
+      native.downloadedBytes!.mockReturnValue(27_000_000);
+      await show();
+      expect(useApkUpdate.getState().phase).toBe('downloaded');
+      expect(mockUpdater.installApk).not.toHaveBeenCalled();
+      expect(texts()).toEqual(silent ? [] : AVAILABLE);
+
+      if (silent) await appGoes('background');
+      else await press();
+      expect(mockUpdater.installApk).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test('the row fills from what Android says it has in', async () => {
     let finish!: () => void;

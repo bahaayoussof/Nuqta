@@ -28,6 +28,7 @@ import { reportError } from '@/services/diagnostics/sentry';
  * - Once downloaded: with the user's one-time OK to install apps on Android 12+, it installs with
  *   no screen when the user leaves the app from a tab (like an OTA update). Otherwise Android's
  *   own screen asks right after the download: first the one-time OK in Settings, then the install.
+ *   An APK downloaded before this launch opens neither by itself: the sheet offers Update again.
  * - APKs with no native module (1.0.0, sent this code by OTA): the sheet's Update opens the APK's
  *   GitHub link in the browser, which downloads it, and the offer goes away for the rest of that
  *   launch; if the link can't open, the sheet offers Try again. Their version is the app
@@ -436,18 +437,25 @@ async function check(now: number): Promise<void> {
   const path = apkPath(release.version);
   const info = await FileSystem.getInfoAsync(path).catch(() => null);
   if (info?.exists && release.size > 0 && 'size' in info && info.size === release.size) {
-    useApkUpdate.setState({ phase: 'downloaded', release, fileUri: path, failedStep: null });
+    // It was tapped for in an earlier launch. Where Android has a screen to show, the sheet offers
+    // it: opening that screen here put it in front of them on every start.
+    useApkUpdate.setState({
+      phase: 'downloaded',
+      release,
+      fileUri: path,
+      failedStep: null,
+      tapped: true,
+    });
     await cleanupOldApks(release.version);
-    await afterDownload();
     return;
   }
   // Android holds this version's download (tapped before the app was closed): take it up.
   if (hasDownload(release.version)) {
     // Still coming in: the sheet shows it, as after the tap. Already in: it installs on leaving,
-    // not the moment the app opens.
+    // or the sheet offers it, not the moment the app opens.
     const held = heldBytes(release.version);
-    useApkUpdate.setState({ release, fileUri: null, tapped: held >= 0 && held < release.size });
-    await download();
+    useApkUpdate.setState({ release, fileUri: null, tapped: true });
+    await download(held >= 0 && held < release.size);
     return;
   }
   useApkUpdate.setState({ phase: 'available', release, fileUri: null, failedStep: null });
@@ -467,11 +475,16 @@ export function checkApkUpdate(now: number = Date.now(), force = false): Promise
   return run(() => check(now));
 }
 
-async function download(): Promise<void> {
+/** `show` false: the download is already in and only its file is collected, so nothing shows it. */
+async function download(show = true): Promise<void> {
   const { release } = useApkUpdate.getState();
   if (!release) return;
   const path = apkPath(release.version);
-  useApkUpdate.setState({ phase: 'downloading', failedStep: null, percent: null });
+  useApkUpdate.setState({
+    phase: show ? 'downloading' : 'idle',
+    failedStep: null,
+    percent: null,
+  });
   try {
     const fileUri = await fetchApk(release, path);
     await cleanupOldApks(release.version);
@@ -479,11 +492,9 @@ async function download(): Promise<void> {
   } catch {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     useApkUpdate.setState({ phase: 'failed', failedStep: 'download' });
-    return;
   }
-  // Asked for on the sheet: it installs from there while it is open (`applyApkUpdate`), and a
-  // silent one installs on leaving either way. Android's screen never opens over something else.
-  if (!useApkUpdate.getState().tapped) await afterDownload();
+  // It installs from the sheet while that is open (`applyApkUpdate`), and a silent one installs on
+  // leaving either way. Android's screen never opens over something else.
 }
 
 /** No native module: open the APK's link in the browser, which downloads it. */

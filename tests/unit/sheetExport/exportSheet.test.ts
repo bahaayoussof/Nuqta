@@ -14,6 +14,7 @@ import {
 import { peopleWithoutRows, workbookTables } from '@/features/sheetImport/workbookTables';
 import { readXlsx } from '@/features/sheetImport/xlsxReader';
 import { systemScreenOpen } from '@/lib/systemScreen';
+import { workUnfinished } from '@/lib/unfinishedWork';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
 import { exportNotebook, SheetExportError } from '@/services/sheetExport/sheetExportService';
 import { importSheet, listRecorded } from '@/services/sheetImport/sheetImportRepository';
@@ -133,6 +134,20 @@ it('the first export asks for a folder and remembers it; the next saves there at
     'دفتر النقطة 2026-12-25.xlsx',
     'دفتر النقطة 2026-12-25 (1).xlsx',
   ]);
+});
+
+it('no update may restart the app from the tap until the file is saved, or has failed', async () => {
+  const during: boolean[] = [];
+  const onStage = () => during.push(workUnfinished());
+  const saving = exportNotebook('ar', '2026-12-25', { onStage });
+  expect(workUnfinished()).toBe(true);
+  await saving;
+  expect(during).toEqual([true, true, true]);
+  expect(workUnfinished()).toBe(false);
+
+  mockBroken.add(DOCS);
+  await expect(exportNotebook('ar', '2026-12-25', { into: DOCS })).rejects.toThrow();
+  expect(workUnfinished()).toBe(false);
 });
 
 it('Change folder asks again and remembers the new one', async () => {
