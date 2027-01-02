@@ -36,6 +36,7 @@
     "next": "Next",
     "skip": "Skip",
     "done": "Done",
+    "progress": "Step {{current}} of {{total}}",
     "summary": {
       "title": "Owed and owing",
       "body": "What people owe you and what you owe them, added up for you."

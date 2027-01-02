@@ -26,14 +26,15 @@ describe('placeDialog', () => {
   const screen = { top: 40, bottom: 760 };
 
   it('goes below the target with a 12 gap when it fits', () => {
-    expect(placeDialog({ x: 0, y: 100, r: 400, b: 300 }, 150, screen)).toEqual({ top: 312 });
+    expect(placeDialog({ x: 0, y: 100, r: 400, b: 300 }, 150, screen)).toBe(312);
   });
 
   it('goes above with the same gap when below is too short', () => {
-    expect(placeDialog({ x: 0, y: 500, r: 400, b: 700 }, 150, screen)).toEqual({ top: 338 });
+    expect(placeDialog({ x: 0, y: 500, r: 400, b: 700 }, 150, screen)).toBe(338);
   });
 
-  it('gives up when neither side fits, so it never covers the target', () => {
-    expect(placeDialog({ x: 0, y: 150, r: 400, b: 650 }, 150, screen)).toBeNull();
+  it('goes to the edge of the roomier side when neither side fits', () => {
+    expect(placeDialog({ x: 0, y: 150, r: 400, b: 550 }, 300, screen)).toBe(460);
+    expect(placeDialog({ x: 0, y: 250, r: 400, b: 650 }, 300, screen)).toBe(40);
   });
 });

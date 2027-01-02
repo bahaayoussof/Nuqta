@@ -43,7 +43,7 @@ export default function AboutScreen() {
   const ota = runningOtaNumber(version);
   const faded = [styles.faded, { color: colors.textMuted }];
 
-  // Every section's tour shows again; Home's runs first.
+  // The app's one tour is on Home: it shows again there.
   const replayTour = () => {
     resetTours();
     router.dismissTo('/(app)/(tabs)' as Href);
