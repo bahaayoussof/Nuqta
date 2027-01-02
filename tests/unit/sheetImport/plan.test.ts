@@ -128,12 +128,14 @@ describe('parseSheetDate', () => {
 });
 
 describe('buildReview', () => {
-  it('gives one item per amount and leaves blank, zero and totals rows out', () => {
+  it('gives one item per amount, a name with none as a settled one, and no totals row', () => {
     const r = review('الاسم,دفعت,استلمت,ملاحظات\nسامي,500,250,فرح\nهدى,,0,\nالاجمالي,500,250,');
     expect(r.items.map((i) => [i.name, i.direction, i.amountMinor, i.note, i.date])).toEqual([
       ['سامي', 'PAID', 50000, 'فرح', TODAY],
       ['سامي', 'RECEIVED', 25000, 'فرح', TODAY],
+      ['هدى', 'PAID', null, '', TODAY],
     ]);
+    expect(r.items.map((i) => i.settled ?? false)).toEqual([false, false, true]);
     expect(r.totals).toEqual({ paidMinor: 50000n, receivedMinor: 25000n });
   });
 
@@ -380,16 +382,24 @@ describe('a sheet with no header row', () => {
 
   it('one row is enough, and a date or a word of money beside the amount is fine', () => {
     expect(mapped('سامي,500 جنيه')).toEqual([[1, 'سامي', 50000]]);
-    expect(mapped('سامي,,05/06/2026\nمنى,300,')).toEqual([[2, 'منى', 30000]]);
+    expect(mapped('سامي,,05/06/2026\nمنى,300,')).toEqual([
+      [1, 'سامي', null],
+      [2, 'منى', 30000],
+    ]);
   });
 
-  it('a title above it gives no amount, and every column can still be reached', () => {
+  it('a title above it starts unticked, and every column can still be reached', () => {
     const csv = 'نقطة فرح أحمد\nسامي,500\nمنى,300,جارتنا';
     expect(table(csv).headers).toEqual(['سامي', '500', '']);
     expect(mapped(csv)).toEqual([
+      [1, 'نقطة فرح أحمد', null],
       [2, 'سامي', 50000],
       [3, 'منى', 30000],
     ]);
+    const cols = assignTarget(assignTarget(detectColumns(table(csv)), 0, 'name'), 1, 'paid');
+    const { items } = buildReview(table(csv), cols, TODAY);
+    expect(items.map((i) => itemState(i, nobody).ticked)).toEqual([false, true, true]);
+    expect(itemState({ ...items[0], included: true }, nobody).ticked).toBe(true);
   });
 
   it('a word like "paid" among the values does not make a row the headers', () => {

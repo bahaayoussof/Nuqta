@@ -19,6 +19,7 @@ import { withSystemScreen } from '@/lib/systemScreen';
 import { createStyles, spacing, useColors } from '@/theme/tokens';
 import { personsListQueryOptions } from '@/features/persons/usePersons';
 import { ChooseOccasionsSheet } from '@/features/sheetImport/ChooseOccasionsSheet';
+import { ChooseTabsSheet } from '@/features/sheetImport/ChooseTabsSheet';
 import { ColumnsStep } from '@/features/sheetImport/ColumnsStep';
 import { hasUnreadableLetters, parseCsv } from '@/features/sheetImport/csv';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
@@ -30,18 +31,20 @@ import {
   pickedItems,
 } from '@/features/sheetImport/occasions';
 import {
-  type FileOccasions,
-  type PeopleDetails,
-  peopleWithoutRows,
-} from '@/features/sheetImport/workbookTables';
+  firstTicks,
+  groupTabs,
+  onlyTab,
+  reviewTabs,
+  settledPeople,
+  type SheetTab,
+  type TabGroup,
+} from '@/features/sheetImport/tabs';
+import type { FileOccasions, PeopleDetails } from '@/features/sheetImport/workbookTables';
 import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
-  buildReview,
   columnsReady,
-  detectColumns,
   type DuplicateMode,
   existingPeople,
-  type ImportColumn,
   type ImportItem,
   type ImportResultRow,
   resultRows,
@@ -49,7 +52,6 @@ import {
   type ReviewData,
   reviewEntries,
   type ReviewEntry,
-  type SheetTable,
   summarize,
   toTable,
 } from '@/features/sheetImport/plan';
@@ -69,6 +71,7 @@ import {
 import { useTapLock } from '@/hooks/useTapLock';
 import { countForm } from '@/lib/countForm';
 import { displayFileName, readableFileName } from '@/features/sheetExport/exportFolder';
+import { isolate } from '@/lib/bidi';
 import { todayIso } from '@/lib/dates';
 
 /** Thousands of rows fit; a bigger file is not a list of gifts, and would freeze the screen. */
@@ -85,6 +88,8 @@ const SHEET_TYPES = [
 
 type Step = 'pick' | 'columns' | 'review' | 'done';
 
+const NO_TABS: readonly SheetTab[] = [];
+const NO_TICKS: ReadonlySet<number> = new Set();
 const NO_ITEMS: readonly ImportItem[] = [];
 const NOTHING_RECORDED: ReadonlySet<string> = new Set();
 const NO_OCCASIONS: OccasionIndex = { entries: [], byLine: new Map(), unmatched: new Map() };
@@ -92,19 +97,24 @@ const NO_CHOICES: OccasionChoices = new Map();
 
 const FILTERS: readonly ReviewFilter[] = ['all', 'PAID', 'RECEIVED'];
 
-const signature = (columns: readonly ImportColumn[]) =>
-  JSON.stringify(columns.map((c) => [c.index, c.target, c.customName]));
+const signature = (groups: readonly TabGroup[]) =>
+  JSON.stringify(
+    groups.map((g) => [
+      g.tabs.map((tab) => tab.id),
+      g.columns.map((c) => [c.index, c.target, c.customName]),
+    ]),
+  );
 
 /**
  * Settings → Import from a sheet (owner spec, 2026-12-14): 1 pick a CSV, 2 match its columns,
  * 3 review the rows in groups (uncheck, filter, edit in 4, a bottom sheet), then إضافة saves
- * everything in
- * one transaction and shows what was added, skipped and failed. Nothing is written before إضافة.
+ * everything in one transaction and shows what was added, skipped and failed. Nothing is written
+ * before إضافة. A file with several tabs asks which to bring, on a sheet after 1 (spec 019).
  * A file with Nuqta's Occasions tab asks which of them to bring, on a sheet after the columns.
  */
 export default function SheetImportScreen() {
   const styles = useStyles();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -117,14 +127,17 @@ export default function SheetImportScreen() {
   const [step, setStep] = useState<Step>('pick');
   const [file, setFile] = useState<{
     name: string;
-    table: SheetTable;
+    tabs: SheetTab[];
     people: PeopleDetails | null;
     occasions: FileOccasions | null;
   } | null>(null);
+  /** The ticked tabs, by id, and their columns once the user goes on. */
+  const [ticks, setTicks] = useState<ReadonlySet<number>>(NO_TICKS);
+  const [choosingTabs, setChoosingTabs] = useState(false);
+  const [groups, setGroups] = useState<TabGroup[]>([]);
   const [choices, setChoices] = useState<OccasionChoices>(NO_CHOICES);
   const [choosing, setChoosing] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
-  const [columns, setColumns] = useState<ImportColumn[]>([]);
   const [dragging, setDragging] = useState(false);
   const [review, setReview] = useState<ReviewData | null>(null);
   const [reviewFor, setReviewFor] = useState<string | null>(null);
@@ -149,30 +162,30 @@ export default function SheetImportScreen() {
     () => (fileOccasions ? matchOccasions(fileOccasions, appOccasions.data ?? []) : NO_OCCASIONS),
     [fileOccasions, appOccasions.data],
   );
-  const chosen = useMemo(
-    () => chooseOccasions(occasions, choices, review?.items ?? NO_ITEMS),
-    [occasions, choices, review?.items],
+  const transactions = useMemo(
+    () => review?.items.filter((i) => !i.settled) ?? NO_ITEMS,
+    [review?.items],
   );
-  // The review, its totals and what's saved hold only the picked occasions' rows.
+  const chosen = useMemo(
+    () => chooseOccasions(occasions, choices, transactions),
+    [occasions, choices, transactions],
+  );
+  // The review, its totals and what's saved hold only the picked occasions' rows. The people of
+  // Nuqta's own file with no transactions come only when the whole file is brought (Zaki, Dec 25).
   const picked = useMemo<ReviewData | null>(() => {
     if (!review) return null;
-    const own = pickedItems(occasions, choices, review.items);
+    const own = pickedItems(occasions, choices, review.items).filter(
+      (i) => !(chosen.partial && i.person),
+    );
     return own.length === review.items.length ? review : { items: own, totals: null };
-  }, [review, occasions, choices]);
+  }, [review, occasions, choices, chosen.partial]);
   const summary = useMemo(() => (picked ? summarize(picked, context) : null), [picked, context]);
-  // Nuqta's own file: its people with no transactions are added too (Zaki, Dec 25), when the
-  // whole file is brought, not only some of its occasions.
-  const alone = useMemo(
-    () =>
-      chosen.partial ? [] : peopleWithoutRows(file?.people, review?.items ?? NO_ITEMS, existing),
-    [chosen.partial, file?.people, review?.items, existing],
-  );
   const items = picked?.items ?? NO_ITEMS;
   const newOccasions = useMemo(() => chosen.writes.create.map((o) => o.title), [chosen]);
   const entries = useMemo(
     () =>
       reviewEntries(
-        filter === 'all' ? items : items.filter((i) => i.direction === filter),
+        filter === 'all' ? items : items.filter((i) => !i.settled && i.direction === filter),
         context,
       ),
     [items, filter, context],
@@ -194,7 +207,9 @@ export default function SheetImportScreen() {
 
   const reset = () => {
     setFile(null);
-    setColumns([]);
+    setTicks(NO_TICKS);
+    setChoosingTabs(false);
+    setGroups([]);
     setReview(null);
     setReviewFor(null);
     setFilter('all');
@@ -217,7 +232,7 @@ export default function SheetImportScreen() {
         return;
       }
       const bytes = await picked.result.bytes();
-      let table: SheetTable | null;
+      let tabs: SheetTab[];
       let people: PeopleDetails | null = null;
       let readOccasions: FileOccasions | null = null;
       if (looksLikeXlsx(bytes)) {
@@ -228,21 +243,23 @@ export default function SheetImportScreen() {
         const { workbookTables } =
           require('@/features/sheetImport/workbookTables') as typeof import('@/features/sheetImport/workbookTables');
         /* eslint-enable @typescript-eslint/no-require-imports */
-        ({ table, people, occasions: readOccasions } = workbookTables(readXlsx(bytes)));
+        ({ tabs, people, occasions: readOccasions } = workbookTables(readXlsx(bytes)));
       } else {
         const text = await picked.result.text();
         if (hasUnreadableLetters(text)) {
           setReadError(t('settings:sheetImport.badLetters'));
           return;
         }
-        table = toTable(parseCsv(text));
+        const table = toTable(parseCsv(text));
+        tabs = table ? [onlyTab(table)] : [];
       }
-      if (!table) {
+      if (tabs.length === 0) {
         setReadError(t('settings:sheetImport.empty'));
         return;
       }
       // A file of only people or occasions (Nuqta's own, with no transactions yet) still goes on.
-      if (table.rows.length === 0 && !(people && people.size > 0) && !readOccasions?.list.length) {
+      const noRows = tabs.every((tab) => tab.table.rows.length === 0);
+      if (noRows && !(people && people.size > 0) && !readOccasions?.list.length) {
         setReadError(t('settings:sheetImport.noRows'));
         return;
       }
@@ -251,9 +268,10 @@ export default function SheetImportScreen() {
         readableFileName(picked.result.uri) ??
         (/\.(csv|xlsx|txt)$/i.test(picked.result.name) ? picked.result.name : null) ??
         t('settings:sheetImport.pick.pickedFile');
-      setFile({ name, table, people, occasions: readOccasions });
+      setFile({ name, tabs, people, occasions: readOccasions });
       setChoices(NO_CHOICES);
-      setColumns(detectColumns(table));
+      setTicks(firstTicks(tabs));
+      setGroups([]);
       setReview(null);
       setReviewFor(null);
     } catch {
@@ -261,15 +279,31 @@ export default function SheetImportScreen() {
     }
   };
 
-  const toReview = () => {
+  // With several tabs, they are picked first. A tab that was ticked before keeps its columns.
+  const afterFile = () => {
     if (!file) return;
-    // Edits stay when the columns come back unchanged; new meanings rebuild the rows.
-    const sig = signature(columns);
-    if (sig !== reviewFor) {
-      setReview(buildReview(file.table, columns, todayIso()));
-      setReviewFor(sig);
-      setFilter('all');
-    }
+    if (file.tabs.length > 1 && !choosingTabs) return setChoosingTabs(true);
+    setGroups(
+      groupTabs(
+        file.tabs.filter((tab) => ticks.has(tab.id)),
+        groups,
+      ),
+    );
+    setChoosingTabs(false);
+    setStep('columns');
+  };
+
+  // Edits stay when the tabs and columns come back unchanged; new ones rebuild the rows.
+  const readRows = () => {
+    const sig = signature(groups);
+    if (!file || sig === reviewFor) return;
+    setReview(reviewTabs(groups, todayIso(), file.people));
+    setReviewFor(sig);
+    setFilter('all');
+  };
+
+  const toReview = () => {
+    readRows();
     save.reset();
     lock.release();
     setChoosing(false);
@@ -280,27 +314,14 @@ export default function SheetImportScreen() {
   const afterColumns = () => {
     if (!file) return;
     if (!file.occasions?.list.length) return toReview();
-    if (signature(columns) !== reviewFor) {
-      setReview(buildReview(file.table, columns, todayIso()));
-      setReviewFor(signature(columns));
-      setFilter('all');
-    }
+    readRows();
     setChoosing(true);
   };
 
   const add = () => {
     if (!picked || !summary) return;
     // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
-    const rows = [
-      ...resultRows(picked, context),
-      ...alone.map((p, i) => ({
-        id: `person-${i}`,
-        name: p.name,
-        amountMinor: null,
-        amountText: '',
-        outcome: 'added' as const,
-      })),
-    ];
+    const rows = resultRows(picked, context);
     const notes = occasionNotes(summary.toAdd);
     lock.run(() =>
       save.mutate(
@@ -308,7 +329,7 @@ export default function SheetImportScreen() {
           items: summary.toAdd,
           addTo: duplicateMode === 'add' ? existing : undefined,
           details: file?.people ?? undefined,
-          alone,
+          alone: settledPeople(summary.people, file?.people),
           occasions: chosen.writes,
         },
         {
@@ -373,8 +394,9 @@ export default function SheetImportScreen() {
         <GroupedRow first={entry.first} last={entry.last}>
           <ReviewRow
             item={entry.item}
-            occasion={chosen.names.get(entry.item.line)}
-            lostOccasion={occasions.unmatched.get(entry.item.line)}
+            // An occasion holds transactions: a person with none isn't under it.
+            occasion={entry.item.settled ? undefined : chosen.names.get(entry.item.line)}
+            lostOccasion={entry.item.settled ? undefined : occasions.unmatched.get(entry.item.line)}
             {...entry.state}
             onTick={onTick}
             onEdit={setEditing}
@@ -395,7 +417,15 @@ export default function SheetImportScreen() {
           ? t('settings:sheetImport.review.title')
           : t('settings:sheetImport.done.title');
 
-  const toAdd = summary?.toAdd.length ?? 0;
+  const nothing = !summary?.toAdd.length && !summary?.people.length && newOccasions.length === 0;
+  const tabNames = (tabs: readonly SheetTab[]) =>
+    tabs.length === 1
+      ? t('settings:sheetImport.columns.tab', { name: isolate(tabs[0].name) })
+      : t('settings:sheetImport.columns.tabs', {
+          names: tabs.map((tab) => isolate(tab.name)).join(i18n.language === 'en' ? ', ' : '، '),
+        });
+  const unready = groups.find((g) => !columnsReady(g.columns));
+  const fileRows = file?.tabs[0].table.rows.length ?? 0;
   const editingItem = items.find((i) => i.id === editing) ?? null;
 
   return (
@@ -432,9 +462,11 @@ export default function SheetImportScreen() {
                   icon="notebook"
                   label={displayFileName(file.name)}
                   accessibilityLabel={file.name}
-                  value={t(`settings:sheetImport.pick.rows.${countForm(file.table.rows.length)}`, {
-                    n: file.table.rows.length,
-                  })}
+                  value={
+                    file.tabs.length === 1
+                      ? t(`settings:sheetImport.pick.rows.${countForm(fileRows)}`, { n: fileRows })
+                      : undefined
+                  }
                 />
               </FormGroup>
             ) : null}
@@ -449,10 +481,7 @@ export default function SheetImportScreen() {
               // One row, the way on first and a little wider (Zaki, Dec 28).
               <View style={styles.pair}>
                 <View style={styles.pairMain}>
-                  <Button
-                    label={t('settings:sheetImport.pick.next')}
-                    onPress={() => setStep('columns')}
-                  />
+                  <Button label={t('settings:sheetImport.pick.next')} onPress={afterFile} />
                 </View>
                 <View style={styles.pairOther}>
                   <Button
@@ -472,17 +501,29 @@ export default function SheetImportScreen() {
       {step === 'columns' ? (
         <View style={styles.content}>
           <AppScrollView scrollEnabled={!dragging}>
-            <ColumnsStep columns={columns} onChange={setColumns} onDragging={setDragging} />
+            <ColumnsStep
+              groups={groups.map((g) => ({
+                key: g.key,
+                title: groups.length > 1 ? tabNames(g.tabs) : null,
+                columns: g.columns,
+              }))}
+              onChange={(key, columns) =>
+                setGroups((was) => was.map((g) => (g.key === key ? { ...g, columns } : g)))
+              }
+              onDragging={setDragging}
+            />
           </AppScrollView>
           <View style={footerStyle}>
-            {columnsReady(columns) ? null : (
+            {unready ? (
               <Text style={[styles.text, { color: colors.textSecondary }]}>
-                {t('settings:sheetImport.columns.needed')}
+                {groups.length > 1
+                  ? t('settings:sheetImport.columns.neededIn', { tab: tabNames(unready.tabs) })
+                  : t('settings:sheetImport.columns.needed')}
               </Text>
-            )}
+            ) : null}
             <Button
               label={t('settings:sheetImport.columns.next')}
-              disabled={!columnsReady(columns)}
+              disabled={unready !== undefined}
               onPress={afterColumns}
             />
           </View>
@@ -521,13 +562,7 @@ export default function SheetImportScreen() {
             }
             renderItem={renderEntry}
           />
-          <ReviewFooter
-            summary={summary}
-            alone={alone.length}
-            newOccasions={newOccasions}
-            lost={summary.toAdd.filter((i) => occasions.unmatched.has(i.line)).length}
-            bottomInset={insets.bottom}
-          >
+          <ReviewFooter summary={summary} bottomInset={insets.bottom}>
             {known.some((q) => q.isError) ? (
               <>
                 <Text accessibilityRole="alert" style={[styles.text, { color: colors.error }]}>
@@ -547,20 +582,8 @@ export default function SheetImportScreen() {
               </Text>
             ) : null}
             <Button
-              label={
-                toAdd > 0
-                  ? t(`settings:sheetImport.review.addCount.${countForm(toAdd)}`, { n: toAdd })
-                  : alone.length > 0
-                    ? t(`settings:sheetImport.review.addPeople.${countForm(alone.length)}`, {
-                        n: alone.length,
-                      })
-                    : t('settings:sheetImport.review.add')
-              }
-              disabled={
-                (toAdd === 0 && alone.length === 0 && newOccasions.length === 0) ||
-                !known.every((q) => q.isSuccess) ||
-                save.isPending
-              }
+              label={t('settings:sheetImport.review.add')}
+              disabled={nothing || !known.every((q) => q.isSuccess) || save.isPending}
               loading={save.isPending}
               onPress={add}
             />
@@ -601,10 +624,18 @@ export default function SheetImportScreen() {
         />
       ) : null}
 
+      <ChooseTabsSheet
+        visible={choosingTabs && step === 'pick'}
+        tabs={file?.tabs ?? NO_TABS}
+        ticks={ticks}
+        onTicks={setTicks}
+        onClose={() => setChoosingTabs(false)}
+        onContinue={afterFile}
+      />
       <ChooseOccasionsSheet
         visible={choosing && step === 'columns'}
         index={occasions}
-        items={review?.items ?? NO_ITEMS}
+        items={transactions}
         context={context}
         choices={choices}
         onChoices={setChoices}

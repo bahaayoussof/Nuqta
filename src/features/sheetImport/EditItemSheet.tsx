@@ -33,9 +33,21 @@ const rowSchema = z.object({
         .max(PERSON_NAME_MAX_LENGTH, 'settings:sheetImport.edit.nameTooLong'),
     ),
 });
+/** A person with no amount can stay so: the amount is checked once there's one. */
+const settledSchema = rowSchema.extend({
+  amount: z.string().transform((value, ctx) => {
+    if (value.trim() === '') return null;
+    const typed = receiptFields.amount.safeParse(value);
+    if (typed.success) return typed.data;
+    ctx.addIssue({ code: 'custom', message: typed.error.issues[0].message });
+    return z.NEVER;
+  }),
+});
 type RowValues = ReceiptFormValues & { name: string };
-type RowInput = z.output<typeof rowSchema>;
-const rowResolver = zodFormResolver(rowSchema) as unknown as Resolver<RowValues, unknown, RowInput>;
+type RowInput = z.output<typeof settledSchema>;
+type RowResolver = Resolver<RowValues, unknown, RowInput>;
+const rowResolver = zodFormResolver(rowSchema) as unknown as RowResolver;
+const settledResolver = zodFormResolver(settledSchema) as unknown as RowResolver;
 
 interface EditItemSheetProps {
   item: ImportItem | null;
@@ -47,7 +59,7 @@ interface EditItemSheetProps {
  * Step 4 (owner spec, figure 7): one review row in the add-transaction form itself (`ReceiptForm`;
  * Zaki, Dec 25), on a sheet. Two rows differ, because of what an import row is: the person is a
  * typed name, who may not exist yet, and there is no occasion. A row the sheet left unreadable is
- * fixed here.
+ * fixed here, and a person with no amount gets one, or only another name.
  */
 export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   // Every opening is a new form; the last one stays while its sheet slides out.
@@ -84,7 +96,7 @@ function RowSheet({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState(false);
   const form = useForm<RowValues, unknown, RowInput>({
-    resolver: rowResolver,
+    resolver: item.settled ? settledResolver : rowResolver,
     defaultValues: {
       direction: item.direction,
       amount: formatAmountInput(amountInputText(item.amountMinor)),
@@ -99,6 +111,7 @@ function RowSheet({
       ...item,
       direction,
       amountMinor: amount,
+      settled: amount === null ? true : undefined,
       amountProblem: null,
       name,
       date,

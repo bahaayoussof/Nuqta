@@ -11,7 +11,14 @@ import {
   reviewEntries,
   summarize,
 } from '@/features/sheetImport/plan';
-import { peopleWithoutRows, workbookTables } from '@/features/sheetImport/workbookTables';
+import {
+  firstTicks,
+  groupTabs,
+  peopleWithoutRows,
+  reviewTabs,
+  settledPeople,
+} from '@/features/sheetImport/tabs';
+import { workbookTables } from '@/features/sheetImport/workbookTables';
 import { readXlsx, type XlsxSheet } from '@/features/sheetImport/xlsxReader';
 import { systemScreenOpen } from '@/lib/systemScreen';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
@@ -285,12 +292,14 @@ async function importBack(
   bytes: Uint8Array,
   edit: (sheets: XlsxSheet[]) => XlsxSheet[] = (sheets) => sheets,
 ) {
-  const { table, people } = workbookTables(edit(readXlsx(bytes)));
-  const review = buildReview(table!, detectColumns(table!), '2030-01-01');
+  const { tabs, table, people } = workbookTables(edit(readXlsx(bytes)));
+  const ticks = firstTicks(tabs);
+  const groups = groupTabs(tabs.filter((tab) => ticks.has(tab.id)));
+  const review = reviewTabs(groups, '2030-01-01', people);
   const existing = existingPeople(await store.list('person'));
   const context = { existing, recorded: await listRecorded(), mode: 'add' as const };
-  const { toAdd } = summarize(review, context);
-  const alone = peopleWithoutRows(people, review.items, existing);
+  const { toAdd, people: settled } = summarize(review, context);
+  const alone = settledPeople(settled, people);
   return {
     table: table!,
     alone,
@@ -520,7 +529,7 @@ describe('phone numbers between phones set to different countries', () => {
 });
 
 it('a CSV or someone else’s sheet adds no one beyond its rows', () => {
-  expect(peopleWithoutRows(null, [{ name: 'هدى' }], new Map())).toEqual([]);
+  expect(peopleWithoutRows(null, [{ name: 'هدى' }])).toEqual([]);
 });
 
 it('the folder picker is a screen of ours: an update must not restart the app under it', async () => {

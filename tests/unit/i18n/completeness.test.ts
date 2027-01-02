@@ -102,9 +102,9 @@ const TEMPLATES: Record<string, string[]> = {
   'occasions:row.transactions.*': values('one', 'two', 'few', 'many'), // countForm
   'persons:delete.withTransactions.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.pick.rows.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.tabs.inFile.*': values('one', 'two', 'few', 'many'), // countForm
+  'settings:sheetImport.tabs.*': values('summary', 'unmatched'),
   'settings:sheetImport.occasions.inFile.*': values('one', 'two', 'few', 'many'), // countForm
-  'settings:sheetImport.occasions.footer.*': values('one', 'two', 'few', 'many'), // countForm
-  'settings:sheetImport.occasions.lost.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.occasions.created.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.occasions.added.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.occasions.addedMany.*': values('one', 'two', 'few', 'many'), // countForm
@@ -127,10 +127,6 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:sheetImport.targets.*': values(...COLUMN_TARGETS),
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
   'settings:sheetImport.review.group.*': values(...REVIEW_GROUPS),
-  'settings:sheetImport.review.addCount.*': values('one', 'two', 'few', 'many'), // countForm
-  'settings:sheetImport.review.addPeople.*': values('one', 'two', 'few', 'many'), // countForm
-  'settings:sheetImport.review.alone.*': values('one', 'two', 'few', 'many'), // countForm
-  'settings:sheetImport.review.aloneOnly.*': values('one', 'two', 'few', 'many'), // countForm
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
 };
 

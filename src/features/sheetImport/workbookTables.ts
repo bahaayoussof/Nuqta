@@ -1,19 +1,19 @@
-import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { NOTEBOOK_COPY } from '@/features/sheetExport/notebookExport';
 
 import { foldLabel, parseSheetDate, type SheetTable, toTable } from './plan';
+import { listTabs, onlyTab, type SheetTab, uniqueLines } from './tabs';
 import type { XlsxSheet } from './xlsxReader';
 
 /**
- * Picks the tables of an .xlsx for the import (owner, Dec 25). The transactions come from the
- * first tab that isn't Nuqta's People tab. When the file has that People tab (Nuqta's own export,
- * in Arabic or English, even saved again by Excel or Google Sheets), each person's relationship,
- * phone and notes are read from it for the people the import creates; its totals row is never
- * a person. The people on that tab with no transactions in the file are added too (Zaki, Dec 25),
- * so an export brought back on an empty phone has everyone: see `peopleWithoutRows`. Someone whose
- * name was corrected among the transactions isn't one of them: see `withCorrectedNames`.
- * The Occasions tab (Zaki, Dec 27) is never taken for the transactions; it is read as the file has
- * it, with each transaction row's own occasion. What the import does with them isn't decided yet.
+ * Picks the tables of an .xlsx for the import (owner, Dec 25): every tab worth choosing from
+ * (`listTabs`; Zaki, Jan 2), none of them Nuqta's own People or Occasions tab. When the file has
+ * that People tab (Nuqta's own export, in Arabic or English, even saved again by Excel or Google
+ * Sheets), each person's relationship, phone and notes are read from it for the people the import
+ * creates; its totals row is never a person. The people on that tab with no transactions in the
+ * file are added too (Zaki, Dec 25), so an export brought back on an empty phone has everyone: see
+ * `peopleWithoutRows`. Someone whose name was corrected among the transactions isn't one of them:
+ * see `withCorrectedNames`. The Occasions tab (Zaki, Dec 27) is read as the file has it, with each
+ * transaction row's own occasion.
  */
 
 export interface PersonDetails {
@@ -89,7 +89,7 @@ const isPeopleTab = (table: SheetTable) => {
   return headers.some((h) => NAME.has(h)) && headers.some((h) => PEOPLE_ONLY.has(h));
 };
 
-function fileOccasions(tab: SheetTable, table: SheetTable | null): FileOccasions {
+function fileOccasions(tab: SheetTable, tables: readonly SheetTable[]): FileOccasions {
   const [title, date, notes] = [OCCASION, DATE, OCCASION_NOTES].map((n) => at(tab, n));
   const day = (value: string | null) => (value === null ? null : parseSheetDate(value));
   const count = (value: string | null) => (value === null ? null : Number(value) || null);
@@ -107,7 +107,7 @@ function fileOccasions(tab: SheetTable, table: SheetTable | null): FileOccasions
     ];
   });
   const byLine = new Map<number, OccasionRef>();
-  if (table) {
+  for (const table of tables) {
     const [name, when, which] = [OCCASION, OCCASION_DATE, OCCASION_NUMBER].map((n) => at(table, n));
     for (const { line, cells } of table.rows) {
       const shown = cell(cells, name);
@@ -123,18 +123,26 @@ function fileOccasions(tab: SheetTable, table: SheetTable | null): FileOccasions
 }
 
 export function workbookTables(sheets: readonly XlsxSheet[]): {
+  /** To choose from. With none worth listing, the first one, so its columns can be looked at. */
+  tabs: SheetTab[];
+  /** The transactions' table: the first tab's that is read by its headers, else the first tab's. */
   table: SheetTable | null;
   people: PeopleDetails | null;
   occasions: FileOccasions | null;
 } {
-  const tables = sheets
-    .map((s) => toTable(s.rows.map((r) => r.map((c) => c.trim()))))
-    .filter((t): t is SheetTable => t !== null);
-  const peopleTab = tables.find(isPeopleTab) ?? null;
-  const occasionsTab = tables.find(isOccasionsTab) ?? null;
-  const table = tables.find((t) => t !== peopleTab && t !== occasionsTab) ?? null;
-  const occasions = occasionsTab ? fileOccasions(occasionsTab, table) : null;
-  if (!peopleTab) return { table, people: null, occasions };
+  const all = sheets.flatMap((s) => {
+    const table = toTable(s.rows.map((r) => r.map((c) => c.trim())));
+    return table ? [{ name: s.name.trim(), table }] : [];
+  });
+  const peopleTab = all.find((t) => isPeopleTab(t.table))?.table ?? null;
+  const occasionsTab = all.find((t) => isOccasionsTab(t.table))?.table ?? null;
+  const rest = all.filter((t) => !isPeopleTab(t.table) && !isOccasionsTab(t.table));
+  const tables = uniqueLines(rest.map((t) => t.table));
+  const listed = listTabs(rest.map(({ name }, i) => ({ name, table: tables[i] })));
+  const tabs = listed.length > 0 || rest.length === 0 ? listed : [onlyTab(tables[0], rest[0].name)];
+  const table = (tabs.find((t) => t.kind === 'data') ?? tabs.at(0))?.table ?? null;
+  const occasions = occasionsTab ? fileOccasions(occasionsTab, tables) : null;
+  if (!peopleTab) return { tabs, table, people: null, occasions };
 
   const [name, relationship, phone, notes] = [NAME, RELATIONSHIP, PHONE, NOTES].map((n) =>
     at(peopleTab, n),
@@ -155,7 +163,9 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
       notes: cell(cells, notes),
     });
   }
-  return { table, people: withCorrectedNames(people, counts, table), occasions };
+  // Nuqta's own transactions, when the user added tabs of theirs to its file.
+  const own = tables.find((t) => at(t, PHONE) !== -1 && at(t, RELATIONSHIP) !== -1) ?? table;
+  return { tabs, table, people: withCorrectedNames(people, counts, own), occasions };
 }
 
 /**
@@ -211,24 +221,4 @@ function withCorrectedNames(
     });
   }
   return result;
-}
-
-/**
- * The people of Nuqta's People tab who have no row among the transactions and aren't in the
- * notebook already (by folded name, as the import matches people), in the file's order. Names
- * the app couldn't keep are left out. Nothing for a CSV or someone else's sheet.
- */
-export function peopleWithoutRows(
-  people: PeopleDetails | null | undefined,
-  items: readonly { name: string }[],
-  existing: ReadonlyMap<string, unknown>,
-): PersonDetails[] {
-  if (!people) return [];
-  const named = new Set(items.map((i) => foldLabel(i.name)));
-  return [...people.entries()]
-    .filter(
-      ([key, p]) =>
-        !named.has(key) && !existing.has(key) && p.name.length <= PERSON_NAME_MAX_LENGTH,
-    )
-    .map(([, p]) => p);
 }

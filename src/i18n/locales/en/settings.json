@@ -154,12 +154,6 @@
   "sheetImport": {
     "occasions": {
       "unclear": "Can’t tell which “{{name}}” this is, so no occasion",
-      "lost": {
-        "one": "1 transaction will be added without its occasion.",
-        "two": "2 transactions will be added without their occasion.",
-        "few": "{{n}} transactions will be added without their occasion.",
-        "many": "{{n}} transactions will be added without their occasion."
-      },
       "title": "Choose occasions",
       "inFile": {
         "one": "In the file: 1 occasion",
@@ -198,12 +192,6 @@
       "createNewHintNoDate": "Makes another occasion",
       "name": "Occasion name",
       "done": "Done",
-      "footer": {
-        "one": "Plus a new occasion: {{name}}",
-        "two": "Plus 2 new occasions",
-        "few": "Plus {{n}} new occasions",
-        "many": "Plus {{n}} new occasions"
-      },
       "created": {
         "one": "Added the occasion “{{name}}”.",
         "two": "Added 2 occasions.",
@@ -250,6 +238,19 @@
       "next": "Continue",
       "pickedFile": "The file you picked"
     },
+    "tabs": {
+      "title": "Choose tabs",
+      "inFile": {
+        "one": "In the file: 1 tab",
+        "two": "In the file: 2 tabs",
+        "few": "In the file: {{n}} tabs",
+        "many": "In the file: {{n}} tabs"
+      },
+      "paid": "Paid {{amount}}",
+      "received": "Received {{amount}}",
+      "summary": "A summary, so we left it out. Tick it if it's an ordinary tab",
+      "unmatched": "We don't know its headers. Tick it to match its columns"
+    },
     "columns": {
       "title": "Match the columns",
       "hint": "Pick what each column means, and drag ⠿ to reorder the columns.",
@@ -257,6 +258,9 @@
       "ignored": "Ignored: {{n}}",
       "next": "Continue to review",
       "needed": "Pick the name column, and the Paid or Received column.",
+      "neededIn": "{{tab}}: pick the name column, and the Paid or Received column.",
+      "tab": "Tab {{name}}",
+      "tabs": "Tabs {{names}}",
       "taken": "Used",
       "custom": "Type another column name…",
       "customTitle": "Column name",
@@ -283,10 +287,6 @@
     },
     "review": {
       "title": "Review the import",
-      "toAdd": "To add",
-      "paidTotal": "Paid {{amount}}",
-      "receivedTotal": "Received {{amount}}",
-      "totalsMatch": "Matches the sheet's totals row.",
       "totalsMismatch": "Differs from the sheet's totals row.",
       "columns": "Columns",
       "all": "All",
@@ -295,7 +295,8 @@
       "group": {
         "fix": "Need fixing ({{n}})",
         "existing": "Already in Nuqta ({{n}})",
-        "new": "New people ({{n}})"
+        "new": "New people ({{n}})",
+        "noAmount": "No amount ({{n}})"
       },
       "existingTitle": "People already in Nuqta",
       "existingAdd": "Add to them",
@@ -305,36 +306,13 @@
       "sharedName": "Several people have this name, will be skipped",
       "recorded": "You already have this transaction",
       "recordedAmount": "You already have one with this amount",
+      "newSettled": "New person with no transactions",
+      "known": "Already in Nuqta, nothing to add",
       "empty": "This sheet has no amounts.",
       "noName": "No name",
       "include": "Add",
       "edit": "Edit",
-      "add": "Add",
-      "addCount": {
-        "one": "Add 1 transaction",
-        "two": "Add 2 transactions",
-        "few": "Add {{n}} transactions",
-        "many": "Add {{n}} transactions"
-      },
-      "addPeople": {
-        "one": "Add 1 person",
-        "two": "Add 2 people",
-        "few": "Add {{n}} people",
-        "many": "Add {{n}} people"
-      },
-      "alone": {
-        "one": "Plus 1 person with no transactions",
-        "two": "Plus 2 people with no transactions",
-        "few": "Plus {{n}} people with no transactions",
-        "many": "Plus {{n}} people with no transactions"
-      },
-      "aloneOnly": {
-        "one": "1 person with no transactions will be added",
-        "two": "2 people with no transactions will be added",
-        "few": "{{n}} people with no transactions will be added",
-        "many": "{{n}} people with no transactions will be added"
-      },
-      "nothing": "No rows will be added."
+      "add": "Add"
     },
     "issues": {
       "noName": "No name",

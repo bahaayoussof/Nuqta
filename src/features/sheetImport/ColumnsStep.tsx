@@ -39,8 +39,9 @@ import {
 const CUSTOM = 'custom';
 
 interface ColumnsStepProps {
-  columns: ImportColumn[];
-  onChange: (columns: ImportColumn[]) => void;
+  /** One for each set of headers among the file's tabs; `title`: which tabs, when there are several. */
+  groups: readonly { key: string; title: string | null; columns: ImportColumn[] }[];
+  onChange: (key: string, columns: ImportColumn[]) => void;
   /** Turns the screen's scroll off while a row is dragged. */
   onDragging: (dragging: boolean) => void;
 }
@@ -49,9 +50,56 @@ interface ColumnsStepProps {
  * Step 2 (owner spec, figures 1, 3, 4, 5): the sheet's columns in file order, each with its header
  * as written, its detected type, and its meaning on the end side. A meaning another column has is
  * greyed and tagged "مستخدم". The last menu item takes a typed column name. The ⠿ handle drags a
- * row to reorder the columns (the review uses that order); screen readers get move actions.
+ * row to reorder the columns (the review uses that order); screen readers get move actions. Tabs
+ * whose headers differ have a list each, under their names (Zaki's drawing, Jan 2).
  */
-export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps) {
+export function ColumnsStep({ groups, onChange, onDragging }: ColumnsStepProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { t } = useTranslation();
+  const counts = columnCounts(groups.flatMap((g) => g.columns));
+  return (
+    <View style={styles.body}>
+      <View style={styles.chips}>
+        <Badge tone="info" label={t('settings:sheetImport.columns.mapped', { n: counts.mapped })} />
+        <Badge
+          tone="neutral"
+          label={t('settings:sheetImport.columns.ignored', { n: counts.ignored })}
+        />
+      </View>
+      <Text style={[styles.text, { color: colors.textSecondary }]}>
+        {t('settings:sheetImport.columns.hint')}
+      </Text>
+      {groups.map(({ key, title, columns }) => (
+        <View key={key} style={styles.list}>
+          {title !== null ? (
+            <Text
+              accessibilityRole="header"
+              style={[styles.caption, { color: colors.textSecondary }]}
+            >
+              {title}
+            </Text>
+          ) : null}
+          <ColumnList
+            columns={columns}
+            onChange={(next) => onChange(key, next)}
+            onDragging={onDragging}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function ColumnList({
+  columns,
+  onChange,
+  onDragging,
+}: {
+  columns: ImportColumn[];
+  onChange: (columns: ImportColumn[]) => void;
+  onDragging: (dragging: boolean) => void;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const shadow = useCardShadow();
@@ -105,7 +153,6 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
     if (current && current.to !== current.from) change(moveColumn(now, current.from, current.to));
   }, [offset]);
 
-  const counts = columnCounts(columns);
   const column = columns.find((c) => c.index === menuFor) ?? null;
   const taken = column ? takenTargets(columns, column.index) : new Set<ColumnTarget>();
   const nameTaken = column ? customNameTaken(columns, column.index, customName) : false;
@@ -125,18 +172,7 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
       : t(`settings:sheetImport.targets.${c.target}`);
 
   return (
-    <View style={styles.body}>
-      <View style={styles.chips}>
-        <Badge tone="info" label={t('settings:sheetImport.columns.mapped', { n: counts.mapped })} />
-        <Badge
-          tone="neutral"
-          label={t('settings:sheetImport.columns.ignored', { n: counts.ignored })}
-        />
-      </View>
-      <Text style={[styles.text, { color: colors.textSecondary }]}>
-        {t('settings:sheetImport.columns.hint')}
-      </Text>
-
+    <>
       <View style={[styles.group, { backgroundColor: colors.surface, ...shadow }]}>
         {columns.map((c, position) => {
           let shift = 0;
@@ -277,7 +313,7 @@ export function ColumnsStep({ columns, onChange, onDragging }: ColumnsStepProps)
           />
         )}
       </BottomSheet>
-    </View>
+    </>
   );
 }
 
@@ -344,6 +380,7 @@ const useStyles = createStyles((t) => ({
   body: { padding: spacing.space4, gap: spacing.space4 },
   // The rows' own group (not FormGroup): its dividers would stay put while a row is dragged.
   group: { borderRadius: radius.lg },
+  list: { gap: spacing.space2 },
   chips: { flexDirection: 'row', gap: spacing.space2, flexWrap: 'wrap' },
   row: {
     flexDirection: 'row',

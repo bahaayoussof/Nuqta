@@ -187,3 +187,43 @@ test('closed without saving, the same row opens again as it was', async () => {
   expect(row('person').findByType(RN.TextInput).props.value).toBe('أحمد');
   expect(onSave).not.toHaveBeenCalled();
 });
+
+// Zaki, Jan 2: a person with no amount comes in settled; the pen can give them one.
+describe('a person with no amount', () => {
+  const settled: ImportItem = {
+    ...item,
+    amountMinor: null,
+    amountText: '',
+    settled: true,
+    included: null,
+  };
+  const amount = (text: string) =>
+    act(async () => tree.root.findByType(ReceiptAmountInput).props.onChangeText(text));
+
+  test('can get another name and still have none', async () => {
+    await show(sheet(settled));
+    await type(t('transactions:form.person'), 'منى');
+    await save();
+    expect(onSave).toHaveBeenCalledWith({
+      ...settled,
+      name: 'منى',
+      dateProblem: false,
+      dateAssumed: undefined,
+    });
+  });
+
+  test('becomes a transaction with a right amount only', async () => {
+    await show(sheet(settled));
+    await amount('0');
+    await save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(tree.root.findByType(ReceiptCard).props.amountError).toBe(
+      t('transactions:validation.amountTooSmall'),
+    );
+    await amount('75');
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ amountMinor: 7500, settled: undefined, included: null }),
+    );
+  });
+});

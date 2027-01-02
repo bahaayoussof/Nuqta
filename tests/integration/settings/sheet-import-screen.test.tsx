@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { FlatList, StyleSheet, Text } from 'react-native';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import SheetImportScreen from '@/app/(app)/sheet-import';
 import { AppHeader } from '@/components/AppHeader';
@@ -15,6 +15,7 @@ import { Icon } from '@/components/Icon';
 import { OptionList } from '@/components/OptionList';
 import { TextInput } from '@/components/TextInput';
 import i18n from '@/i18n';
+import { ChooseTabsSheet } from '@/features/sheetImport/ChooseTabsSheet';
 import { ChooseOccasionsSheet } from '@/features/sheetImport/ChooseOccasionsSheet';
 import { OccasionChoiceSheet } from '@/features/sheetImport/OccasionChoiceSheet';
 import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
@@ -23,6 +24,7 @@ import { buildNotebook, type ExportPerson } from '@/features/sheetExport/noteboo
 import { buildWorkbook, excelSerial } from '@/features/sheetExport/xlsxWriter';
 import { readXlsx } from '@/features/sheetImport/xlsxReader';
 import { exportNotebook } from '@/services/sheetExport/sheetExportService';
+import { stripBidi } from '@/lib/bidi';
 import { spacing } from '@/theme/tokens';
 
 import { type LocalHarness, openLocalHarness } from '../../helpers/localStoreHarness';
@@ -394,11 +396,11 @@ describe('the review in groups', () => {
     expect(box('هدى').accessibilityState.disabled).toBe(true);
     expect(texts()).toContain(label('review.sharedName'));
     expect(toAdd()).toEqual(['سامي', 'شيماء', 'منى']);
-    expect(button(label('review.add')).props.label).toBe('إضافة 3 معاملات');
+    expect(button(label('review.add')).props.label).toBe(label('review.add'));
 
     // One taken out by hand stays out through every choice.
     await act(async () => box('منى').onClick());
-    expect(button(label('review.add')).props.label).toBe('إضافة معاملتين');
+    expect(button(label('review.add')).props.label).toBe(label('review.add'));
     await pickMode('create');
     expect(toAdd()).toEqual(['سامي', 'هدى', 'شيماء']);
     expect(texts()).not.toContain(label('review.sharedName'));
@@ -433,7 +435,6 @@ describe('the review in groups', () => {
     await press(label('columns.next'));
     expect(shown()).toEqual(['existing 2', 'سامي -', 'سامي -', 'منى -']);
     expect(texts().filter((s) => s === label('review.recorded'))).toHaveLength(3);
-    expect(texts()).toContain(label('review.nothing'));
     expect(button(label('review.add')).props.disabled).toBe(true);
 
     await act(async () => box('منى').onClick());
@@ -467,7 +468,7 @@ describe('the review in groups', () => {
       tree!.root.findByType(FilterSheet).props.onSelect(value);
     await act(async () => pick('PAID'));
     expect(shown()).toEqual(['existing 1', 'سامي ✓']);
-    expect(button(label('review.add')).props.label).toBe('إضافة 3 معاملات');
+    expect(button(label('review.add')).props.label).toBe(label('review.add'));
     await act(async () => pick('all'));
 
     const mona = tree!.root.findAllByType(Row).find((r) => r.props.item.name === 'منى')!;
@@ -477,18 +478,16 @@ describe('the review in groups', () => {
     expect(shown()).toEqual(['existing 1', 'سامي ✓', 'سامي ✓', 'سامى ✓']);
   });
 
-  test('the header opens the columns, and the totals sit above the button', async () => {
-    await review('الاسم,دفعت,استلمت\nسامي,40,5.25\nالاجمالي,40,5.25');
-    const footer = tree!.root.findByType(ReviewFooter);
-    const said = footer.findAllByType(Text).map((n) => [n.props.children].flat(9).join(''));
-    expect(said).toEqual(
-      expect.arrayContaining([
-        label('review.toAdd'),
-        'دفعت \u206640\u2069',
-        'استلمت \u20665.25\u2069',
-        label('review.totalsMatch'),
-      ]),
-    );
+  test('the header opens the columns, and only a total that differs is said above the button', async () => {
+    const said = () =>
+      tree!.root
+        .findByType(ReviewFooter)
+        .findAllByType(Text)
+        .map((n) => [n.props.children].flat(9).join(''));
+    await review('الاسم,دفعت,استلمت\nسامي,40,\nمنى,,5.25\nالاجمالي,40,5.25');
+    expect(said()).toEqual([label('review.add')]);
+    await act(async () => box('سامي').onClick());
+    expect(said()).toEqual([label('review.totalsMismatch'), label('review.add')]);
     const columns = tree!.root.findAll(
       (n) => n.props.accessibilityLabel === label('review.columns') && n.props.onPress,
     )[0];
@@ -548,8 +547,9 @@ describe("Nuqta's own file", () => {
     await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
     await press(label('pick.next'));
     await press(label('columns.next'));
-    expect(texts()).toContain(t('sheetImport.review.alone.two', { n: 2 }));
-    await press(t('sheetImport.review.addCount.one'));
+    expect(texts()).toContain(t('sheetImport.review.group.noAmount', { n: 2 }));
+    expect(texts().filter((s) => s === label('review.newSettled'))).toHaveLength(2);
+    await press(label('review.add'));
     const people = await local.store.list('person');
     expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'منى', 'هدى']);
     expect(people.find((p) => p.name === 'سامي')!.phone).toBe('+201012345678');
@@ -564,8 +564,8 @@ describe("Nuqta's own file", () => {
     expect(texts()).not.toContain(label('noRows'));
     await press(label('pick.next'));
     await press(label('columns.next'));
-    expect(texts()).toContain(t('sheetImport.review.aloneOnly.two', { n: 2 }));
-    await press(t('sheetImport.review.addPeople.two', { n: 2 }));
+    expect(texts()).toContain(t('sheetImport.review.group.noAmount', { n: 2 }));
+    await press(label('review.add'));
     expect((await local.store.list('person')).map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
   });
 
@@ -580,8 +580,9 @@ describe("Nuqta's own file", () => {
     await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
     await press(label('pick.next'));
     await press(label('columns.next'));
-    expect(texts().some((s) => s.includes('من غير معاملات'))).toBe(false);
-    await press(t('sheetImport.review.addCount.one'));
+    expect(texts()).toContain(label('review.known'));
+    expect(texts()).not.toContain(label('review.newSettled'));
+    await press(label('review.add'));
     const people = await local.store.list('person');
     expect(people.map((p) => p.name).sort()).toEqual(['سامي', 'هدى']);
     expect(people.find((p) => p.name === 'سامي')!.phone).toBeNull();
@@ -660,7 +661,7 @@ describe('a file with occasions', () => {
     expect(sheet().props.visible).toBe(true);
     expect(texts()).toEqual(expect.arrayContaining(['فرح أحمد', 'سبوع', 'من غير مناسبة']));
     await continueToReview();
-    await press('إضافة 3 معاملات');
+    await press(label('review.add'));
     expect(await linked()).toEqual({
       occasions: ['سبوع', 'فرح أحمد'],
       rows: ['منى:فرح أحمد', 'هدى:-', 'هدى:سبوع'],
@@ -689,7 +690,7 @@ describe('a file with occasions', () => {
     await tap(`${label('occasions.include')}, سبوع`);
     await tap(`${label('occasions.include')}, ${label('occasions.none')}`);
     await continueToReview();
-    await press('إضافة معاملة واحدة');
+    await press(label('review.add'));
     expect(await linked()).toEqual({ occasions: ['فرح أحمد'], rows: ['منى:فرح أحمد'] });
   });
 
@@ -712,7 +713,7 @@ describe('a file with occasions', () => {
     await act(async () => choice().findByType(TextInput).props.onChangeText('فرح أحمد ٢'));
     await act(async () => choice().props.primaryAction.onPress());
     await continueToReview();
-    await press('إضافة 3 معاملات');
+    await press(label('review.add'));
     expect(await linked()).toEqual({
       occasions: ['سبوع', 'فرح أحمد', 'فرح أحمد ٢'],
       rows: ['منى:فرح أحمد ٢', 'هدى:-', 'هدى:سبوع'],
@@ -739,7 +740,7 @@ describe('a file with occasions', () => {
     await act(async () => radios()[1].props.onPress());
     await act(async () => choice().props.primaryAction.onPress());
     await continueToReview();
-    await press('إضافة 3 معاملات');
+    await press(label('review.add'));
     const rows = await local.db.getAllAsync<{ occasion_id: string }>(
       `SELECT t.occasion_id FROM transactions t JOIN persons p ON p.id = t.person_id
         WHERE p.name = 'منى'`,
@@ -802,8 +803,7 @@ describe('a file with occasions', () => {
     await importBack(retype(file, { C2: 150, F2: excelSerial('2024-03-03') }));
     await continueToReview();
     expect(texts()).toContain(String(t('sheetImport.occasions.unclear', { name: 'فرح' })));
-    expect(texts()).toContain(label('occasions.lost.one'));
-    await press('إضافة معاملة واحدة');
+    await press(label('review.add'));
     expect(await occasionsOf(15000)).toEqual([null]);
   });
 
@@ -836,7 +836,7 @@ describe('a file with occasions', () => {
     await act(async () => radios()[1].props.onPress());
     await act(async () => choice().props.primaryAction.onPress());
     await continueToReview();
-    await press('إضافة معاملة واحدة');
+    await press(label('review.add'));
     expect(await occasionsOf(10000)).toEqual([second.id]);
     expect(await occasionsOf(20000)).toEqual([second.id]);
     expect(await local.store.list('occasion')).toHaveLength(2);
@@ -875,6 +875,189 @@ describe('a file with occasions', () => {
     await press(label('columns.next'));
     await continueToReview();
     expect(texts()).toContain(String(t('sheetImport.occasions.unclear', { name: 'فرح' })));
-    expect(texts()).toContain(label('occasions.lost.one'));
+  });
+});
+
+// Spec 019 (Zaki, Jan 2): every tab can be brought, and people with no amount come in settled.
+describe('a file with several tabs', () => {
+  const file = (...tabs: [name: string, csv: string][]) =>
+    buildWorkbook(
+      tabs.map(([name, csv]) => {
+        const [head, ...rows] = csv.split('\n').map((row) => row.split(','));
+        return {
+          name,
+          columns: head.map((header) => ({ header, kind: 'text' as const })),
+          rows: rows.map((row) => row.map((value) => ({ kind: 'text' as const, value }))),
+        };
+      }),
+      { rtl: true, dateFormat: 'dd/mm/yyyy' },
+    );
+  const COVER: [string, string] = ['الغلاف', 'نقطة العيلة,\nسنة,كل سنة في تاب'];
+  const Y2024: [string, string] = ['2024', 'الاسم,دفعت,استلمت\nسامي,500,\nمنى,,300\nسارة,,'];
+  const Y2025: [string, string] = ['2025', 'الاسم,المدفوع,المستلم\nسامي,,750\nليلى,200,'];
+  const SUMMARY: [string, string] = ['ملخص', 'الاسم,دفعت\nسامي,500\nليلى,200'];
+  const open = async (...tabs: [string, string][]) => {
+    const bytes = file(...tabs);
+    await choose(bytes, bytes.length, { name: 'نقطة العيلة.xlsx' });
+    await press(label('pick.next'));
+  };
+  const sheet = () => tree!.root.findByType(ChooseTabsSheet);
+  const shown = () => sheet().findByType(BottomSheet).props.visible;
+  const cards = () =>
+    sheet()
+      .findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'checkbox')
+      .map((n) => n.props);
+  const ticked = () => cards().map((c) => c.accessibilityState.checked);
+  const all = () => {
+    const words = [label('occasions.clearAll'), label('occasions.selectAll')];
+    const at = (n: ReactTestInstance) =>
+      n.props.onPress && n.findAllByType(Text).some((x) => words.includes(x.props.children));
+    return act(async () => sheet().findAll(at).at(-1)!.props.onPress());
+  };
+  const go = async () => {
+    await act(async () => sheet().findByType(BottomSheet).props.primaryAction.onPress());
+    await settle();
+  };
+
+  test('asks which to bring: the years ticked, the summary not, the cover not there', async () => {
+    await open(COVER, Y2024, Y2025, SUMMARY);
+    expect(shown()).toBe(true);
+    expect(cards().map((c) => c.accessibilityLabel)).toEqual([
+      '2024, دفعت 500, استلمت 300, 3 صفوف',
+      '2025, دفعت 200, استلمت 750, صفين',
+      `ملخص, ${label('tabs.summary')}, صفين`,
+    ]);
+    expect(texts()).toContain(t('sheetImport.tabs.inFile.few', { n: 3 }));
+    expect(ticked()).toEqual([true, true, false]);
+
+    await all();
+    expect(ticked()).toEqual([false, false, false]);
+    expect(sheet().findByType(BottomSheet).props.primaryAction.disabled).toBe(true);
+    // The summary's money is in the years already.
+    await all();
+    expect(ticked()).toEqual([true, true, false]);
+    await act(async () => cards()[2].onClick());
+    expect(ticked()).toEqual([true, true, true]);
+  });
+
+  test('each set of headers has its own columns; all the rows are added together', async () => {
+    await open(COVER, Y2024, Y2025, SUMMARY);
+    await go();
+    expect(texts().map(stripBidi)).toEqual(expect.arrayContaining(['تاب 2024', 'تاب 2025']));
+    expect(texts()).not.toContain(label('columns.needed'));
+    await press(label('columns.next'));
+    await press(label('review.add'));
+    const people = await local.store.list('person');
+    expect(people.map((p) => p.name).sort()).toEqual(['سارة', 'سامي', 'ليلى', 'منى']);
+    const rows = await local.store.list('transaction');
+    expect(rows.map((r) => [r.direction, r.amount_minor]).sort()).toEqual([
+      ['PAID', 20000],
+      ['PAID', 50000],
+      ['RECEIVED', 30000],
+      ['RECEIVED', 75000],
+    ]);
+    const sara = people.find((p) => p.name === 'سارة')!;
+    expect(rows.some((r) => r.person_id === sara.id)).toBe(false);
+    expect(counts()).toEqual(['5 اتضافوا', '0 متخطي', '0 فشل']);
+  });
+
+  test('the same headers: one list, with no tab’s name', async () => {
+    await open(Y2024, ['2025', 'الاسم,دفعت,استلمت\nليلى,200,']);
+    await go();
+    expect(texts().some((s) => s.startsWith('تاب'))).toBe(false);
+  });
+
+  test('a tab whose headers aren’t known says so, and its columns are needed once ticked', async () => {
+    await open(Y2024, ['قديم', 'المعزوم,القيمة\nهاني,70']);
+    expect(ticked()).toEqual([true, false]);
+    expect(texts()).toContain(label('tabs.unmatched'));
+    await act(async () => cards()[1].onClick());
+    await go();
+    expect(button(label('columns.next')).props.disabled).toBe(true);
+    expect(texts().map(stripBidi)).toContain(
+      stripBidi(t('sheetImport.columns.neededIn', { tab: 'تاب قديم' })),
+    );
+  });
+
+  test('one tab to read behind a cover: no question', async () => {
+    await open(COVER, Y2024);
+    expect(shown()).toBe(false);
+    expect(texts()).toContain(label('columns.title'));
+  });
+
+  test('back and on again keeps the ticks and the edits; other ticks read the rows again', async () => {
+    await open(Y2024, Y2025);
+    await go();
+    await press(label('columns.next'));
+    const names = () => tree!.root.findAllByType(Row).map((r) => r.props.item.name);
+    const row = tree!.root.findAllByType(Row)[0].props;
+    await act(async () => row.onEdit(row.item.id));
+    const edit = tree!.root.findByType(EditItemSheet);
+    await act(async () => edit.props.onSave({ ...edit.props.item, name: 'سامي حسن' }));
+    expect(names()).toContain('سامي حسن');
+
+    const back = () => act(async () => tree!.root.findByType(AppHeader).props.onBack());
+    await back();
+    await back();
+    await press(label('pick.next'));
+    expect(ticked()).toEqual([true, true]);
+    await go();
+    await press(label('columns.next'));
+    expect(names()).toContain('سامي حسن');
+
+    await back();
+    await back();
+    await press(label('pick.next'));
+    await act(async () => cards()[1].onClick());
+    await go();
+    await press(label('columns.next'));
+    expect(names()).toEqual(['سامي', 'منى', 'سارة']);
+  });
+});
+
+describe('people with no amount', () => {
+  const review = async (csv: string) => {
+    await choose(csv);
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+  };
+  const box = (name: string) =>
+    tree!.root.findAll(
+      (n) =>
+        typeof n.type === 'string' &&
+        n.props.accessibilityRole === 'checkbox' &&
+        n.props.accessibilityLabel.split(', ')[1] === name,
+    )[0].props;
+
+  test('their own group, settled; an unticked one is skipped, and one in Nuqta can’t be ticked', async () => {
+    await local.seedPerson({ name: 'نادية' });
+    await review('الاسم,دفعت\nسامي,500\nسارة,\nمحمود,0\nنادية,');
+    expect(texts()).toContain(t('sheetImport.review.group.noAmount', { n: 3 }));
+    expect(texts().filter((s) => s === i18n.t('common:balance.row.settled'))).toHaveLength(2);
+    expect(box('نادية').accessibilityState).toEqual({ checked: false, disabled: true });
+    expect(box('نادية').accessibilityLabel).toContain(label('review.known'));
+
+    await act(async () => box('محمود').onClick());
+    await press(label('review.add'));
+    expect((await local.store.list('person')).map((p) => p.name).sort()).toEqual([
+      'سارة',
+      'سامي',
+      'نادية',
+    ]);
+    expect(await local.store.list('transaction')).toHaveLength(1);
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '0 فشل']);
+  });
+
+  test('a list of names alone can be added, and the button waits for a tick', async () => {
+    await review('الاسم,دفعت\nسارة,');
+    expect(button(label('review.add')).props.disabled).toBe(false);
+    await act(async () => box('سارة').onClick());
+    expect(button(label('review.add')).props.disabled).toBe(true);
+  });
+
+  test('a type filter leaves them out', async () => {
+    await review('الاسم,دفعت\nسامي,500\nسارة,');
+    await act(async () => tree!.root.findByType(FilterSheet).props.onSelect('PAID'));
+    expect(tree!.root.findAllByType(Row).map((r) => r.props.item.name)).toEqual(['سامي']);
   });
 });

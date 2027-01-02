@@ -5,12 +5,16 @@ import { parseIsoDate, toIsoDate } from '@/lib/dates';
 import { cleanName } from '@/lib/names';
 import { parseAmount } from '@/lib/money';
 
+import type { PersonDetails } from './workbookTables';
+
 /**
  * Sheet import, pure part (owner spec, 2026-12-14). The sheet's columns are given a meaning
  * (الاسم، دفعت، استلمت، ملاحظات، التاريخ، تجاهل, or a name the user types); every row then gives
  * one review item per amount: what you paid (دفعت → PAID) and what you received (استلمت →
- * RECEIVED). The user can leave any item out or edit it before anything is saved. A totals row is
- * left out and checked against the sums of the items being added.
+ * RECEIVED). A row with a name and no amount gives a `settled` item: a person with no transactions
+ * (Zaki, Jan 2). The user can leave any item out or edit it before anything is saved. A totals row
+ * is left out and checked against the sums of the items being added. A file with several tabs goes
+ * through `tabs.ts`, which builds each one's review with this.
  */
 
 /** What a column means. `custom` keeps the column under a name the user typed. */
@@ -85,10 +89,17 @@ const ALIAS_INDEX = new Map<string, ColumnTarget>(
 const TOTALS = new Set(TOTAL_WORDS.map(foldLabel));
 const TOTALS_MORE = new Set(TOTAL_QUALIFIERS.map(foldLabel));
 
+export interface SheetRow {
+  line: number;
+  cells: string[];
+  /** One filled cell above a table with no headers: a title, unless it's a person with no amount. */
+  title?: true;
+}
+
 export interface SheetTable {
   headers: string[];
   /** Data rows, each with its line number in the file (1 = header line). */
-  rows: { line: number; cells: string[] }[];
+  rows: SheetRow[];
   /** The sheet has no header row: `headers` are the values of a row that is in `rows` too. */
   headerless?: true;
 }
@@ -125,7 +136,7 @@ export function toTable(cells: string[][]): SheetTable | null {
   const width = lines.reduce((n, { cells: row }) => Math.max(n, row.length), 0);
   return {
     headers: Array.from({ length: width }, (_, i) => headers[i] ?? ''),
-    rows: lines,
+    rows: lines.map((row, i) => (i < head ? { ...row, title: true } : row)),
     headerless: true,
   };
 }
@@ -185,8 +196,12 @@ export function readAmount(cell: string): Amount {
 }
 
 function isTotalsRow(cells: readonly string[], nameIndex: number | null): boolean {
-  if (nameIndex === null) return false;
-  const words = toLatin(cells[nameIndex] ?? '')
+  return nameIndex !== null && isTotalLabel(cells[nameIndex] ?? '');
+}
+
+/** The label of a totals row, or of a total's column or tab: see `TOTAL_WORDS`. */
+export function isTotalLabel(text: string): boolean {
+  const words = toLatin(text)
     .split(LABEL_GAPS)
     .map(foldLabel)
     .filter((w) => w !== '');
@@ -215,7 +230,7 @@ export function detectColumns(table: SheetTable): ImportColumn[] {
   const taken = new Set<ColumnTarget>();
   const nameGuess = table.headers.findIndex((h) => aliasOf(h) === 'name');
   const dataRows = table.rows.filter(
-    (r) => !isTotalsRow(r.cells, nameGuess === -1 ? null : nameGuess),
+    (r) => !r.title && !isTotalsRow(r.cells, nameGuess === -1 ? null : nameGuess),
   );
   return table.headers.map((header, index) => {
     let target = (table.headerless ? undefined : aliasOf(header)) ?? 'ignore';
@@ -301,7 +316,7 @@ export const ITEM_ISSUES: readonly ItemIssue[] = [
   'noteTooLong',
 ];
 
-/** One transaction to add: a sheet row gives one per amount. */
+/** One transaction to add: a sheet row gives one per amount. Or a person with none (`settled`). */
 export interface ImportItem {
   id: string;
   line: number;
@@ -328,6 +343,13 @@ export interface ImportItem {
    * already in Nuqta (`itemState`).
    */
   included: boolean | null;
+  /**
+   * The row has a name and no amount: a person to add with no transactions (Zaki, Jan 2).
+   * `amountMinor` is `null`, and there's nothing to fix. An amount typed in the edit ends it.
+   */
+  settled?: true;
+  /** A `settled` person of the People tab of Nuqta's own file, with what it says about them. */
+  person?: PersonDetails;
 }
 
 /** What keeps an item out until it is edited; `null` when it can be added. */
@@ -335,6 +357,7 @@ export function itemIssue(item: ImportItem): ItemIssue | null {
   const name = item.name.trim();
   if (name === '') return 'noName';
   if (name.length > PERSON_NAME_MAX_LENGTH) return 'nameTooLong';
+  if (item.settled) return null;
   if (item.amountMinor === null) return item.amountProblem ?? 'badAmount';
   if (item.dateProblem) return 'badDate';
   if (item.note.trim().length > TRANSACTION_NOTE_MAX_LENGTH) return 'noteTooLong';
@@ -374,9 +397,11 @@ export interface ReviewData {
 
 /**
  * Review items from the sheet: one per amount, in the row order, amounts in column order. Blank
- * and zero amounts give no item; a negative or unreadable one gives a flagged item. Dates come from the date column (`dd/mm/yyyy` or `yyyy-mm-dd`); a blank cell is `today`, and a
- * cell that isn't a date is `today` flagged (`dateProblem`) until edited. The
- * notes column and every named column (in column order) make the note.
+ * and zero amounts give no item, and a name with nothing else gives a `settled` one; a negative or
+ * unreadable amount gives a flagged item. Dates come from the date column (`dd/mm/yyyy` or
+ * `yyyy-mm-dd`); a blank cell is `today`, and a cell that isn't a date is `today` flagged
+ * (`dateProblem`) until edited. The notes column and every named column (in column order) make the
+ * note.
  */
 export function buildReview(
   table: SheetTable,
@@ -394,7 +419,7 @@ export function buildReview(
   const items: ImportItem[] = [];
   let totals: SheetTotals | null = null;
 
-  for (const { line, cells } of table.rows) {
+  for (const { line, cells, title } of table.rows) {
     if (isTotalsRow(cells, nameIndex)) {
       const total = (target: 'paid' | 'received') => {
         const col = find(target);
@@ -418,6 +443,7 @@ export function buildReview(
     const dateProblem = dateCell !== '' && sheetDate === null;
     const date = sheetDate ?? today;
 
+    const before = items.length;
     for (const column of money) {
       const text = cell(cells, column.index);
       const amount = readAmount(text);
@@ -437,9 +463,33 @@ export function buildReview(
         included: null,
       });
     }
+    if (items.length === before && money.length > 0 && foldLabel(name) !== '')
+      items.push({
+        ...settledItem(`${line}:settled`, line, name, date),
+        direction: money[0].target === 'paid' ? 'PAID' : 'RECEIVED',
+        dateAssumed: sheetDate === null,
+        note,
+        included: title ? false : null,
+      });
   }
   return { items, totals };
 }
+
+/** A person with no amount, as a review item. The direction is where its edit starts. */
+export const settledItem = (id: string, line: number, name: string, date: string): ImportItem => ({
+  id,
+  line,
+  name,
+  direction: 'PAID',
+  amountMinor: null,
+  amountProblem: null,
+  amountText: '',
+  date,
+  dateAssumed: true,
+  note: '',
+  included: null,
+  settled: true,
+});
 
 /**
  * What happens to names that already exist in Nuqta (one choice for all of them): the transactions
@@ -470,7 +520,7 @@ export function recordedKey(
 }
 
 /** The review's groups, in the order they show. */
-export const REVIEW_GROUPS = ['fix', 'existing', 'new'] as const;
+export const REVIEW_GROUPS = ['fix', 'existing', 'new', 'noAmount'] as const;
 export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
 
 export interface ItemState {
@@ -485,6 +535,8 @@ export interface ItemState {
    * about when it happened, so the same file on another day would add everything again.
    */
   recorded: 'same' | 'amount' | null;
+  /** A person with no amount whose name is in Nuqta: there's nothing to add. */
+  known: boolean;
   /** Will be added. */
   ticked: boolean;
 }
@@ -495,11 +547,16 @@ export function itemState(
 ): ItemState {
   const issue = itemIssue(item);
   const person = existing.get(foldLabel(item.name));
+  if (item.settled && !issue) {
+    const known = person !== undefined;
+    const ticked = !known && (item.included ?? true);
+    return { group: 'noAmount', issue, sharedName: false, recorded: null, known, ticked };
+  }
   const group = issue ? 'fix' : person === undefined ? 'new' : 'existing';
   const joins = group === 'existing' && mode === 'add';
   const sharedName = joins && person === null;
   const date = item.dateAssumed ? null : item.date;
-  const known =
+  const repeated =
     joins &&
     typeof person === 'string' &&
     recorded.has(recordedKey(person, item.direction, item.amountMinor!, date));
@@ -507,8 +564,9 @@ export function itemState(
     group,
     issue,
     sharedName,
-    recorded: known ? (item.dateAssumed ? 'amount' : 'same') : null,
-    ticked: issue === null && !sharedName && (item.included ?? !known),
+    recorded: repeated ? (item.dateAssumed ? 'amount' : 'same') : null,
+    known: false,
+    ticked: issue === null && !sharedName && (item.included ?? !repeated),
   };
 }
 
@@ -534,19 +592,29 @@ export function resultRows(review: ReviewData, context: ReviewContext): ImportRe
 }
 
 export interface ReviewSummary {
-  /** Items that will be added. */
+  /** Transactions that will be added. */
   toAdd: ImportItem[];
+  /** People with no amount who will be added, each once, and none who has a transaction above. */
+  people: ImportItem[];
   paidMinor: bigint;
   receivedMinor: bigint;
-  /** Items per type, for the filter chips. */
+  /** Items per type, for the filter; people with no amount are in `all` only. */
   counts: { all: number; PAID: number; RECEIVED: number };
   totals: 'match' | 'mismatch' | 'none';
 }
 
 export function summarize(review: ReviewData, context: ReviewContext): ReviewSummary {
-  const toAdd = review.items.filter((item) => itemState(item, context).ticked);
+  const ticked = review.items.filter((item) => itemState(item, context).ticked);
+  const toAdd = ticked.filter((item) => !item.settled);
+  const named = new Set(toAdd.map((item) => foldLabel(item.name)));
+  const people = ticked.filter((item) => {
+    const key = foldLabel(item.name);
+    if (!item.settled || named.has(key)) return false;
+    named.add(key);
+    return true;
+  });
   const counts = { all: review.items.length, PAID: 0, RECEIVED: 0 };
-  for (const item of review.items) counts[item.direction]++;
+  for (const item of review.items) if (!item.settled) counts[item.direction]++;
   const sum = (direction: Direction) =>
     toAdd.reduce((n, i) => (i.direction === direction ? n + BigInt(i.amountMinor!) : n), 0n);
   const paidMinor = sum('PAID');
@@ -561,12 +629,12 @@ export function summarize(review: ReviewData, context: ReviewContext): ReviewSum
         ? 'match'
         : 'mismatch';
   }
-  return { toAdd, paidMinor, receivedMinor, counts, totals };
+  return { toAdd, people, paidMinor, receivedMinor, counts, totals };
 }
 
 /**
  * One cell of the review list: a group's heading, or a row and where it stands in its group. The
- * heading counts what its words name: the people of `existing` and `new`, the rows of `fix`.
+ * heading counts what its words name: the rows of `fix`, and the people of the others.
  */
 export type ReviewEntry =
   | { kind: 'heading'; group: ReviewGroup; count: number }
