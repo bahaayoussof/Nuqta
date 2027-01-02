@@ -1,7 +1,7 @@
 // Support form send step (Dec 12): the phone's mail app gets the message prefilled; a plain mail
 // link is the fallback; no mail app at all is reported so the screen can show the address.
 import * as MailComposer from 'expo-mail-composer';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { sendSupportMessage, SUPPORT_EMAIL } from '@/services/support/supportSender';
 
@@ -24,14 +24,21 @@ const draft = {
   imageUris: ['file:///cache/p.jpg'],
 };
 let openURL: jest.SpyInstance;
+const realOS = Platform.OS;
+const setOS = (os: string) =>
+  Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
 
 beforeEach(() => {
+  setOS('ios');
   available.mockReset();
   compose.mockReset();
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 });
 
-afterEach(() => openURL.mockRestore());
+afterEach(() => {
+  openURL.mockRestore();
+  setOS(realOS);
+});
 
 test('the mail app gets the address, subject, body and picture', async () => {
   available.mockResolvedValue(true);
@@ -47,7 +54,7 @@ test('the mail app gets the address, subject, body and picture', async () => {
   expect(openURL).not.toHaveBeenCalled();
 });
 
-test('no picture → no attachments; Android cannot tell → opened; closing → cancelled', async () => {
+test('iOS: no picture → no attachments; unknown → opened; closing → cancelled', async () => {
   available.mockResolvedValue(true);
   compose.mockResolvedValueOnce({ status: 'undetermined' });
   await expect(sendSupportMessage({ ...draft, imageUris: [] })).resolves.toBe('opened');
@@ -76,4 +83,22 @@ test('the composer failing falls back to the mail link; nothing opens → unavai
   await expect(sendSupportMessage(draft)).resolves.toBe('unavailable');
   available.mockRejectedValue(new Error('native module missing'));
   await expect(sendSupportMessage(draft)).resolves.toBe('unavailable');
+});
+
+test('spec 022 DC-001: Android always answers "sent", and that is never believed', async () => {
+  setOS('android');
+  available.mockResolvedValue(true);
+  // Android's mail library says "sent" as soon as the mail app or the chooser closes.
+  compose.mockResolvedValue({ status: 'sent' });
+  await expect(sendSupportMessage(draft)).resolves.toBe('opened');
+  await expect(sendSupportMessage({ ...draft, imageUris: [] })).resolves.toBe('opened');
+  compose.mockResolvedValue({ status: 'cancelled' });
+  await expect(sendSupportMessage(draft)).resolves.toBe('opened');
+  expect(compose.mock.calls[0][0].attachments).toEqual(draft.imageUris);
+});
+
+test('Android: a plain mail link without the picture still says to add it', async () => {
+  setOS('android');
+  available.mockResolvedValue(false);
+  await expect(sendSupportMessage(draft)).resolves.toBe('openedWithoutImage');
 });

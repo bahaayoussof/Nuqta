@@ -8,7 +8,7 @@ description: 'Task list for 022 Help, About and the privacy policy screen (retro
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T012 describe work that is already on `master` at `69b5e4c`. `[x]` means the code exists. It does not mean the behaviour was tried on a phone. T013 is done on this branch. T014 to T022 are open. The owner decided them on 2027-01-02, and they belong to other branches.
+> **Retroactive task list.** Tasks T001 to T012 describe work that is already on `master` at `69b5e4c`. `[x]` means the code exists. It does not mean the behaviour was tried on a phone. T013 is done on this branch. The owner decided T014 to T022 on 2027-01-02, and they belong to other branches. T014 and T016 to T020 are done on `claude/project-thread-jaml25`, in JavaScript only, so they ship as a quick update on 1.2.0. T015 is dropped by the owner: it stays unchecked and struck through. T021 and T022 are open.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -84,19 +84,19 @@ There was no foundational work: no story needs another.
 
 Not to be done on `feature/022-support-and-about`. The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes-not-built-yet). Each fix comes with a test that fails without it.
 
-- [ ] T014 [US1] Finding 1, DC-001: on Android, back from the mail app always shows `settings:support.opened`, never `settings:support.sent`, and the message and the photos stay, in `src/services/support/supportSender.ts` and `src/app/(app)/support.tsx`. The tests in `tests/unit/support/supportSender.test.ts` must use Android's real answer, which is always "sent". When only a plain mail link worked, the text about adding the picture stays (FR-006)
-- [ ] T015 [US2] Finding 2, DC-002: remove every hidden detail, the place included, from each photo before it goes to the mail app, and keep the right rotation, in `src/app/(app)/support.tsx`. Test with a photo that has a place and a rotation mark. Check first whether it can be done without a new native library, which would need a new APK
-- [ ] T016 [US4] Finding 3, DC-003: name the name, the app's version, the Android version and the update number, in both languages, in `src/features/settings/privacyPolicy.ts`, with its date, and correct the part on children. The name stays filled in
-- [ ] T017 [US1] Finding 4, DC-004: with no mail app, the button copies the whole message and the address, in `src/app/(app)/support.tsx`, with its texts in `src/i18n/locales/{ar,en}/settings.json`
-- [ ] T018 [US1] Finding 5, DC-005: the same sheet as the other forms before closing with something typed or picked, in `src/app/(app)/support.tsx`, with `src/components/DiscardSheet.tsx` and `src/hooks/useLeaveGuard.ts`. After DC-001 the message stays, so the sheet also shows when closing after the mail app
-- [ ] T019 [US2] Finding 6, DC-006: delete a photo's copy when it is removed from the form, and the rest when the form closes, in `src/app/(app)/support.tsx`. Not on the way back from the mail app: the photos stay then, and the mail app may still be reading them
-- [ ] T020 [US1] Finding 7, DC-007: Android's own version (15, not 35) and the update number, in `src/features/support/supportEmail.ts` and `src/app/(app)/support.tsx`, and the Android version also in `src/features/startup/RecoveryActions.tsx`
+- [x] T014 [US1] Finding 1, DC-001: on Android, back from the mail app always shows `settings:support.opened`, never `settings:support.sent`, and the message and the photos stay, in `src/services/support/supportSender.ts` and `src/app/(app)/support.tsx`. The tests in `tests/unit/support/supportSender.test.ts` must use Android's real answer, which is always "sent". When only a plain mail link worked, the text about adding the picture stays (FR-006)
+- [ ] T015 [US2] **Dropped by the owner on 2027-01-02** (no new library of any kind; photos go as the user picked them, and T016 names their details in the policy). Was: ~~Finding 2, DC-002: remove every hidden detail, the place included, from each photo before it goes to the mail app, and keep the right rotation, in `src/app/(app)/support.tsx`~~
+- [x] T016 [US4] Finding 3, DC-003: name the name, the app's version, the Android version, the update number and the details a photo's file holds, in both languages, in `src/features/settings/privacyPolicy.ts`, with its date, and correct the part on children. The name stays filled in
+- [x] T017 [US1] Finding 4, DC-004: with no mail app, the button copies the whole message and the address, in `src/app/(app)/support.tsx`, with its texts in `src/i18n/locales/{ar,en}/settings.json`
+- [x] T018 [US1] Finding 5, DC-005: the same sheet as the other forms before closing with something typed or picked, in `src/app/(app)/support.tsx`, with `src/components/DiscardSheet.tsx` and `src/hooks/useLeaveGuard.ts`. After DC-001 the message stays, so the sheet also shows when closing after the mail app
+- [x] T019 [US2] Finding 6, DC-006: delete a photo's copy when it is removed from the form, and the rest when the form closes, in `src/app/(app)/support.tsx` and `src/features/support/pickedImages.ts`. Not on the way back from the mail app: the photos stay then, and the mail app may still be reading them
+- [x] T020 [US1] Finding 7, DC-007: Android's own version (15, not 35) and the update number, in `src/lib/phoneSystem.ts`, `src/features/support/supportEmail.ts` and `src/app/(app)/support.tsx`, and the Android version also in `src/features/startup/RecoveryActions.tsx`
 
 ---
 
 ## Phase 8: Outside the app's code
 
-- [ ] T021 Add steps 1 to 3 of [quickstart.md](quickstart.md) to the tester's prompt: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app. Steps 4 and 6 follow once T014 and T015 are in
+- [ ] T021 Add steps 1 to 3 of [quickstart.md](quickstart.md) to the tester's prompt: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app. Step 4 follows with T014. Step 6 is not needed, since T015 is dropped
 - [ ] T022 The policy page on the website gets the same text as T016. A separate change, outside this repository
 
 ---
@@ -114,8 +114,8 @@ Not to be done on `feature/022-support-and-about`. The details are in the spec's
 ## Dependencies & Execution Order
 
 - T001 to T013 are done.
-- T014, T015, T017, T018, T019 and T020 change `support.tsx` and go in order.
-- T016 comes after T015 and T020: the policy must name what is really sent, and ships in the same pull request.
+- T014, T017, T018, T019 and T020 change `support.tsx` and went in order. T015 is dropped.
+- T016 came after T020: the policy names what is really sent, and ships in the same pull request.
 - T021 can start now. T022 comes after T016.
 
 ### Parallel example
