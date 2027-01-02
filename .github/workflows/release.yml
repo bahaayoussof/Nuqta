@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # A tag push releases that tag, which must match app.json. A push to master releases
       # v<app.json version> if that tag doesn't exist yet. If the tag is already on this very
