@@ -10,7 +10,7 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 **Tests**: The test files named here exist. They were not run while writing this list.
 
-**Update 2027-01-02**: T035 to T038 were done afterwards in #216, with their tests run. They are not yet tried on a phone.
+**Update 2027-01-02**: T035 to T038 were done afterwards in #218, with their tests run. They are not yet tried on a phone.
 
 ## Format: `[ID] [Story] Description (pull requests)`
 
@@ -115,7 +115,7 @@ From the owner, 2027-01-02, for version 1.2.0:
 
 ## Follow-up: separate branch and pull request
 
-Done in #216, not on `feature/013-drive-backup`. The numbers are those of the spec's [Findings](spec.md#findings), which give the details.
+Done in #218, not on `feature/013-drive-backup`. The numbers are those of the spec's [Findings](spec.md#findings), which give the details.
 
 - [x] T035 Finding 1 (FR-023): a backup of any size can be restored, and a download is limited by silence, not by its length (`src/services/backup/driveClient.ts`, `src/lib/timeout.ts`), with tests in `tests/unit/backup/driveClient.test.ts`
 - [x] T036 Finding 2 (FR-039): with no linked account, or one that cannot be read, the "Delete account" sheet says that a backup on Drive stays there, and nothing is deleted when the sheet is out of date (`src/services/backup/backupService.ts`, `src/features/backup/useBackup.ts`, `src/app/(app)/(tabs)/settings.tsx`, `settings.json` in both languages), with tests in `backupService.test.ts` and `tests/integration/settings/settings-screen.test.tsx`

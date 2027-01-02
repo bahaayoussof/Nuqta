@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/013-drive-backup/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `67be6de`, not work to be done. The follow-up at the end was done afterwards (#216), and the flows, limits and errors below describe the code after it.
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `67be6de`, not work to be done. The follow-up at the end was done afterwards (#218), and the flows, limits and errors below describe the code after it.
 
 ## Summary
 
@@ -160,7 +160,7 @@ tests/integration/               # backup/backup-screen, home/backup-warning, ho
 | Principle I: built without a spec                   | It started as a trial branch (`spike/drive-backup`, PR #39) and grew through pull requests | None now; spec 013 records it        |
 | Principle VIII: `start.tsx` uses the store directly | No reason found                                                                            | Not part of this feature's follow-up |
 
-## Follow-up (done in #216)
+## Follow-up (done in #218)
 
 Findings 1, 2, 5 and 6 were fixed on 2027-01-02, as tasks T035 to T038, in TypeScript only:
 
