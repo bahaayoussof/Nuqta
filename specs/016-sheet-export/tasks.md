@@ -8,7 +8,7 @@ description: 'Task list for 016 Export to a sheet (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/workbook.md](contracts/workbook.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T019 describe work that is already on `master` at `16be84a`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T020 to T024, the fixes the owner chose, and they belong to other branches.
+> **Retroactive task list.** Tasks T001 to T019 describe work that is already on `master` at `16be84a`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T020 to T025, the fixes the owner chose, were done afterwards on their own branch (#213).
 
 **Tests**: The test files named here exist.
 
@@ -86,20 +86,21 @@ description: 'Task list for 016 Export to a sheet (retroactive)'
 
 ---
 
-## Phase 7: Follow-up, on other branches
+## Phase 7: Follow-up, on another branch
 
-Not to be done on `feature/016-sheet-export`. The details are in the spec's [Findings](spec.md#findings), and how to do each one is decided in its own branch.
+Done in #213. The details are in the spec's [Findings](spec.md#findings). Each fix has a test that fails without it. The owner had grouped them in two pull requests; they are one pull request with a commit for each group. Finding 8, listed below with no fix planned, was added to them.
 
-### Pull request A: saving and its failures
+### Saving and its failures
 
-- [ ] T020 Finding 1: the saving sheet gets stuck when the remembered folder fails and the picker is closed, in `src/features/sheetExport/NotebookSheet.tsx` and `src/services/sheetExport/sheetExportService.ts`
-- [ ] T021 Finding 2: closing the picker after a failure shows "Saving your notebook", in `src/features/sheetExport/NotebookSheet.tsx`
-- [ ] T022 Finding 3: a full phone is not explained, and an empty file can be left behind, in `src/services/sheetExport/sheetExportService.ts`, `src/features/sheetExport/NotebookSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`
+- [x] T020 Finding 1: a save that had started always ends with a result, also when the folder picker is closed, in `src/services/sheetExport/sheetExportService.ts`, with a test in `tests/unit/sheetExport/exportSheet.test.ts`
+- [x] T021 Finding 2: closing the picker leaves the failed sheet as it was, in `src/features/sheetExport/NotebookSheet.tsx`, with a test in `tests/integration/settings/notebook-sheet.test.tsx`
+- [x] T022 Finding 3: a full phone is named, its folder is kept, and no empty file is left behind, in `src/services/sheetExport/sheetExportService.ts`, `src/features/sheetExport/NotebookSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`, with tests in both files above
+- [x] T025 Finding 8: an unexpected failure is reported with nothing from the notebook and no file or folder name, in `src/services/sheetExport/sheetExportService.ts`, with tests in `tests/unit/sheetExport/exportSheet.test.ts`
 
-### Pull request B: privacy
+### Privacy
 
-- [ ] T023 [P] Finding 5: the policy inside the app mentions the export, in both languages, in `src/features/settings/privacyPolicy.ts`. Not its web page
-- [ ] T024 [P] Finding 6: "Delete account" removes the share copy, in `src/services/backup/eraseDevice.ts`
+- [x] T023 [P] Finding 5: the policy inside the app mentions the export, in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. Not its web page
+- [x] T024 [P] Finding 6: "Delete account" removes the share copy, in `src/services/backup/eraseDevice.ts` and `src/services/sheetExport/shareDir.ts`, with a test in `tests/unit/backup/eraseDevice.test.ts`
 
 ---
 
@@ -118,18 +119,18 @@ Not to be done on `feature/016-sheet-export`. The details are in the spec's [Fin
 | Exporting to Documents on 1.2.0                      | Done          | Owner, 2027-01-02 |
 | Export and import round trip without the type column | Done          | #201              |
 | The name of a folder picked from Downloads (#193)    | Not confirmed | Owner, 2027-01-02 |
-| The findings                                         | Not tried     | Spec              |
+| The fixes of Phase 7                                 | Not tried     | #213              |
 
 ## Dependencies & Execution Order
 
 - T001 to T019 are done. US1 rests on the Foundational phase and on the tabs of US2. US3 and US4 start from a saved or failed export of US1.
-- T020 to T022 change the same files and go together, in order.
-- T023 and T024 do not depend on each other or on T020 to T022.
+- T020 to T022 and T025 change the same files and go together.
+- T023 and T024 do not depend on each other or on the others.
 
 ### Parallel example
 
-Pull requests A and B can be worked on at the same time. In B, T023 and T024 touch different files.
+T023 and T024 touch different files and could be worked on beside the saving fixes.
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. Of the open work, pull request A comes first, because Finding 1 leaves the user stuck. Each pull request can be released without the other.
+The feature is complete and released, so there is no first version to plan. Of the follow-up, the saving fixes came first, because Finding 1 left the user stuck. Each group is a commit that can be released without the other.

@@ -8,7 +8,7 @@
 
 **Input**: User description: "Write the next retroactive spec: exporting to a sheet."
 
-> **Retroactive spec.** The feature was built and released before this document. It describes what `master` does at commit `16be84a` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed is in [Open questions](#open-questions). Bugs and gaps are in [Findings](#findings) and are not fixed here.
+> **Retroactive spec.** The feature was built and released before this document. It describes what `master` does at commit `16be84a` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed is in [Open questions](#open-questions). Bugs and gaps are in [Findings](#findings). Findings 1, 2, 3, 5, 6 and 8 were fixed afterwards in #213, and the requirements they touch now describe the fixed behaviour.
 
 ## Context
 
@@ -131,7 +131,8 @@ The user wants another folder, or the save failed and they need a way forward.
 
 ### Edge Cases
 
-- **Closing the folder picker** after "Change" leaves the saved sheet as it was. After a failure the sheet wrongly says it is saving, and in one case it can't be closed (Findings 1 and 2).
+- **Closing the folder picker** after "Change" leaves the saved sheet as it was, and after "Pick another folder" it leaves the failed sheet as it was. When the picker opened because the remembered folder is gone, closing it shows the failed sheet (#213).
+- **A full phone** is named on the failed sheet. The folder stays remembered, and no empty or unfinished file is left in it (#213).
 - **Two people with the same name** have a row each on the People tab. On the Transactions tab only their relationship and phone can tell them apart (Finding 4).
 - **Two occasions with the same name and date** are numbered on both tabs, oldest first. The number column is there only when this happens.
 - **A deleted person whose transactions were kept** still appears by name, with no other details.
@@ -155,7 +156,7 @@ The user wants another folder, or the save failed and they need a way forward.
 **Folder and file name**
 
 - **FR-005**: The first export MUST ask for a folder with Android's own picker. The app MUST remember a folder once a save in it works, and later exports MUST use it without asking.
-- **FR-006**: When saving in the remembered folder fails, the app MUST forget it and ask for a folder. (Finding 3: it does this for any failure, and gives no reason.)
+- **FR-006**: When the remembered folder is gone, or the app may no longer write in it, the app MUST forget it and ask for a folder. After any other failure it MUST keep the folder and show the failed sheet (#213).
 - **FR-007**: The file MUST be named "دفتر النقطة" or "Nuqta notebook", then the day's date (`2026-12-25`) and `.xlsx`. It MUST NOT replace an existing file.
 - **FR-008**: The app MUST NOT restart itself for an update while the folder picker or Android's share sheet is open.
 
@@ -173,9 +174,9 @@ The user wants another folder, or the save failed and they need a way forward.
 
 **Saving, saved and failed**
 
-- **FR-018**: While saving, a sheet MUST show three steps: gathering the transactions, making the file, and saving it in the folder. It MUST NOT be closable until the result shows. (Finding 1 is the case where no result comes.)
+- **FR-018**: While saving, a sheet MUST show three steps: gathering the transactions, making the file, and saving it in the folder. It MUST NOT be closable until the result shows, and a result MUST always come.
 - **FR-019**: After saving, the sheet MUST show the file's name and folder, with "Share", "Open the file" and a small "Change" for the folder.
-- **FR-020**: After a failure, the sheet MUST say that the file wasn't saved, name the folder when its name is known, and offer "Try again" in the same folder and "Pick another folder". If that folder is gone, "Try again" MUST open the folder picker. When the folder picker itself failed, it MUST offer only "Pick another folder".
+- **FR-020**: After a failure, the sheet MUST say that the file wasn't saved, name the folder when its name is known, and offer "Try again" in the same folder and "Pick another folder". If that folder is gone, "Try again" MUST open the folder picker. When the folder picker itself failed, or the remembered folder is gone and the user closed the picker, it MUST offer only "Pick another folder". When the phone is full, it MUST say so. A failed save MUST NOT leave a file behind, when the phone lets the app delete it (#213).
 - **FR-021**: A screen reader MUST announce that it is saving, then the result, but not each step.
 
 **Share, open and privacy**
@@ -183,7 +184,9 @@ The user wants another folder, or the save failed and they need a way forward.
 - **FR-022**: Sharing MUST use a temporary copy of the saved file, which MUST be deleted when the sheet closes. Closing Android's share sheet MUST NOT count as an error.
 - **FR-023**: "Open the file" MUST show only when an app on the phone can open it. Otherwise the sheet MUST say that no app can.
 - **FR-024**: The file MUST be made on the phone. The app MUST NOT send it anywhere; only the user can, by choosing the folder or sharing it.
-- **FR-025**: "Delete account" MUST forget the remembered folder. Exported files stay where the user saved them.
+- **FR-025**: "Delete account" MUST forget the remembered folder and delete the share copy. Exported files stay where the user saved them.
+- **FR-026**: The privacy policy inside the app MUST say that the notebook can leave the phone in a file the user exports or sends (#213).
+- **FR-027**: An unexpected failure to read, pick a folder or save MUST be reported, with nothing from the notebook and no file or folder name. A full phone, a lost folder and a closed picker MUST NOT be reported (#213).
 
 ### Key Entities
 
@@ -193,7 +196,7 @@ The user wants another folder, or the save failed and they need a way forward.
 
 ## Success Criteria _(mandatory)_
 
-These outcomes were written from the finished feature. No targets were recorded when it was built.
+These outcomes were written from the finished feature. No targets were recorded when it was built. The gaps named in SC-005 were closed in #213.
 
 ### Measurable Outcomes
 
@@ -219,7 +222,9 @@ The other questions were answered on 2027-01-02 (see [Clarifications](#clarifica
 
 ## Findings
 
-Findings 1 to 4 were confirmed by running the app's own code with made-up data and a simulated folder and folder picker. The others were found by reading. None was tried on a phone. They are ordered by harm, and none is fixed here. What the owner decided about them is in [Clarifications](#clarifications).
+Findings 1 to 4 were confirmed by running the app's own code with made-up data and a simulated folder and folder picker. The others were found by reading. None was tried on a phone. They are ordered by harm. What the owner decided about them is in [Clarifications](#clarifications). They are described as they were at `16be84a`, with the code lines of that commit.
+
+**Fixed in #213**: findings 1, 2, 3, 6 and 8, and finding 5 inside the app. The policy's web page waits for the owner.
 
 1. **The saving sheet can get stuck, and only closing the app gets out.** It happens when saving in the remembered folder fails and the user then closes the folder picker. The sheet keeps saying "Saving your notebook", and neither the close button nor Back works. The sheet opened before the failure, and a closed picker gives it no result (`src/features/sheetExport/NotebookSheet.tsx:162`, `:188`; `src/services/sheetExport/sheetExportService.ts:216`, `:226`). The notebook is not harmed.
 2. **Closing the picker after a failure shows "Saving your notebook" with nothing being saved.** It happens after "Pick another folder" on the failed sheet. The sheet can be closed here, but the failure message and its buttons are gone (`NotebookSheet.tsx:158`, `:214`).

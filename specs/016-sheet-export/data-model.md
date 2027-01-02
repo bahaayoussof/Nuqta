@@ -18,10 +18,10 @@ Totals and counts are worked out from the transactions while the file is made. T
 
 ## Kept on the phone
 
-| What              | Where                               | Set                         | Removed                                                     |
-| ----------------- | ----------------------------------- | --------------------------- | ----------------------------------------------------------- |
-| Remembered folder | AsyncStorage, `nuqta.exportFolder`  | When a save in it works     | When a save in it fails, or by "Delete account"             |
-| Share copy        | `notebook-share` in the app's cache | When the user presses Share | When the sheet closes, or at the next share (see Finding 6) |
+| What              | Where                               | Set                         | Removed                                                          |
+| ----------------- | ----------------------------------- | --------------------------- | ---------------------------------------------------------------- |
+| Remembered folder | AsyncStorage, `nuqta.exportFolder`  | When a save in it works     | When it is gone or no longer allowed, or by "Delete account"     |
+| Share copy        | `notebook-share` in the app's cache | When the user presses Share | When the sheet closes, at the next share, or by "Delete account" |
 
 The exported file itself belongs to the user, in the folder they picked. The app keeps no record of it.
 
@@ -33,18 +33,19 @@ The exported file itself belongs to the user, in the folder they picked. The app
 | Canceled     | Nothing: the user closed the folder picker                                                       |
 | Read failed  | The cause                                                                                        |
 | Write failed | The cause, and the folder's name and address when known                                          |
+| Phone full   | The cause, and the folder's name and address                                                     |
 
 ## What the sheet shows
 
-| From          | When                                        | To                                                    |
-| ------------- | ------------------------------------------- | ----------------------------------------------------- |
-| Closed        | The first step starts                       | Saving                                                |
-| Closed        | The folder picker itself fails              | Failed                                                |
-| Saving        | The file is saved, and every step was shown | Saved                                                 |
-| Saving        | Reading or saving fails                     | Failed                                                |
-| Saved         | "Change", and a folder is picked            | Saving                                                |
-| Saved         | "Change", and the picker is closed          | Saved, unchanged                                      |
-| Failed        | "Try again", or another folder is picked    | Saving                                                |
-| Saved, Failed | The user closes the sheet                   | Closed                                                |
-| Saving        | The picker opens again and is closed        | Stays on Saving and can't be closed (Finding 1)       |
-| Failed        | The picker is opened and closed             | Shows the saving title, and can be closed (Finding 2) |
+| From          | When                                        | To                                      |
+| ------------- | ------------------------------------------- | --------------------------------------- |
+| Closed        | The first step starts                       | Saving                                  |
+| Closed        | The folder picker itself fails              | Failed                                  |
+| Saving        | The file is saved, and every step was shown | Saved                                   |
+| Saving        | Reading or saving fails                     | Failed                                  |
+| Saved         | "Change", and a folder is picked            | Saving                                  |
+| Saved         | "Change", and the picker is closed          | Saved, unchanged                        |
+| Failed        | "Try again", or another folder is picked    | Saving                                  |
+| Saved, Failed | The user closes the sheet                   | Closed                                  |
+| Saving        | The picker opens again and is closed        | Failed, with only "Pick another folder" |
+| Failed        | The picker is opened and closed             | Failed, unchanged                       |
