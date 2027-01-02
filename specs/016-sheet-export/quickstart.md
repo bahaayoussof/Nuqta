@@ -8,9 +8,10 @@
 
 ```sh
 npx jest tests/unit/sheetExport tests/integration/settings/notebook-sheet.test.tsx
+npx jest tests/unit/backup/eraseDevice.test.ts tests/unit/settings/privacyPolicy.test.ts
 ```
 
-Expected: every test passes. They cover the file, the folder handling, reading the file back, and the states of the sheet.
+Expected: every test passes. They cover the file, the folder handling, reading the file back, and the states of the sheet. The second command covers "Delete account" and the privacy policy.
 
 ## On a phone
 
@@ -28,9 +29,10 @@ Needs a build with the app's native modules (`npm run android`). Expo Go can't r
 
 8. **A folder inside Downloads**: pick one. Expected: the sheet shows the folder's real name, not a number. This is not confirmed yet (spec, Open question 1).
 
-## Known problems
+## When a save fails
 
-Today these end badly (spec, [Findings](spec.md#findings)):
+Fixed in #213 (spec, [Findings](spec.md#findings)). Not tried on a phone yet.
 
-- **Finding 1**: delete the remembered folder, export, then close the folder picker. The sheet gets stuck, and the app must be closed.
-- **Finding 2**: on the failed sheet, tap "Pick another folder", then close the picker. The sheet says it is saving, but can be closed.
+9. **The remembered folder is gone**: delete it, export, then close the folder picker. Expected: "The file wasn't saved", with the folder's name and "Pick another folder". The close button works.
+10. **From that failed sheet**: tap "Pick another folder", then close the picker. Expected: the same failed sheet, and it can be closed.
+11. **A full phone**: only the automated tests cover it.

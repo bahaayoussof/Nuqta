@@ -19,6 +19,10 @@ import {
 import { withSystemScreen } from '@/lib/systemScreen';
 import { withUnfinishedWork } from '@/lib/unfinishedWork';
 import { openLocalStore } from '@/services/db/localStore';
+import { LocalStoreError } from '@/services/db/db';
+import { errorChain, reportError } from '@/services/diagnostics/sentry';
+
+import { SHARE_DIR } from './shareDir';
 
 /**
  * Settings → Your notebook as a sheet → Export (owner, Dec 25, version 2 of export-flow.png): no
@@ -28,7 +32,8 @@ import { openLocalStore } from '@/services/db/localStore';
  * app's cache (the share sheet takes only the app's own files).
  */
 
-export type SheetExportErrorCategory = 'read_failed' | 'write_failed';
+/** `storage_full`: the phone has no room for the file. */
+export type SheetExportErrorCategory = 'read_failed' | 'write_failed' | 'storage_full';
 
 export class SheetExportError extends Error {
   readonly category: SheetExportErrorCategory;
@@ -145,7 +150,20 @@ async function notebookBytes(language: ExportLanguage, onStage: OnStage) {
       transactions: notebook.transactions,
     };
   } catch (e) {
+    if (!(e instanceof LocalStoreError && e.category === 'storage_full')) {
+      reportExportFault('read', e);
+    }
     throw new SheetExportError('read_failed', e);
+  }
+}
+
+/** No room for the file: Android says so, or has less room left than the file needs. */
+function isStorageFull(e: unknown, bytes: Uint8Array): boolean {
+  if (/ENOSPC|EDQUOT|no space left/i.test(errorChain(e))) return true;
+  try {
+    return Paths.availableDiskSpace < bytes.length;
+  } catch {
+    return false;
   }
 }
 
@@ -158,11 +176,71 @@ function folderStillThere(uri: string): boolean {
   }
 }
 
+/** Whether a save failed because the folder is gone, or the app may no longer write in it. */
+function isFolderLost(uri: string, e: unknown): boolean {
+  return (
+    /missing '?\w+'? permission|permission denial|EACCES|EPERM/i.test(errorChain(e)) ||
+    !folderStillThere(uri)
+  );
+}
+
+/**
+ * Tells Sentry of a failure nobody expects. Android's own message can hold the file's and the
+ * folder's name, and a programming error's can hold a record, so neither goes: only the step, the
+ * kinds of error named in it, and where in the app's code it happened.
+ */
+function reportExportFault(step: 'read' | 'pick' | 'write', e: unknown): void {
+  const kinds = [
+    e instanceof LocalStoreError ? e.message : e instanceof Error ? e.name : typeof e,
+    ...(`${String((e as { code?: unknown } | null)?.code)} ${errorChain(e)}`.match(
+      /\b(?:ERR|SQLITE)_[A-Z_]+\b|\b(?:ENOENT|EIO|EROFS|EINVAL|EBADF|EPIPE|ENAMETOOLONG)\b|\b(?:java|android|expo)\.[a-zA-Z.]*(?:Exception|Error)\b/g,
+    ) ?? []),
+  ];
+  const fault = new Error(`sheet export: ${step} failed (${[...new Set(kinds)].join(', ')})`);
+  const at = e instanceof Error ? e.stack?.split('\n').filter((l) => /^\s*at /.test(l)) : null;
+  if (at?.length) fault.stack = [`Error: ${fault.message}`, ...at].join('\n');
+  reportError('sheet-export', fault);
+}
+
 async function writeInto(folderUri: string, name: string, bytes: Uint8Array) {
   // A new file every time: the phone adds " (1)" to a taken name, so an earlier export stays.
   const file = new Directory(folderUri).createFile(name, XLSX_MIME);
-  await file.write(bytes);
+  try {
+    await file.write(bytes);
+  } catch (e) {
+    // The file was made before it was filled: don't leave it behind empty or cut short.
+    try {
+      file.delete();
+    } catch {
+      // The folder went away, or the phone keeps the file: the save failed either way.
+    }
+    throw e;
+  }
   return file.uri;
+}
+
+/** Reads the notebook and saves it in this folder, which is remembered once the save works. */
+async function saveIn(
+  folderUri: string,
+  name: string,
+  language: ExportLanguage,
+  onStage: OnStage,
+): Promise<SavedExport> {
+  const data = await notebookBytes(language, onStage);
+  const folder = folderName(folderUri);
+  onStage('write', folder);
+  let uri: string;
+  try {
+    uri = await writeInto(folderUri, name, data.bytes);
+  } catch (e) {
+    if (isStorageFull(e, data.bytes)) {
+      throw new SheetExportError('storage_full', e, folder, folderUri);
+    }
+    if (!isFolderLost(folderUri, e)) reportExportFault('write', e);
+    throw new SheetExportError('write_failed', e, folder, folderUri);
+  }
+  await saveExportFolder(folderUri);
+  return { status: 'saved', fileName: savedFileName(uri, name), folder, uri, ...data };
 }
 
 /**
@@ -191,39 +269,19 @@ async function saveNotebook(
   const asked = exportFileName(language, today);
   const remembered = await loadExportFolder();
 
-  if (into && !pick && folderStillThere(into)) {
-    const data = await notebookBytes(language, onStage);
-    try {
-      onStage('write', folderName(into));
-      const uri = await writeInto(into, asked, data.bytes);
-      await saveExportFolder(into);
-      return {
-        status: 'saved',
-        fileName: savedFileName(uri, asked),
-        folder: folderName(into),
-        uri,
-        ...data,
-      };
-    } catch (e) {
-      throw new SheetExportError('write_failed', e, folderName(into), into);
-    }
-  }
+  if (into && !pick && folderStillThere(into)) return saveIn(into, asked, language, onStage);
 
-  if (remembered && !pick) {
-    const data = await notebookBytes(language, onStage);
+  let lost: SheetExportError | null = null;
+  if (remembered && !into && !pick) {
     try {
-      onStage('write', folderName(remembered));
-      const uri = await writeInto(remembered, asked, data.bytes);
-      return {
-        status: 'saved',
-        fileName: savedFileName(uri, asked),
-        folder: folderName(remembered),
-        uri,
-        ...data,
-      };
-    } catch {
-      // Gone, or no longer allowed: forget it and ask for a folder.
+      return await saveIn(remembered, asked, language, onStage);
+    } catch (e) {
+      // Only a folder that is gone or no longer allowed is forgotten and asked for again. Anything
+      // else (a full phone) is told, and the folder stays.
+      if (!(e instanceof SheetExportError) || e.category !== 'write_failed') throw e;
+      if (!isFolderLost(remembered, e.cause)) throw e;
       await saveExportFolder(null);
+      lost = new SheetExportError('write_failed', e.cause, e.folder);
     }
   }
 
@@ -231,32 +289,21 @@ async function saveNotebook(
   try {
     folder = await withSystemScreen(() => Directory.pickDirectoryAsync(remembered ?? undefined));
   } catch (e) {
-    if (isPickerCancel(e)) return { status: 'canceled' };
+    if (isPickerCancel(e)) {
+      // The save had started, so its sheet is up: it ends by saying what failed.
+      if (lost) throw lost;
+      return { status: 'canceled' };
+    }
+    reportExportFault('pick', e);
     throw new SheetExportError('write_failed', e);
   }
-  const data = await notebookBytes(language, onStage);
-  try {
-    onStage('write', folderName(folder.uri));
-    const uri = await writeInto(folder.uri, asked, data.bytes);
-    await saveExportFolder(folder.uri);
-    return {
-      status: 'saved',
-      fileName: savedFileName(uri, asked),
-      folder: folderName(folder.uri),
-      uri,
-      ...data,
-    };
-  } catch (e) {
-    throw new SheetExportError('write_failed', e, folderName(folder.uri), folder.uri);
-  }
+  return saveIn(folder.uri, asked, language, onStage);
 }
 
 /** Whether this build has the share sheet (a build from before it hides the button). */
 export function canShare(): boolean {
   return requireOptionalNativeModule('ExpoSharing') !== null;
 }
-
-const SHARE_DIR = 'notebook-share';
 
 /** Removes the copies made for sharing. */
 export function clearShareCopies(): void {

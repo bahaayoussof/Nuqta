@@ -16,6 +16,7 @@ import { readXlsx, type XlsxSheet } from '@/features/sheetImport/xlsxReader';
 import { systemScreenOpen } from '@/lib/systemScreen';
 import { workUnfinished } from '@/lib/unfinishedWork';
 import { createLocalStore, type LocalStore, setCurrentStore } from '@/services/db/localStore';
+import * as sentry from '@/services/diagnostics/sentry';
 import { exportNotebook, SheetExportError } from '@/services/sheetExport/sheetExportService';
 import { importSheet, listRecorded } from '@/services/sheetImport/sheetImportRepository';
 
@@ -30,6 +31,9 @@ jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: mockReg
 const mockFolders = new Map<string, { name: string; mime: string | null; bytes: Uint8Array }[]>();
 const mockBroken = new Set<string>();
 const mockGone = new Set<string>();
+/** Folders that take the file but not what goes in it, and what Android says then. */
+const mockUnwritable = new Map<string, string>();
+const mockDisk = { free: 1e9 };
 jest.mock('expo-file-system', () => {
   class MockDirectory {
     static pickDirectoryAsync = jest.fn();
@@ -47,15 +51,26 @@ jest.mock('expo-file-system', () => {
       mockFolders.set(this.uri, files);
       const taken = files.some((f) => f.name === name);
       const real = taken ? name.replace(/\.xlsx$/, ' (1).xlsx') : name;
+      // As on Android: the file is there, empty, before anything is written in it.
+      const file = { name: real, mime, bytes: new Uint8Array() };
+      files.push(file);
+      const problem = mockUnwritable.get(this.uri);
       return {
         uri: `${this.uri}/document/${encodeURIComponent(`primary:Documents/${real}`)}`,
         write: async (bytes: Uint8Array) => {
-          files.push({ name: real, mime, bytes });
+          if (problem) throw new Error(problem);
+          file.bytes = bytes;
         },
+        delete: () => void files.splice(files.indexOf(file), 1),
       };
     }
   }
-  return { Directory: MockDirectory, File: class {}, Paths: {} };
+  const Paths = {
+    get availableDiskSpace() {
+      return mockDisk.free;
+    },
+  };
+  return { Directory: MockDirectory, File: class {}, Paths };
 });
 
 const pick = Directory.pickDirectoryAsync as unknown as jest.Mock;
@@ -73,6 +88,8 @@ beforeEach(async () => {
   mockFolders.clear();
   mockBroken.clear();
   mockGone.clear();
+  mockUnwritable.clear();
+  mockDisk.free = 1e9;
   pick.mockReset();
   pick.mockImplementation(async () => ({ uri: DOCS }));
   db = openNodeSqliteDb();
@@ -284,6 +301,119 @@ it('Try again that fails again names the same folder; a folder that is gone open
   const out = await exportNotebook('ar', '2026-12-25', { into: NUQTA });
   expect(pick).toHaveBeenCalledTimes(1);
   expect(out).toMatchObject({ status: 'saved', folder: 'Documents' });
+});
+
+// Spec 016, findings 1, 3 and 8.
+describe('a save that fails', () => {
+  const FULL = 'java.io.IOException: write failed: ENOSPC (No space left on device)';
+  const canceled = Object.assign(new Error('The file picker was cancelled by the user'), {
+    code: 'ERR_PICKER_CANCELLED',
+  });
+  let report: jest.SpyInstance;
+  beforeEach(() => {
+    report = jest.spyOn(sentry, 'reportError').mockReturnValue();
+  });
+  afterEach(() => report.mockRestore());
+
+  it('closing the folder screen after the remembered folder failed ends with what failed', async () => {
+    await AsyncStorage.setItem(EXPORT_FOLDER_KEY, NUQTA);
+    mockBroken.add(NUQTA);
+    mockGone.add(NUQTA);
+    pick.mockRejectedValue(canceled);
+    // No address: that folder is gone, so only another one is offered.
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'write_failed',
+      folder: 'Nuqta',
+      folderUri: null,
+    });
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBeNull();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('a full phone says so, asks for no folder, keeps the remembered one and leaves no file', async () => {
+    await AsyncStorage.setItem(EXPORT_FOLDER_KEY, NUQTA);
+    mockUnwritable.set(NUQTA, FULL);
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'storage_full',
+      folder: 'Nuqta',
+      folderUri: NUQTA,
+    });
+    expect(pick).not.toHaveBeenCalled();
+    expect(mockFolders.get(NUQTA)).toEqual([]);
+    expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBe(NUQTA);
+    expect(report).not.toHaveBeenCalled();
+
+    // Room made: Try again saves in the same folder.
+    mockUnwritable.clear();
+    expect(await exportNotebook('ar', '2026-12-25', { into: NUQTA })).toMatchObject({
+      status: 'saved',
+      fileName: 'دفتر النقطة 2026-12-25.xlsx',
+    });
+  });
+
+  it('a full phone in a folder just picked, also when Android does not say why', async () => {
+    mockUnwritable.set(DOCS, 'Unable to create file or directory: file could not be created');
+    mockDisk.free = 10;
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'storage_full',
+      folderUri: DOCS,
+    });
+    expect(mockFolders.get(DOCS)).toEqual([]);
+  });
+
+  it('a failed save never takes an earlier export away', async () => {
+    await exportNotebook('ar', '2026-12-25');
+    mockUnwritable.set(DOCS, FULL);
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toBeInstanceOf(SheetExportError);
+    expect(mockFolders.get(DOCS)!.map((f) => f.name)).toEqual(['دفتر النقطة 2026-12-25.xlsx']);
+    expect(mockFolders.get(DOCS)![0].bytes.length).toBeGreaterThan(0);
+  });
+
+  it('any other failure keeps the folder and is reported, with no name of a file or folder', async () => {
+    await AsyncStorage.setItem(EXPORT_FOLDER_KEY, NUQTA);
+    mockUnwritable.set(
+      NUQTA,
+      `java.io.FileNotFoundException: open failed: EIO (I/O error): ${NUQTA}/دفتر النقطة.xlsx`,
+    );
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'write_failed',
+      folderUri: NUQTA,
+    });
+    expect(pick).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(EXPORT_FOLDER_KEY)).toBe(NUQTA);
+    expect(report).toHaveBeenCalledTimes(1);
+    const [scope, fault] = report.mock.calls[0] as [string, Error];
+    expect(scope).toBe('sheet-export');
+    expect(fault.message).toBe(
+      'sheet export: write failed (Error, java.io.FileNotFoundException, EIO)',
+    );
+    expect(`${fault.stack}`).not.toMatch(/Documents|دفتر|content:/);
+    expect(fault.cause).toBeUndefined();
+  });
+
+  it('a notebook that can’t be turned into a file is reported, with nothing of what it holds', async () => {
+    jest.spyOn(store, 'listTransactionsWithNames').mockRejectedValue(new TypeError('هدى 50000'));
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'read_failed',
+    });
+    expect(report).toHaveBeenCalledTimes(1);
+    const fault = report.mock.calls[0][1] as Error;
+    expect(fault.message).toBe('sheet export: read failed (TypeError)');
+    expect(`${fault.stack}`).not.toMatch(/هدى|50000/);
+  });
+
+  it('a folder screen that can’t open is reported; one the user closes is not', async () => {
+    pick.mockRejectedValue(canceled);
+    await exportNotebook('ar', '2026-12-25');
+    expect(report).not.toHaveBeenCalled();
+    pick.mockRejectedValue(new Error('No activity'));
+    await expect(exportNotebook('ar', '2026-12-25')).rejects.toMatchObject({
+      category: 'write_failed',
+      folderUri: null,
+    });
+    expect(report).toHaveBeenCalledTimes(1);
+  });
 });
 
 // Zaki, Dec 25: everyone comes back, people with no transactions too.
