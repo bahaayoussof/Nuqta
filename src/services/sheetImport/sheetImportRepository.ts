@@ -1,31 +1,15 @@
 import { randomUUID } from 'expo-crypto';
 
-import {
-  type ExistingPeople,
-  foldLabel,
-  type ImportItem,
-  recordedKey,
-} from '@/features/sheetImport/plan';
+import type { ExistingPeople, ImportItem } from '@/features/sheetImport/plan';
 import type { AppOccasion, OccasionWrites } from '@/features/sheetImport/occasions';
 import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
-import { toE164 } from '@/lib/phone';
+import { foldLabel } from '@/lib/search';
 import { LocalStoreError } from '@/services/db/db';
-import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
+import { reportError } from '@/services/diagnostics/sentry';
 import { type Change, openLocalStore } from '@/services/db/localStore';
 
-/** A detail from the file, left out when it's longer than the app keeps (the form's own limit). */
-const fit = (value: string | null | undefined, max: number): string | null =>
-  value && value.length <= max ? value : null;
-
-/** A phone from the file in the one form the app stores, or none when it isn't a valid number. */
-const storedPhone = (value: string | null | undefined): string | null => {
-  if (!value) return null;
-  try {
-    return toE164(value);
-  } catch {
-    return null;
-  }
-};
+import { keptDetails } from './personDetails';
+import { recordedKey } from './recordedKey';
 
 export type SheetImportErrorCategory = 'storage_full' | 'failed';
 
@@ -88,12 +72,7 @@ export function planChanges(
       entity: 'person',
       kind: 'create',
       id,
-      values: {
-        name,
-        phone: storedPhone(d?.phone),
-        relationship: fit(d?.relationship, PERSON_RELATIONSHIP_MAX_LENGTH),
-        notes: fit(d?.notes, PERSON_NOTES_MAX_LENGTH),
-      },
+      values: { name, ...keptDetails(d) },
     });
     return id;
   };
@@ -172,6 +151,7 @@ export async function importSheet(
     await (await openLocalStore()).writeMany(changes);
   } catch (e) {
     const full = e instanceof LocalStoreError && e.category === 'storage_full';
+    if (!full) reportError('sheet-import', e);
     throw new SheetImportError(full ? 'storage_full' : 'failed', e);
   }
   return result;

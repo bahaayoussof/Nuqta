@@ -45,3 +45,9 @@
 - **Decision**: The folder picker and the share sheet count as the app's own screens, so no update restarts the app under them.
 - **Rationale**: A ready update restarted the app under the picker, and the first export was lost (#143).
 - **Alternatives considered**: None recorded.
+
+## 8. The form of a phone number
+
+- **Decision**: An Egyptian number on a phone set to Egypt is written the local way, and every other number with its country code (#212). The import reads a number written just as the export writes an Egyptian one as Egyptian, on any phone.
+- **Rationale**: A number written the local way was lost on a phone set to another country (spec, Finding 7). On a phone set to Egypt the file looks as it did before (#212).
+- **Alternatives considered**: None recorded.

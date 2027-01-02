@@ -15,6 +15,7 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@
 import { OccasionChoiceSheet } from './OccasionChoiceSheet';
 import {
   choiceFor,
+  droppedOccasionDetails,
   newName,
   NO_OCCASION,
   type OccasionChoice,
@@ -24,6 +25,7 @@ import {
   occasionOf,
 } from './occasions';
 import { type ImportItem, itemState, type ReviewContext } from './plan';
+import { TickMark } from './TickMark';
 
 const LTR = (text: string) => `\u2066${text}\u2069`;
 
@@ -280,17 +282,8 @@ function Head({
           accessibilityLabel={`${t('sheetImport.occasions.include')}, ${title}`}
           accessibilityState={{ checked: choice.ticked }}
           hitSlop={spacing.space2}
-          style={[
-            styles.check,
-            {
-              borderColor: choice.ticked ? colors.primary : colors.borderStrong,
-              backgroundColor: choice.ticked ? colors.primary : undefined,
-            },
-          ]}
         >
-          {choice.ticked ? (
-            <Icon name="check" size={icon.size - spacing.space3} color={colors.primaryText} />
-          ) : null}
+          <TickMark ticked={choice.ticked} />
         </Pressable>
         <Pressable
           onPress={onOpen}
@@ -327,6 +320,11 @@ function Head({
           </View>
         </Pressable>
       </View>
+      {(entry ? droppedOccasionDetails(entry, choice) : []).map((detail) => (
+        <Text key={detail} style={[styles.caption, styles.warning, { color: colors.warning }]}>
+          {t(`sheetImport.occasions.dropped.${detail}`)}
+        </Text>
+      ))}
       {entry !== null && entry.existingId !== null ? (
         <View style={styles.existing}>
           <Text style={[styles.caption, { color: colors.success }]}>
@@ -432,15 +430,8 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space2,
     paddingStart: 22 + spacing.space3,
   },
+  warning: { alignSelf: 'flex-start', paddingStart: 22 + spacing.space3 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
-  check: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   // `flex-start`: Text children keep the language start edge in RTL (bug-035).
   text: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2 },
   end: { alignItems: 'flex-end', flexShrink: 0 },

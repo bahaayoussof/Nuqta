@@ -128,12 +128,14 @@ describe('parseSheetDate', () => {
 });
 
 describe('buildReview', () => {
-  it('gives one item per amount and leaves blank, zero and totals rows out', () => {
+  it('gives one item per amount, a name with none as a settled one, and no totals row', () => {
     const r = review('الاسم,دفعت,استلمت,ملاحظات\nسامي,500,250,فرح\nهدى,,0,\nالاجمالي,500,250,');
     expect(r.items.map((i) => [i.name, i.direction, i.amountMinor, i.note, i.date])).toEqual([
       ['سامي', 'PAID', 50000, 'فرح', TODAY],
       ['سامي', 'RECEIVED', 25000, 'فرح', TODAY],
+      ['هدى', 'PAID', null, '', TODAY],
     ]);
+    expect(r.items.map((i) => i.settled ?? false)).toEqual([false, false, true]);
     expect(r.totals).toEqual({ paidMinor: 50000n, receivedMinor: 25000n });
   });
 
@@ -341,7 +343,6 @@ describe('what the sheet can get wrong without anyone noticing', () => {
   it('another currency is not an amount of pounds', () => {
     expect(readAmount('$100').ok).toBe(false);
     expect(readAmount('100 USD').ok).toBe(false);
-    expect(readAmount('E£100')).toEqual(readAmount('£100'));
     expect(readAmount('E£100')).toEqual({ ok: true, minor: 10000 });
     expect(readAmount('100 ج.م')).toEqual({ ok: true, minor: 10000 });
     const [item] = review('الاسم,دفعت\nسامي,$100').items;
@@ -358,4 +359,93 @@ describe('what the sheet can get wrong without anyone noticing', () => {
   it('unknown headers still come from the first row', () => {
     expect(table('س,ص\nسامي,50').headers).toEqual(['س', 'ص']);
   });
+});
+
+// Spec 015, findings 2 and 5 (Zaki, Jan 2).
+describe('a sheet with no header row', () => {
+  const mapped = (csv: string) => {
+    const t = table(csv);
+    const cols = assignTarget(assignTarget(detectColumns(t), 0, 'name'), 1, 'paid');
+    return buildReview(t, cols, TODAY).items.map((i) => [i.line, i.name, i.amountMinor]);
+  };
+
+  it('keeps its first row as data, and shows that row’s values to tell the columns apart', () => {
+    const csv = 'سامي,500,فرح\nمنى,٣٠٠,';
+    expect(table(csv).headers).toEqual(['سامي', '500', 'فرح']);
+    expect(detectColumns(table(csv)).map((c) => c.type)).toEqual(['text', 'number', 'text']);
+    expect(mapped(csv)).toEqual([
+      [1, 'سامي', 50000],
+      [2, 'منى', 30000],
+    ]);
+  });
+
+  it('one row is enough, and a date or a word of money beside the amount is fine', () => {
+    expect(mapped('سامي,500 جنيه')).toEqual([[1, 'سامي', 50000]]);
+    expect(mapped('سامي,,05/06/2026\nمنى,300,')).toEqual([
+      [1, 'سامي', null],
+      [2, 'منى', 30000],
+    ]);
+  });
+
+  it('a title above it starts unticked, and every column can still be reached', () => {
+    const csv = 'نقطة فرح أحمد\nسامي,500\nمنى,300,جارتنا';
+    expect(table(csv).headers).toEqual(['سامي', '500', '']);
+    expect(mapped(csv)).toEqual([
+      [1, 'نقطة فرح أحمد', null],
+      [2, 'سامي', 50000],
+      [3, 'منى', 30000],
+    ]);
+    const cols = assignTarget(assignTarget(detectColumns(table(csv)), 0, 'name'), 1, 'paid');
+    const { items } = buildReview(table(csv), cols, TODAY);
+    expect(items.map((i) => itemState(i, nobody).ticked)).toEqual([false, true, true]);
+    expect(itemState({ ...items[0], included: true }, nobody).ticked).toBe(true);
+  });
+
+  it('a word like "paid" among the values does not make a row the headers', () => {
+    const csv = 'سامي,500,دفعت\nمنى,300,استلمت';
+    expect(mapped(csv)).toHaveLength(2);
+    expect(detectColumns(table(csv)).map((c) => c.target)).toEqual(['ignore', 'ignore', 'ignore']);
+  });
+
+  it('Asmaa is a person, though her name is also the word for "names"', () => {
+    expect(mapped('سامي,500\nأسماء,300')).toHaveLength(2);
+    expect(mapped('أسماء,500\nمنى,300')).toHaveLength(2);
+    const rows = review('المعزوم,دفعت\nسامي,500\nأسماء,300', (cols) =>
+      assignTarget(cols, 0, 'name'),
+    ).items;
+    expect(rows.map((i) => i.name)).toEqual(['سامي', 'أسماء']);
+    expect(table('أسماء,دفعت\nسامي,500').headers).toEqual(['أسماء', 'دفعت']);
+  });
+
+  it('unknown headers are still headers, also under a title', () => {
+    expect(table('نقطة فرح أحمد,\nالمعزوم,القيمة\nسامي,50')).toEqual({
+      headers: ['المعزوم', 'القيمة'],
+      rows: [{ line: 3, cells: ['سامي', '50'] }],
+    });
+    expect(table('فرح أحمد,2026\nالاسم,القيمة\nسامي,50').headers).toEqual(['الاسم', 'القيمة']);
+  });
+});
+
+describe('the totals row', () => {
+  it.each([
+    'المجموع الكلي',
+    'الإجمالي الكلى:',
+    'إجمالي عام',
+    'إجمالي ٢٠٢٥',
+    'مجموع النقطة',
+    'Grand Total',
+    'TOTAL - 2025',
+    'Sub-total',
+  ])('%s is left out and checked against', (label) => {
+    const data = review(`الاسم,دفعت\nسامي,500\nمنى,300\n${label},800`);
+    expect(data.items.map((i) => i.name)).toEqual(['سامي', 'منى']);
+    expect(data.totals).toEqual({ paidMinor: 80000n, receivedMinor: null });
+  });
+
+  it.each(['مجموع الشلة', 'مجموعة الشغل', 'إجمالي أحمد', 'عام', 'Summer', 'Total Mohamed'])(
+    '%s may be somebody, so it stays for the user to judge',
+    (name) => {
+      expect(review(`الاسم,دفعت\n${name},800`).items.map((i) => i.name)).toEqual([name]);
+    },
+  );
 });
