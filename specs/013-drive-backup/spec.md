@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-02
 
-**Status**: Approved by the owner on 2027-01-02 (retroactive)
+**Status**: Approved by the owner on 2027-01-02 (retroactive). [User Story 8](#user-story-8---see-the-linked-account-and-sync-from-one-place-priority-p2), the Account screen's new header, was added the same day and is not yet tried on a phone.
 
 **Input**: User description: "Write a retroactive Spec Kit spec for one shipped feature: Google Drive backup and restore, including the Google account chooser."
 
@@ -26,6 +26,7 @@ Commit `d854b17` (the `drive.file` scope, the visible `Nuqta` folder, backup hea
 
 | PR               | Merged         | What it brought to this feature                                                                                                                    |
 | ---------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #208             | Not merged yet | The Account screen's new header (User Story 8)                                                                                                     |
 | #39              | 2026-12-17     | On-device notebook with a Google Drive backup; the start of the feature                                                                            |
 | #46              | 2026-12-17     | "Delete account", which also removes the Drive folder                                                                                              |
 | #50, #52         | 2026-12-18     | The last-backup line in Settings, and its cloud icons                                                                                              |
@@ -41,7 +42,7 @@ Commit `d854b17` (the `drive.file` scope, the visible `Nuqta` folder, backup hea
 | #100             | 2026-12-24     | Drive's clock orders backups; time limits; "sign in again"; checksum on download                                                                   |
 | #103             | 2026-12-24     | Ways out when the notebook does not open                                                                                                           |
 | #105             | 2026-12-24     | Notices that Drive lost the last backup. It also added "undo a restore for a week" and removed it again at the owner's request                     |
-| #107, #126       | 2026-12-25, 26 | The Account screen and its sync card (since Jan 2, a row at the foot of its hero)                                                                  |
+| #107, #126       | 2026-12-25, 26 | The Account screen and its sync card (replaced by User Story 8)                                                                                    |
 | #117             | 2026-12-25     | The account row in Settings                                                                                                                        |
 | #110             | 2026-12-25     | The account list shows every time an account is linked                                                                                             |
 | #123             | 2026-12-26     | Google's newer account sheet                                                                                                                       |
@@ -82,6 +83,15 @@ The owner reviewed this spec and answered its open questions. Where the history 
 - Q: Should the user be able to restore an older backup? → A: Owner decision: no, only the newest with data, as today (FR-021).
 - Q: Should the three backups be shared by all phones on the account? → A: Owner decision: yes, as today (FR-015).
 - Findings 1, 2, 5 and 6 are to be fixed later, in a separate branch and pull request. The other findings stay listed, with no fix planned.
+
+### Session 2027-01-02, the Account screen's header
+
+The owner chose from drawings of the Account screen, then asked for the header to be built.
+
+- Q: Should syncing stay in a card of its own under the header? → A: No. Its content sits inside the header with no card, as one row at the bottom, not centred with the rest (FR-044, FR-045).
+- Q: Where do the photo, the name and the email go? → A: Owner decision: the photo at the start, as on Settings, with the name over the email beside it, and no wordmark behind them (FR-044).
+- Q: How is the step (sync) shown? → A: Owner decision: as a link in the colour of the primary button, not underlined (FR-045).
+- Q: What goes in the space under the header? → A: Owner decision: nothing for now.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -216,6 +226,22 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 2. **Given** the user restores from Drive, **When** the backup takes the place of the notebook, **Then** the file that did not open is first copied and kept on the phone, until the account is deleted.
 3. **Given** that copy cannot be written, **When** the user restores, **Then** the restore stops and the original file is untouched.
 
+### User Story 8 - See the linked account and sync from one place (Priority: P2)
+
+A linked user opens the Account screen. At the top they see whose account it is, when the last backup was and, when something needs doing, the one step to take, without looking further down.
+
+**Why this priority**: It changes how the screen reads, not what is backed up.
+
+**Independent Test**: With a linked account, open the Account screen, add a record, come back and tap the step shown in the header.
+
+**Acceptance Scenarios**:
+
+1. **Given** a linked account with everything saved, **When** the user opens the Account screen, **Then** the header shows the photo, the name, the email and the last backup, and no step.
+2. **Given** data that is not on Drive yet, **When** the user opens the screen, **Then** "Sync" stands as a link at the other end of the last-backup row, and the header is as high as before.
+3. **Given** the user taps the link, **When** the backup runs, **Then** it shows progress and takes no second press, and on success it goes away.
+4. **Given** the last backup failed, **When** the user opens the screen, **Then** the reason shows in the header under the row and the link offers to try again.
+5. **Given** no linked account, **When** the user opens the screen, **Then** the header has no backup row.
+
 ### Edge Cases
 
 - **Empty backup on top**: an empty backup never hides an older one that holds data; restore takes the newest one with data.
@@ -301,6 +327,15 @@ The notebook file on the phone is damaged or could not be upgraded. The user res
 - **FR-042**: Google access tokens MUST stay in memory. The linked account and Drive ids MUST be kept in the phone's secure storage, outside the notebook.
 - **FR-043**: The app MUST NOT share a backup or write one anywhere but the user's own Drive.
 
+**The Account screen's header** (added 2027-01-02)
+
+- **FR-044**: The Account screen MUST show, in one header: the Google photo at the start (the right in Arabic), the name over the email beside it, and syncing as the last row. It MUST NOT put syncing in a card of its own, or the wordmark behind the account.
+- **FR-045**: The row MUST show the backup's state icon and when the last backup was. The one step needed now (FR-034) MUST stand at the other end of the same row, as a link in the colour of the primary button, without an underline.
+- **FR-046**: The header MUST be the same height with the link as without it.
+- **FR-047**: The reason for a failure, and the warning about two `Nuqta` folders, MUST stay inside the header, under the row.
+- **FR-048**: While a step runs, the link MUST show progress and MUST NOT take a second press.
+- **FR-049**: The row's title, "Sync", is not drawn, but a screen reader MUST still say it with the last backup and, when everything is saved, that it is synced.
+
 ### Key Entities
 
 - **Notebook**: the one store of people, occasions and transactions on the phone, with its name, currency and marks of deleted records.
@@ -324,6 +359,9 @@ These are written from the behaviour in the code, so that a later check has some
 - **SC-005**: A phone that finds another phone's newer backup, one it never took in, uploads nothing until the user has chosen. (Finding 3 is the known gap.)
 - **SC-006**: A user with no connection sees no warning on Home and no recorded failure.
 - **SC-007**: After "Delete account" succeeds on a linked phone, no Nuqta backup is left in that Drive.
+
+- **SC-008**: On a 360 × 800 dp phone at the normal text size, a linked user sees the account, the last backup and the step needed without scrolling.
+- **SC-009**: The header does not change height when a backup finishes or when new data makes one needed.
 
 ## Assumptions
 

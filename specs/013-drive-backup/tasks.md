@@ -6,7 +6,7 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 **Input**: [spec.md](spec.md) and [plan.md](plan.md)
 
-> **Retroactive task list.** Tasks T001 to T034 describe work that is already on `master` at `67be6de`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T035 to T038, for a separate branch.
+> **Retroactive task list.** Tasks T001 to T034 describe work that is already on `master` at `67be6de`. They are grouped by user story, not in the order the work was done. `[X]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. Open: T035 to T038, for a separate branch, and T044, a phone check of the update of 2027-01-02.
 
 **Tests**: The test files named here exist. They were not run while writing this list.
 
@@ -122,6 +122,19 @@ Not to be done on `feature/013-drive-backup`. The numbers are those of the spec'
 
 Findings 3, 4 and 7 to 13 stay listed in the spec, with no fix planned.
 
+## Phase 10: User Story 8 - See the linked account and sync from one place (Priority: P2)
+
+Added 2027-01-02. **Independent test**: see [User Story 8](spec.md).
+
+- [x] T039 [US8] Add the `link` variant in `src/components/Button.tsx` (#208)
+- [x] T040 [US8] Replace the sync card with `src/features/backup/SyncRow.tsx` (#208)
+- [x] T041 [US8] Lay out the header in `src/features/backup/AccountHeroCard.tsx` and pass it the row from `src/app/(app)/backup.tsx` (#208)
+- [x] T042 [US8] Cover the row, the link and the header in `tests/integration/backup/backup-screen.test.tsx` (#208)
+- [x] T043 [P] [US8] Update `specs/DESIGN.md` §36 (#208)
+- [ ] T044 [US8] Check it on a phone, as in [plan.md](plan.md) under "How to check"
+
+---
+
 ## Dependencies
 
-T001 to T034 are done. T035 to T038 do not depend on each other.
+T001 to T034 and T039 to T043 are done. T035 to T038 do not depend on each other. T044 needs T039 to T042.
