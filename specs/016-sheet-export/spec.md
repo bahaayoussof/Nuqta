@@ -169,7 +169,7 @@ The user wants another folder, or the save failed and they need a way forward.
 - **FR-014**: When the notebook has occasions, each transaction MUST also give its occasion's date. Occasions that share a name and date MUST be numbered on both tabs.
 - **FR-015**: Amounts MUST be exact numbers and dates MUST be real dates. Text MUST never run as a formula.
 - **FR-016**: Each tab MUST have a header row that stays in view and has filter buttons. Received amounts MUST be green and paid amounts red. Arabic files MUST open right to left.
-- **FR-017**: Nuqta's import MUST be able to read the file, in both languages, also after LibreOffice has saved it again.
+- **FR-017**: Nuqta's import MUST be able to read the file, in both languages, also after LibreOffice has saved it again. Phone numbers MUST stay the same when the file is read on a phone set to another country (#212).
 
 **Saving, saved and failed**
 
@@ -227,7 +227,7 @@ Findings 1 to 4 were confirmed by running the app's own code with made-up data a
 4. **People with the same name become one person after a round trip.** The import matches people by name, so all their transactions go to one person, and the second one's details are lost (`src/features/sheetImport/workbookTables.ts:145`). The file numbers occasions that look the same, but not people.
 5. **The privacy policy leaves out the export.** It says the notebook's data leaves the phone "only through Nuqta's own Google Drive backup" (`src/features/settings/privacyPolicy.ts:221`, and `:48` in Arabic). `.claude/rules/security.md` asks for the policy to change together with what is sent. The policy also has a web page that must match.
 6. **A shared copy can outlive "Delete account".** The copy is deleted when the sheet closes or at the next share. If the app is stopped while the sheet is open, the copy stays in the app's cache, and "Delete account" does not remove it (`src/services/backup/eraseDevice.ts:33`). Other apps can't reach the cache, and Android may clear it.
-7. **A phone number can be lost between countries.** Fixed after this spec, with the import's fixes: see the edge cases. A number of the phone's own country is written without its country code (`src/features/sheetExport/notebookExport.ts:119`). A phone set to another country finds it invalid when importing and drops it with no message (`src/services/sheetImport/sheetImportRepository.ts:21`).
+7. **A phone number could be lost between countries.** Fixed in #212, with the import's fixes; FR-017 and the edge cases describe the fixed behaviour. As it was: a number of the phone's own country was written without its country code (`src/features/sheetExport/notebookExport.ts:119`), and a phone set to another country found it invalid when importing and dropped it with no message (`src/services/sheetImport/sheetImportRepository.ts:21`).
 8. **Failures are not reported.** A failed read or save never reaches `reportError`, so an unexpected fault in the export would not be seen.
 9. **The row can be dead with no explanation.** If checking whether there is anything to export fails, the row can't be pressed and says nothing (`NotebookSheet.tsx:196`).
 10. **Documents that don't mention the export.**

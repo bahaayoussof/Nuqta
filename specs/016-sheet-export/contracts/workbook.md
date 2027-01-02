@@ -2,7 +2,7 @@
 
 **Date**: 2027-01-02 | **Plan**: [../plan.md](../plan.md)
 
-> **Retroactive.** This is the file as `src/features/sheetExport/notebookExport.ts` and `xlsxWriter.ts` write it at `16be84a`. Nuqta's import, spreadsheet apps and the people who receive the file all depend on it.
+> **Retroactive.** This is the file as `src/features/sheetExport/notebookExport.ts` and `xlsxWriter.ts` write it at `16be84a`, with the form of phone numbers as #212 changed it. Nuqta's import, spreadsheet apps and the people who receive the file all depend on it.
 
 **File name**: `دفتر النقطة 2026-12-25.xlsx` or `Nuqta notebook 2026-12-25.xlsx`, with the day of the export. Android adds " (1)" when the name is taken.
 
