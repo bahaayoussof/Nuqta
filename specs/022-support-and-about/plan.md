@@ -47,18 +47,18 @@ Three screens, and one small service that opens the mail app.
 
 _Checked on 2027-01-02 against constitution 2.2.0, after the fact, and again after the documents below were written. The result was the same._
 
-| Principle               | Status                | Notes                                                                                                                                   |
-| ----------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| I. Spec-Driven          | Partly met when built | About and the credit had spec 010. The help form, the policy screen and today's About had none.                                         |
-| II. Simplicity          | Met                   | It uses the phone's mail app, picker and share sheet.                                                                                   |
-| III. Domain Correctness | Not applicable        | It doesn't touch money or records.                                                                                                      |
-| IV. Security            | Met, with gaps        | Nothing leaves without the user. The policy leaves some of it out (Finding 3), and a photo's hidden details go unmentioned (Finding 2). |
-| V. Design System        | Met                   | It uses the shared form, sheet, button and toast.                                                                                       |
-| VI. Arabic/RTL          | Met                   | Every text is in both languages. The credit stays left to right.                                                                        |
-| VII. Tests              | Met, with a gap       | The form, the email, About and the policy have tests. They assume an answer that Android doesn't give (Finding 1).                      |
-| VIII. Boundaries        | Met                   | The mail app is reached through one service.                                                                                            |
-| IX. Scope               | Met                   | No server and no third-party service.                                                                                                   |
-| X. Agent Safety         | Met for this document | Documentation only.                                                                                                                     |
+| Principle               | Status                | Notes                                                                                                                                                                              |
+| ----------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I. Spec-Driven          | Partly met when built | About and the credit had spec 010. The help form, the policy screen and today's About had none.                                                                                    |
+| II. Simplicity          | Met                   | It uses the phone's mail app, picker and share sheet.                                                                                                                              |
+| III. Domain Correctness | Not applicable        | It doesn't touch money or records.                                                                                                                                                 |
+| IV. Security            | Met, with gaps        | Nothing leaves without the user. The policy leaves some of it out (Finding 3). A photo's hidden details stay by the owner's choice (Finding 2), so the policy names them (DC-003). |
+| V. Design System        | Met                   | It uses the shared form, sheet, button and toast.                                                                                                                                  |
+| VI. Arabic/RTL          | Met                   | Every text is in both languages. The credit stays left to right.                                                                                                                   |
+| VII. Tests              | Met, with a gap       | The form, the email, About and the policy have tests. They assume an answer that Android doesn't give (Finding 1).                                                                 |
+| VIII. Boundaries        | Met                   | The mail app is reached through one service.                                                                                                                                       |
+| IX. Scope               | Met                   | No server and no third-party service.                                                                                                                                              |
+| X. Agent Safety         | Met for this document | Documentation only.                                                                                                                                                                |
 
 ## Project Structure
 
@@ -109,7 +109,7 @@ tests/integration/start/store-status.test.tsx
 
 These are the owner's decisions of 2027-01-02. The tasks are in [tasks.md](tasks.md), and how to do each one is decided in that branch.
 
-- **One small pull request for the app, made elsewhere**: Findings 1 to 7 (DC-001 to DC-007). Most look possible without native code. Finding 2 needs a check first: `expo-image-manipulator` isn't in the app, and adding it needs a new APK.
+- **One small pull request for the app, made elsewhere**: Findings 1 and 3 to 7 (DC-001 and DC-003 to DC-007), all without native code. Finding 2 would have needed `expo-image-manipulator` and a new APK, so the owner dropped DC-002 on 2027-01-02.
 - **The policy page on the website**: a separate change.
 - **For the tester**: one real message with a picture, one try with no internet, and one on a phone with no mail app.
 

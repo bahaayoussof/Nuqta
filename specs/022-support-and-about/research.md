@@ -53,7 +53,7 @@ Read in `node_modules` on 2027-01-02, and not tried on a phone.
 - **The mail library** answers "sent" whenever the mail app or the list of apps closes. It has no other answer on Android (Finding 1).
 - **The photo picker** writes the original photo's details into the smaller copy. It opens Android's own picker, so no permission is asked for (Finding 2).
 
-- **Rotation**: the picker draws the smaller copy from the photo as it is shown, and leaves the rotation mark out of the details it copies. So the copy should already be upright without any details. Check it with a photo taken sideways (DC-002).
+- **Rotation**: the picker draws the smaller copy from the photo as it is shown, and leaves the rotation mark out of the details it copies. So the copy should already be upright. This mattered only for DC-002, which the owner dropped on 2027-01-02.
 
 ## 9. Decided on 2027-01-02, not built yet
 
