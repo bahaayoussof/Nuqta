@@ -1,0 +1,127 @@
+---
+description: 'Task list for 022 Help, About and the privacy policy screen (retroactive)'
+---
+
+# Tasks: Help, About and the privacy policy screen
+
+**Input**: Design documents from `specs/022-support-and-about/`
+
+**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [quickstart.md](quickstart.md)
+
+> **Retroactive task list.** Tasks T001 to T012 describe work that is already on `master` at `69b5e4c`. `[x]` means the code exists. It does not mean the behaviour was tried on a phone. T013 is done on this branch. T014 to T022 are open. The owner decided them on 2027-01-02, and they belong to other branches.
+
+**Tests**: The test files named here exist, unless a task says that it adds one.
+
+## Format: `[ID] [P?] [Story] Description with file path (change)`
+
+- **[P]**: different files, and no dependency on an unfinished task. It is used only on open tasks.
+- **[Story]**: US1 write to the developer, US2 photos, US3 About, US4 the privacy policy.
+
+---
+
+## Phase 1: Setup
+
+- [x] T001 Add the mail, photo and clipboard libraries, with the camera and the microphone turned off, in `package.json` and `app.json` (`7d99cf8`, #39)
+
+There was no foundational work: no story needs another.
+
+---
+
+## Phase 2: User Story 1 - Write to the developer (Priority: P1)
+
+**Goal**: An email that is ready to send.
+
+**Independent Test**: Steps 1 to 4 of [quickstart.md](quickstart.md).
+
+- [x] T002 [US1] The email's words, in `src/features/support/supportEmail.ts`, with a test in `tests/unit/support/supportEmail.test.ts` (`7d99cf8`, #39)
+- [x] T003 [US1] Open the mail app, then a plain mail link, in `src/services/support/supportSender.ts`, with a test in `tests/unit/support/supportSender.test.ts` (`7d99cf8`, #39)
+- [x] T004 [US1] The form and the "No mail app" sheet, in `src/app/(app)/support.tsx`, with a test in `tests/integration/support/support-screen.test.tsx` (`7d99cf8`, #39)
+- [x] T005 [US1] "Contact" when the notebook doesn't open, in `src/features/startup/RecoveryActions.tsx`, with a test in `tests/integration/start/store-status.test.tsx` (`7a80e47`, #103)
+
+---
+
+## Phase 3: User Story 2 - Add photos (Priority: P2)
+
+**Goal**: Up to five photos, each picked by the user.
+
+**Independent Test**: Step 5 of [quickstart.md](quickstart.md).
+
+- [x] T006 [US2] Up to five photos, each with a remove button, in `src/app/(app)/support.tsx`, with a test in `tests/integration/support/support-screen.test.tsx` (`a96a1e3`, `4b28627`, #39)
+- [x] T007 [US2] No restart for an update while the picker is open, in `src/app/(app)/support.tsx` and `src/lib/systemScreen.ts` (#143)
+- [x] T008 [US2] "Delete account" deletes the copies of picked photos, in `src/services/backup/eraseDevice.ts` (`83632ca`, #127)
+
+---
+
+## Phase 4: User Story 3 - See the version, the links and the credits (Priority: P2)
+
+**Goal**: One page with what a user may be asked for.
+
+**Independent Test**: Step 7 of [quickstart.md](quickstart.md).
+
+- [x] T009 [US3] The page, its three buttons and the credits in a sheet, in `src/app/(app)/about.tsx`, `src/features/settings/AboutHero.tsx` and `src/lib/links.ts`, with a test in `tests/integration/settings/settings-screen.test.tsx` (#5, #119, #148, #182)
+- [x] T010 [US3] The version and the update number, and copying them, in `src/app/(app)/about.tsx` and `src/features/updates/runningUpdate.ts`, with a test in `tests/integration/settings/about-update.test.tsx` (#105, #119, #121)
+
+---
+
+## Phase 5: User Story 4 - Read the privacy policy (Priority: P2)
+
+**Goal**: The whole policy with no connection.
+
+**Independent Test**: Step 8 of [quickstart.md](quickstart.md).
+
+- [x] T011 [US4] The screen, in `src/app/(app)/privacy.tsx`, with a test in `tests/integration/settings/privacy-screen.test.tsx` (`0535423`, #39)
+- [x] T012 [US4] The policy's text in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts` (`0535423`, `4b28627`, #39)
+
+---
+
+## Phase 6: Documents, on this branch
+
+- [x] T013 [US3] Finding 8: correct the description of About, in `specs/010-settings-screen/spec.md` and `specs/010-settings-screen/contracts/settings-ui.md`
+
+---
+
+## Phase 7: Follow-up, in one small pull request for the app, made elsewhere
+
+Not to be done on `feature/022-support-and-about`. The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes-not-built-yet). Each fix comes with a test that fails without it.
+
+- [ ] T014 [US1] Finding 1, DC-001: on Android, back from the mail app always shows `settings:support.opened`, never `settings:support.sent`, and the message and the photos stay, in `src/services/support/supportSender.ts` and `src/app/(app)/support.tsx`. The tests in `tests/unit/support/supportSender.test.ts` must use Android's real answer, which is always "sent". When only a plain mail link worked, the text about adding the picture stays (FR-006)
+- [ ] T015 [US2] Finding 2, DC-002: remove every hidden detail, the place included, from each photo before it goes to the mail app, and keep the right rotation, in `src/app/(app)/support.tsx`. Test with a photo that has a place and a rotation mark. Check first whether it can be done without a new native library, which would need a new APK
+- [ ] T016 [US4] Finding 3, DC-003: name the name, the app's version, the Android version and the update number, in both languages, in `src/features/settings/privacyPolicy.ts`, with its date, and correct the part on children. The name stays filled in
+- [ ] T017 [US1] Finding 4, DC-004: with no mail app, the button copies the whole message and the address, in `src/app/(app)/support.tsx`, with its texts in `src/i18n/locales/{ar,en}/settings.json`
+- [ ] T018 [US1] Finding 5, DC-005: the same sheet as the other forms before closing with something typed or picked, in `src/app/(app)/support.tsx`, with `src/components/DiscardSheet.tsx` and `src/hooks/useLeaveGuard.ts`. After DC-001 the message stays, so the sheet also shows when closing after the mail app
+- [ ] T019 [US2] Finding 6, DC-006: delete a photo's copy when it is removed from the form, and the rest when the form closes, in `src/app/(app)/support.tsx`. Not on the way back from the mail app: the photos stay then, and the mail app may still be reading them
+- [ ] T020 [US1] Finding 7, DC-007: Android's own version (15, not 35) and the update number, in `src/features/support/supportEmail.ts` and `src/app/(app)/support.tsx`, and the Android version also in `src/features/startup/RecoveryActions.tsx`
+
+---
+
+## Phase 8: Outside the app's code
+
+- [ ] T021 Add steps 1 to 3 of [quickstart.md](quickstart.md) to the tester's prompt: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app. Steps 4 and 6 follow once T014 and T015 are in
+- [ ] T022 The policy page on the website gets the same text as T016. A separate change, outside this repository
+
+---
+
+## What was tried on a phone
+
+| Behaviour                                 | Status               | Source                            |
+| ----------------------------------------- | -------------------- | --------------------------------- |
+| Opening the mail app from the form        | Reached              | Owner, 2027-01-02                 |
+| Sending a message, with photos or without | Never tried          | Owner, 2027-01-02                 |
+| No internet, or no mail app               | Never tried          | Owner, 2027-01-02                 |
+| About and the policy screen               | No test found        | No commit or pull request says so |
+| The findings                              | Not tried on a phone | Spec                              |
+
+## Dependencies & Execution Order
+
+- T001 to T013 are done.
+- T014, T015, T017, T018, T019 and T020 change `support.tsx` and go in order.
+- T016 comes after T015 and T020: the policy must name what is really sent, and ships in the same pull request.
+- T021 can start now. T022 comes after T016.
+
+### Parallel example
+
+T021 changes no file of the app, so it can be done beside any of them.
+
+## Implementation Strategy
+
+The feature is complete and released, so there is no first version to plan. In the later pull request T014 comes first: until then, users may wait for replies to messages that were never sent.

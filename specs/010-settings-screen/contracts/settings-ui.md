@@ -131,21 +131,22 @@ Announcements: `nextSyncAnnouncement` unchanged (state changes, 25/50/75 %, 100 
 Pushed on the `(app)` stack: no tab bar. `AppHeader` default variant, title `settings:about.title`,
 back action labelled `settings:about.back` → `router.back()` (returns to Settings).
 
-Content (padding `space6`, start-aligned):
+Corrected 2027-01-02: the content below is today's, after #119, #148 and #182. What each part does is in
+[spec 022](../../022-support-and-about/spec.md).
 
-1. App name — `home:header.title` ("نُقْطَة" / "Nuqta"), title style.
-1b. Description — `settings:about.p1`…`p4`, four paragraphs, body style, `textSecondary`, the
-   owner's text word for word (FR-015, owner change 2026-12-09).
-2. Heading — `settings:about.creditsHeading` ("حقوق الأيقونات" / "Icon credits"), section style.
-3. Credit line — `settings:about.credit`, body style, in a container with `direction: 'ltr'`, so
-   the line reads and wraps left-to-right in both languages (FR-014). Text, exactly:
-   `Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.`
-4. Version — `settings:about.version` ("الإصدار {{version}}" / "Version {{version}}") with
-   `Constants.expoConfig?.version`, x.y.z only, no build number; caption style, `textMuted`, under
-   the credit (moved from the Settings Version row, owner 2026-12-10). The last line, in the same
-   style, says which over-the-air update runs, or that none was installed (owner, 2026-12-24).
+Content, from top to bottom (start-aligned under the top part):
 
-Nothing else (FR-015): no other text, links, ratings or contact.
+1. Top part (`AboutHero`): the app's mark, `home:header.title` ("نُقْطَة" / "Nuqta"), `settings:about.tagline`,
+   `settings:about.maker`, then the buttons `about.share`, `about.site` and `about.contact`.
+2. Description: `settings:about.p1` and `p2`, body style, `textSecondary` (FR-015).
+3. Links, in `textMuted`: `settings:about.creditsHeading` ("حقوق الأيقونات" / "Icon credits"), then
+   `about.tour` • `about.privacy` on one line.
+4. `settings:about.version`, and under it `settings:about.ota`. A long press copies both (017 FR-022).
+
+The icon credits open in a `BottomSheet`: `settings:about.credit`, body style, in a container with
+`direction: 'ltr'`, so the line reads and wraps left-to-right in both languages (FR-014), then the link
+`about.license`. The text, exactly:
+`Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified.`
 
 ---
 

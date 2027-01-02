@@ -34,12 +34,12 @@
 | البيانات | تصدير البيانات | **Row only** (owner 2026-12-09) | No export exists in any spec; shown, taps show the coming-soon toast (FR-005). |
 | الخصوصية | سياسة الخصوصية | **Row only** (owner 2026-12-09, replaces Q2) | No policy text exists; shown, taps show the coming-soon toast (FR-005). |
 | الخصوصية | حذف الحساب | **Yes** (owner 2026-12-09, replaces Q1) | Red row (export styling); runs the same delete confirmation and flow as the Account screen (FR-012). The Account screen keeps its own button. |
-| عن التطبيق | عن نُقْطَة | **Yes** | Opens a new About screen that carries the icon credit (FR-014). The export's "عن دفتر النقطة" wording follows the app name approved in 009: "عن نُقْطَة" (§35). |
-| عن التطبيق | الإصدار | **Moved to About** (owner 2026-12-10) | The app version, e.g. "0.1.0", is the last line of the About screen, under the icon credit; no Settings row. |
+| عن التطبيق | عن نُقْطَة | **Yes** | Opens the About screen, which carries the icon credit (FR-014), the contact button, the app tour and the privacy policy (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)). The export's "عن دفتر النقطة" wording follows the app name approved in 009: "عن نُقْطَة" (§35). |
+| عن التطبيق | الإصدار | **Moved to About** (owner 2026-12-10) | The app version, e.g. "0.1.0", is at the end of the About screen, above the update number (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)); no Settings row. |
 | عن التطبيق | الدعم والمساعدة | **Row only** (owner 2026-12-09, replaces Q2) | No support channel exists; shown, taps show the coming-soon toast (FR-005). |
 | — (not in the export) | Sync status row | **Yes** (owner decision) | The sync status indicator moves here from the four tabs (FR-004a–FR-004e). |
 
-Every export row is shown, in the export's order and grouping (owner 2026-12-09). Settings shows, top to bottom: the sync status row (when it has something to say), the الحساب والملف الشخصي row in its own group with no label, التفضيلات (المظهر, اللغة), البيانات (النسخ الاحتياطي, استعادة البيانات, تصدير البيانات), الخصوصية (سياسة الخصوصية, حذف الحساب), عن التطبيق (عن نُقْطَة, الدعم والمساعدة). A section label shows only over two or more rows; the version is the last line of About, not a row (owner 2026-12-10). Rows that are not built show the coming-soon toast "لسه هيتعمل" / "Coming soon".
+Every export row is shown, in the export's order and grouping (owner 2026-12-09). Settings shows, top to bottom: the sync status row (when it has something to say), the الحساب والملف الشخصي row in its own group with no label, التفضيلات (المظهر, اللغة), البيانات (النسخ الاحتياطي, استعادة البيانات, تصدير البيانات), الخصوصية (سياسة الخصوصية, حذف الحساب), عن التطبيق (عن نُقْطَة, الدعم والمساعدة). A section label shows only over two or more rows; the version is at the end of About, not a row (owner 2026-12-10). Rows that are not built show the coming-soon toast "لسه هيتعمل" / "Coming soon".
 
 ### Language switch: follow-up, not 010
 
@@ -57,7 +57,7 @@ What the follow-up would change, for the record:
 
 ### Icon credit (CC BY 4.0)
 
-The exact line from 009 FR-014, **"Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."**, goes on the new **About screen** (عن نُقْطَة), under the heading "حقوق الأيقونات" / "Icon credits", in both languages. It is shown word for word (it is a licence credit, so it is not translated), laid out left-to-right inside the Arabic screen so it reads correctly.
+The exact line from 009 FR-014, **"Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."**, goes on the **About screen** (عن نُقْطَة), in a sheet that opens from "حقوق الأيقونات" / "Icon credits", in both languages (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)). It is shown word for word (it is a licence credit, so it is not translated), laid out left-to-right inside the Arabic screen so it reads correctly.
 
 ## Clarifications
 
@@ -146,15 +146,16 @@ The user picks how the app looks: automatic (follow the phone), light, or dark. 
 
 ### User Story 3 - See the app version and the About screen with the icon credit (Priority: P2)
 
-The user sees the app's version in Settings and can open "عن نُقْطَة", which shows the app name and the icon credit line.
+The user opens "عن نُقْطَة" from Settings. It shows the app name and version, and leads to the icon credit line (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)).
 
 **Why this priority**: The credit is a licence obligation deferred from 009; the version helps support and testing. Neither blocks daily use.
 
-**Independent Test**: Open Settings, read the version, open About, read the credit line, go back.
+**Independent Test**: Open Settings, open About, read the version, tap "Icon credits", read the credit line, go back.
 
 **Acceptance Scenarios**:
 
-1. **Given** Settings is open, **When** the user opens About and looks at its last line, **Then** "الإصدار" shows the app's configured version in x.y.z form (today "0.1.0"), not the export's sample "1.0.0", and tapping it does nothing.2. **Given** Settings is open, **When** the user taps "عن نُقْطَة", **Then** the About screen opens with the app name and an "Icon credits" (حقوق الأيقونات) part showing exactly "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
+1. **Given** Settings is open, **When** the user opens About and looks at its end, **Then** "الإصدار" shows the app's configured version in x.y.z form, with the update number under it. A tap does nothing, and a long press copies both (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)).
+2. **Given** Settings is open, **When** the user taps "عن نُقْطَة", **Then** the About screen opens with the app name, and a tap on "Icon credits" (حقوق الأيقونات) opens a sheet showing exactly "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified."
 3. **Given** the About screen is open, **When** the user taps Back, **Then** Settings shows again; the About screen has no tab bar.
 
 ---
@@ -201,15 +202,15 @@ The user sees the app's version in Settings and can open "عن نُقْطَة", 
 - **FR-007 (Appearance)**: Section التفضيلات MUST have the row "المظهر" / "Appearance" with a three-option inline control: "تلقائي" / "System" (English label: owner decision 2026-12-10), "فاتح" / "Light", "داكن" / "Dark", with Automatic as the default.
 - **FR-008**: Changing the appearance MUST apply immediately to every screen, sheet, dialog, toast and the status bar, without a restart. Automatic MUST follow the phone's mode live; Light and Dark MUST ignore it.
 - **FR-009**: The appearance choice MUST be stored on this phone only (owner decision 2026-12-09) and MUST NOT be written to or read from the server profile's `theme` field, which stays unused. A reinstall or a new phone starts on Automatic. The choice MUST survive app restarts, apply from the first screen drawn at start (no visible flash of the other mode beyond the platform's own launch screen), work offline, and stay the same across sign-out and account switches.
-- **FR-010 (Version)** (revised by the owner 2026-12-10): the About screen MUST show, as its last line under the icon credit, "الإصدار" / "Version" with the app's configured version only, in x.y.z form, for example "0.1.0" (owner decision 2026-12-09). Digits are Western and the value reads left-to-right in both languages. 010 does not change the version and adds no rule for when to raise it.
+- **FR-010 (Version)** (revised by the owner 2026-12-10): the About screen MUST show, at its end, "الإصدار" / "Version" with the app's configured version in x.y.z form, and under it the update number, which spec 017 FR-022 covers (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md); before, the version alone was the last line). Digits are Western and the value reads left-to-right in both languages. 010 does not change the version and adds no rule for when to raise it.
 - **FR-011 (About)**: Section عن التطبيق MUST have the row "عن نُقْطَة" / "About nuqta", opening the About screen.
 - **FR-012 (Delete account)** (revised by the owner 2026-12-09): Settings MUST show a حذف الحساب row in the الخصوصية section with the export's red styling (destructive icon, label and chevron). Tapping it MUST open the same confirmation dialog as the Account screen and, on confirm, run the same deletion flow with the same outcomes and failure message. The Account screen's own delete button stays unchanged.
 - **FR-013 (Privacy policy, Support)** (revised by the owner 2026-12-09): Settings MUST show the سياسة الخصوصية row (الخصوصية section) and the الدعم والمساعدة row (عن التطبيق section). Neither is built: both show the coming-soon toast (FR-005).
 
 **About screen and credit**
 
-- **FR-014**: The About screen MUST be a pushed screen with a back action and no tab bar. It MUST show the app name "نُقْطَة" / "nuqta" and a part headed "حقوق الأيقونات" / "Icon credits" (owner-approved 2026-12-09) containing exactly: "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified." The credit line MUST appear word for word in both languages and read left-to-right.
-- **FR-015**: Between the app name and the credit part, the About screen MUST show the owner-written description (owner change 2026-12-09), four paragraphs, word for word, from the locale files (`settings:about.p1`–`p4`, Arabic and English). It MUST NOT include any other content the app does not have (no invented text, links, ratings or contact).
+- **FR-014**: The About screen MUST be a pushed screen with a back action and no tab bar. It MUST show the app name "نُقْطَة" / "nuqta" and a link "حقوق الأيقونات" / "Icon credits" (wording owner-approved 2026-12-09) that opens a sheet with a link to the licence and exactly: "Icons: Solar Icons by 480 Design, CC BY 4.0, some icons modified." The credit line MUST appear word for word in both languages and read left-to-right. (Corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md); before, the line was on the page itself.)
+- **FR-015** (corrected 2027-01-02, [spec 022](../022-support-and-about/spec.md)): From top to bottom, the About screen MUST show: the app's mark, name, tagline and maker; the buttons Share, Website and Contact; the description in two paragraphs, from the locale files (`settings:about.p1` and `p2`, Arabic and English); the links Icon credits, App tour and Privacy policy; then the version and the update number (FR-010). Before #119 and #148 it was four paragraphs, with no links and no contact. What each button and link does is in spec 022.
 
 **Language, accessibility, quality**
 
