@@ -25,11 +25,17 @@ Use sample people and amounts only. Never copy a report's contents into the repo
 4. **One phone, one id**: open the released app, reinstall it and open it again. Expected: Sentry counts one phone for that version.
 5. **A real report**: open the first report from 1.1.0 or 1.2.0 when it arrives. Expected: a real file name and line, no name or amount, and no taps if it comes from 1.2.0.1. This answers Open question 2.
 
-There is no button that causes a crash. To cause one on purpose, use a test build that reports to another Sentry project (`EXPO_PUBLIC_SENTRY_DSN`) and has its own error added. Don't release it.
+There is no button that causes a crash. To cause one on purpose, use a test build that reports to another Sentry project (`EXPO_PUBLIC_SENTRY_DSN`) and has its own error added. It must be a release build with the real app id, because Sentry doesn't start in the others. Don't release it.
 
 ## Known problems
 
 Today these end badly (spec, [Findings](spec.md#findings)):
 
-- **Finding 3**: open Nuqta Dev. Sentry lists it among the releases, though it should send nothing.
-- **Finding 8**: cause a report with no connection, use "Delete account", then connect. The report is still sent.
+- **Finding 1**: the published page (step 1).
+
+## Fixed, not tried on a phone
+
+Fixed in #217 (spec, [Findings](spec.md#findings)):
+
+6. **Nuqta Dev is silent**: open Nuqta Dev with this fix, then look at Sentry's list of releases. Expected: no new visit from `com.nuqta.app.dev`.
+7. **Delete account with a report waiting**: cause a report with no connection, use "Delete account", then connect. Expected: the report never arrives.

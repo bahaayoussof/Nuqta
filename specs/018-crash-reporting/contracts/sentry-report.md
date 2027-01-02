@@ -2,7 +2,7 @@
 
 **Date**: 2027-01-02 | **Plan**: [plan.md](../plan.md)
 
-> **Retroactive.** What the app and Sentry's library send today, and what Sentry needs to read it. Any change here must also change the privacy policy (FR-024). The columns come from the code, and from Sentry's library at 8.39.0 (Android 8.67.0). They were not compared with a real report.
+> **Retroactive.** What the real app and Sentry's library send today, and what Sentry needs to read it. Any change here must also change the privacy policy (FR-024). The columns come from the code, and from Sentry's library at 8.39.0 (Android 8.67.0). They were not compared with a real report. A debug build and Nuqta Dev send none of it (#217).
 
 ## The two kinds of report
 

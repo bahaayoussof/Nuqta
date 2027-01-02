@@ -8,7 +8,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/sentry-report.md](contracts/sentry-report.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T022 to T027, the fixes the owner chose, and they belong to other branches.
+> **Retroactive task list.** Tasks T001 to T021 describe work that is already on `master` at `9a93a26`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T022 to T025, the first of the fixes the owner chose, were done afterwards in #217. The only open tasks are T026 and T027, which belong to other branches.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -33,7 +33,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 - [x] T004 Start Sentry for errors only, before the first screen, in `src/services/diagnostics/sentry.ts` and `src/app/_layout.tsx` (#66)
 - [x] T005 `reportError`, which names the area and never throws, in `src/services/diagnostics/sentry.ts` (#66)
-- [x] T006 The app code sends nothing in debug builds (#103) or in Nuqta Dev (#162), in `src/services/diagnostics/sentry.ts` and `src/lib/devApp.ts`, with a test in `tests/unit/updates/devApp.test.ts`. The Android side still sends (Finding 3)
+- [x] T006 The app code sends nothing in debug builds (#103) or in Nuqta Dev (#162), in `src/services/diagnostics/sentry.ts` and `src/lib/devApp.ts`, with a test in `tests/unit/updates/devApp.test.ts`. The Android side still sent, until T022
 
 ---
 
@@ -81,7 +81,7 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 **Independent Test**: Steps 1 and 2 of [quickstart.md](quickstart.md).
 
-- [x] T018 [US4] The policy in the app describes crash reports (#102) and the phone's code (#151), in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. It isn't complete (Finding 4), and the published page is out of date (Finding 1)
+- [x] T018 [US4] The policy in the app describes crash reports (#102) and the phone's code (#151), in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. T023 completed it. The published page is out of date (Finding 1)
 
 ---
 
@@ -101,12 +101,12 @@ description: 'Task list for 018 Crash reporting (retroactive)'
 
 Not to be done on `feature/018-crash-reporting`. The details are in the spec's [Findings](spec.md#findings), and how to do each one is decided in its own branch. Each fix in the app comes with a test that fails without it.
 
-### Pull request A: what is sent, and what the policy says
+### Pull request A (#217): what is sent, and what the policy says
 
-- [ ] T022 Finding 3: Sentry doesn't start at all in debug builds and Nuqta Dev, in `src/services/diagnostics/sentry.ts`, with a test in `tests/unit/diagnostics/sentry.test.ts`
-- [ ] T023 Finding 4: the policy names everything a report holds, or the report stops holding it, in `src/features/settings/privacyPolicy.ts` and `src/services/diagnostics/sentry.ts`, with tests in `tests/unit/settings/privacyPolicy.test.ts` and `tests/unit/diagnostics/sentry.test.ts`
-- [ ] T024 [P] Finding 8: "Delete account" removes the reports waiting on the phone, in `src/services/backup/eraseDevice.ts`, with a new test
-- [ ] T025 Finding 9: correct the old comments, in `src/services/diagnostics/sentry.ts`, `scripts/stats-report.js` and `.github/workflows/release.yml`
+- [x] T022 Finding 3: Sentry doesn't start at all in debug builds and Nuqta Dev, in `src/services/diagnostics/sentry.ts` and `src/app/_layout.tsx`, with tests in `tests/unit/diagnostics/sentry.test.ts`, `tests/unit/updates/devApp.test.ts` and `tests/unit/diagnostics/sentryStart.test.ts`, which runs Sentry's real library
+- [x] T023 Finding 4: the policy names everything a report holds, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. The reports hold what they held
+- [x] T024 [P] Finding 8: "Delete account" removes the reports waiting on the phone, in `src/services/diagnostics/waitingReports.ts` and `src/services/backup/eraseDevice.ts`, with a test in `tests/unit/diagnostics/waitingReports.test.ts`
+- [x] T025 Finding 9: correct the old comments, in `src/services/diagnostics/sentry.ts`, `scripts/stats-report.js` and `.github/workflows/release.yml`
 
 ### With the import and export fixes
 
@@ -153,4 +153,4 @@ In pull request A, T024 can be worked on beside T022 and T023, because it touche
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. In pull request A, T022 comes first: until it is fixed, every test build adds to the numbers the owner reads.
+The feature is complete and released, so there is no first version to plan. In pull request A, T022 came first: until it was fixed, every test build added to the numbers the owner reads.
