@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import { brokenStoreFiles, deleteDbFiles, NEXT_SUFFIX } from '@/services/db/dbFiles';
 import { legacyStoreFiles } from '@/services/db/legacyStore';
+import { eraseNotifications } from '@/services/notifications/bookings';
 import { closeLocalStore, STORE_FILE } from '@/services/db/localStore';
 
 import { eraseSecureState, resetDeviceIdCache } from './deviceState';
@@ -19,11 +20,13 @@ export const KEPT_KEYS = ['nuqta.language', 'nuqta.appearance'];
  * Closes the store and deletes its files, the backup working copies and an old build's notebooks
  * (they would be copied in again at the next start), then every saved key but `KEPT_KEYS`: the
  * backup state, the start screen's mark, the tours and this install's random id. The Keystore
- * state (the install id, the sensitive backup half) goes too. Delete account removes the Drive
- * backups themselves first.
+ * state (the install id, the sensitive backup half) goes too, and so do the notifications Android
+ * holds: the booked reminders, what is on screen and the daily check. Delete account removes the
+ * Drive backups themselves first.
  */
 export async function eraseDevice(): Promise<void> {
   await closeLocalStore(async () => {
+    await eraseNotifications();
     // DOWNLOAD_FILE: a restore stopped between Drive's download and staging leaves a plain copy of
     // the backup behind (review Dec 23, item 7).
     const files = [

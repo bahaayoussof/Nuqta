@@ -7,14 +7,16 @@ import { countForm } from '@/lib/countForm';
 import { withSystemScreen } from '@/lib/systemScreen';
 import { readBackupState } from '@/services/backup/deviceState';
 import { hasUnsavedChanges } from '@/services/backup/backupService';
+import { currentStoreOrNull } from '@/services/db/localStore';
 
-import { bookedReminders, REMINDERS_AHEAD, reminderId, type ReminderKind } from './backupReminder';
+import { bookedReminders, type ReminderKind } from './backupReminder';
+import { cancelBookedReminders, inTurn, keepNewestReminder, removeReminders } from './bookings';
 import { loadNotificationPrefs, saveNotificationPrefs } from './notificationPrefs';
 
 /**
  * Nuqta's two local notifications (1.2.0, Zaki Dec 26), with no server: a new APK on GitHub
  * Releases (posted by the background check, updateCheckTask.ts) and the backup reminder (booked
- * here, every 7 days while the notebook has changes Drive doesn't have). One Settings switch turns
+ * here ahead of time, while the notebook has changes Drive doesn't have). One Settings switch turns
  * both on and off; Android's own settings can still turn off either channel alone.
  */
 
@@ -102,14 +104,6 @@ export async function notificationsActive(): Promise<boolean> {
 // Backup reminder
 // ---------------------------------------------------------------------------
 
-async function cancelBackupReminders(): Promise<void> {
-  await Promise.all(
-    Array.from({ length: REMINDERS_AHEAD }, (_, i) =>
-      Notifications.cancelScheduledNotificationAsync(reminderId(i + 1)).catch(() => undefined),
-    ),
-  );
-}
-
 /** The reminder's title by Arabic count form (`countForm`): 7 → few, 14, 21… → many. */
 const DAYS_TITLE = {
   one: 'settings:notifications.backup.daysTitle.one',
@@ -135,40 +129,72 @@ export function reminderContent(
   return { title, body, data: { target: 'backup' satisfies NotificationTarget } };
 }
 
+/** What the reminders depend on: what waits for Drive, and why. */
+interface Waiting {
+  unsaved: boolean;
+  kind: ReminderKind;
+}
+
 /**
- * Books the backup reminders for what the notebook holds now, or cancels them: none while the
- * switch is off, Android blocks notifications, or Drive already has everything. Run at start and
- * each time the app goes to the background, after the automatic backup that leaving starts. The
- * 7-day steps count from the first time the app saw changes Drive doesn't have (`unsavedSince`),
- * not from the last backup: a notebook that is backed up and unchanged never gets one.
+ * Null when the app can't tell: the notebook is closed (a restore is replacing it) or a read
+ * failed. That is not "nothing waiting", which would cancel the reminders and start the days again.
  */
-export async function syncBackupReminders(now: number = Date.now()): Promise<void> {
-  const unsaved = await hasUnsavedChanges().catch(() => false);
+async function readWaiting(): Promise<Waiting | null> {
+  if (!currentStoreOrNull()) return null;
+  try {
+    const unsaved = await hasUnsavedChanges();
+    const state = await readBackupState();
+    const kind: ReminderKind =
+      !state.linkedEmail && !state.linkLost
+        ? 'unlinked'
+        : state.lastError || state.linkLost
+          ? 'failing'
+          : 'pending';
+    return { unsaved, kind };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Books the backup reminders for what the notebook holds now, or removes them, the one on screen
+ * too: none while the switch is off, Android blocks notifications, or Drive already has everything.
+ * Run once Home shows, each time the user leaves (after the automatic backup that leaving starts)
+ * or returns, and when a backup, a restore or a change of account ends.
+ *
+ * The days count from the first time the app saw changes Drive doesn't have (`unsavedSince`), not
+ * from the last backup: a notebook that is backed up and unchanged never gets one. After signing out
+ * of Google they count from the sign-out (Zaki, Jan 2). While the app can't tell what waits,
+ * everything stays as it is.
+ */
+export function syncBackupReminders(now?: number): Promise<void> {
+  return inTurn(() => syncNow(now ?? Date.now()));
+}
+
+async function syncNow(now: number): Promise<void> {
   const prefs = await loadNotificationPrefs();
-  if (!unsaved) {
-    if (prefs.unsavedSince !== null) await saveNotificationPrefs({ unsavedSince: null });
-    await cancelBackupReminders();
+  const active = prefs.enabled && (await permissionState()) === 'granted';
+  if (!active) await removeReminders();
+  const waiting = await readWaiting();
+  if (!waiting) return;
+
+  const linked = waiting.kind !== 'unlinked';
+  const signedOut = prefs.linked === true && !linked;
+  const unsavedSince = !waiting.unsaved ? null : signedOut ? now : (prefs.unsavedSince ?? now);
+  if (unsavedSince !== prefs.unsavedSince || linked !== prefs.linked) {
+    await saveNotificationPrefs({ unsavedSince, linked });
+  }
+  if (!active) return;
+  if (unsavedSince === null) {
+    await removeReminders();
     return;
   }
-  const since = prefs.unsavedSince ?? now;
-  if (prefs.unsavedSince === null) await saveNotificationPrefs({ unsavedSince: since });
-  if (!prefs.enabled || (await permissionState()) !== 'granted') {
-    await cancelBackupReminders();
-    return;
-  }
-  const state = await readBackupState();
-  const kind: ReminderKind =
-    !state.linkedEmail && !state.linkLost
-      ? 'unlinked'
-      : state.lastError || state.linkLost
-        ? 'failing'
-        : 'pending';
   await setUpChannels();
-  await cancelBackupReminders();
-  for (const r of bookedReminders(since, now)) {
+  await cancelBookedReminders();
+  for (const r of bookedReminders(unsavedSince, now, waiting.kind)) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,
-      content: reminderContent(kind, r.days),
+      content: reminderContent(waiting.kind, r.days),
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: r.at,
@@ -176,6 +202,7 @@ export async function syncBackupReminders(now: number = Date.now()): Promise<voi
       },
     }).catch(() => undefined);
   }
+  await keepNewestReminder();
 }
 
 // ---------------------------------------------------------------------------

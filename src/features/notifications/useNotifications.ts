@@ -53,7 +53,8 @@ export async function applyNotificationsState(): Promise<NotificationsState> {
 
 /**
  * Turns notifications on or off. On: Android's prompt when it can still ask, Android's settings
- * for Nuqta when it can't (the switch is remembered as on, so allowing them there is enough).
+ * for Nuqta when it can't (the switch is remembered as on, so allowing them there is enough). A
+ * refusal just given is an answer: the choice goes back to off, and nothing else opens.
  * Either way the sheet that asks after the first transaction never shows again.
  */
 export async function setNotifications(on: boolean): Promise<NotificationsState> {
@@ -62,9 +63,10 @@ export async function setNotifications(on: boolean): Promise<NotificationsState>
     return applyNotificationsState();
   }
   await saveNotificationPrefs({ enabled: true, asked: true });
-  let permission = await permissionState();
-  if (permission === 'ask') permission = await requestPermission();
-  if (permission === 'blocked') {
+  const permission = await permissionState();
+  if (permission === 'ask') {
+    if ((await requestPermission()) !== 'granted') await saveNotificationPrefs({ enabled: false });
+  } else if (permission === 'blocked') {
     expectSystemScreen();
     await Linking.openSettings().catch(() => undefined);
   }

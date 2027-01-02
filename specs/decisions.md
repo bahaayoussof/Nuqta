@@ -695,14 +695,15 @@ changes had gone without a backup.
 
 **Decision**:
 - Two notifications, both made on the phone with `expo-notifications`: a new APK is available, and a
-  backup reminder every 7 days while there are changes Drive does not have.
+  backup reminder at 20:00, every 7 days while there are changes Drive does not have. With no Google
+  account linked: every 7 days for the first 3, then every 30 days (owner, 2027-01-02).
 - `expo-background-task` checks GitHub Releases about once a day for a new APK.
 - One switch in Settings, off until the user turns it on.
 - No push notifications and no server (constitution Principle IX keeps push out of scope).
 
 **Consequences**: Android decides when the daily check runs, so the notice can come late or only
-when the app is next opened. Reminders are booked about two months ahead and booked
-again after a backup, a restore or an account change.
+when the app is next opened. Eight reminders are booked ahead, which covers about two months (six
+with no account linked), and booked again after a backup, a restore or an account change.
 
 ---
 

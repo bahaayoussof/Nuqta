@@ -11,7 +11,7 @@ Everything here can show on a locked phone. The texts are in `src/i18n/locales/{
 | `backup-reminder-1`…`8`  | `backup`  | `backup.unlinkedTitle`, or `backup.daysTitle` in its count form   | `backup.unlinkedBody`, `failingBody` or `pendingBody`    | Number of days       | `backup` |
 | `update-<version>`       | `updates` | `update.title`                                                    | `update.body`, or `update.bodyNoSize`                    | Version, size in MB  | `home`   |
 
-- The days are a multiple of 7.
+- The days are a multiple of 7. With no account linked no number shows, so the monthly ones say the same as the weekly ones.
 - The size is rounded up, and left out when unknown.
 - `target` is the only hidden value.
 
@@ -34,6 +34,6 @@ A name, a phone number, an amount, a note, an occasion, the Google account, or a
 
 | `target`      | Screen                                                         |
 | ------------- | -------------------------------------------------------------- |
-| `backup`      | Account and backup                                             |
-| `home`        | Home, with a new check for the version                         |
+| `backup`      | Account and backup, once                                       |
+| `home`        | The Home that is open, with a new check for the version. Over a form, only the check |
 | anything else | The app opens, and nothing more                                |

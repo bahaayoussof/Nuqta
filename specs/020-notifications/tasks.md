@@ -8,7 +8,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/notification-content.md](contracts/notification-content.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. The only open tasks are T019 to T028, which the owner chose on 2027-01-02. They belong to one later pull request on another branch.
+> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T019 to T028 are the ones the owner chose on 2027-01-02. T019 to T027 were done in #219, and only T028, on a phone, is open.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -43,7 +43,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 **Independent Test**: Steps 4 and 5 of [quickstart.md](quickstart.md).
 
 - [x] T006 [US1] The times of the 8 reminders, in `src/services/notifications/backupReminder.ts` (#131)
-- [x] T007 [US1] Book, replace and cancel them, and choose the text, in `src/services/notifications/notifications.ts` (#131). A failed read cancels them (Finding 4), and "Delete account" doesn't (Finding 1)
+- [x] T007 [US1] Book, replace and cancel them, and choose the text, in `src/services/notifications/notifications.ts` (#131). A failed read cancelled them (Finding 4, T022), and "Delete account" didn't (Finding 1, T019)
 - [x] T008 [US1] A tap opens the account and backup screen, in `src/features/notifications/NotificationsRunner.tsx` (#131)
 
 ---
@@ -54,7 +54,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 **Independent Test**: Steps 2 and 3 of [quickstart.md](quickstart.md).
 
-- [x] T009 [US2] Turn on and off, ask Android or open its settings, in `src/features/notifications/useNotifications.ts` (#131, #157). It opens them right after a final refusal too (Finding 3)
+- [x] T009 [US2] Turn on and off, ask Android or open its settings, in `src/features/notifications/useNotifications.ts` (#131, #157). It opened them right after a final refusal too (Finding 3, T021)
 - [x] T010 [US2] The switch in Settings, in `src/app/(app)/(tabs)/settings.tsx`, with a test in `tests/integration/settings/notifications-toggle.test.tsx` (#131 for the row, #148 for its words, #157 for the movement and the test)
 - [x] T011 [US2] The sheet after the first new transaction, in `src/features/notifications/NotificationsAskSheet.tsx` and `src/features/transactions/useTransactions.ts`, with a test in `tests/integration/settings/notifications-ask-sheet.test.tsx` (#131, and #156 for the new look and the test)
 - [x] T012 [US2] The update sheet waits while this one shows, in `src/features/updates/UpdateSheet.tsx`, with a test in `tests/integration/home/update-sheet.test.tsx` (#156)
@@ -68,7 +68,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 **Independent Test**: Step 1 of [quickstart.md](quickstart.md).
 
-- [x] T014 [US4] Texts filled only with days, a version and a size, in `src/services/notifications/notifications.ts` and `src/i18n/locales/{ar,en}/settings.json` (#131). No test checks it (T025)
+- [x] T014 [US4] Texts filled only with days, a version and a size, in `src/services/notifications/notifications.ts` and `src/i18n/locales/{ar,en}/settings.json` (#131), with a test since T025
 
 ---
 
@@ -94,24 +94,24 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 ---
 
-## Phase 8: Follow-up, in one pull request on another branch
+## Phase 8: Follow-up, in #219
 
-Not to be done on `feature/020-notifications`. The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes-not-built-yet), and how to do each one is decided in that branch. Each fix comes with a test that fails without it.
+The details are in the spec's [Findings](spec.md#findings) and [decided changes](spec.md#decided-changes). Each fix comes with a test that fails without it. Removing notifications has its own file, `src/services/notifications/bookings.ts`, which `eraseDevice.ts` can load (research.md, 15).
 
 ### The findings
 
-- [ ] T019 Finding 1: "Delete account" cancels the booked reminders, removes the shown notifications and stops the daily check, in `src/services/backup/eraseDevice.ts` and `src/services/notifications/notifications.ts`, with a new test in `tests/unit/notifications/`
-- [ ] T020 Finding 2: remove a shown reminder when nothing is waiting or the switch is turned off, and keep at most one on screen, in `src/services/notifications/notifications.ts`, with a new test in `tests/unit/notifications/`
-- [ ] T021 [P] Finding 3: a refusal just given doesn't open Android's settings and leaves the choice off, in `src/features/notifications/useNotifications.ts`, with tests in `tests/integration/settings/notifications-toggle.test.tsx`
-- [ ] T022 Finding 4: when the app can't tell whether changes are waiting, it leaves the reminders and the first date as they are, in `src/services/notifications/notifications.ts` and, for a closed notebook, `src/services/backup/backupService.ts`, with a new test in `tests/unit/notifications/`
-- [ ] T023 Finding 5: book again when a backup, a restore or a new link ends, in `src/features/notifications/NotificationsRunner.tsx` and `src/features/backup/useBackup.ts`, with a new test in `tests/unit/notifications/`
-- [ ] T024 Finding 6: a tap doesn't open a second copy of a screen and isn't replayed, in `src/features/notifications/NotificationsRunner.tsx`, with a new test in `tests/integration/settings/`
-- [ ] T025 Finding 7: tests for the times, the texts in both languages, the daily check and the taps, in `tests/unit/notifications/`
+- [x] T019 Finding 1: "Delete account" cancels the booked reminders, removes the shown notifications and stops the daily check, in `src/services/backup/eraseDevice.ts` and `src/services/notifications/bookings.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
+- [x] T020 Finding 2: remove a shown reminder when nothing is waiting or the switch is turned off, and keep only the newest on screen, in `src/services/notifications/notifications.ts`, `bookings.ts` and, with the app closed, `updateCheckTask.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
+- [x] T021 [P] Finding 3: a refusal just given doesn't open Android's settings and leaves the choice off, in `src/features/notifications/useNotifications.ts`, with tests in `tests/integration/settings/notifications-toggle.test.tsx`
+- [x] T022 Finding 4: when the app can't tell whether changes are waiting, it leaves the reminders and the first date as they are, and for a closed notebook too, in `src/services/notifications/notifications.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
+- [x] T023 Finding 5: book again when a backup, a restore or a new link ends, in `src/features/notifications/NotificationsRunner.tsx`, which follows the backup state that each of them writes, with a test in `tests/integration/settings/notifications-runner.test.tsx`
+- [x] T024 Finding 6: a tap doesn't open a second copy of a screen and isn't replayed, in `src/features/notifications/NotificationsRunner.tsx` and `openScreens.ts`, with tests in `tests/integration/settings/notifications-runner.test.tsx`
+- [x] T025 Finding 7: tests for the times, the texts in both languages and the daily check, in `tests/unit/notifications/`, and for the taps, on the real navigator, in `tests/integration/settings/notifications-runner.test.tsx`
 
 ### The decided changes
 
-- [ ] T026 [US1] DC-001: every reminder comes at 20:00 local time, in `src/services/notifications/backupReminder.ts`, with a new test in `tests/unit/notifications/` that includes a change noticed after 20:00 and a clock change. The debug setting that shortens the 7 days must still work, or a phone test would wait for 20:00
-- [ ] T027 [US1] DC-002: with no account linked, weekly for the first 3 and then monthly; with one, every 7 days, in `src/services/notifications/backupReminder.ts` and `src/services/notifications/notifications.ts`, with a new test in `tests/unit/notifications/`
+- [x] T026 [US1] DC-001: every reminder comes at 20:00 local time, in `src/services/notifications/backupReminder.ts`, with tests in `tests/unit/notifications/backupReminder.test.ts` that include a change noticed after 20:00 and a clock change. The debug setting that shortens the 7 days still works, and doesn't wait for 20:00
+- [x] T027 [US1] DC-002: with no account linked, weekly for the first 3 and then monthly; with one, every 7 days; after a sign-out the 3 count from that day. In `src/services/notifications/backupReminder.ts`, `notifications.ts` and `notificationPrefs.ts`, with tests in `tests/unit/notifications/`
 
 ### On a phone
 
@@ -127,11 +127,12 @@ Not to be done on `feature/020-notifications`. The details are in the spec's [Fi
 | A reminder after a phone restart              | No test found        | Owner, 2027-01-02. From the library's code only       |
 | Both notifications on the released 1.2.0      | No test found        | Owner, 2027-01-02                                     |
 | The findings                                  | Not tried on a phone | 1, 3 and 4 by running the app's code with a simulated Android; the others by reading |
+| The fixes and both changes (#219)             | Not tried on a phone | Automated tests only, with a simulated Android        |
 
 ## Dependencies & Execution Order
 
 - T001 to T018 are done. Every story rests on the Setup and Foundational phases.
-- T019 to T028 ship in one pull request.
+- T019 to T027 are in one pull request (#219).
 - T019, T020, T022 and T027 change `notifications.ts` and go in order.
 - T026 comes before T027: both change `backupReminder.ts`.
 - T023 and T024 both change `NotificationsRunner.tsx` and go in order.
@@ -145,4 +146,4 @@ T021 touches files that no other task changes, so it can be worked on beside any
 
 ## Implementation Strategy
 
-The feature is complete and released, so there is no first version to plan. In the later pull request, T019 comes first: it is the one that reaches someone who asked for everything to be deleted.
+The feature is complete and released, so there was no first version to plan. #219 changes TypeScript only, so it can go out as a quick update on 1.2.0.
