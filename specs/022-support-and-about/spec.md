@@ -67,22 +67,22 @@ The screen that shows when the notebook doesn't open has its own "contact" butto
 
 ### Session 2027-01-02
 
-The owner approved this spec and answered its five questions. The app's code has not changed.
+The owner approved this spec and answered its questions, the sixth later the same day. The app's code has not changed by this document.
 
 - Q: Was the help form tried to the end on a phone? → A: No. The tests so far stopped when the mail app opened, and no message was sent. The tester gets three steps: one real message with a picture to the support address, one try with no internet, and one on a phone with no mail app.
 - Q: What should the form do after the mail app closes? → A: On Android, always show the text the app already has, "If you sent the message from your mail app, we'll reply to your email", never "Your message was sent", and keep the message and the pictures.
 - Q: Should the name still be filled in by itself? → A: Yes. The policy must name it, with the app's version and the Android version.
-- Q: Should the hidden details be removed from photos? → A: Yes, all of them, the place included, before the photos go to the mail app. The photos must keep the right rotation.
-- Q (2027-01-02, later the same day): Removing them needs an image library the app doesn't have, and a new APK. Still wanted? → A: No. The owner: no additions of any kind to the app, and the photos go exactly as the user picked them. DC-002 is dropped. The policy says instead that a photo goes with the details its file holds (DC-003).
-- Q: When are the findings fixed? → A: Findings 1 to 7 later, in one small pull request for the app, made elsewhere. Finding 8 here. The policy page on the website is a separate change.
+- Q: Should the hidden details be removed from photos? → A: Yes at first (all of them, the place included, keeping the right rotation). Replaced later the same day by the answer below.
+- Q: When are the findings fixed? → A: Findings 1 to 7 later, in one small pull request for the app, made elsewhere. Finding 8 here. The policy page on the website is a separate change. (Finding 2 was dropped later the same day, below.)
+- Q: Removing a photo's hidden details needs an image library that the app doesn't have, and a new APK. Should the app get one? → A: No. "مش عايز اي اضافات علي التطبيق": no addition of any kind to the app, and the photos go exactly as the user picked them ("يبعت الصور المرفوعه علي طول"). DC-002 is dropped, and Finding 2 stays.
 
 ### Decided changes, not built yet
 
 Everything else in this spec describes today's app. These describe what the later pull request brings.
 
 - **DC-001** (Finding 1): On Android, when the user comes back from the mail app, the form MUST show "If you sent the message from your mail app, we'll reply to your email" (`settings:support.opened`), and MUST NOT show "Your message was sent" (`settings:support.sent`). It MUST keep the message and the photos.
-- **DC-002** (Finding 2): **Dropped by the owner on 2027-01-02.** Photos go to the mail app exactly as the user picked them, and the app gets no new library for it. The policy tells the user instead (DC-003).
-- **DC-003** (Finding 3): The name MUST stay filled in. The policy in the app MUST name everything a message carries: also the name, the app's version, the Android version, with DC-007 the update number, and, since DC-002 is dropped, that a photo goes with the details its file holds.
+- **DC-002** (Finding 2): Dropped by the owner on 2027-01-02. A photo MUST go to the mail app exactly as the user picked it, and the app MUST NOT get a new library for it.
+- **DC-003** (Finding 3): The name MUST stay filled in. The policy in the app MUST name everything a message carries: also the name, the app's version, the Android version, with DC-007 the update number, and, since DC-002 is dropped, the details that a photo's file holds.
 - **DC-004** (Finding 4): With no mail app, the copy button MUST copy the whole message and the address.
 - **DC-005** (Finding 5): Closing the form with something typed or picked MUST show the same "close without saving?" sheet as the other forms.
 - **DC-006** (Finding 6): The app's copies of picked photos MUST be deleted once the form no longer needs them.
@@ -215,11 +215,11 @@ These outcomes were written from the finished feature. No targets were recorded 
 
 ## Open questions
 
-None. The owner answered all five on 2027-01-02 (see [Clarifications](#clarifications)). What nobody has tried yet is in the tester's steps, in [quickstart.md](quickstart.md).
+None. The owner answered all six on 2027-01-02 (see [Clarifications](#clarifications)). What nobody has tried yet is in the tester's steps, in [quickstart.md](quickstart.md).
 
 ## Findings
 
-Found by reading the code. Findings 1 and 2 were confirmed in the Android source of the two libraries at the versions in use. None was tried on a phone. They are ordered by harm. Findings 1 and 3 to 7 are fixed later in one small pull request, and Finding 2 stays by the owner's choice (see [Decided changes](#decided-changes-not-built-yet)). Finding 8 is fixed with this document.
+Found by reading the code. Findings 1 and 2 were confirmed in the Android source of the two libraries at the versions in use. None was tried on a phone. They are ordered by harm. Findings 1 and 3 to 7 are fixed later in one small pull request (see [Decided changes](#decided-changes-not-built-yet)). Finding 2 stays by the owner's choice: the policy names it instead. Finding 8 is fixed with this document.
 
 1. **The app says "Your message was sent" even when it wasn't, and clears the form.** On Android the mail library answers "sent" as soon as the mail app or the list of mail apps closes, even if the user only went back (`MailComposerModule.kt`, `OnActivityResult`). The app believes it, shows the green message, and deletes the text and the photos (`src/app/(app)/support.tsx:122`). A user can wait for a reply to a message that never left. The comments and tests expect the opposite: that Android can't tell and keeps the text (`src/services/support/supportSender.ts:17`).
 2. **A photo carries hidden details that the user isn't told about.** The photo picker makes a smaller copy and writes the original's details into it: the date, the camera's make and model, and the place if Android gives it (`ImagePickerUtils.kt`, `copyExifData`). Newer Android versions are expected to hide the place from an app that has no permission for it, and Nuqta asks for none. This was not checked on a phone.

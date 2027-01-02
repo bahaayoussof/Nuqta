@@ -109,7 +109,7 @@ tests/integration/start/store-status.test.tsx
 
 These are the owner's decisions of 2027-01-02. The tasks are in [tasks.md](tasks.md), and how to do each one is decided in that branch.
 
-- **One small pull request for the app, made elsewhere**: Findings 1 to 7 (DC-001 to DC-007). Most look possible without native code. Finding 2 needed `expo-image-manipulator`, which isn't in the app and would need a new APK, so the owner dropped DC-002 on 2027-01-02: photos go as picked, and the policy says so.
+- **One small pull request for the app, made elsewhere**: Findings 1 to 7 (DC-001 to DC-007). Most look possible without native code. Finding 2 needs a check first: `expo-image-manipulator` isn't in the app, and adding it needs a new APK.
 - **The policy page on the website**: a separate change.
 - **For the tester**: one real message with a picture, one try with no internet, and one on a phone with no mail app.
 

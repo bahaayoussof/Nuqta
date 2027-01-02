@@ -21,6 +21,6 @@ Nobody has done steps 1 to 3 yet: the tests so far stopped when the mail app ope
 3. **No mail app**: on a phone with none, tap "Continue in mail". Expected: a sheet with the address and a copy button, and the text still in the form.
 4. **Go back without sending**: leave the mail app without sending. Today the form says "sent" and clears itself (Finding 1). After DC-001: "If you sent the message…", with the text and the photos still there.
 5. **Photos**: add 5. Expected: the add tile is gone. Remove one. Expected: it returns.
-6. **Hidden details and rotation**: send a photo taken sideways with the place turned on, and look at it on the other side. Today: the date and the camera are in its details; note whether the place is (Finding 2). DC-002 was dropped on 2027-01-02, so the photo goes as picked: this step is only to see what the policy describes.
+6. **Hidden details and rotation**: send a photo taken sideways with the place turned on, and look at it on the other side. Today: the date and the camera are in its details; note whether the place is (Finding 2). After DC-002: no details, and the photo is upright.
 7. **About**: tap "Share Nuqta", "Website", "Icon credits" and its licence. Hold the two numbers and paste them. Expected: the version, the update number and the update's id.
 8. **The policy with no internet**: open it in Arabic and in English. Expected: all of it shows. Turn the internet on and tap the last line. Expected: the published page.
