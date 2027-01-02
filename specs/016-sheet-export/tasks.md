@@ -103,13 +103,19 @@ Not to be done on `feature/016-sheet-export`. The details are in the spec's [Fin
 
 ---
 
+## Phase 8: Fixed with the import
+
+- [x] T026 Finding 7: phone numbers stay the same between countries (FR-017), in `src/features/sheetExport/notebookExport.ts` and `src/services/sheetImport/sheetImportRepository.ts`, with tests in `tests/unit/sheetExport/exportSheet.test.ts` (#212)
+
+---
+
 ## Recorded for later, not tasks
 
 - **Changes the owner agreed to, not yet placed in a pull request**: Principle IV of the constitution, a line about exported files in the "Delete account" sheet, and the currency in the file (outside the column headers).
 - **Before the next release**: the phone tester checks the name of a folder inside Downloads (quickstart step 8).
 - **Before publishing on Google Play**: the policy's web page is brought in line with T023.
 - **With the import's fixes**: a decision on Finding 4.
-- **Fixed with the import's fixes**: Finding 7.
+- **Fixed with the import's fixes**: Finding 7, which had no fix planned on 2027-01-02 (T026, #212).
 - **No fix planned**: Findings 8 to 10.
 
 ## What was tried on a phone
