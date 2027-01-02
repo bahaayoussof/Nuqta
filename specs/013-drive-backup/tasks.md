@@ -10,6 +10,8 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 **Tests**: The test files named here exist. They were not run while writing this list.
 
+**Update 2027-01-02**: T035 to T038 were done afterwards in #216, with their tests run. They are not yet tried on a phone.
+
 ## Format: `[ID] [Story] Description (pull requests)`
 
 The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 conflict and merge, US5 warnings, US6 sign out and delete, US7 recovery.
@@ -113,12 +115,12 @@ From the owner, 2027-01-02, for version 1.2.0:
 
 ## Follow-up: separate branch and pull request
 
-Not to be done on `feature/013-drive-backup`. The numbers are those of the spec's [Findings](spec.md#findings), which give the details. How to fix each one is decided in that branch.
+Done in #216, not on `feature/013-drive-backup`. The numbers are those of the spec's [Findings](spec.md#findings), which give the details.
 
-- [ ] T035 Finding 1: a backup over 50 MiB can be saved but not restored (`src/services/backup/driveClient.ts`)
-- [ ] T036 Finding 2: "Delete account" can leave the backups on Drive without saying so when the linked account cannot be read (`src/services/backup/backupService.ts`, `src/app/(app)/(tabs)/settings.tsx`)
-- [ ] T037 Finding 5: Home's permission warning opens Settings, not the Account screen where the button is (`src/features/backup/BackupWarning.tsx`; `tests/integration/home/backup-warning.test.tsx` expects Settings today)
-- [ ] T038 Finding 6: retries do not start again when the user comes back (`src/services/backup/backupService.ts`)
+- [x] T035 Finding 1 (FR-023): a backup of any size can be restored, and a download is limited by silence, not by its length (`src/services/backup/driveClient.ts`, `src/lib/timeout.ts`), with tests in `tests/unit/backup/driveClient.test.ts`
+- [x] T036 Finding 2 (FR-039): with no linked account, or one that cannot be read, the "Delete account" sheet says that a backup on Drive stays there, and nothing is deleted when the sheet is out of date (`src/services/backup/backupService.ts`, `src/features/backup/useBackup.ts`, `src/app/(app)/(tabs)/settings.tsx`, `settings.json` in both languages), with tests in `backupService.test.ts` and `tests/integration/settings/settings-screen.test.tsx`
+- [x] T037 Finding 5 (FR-035): Home's permission warning opens the Account screen, where the button is (`src/features/backup/BackupWarning.tsx`), with tests in `tests/integration/home/backup-warning.test.tsx`
+- [x] T038 Finding 6 (FR-018): retries start again each time the user comes back (`retryOnReturn` in `src/services/backup/backupService.ts`, `useBackup.ts`, `BackupWarning.tsx`), with tests in `backupService.test.ts`, `backup-warning.test.tsx` and `tests/integration/backup/auto-backup.test.tsx`
 
 Findings 3, 4 and 7 to 13 stay listed in the spec, with no fix planned.
 
