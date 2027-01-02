@@ -17,6 +17,8 @@
 
 **In scope**: choosing tabs, matching the columns of tabs whose headers differ, people with no amount, and the words above the "Add" button in the review.
 
+The review of the whole import (spec 015) found 17 problems, and their fixes are on this branch too. Spec 015 describes them. It is on the branch `feature/015-sheet-import` and not on `master` yet. This spec repeats only what changes its own rules.
+
 **Out of scope**: the fixes in PR #212 (total rows, sheets with no headers, phone numbers, corrected names), the export (spec 016), telling apart two people with the same name, `.xls` files, and sheets with one column per occasion.
 
 Terms used below:
@@ -40,6 +42,12 @@ The owner's answers. They were given in Egyptian Arabic.
 - Q: Does the last change need a new drawing? → A: No, build it.
 - Told to the owner, with no objection: a heading inside the table, such as "The groom's family" in the name column, looks like a person with no amount. It shows ticked, and the user unticks it.
 - Told to the owner, with no objection: a tab with amounts whose headers aren't known is listed without a tick, so that nothing goes missing unseen.
+
+Recorded in spec 015 on the same day, and they change this feature:
+
+- Q: Should "Add" under a type filter add the hidden rows too? → A: No. When a filter is on, "Add" only clears the filter. The next press adds.
+- Q: How does the import ask before edited rows are lost? → A: With the app's existing discard sheet. Changing the tabs or the columns still drops the edits without asking.
+- Q: What do the lines say about details that can't be kept? → A: The sentences approved in spec 015.
 
 The drawings he approved are `import-tabs.png` and `import-no-amount.png`. They hold made-up names and are not in the repository. The words above the button in the second one are superseded by his later answer.
 
@@ -115,7 +123,8 @@ The bottom of the review is one button, "Add".
 
 1. **Given** ticked rows, **When** the review is open, **Then** the button says "Add" with no number, and there are no totals or counts above it.
 2. **Given** nothing is ticked, **When** the review is open, **Then** the button is disabled.
-3. **Given** the sheet's own total row differs from the rows being added, **When** the review is open, **Then** one line says so. Nothing shows when they agree.
+3. **Given** the sheet's own total row differs from the ticked rows and the ones already recorded, **When** the review is open, **Then** one line says so. Nothing shows when they agree.
+4. **Given** the review shows only the paid rows, **When** the user taps "Add", **Then** all the rows show and nothing is saved. The next press adds.
 
 ### Edge Cases
 
@@ -130,8 +139,10 @@ The bottom of the review is one button, "Add".
 - **A total row in some of the ticked tabs only**: no comparison with the sheet's total, since nothing adds up to it.
 - **Nuqta's own file**: its People and Occasions tabs are never listed. With no other tab added to it, no sheet opens.
 - **Only some occasions of Nuqta's own file are picked**: its people with no transactions aren't brought, as today.
-- **Nuqta's own file with a picked occasion that has no transactions**: "Add" stays enabled with no row ticked, as today, because the occasion itself will be added.
-- **A person with no amount whose row has a note**: the note goes into the person's notes, unless it is longer than the app keeps.
+- **Nuqta's own file with a new, picked occasion that the file has with no transactions**: "Add" stays enabled with no row ticked, because the occasion itself will be added. An occasion whose transactions are all left out isn't made.
+- **Nuqta's own Transactions tab left unticked**, beside tabs the user added: its people with no transactions aren't brought, and only the occasions of the ticked rows are offered.
+- **A person with no amount whose row has a note**: the note goes into the person's notes. One over 500 characters, or a name over 100, waits under "Need fixing", unless the person is in the notebook already.
+- **Several total rows in one tab**: the subtotals are added up, unless the last one is already the whole tab's.
 - **Another currency, a negative or an unreadable amount**: still "Need fixing". It isn't "no amount".
 
 ## Requirements _(mandatory)_
@@ -163,8 +174,11 @@ The bottom of the review is one button, "Add".
 - **FR-015**: A person MUST appear once in the group, and not at all when another row of the file gives them an amount.
 - **FR-016**: The pen MUST let the user give them an amount, and MUST let them change the name without one.
 - **FR-017**: Lines above the table in a sheet with no headers MUST start unticked when they would come in as people.
-- **FR-018**: The button MUST say only "Add". The totals, the counts, the new occasions and the "matches the total" line MUST go. The warning that the sheet's total row differs MUST stay.
+- **FR-018**: The button MUST say only "Add". The totals, the counts, the new occasions and the "matches the total" line MUST go. The warning that the sheet's total row differs MUST stay, and MUST count rows already in the notebook as part of the sheet's total. With a type filter on, "Add" MUST only clear the filter.
 - **FR-019**: The result MUST count people with no amount as added or skipped, like the other rows.
+- **FR-023**: The people and occasions of Nuqta's own file MUST come only with its Transactions tab.
+- **FR-024**: A new person's phone, relationship or notes that the app can't keep MUST be left out, and the person's row MUST say so. The same goes for a new occasion's date or notes, under its name.
+- **FR-025**: Leaving the import, or picking another file, MUST ask first when a row was edited and not added.
 
 **Everywhere**
 

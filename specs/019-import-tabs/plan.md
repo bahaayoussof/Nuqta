@@ -6,7 +6,9 @@
 
 ## Summary
 
-`workbookTables` returns every tab worth listing in place of the first one. A new pure file, `tabs.ts`, says what each tab is (data, summary, unmatched), groups the ticked ones by their headers, and builds one review from all of them. The screen gains one bottom sheet, the columns step draws one list per group, and the review gains a last group for people with no amount. Saving doesn't change: those people go through the path that already adds people with no transactions.
+`workbookTables` returns every tab worth listing in place of the first one. A new pure file, `tabs.ts`, says what each tab is (data, summary, unmatched), groups the ticked ones by their headers, and builds one review from all of them. The screen gains one bottom sheet, the columns step draws one list per group, and the review gains a last group for people with no amount. Those people are saved through the path that already adds people with no transactions.
+
+The fixes of spec 015's 17 findings came after this plan, in `0d07f64` and `e02cbaf`. They are listed below and in Phase 8 of [tasks.md](tasks.md).
 
 ## Technical Context
 
@@ -26,7 +28,7 @@
 
 **Constraints**: no connection needed; JavaScript only, so that it can go out as a quick update on 1.2.0; no record contents or tab names in an error.
 
-**Scale/Scope**: 3 new files, 7 changed files, 1 screen
+**Scale/Scope**: 5 new source files, 11 changed source files and both languages' texts, 1 screen
 
 ## Constitution Check
 
@@ -75,19 +77,27 @@ src/features/sheetImport/
 ├── workbookTables.ts          # returns every tab to choose from
 ├── ColumnsStep.tsx            # one list per group of tabs
 ├── ReviewStep.tsx             # the new row; the footer without its words
-├── EditItemSheet.tsx          # an amount is optional for a person with no amount
-└── ChooseOccasionsSheet.tsx   # uses TickMark
-src/app/(app)/sheet-import.tsx # wires the sheet, the groups and the button
+├── EditItemSheet.tsx          # an amount is optional for a person with no amount; an unread date is empty
+├── ChooseOccasionsSheet.tsx   # uses TickMark; says what a new occasion goes without
+├── occasions.ts               # only the occasions worth making
+└── xlsxReader.ts              # other currencies, odd dates and the 1904 setting
+src/services/sheetImport/
+├── personDetails.ts           # NEW: what of a person's details the app can keep
+├── recordedKey.ts             # NEW: tells a recorded transaction apart
+└── sheetImportRepository.ts   # uses both, and takes only types from the feature
+src/lib/search.ts              # `foldLabel` moves here
+src/app/(app)/sheet-import.tsx # wires the sheet, the groups, the button and the discard sheet
 src/i18n/locales/{ar,en}/settings.json
 
 tests/unit/sheetImport/tabs.test.ts                    # NEW
+tests/unit/sheetImport/findings.test.ts                # NEW: spec 015's findings
 tests/unit/sheetImport/{plan,handmadeFiles,importSheet,editItemSheet}.test.*
 tests/integration/settings/sheet-import-screen.test.tsx
 tests/fixtures/sheetImport/handmade-tabs.xlsx          # NEW
 tests/fixtures/sheetImport/handmade-no-amount.xlsx     # NEW
 ```
 
-**Structure Decision**: the existing layers. The rules are pure functions in `src/features/sheetImport/`, and the repository isn't changed.
+**Structure Decision**: the existing layers. The rules are pure functions in `src/features/sheetImport/`, and the repository writes what they give it, in one transaction as before.
 
 ## How it runs
 
@@ -95,7 +105,7 @@ tests/fixtures/sheetImport/handmade-no-amount.xlsx     # NEW
 2. **Continue**: more than one listed tab opens the sheet. One goes straight on.
 3. **Columns**: the ticked tabs are grouped by headers. A group that was there before keeps its columns.
 4. **Review**: each tab gives its rows with its group's columns. They are joined in the file's order, repeated people with no amount are dropped, and Nuqta's own people with no transactions come last.
-5. **Add**: the ticked transactions as today, and the ticked people through the existing `alone` list.
+5. **Add**: under a type filter it only clears the filter. Then the ticked transactions as today, and the ticked people through the existing `alone` list.
 
 ## Complexity Tracking
 

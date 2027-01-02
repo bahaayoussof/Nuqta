@@ -86,8 +86,20 @@ description: 'Task list for 019 Import every tab, and people with no amount'
 - [x] T019 `npm run typecheck`, `npm run lint`, `npm test`, and the native fingerprint against 1.2.0
 - [ ] T020 [quickstart.md](quickstart.md) on a phone, by the phone tester
 
+---
+
+## Phase 8: Spec 015's findings
+
+The review of the whole import found 17 problems. The owner asked for all of them to be fixed on this branch before the merge. The numbers are those of spec 015, on the branch `feature/015-sheet-import`.
+
+- [x] T021 [P] Reading the file: currencies in `src/features/sheetImport/xlsxReader.ts`, odd date cells, the 1904 setting, years as headers in `plan.ts`, and Nuqta's People tab in `workbookTables.ts` (Findings 2, 5, 7, 8, 16)
+- [x] T022 The review in `src/features/sheetImport/plan.ts`, `EditItemSheet.tsx` and `src/app/(app)/sheet-import.tsx`: an unread date, the user's own tick, the filter, the total row, and the discard sheet (FR-018, FR-025; Findings 1, 3, 4, 11, 12)
+- [x] T023 Nuqta's own file in `src/features/sheetImport/tabs.ts`, `workbookTables.ts` and `occasions.ts`: people and occasions only with their tab, details that follow a corrected name, no empty occasions (FR-023; Findings 6, 9, 10)
+- [x] T024 The approved sentences for what is left out and for "Needs fixing", in `src/i18n/locales/{ar,en}/settings.json`, `src/services/sheetImport/personDetails.ts`, `ReviewStep.tsx` and `ChooseOccasionsSheet.tsx` (FR-024; Findings 13, 14, 15, 17)
+- [x] T025 Tests in `tests/unit/sheetImport/findings.test.ts`, `tests/unit/sheetImport/editItemSheet.test.tsx` and `tests/integration/settings/sheet-import-screen.test.tsx`
+
 ## Dependencies
 
 - T002 comes before everything after Phase 2. T005 and T006 come before T008 to T012.
 - US2 needs US1. US3 and US4 need only Phase 2, but they change the same screen as US1, so they follow it.
-- T020 needs the pushed branch.
+- T021 to T025 came after T019. T020 needs all of them and the pushed branch.

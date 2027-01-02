@@ -23,3 +23,5 @@ No new build is needed: the change is TypeScript only. The files are in `tests/f
 7. **Add**, then open People. Expected: the others are there, settled, with no transactions.
 8. **Again**: import the same file. Expected: those people can't be ticked, and say they are already in Nuqta.
 9. **One tab**: import `handmade-total.xlsx`. Expected: no tab sheet.
+10. **Filter**: in the review, show only the paid rows and tap "Add". Expected: all the rows show and nothing is saved. Tap again. Expected: they are added.
+11. **Leaving**: edit a row, then go back to the first step and out. Expected: a sheet asks first.
