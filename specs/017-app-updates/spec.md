@@ -70,7 +70,7 @@ Releases published on GitHub: 1.0.0 (2026-12-18), 1.0.1 (2026-12-21), 1.1.0 (202
 
 ### Session 2027-01-02
 
-The owner approved this spec with the suggested answers. Except for the GitHub setting, these are rules or later changes. The app's code has not changed.
+The owner approved this spec with the suggested answers. Except for the GitHub setting, these are rules or later changes. The app's code changed only for Findings 2 to 6 (#211, see below).
 
 - Q: Should publishing a quick update wait for the owner's approval? → A: Yes. The owner set it up on GitHub the same day. Checked with `gh`: the `ota-release` environment has the owner as required reviewer, administrators can't bypass it, and only `master`, `release/*` and `hotfix/*` may use it. No run has gone through it yet, and older branches can still avoid it (Finding 1).
 - Q: How should a bad quick update be undone? → A: Publish a fixed or earlier version as a new quick update. Returning phones to the APK's own code is a second way on phones that have the fix of Finding 2 (#211). On 1.2.0 it also takes away the quick updates published since, so the first way stays the better one.
@@ -99,6 +99,7 @@ A user opens Nuqta. A quick update downloads in the background, and the app is o
 5. **Given** a downloaded update, **When** the user leaves from a form or another pushed screen, **Then** nothing restarts. It waits for the next time they leave from a tab.
 6. **Given** a downloaded update, **When** the app is closed first, **Then** it opens on the update the next time.
 7. **Given** no connection, **When** the app checks, **Then** it says nothing.
+8. **Given** the app runs a quick update, **When** the owner returns phones to the APK's own code, **Then** the app takes that with no tap, and is on the APK's code after the user leaves from a tab and comes back (#211).
 
 ---
 
@@ -203,6 +204,7 @@ The owner publishes a quick update or a new version, and the process stops mista
 - **Version 1.0.0**: it can't install an APK. "Update" opens the file's link in the browser.
 - **Debug builds and Nuqta Dev**: no updates. Settings says "This build can't check for updates".
 - **Older versions**: a quick update for 1.2.0 doesn't reach 1.1.0 or 1.0.1. Each needed its own, from its own branch. They are offered the new APK instead. From now on only the newest version gets quick updates (see Clarifications).
+- **A quick update is withdrawn after its download failed**: the next check that gets an answer takes the failure away, and new versions are looked for again (#211).
 - **Clear data**: removes the downloaded quick update (#60). The app opens on the code inside the APK and updates again.
 
 ## Requirements _(mandatory)_
@@ -224,6 +226,7 @@ The owner publishes a quick update or a new version, and the process stops mista
 - **FR-008**: On a metered or unknown network it MUST download by itself only when its size is known and is 10 MB or less. Only files the phone doesn't have count.
 - **FR-009**: A download MUST offer "Try again" when it fails or takes more than 10 minutes. If it still arrives later, the app MUST use it.
 - **FR-010**: A downloaded quick update MUST be applied when the user leaves from one of the five tabs, when they tap "Restart" in Settings, when it arrives while they watch the sheet, or at the next start.
+- **FR-032**: An instruction to return to the APK's own code MUST be taken like a quick update: it has nothing to download, needs no tap on any network, and is applied as in FR-010. When the APK's own code is already running, it MUST change nothing (#211).
 
 **New versions**
 

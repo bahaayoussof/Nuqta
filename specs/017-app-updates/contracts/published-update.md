@@ -26,6 +26,8 @@
 | Message  | Starts with `OTA <version>.<count>: `. The workflow writes it                  | It isn't counted, and the next number may be used twice  |
 | Signing  | None                                                                           | See [research.md](../research.md), section 9             |
 
+Instead of an update, `eas update:roll-back-to-embedded` can publish an instruction to return to the APK's own code. Apps with #211 take it; those without it ignore it (spec, FR-032 and Finding 2).
+
 ## What the app sends
 
 | To     | When                                              | What                                                                                  |

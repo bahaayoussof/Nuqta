@@ -12,7 +12,7 @@
 | ------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `idle`        | Nothing to show                      | `large` or `downloading`, after a check finds an update                                                                                                                                         |
 | `large`       | Waits for a tap                      | `downloading`, on a tap or once on Wi-Fi                                                                                                                                                        |
-| `downloading` | Coming in                            | `ready`; `idle` when there was nothing newer after all; `failed`                                                                                                                                |
+| `downloading` | Coming in                            | `ready`; `idle` when there was nothing newer after all, or the APK's own code already runs; `failed`                                                                                            |
 | `ready`       | Applied on leaving, or at next start | The app restarts                                                                                                                                                                                |
 | `failed`      | Offers "Try again"                   | `downloading` or `large`, if the check still finds it; `ready`, if the late download arrives. `idle`, if the server answers that there is nothing newer; it stays when the check gets no answer |
 
@@ -24,7 +24,7 @@ It also keeps the time of the last check, whether that check got an answer, the 
 
 | State         | Meaning                       | Goes to                                                                                                                         |
 | ------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `idle`        | Nothing newer, or not checked | `available`; `downloaded` or `downloading` when an earlier download is found                                                    |
+| `idle`        | Nothing newer, or not checked | `available`; `downloaded` or `downloading` when an earlier download is found; `failed`, when that file can't be collected       |
 | `available`   | Offered                       | `downloading`, on a tap                                                                                                         |
 | `downloading` | Coming in, with a percent     | `downloaded`, `failed`                                                                                                          |
 | `downloaded`  | Waits for the install         | `installing`; `failed`, when the hash check or the permission fails                                                             |

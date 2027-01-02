@@ -4,25 +4,25 @@
 
 **Input**: Feature specification from `specs/017-app-updates/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `2dbe290`, not work to be done. The follow-up at the end belongs to other branches. The choices behind the code are in [research.md](research.md).
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `2dbe290`, not work to be done. Findings 2 to 6 were fixed afterwards in #211, and the lines they changed are updated. The rest of the follow-up at the end belongs to other branches. The choices behind the code are in [research.md](research.md).
 
 ## Summary
 
 Two small state stores, one for quick updates (OTA) and one for new versions (APK), hold what the app knows. A component with no screen of its own runs the checks from the app's layout and applies what is ready when the user leaves. The Home sheet and the Settings row only show those stores. Installing an APK, and telling Wi-Fi from mobile data, need a local native module. Two GitHub workflows publish.
 
-| Topic                | How it works today                                                                                      | Where                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Quick updates        | `expo-updates` checks and downloads. Its own automatic check is off, so the app decides when            | `appUpdate.ts`, `app.config.ts`                         |
-| Which APKs fit       | The runtime is a fingerprint of the native side, without the version number                             | `app.config.ts`, `fingerprint.config.js`                |
-| Size before download | The app asks each new file for its size, because Expo's server doesn't give a total                     | `appUpdate.ts` (`updateDownloadSize`)                   |
-| New versions         | GitHub's list of releases, asked with an ETag so an unchanged list doesn't count against GitHub's limit | `apkUpdate.ts` (`check`, `pickRelease`)                 |
-| APK download         | Android's DownloadManager from 1.2.0; otherwise inside the app                                          | `apkUpdate.ts` (`fetchApk`), `modules/app-updater/`     |
-| Integrity            | SHA-256 worked out natively, compared with the release's `.sha256` file before every install            | `apkUpdate.ts` (`verifyApkFile`, `install`)             |
-| Install              | A PackageInstaller session. No screen on Android 12+ once the user has allowed Nuqta                    | `modules/app-updater/`                                  |
-| When to apply        | The app is in the background, on a tab, with no screen of its own open, and the backup queue is empty   | `UpdateRunner.tsx`, `systemScreen.ts`, `backupQueue.ts` |
-| Background notice    | A daily task that asks GitHub and posts one local notification per version                              | `updateCheckTask.ts`                                    |
-| What's new           | A list of texts per version, compared with the last version seen                                        | `whatsNew.ts`, `changelog.ts`                           |
-| Publishing           | One workflow for quick updates, one for new versions                                                    | `ota-update.yml`, `release.yml`                         |
+| Topic                | How it works today                                                                                                              | Where                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Quick updates        | `expo-updates` checks and downloads. Its own automatic check is off, so the app decides when                                    | `appUpdate.ts`, `app.config.ts`                                              |
+| Which APKs fit       | The runtime is a fingerprint of the native side, without the version number                                                     | `app.config.ts`, `fingerprint.config.js`                                     |
+| Size before download | The app asks each new file for its size, because Expo's server doesn't give a total                                             | `appUpdate.ts` (`updateDownloadSize`)                                        |
+| New versions         | GitHub's list of releases, asked with an ETag so an unchanged list doesn't count against GitHub's limit                         | `apkUpdate.ts` (`check`, `pickRelease`)                                      |
+| APK download         | Android's DownloadManager from 1.2.0; otherwise inside the app                                                                  | `apkUpdate.ts` (`fetchApk`), `modules/app-updater/`                          |
+| Integrity            | SHA-256 worked out natively, compared with the release's `.sha256` file before every install                                    | `apkUpdate.ts` (`verifyApkFile`, `install`)                                  |
+| Install              | A PackageInstaller session. No screen on Android 12+ once the user has allowed Nuqta                                            | `modules/app-updater/`                                                       |
+| When to apply        | The app is in the background, on a tab, with no screen of its own open and no export being saved, and the backup queue is empty | `UpdateRunner.tsx`, `systemScreen.ts`, `unfinishedWork.ts`, `backupQueue.ts` |
+| Background notice    | A daily task that asks GitHub and posts one local notification per version                                                      | `updateCheckTask.ts`                                                         |
+| What's new           | A list of texts per version, compared with the last version seen                                                                | `whatsNew.ts`, `changelog.ts`                                                |
+| Publishing           | One workflow for quick updates, one for new versions                                                                            | `ota-update.yml`, `release.yml`                                              |
 
 ## Technical Context
 
@@ -100,7 +100,8 @@ src/features/updates/
 src/content/changelog.ts                        # what each version brought
 src/services/notifications/updateCheckTask.ts   # the daily check
 src/features/notifications/NotificationsRunner.tsx   # a tap on the notification
-src/lib/systemScreen.ts, src/lib/devApp.ts, src/lib/timeout.ts
+src/lib/systemScreen.ts, unfinishedWork.ts, devApp.ts, timeout.ts
+src/services/sheetExport/sheetExportService.ts  # marks an export as unfinished work
 src/app/(app)/_layout.tsx, about.tsx, (tabs)/index.tsx, (tabs)/settings.tsx
 modules/app-updater/                            # native: install, hash, network, downloads
 
@@ -119,7 +120,9 @@ tests/integration/start/            # whats-new
 
 ## How the main flows run
 
-**Quick update**: check → size, unless on Wi-Fi → download, or wait for a tap → ready → the user leaves from a tab → the backup ends → still away? → restart.
+**Quick update**: check → size, unless on Wi-Fi → download, or wait for a tap → ready → the user leaves from a tab → the backup ends → still away? → restart. Leaving while an export is being saved doesn't count; the next leave does.
+
+**Return to the APK's own code**: the check carries its own mark (`isRollBackToEmbedded`) → recorded, with nothing to download → ready → applied like a quick update. When the APK's own code is already running, it ends there.
 
 **New version**: the quick-update side is idle → ask GitHub → offer → tap → download → hash → install, at once if the sheet is still open, or the next time the user leaves from a tab. When Android has to ask, it is at once or from the sheet.
 
