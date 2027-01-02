@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/016-sheet-export/spec.md`, approved by the owner on 2027-01-02.
 
-> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `16be84a`, not work to be done. The only open work is the follow-up at the end, which belongs to other branches.
+> **Retroactive plan.** The feature was built before this plan. It describes how the code works on `master` at `16be84a`, not work to be done. The only open work is the follow-up at the end, which belongs to other branches. The choices behind the code are in [research.md](research.md).
 
 ## Summary
 
@@ -57,7 +57,7 @@ The export reads every record from the notebook, arranges them as tables, writes
 
 ## Constitution Check
 
-_Checked on 2027-01-02 against constitution 2.2.0, after the fact._
+_Checked on 2027-01-02 against constitution 2.2.0, after the fact, and again after the documents below were written. The result was the same. The two principles not met are explained in Complexity Tracking._
 
 | Principle               | Status                | Notes                                                                                                                                                       |
 | ----------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,11 +79,14 @@ _Checked on 2027-01-02 against constitution 2.2.0, after the fact._
 ```text
 specs/016-sheet-export/
 ├── spec.md
-├── plan.md      # this file
+├── plan.md                  # this file
+├── research.md              # the technical choices and their sources
+├── data-model.md            # what is read, kept and shown
+├── contracts/workbook.md    # the exported file, tab by tab
+├── quickstart.md            # how to check it
+├── checklists/export.md     # for the reviewer
 └── tasks.md
 ```
-
-`research.md`, `data-model.md`, `contracts/` and `quickstart.md` were not written. The reasons and the file's layout are in the spec, and the storage and errors are in this plan.
 
 ### Source Code (repository root)
 
@@ -143,7 +146,7 @@ None of them is reported to Sentry (Finding 8).
 
 ## Follow-up (not part of this branch)
 
-These are the owner's decisions of 2027-01-02. They are listed in [tasks.md](tasks.md), and how to do each one is not decided here.
+These are the owner's decisions of 2027-01-02. The fixes are tasks T020 to T024 in [tasks.md](tasks.md), and how to do each one is not decided here.
 
 - **One pull request**: findings 1, 2 and 3.
 - **Another pull request**: findings 5 and 6. Finding 5 changes the policy inside the app only. The web page waits until before the app is published on Google Play, so until then the two will differ. The note at the top of `privacyPolicy.ts`, which says to change them together, must allow for that.

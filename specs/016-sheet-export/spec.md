@@ -16,7 +16,7 @@ The export saves the whole notebook as one Excel file (`.xlsx`) in a folder the 
 
 **In scope**: the "Export to a sheet" row in Settings, choosing and remembering the folder, what the file holds, the saving, saved and failed sheets, and sharing or opening the file.
 
-**Out of scope**: how the import reads a file (spec 015), the Google Drive backup (spec 013), and the "save a copy" offered when the notebook does not open. That last one saves the notebook's own file, not a sheet.
+**Out of scope**: how the import reads a file (spec 015, not on `master` yet), the Google Drive backup (spec 013), and the "save a copy" offered when the notebook does not open. That last one saves the notebook's own file, not a sheet.
 
 ### Pull requests covered
 
@@ -58,8 +58,7 @@ The owner reviewed this spec and answered its open questions. The first three an
 - Q: Should the "Delete account" sheet mention exported files? → A: Later change: keep the files where the user saved them, and add a line that says so.
 - Q: Should the file name its currency? → A: Later change: yes, but not in the column headers, because the import recognises the columns by them.
 - Q: Does a folder picked from Downloads show its real name in 1.2.0? → A: Not confirmed. The phone test of 1.2.0 exported to Documents only. The phone tester will check a folder inside Downloads before the next release (Open question 1).
-- Findings 1, 2 and 3 are to be fixed later in one pull request, and findings 5 and 6 in another. For finding 5, only the policy inside the app changes then. Its web page waits until before the app is published on Google Play.
-- Finding 4 stays open, and will be decided together with the import's fixes. The other findings stay listed, with no fix planned.
+- Q: Which findings will be fixed, and when? → A: Later, not here. Findings 1, 2 and 3 in one pull request, and findings 5 and 6 in another. For finding 5, only the policy inside the app changes then; its web page waits until before the app is published on Google Play. Finding 4 stays open, and will be decided together with the import's fixes. The other findings stay listed, with no fix planned.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -132,12 +131,12 @@ The user wants another folder, or the save failed and they need a way forward.
 
 ### Edge Cases
 
-- **Closing the folder picker** after "Change" leaves the saved sheet as it was. After a failure it does not work well (Findings 1 and 2).
+- **Closing the folder picker** after "Change" leaves the saved sheet as it was. After a failure the sheet wrongly says it is saving, and in one case it can't be closed (Findings 1 and 2).
 - **Two people with the same name** have a row each on the People tab. On the Transactions tab only their relationship and phone can tell them apart (Finding 4).
 - **Two occasions with the same name and date** are numbered on both tabs, oldest first. The number column is there only when this happens.
 - **A deleted person whose transactions were kept** still appears by name, with no other details.
 - **A phone number** of the phone's own country is written the local way, and any other in the international way.
-- **A folder Android gives no name for** shows the last part of its address, which may be a number. The top folder of the phone's storage shows as "The folder you picked".
+- **A folder Android gives no name for** shows the last part of its address, which may be a number. Whether a folder picked from Downloads shows its real name is not confirmed on a phone (Open question 1). The top folder of the phone's storage shows as "The folder you picked".
 - **Changing the app's language** changes the next file. Files already saved stay as they are.
 - **With "remove animations" on**, nothing moves or fades. The steps still take their time.
 - **A build without Android's share module** has no "Share" button.
@@ -156,13 +155,13 @@ The user wants another folder, or the save failed and they need a way forward.
 **Folder and file name**
 
 - **FR-005**: The first export MUST ask for a folder with Android's own picker. The app MUST remember a folder once a save in it works, and later exports MUST use it without asking.
-- **FR-006**: When saving in the remembered folder fails, the app MUST forget it and ask for a folder.
+- **FR-006**: When saving in the remembered folder fails, the app MUST forget it and ask for a folder. (Finding 3: it does this for any failure, and gives no reason.)
 - **FR-007**: The file MUST be named "دفتر النقطة" or "Nuqta notebook", then the day's date (`2026-12-25`) and `.xlsx`. It MUST NOT replace an existing file.
 - **FR-008**: The app MUST NOT restart itself for an update while the folder picker or Android's share sheet is open.
 
 **What the file holds**
 
-- **FR-009**: The file MUST hold every person, transaction and occasion that is not deleted, as they are at the moment of saving.
+- **FR-009**: The file MUST hold every person, transaction and occasion that is not deleted, as they are at the moment of saving. The one exception is a deleted person whose transactions were kept: the file gives their name and no other details.
 - **FR-010**: Tab names, headers, the date format and the file name MUST follow the app's language. What the user wrote MUST stay as written, apart from spaces at its ends.
 - **FR-011**: The Transactions tab MUST have one row per transaction: name, date, received, paid, occasion, notes, relationship and phone. Rows MUST be grouped by person in name order, oldest first.
 - **FR-012**: The People tab MUST have one row per person: name, relationship, phone, number of transactions, total received, total paid and notes. A totals row MUST come last. It MUST NOT give a net figure.
@@ -176,7 +175,7 @@ The user wants another folder, or the save failed and they need a way forward.
 
 - **FR-018**: While saving, a sheet MUST show three steps: gathering the transactions, making the file, and saving it in the folder. It MUST NOT be closable until the result shows. (Finding 1 is the case where no result comes.)
 - **FR-019**: After saving, the sheet MUST show the file's name and folder, with "Share", "Open the file" and a small "Change" for the folder.
-- **FR-020**: After a failure, the sheet MUST say that the file wasn't saved, name the folder when its name is known, and offer "Try again" in the same folder and "Pick another folder". When the folder picker itself failed, it MUST offer only "Pick another folder".
+- **FR-020**: After a failure, the sheet MUST say that the file wasn't saved, name the folder when its name is known, and offer "Try again" in the same folder and "Pick another folder". If that folder is gone, "Try again" MUST open the folder picker. When the folder picker itself failed, it MUST offer only "Pick another folder".
 - **FR-021**: A screen reader MUST announce that it is saving, then the result, but not each step.
 
 **Share, open and privacy**
@@ -206,7 +205,7 @@ These outcomes were written from the finished feature. No targets were recorded 
 
 ## Assumptions
 
-- All amounts are in Egyptian pounds. The file does not name the currency.
+- All amounts are in Egyptian pounds. The file does not name the currency (see Clarifications for the later change).
 - The user wants the whole notebook. There is no choice of people, dates or occasions.
 - The file is not protected. Anyone who can open it can read it.
 - The file is for reading and moving records. The Drive backup remains the full copy: the file leaves out the notebook's name and the app's settings.
