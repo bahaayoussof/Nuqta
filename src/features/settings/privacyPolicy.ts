@@ -7,7 +7,7 @@ import type { PrivacyPolicy } from './privacyPolicyTypes';
 export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   ar: {
     title: 'سياسة الخصوصية لتطبيق نُقْطَة',
-    effective: 'تاريخ السريان: 27 ديسمبر 2026',
+    effective: 'تاريخ السريان: 2 يناير 2027',
     intro: [
       {
         kind: 'p',
@@ -145,7 +145,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: 'نُقْطَة تطبيق عام لتسجيل النقوط، ولا يستهدف الأطفال. وبما أن التطبيق لا يرسل إلينا اسم مستخدمه ولا دفتره، فلا نجمع عمدًا أي بيانات تعرّف بطفل.',
+            text: 'نُقْطَة تطبيق عام لتسجيل النقوط، ولا يستهدف الأطفال. التطبيق لا يرسل إلينا دفتر مستخدمه، ولا اسمه إلا مكتوبًا في رسالة تواصل يرسلها المستخدم بنفسه، ولا نجمع عمدًا أي بيانات تعرّف بطفل.',
           },
         ],
       },
@@ -163,7 +163,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك وما كتبته وأي صور أرفقتها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
+            text: 'صفحة التواصل في التطبيق لا ترسل شيئًا بنفسها: تفتح تطبيق البريد على موبايلك برسالة موجهة إلى baha2.youssef@gmail.com. لا تُرسل الرسالة إلا إذا أرسلتها أنت من تطبيق البريد، وعندها يصلنا عنوان بريدك، والاسم المكتوب في الرسالة (يملؤه التطبيق من دفترك أو حساب Google، ويمكنك تغييره أو مسحه)، وما كتبته، وأي صور أرفقتها كما اخترتها، بما في ملفاتها من تفاصيل مثل تاريخ التصوير، وإصدار التطبيق، ورقم التحديث السريع الذي يعمل به، وأول 8 خانات من معرّفه، وإصدار أندرويد على موبايلك. ما عدا التفاصيل المخفية داخل ملفات الصور، كل ذلك مكتوب في الرسالة أو مرفق بها، فتراه قبل أن ترسلها. نستخدم هذه الرسائل للرد عليك فقط، ولا نشاركها مع أحد، ويمكنك أن تطلب منا حذفها.',
           },
         ],
       },
@@ -180,7 +180,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   },
   en: {
     title: 'Nuqta Privacy Policy',
-    effective: 'Effective date: 27 December 2026',
+    effective: 'Effective date: 2 January 2027',
     intro: [
       {
         kind: 'p',
@@ -321,7 +321,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: "Nuqta is a general app for recording gift money and isn't directed at children. Since the app doesn't send us its user's name or notebook, we don't knowingly collect anything that identifies a child.",
+            text: "Nuqta is a general app for recording gift money and isn't directed at children. The app never sends us its user's notebook, and sends their name only inside a support message that the user sends themselves. We don't knowingly collect anything that identifies a child.",
           },
         ],
       },
@@ -339,7 +339,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
         blocks: [
           {
             kind: 'p',
-            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, what you wrote and any photos you attached. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
+            text: "The app's contact page doesn't send anything itself. It opens your phone's email app with a message addressed to baha2.youssef@gmail.com. The message goes only if you send it from your email app, and then we receive your email address, the name in the message (the app fills it in from your notebook or Google account, and you can change or clear it), what you wrote, any photos you attached as you picked them, with the details their files hold, such as the date they were taken, the app's version, the number of the quick update it runs and the first 8 characters of its id, and your phone's Android version. Apart from the details hidden inside photo files, all of it is written in the message or attached to it, so you see it before you send. We use these messages only to reply to you, we don't share them, and you can ask us to delete them.",
           },
         ],
       },

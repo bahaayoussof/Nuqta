@@ -2,18 +2,20 @@ import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Platform, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '@/components/AppHeader';
 import { BottomSheet } from '@/components/BottomSheet';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { FormGroup } from '@/components/FormGroup';
 import { FormScreen } from '@/components/FormScreen';
 import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextInput } from '@/components/TextInput';
 import { Toast, ToastOverlay } from '@/components/Toast';
+import { phoneSystem } from '@/lib/phoneSystem';
 import { withSystemScreen } from '@/lib/systemScreen';
 import {
   componentSize,
@@ -26,16 +28,21 @@ import {
 } from '@/theme/tokens';
 import { useLinkedAccount } from '@/features/backup/useBackup';
 import { useProfile } from '@/features/profile/useProfile';
+import { deletePickedCopies } from '@/features/support/pickedImages';
 import {
   buildSupportDraft,
   SUPPORT_KINDS,
+  supportCopyText,
   supportKindLabel,
   type SupportKind,
 } from '@/features/support/supportEmail';
+import { runningOtaNumber, runningUpdate } from '@/features/updates/runningUpdate';
+import { useLeaveGuard, useReportDirty } from '@/hooks/useLeaveGuard';
 import { useTimedFlag } from '@/hooks/useTimedFlag';
 import {
   sendSupportMessage,
   SUPPORT_EMAIL,
+  type SupportDraft,
   type SupportSendResult,
 } from '@/services/support/supportSender';
 
@@ -46,6 +53,11 @@ const MAX_IMAGES = 5;
  * the Google account's, editable), the message and an optional picture. Sending hands a prefilled
  * mail to the phone's mail app (`supportSender`); the user presses Send there. Pushed on the
  * `(app)` stack, so no tab bar.
+ *
+ * Spec 022: on Android the form can't know whether the mail left, so the message and the photos
+ * stay after the mail app (DC-001). Closing with something typed or picked asks first, as the other
+ * forms do (DC-005). The app's copies of picked photos are deleted when a photo is removed and when
+ * the form closes, not on the way back from the mail app, which may still be reading them (DC-006).
  */
 export default function SupportScreen() {
   const styles = useStyles();
@@ -63,7 +75,8 @@ export default function SupportScreen() {
   const [messageError, setMessageError] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [sending, setSending] = useState(false);
-  const [noMailApp, setNoMailApp] = useState(false);
+  // The mail that no app could open, kept so the sheet can copy all of it (DC-004).
+  const [unsentDraft, setUnsentDraft] = useState<SupportDraft | null>(null);
   const [result, setResult] = useState<Exclude<SupportSendResult, 'cancelled' | 'unavailable'>>();
   const [resultVisible, showResult] = useTimedFlag();
   const [copiedVisible, showCopied] = useTimedFlag();
@@ -71,6 +84,29 @@ export default function SupportScreen() {
 
   const savedName = profile.displayName?.trim() || account?.name?.trim() || '';
   const name = typedName ?? savedName;
+
+  const guard = useLeaveGuard(() => router.back());
+  const dirty = message.trim() !== '' || imageUris.length > 0;
+  useReportDirty(dirty, guard.onDirtyChange);
+
+  // Whatever is still picked when the form goes, by ✕, back or "Close without saving".
+  const imageUrisRef = useRef(imageUris);
+  useEffect(() => {
+    imageUrisRef.current = imageUris;
+  }, [imageUris]);
+  useEffect(() => () => deletePickedCopies(imageUrisRef.current), []);
+
+  const version = Constants.expoConfig?.version ?? '';
+  const context = useMemo(() => {
+    const running = runningUpdate();
+    const system = phoneSystem();
+    return {
+      appVersion: version,
+      update: running ? `${runningOtaNumber(version)} (${running.id.slice(0, 8)})` : null,
+      os: system.os,
+      osVersion: system.version,
+    };
+  }, [version]);
 
   const pickImage = async () => {
     const remaining = MAX_IMAGES - imageUris.length;
@@ -93,7 +129,11 @@ export default function SupportScreen() {
   };
 
   const removeImage = (index: number) => {
-    setImageUris((prev) => prev.filter((_, i) => i !== index));
+    const removed = imageUris[index];
+    const rest = imageUris.filter((_, i) => i !== index);
+    setImageUris(rest);
+    // The same photo can be picked twice: its copy goes only when no tile shows it.
+    if (removed && !rest.includes(removed)) deletePickedCopies([removed]);
   };
 
   const send = async () => {
@@ -103,33 +143,33 @@ export default function SupportScreen() {
       return;
     }
     setSending(true);
-    const draft = buildSupportDraft(
-      t,
-      { kind, name, message, imageUris },
-      {
-        appVersion: Constants.expoConfig?.version ?? '',
-        os: Platform.OS === 'ios' ? 'iOS' : 'Android',
-        osVersion: String(Platform.Version),
-      },
-    );
+    const draft = buildSupportDraft(t, { kind, name, message, imageUris }, context);
     const outcome = await sendSupportMessage(draft);
     setSending(false);
     if (outcome === 'unavailable') {
-      setNoMailApp(true);
+      setUnsentDraft(draft);
     } else if (outcome !== 'cancelled') {
       setResult(outcome);
       showResult();
+      // Only iOS can say the mail left. Android keeps everything (DC-001).
       if (outcome === 'sent') {
+        deletePickedCopies(imageUris);
         setMessage('');
         setImageUris([]);
       }
     }
   };
 
-  const copyEmail = async () => {
-    await Clipboard.setStringAsync(SUPPORT_EMAIL).catch(() => undefined);
-    setNoMailApp(false);
-    showCopied();
+  const copyMessage = async () => {
+    const draft = unsentDraft;
+    setUnsentDraft(null);
+    if (!draft) return;
+    try {
+      await Clipboard.setStringAsync(supportCopyText(t, draft));
+      showCopied();
+    } catch {
+      // Nothing was copied, so nothing says it was.
+    }
   };
 
   const resultMessage =
@@ -154,7 +194,7 @@ export default function SupportScreen() {
       <AppHeader
         variant="form"
         title={t('settings:support.title')}
-        onClose={() => router.back()}
+        onClose={guard.close}
         closeAccessibilityLabel={t('settings:support.close')}
       />
       {/* Below the header, so the toast shows at the top like every other screen. */}
@@ -251,17 +291,18 @@ export default function SupportScreen() {
         </FormScreen>
 
         <BottomSheet
-          visible={noMailApp}
+          visible={unsentDraft !== null}
           title={t('settings:support.noMailTitle')}
           message={t('settings:support.noMailBody', { email: SUPPORT_EMAIL })}
           closeAccessibilityLabel={t('settings:support.ok')}
           cancelLabel={t('settings:support.ok')}
-          onClose={() => setNoMailApp(false)}
+          onClose={() => setUnsentDraft(null)}
           primaryAction={{
-            label: t('settings:support.copyEmail'),
-            onPress: () => void copyEmail(),
+            label: t('settings:support.copyMessage'),
+            onPress: () => void copyMessage(),
           }}
         />
+        <DiscardSheet {...guard.sheet} />
 
         <ToastOverlay>
           <Toast

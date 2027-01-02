@@ -1,5 +1,5 @@
 import * as MailComposer from 'expo-mail-composer';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 /** Where support messages go: the developer's own inbox. */
 export const SUPPORT_EMAIL = 'baha2.youssef@gmail.com';
@@ -13,8 +13,9 @@ export interface SupportDraft {
 }
 
 /**
- * - `sent`: the mail app says the user sent it (iOS).
- * - `opened`: the mail app took the message; the user finishes sending there (Android cannot tell).
+ * - `sent`: the mail app says the user sent it (iOS only).
+ * - `opened`: the mail app took the message; the user finishes sending there. Always the answer on
+ *   Android, which cannot tell (spec 022 Finding 1).
  * - `openedWithoutImage`: only a plain mail link worked, so the picture is not attached.
  * - `cancelled`: the user closed the mail app without sending.
  * - `unavailable`: no mail app on the phone.
@@ -35,6 +36,10 @@ export async function sendSupportMessage(draft: SupportDraft): Promise<SupportSe
         body: draft.body,
         attachments: draft.imageUris.length > 0 ? draft.imageUris : undefined,
       });
+      // Android's mail library answers "sent" as soon as the mail app, or the list of mail apps,
+      // closes, even when the user only went back (MailComposerModule.kt, OnActivityResult). Only
+      // iOS knows, so on Android the message stays in the form and the user is told to check.
+      if (Platform.OS === 'android') return 'opened';
       if (status === MailComposer.MailComposerStatus.SENT) return 'sent';
       if (status === MailComposer.MailComposerStatus.CANCELLED) return 'cancelled';
       return 'opened';

@@ -1,12 +1,13 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Platform, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { foundBackupWords } from '@/features/backup/foundBackup';
 import { backupActionErrorKey, useBackupActions } from '@/features/backup/useBackup';
 import { LATEST_RELEASE_URL } from '@/lib/links';
+import { phoneSystem } from '@/lib/phoneSystem';
 import { exportStoreFiles } from '@/services/db/dbFiles';
 import { STORE_FILE } from '@/services/db/localStore';
 import { reportError } from '@/services/diagnostics/sentry';
@@ -69,7 +70,8 @@ export function RecoveryActions({
       body: t('backup:store.mail', {
         state,
         version: Constants.expoConfig?.version ?? '',
-        os: String(Platform.Version),
+        // Android's own version, such as 15, not its internal number 35 (spec 022 DC-007).
+        os: phoneSystem().version,
       }),
       imageUris: [],
     });
