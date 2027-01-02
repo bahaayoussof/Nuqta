@@ -378,6 +378,7 @@
     "body": "This deletes your account, your backups on Google Drive and all your data on this device. The app will start over from the beginning.",
     "bodyDeviceOnly": "This deletes all your data on this device. The app will start over from the beginning.",
     "irreversible": "This can't be undone.",
+    "driveStays": "If you have a backup on Google Drive, it will stay there. To delete it, link your account first.",
     "hold": "Delete account",
     "holdHint": "Keep holding the delete button until it fills.",
     "a11yHint": "Deletes your account and all your data for good.",
