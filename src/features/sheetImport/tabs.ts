@@ -1,3 +1,5 @@
+import { droppedDetails, type PersonDetail } from '@/services/sheetImport/personDetails';
+
 import {
   addTotals,
   buildReview,
@@ -8,7 +10,9 @@ import {
   type ImportItem,
   isTotalLabel,
   readAmount,
+  type ReviewContext,
   type ReviewData,
+  type ReviewEntry,
   settledItem,
   type SheetTable,
 } from './plan';
@@ -276,4 +280,31 @@ export function settledPeople(
       notes: (item.person ? null : details?.notes) ?? (item.note.trim() || null),
     };
   });
+}
+
+/**
+ * The details of Nuqta's own file that a new person is added without, by the row that says so: the
+ * first ticked one of theirs among the rows shown.
+ */
+export function droppedByRow(
+  entries: readonly ReviewEntry[],
+  people: PeopleDetails | null,
+  { existing, mode }: ReviewContext,
+): ReadonlyMap<string, readonly PersonDetail[]> {
+  const byRow = new Map<string, readonly PersonDetail[]>();
+  if (!people) return byRow;
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (entry.kind === 'heading' || !entry.state.ticked) continue;
+    const { item } = entry;
+    const key = foldLabel(item.name);
+    if (seen.has(key) || (mode === 'add' && existing.has(key))) continue;
+    seen.add(key);
+    const details = item.person ?? people.get(key);
+    if (!details) continue;
+    // The notes of someone from the People tab are the row's own note, checked there.
+    const dropped = droppedDetails(details).filter((d) => !(item.person && d === 'notes'));
+    if (dropped.length > 0) byRow.set(item.id, dropped);
+  }
+  return byRow;
 }

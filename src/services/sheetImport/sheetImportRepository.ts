@@ -3,35 +3,13 @@ import { randomUUID } from 'expo-crypto';
 import type { ExistingPeople, ImportItem } from '@/features/sheetImport/plan';
 import type { AppOccasion, OccasionWrites } from '@/features/sheetImport/occasions';
 import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
-import { parsePhone, toE164 } from '@/lib/phone';
 import { foldLabel } from '@/lib/search';
 import { LocalStoreError } from '@/services/db/db';
 import { reportError } from '@/services/diagnostics/sentry';
-import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
 import { type Change, openLocalStore } from '@/services/db/localStore';
 
+import { keptDetails } from './personDetails';
 import { recordedKey } from './recordedKey';
-
-/** A detail from the file, left out when it's longer than the app keeps (the form's own limit). */
-const fit = (value: string | null | undefined, max: number): string | null =>
-  value && value.length <= max ? value : null;
-
-/**
- * A phone from the file in the one form the app stores, or none when it isn't a valid number. One
- * without its country's code came from an export on a phone set to that country: Egypt when it's
- * written just as the export writes an Egyptian number (the same digits can be a number in Korea
- * too), else this phone's country, else Egypt.
- */
-const storedPhone = (value: string | null | undefined): string | null => {
-  if (!value) return null;
-  try {
-    const egyptian = parsePhone(value, 'EG');
-    if (egyptian?.isValid() && egyptian.formatNational() === value.trim()) return egyptian.number;
-    return toE164(value) ?? toE164(value, 'EG');
-  } catch {
-    return null;
-  }
-};
 
 export type SheetImportErrorCategory = 'storage_full' | 'failed';
 
@@ -94,12 +72,7 @@ export function planChanges(
       entity: 'person',
       kind: 'create',
       id,
-      values: {
-        name,
-        phone: storedPhone(d?.phone),
-        relationship: fit(d?.relationship, PERSON_RELATIONSHIP_MAX_LENGTH),
-        notes: fit(d?.notes, PERSON_NOTES_MAX_LENGTH),
-      },
+      values: { name, ...keptDetails(d) },
     });
     return id;
   };

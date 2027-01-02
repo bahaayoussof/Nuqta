@@ -28,6 +28,8 @@ export interface PersonDetails {
 export interface FileOccasion {
   title: string;
   date: string | null;
+  /** The date cell holds something that isn't a date. */
+  dateProblem?: true;
   notes: string | null;
   /** Tells apart occasions that share name and date; null when only one has them. */
   number: number | null;
@@ -97,10 +99,13 @@ function fileOccasions(tab: SheetTable, tables: readonly SheetTable[]): FileOcca
   const list = tab.rows.flatMap(({ cells }): FileOccasion[] => {
     const shown = cell(cells, title);
     if (shown === null) return [];
+    const written = cell(cells, date);
+    const read = day(written);
     return [
       {
         title: shown,
-        date: day(cell(cells, date)),
+        date: read,
+        ...(written !== null && read === null && { dateProblem: true }),
         notes: cell(cells, notes),
         number: count(cell(cells, number)),
       },

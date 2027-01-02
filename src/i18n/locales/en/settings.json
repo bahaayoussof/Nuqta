@@ -153,6 +153,10 @@
   },
   "sheetImport": {
     "occasions": {
+      "dropped": {
+        "date": "The date couldn't be read, so it's added without one",
+        "notes": "The occasion's notes are longer than 500 characters, so it's added without them"
+      },
       "unclear": "Can’t tell which “{{name}}” this is, so no occasion",
       "title": "Choose occasions",
       "inFile": {
@@ -218,7 +222,7 @@
     "badLetters": "The letters in this file can't be read. Save it as CSV in UTF-8 (Google Sheets does this by itself) and choose it again.",
     "empty": "The file is empty.",
     "noRows": "The file only has a header row, with no rows under it.",
-    "peopleFailed": "We couldn't read your people, so the review can't be shown. Try again.",
+    "peopleFailed": "We couldn't read your records, so nothing can be added yet. Try again.",
     "retry": "Try again",
     "failed": "We couldn't add them, and nothing was saved. Try again.",
     "storageFull": "Your device storage is full, and nothing was saved.",
@@ -308,6 +312,11 @@
       "recordedAmount": "You already have one with this amount",
       "newSettled": "New person with no transactions",
       "known": "Already in Nuqta, nothing to add",
+      "dropped": {
+        "phone": "The phone isn't valid, so they're added without it",
+        "relationship": "Relationship longer than 50 characters, so they're added without it",
+        "notes": "Their notes are longer than 500 characters, so they're added without them"
+      },
       "empty": "This sheet has no amounts.",
       "noName": "No name",
       "include": "Add",
@@ -335,7 +344,7 @@
         "added": "{{n}} added",
         "addedSingle": "{{n}} added",
         "skipped": "{{n}} skipped",
-        "failed": "{{n}} failed"
+        "failed": "{{n}} need fixing"
       },
       "column": {
         "name": "Name",
@@ -345,7 +354,7 @@
       "status": {
         "added": "Added",
         "skipped": "Skipped",
-        "failed": "Failed"
+        "failed": "Needs fixing"
       },
       "finish": "Done",
       "again": "Import another file"

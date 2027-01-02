@@ -19,6 +19,8 @@ import {
   ITEM_ISSUES,
   REVIEW_GROUPS,
 } from '@/features/sheetImport/plan';
+import { OCCASION_DETAILS } from '@/features/sheetImport/occasions';
+import { PERSON_DETAILS } from '@/services/sheetImport/personDetails';
 
 const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
@@ -128,6 +130,8 @@ const TEMPLATES: Record<string, string[]> = {
   'settings:sheetImport.types.*': values(...COLUMN_TYPES),
   'settings:sheetImport.review.group.*': values(...REVIEW_GROUPS),
   'settings:sheetImport.issues.*': values(...ITEM_ISSUES),
+  'settings:sheetImport.review.dropped.*': values(...PERSON_DETAILS),
+  'settings:sheetImport.occasions.dropped.*': values(...OCCASION_DETAILS),
 };
 
 describe('i18n completeness (011)', () => {

@@ -34,6 +34,7 @@ import {
   pickedItems,
 } from '@/features/sheetImport/occasions';
 import {
+  droppedByRow,
   firstTicks,
   groupTabs,
   onlyTab,
@@ -214,6 +215,14 @@ export default function SheetImportScreen() {
       ),
     [items, filter, context],
   );
+  const details = useMemo(
+    () => withEditedNames(file?.people ?? null, review?.items ?? NO_ITEMS),
+    [file?.people, review?.items],
+  );
+  const dropped = useMemo(
+    () => droppedByRow(entries, details, context),
+    [entries, details, context],
+  );
   // What the sheet is checked against: without it nothing may be added.
   const known = [persons, recorded, appOccasions];
 
@@ -348,7 +357,7 @@ export default function SheetImportScreen() {
   };
 
   const add = () => {
-    if (!picked || !summary || !review) return;
+    if (!picked || !summary) return;
     // Every ticked row is added, so the ones the filter hides come back to be seen first (Zaki, Jan 2).
     if (filter !== 'all') {
       return lock.run(() => {
@@ -359,7 +368,6 @@ export default function SheetImportScreen() {
     // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
     const rows = resultRows(picked, context);
     const notes = occasionNotes(summary.toAdd);
-    const details = withEditedNames(file?.people ?? null, review.items);
     lock.run(() =>
       save.mutate(
         {
@@ -434,13 +442,14 @@ export default function SheetImportScreen() {
             // An occasion holds transactions: a person with none isn't under it.
             occasion={entry.item.settled ? undefined : chosen.names.get(entry.item.line)}
             lostOccasion={entry.item.settled ? undefined : occasions.unmatched.get(entry.item.line)}
+            dropped={dropped.get(entry.item.id)}
             {...entry.state}
             onTick={onTick}
             onEdit={setEditing}
           />
         </GroupedRow>
       ),
-    [duplicateMode, onTick, chosen.names, occasions.unmatched],
+    [duplicateMode, onTick, chosen.names, occasions.unmatched, dropped],
   );
 
   const footerStyle = [styles.actions, { paddingBottom: insets.bottom + spacing.space6 }];

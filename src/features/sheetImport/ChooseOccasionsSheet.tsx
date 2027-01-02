@@ -15,6 +15,7 @@ import { createStyles, hairlineWidth, icon, radius, spacing, useColors } from '@
 import { OccasionChoiceSheet } from './OccasionChoiceSheet';
 import {
   choiceFor,
+  droppedOccasionDetails,
   newName,
   NO_OCCASION,
   type OccasionChoice,
@@ -319,6 +320,11 @@ function Head({
           </View>
         </Pressable>
       </View>
+      {(entry ? droppedOccasionDetails(entry, choice) : []).map((detail) => (
+        <Text key={detail} style={[styles.caption, styles.warning, { color: colors.warning }]}>
+          {t(`sheetImport.occasions.dropped.${detail}`)}
+        </Text>
+      ))}
       {entry !== null && entry.existingId !== null ? (
         <View style={styles.existing}>
           <Text style={[styles.caption, { color: colors.success }]}>
@@ -424,6 +430,7 @@ const useStyles = createStyles((t) => ({
     gap: spacing.space2,
     paddingStart: 22 + spacing.space3,
   },
+  warning: { alignSelf: 'flex-start', paddingStart: 22 + spacing.space3 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.space1 },
   // `flex-start`: Text children keep the language start edge in RTL (bug-035).
   text: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2 },

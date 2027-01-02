@@ -85,7 +85,9 @@ const cards = () =>
     .findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button')
     .map((n) => n.props)
     .filter((p) =>
-      /^\d+ (اتضافوا|اتضاف|متخطي|فشل|added|skipped|failed)$/.test(p.accessibilityLabel),
+      /^\d+ (اتضافوا|اتضاف|متخطي|محتاجين تعديل|added|skipped|need fixing)$/.test(
+        p.accessibilityLabel,
+      ),
     );
 const counts = () => cards().map((c) => c.accessibilityLabel);
 const button = (name: string) =>
@@ -206,7 +208,7 @@ describe('the import summary', () => {
     tree!.root
       .findAll((n) => typeof n.type === 'string' && n.props.accessible === true)
       .map((n) => String(n.props.accessibilityLabel))
-      .filter((s) => /, (اتضاف|متخطي|فشل|Added|Skipped|Failed)$/.test(s));
+      .filter((s) => /, (اتضاف|متخطي|محتاج تعديل|Added|Skipped|Needs fixing)$/.test(s));
   const styleOf = (value: string) =>
     StyleSheet.flatten(
       tree!.root.findAllByType(Text).find((n) => [n.props.children].flat().includes(value))!.props
@@ -233,9 +235,9 @@ describe('the import summary', () => {
       `شيماء, 25 ${MONEY}, اتضاف`,
       `هدى, 60 ${MONEY}, متخطي`,
       `منى, 10 ${MONEY}, متخطي`,
-      'أحمد, $30, فشل',
+      'أحمد, $30, محتاج تعديل',
     ]);
-    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 فشل']);
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 محتاجين تعديل']);
     expect(await local.store.list('transaction')).toHaveLength(2);
   });
 
@@ -257,7 +259,7 @@ describe('the import summary', () => {
     const all = texts();
     const at = all.indexOf('اتضاف');
     expect(all.slice(at, at + 7)).toEqual([
-      ...['اتضاف', '2', 'متخطي', '2', 'فشل', '1'],
+      ...['اتضاف', '2', 'متخطي', '2', 'محتاج تعديل', '1'],
       label('done.column.name'),
     ]);
     const names = () => summaryRows().map((s) => s.split(',')[0]);
@@ -318,10 +320,10 @@ describe('the import summary', () => {
       await press(en('columns.next'));
       await press(en('review.add'));
       expect(texts()).toEqual(
-        expect.arrayContaining(['Import summary', 'Added', 'Skipped', 'Failed', 'Status']),
+        expect.arrayContaining(['Import summary', 'Added', 'Skipped', 'Needs fixing', 'Status']),
       );
-      expect(counts()).toEqual(['1 added', '0 skipped', '1 failed']);
-      expect(summaryRows()).toEqual(['Sami, 40 EGP, Added', 'Ahmed, $30, Failed']);
+      expect(counts()).toEqual(['1 added', '0 skipped', '1 need fixing']);
+      expect(summaryRows()).toEqual(['Sami, 40 EGP, Added', 'Ahmed, $30, Needs fixing']);
     } finally {
       await act(async () => void (await i18n.changeLanguage('ar')));
     }
@@ -409,7 +411,7 @@ describe('the review in groups', () => {
     expect(toAdd()).toEqual(['سامي', 'شيماء']);
 
     await press(label('review.add'));
-    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 فشل']);
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '1 محتاجين تعديل']);
     const rows = await local.store.list('transaction');
     expect(rows.map((r) => r.amount_minor).sort()).toEqual([2500, 4000]);
     expect(await local.store.list('person')).toHaveLength(4);
@@ -959,7 +961,7 @@ describe('a file with several tabs', () => {
     ]);
     const sara = people.find((p) => p.name === 'سارة')!;
     expect(rows.some((r) => r.person_id === sara.id)).toBe(false);
-    expect(counts()).toEqual(['5 اتضافوا', '0 متخطي', '0 فشل']);
+    expect(counts()).toEqual(['5 اتضافوا', '0 متخطي', '0 محتاجين تعديل']);
   });
 
   test('the same headers: one list, with no tab’s name', async () => {
@@ -1241,6 +1243,122 @@ describe('the findings of spec 015', () => {
   });
 });
 
+// Spec 015, findings 13, 14, 15 and 17: what the file has and the app can't keep is said (the
+// owner's words, Jan 2).
+describe('the sentences of spec 015', () => {
+  const LONG = 'م'.repeat(501);
+  const column = (header: string) => ({ header, kind: 'text' as const });
+  const tab = (name: string, headers: string[], ...rows: string[][]) => ({
+    name,
+    columns: headers.map(column),
+    rows: rows.map((row) => row.map((value) => ({ kind: 'text' as const, value }))),
+  });
+  const TRANSACTIONS = ['الاسم', 'التاريخ', 'استلمت', 'المناسبة', 'القرابة', 'الموبايل'];
+  const PEOPLE = ['الاسم', 'القرابة', 'الموبايل', 'عدد المعاملات', 'إجمالي استلمت', 'إجمالي دفعت'];
+  const OCCASIONS = ['المناسبة', 'التاريخ', 'عدد المعاملات', 'إجمالي استلمت', 'إجمالي دفعت'];
+  const open = async (...tabs: ReturnType<typeof tab>[]) => {
+    const bytes = buildWorkbook(tabs, { rtl: true, dateFormat: 'dd/mm/yyyy' });
+    await choose(bytes, bytes.length, { name: 'دفتر النقطة.xlsx' });
+    await press(label('pick.next'));
+    await press(label('columns.next'));
+  };
+  const said = (words: string) => texts().filter((s) => s === words).length;
+
+  test('an occasion added without its date or notes says so, and not one that is there', async () => {
+    const DATE = 'التاريخ متقراش، هتتضاف من غير تاريخ';
+    const NOTES = 'ملاحظات المناسبة أطول من 500 حرف، هتتضاف من غيرها';
+    await local.seedOccasion({ title: 'خطوبة' });
+    await open(
+      tab('المعاملات', TRANSACTIONS, ['منى', '2026-05-02', '100', 'فرح', '', '']),
+      tab(
+        'المناسبات',
+        [...OCCASIONS, 'ملاحظات عن المناسبة'],
+        ['فرح', 'بعد العيد', '1', '100', '0', LONG],
+        ['سبوع', '', '0', '0', '0', 'ملاحظة'],
+        ['خطوبة', 'بعد العيد', '0', '0', '0', LONG],
+      ),
+    );
+    expect([said(DATE), said(NOTES)]).toEqual([1, 1]);
+    // Left unticked, it isn't added at all.
+    const box = tree!.root.findAll(
+      (n) => n.props.onPress && n.props.accessibilityLabel === `${label('occasions.include')}, فرح`,
+    )[0];
+    await act(async () => box.props.onPress());
+    expect([said(DATE), said(NOTES)]).toEqual([0, 0]);
+  });
+
+  test('a new person added without a detail says so once, on their first ticked row', async () => {
+    const PHONE = 'الموبايل مش رقم صحيح، هيتضاف من غيره';
+    const RELATIONSHIP = 'القرابة أطول من 50 حرف، هيتضاف من غيرها';
+    const NOTES = 'ملاحظات الشخص أطول من 500 حرف، هيتضاف من غيرها';
+    await local.seedPerson({ name: 'هدى' });
+    const long = 'ق'.repeat(51);
+    await open(
+      tab(
+        'المعاملات',
+        TRANSACTIONS,
+        ['منى', '2026-05-02', '100', '', long, '12'],
+        ['منى', '2026-05-03', '200', '', long, '12'],
+        ['هدى', '2026-05-02', '100', '', long, '12'],
+      ),
+      tab(
+        'الأشخاص',
+        [...PEOPLE, 'ملاحظات عن الشخص'],
+        ['منى', long, '12', '2', '300', '0', LONG],
+        ['هدى', long, '12', '1', '100', '0', LONG],
+        ['سامي', '', '12', '0', '0', '0', 'جارنا'],
+        ['كريم', '', '01012345678', '0', '0', '0', ''],
+      ),
+    );
+    const on = () =>
+      tree!.root
+        .findAllByType(Row)
+        .filter((r) => r.props.dropped)
+        .map((r) => [r.props.item.name, r.props.item.amountMinor, r.props.dropped]);
+    expect(on()).toEqual([
+      ['منى', 10000, ['phone', 'relationship', 'notes']],
+      ['سامي', null, ['phone']],
+    ]);
+    expect([said(PHONE), said(RELATIONSHIP), said(NOTES)]).toEqual([2, 1, 1]);
+    const first = tree!.root.findAllByType(Row).find((r) => r.props.dropped)!;
+    await act(async () => first.props.onTick(first.props.item.id, false));
+    expect(on()[0].slice(0, 2)).toEqual(['منى', 20000]);
+    // A corrected name keeps its details, and so what is wrong with them.
+    const sami = tree!.root.findAllByType(Row).find((r) => r.props.item.name === 'سامي')!;
+    await act(async () => sami.props.onEdit(sami.props.item.id));
+    const sheet = tree!.root.findByType(EditItemSheet);
+    await act(async () => sheet.props.onSave({ ...sheet.props.item, name: 'سامي حسن' }));
+    expect(on()[1]).toEqual(['سامي حسن', null, ['phone']]);
+
+    await press(label('review.add'));
+    const people = await local.store.list('person');
+    expect(people.find((p) => p.name === 'منى')).toMatchObject({
+      phone: null,
+      relationship: null,
+      notes: null,
+    });
+    expect(people.find((p) => p.name === 'سامي حسن')).toMatchObject({
+      phone: null,
+      notes: 'جارنا',
+    });
+  });
+
+  test('when the occasions can’t be read, it doesn’t blame the people', async () => {
+    const read = jest
+      .spyOn(local.store, 'listOccasionsWithSums')
+      .mockRejectedValue(new Error('unreadable'));
+    try {
+      await choose('الاسم,دفعت\nسامي,40');
+      await press(label('pick.next'));
+      await press(label('columns.next'));
+      expect(texts()).toContain('مقدرناش نقرا اللي متسجل عندك، فمش هنقدر نضيف. جرّب تاني.');
+      expect(button(label('review.add')).props.disabled).toBe(true);
+    } finally {
+      read.mockRestore();
+    }
+  });
+});
+
 describe('people with no amount', () => {
   const review = async (csv: string) => {
     await choose(csv);
@@ -1271,7 +1389,7 @@ describe('people with no amount', () => {
       'نادية',
     ]);
     expect(await local.store.list('transaction')).toHaveLength(1);
-    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '0 فشل']);
+    expect(counts()).toEqual(['2 اتضافوا', '2 متخطي', '0 محتاجين تعديل']);
   });
 
   test('a list of names alone can be added, and the button waits for a tick', async () => {

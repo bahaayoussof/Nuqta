@@ -9,6 +9,7 @@ import { OptionList } from '@/components/OptionList';
 import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
+import type { PersonDetail } from '@/services/sheetImport/personDetails';
 
 import type { DuplicateMode, ImportItem, ItemState, ReviewGroup, ReviewSummary } from './plan';
 import { TickMark } from './TickMark';
@@ -136,6 +137,8 @@ interface ReviewRowProps extends ItemState {
   occasion?: string;
   /** The occasion its row names, when it can't be told which that is. */
   lostOccasion?: string;
+  /** What the file says of this new person that they are added without. */
+  dropped?: readonly PersonDetail[];
   onTick: (id: string, included: boolean) => void;
   onEdit: (id: string) => void;
 }
@@ -152,6 +155,7 @@ export const ReviewRow = memo(function ReviewRow({
   item,
   occasion,
   lostOccasion,
+  dropped,
   issue,
   sharedName,
   recorded,
@@ -255,6 +259,11 @@ export const ReviewRow = memo(function ReviewRow({
             {t('settings:sheetImport.occasions.unclear', { name: lostOccasion })}
           </Text>
         ) : null}
+        {dropped?.map((detail) => (
+          <Text key={detail} style={[styles.caption, { color: colors.warning }]}>
+            {t(`settings:sheetImport.review.dropped.${detail}`)}
+          </Text>
+        ))}
         {sharedName || recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>
             {sharedName ? t('settings:sheetImport.review.sharedName') : recordedText}
