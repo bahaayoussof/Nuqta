@@ -371,7 +371,7 @@ describe('a save that fails', () => {
     expect(fault.message).toBe(
       'sheet export: write failed (Error, java.io.FileNotFoundException, EIO)',
     );
-    expect(`${fault.stack}`).not.toMatch(/Nuqta\b|دفتر|content:/);
+    expect(`${fault.stack}`).not.toMatch(/Documents|دفتر|content:/);
     expect(fault.cause).toBeUndefined();
   });
 
