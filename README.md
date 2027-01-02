@@ -7,7 +7,7 @@ weddings, births, visits. It answers "who do I still owe, and who still owes me?
   needed.
 - **Optional backup.** Link a Google account and the app keeps the last three copies in a "Nuqta"
   folder on that account's own Drive, and restores or merges them on another phone.
-- **Import.** A CSV from Google Sheets or Excel becomes people and transactions after a review.
+- **Import.** A sheet (CSV or Excel) becomes people and transactions after a review.
 - **Arabic and English**, right to left and left to right, light and dark.
 
 Installed from this repository's [Releases](https://github.com/bahaayoussof/nuqta/releases) page.

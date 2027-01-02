@@ -9,9 +9,10 @@ import { OptionList } from '@/components/OptionList';
 import { createStyles, hairlineWidth, icon, spacing, useColors } from '@/theme/tokens';
 import { formatCalendarDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
-import { countForm } from '@/lib/countForm';
+import type { PersonDetail } from '@/services/sheetImport/personDetails';
 
 import type { DuplicateMode, ImportItem, ItemState, ReviewGroup, ReviewSummary } from './plan';
+import { TickMark } from './TickMark';
 
 export type ReviewFilter = 'all' | 'PAID' | 'RECEIVED';
 
@@ -97,32 +98,21 @@ export function GroupHeading({
 }
 
 /**
- * Above the button: what will be added, and whether it agrees with the sheet's own totals row.
- * `children`: the button, and anything that failed.
+ * The button, and anything that failed (`children`). No words on what will be added: the rows and
+ * the button say it (Zaki, Jan 2). Only a sheet whose own total differs from it is told.
  */
 export function ReviewFooter({
   summary,
-  alone = 0,
-  newOccasions = [],
-  lost = 0,
   bottomInset,
   children,
 }: {
   summary: ReviewSummary;
-  /** People from Nuqta's own file with no transactions, added too. */
-  alone?: number;
-  /** The names of the occasions that will be made. */
-  newOccasions?: readonly string[];
-  /** Transactions that will be added without the occasion their row names. */
-  lost?: number;
   bottomInset: number;
   children: ReactNode;
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const { t, i18n } = useTranslation('settings');
-  const amount = (minor: bigint) => LTR(formatAmount(minor, i18n.language === 'en' ? 'en' : 'ar'));
-  const nothing = summary.toAdd.length === 0;
+  const { t } = useTranslation('settings');
   return (
     <View
       style={[
@@ -130,66 +120,11 @@ export function ReviewFooter({
         { borderTopColor: colors.divider, paddingBottom: bottomInset + spacing.space6 },
       ]}
     >
-      <View>
-        {nothing && summary.counts.all > 0 && alone === 0 ? (
-          <Text style={[styles.caption, { color: colors.textSecondary }]}>
-            {t('sheetImport.review.nothing')}
-          </Text>
-        ) : null}
-        {nothing ? null : (
-          <View style={styles.totals}>
-            <Text style={[styles.caption, { color: colors.textMuted }]}>
-              {t('sheetImport.review.toAdd')}
-            </Text>
-            <Text style={[styles.caption, styles.totalsEnd, { color: colors.textMuted }]}>
-              <Text style={{ color: colors.paid }}>
-                {t('sheetImport.review.paidTotal', { amount: amount(summary.paidMinor) })}
-              </Text>
-              {' · '}
-              <Text style={{ color: colors.received }}>
-                {t('sheetImport.review.receivedTotal', { amount: amount(summary.receivedMinor) })}
-              </Text>
-            </Text>
-          </View>
-        )}
-        {alone > 0 ? (
-          <Text style={[styles.caption, { color: colors.textSecondary }]}>
-            {t(
-              nothing
-                ? `sheetImport.review.aloneOnly.${countForm(alone)}`
-                : `sheetImport.review.alone.${countForm(alone)}`,
-              { n: alone },
-            )}
-          </Text>
-        ) : null}
-        {newOccasions.length > 0 ? (
-          <Text style={[styles.caption, { color: colors.textSecondary }]}>
-            {t(`sheetImport.occasions.footer.${countForm(newOccasions.length)}`, {
-              n: newOccasions.length,
-              name: newOccasions[0],
-            })}
-          </Text>
-        ) : null}
-        {lost > 0 ? (
-          <Text style={[styles.caption, { color: colors.warning }]}>
-            {t(`sheetImport.occasions.lost.${countForm(lost)}`, { n: lost })}
-          </Text>
-        ) : null}
-        {summary.totals !== 'none' ? (
-          <Text
-            style={[
-              styles.caption,
-              { color: summary.totals === 'match' ? colors.success : colors.warning },
-            ]}
-          >
-            {t(
-              summary.totals === 'match'
-                ? 'sheetImport.review.totalsMatch'
-                : 'sheetImport.review.totalsMismatch',
-            )}
-          </Text>
-        ) : null}
-      </View>
+      {summary.totals === 'mismatch' ? (
+        <Text style={[styles.caption, { color: colors.warning }]}>
+          {t('sheetImport.review.totalsMismatch')}
+        </Text>
+      ) : null}
       {children}
     </View>
   );
@@ -202,6 +137,8 @@ interface ReviewRowProps extends ItemState {
   occasion?: string;
   /** The occasion its row names, when it can't be told which that is. */
   lostOccasion?: string;
+  /** What the file says of this new person that they are added without. */
+  dropped?: readonly PersonDetail[];
   onTick: (id: string, included: boolean) => void;
   onEdit: (id: string) => void;
 }
@@ -210,16 +147,19 @@ interface ReviewRowProps extends ItemState {
  * One review row: checkbox, name, type, date, amount and the pencil (Zaki's drawing 2, Dec 25). The
  * tick means "will be added": a row that can't be, whatever the user wants (an issue, or a name
  * several people have), has none and can't be ticked (Zaki, Dec 24). A transaction already in Nuqta
- * says so and starts without a tick; the user can tick it. Memoized: a tick draws its row again, not
- * every row on screen.
+ * says so and starts without a tick; the user can tick it. A person with no amount reads "خالص" in
+ * its place, or can't be ticked when their name is in Nuqta already (Zaki, Jan 2). Memoized: a tick
+ * draws its row again, not every row on screen.
  */
 export const ReviewRow = memo(function ReviewRow({
   item,
   occasion,
   lostOccasion,
+  dropped,
   issue,
   sharedName,
   recorded,
+  known,
   ticked,
   onTick,
   onEdit,
@@ -229,7 +169,9 @@ export const ReviewRow = memo(function ReviewRow({
   const { t, i18n } = useTranslation();
   // The occasion's name sits beside its icon, so it is brought down to the icon's middle.
   const language = i18n.language === 'en' ? 'en' : 'ar';
-  const blocked = issue !== null || sharedName;
+  const blocked = issue !== null || sharedName || known;
+  // A person with no amount, unless the name itself needs fixing.
+  const settled = item.settled === true && issue === null;
   const name = item.name.trim() || t('settings:sheetImport.review.noName');
   const amount =
     item.amountMinor !== null
@@ -239,6 +181,9 @@ export const ReviewRow = memo(function ReviewRow({
     recorded === 'amount'
       ? 'settings:sheetImport.review.recordedAmount'
       : 'settings:sheetImport.review.recorded',
+  );
+  const settledText = t(
+    known ? 'settings:sheetImport.review.known' : 'settings:sheetImport.review.newSettled',
   );
   const typeColor = item.direction === 'PAID' ? colors.paid : colors.received;
 
@@ -252,23 +197,14 @@ export const ReviewRow = memo(function ReviewRow({
           t('settings:sheetImport.review.include'),
           name,
           recorded ? recordedText : null,
+          settled ? settledText : null,
         ]
           .filter(Boolean)
           .join(', ')}
         accessibilityState={{ checked: ticked, disabled: blocked }}
         hitSlop={spacing.space2}
-        style={[
-          styles.check,
-          {
-            borderColor: ticked ? colors.primary : colors.borderStrong,
-            backgroundColor: ticked ? colors.primary : undefined,
-            opacity: blocked ? 0.4 : 1,
-          },
-        ]}
       >
-        {ticked ? (
-          <Icon name="check" size={icon.size - spacing.space3} color={colors.primaryText} />
-        ) : null}
+        <TickMark ticked={ticked} blocked={blocked} />
       </Pressable>
 
       <View style={styles.rowText}>
@@ -281,18 +217,20 @@ export const ReviewRow = memo(function ReviewRow({
         <Text
           style={[
             styles.caption,
-            { color: issue ? colors.error : typeColor },
-            !ticked && !issue && styles.dim,
+            { color: issue ? colors.error : settled ? colors.textSecondary : typeColor },
+            !ticked && !issue && !known && styles.dim,
           ]}
         >
           {issue
             ? t(`settings:sheetImport.issues.${issue}`)
-            : t(
-                item.direction === 'PAID'
-                  ? 'transactions:direction.paid'
-                  : 'transactions:direction.received',
-              )}
-          {item.dateProblem ? null : (
+            : settled
+              ? settledText
+              : t(
+                  item.direction === 'PAID'
+                    ? 'transactions:direction.paid'
+                    : 'transactions:direction.received',
+                )}
+          {item.dateProblem || item.settled ? null : (
             // The month by its name: "05/06" read the wrong way round shows here (audit #31).
             <Text style={{ color: colors.textSecondary }}>
               {` · ${formatCalendarDate(item.date, i18n.language)}`}
@@ -321,6 +259,11 @@ export const ReviewRow = memo(function ReviewRow({
             {t('settings:sheetImport.occasions.unclear', { name: lostOccasion })}
           </Text>
         ) : null}
+        {dropped?.map((detail) => (
+          <Text key={detail} style={[styles.caption, { color: colors.warning }]}>
+            {t(`settings:sheetImport.review.dropped.${detail}`)}
+          </Text>
+        ))}
         {sharedName || recorded ? (
           <Text style={[styles.caption, { color: colors.warning }]}>
             {sharedName ? t('settings:sheetImport.review.sharedName') : recordedText}
@@ -334,11 +277,11 @@ export const ReviewRow = memo(function ReviewRow({
         minimumFontScale={0.5}
         style={[
           styles.amount,
-          { color: issue ? colors.error : colors.textPrimary },
+          { color: issue ? colors.error : settled ? colors.textSecondary : colors.textPrimary },
           !ticked && styles.dim,
         ]}
       >
-        {LTR(amount)}
+        {settled ? (known ? '' : t('common:balance.row.settled')) : LTR(amount)}
       </Text>
 
       <Pressable
@@ -373,27 +316,12 @@ const useStyles = createStyles((t) => ({
     paddingTop: spacing.space3,
     borderTopWidth: hairlineWidth,
   },
-  totals: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    columnGap: spacing.space3,
-  },
-  totalsEnd: { fontVariant: ['tabular-nums'] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.space3,
     paddingHorizontal: spacing.space4,
     paddingVertical: spacing.space3,
-  },
-  check: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // Stretched text, start-aligned under the root direction (bug-007 / bug-035).
   rowText: { flex: 1, gap: 2, alignItems: 'flex-start' },

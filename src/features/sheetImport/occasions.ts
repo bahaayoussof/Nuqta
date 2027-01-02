@@ -150,6 +150,20 @@ export interface ChosenOccasions {
 export const newName = (entry: OccasionEntry, choice: OccasionChoice): string =>
   choice.name?.trim().slice(0, OCCASION_TITLE_MAX_LENGTH) || entry.occasion.title;
 
+const fitsNotes = (notes: string | null) => (notes?.length ?? 0) <= OCCASION_NOTES_MAX_LENGTH;
+
+export const OCCASION_DETAILS = ['date', 'notes'] as const;
+
+/** What the file has of an occasion that the one made for it goes without; none when it adds into one. */
+export function droppedOccasionDetails(
+  entry: OccasionEntry,
+  choice: OccasionChoice,
+): (typeof OCCASION_DETAILS)[number][] {
+  if (!choice.ticked || (entry.existingId !== null && !choice.createNew)) return [];
+  const { dateProblem, notes } = entry.occasion;
+  return OCCASION_DETAILS.filter((key) => (key === 'date' ? dateProblem : !fitsNotes(notes)));
+}
+
 export function chooseOccasions(
   index: OccasionIndex,
   choices: OccasionChoices,
@@ -175,7 +189,7 @@ export function chooseOccasions(
       key: entry.key,
       title,
       date,
-      notes: notes && notes.length <= OCCASION_NOTES_MAX_LENGTH ? notes : null,
+      notes: fitsNotes(notes) ? notes : null,
     });
     targets.set(entry.key, { to: { key: entry.key }, name: title });
   }
@@ -191,6 +205,29 @@ export function chooseOccasions(
     names.set(line, target.name);
   }
   return { writes: { create, byLine }, names, partial };
+}
+
+/**
+ * The new occasions worth making: the ones that get a transaction, and the ones the file has with
+ * none. Without the others an old file brought again would leave empty occasions.
+ */
+export function neededOccasions(
+  index: OccasionIndex,
+  create: readonly NewOccasion[],
+  added: readonly Pick<ImportItem, 'line'>[],
+): NewOccasion[] {
+  const withRows = new Set(index.byLine.values());
+  const used = new Set(added.map((item) => index.byLine.get(item.line)));
+  return create.filter(({ key }) => used.has(key) || !withRows.has(key));
+}
+
+/** Only the occasions of these rows: Nuqta's own transactions aren't being brought. */
+export function onlyOccasionsOf(
+  index: OccasionIndex,
+  items: readonly Pick<ImportItem, 'line'>[],
+): OccasionIndex {
+  const used = new Set(items.map((item) => index.byLine.get(item.line)));
+  return { ...index, entries: index.entries.filter((e) => used.has(e.key)) };
 }
 
 /** The items of what's ticked. */

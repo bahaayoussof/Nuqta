@@ -20,9 +20,13 @@ import { zodFormResolver } from '@/lib/zodFormResolver';
 
 import { amountInputText, type ImportItem } from './plan';
 
-/** The transaction form's checks, with a typed name in place of a chosen person. */
+/**
+ * The transaction form's checks, with a typed name in place of a chosen person. The date is empty
+ * while the sheet's can't be read: saved so, the row still waits for one.
+ */
 const rowSchema = z.object({
   ...receiptFields,
+  date: z.literal('').or(receiptFields.date),
   name: z
     .string()
     .transform(cleanName)
@@ -33,9 +37,21 @@ const rowSchema = z.object({
         .max(PERSON_NAME_MAX_LENGTH, 'settings:sheetImport.edit.nameTooLong'),
     ),
 });
+/** A person with no amount can stay so: the amount is checked once there's one. */
+const settledSchema = rowSchema.extend({
+  amount: z.string().transform((value, ctx) => {
+    if (value.trim() === '') return null;
+    const typed = receiptFields.amount.safeParse(value);
+    if (typed.success) return typed.data;
+    ctx.addIssue({ code: 'custom', message: typed.error.issues[0].message });
+    return z.NEVER;
+  }),
+});
 type RowValues = ReceiptFormValues & { name: string };
-type RowInput = z.output<typeof rowSchema>;
-const rowResolver = zodFormResolver(rowSchema) as unknown as Resolver<RowValues, unknown, RowInput>;
+type RowInput = z.output<typeof settledSchema>;
+type RowResolver = Resolver<RowValues, unknown, RowInput>;
+const rowResolver = zodFormResolver(rowSchema) as unknown as RowResolver;
+const settledResolver = zodFormResolver(settledSchema) as unknown as RowResolver;
 
 interface EditItemSheetProps {
   item: ImportItem | null;
@@ -47,7 +63,7 @@ interface EditItemSheetProps {
  * Step 4 (owner spec, figure 7): one review row in the add-transaction form itself (`ReceiptForm`;
  * Zaki, Dec 25), on a sheet. Two rows differ, because of what an import row is: the person is a
  * typed name, who may not exist yet, and there is no occasion. A row the sheet left unreadable is
- * fixed here.
+ * fixed here, and a person with no amount gets one, or only another name.
  */
 export function EditItemSheet({ item, onClose, onSave }: EditItemSheetProps) {
   // Every opening is a new form; the last one stays while its sheet slides out.
@@ -84,29 +100,29 @@ function RowSheet({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState(false);
   const form = useForm<RowValues, unknown, RowInput>({
-    resolver: rowResolver,
+    resolver: item.settled ? settledResolver : rowResolver,
     defaultValues: {
       direction: item.direction,
       amount: formatAmountInput(amountInputText(item.amountMinor)),
       name: item.name,
-      date: item.date,
+      date: item.dateProblem ? '' : item.date,
       note: item.note,
     },
   });
 
   const save = ({ direction, amount, name, date, note }: RowInput) =>
     onSave({
+      // The user's own tick stays as it is; without one the edited row is judged afresh.
       ...item,
       direction,
       amountMinor: amount,
+      settled: amount === null ? true : undefined,
       amountProblem: null,
       name,
-      date,
-      dateProblem: false,
+      date: date || item.date,
+      dateProblem: item.dateProblem === true && date === '',
       dateAssumed: item.dateAssumed && !picked,
       note: note ?? '',
-      // Their own tick stays; else the edited row is judged afresh.
-      included: item.included || null,
     });
 
   return (
