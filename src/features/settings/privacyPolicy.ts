@@ -7,7 +7,7 @@ import type { PrivacyPolicy } from './privacyPolicyTypes';
 export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   ar: {
     title: 'سياسة الخصوصية لتطبيق نُقْطَة',
-    effective: 'تاريخ السريان: 27 ديسمبر 2026',
+    effective: 'تاريخ السريان: 2 يناير 2027',
     intro: [
       {
         kind: 'p',
@@ -103,8 +103,11 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           {
             kind: 'list',
             items: [
-              'إذا توقف التطبيق أو حدث فيه خطأ غير متوقع، يرسل تقريرًا تقنيًا قصيرًا إلى Sentry، وهي الخدمة التي نستخدمها لاكتشاف الأعطال وإصلاحها. يحتوي التقرير على الخطأ، وإصدار التطبيق، وطراز الموبايل، وإصدار أندرويد، ويُحفظ في الاتحاد الأوروبي. لا يضع التطبيق فيه أسماء أو مبالغ أو ملاحظات.',
-              'عند فتح التطبيق، يرسل إلى Sentry أيضًا إصدار التطبيق ورمزًا يمثّل موبايلك، لنعرف عدد الأجهزة التي تعمل على كل إصدار وكم منها تعطّل فيه التطبيق. الرمز بصمة أحادية الاتجاه (SHA-256) من معرّف أندرويد (Android ID)، فلا يُرسل المعرّف نفسه. يبقى الرمز كما هو إذا حذفت التطبيق ونزّلته من جديد أو استخدمت «حذف الحساب»، ويتغير بعد إعادة ضبط المصنع. لا نربطه باسمك ولا بدفترك، وقد يظهر أيضًا في تقرير العطل.',
+              'إذا توقف التطبيق أو حدث فيه خطأ غير متوقع، يرسل تقريرًا تقنيًا إلى Sentry، وهي الخدمة التي نستخدمها لاكتشاف الأعطال وإصلاحها، ويُحفظ التقرير في الاتحاد الأوروبي. لا يضع التطبيق فيه أسماء أو مبالغ أو ملاحظات. إذا لم يكن هناك إنترنت، ينتظر التقرير على موبايلك حتى يُرسل، و«حذف الحساب» يمسح التقارير المنتظرة.',
+              'عن التطبيق، يحتوي التقرير على: الخطأ ومكانه في الكود، وإصدار التطبيق وآخر تحديث وصل إليه، ومن أين ثُبّت، ومتى فُتح، وصلاحياته على موبايلك.',
+              'وعن الموبايل، يحتوي على: الشركة المصنّعة والطراز والمعالج، وإصدار أندرويد، واللغة والمنطقة الزمنية، ومقاس الشاشة، والذاكرة ومساحة التخزين، وحالة البطارية، ونوع الاتصال بالإنترنت، ووقت آخر تشغيل للموبايل، وهل هو مكسور الحماية (root).',
+              'ويحتوي أيضًا على سجل قصير لما حدث قبل الخطأ، مثل فتح التطبيق أو الخروج منه، أو اتصاله بالإنترنت، أو تغيّر الشبكة (ومنه استخدام VPN) أو البطارية. لا يسجّل التطبيق الكلام المكتوب على ما تضغط عليه.',
+              'عند فتح التطبيق، أو الرجوع إليه بعد 30 ثانية أو أكثر، يرسل إلى Sentry أيضًا إصدار التطبيق ورمزًا يمثّل موبايلك، ثم مدة الاستخدام وهل انتهى بعطل، لنعرف عدد الأجهزة التي تعمل على كل إصدار وكم منها تعطّل فيه التطبيق. الرمز بصمة أحادية الاتجاه (SHA-256) من معرّف أندرويد (Android ID)، فلا يُرسل المعرّف نفسه. يبقى الرمز كما هو إذا حذفت التطبيق ونزّلته من جديد أو استخدمت «حذف الحساب»، ويتغير بعد إعادة ضبط المصنع. لا نربطه باسمك ولا بدفترك، وهو موجود أيضًا في كل تقرير عطل.',
               'يسأل التطبيق خدمة Expo عن التحديثات وخدمة GitHub عن الإصدارات الجديدة، ويرسل إلى Expo رقمًا عشوائيًا يخص هذا التثبيت، لا يخصك أنت.',
               'مثل أي موقع تزوره، ترى هذه الخدمات عنوان الإنترنت (IP) الخاص بك عند الاتصال بها. يحدث هذا سواء ربطت حساب Google أم لا، ولا يُرسل إليها أي شيء من دفترك.',
             ],
@@ -180,7 +183,7 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
   },
   en: {
     title: 'Nuqta Privacy Policy',
-    effective: 'Effective date: 27 December 2026',
+    effective: 'Effective date: 2 January 2027',
     intro: [
       {
         kind: 'p',
@@ -279,8 +282,11 @@ export const PRIVACY_POLICY: Record<'ar' | 'en', PrivacyPolicy> = {
           {
             kind: 'list',
             items: [
-              'If the app stops or hits an unexpected error, it sends a short technical report to Sentry, the service we use to find and fix faults. The report holds the error, the app version, the phone model and the Android version, and is stored in the EU. The app does not put names, amounts or notes in it.',
-              "When the app opens, it also sends Sentry the app version and a code that stands for your phone, so we know how many phones run each version and on how many of them it crashed. The code is a one-way fingerprint (SHA-256) of your Android ID, so the ID itself isn't sent. It stays the same if you uninstall and reinstall Nuqta or use Delete account, and changes after a factory reset. We don't link it to your name or your notebook, and it can also appear in a crash report.",
+              'If the app stops or hits an unexpected error, it sends a technical report to Sentry, the service we use to find and fix faults. The report is stored in the EU. The app does not put names, amounts or notes in it. With no internet, the report waits on your phone until it can be sent, and Delete account erases the ones still waiting.',
+              'About the app, the report holds: the error and its place in the code, the app version and the last update it got, where it was installed from, when it was opened, and its permissions on your phone.',
+              'About the phone, it holds: the maker, model and processor, the Android version, the language and time zone, the screen size, memory and storage, the state of the battery, the type of internet connection, when the phone was last started, and whether it is rooted.',
+              "It also holds a short record of what happened before the error, such as opening or leaving the app, the app going online, or a change in the network (including the use of a VPN) or the battery. The app doesn't record the words on what you tap.",
+              "When the app opens, or you return to it after 30 seconds or more, it also sends Sentry the app version and a code that stands for your phone, then how long you used it and whether that ended in a crash, so we know how many phones run each version and on how many of them it crashed. The code is a one-way fingerprint (SHA-256) of your Android ID, so the ID itself isn't sent. It stays the same if you uninstall and reinstall Nuqta or use Delete account, and changes after a factory reset. We don't link it to your name or your notebook, and it is also in every crash report.",
               'The app asks Expo for updates and GitHub for new versions. Expo gets a random number that stands for this install, not for you.',
               'Like any website you visit, these services see your IP address when the app connects to them. This happens whether or not you link a Google account, and nothing from your notebook is sent to them.',
             ],

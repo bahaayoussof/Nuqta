@@ -38,8 +38,9 @@ test.each([
 ])('package %s: updates and crash reports %s', (name, on) => {
   mockPackage = name;
   const init = jest.spyOn(Sentry, 'init').mockImplementation(() => undefined);
-  initSentry();
+  expect(initSentry()).toBe(on);
   expect(apkUpdatesEnabled()).toBe(on);
-  expect(init).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: on }));
+  // Not started at all: `enabled: false` leaves the SDK's Android side running (spec 018, finding 3).
+  expect(init).toHaveBeenCalledTimes(on ? 1 : 0);
   init.mockRestore();
 });

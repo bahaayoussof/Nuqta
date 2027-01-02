@@ -8,9 +8,11 @@
 // Deliberately error monitoring ONLY: no tracing, profiling, session replay, feedback widget or
 // logs. Replay would record the screen (names, amounts); tracing spans carry route params; log
 // capture could carry record contents. `sendDefaultPii` stays false and the app never calls
-// `Sentry.setUser`: JS reports carry no identity. The one identifier is the id Sentry counts phones
-// by, a hash of the Android ID written by modules/device-id before the SDK starts. The native SDK
-// also puts it on native crash reports, which don't pass `beforeSend`.
+// `Sentry.setUser`. The one identifier is the id Sentry counts phones by, a hash of the Android ID
+// written by modules/device-id before the SDK starts. Every report carries it: a JS report among the
+// device's facts (`contexts.device.id`), and a native one, which doesn't pass `beforeSend`, as its
+// user too. The privacy policy in the app names it and the other facts a report holds
+// (features/settings/privacyPolicy.ts): a change to what is sent changes that text too.
 //
 // Touches are not recorded: `Sentry.wrap` would keep a breadcrumb for every tap with the text of
 // what was touched (a person's name, a note, an amount), so `scrubBreadcrumb` drops them all.
@@ -29,10 +31,8 @@
 // is set as an EAS environment variable for the environments you build (preview,
 // production). OTA updates do NOT upload themselves: ota-update.yml runs
 // `sentry-expo-upload-sourcemaps dist` after `eas update`, which needs the same token as a
-// GitHub repository secret. Until a new APK is built, an OTA update only starts JS error
-// reporting — the Sentry native module is not in the current APK. And before shipping a
-// Sentry build, the privacy policy (bundled + published page) and the Play Data Safety form
-// must be updated — see the PR.
+// GitHub repository secret. The native side is in every APK since 1.0.1. Google Play's Data Safety
+// form must declare the reports and the phone's id before the app is published there.
 import * as Sentry from '@sentry/react-native';
 import type { Breadcrumb, Event } from '@sentry/react-native';
 
@@ -107,17 +107,24 @@ export function scrubBreadcrumb(crumb: Breadcrumb): Breadcrumb | null {
   return { ...crumb, data: undefined, message: redact(crumb.message) };
 }
 
-/** Starts Sentry error reporting with the configured DSN (`EXPO_PUBLIC_SENTRY_DSN` wins). */
-export function initSentry(): void {
+/**
+ * Starts Sentry error reporting with the configured DSN (`EXPO_PUBLIC_SENTRY_DSN` wins), and says
+ * whether it did. A debug build and Nuqta Dev never start it: their noise would hide real crashes
+ * (audit Dec 24, #27), and their phones would count as users. `enabled: false` is not enough, since
+ * the SDK starts its Android side whatever it says, and that side then sends the "app opened" signal
+ * and native crashes (spec 018, finding 3). Nothing else starts it: the SDK's own manifest turns off
+ * the start by itself. With no start, `captureException` does nothing.
+ */
+export function initSentry(): boolean {
+  if (__DEV__ || isDevApp()) return false;
   Sentry.init({
     dsn: process.env.EXPO_PUBLIC_SENTRY_DSN || DEFAULT_SENTRY_DSN,
-    // Test noise from a debug build or Nuqta Dev would hide real crashes (audit Dec 24, #27).
-    enabled: !__DEV__ && !isDevApp(),
-    environment: __DEV__ ? 'development' : 'production',
+    environment: 'production',
     sendDefaultPii: false,
     beforeSend: scrubSentryEvent,
     beforeBreadcrumb: scrubBreadcrumb,
   });
+  return true;
 }
 
 /** "local store: io ← no local store open": an error's message and those of its causes. */

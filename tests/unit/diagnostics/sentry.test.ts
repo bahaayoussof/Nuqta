@@ -65,18 +65,25 @@ describe('Sentry PII scrubbing (L8)', () => {
 describe('Sentry init', () => {
   const init = Sentry.init as jest.Mock;
   const capture = Sentry.captureException as jest.Mock;
+  const dev = (globalThis as { __DEV__: boolean }).__DEV__;
+  const setDev = (on: boolean) => {
+    (globalThis as { __DEV__: boolean }).__DEV__ = on;
+  };
+  afterAll(() => setDev(dev));
 
   beforeEach(() => {
     init.mockClear();
     capture.mockClear();
+    setDev(false);
     delete process.env.EXPO_PUBLIC_SENTRY_DSN;
   });
 
   test('without an env var, init uses the configured default DSN', () => {
-    initSentry();
+    expect(initSentry()).toBe(true);
     expect(init).toHaveBeenCalledTimes(1);
     const options = init.mock.calls[0][0] as Record<string, unknown>;
     expect(options.dsn).toBe(DEFAULT_SENTRY_DSN);
+    expect(options.environment).toBe('production');
     expect(options.sendDefaultPii).toBe(false);
     expect(options.beforeSend).toBe(scrubSentryEvent);
     expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
@@ -84,6 +91,14 @@ describe('Sentry init', () => {
     expect(options).not.toHaveProperty('profilesSampleRate');
     expect(options).not.toHaveProperty('replaysSessionSampleRate');
     expect(options).not.toHaveProperty('enableLogs');
+  });
+
+  // Spec 018, finding 3. What the Android side does is in sentryStart.test.ts.
+  test('a debug build never starts it, even with its own DSN', () => {
+    setDev(true);
+    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://other@o0.ingest.sentry.io/0';
+    expect(initSentry()).toBe(false);
+    expect(init).not.toHaveBeenCalled();
   });
 
   test('EXPO_PUBLIC_SENTRY_DSN overrides the default DSN', () => {
