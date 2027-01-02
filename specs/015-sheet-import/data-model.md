@@ -20,6 +20,7 @@ Everything here lives in memory until "Add". The notebook's tables don't change.
 | ----------------------------- | ------------------------------------------------------------- |
 | `line`                        | The sheet's row; an occasion is found by it                   |
 | `name`, `direction`, `note`   | What will be saved                                            |
+| `sheetName`                   | The name as the file has it, to find the person's details by  |
 | `amountMinor`                 | Piasters, or `null` while it can't be read                    |
 | `amountProblem`, `amountText` | Why it can't be read, and the cell as written                 |
 | `date`                        | The sheet's, or today when the cell is blank or can't be read |
@@ -28,7 +29,7 @@ Everything here lives in memory until "Add". The notebook's tables don't change.
 
 ### Limits that send a row to "Need fixing", in the order checked
 
-Name missing → name over 100 characters → amount negative or unreadable → date unreadable → note over 500 characters. Only the first is shown (Finding 1).
+Name missing → name over 100 characters → amount negative or unreadable → date unreadable → note over 500 characters. Only the first is shown, and the next one after it is fixed. Of a person with no amount, only the name and the note are checked, and nothing when the notebook has them.
 
 ### Group and first tick
 
@@ -42,13 +43,13 @@ Name missing → name over 100 characters → amount negative or unreadable → 
 | No amount, and the name isn't in the notebook | No amount        | Ticked   |
 | No amount, and the name is in the notebook    | No amount        | Blocked  |
 
-With "New person" chosen, rows four and five start ticked. Saving the edit sheet sets `included` back to `null`, unless the row was ticked by hand (Finding 4).
+With "New person" chosen, rows four and five start ticked. Saving the edit sheet leaves `included` as it was. It clears `dateProblem` only when a date was picked.
 
 ## What is saved
 
 | Record      | From                                                                                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Occasion    | Each picked one that isn't added into an existing one: title, date, notes                                                                              |
+| Occasion    | Each picked one that isn't added into an existing one, when a transaction of it is added or the file has it with none: title, date, notes              |
 | Person      | Each new name once: name, and from Nuqta's own file the phone, relationship and notes. A person with no amount and no such details gets the row's note |
 | Transaction | Each ticked amount: person, occasion, direction, amount, date, note                                                                                    |
 

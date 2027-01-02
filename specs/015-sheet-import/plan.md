@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/015-sheet-import/spec.md`
 
-> **Retroactive plan.** It describes how the code works on `feature/019-import-tabs` at `0e0a9c3`, not work to be done. The tabs and people with no amount have their own [plan](../019-import-tabs/plan.md).
+> **Retroactive plan.** It describes how the code works on `feature/019-import-tabs` at `0d07f64`, not work to be done. The tabs and people with no amount have their own [plan](../019-import-tabs/plan.md).
 
 ## Summary
 
@@ -24,7 +24,7 @@ One screen walks through file, columns, review and result. Pure functions turn t
 
 **Project Type**: Mobile app (`src/`, `tests/`)
 
-**Performance Goals**: No target was recorded. Files over 5 MiB are refused because they would freeze the screen (code comment, `sheet-import.tsx:77`)
+**Performance Goals**: No target was recorded. Files over 5 MiB are refused because they would freeze the screen (code comment beside `MAX_FILE_BYTES`, `sheet-import.tsx`)
 
 **Constraints**: No connection needed. TypeScript only, so a change can go out as a quick update. The export's headers and tab layout are read by name, so a change there must be checked here ([workbook contract](../016-sheet-export/contracts/workbook.md))
 
@@ -34,18 +34,18 @@ One screen walks through file, columns, review and result. Pure functions turn t
 
 _Checked on 2027-01-02 against constitution 2.2.0, after the fact, and again after the documents below. The result was the same._
 
-| Principle               | Status                | Notes                                                                            |
-| ----------------------- | --------------------- | -------------------------------------------------------------------------------- |
-| I. Spec-Driven          | Not met when built    | Only the #215 part had a spec first. This one records the rest                   |
-| II. Simplicity          | Met                   | The app's own small readers, and one package for the zip                         |
-| III. Domain Correctness | Met, with gaps        | Amounts are whole piasters and sums `bigint`. Findings 1 and 2 let wrong data in |
-| IV. Security            | Met                   | The file is read on the phone, and an error report carries no record contents    |
-| V. Design System        | Met                   | Shared components; the edit sheet is the transaction form itself                 |
-| VI. Arabic/RTL          | Met                   | Every text is in both languages                                                  |
-| VII. Tests              | Met, with a gap       | The flows and rules are tested. Nothing tests Findings 1 and 2                   |
-| VIII. Boundaries        | Met, with a deviation | The service takes functions from the feature folder (Finding 17)                 |
-| IX. Scope               | Met                   | No server                                                                        |
-| X. Agent Safety         | Met for this document | Documentation only                                                               |
+| Principle               | Status                | Notes                                                                         |
+| ----------------------- | --------------------- | ----------------------------------------------------------------------------- |
+| I. Spec-Driven          | Not met when built    | Only the #215 part had a spec first. This one records the rest                |
+| II. Simplicity          | Met                   | The app's own small readers, and one package for the zip                      |
+| III. Domain Correctness | Met                   | Amounts are whole piasters and sums `bigint`                                  |
+| IV. Security            | Met                   | The file is read on the phone, and an error report carries no record contents |
+| V. Design System        | Met                   | Shared components; the edit sheet is the transaction form itself              |
+| VI. Arabic/RTL          | Met                   | Every text is in both languages                                               |
+| VII. Tests              | Met                   | The flows and rules are tested, and so is each fixed finding that can be run  |
+| VIII. Boundaries        | Met, with a deviation | The service takes types, but no code, from the feature folder                 |
+| IX. Scope               | Met                   | No server                                                                     |
+| X. Agent Safety         | Met for this document | Documentation only                                                            |
 
 ## Project Structure
 
@@ -79,7 +79,7 @@ src/features/sheetImport/
 ├── EditItemSheet.tsx, TickMark.tsx
 ├── AddOrImportSheet.tsx              # the entry from empty lists
 └── useSheetImport.ts                 # the reads and the save
-src/services/sheetImport/sheetImportRepository.ts
+src/services/sheetImport/sheetImportRepository.ts, recordedKey.ts
 src/i18n/locales/{ar,en}/settings.json    # sheetImport.*
 
 tests/unit/sheetImport/, tests/unit/sheetExport/
@@ -93,16 +93,16 @@ tests/fixtures/sheetImport/, tests/fixtures/sheetExport/
 
 1. **Pick**: the size is checked, then the first bytes say `.xlsx` or text. The Excel reader loads only when needed. The result is a list of tabs.
 2. **Columns**: the ticked tabs are grouped by their headers, and each group gets one list of columns.
-3. **Rows**: `reviewTabs` builds them once. They are rebuilt only when the ticked tabs, a column's meaning or its order change, and an edit changes only its own row.
+3. **Rows**: `reviewTabs` builds them once. They are rebuilt only when the ticked tabs, a column's meaning or its order change, and an edit changes only its own row. Until they are added, leaving or picking another file asks before edited rows are lost.
 4. **Occasions**: when the file has any, a sheet over the columns step asks which to bring. Rows of an unticked one leave the review.
-5. **Review**: each row's group and tick are worked out from the notebook, so a new choice or an edit moves it at once.
+5. **Review**: each row's group and tick are worked out from the notebook, so a new choice or an edit moves it at once. "Add" under a filter only clears the filter.
 6. **Add**: `planChanges` makes the writes, `writeMany` saves them in one transaction, and every list is read again. The result keeps the rows as they were at the tap.
 
 A failed save is `storage_full` or `failed`. Only `failed` is reported, as `sheet-import`. What the user sees is in the spec's [Errors](spec.md#errors).
 
 ## Complexity Tracking
 
-| Deviation                                        | Why it exists                                       | Simpler alternative                                        |
-| ------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------- |
-| Principle I: most of it built without a spec     | No reason found. It was built through pull requests | None now; this spec records it                             |
-| Principle VIII: service imports from the feature | No reason found                                     | Move the shared types and keys to `src/types` or `src/lib` |
+| Deviation                                         | Why it exists                                       | Simpler alternative                  |
+| ------------------------------------------------- | --------------------------------------------------- | ------------------------------------ |
+| Principle I: most of it built without a spec      | No reason found. It was built through pull requests | None now; this spec records it       |
+| Principle VIII: service takes the feature's types | No reason found. They disappear when it is built    | Move the shared types to `src/types` |

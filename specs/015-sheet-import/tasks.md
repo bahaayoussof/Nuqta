@@ -8,7 +8,7 @@ description: 'Task list for 015 Import from a sheet (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** T001 to T018 describe code that exists on `feature/019-import-tabs` at `0e0a9c3`. `[x]` means the code exists, not that it was tried on a phone. The tasks for tabs and people with no amount are in [spec 019](../019-import-tabs/tasks.md). The open tasks belong to other branches.
+> **Retroactive task list.** T001 to T018 describe code that exists on `feature/019-import-tabs` at `0e0a9c3`. T020 to T030 were added to it at `0d07f64`. `[x]` means the code exists, not that it was tried on a phone. The tasks for tabs and people with no amount are in [spec 019](../019-import-tabs/tasks.md). The open tasks belong to other branches.
 
 **Tests**: The test files named here exist.
 
@@ -75,35 +75,42 @@ description: 'Task list for 015 Import from a sheet (retroactive)'
 - [x] T018 The whole flow in `tests/integration/settings/sheet-import-screen.test.tsx`
 - [ ] T019 The phone steps of [quickstart.md](quickstart.md), by the phone tester
 
-## Phase 10: Before PR #212 and PR #215 merge
+## Phase 10: Findings, before PR #212 and PR #215 merge
 
-Findings 1 to 5 and the lone `£`, by the owner's decision of 2027-01-02. They are fixed on another branch, not on `feature/015-sheet-import`. Each fix comes with a test that fails without it.
+The lone `£` and every finding that needs no new sentence. By the owner's decision of 2027-01-02, all 17 go in before the merge; the rest are in Phase 11. They are fixed on `feature/019-import-tabs`, at `0d07f64`, and not on `feature/015-sheet-import`. Each fix has a test that fails without it, in `tests/unit/sheetImport/findings.test.ts`, `tests/unit/sheetImport/editItemSheet.test.tsx` or `tests/integration/settings/sheet-import-screen.test.tsx`. Three parts of T030 have none, because nothing in them can be run: the README, the comment and the service's imports.
 
-- [ ] T020 Finding 1: a date that couldn't be read stays flagged until one is picked, also when the amount is unreadable, in `src/features/sheetImport/EditItemSheet.tsx` and `src/features/sheetImport/plan.ts`
-- [ ] T021 [P] Finding 2: an Excel amount formatted in another currency is refused like `$100` typed as text, a lone `£` included and `E£` not, in `src/features/sheetImport/xlsxReader.ts`
-- [ ] T022 [P] Finding 3: with a filter on, "Add" only clears the filter, and the next press adds, in `src/app/(app)/sheet-import.tsx`
-- [ ] T023 Finding 4: editing a row the user unticked leaves it unticked, in `src/features/sheetImport/EditItemSheet.tsx` (after T020)
-- [ ] T024 [P] Finding 5: a hand-made tab with a total or count header isn't taken for Nuqta's People tab, in `src/features/sheetImport/workbookTables.ts`
-- [ ] T025 A lone `£` is refused like `$`, and `E£` is still read as Egyptian pounds, in `src/features/sheetImport/plan.ts` (with T021, after T020). `tests/unit/sheetImport/plan.test.ts:346` expects the opposite today
+- [x] T020 [US2] Finding 1: a date that couldn't be read stays flagged until one is picked, also when the amount is unreadable, in `src/features/sheetImport/EditItemSheet.tsx` and `src/features/sheetImport/plan.ts`
+- [x] T021 [US2] Finding 2: an Excel amount formatted in another currency is refused like `$100` typed as text, a lone `£` included and `E£` not, in `src/features/sheetImport/xlsxReader.ts`
+- [x] T022 [US2] Finding 3: with a filter on, "Add" only clears the filter, and the next press adds, in `src/app/(app)/sheet-import.tsx`
+- [x] T023 [US2] Finding 4: editing a row the user unticked leaves it unticked, in `src/features/sheetImport/EditItemSheet.tsx`
+- [x] T024 [US1] Finding 5: a hand-made tab with a total or count header isn't taken for Nuqta's People tab, in `src/features/sheetImport/workbookTables.ts`
+- [x] T025 [US2] A lone `£` is refused like `$`, and `E£` is still read as Egyptian pounds, in `src/features/sheetImport/plan.ts`. `tests/unit/sheetImport/plan.test.ts` no longer expects the opposite
+- [x] T026 [US4] Findings 6 and 9, and the part of 14 about people with no amount: people brought by an unticked tab, details lost with a corrected name, and names or notes that are too long, in `src/features/sheetImport/tabs.ts`, `src/features/sheetImport/workbookTables.ts`, `src/features/sheetImport/occasions.ts` and `src/features/sheetImport/plan.ts`
+- [x] T027 [US6] Findings 7 and 16: out-of-range dates and the 1904 setting, in `src/features/sheetImport/xlsxReader.ts`
+- [x] T028 [US2] Findings 8 and 12: headers that are years, and the total's warning, in `src/features/sheetImport/plan.ts`
+- [x] T029 [US4] Findings 10 and 11: empty occasions, and leaving with edited rows, in `src/app/(app)/sheet-import.tsx` and `src/features/sheetImport/occasions.ts`
+- [x] T030 Finding 17, all but its message: the unnamed column, the count of rows, CSV and Excel named together, and the service's imports, in `src/app/(app)/sheet-import.tsx`, `src/features/sheetImport/ColumnsStep.tsx`, `src/services/sheetImport/sheetImportRepository.ts`, `src/services/sheetImport/recordedKey.ts`, `src/lib/search.ts` and `README.md`
 
-## Phase 11: Later
+## Phase 11: Findings that wait for their wording, before the same merge
 
-Findings 6 to 17. Also on other branches, each with its test.
+Each needs the owner's approval of its sentence in the [spec](spec.md#waiting-for-the-owner), and comes with a test. They share the locale files, so they aren't marked [P].
 
-- [ ] T026 [P] Findings 6, 9, 13 and 14: people brought by an unticked tab, and details that get lost, in `src/features/sheetImport/tabs.ts`, `src/features/sheetImport/workbookTables.ts`, `src/features/sheetImport/occasions.ts` and `src/services/sheetImport/sheetImportRepository.ts` (after T024)
-- [ ] T027 [P] Findings 7 and 16: out-of-range dates and the 1904 setting, in `src/features/sheetImport/xlsxReader.ts` (after T021)
-- [ ] T028 Findings 8, 12 and 15: headers that are years, the total's warning, and the word "Failed", in `src/features/sheetImport/plan.ts` and `src/i18n/locales/{ar,en}/settings.json` (after T025)
-- [ ] T029 Findings 10 and 11: empty occasions, and leaving with edited rows, in `src/app/(app)/sheet-import.tsx` and `src/features/sheetImport/occasions.ts` (after T022 and T026)
-- [ ] T030 Finding 17: the small things, in `src/app/(app)/sheet-import.tsx`, `src/features/sheetImport/ColumnsStep.tsx`, `src/services/sheetImport/sheetImportRepository.ts` and `README.md` (after T029)
-- [ ] T031 Once #212 and #215 are merged, update the documents in `specs/015-sheet-import/` to what shipped (Findings 1 to 5 and the lone `£`), then open its pull request
+- [ ] T032 [US4] Finding 13: say that an occasion's date couldn't be read, in `src/features/sheetImport/workbookTables.ts`, `src/features/sheetImport/occasions.ts`, `src/features/sheetImport/ChooseOccasionsSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`
+- [ ] T033 [US4] Finding 14, the rest: say which detail of a person or an occasion is left out, in `src/features/sheetImport/plan.ts`, `src/features/sheetImport/ReviewStep.tsx`, `src/features/sheetImport/ChooseOccasionsSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json` (after T032)
+- [ ] T034 [US5] Finding 15: "Needs fixing" in place of "Failed", in `src/features/sheetImport/SummaryStep.tsx` and `src/i18n/locales/{ar,en}/settings.json`
+- [ ] T035 [US6] Finding 17, the message: don't blame the people when something else can't be read, in `src/i18n/locales/{ar,en}/settings.json`
+
+## Phase 12: After the merge
+
+- [ ] T031 Once #212 and #215 are merged, check the documents in `specs/015-sheet-import/` against what shipped, T032 to T035 included, then open its pull request
 
 ## Dependencies & Execution Order
 
-- T001 to T018 are done. T002 to T004 come before every story; US2 to US5 build on US1.
-- T020 to T025 come before #212 and #215 merge. T020 is first, because it saves wrong data. T021, T022 and T024 can run beside it: they touch other files.
-- T019 needs the files on the phone, and is best done after T020 to T025 and before the merge.
-- T031 needs the merge, and doesn't wait for T026 to T030.
+- T001 to T018 and T020 to T030 are done. T002 to T004 come before every story; US2 to US5 build on US1.
+- T032 to T035 wait for the owner's approval of the wording, and come before #212 and #215 merge. Only T033 needs another of them.
+- T019 needs the files on the phone. It can start now, and the sentences of T032 to T035 are checked once they are built.
+- T031 keeps its number but comes last: it needs the merge.
 
 ## Implementation Strategy
 
-The feature is complete, so there is no first version to plan. Phase 10 goes out with #212 and #215. Each task of Phase 11 can be released alone.
+The feature is complete, so there is no first version to plan. Phases 10 and 11 go out with #212 and #215.
