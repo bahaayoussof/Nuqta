@@ -33,4 +33,4 @@
 
 - The two open items are deliberate. A retroactive spec names the services in use (Expo, GitHub) and gives file and line references in "Reasons found in the history" and "Findings", so that each claim can be checked. Specs 013 and 016 do the same.
 - The unsettled points are listed under "Open questions" in the spec, not as [NEEDS CLARIFICATION] markers, as the owner asked.
-- "Meets measurable outcomes" has one known gap, which SC-003 names (Finding 6).
+- "Meets measurable outcomes" had one known gap, for a running export (Finding 6), closed in #211.

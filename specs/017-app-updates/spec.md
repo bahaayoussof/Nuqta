@@ -8,7 +8,7 @@
 
 **Input**: User description: "Write a retroactive spec for app updates (the in-app update check and OTA/APK updates)."
 
-> **Retroactive spec.** The feature was built and released before this document. It describes what `master` does at commit `2dbe290` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed or undecided is in [Open questions](#open-questions). Bugs and gaps are in [Findings](#findings) and are not fixed here.
+> **Retroactive spec.** The feature was built and released before this document. It describes what `master` does at commit `2dbe290` (app version 1.2.0). Reasons are given only where a commit, a pull request or a code comment states them. The owner's answers of 2027-01-02 are in [Clarifications](#clarifications), and what is still unconfirmed or undecided is in [Open questions](#open-questions). Bugs and gaps are in [Findings](#findings). Findings 2 to 6 were fixed afterwards, in #211, and the requirements below include those fixes.
 
 ## Context
 
@@ -23,29 +23,29 @@ Nuqta is installed from an APK file, not from a store, so the app has to keep it
 
 ### Pull requests covered
 
-| PR               | Merged     | What it brought to this feature                                                                          |
-| ---------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| #28              | 2026-12-13 | APKs built on Expo's build service, on request                                                           |
-| #37              | 2026-12-13 | A version tag builds the APK and drafts a GitHub release                                                 |
-| #48              | 2026-12-18 | A version change on `master` creates its own tag                                                         |
-| #53              | 2026-12-18 | Quick updates, with a banner on Home and a tap to download                                               |
-| #60, #63         | 2026-12-19 | Quick updates download by themselves; the app restarts when the user leaves it, not while they use it    |
-| #67              | 2026-12-19 | Version 1.0.0 can offer a new APK, opened in the browser                                                 |
-| #64              | 2026-12-19 | The app downloads and installs a new APK itself; the app can tell Wi-Fi from mobile data                 |
-| #69              | 2026-12-20 | The downloaded APK is checked against a published hash (`7d1e582`, `f23c228`)                            |
-| #91, #92         | 2026-12-26 | Updates wait for the backup; an APK with no published hash is refused; a stuck install recovers          |
-| #97, #105        | 2026-12-24 | Harmless edits no longer stop quick updates from arriving; publishing can wait for an approval           |
-| #98, #101        | 2026-12-24 | An install confirmed late reports how it ended; an update goes in only while the user is still away      |
-| #106             | 2026-12-24 | The "What's new" sheet                                                                                   |
-| #119, #121       | 2026-12-26 | Update numbers that count themselves, such as 1.1.0.1, shown in About                                    |
-| #128, #129       | 2026-12-26 | The checks run on every screen, and GitHub is asked each time the user comes back                        |
-| #135 to #139     | 2026-12-26 | One "Update available" sheet in place of two cards; up to 10 MB downloads by itself on mobile data       |
-| #141             | 2026-12-26 | The sheet shows the download and applies it at once                                                      |
-| #143, #144       | 2026-12-26 | No restart under a folder picker, the share sheet or Google's sign-in                                    |
-| #131, #140       | 2026-12-26 | The new-version notification; Android downloads the APK, even with the app closed                        |
-| #148             | 2026-12-28 | The update row in Settings, and time limits on the quick-update check and download                       |
-| #159             | 2026-12-28 | A time limit on an APK download that runs inside the app                                                 |
-| #162             | 2026-12-29 | The Nuqta Dev test app takes no updates                                                                  |
+| PR           | Merged     | What it brought to this feature                                                                       |
+| ------------ | ---------- | ----------------------------------------------------------------------------------------------------- |
+| #28          | 2026-12-13 | APKs built on Expo's build service, on request                                                        |
+| #37          | 2026-12-13 | A version tag builds the APK and drafts a GitHub release                                              |
+| #48          | 2026-12-18 | A version change on `master` creates its own tag                                                      |
+| #53          | 2026-12-18 | Quick updates, with a banner on Home and a tap to download                                            |
+| #60, #63     | 2026-12-19 | Quick updates download by themselves; the app restarts when the user leaves it, not while they use it |
+| #67          | 2026-12-19 | Version 1.0.0 can offer a new APK, opened in the browser                                              |
+| #64          | 2026-12-19 | The app downloads and installs a new APK itself; the app can tell Wi-Fi from mobile data              |
+| #69          | 2026-12-20 | The downloaded APK is checked against a published hash (`7d1e582`, `f23c228`)                         |
+| #91, #92     | 2026-12-26 | Updates wait for the backup; an APK with no published hash is refused; a stuck install recovers       |
+| #97, #105    | 2026-12-24 | Harmless edits no longer stop quick updates from arriving; publishing can wait for an approval        |
+| #98, #101    | 2026-12-24 | An install confirmed late reports how it ended; an update goes in only while the user is still away   |
+| #106         | 2026-12-24 | The "What's new" sheet                                                                                |
+| #119, #121   | 2026-12-26 | Update numbers that count themselves, such as 1.1.0.1, shown in About                                 |
+| #128, #129   | 2026-12-26 | The checks run on every screen, and GitHub is asked each time the user comes back                     |
+| #135 to #139 | 2026-12-26 | One "Update available" sheet in place of two cards; up to 10 MB downloads by itself on mobile data    |
+| #141         | 2026-12-26 | The sheet shows the download and applies it at once                                                   |
+| #143, #144   | 2026-12-26 | No restart under a folder picker, the share sheet or Google's sign-in                                 |
+| #131, #140   | 2026-12-26 | The new-version notification; Android downloads the APK, even with the app closed                     |
+| #148         | 2026-12-28 | The update row in Settings, and time limits on the quick-update check and download                    |
+| #159         | 2026-12-28 | A time limit on an APK download that runs inside the app                                              |
+| #162         | 2026-12-29 | The Nuqta Dev test app takes no updates                                                               |
 
 Pull requests that only changed the look (#163, #185) or only gathered and released others are left out. Most of these were first merged into a release branch; the date is that merge.
 
@@ -73,14 +73,14 @@ Releases published on GitHub: 1.0.0 (2026-12-18), 1.0.1 (2026-12-21), 1.1.0 (202
 The owner approved this spec with the suggested answers. Except for the GitHub setting, these are rules or later changes. The app's code has not changed.
 
 - Q: Should publishing a quick update wait for the owner's approval? → A: Yes. The owner set it up on GitHub the same day. Checked with `gh`: the `ota-release` environment has the owner as required reviewer, administrators can't bypass it, and only `master`, `release/*` and `hotfix/*` may use it. No run has gone through it yet, and older branches can still avoid it (Finding 1).
-- Q: How should a bad quick update be undone? → A: Publish a fixed or earlier version as a new quick update. Returning phones to the APK's own code becomes a second way once Finding 2 is fixed.
+- Q: How should a bad quick update be undone? → A: Publish a fixed or earlier version as a new quick update. Returning phones to the APK's own code is a second way on phones that have the fix of Finding 2 (#211). On 1.2.0 it also takes away the quick updates published since, so the first way stays the better one.
 - Q: Do versions older than the newest still get quick updates? → A: No. Only the newest version gets them, and older ones are offered the new APK. A serious data-loss bug can be an exception.
 - Q: Has an update from 1.2.0 to a newer version been tried on a phone? → A: Not confirmed. The phone tester tries it before the next release (Open question 1).
 - Q: What happens to updates on Google Play? → A: Later change, before publishing there: leave the install permission and the APK updater out of the Play build, and decide then whether it gets quick updates.
 
-**When the findings will be fixed**: later, not here. Findings 2, 3, 4 and 5 go in one pull request. Finding 6 goes with the export's fixes (spec 016). Findings 7 to 10 stay listed, with no fix planned.
+**When the findings will be fixed**: first put off, then the same day the owner asked for Findings 2 to 6 to be fixed at once, in one pull request (#211). Findings 7 to 10 stay listed, with no fix planned.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Fixes arrive by themselves (Priority: P1)
 
@@ -205,13 +205,13 @@ The owner publishes a quick update or a new version, and the process stops mista
 - **Older versions**: a quick update for 1.2.0 doesn't reach 1.1.0 or 1.0.1. Each needed its own, from its own branch. They are offered the new APK instead. From now on only the newest version gets quick updates (see Clarifications).
 - **Clear data**: removes the downloaded quick update (#60). The app opens on the code inside the APK and updates again.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
 **Finding updates**
 
-- **FR-001**: The app MUST check for a quick update when it opens and when the user comes back to it, at most once an hour. "Check for update" in Settings MUST check at once. (Finding 5: a check with no connection also counts.)
+- **FR-001**: The app MUST check for a quick update when it opens and when the user comes back to it, at most once an hour. A check that got no answer MUST NOT count. "Check for update" in Settings MUST check at once.
 - **FR-002**: When no quick update is waiting, downloading, ready or failed, the app MUST ask GitHub for a newer version at start and each time the user comes back, at least one minute after GitHub's last answer. A check with no answer MUST NOT count.
 - **FR-003**: Drafts, pre-releases, releases with no APK and links outside `github.com` MUST be ignored. Versions MUST be compared as numbers.
 - **FR-004**: The checks MUST run whichever screen is open, MUST NOT delay opening the app, and MUST stay silent when they fail. Only "Check for update" in Settings MUST say that it couldn't check.
@@ -230,12 +230,12 @@ The owner publishes a quick update or a new version, and the process stops mista
 - **FR-011**: An APK MUST be downloaded only after the user asks for it.
 - **FR-012**: The app MUST check the downloaded APK against the hash published in the same release before every install. It MUST refuse a mismatch, a missing hash and a hash it can't read. A mismatch, a missing hash and a malformed hash MUST be reported as errors, with no user data.
 - **FR-013**: On Android 12 and later, once the user has allowed Nuqta to install apps, the install MUST need no screen and MUST start when the user leaves from a tab. Otherwise Android asks.
-- **FR-014**: Android's screens SHOULD open only after the user's tap. (Finding 3: they also open by themselves after a restart.)
+- **FR-014**: Android's screens SHOULD open only after the user's tap. An APK left from an earlier launch MUST open none by itself: the "Update available" sheet and Settings offer it.
 - **FR-015**: Old APK files MUST be deleted once a newer one is in or the app is up to date.
 
 **Not losing anything**
 
-- **FR-016**: A restart or install MUST wait for a running backup, then ask again whether the user is still away, or still on the screen where they asked for it.
+- **FR-016**: A restart or install MUST wait for a running backup, then ask again whether the user is still away, or still on the screen where they asked for it. While the sheet is being exported, leaving the app MUST NOT start either one: the next leave does.
 - **FR-017**: A screen that Nuqta opened itself (a picker, the share sheet, Google's sign-in, a permission) MUST NOT count as leaving the app.
 - **FR-018**: An update MUST NOT change the notebook.
 
@@ -269,7 +269,7 @@ The owner publishes a quick update or a new version, and the process stops mista
 - **Seen version**: the last version whose "What's new" was closed. It is kept on the phone.
 - **Announced version**: the last version the user was told about. It is kept on the phone.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 These outcomes were written from the finished feature. No targets were recorded when it was built.
 
@@ -277,10 +277,10 @@ These outcomes were written from the finished feature. No targets were recorded 
 
 - **SC-001**: On Wi-Fi, a quick update takes no taps: once it has downloaded, the user is on it after they leave from a tab and come back.
 - **SC-002**: On mobile data, no update bigger than 10 MB, or of unknown size, starts downloading without a tap.
-- **SC-003**: No update loses typed text, a saved record or a running backup. (Finding 6 is a gap for a running export.)
+- **SC-003**: No update loses typed text, a saved record or a running backup. The same holds for a running export.
 - **SC-004**: From the offer to the start of the install takes one tap in Nuqta, once the user has allowed it to install apps.
 - **SC-005**: No APK that differs from its published hash is ever installed.
-- **SC-006**: After any failed update that the user asked for, they are told and can try again. (Finding 4 is a gap: "Try again" can do nothing.)
+- **SC-006**: After any failed update that the user asked for, they are told and can try again. If that update was withdrawn meanwhile, the failure goes away.
 
 ## Assumptions
 
@@ -298,14 +298,14 @@ The other questions were answered on 2027-01-02 (see [Clarifications](#clarifica
 
 ## Findings
 
-Findings 2, 3, 4 and 5 were confirmed by running the app's own code with simulated Expo, GitHub and Android answers. Finding 1 was confirmed from GitHub's settings, its run history and the workflow file on every remote branch. The others were found by reading. None was tried on a phone. They are ordered by harm, and none is fixed here. What the owner decided about them is in [Clarifications](#clarifications).
+Findings 2, 3, 4 and 5 were confirmed by running the app's own code with simulated Expo, GitHub and Android answers. Finding 1 was confirmed from GitHub's settings, its run history and the workflow file on every remote branch. The others were found by reading. None was tried on a phone. They are ordered by harm. Findings 2 to 6 are fixed in #211, each with a test that fails without the fix; their text and line numbers describe the code before it. What the owner decided about them is in [Clarifications](#clarifications).
 
 1. **Older branches can still publish a quick update with no approval. Partly closed on 2027-01-02.** When this spec was first written, the `ota-release` environment had no reviewer and no branch limit, so no run waited. The owner has since set both (see Clarifications). A gap remains. GitHub runs the copy of the workflow on the chosen branch, and the copy on 27 of the repository's 149 branches is older than the environment, so it doesn't use it. The Expo token is available to the whole repository, so those copies can still publish. The branch rule inside the file (`.github/workflows/ota-update.yml:78`) has the same weakness. This happened on 2026-12-27: a run from `claude/project-thread-1akz5i` published for 1.0.1. Only someone who can write to the repository can start a run. Updates aren't signed, so nothing later would catch it. How to close it is Open question 2.
-2. **Returning phones to the APK's own code doesn't work.** When the owner publishes that instruction, Expo reports it as "no update available" with a separate mark (`isRollBackToEmbedded`). The app reads only the first part and ignores it (`src/features/updates/appUpdate.ts:183`), and Settings says the app is up to date. In an emergency this way out would silently do nothing. Publishing a good version as a new update should still work; that wasn't tested.
-3. **Android's install screen or settings page can open by itself at every start.** It happens when an APK was downloaded but not installed, and Android has to ask: on Android 8 to 11, or when Nuqta isn't allowed to install apps. Each start finds the file and opens the screen with no tap, even after the user refused. It can cover a form they just opened (`src/features/updates/apkUpdate.ts:438`, `:445`, `:515`). The code comment at `:446` says it shouldn't.
-4. **"The update didn't download" can stay until the app is restarted.** It happens when a quick update's download fails and that update is then withdrawn. "Try again" finds nothing and leaves the failure on screen (`appUpdate.ts:183`). Until the app restarts, new versions aren't looked for either, because the quick update goes first (`src/features/updates/checkNow.ts:17`, `UpdateRunner.tsx:70`).
-5. **Opening the app with no connection delays quick updates by an hour.** The failed check counts as a check (`appUpdate.ts:182`), so coming back online within the hour doesn't check again. #129 fixed the same problem for new versions only. "Check for update" and restarting the app both get around it.
-6. **A restart can cut off an export.** A restart or install waits for backups, but not for an export to a sheet. If the user leaves from Settings while the file is being written, and an update is ready, the file can be lost or incomplete (`UpdateRunner.tsx:107`, `:132`; `src/services/sheetExport/sheetExportService.ts:229`). The notebook isn't harmed.
+2. **Returning phones to the APK's own code doesn't work. Fixed in #211.** When the owner publishes that instruction, Expo reports it as "no update available" with a separate mark (`isRollBackToEmbedded`). The app reads only the first part and ignores it (`src/features/updates/appUpdate.ts:183`), and Settings says the app is up to date. In an emergency this way out would silently do nothing. Publishing a good version as a new update should still work; that wasn't tested.
+3. **Android's install screen or settings page can open by itself at every start. Fixed in #211.** It happens when an APK was downloaded but not installed, and Android has to ask: on Android 8 to 11, or when Nuqta isn't allowed to install apps. Each start finds the file and opens the screen with no tap, even after the user refused. It can cover a form they just opened (`src/features/updates/apkUpdate.ts:438`, `:445`, `:515`). The code comment at `:446` says it shouldn't.
+4. **"The update didn't download" can stay until the app is restarted. Fixed in #211.** It happens when a quick update's download fails and that update is then withdrawn. "Try again" finds nothing and leaves the failure on screen (`appUpdate.ts:183`). Until the app restarts, new versions aren't looked for either, because the quick update goes first (`src/features/updates/checkNow.ts:17`, `UpdateRunner.tsx:70`).
+5. **Opening the app with no connection delays quick updates by an hour. Fixed in #211.** The failed check counts as a check (`appUpdate.ts:182`), so coming back online within the hour doesn't check again. #129 fixed the same problem for new versions only. "Check for update" and restarting the app both get around it.
+6. **A restart can cut off an export. Fixed in #211.** A restart or install waits for backups, but not for an export to a sheet. If the user leaves from Settings while the file is being written, and an update is ready, the file can be lost or incomplete (`UpdateRunner.tsx:107`, `:132`; `src/services/sheetExport/sheetExportService.ts:229`). The notebook isn't harmed.
 7. **The "an APK can take this update" check also counts test builds.** APKs built from any branch for testing use the same channel as released ones (`.github/workflows/android-apk.yml:83`, `ota-update.yml:122`). If only a test APK matches, the update is published and reaches no user. A test APK with the same native side as a released one also receives the real updates.
 8. **Cancelling the download from Android's notification blames the connection.** The app shows "The Nuqta update didn't download. Check your connection and try again" (`apkUpdate.ts:479`).
 9. **Some comments describe old behaviour.** `release.yml:15` and `apkUpdate.ts:229` and `:546` say an APK with no published hash still installs; it is refused (`apkUpdate.ts:564`). `app.config.ts:18` and `ota-update.yml:10` say that mobile data always waits for a tap, on a "card" that no longer exists. `app.config.ts:21` says an update of unknown size downloads by itself on 1.0.0; it waits.
