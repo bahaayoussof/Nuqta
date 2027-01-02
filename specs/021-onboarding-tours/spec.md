@@ -35,6 +35,7 @@ The Arabic texts say the same.
 | #106   | 2026-12-24 | The tour waits for "What's new"                                                                   |
 | #148   | 2026-12-28 | One tour of three steps, no "Skip" on the last, and the link moves to About                       |
 | #165   | 2026-12-29 | The lit part is measured again once the screen has finished sliding                               |
+| #220   | Not merged | Findings 1 to 7 and DC-001                                                                        |
 
 ### Reasons found in the history
 

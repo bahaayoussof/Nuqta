@@ -66,14 +66,14 @@ There was no setup: the tour needed no new package.
 
 Done in #220, not on `feature/021-onboarding-tours`. The details are in the spec's [Findings](spec.md#findings) and [decided change](spec.md#decided-change). Each fix has a test that fails without it.
 
-- [x] T010 Finding 1: a step's whole text can be read at any font size, in `src/features/onboarding/CoachMark.tsx`, with tests in `tests/unit/onboarding/coachMarkSteps.test.tsx` and `backdropPath.test.ts`
-- [x] T011 Finding 2: a screen reader hears each new step and its number, in `src/features/onboarding/CoachMark.tsx` and `src/i18n/locales/{ar,en}/home.json`, with a test in `tests/unit/onboarding/coachMarkSteps.test.tsx`
-- [x] T012 Finding 3: the tour waits for the backup conflict, in `src/features/onboarding/SectionTour.tsx`, with a test in `tests/unit/onboarding/tourWaits.test.tsx`
-- [x] T013 Finding 4: Home goes back to its top when the tour ends, in `src/features/onboarding/SectionTour.tsx`, with a test in `tests/unit/onboarding/homeTour.test.tsx`
-- [x] T014 Finding 5: no sliding when the phone's "remove animations" setting is on, in `src/features/onboarding/CoachMark.tsx`, with a test in `tests/unit/onboarding/coachMarkSteps.test.tsx`
-- [x] T015 Finding 6: tests for saving the mark and for the three parts, in `tests/unit/onboarding/homeTour.test.tsx`
+- [x] T010 Finding 1 (FR-007, SC-004): a step's whole text can be read at any font size, in `src/features/onboarding/CoachMark.tsx`, with tests in `tests/unit/onboarding/coachMarkSteps.test.tsx` and `backdropPath.test.ts`
+- [x] T011 Finding 2 (FR-011): a screen reader hears each new step and its number, in `src/features/onboarding/CoachMark.tsx` and `src/i18n/locales/{ar,en}/home.json`, with a test in `tests/unit/onboarding/coachMarkSteps.test.tsx`
+- [x] T012 Finding 3 (FR-004): the tour waits for the backup conflict, in `src/features/onboarding/SectionTour.tsx`, with a test in `tests/unit/onboarding/tourWaits.test.tsx`
+- [x] T013 Finding 4 (FR-013): Home goes back to its top when the tour ends, in `src/features/onboarding/SectionTour.tsx`, with a test in `tests/unit/onboarding/homeTour.test.tsx`
+- [x] T014 Finding 5 (FR-012): no sliding when the phone's "remove animations" setting is on, in `src/features/onboarding/CoachMark.tsx`, with a test in `tests/unit/onboarding/coachMarkSteps.test.tsx`
+- [x] T015 Finding 6 (FR-002, SC-003): tests for saving the mark and for the three parts, in `tests/unit/onboarding/homeTour.test.tsx`
 - [x] T016 [P] Finding 7: correct the old comment, in `src/app/(app)/about.tsx`. The old marks can stay: nothing reads them
-- [x] T017 [US1] DC-001: Back does the same as "Skip" on every step, in `src/features/onboarding/CoachMark.tsx`, with tests in `tests/unit/onboarding/coachMarkSteps.test.tsx` and `homeTour.test.tsx`
+- [x] T017 [US1] DC-001 (FR-002, FR-005): Back does the same as "Skip" on every step, in `src/features/onboarding/CoachMark.tsx`, with tests in `tests/unit/onboarding/coachMarkSteps.test.tsx` and `homeTour.test.tsx`
 - [ ] T018 Add to the tester's prompt: the tour with the largest font, on a small screen and with a screen reader, following steps 7 and 8 of [quickstart.md](quickstart.md) (Open question 1)
 
 ---
