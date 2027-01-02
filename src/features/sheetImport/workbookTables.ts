@@ -1,6 +1,6 @@
 import { NOTEBOOK_COPY } from '@/features/sheetExport/notebookExport';
 
-import { foldLabel, parseSheetDate, type SheetTable, toTable } from './plan';
+import { foldLabel, type ImportItem, parseSheetDate, type SheetTable, toTable } from './plan';
 import { listTabs, onlyTab, type SheetTab, uniqueLines } from './tabs';
 import type { XlsxSheet } from './xlsxReader';
 
@@ -57,7 +57,6 @@ const NAME = header('name');
 const RELATIONSHIP = header('relationship');
 const PHONE = header('phone');
 const NOTES = header('personNotes');
-const PEOPLE_ONLY = new Set([...header('count'), ...header('totalReceived')]);
 const TOTAL = new Set(copies.map((c) => foldLabel(c.total)));
 const set = (values: readonly string[]) => new Set(values.map(foldLabel));
 const OCCASION = set(copies.map((c) => c.occasion));
@@ -84,10 +83,11 @@ const isOccasionsTab = (table: SheetTable) =>
   [OCCASION, COUNT, TOTAL_RECEIVED, TOTAL_PAID].every((names) => at(table, names) !== -1) &&
   at(table, NAME) === -1;
 
-const isPeopleTab = (table: SheetTable) => {
-  const headers = table.headers.map(foldLabel);
-  return headers.some((h) => NAME.has(h)) && headers.some((h) => PEOPLE_ONLY.has(h));
-};
+/** Every header the export gives it but the notes: a hand-made list can have a total of its own. */
+const isPeopleTab = (table: SheetTable) =>
+  [NAME, RELATIONSHIP, PHONE, COUNT, TOTAL_RECEIVED, TOTAL_PAID].every(
+    (names) => at(table, names) !== -1,
+  );
 
 function fileOccasions(tab: SheetTable, tables: readonly SheetTable[]): FileOccasions {
   const [title, date, notes] = [OCCASION, DATE, OCCASION_NOTES].map((n) => at(tab, n));
@@ -129,6 +129,8 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
   table: SheetTable | null;
   people: PeopleDetails | null;
   occasions: FileOccasions | null;
+  /** The tab of Nuqta's own transactions, when it is among `tabs`: `people` belong with it. */
+  ownTab: number | null;
 } {
   const all = sheets.flatMap((s) => {
     const table = toTable(s.rows.map((r) => r.map((c) => c.trim())));
@@ -142,7 +144,7 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
   const tabs = listed.length > 0 || rest.length === 0 ? listed : [onlyTab(tables[0], rest[0].name)];
   const table = (tabs.find((t) => t.kind === 'data') ?? tabs.at(0))?.table ?? null;
   const occasions = occasionsTab ? fileOccasions(occasionsTab, tables) : null;
-  if (!peopleTab) return { tabs, table, people: null, occasions };
+  if (!peopleTab) return { tabs, table, people: null, occasions, ownTab: null };
 
   const [name, relationship, phone, notes] = [NAME, RELATIONSHIP, PHONE, NOTES].map((n) =>
     at(peopleTab, n),
@@ -165,7 +167,13 @@ export function workbookTables(sheets: readonly XlsxSheet[]): {
   }
   // Nuqta's own transactions, when the user added tabs of theirs to its file.
   const own = tables.find((t) => at(t, PHONE) !== -1 && at(t, RELATIONSHIP) !== -1) ?? table;
-  return { tabs, table, people: withCorrectedNames(people, counts, own), occasions };
+  return {
+    tabs,
+    table,
+    people: withCorrectedNames(people, counts, own),
+    occasions,
+    ownTab: tabs.find((t) => t.table === own)?.id ?? null,
+  };
 }
 
 /**
@@ -211,14 +219,47 @@ function withCorrectedNames(
   const result = new Map(people);
   for (const { from, to } of corrected) {
     const details = people.get(from)!;
-    const has = result.get(to);
     result.delete(from);
-    result.set(to, {
-      name: has?.name ?? table.rows.find(({ cells }) => nameAt(cells) === to)!.cells[name] ?? '',
-      relationship: has?.relationship ?? details.relationship,
-      phone: has?.phone ?? details.phone,
-      notes: has?.notes ?? details.notes,
-    });
+    const shown = table.rows.find(({ cells }) => nameAt(cells) === to)!.cells[name] ?? '';
+    result.set(to, joinDetails(result.get(to), details, shown));
+  }
+  return result;
+}
+
+/** One person who was two in the file: what the first has, and the rest from the other. */
+const joinDetails = (
+  has: PersonDetails | undefined,
+  other: PersonDetails,
+  name: string,
+): PersonDetails => ({
+  name: has?.name ?? name,
+  relationship: has?.relationship ?? other.relationship,
+  phone: has?.phone ?? other.phone,
+  notes: has?.notes ?? other.notes,
+});
+
+/**
+ * The same for a name corrected in the review: the details go with it to the new name. Only when no
+ * row is left under the old one and they all went to one name; else the edited row is somebody
+ * else's, and the details stay where they are.
+ */
+export function withEditedNames(
+  people: PeopleDetails | null,
+  items: readonly ImportItem[],
+): PeopleDetails | null {
+  if (!people) return null;
+  const now = new Set(items.map((i) => foldLabel(i.name)));
+  const moved = new Map<string, Map<string, string>>();
+  for (const { name, sheetName = name } of items) {
+    const [from, to] = [foldLabel(sheetName), foldLabel(name)];
+    if (from === to || to === '' || now.has(from)) continue;
+    moved.set(from, (moved.get(from) ?? new Map<string, string>()).set(to, name));
+  }
+  const result = new Map(people);
+  for (const [from, names] of moved) {
+    const details = people.get(from);
+    const [[to, name]] = names;
+    if (details && names.size === 1) result.set(to, joinDetails(result.get(to), details, name));
   }
   return result;
 }

@@ -10,6 +10,7 @@ import { AppFlatList } from '@/components/AppFlatList';
 import { AppHeader, HeaderIconAction } from '@/components/AppHeader';
 import { AppScrollView } from '@/components/AppScrollView';
 import { Button } from '@/components/Button';
+import { DiscardSheet } from '@/components/DiscardSheet';
 import { FilterPill, FilterSheet } from '@/components/FilterSheet';
 import { FormGroup } from '@/components/FormGroup';
 import { GroupedRow } from '@/components/GroupedRow';
@@ -26,8 +27,10 @@ import { EditItemSheet } from '@/features/sheetImport/EditItemSheet';
 import {
   chooseOccasions,
   matchOccasions,
+  neededOccasions,
   type OccasionChoices,
   type OccasionIndex,
+  onlyOccasionsOf,
   pickedItems,
 } from '@/features/sheetImport/occasions';
 import {
@@ -39,7 +42,11 @@ import {
   type SheetTab,
   type TabGroup,
 } from '@/features/sheetImport/tabs';
-import type { FileOccasions, PeopleDetails } from '@/features/sheetImport/workbookTables';
+import {
+  type FileOccasions,
+  type PeopleDetails,
+  withEditedNames,
+} from '@/features/sheetImport/workbookTables';
 import { looksLikeXlsx } from '@/features/sheetImport/xlsxSniff';
 import {
   columnsReady,
@@ -95,6 +102,9 @@ const NOTHING_RECORDED: ReadonlySet<string> = new Set();
 const NO_OCCASIONS: OccasionIndex = { entries: [], byLine: new Map(), unmatched: new Map() };
 const NO_CHOICES: OccasionChoices = new Map();
 
+/** A second press this soon after one that only cleared the filter is the same double tap. */
+const DOUBLE_TAP_MS = 500;
+
 const FILTERS: readonly ReviewFilter[] = ['all', 'PAID', 'RECEIVED'];
 
 const signature = (groups: readonly TabGroup[]) =>
@@ -106,7 +116,7 @@ const signature = (groups: readonly TabGroup[]) =>
   );
 
 /**
- * Settings → Import from a sheet (owner spec, 2026-12-14): 1 pick a CSV, 2 match its columns,
+ * Settings → Import from a sheet (owner spec, 2026-12-14): 1 pick a CSV or Excel file, 2 match its columns,
  * 3 review the rows in groups (uncheck, filter, edit in 4, a bottom sheet), then إضافة saves
  * everything in one transaction and shows what was added, skipped and failed. Nothing is written
  * before إضافة. A file with several tabs asks which to bring, on a sheet after 1 (spec 019).
@@ -130,12 +140,13 @@ export default function SheetImportScreen() {
     tabs: SheetTab[];
     people: PeopleDetails | null;
     occasions: FileOccasions | null;
+    ownTab: number | null;
   } | null>(null);
   /** The ticked tabs, by id, and their columns once the user goes on. */
   const [ticks, setTicks] = useState<ReadonlySet<number>>(NO_TICKS);
   const [choosingTabs, setChoosingTabs] = useState(false);
   const [groups, setGroups] = useState<TabGroup[]>([]);
-  const [choices, setChoices] = useState<OccasionChoices>(NO_CHOICES);
+  const [allChoices, setChoices] = useState<OccasionChoices>(NO_CHOICES);
   const [choosing, setChoosing] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -150,6 +161,10 @@ export default function SheetImportScreen() {
   };
   const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>('add');
   const [editing, setEditing] = useState<string | null>(null);
+  /** A row was edited, and the review still holds it. */
+  const [edited, setEdited] = useState(false);
+  /** What waits for the user to agree to lose those edits. */
+  const [leaving, setLeaving] = useState<'close' | 'pick' | null>(null);
   const [result, setResult] = useState<{ rows: ImportResultRow[]; notes: string[] } | null>(null);
 
   const existing = useMemo(() => existingPeople(persons.data ?? []), [persons.data]);
@@ -158,10 +173,16 @@ export default function SheetImportScreen() {
     [existing, recorded.data, duplicateMode],
   );
   const fileOccasions = file?.occasions;
-  const occasions = useMemo(
-    () => (fileOccasions ? matchOccasions(fileOccasions, appOccasions.data ?? []) : NO_OCCASIONS),
-    [fileOccasions, appOccasions.data],
-  );
+  /** Nuqta's own transactions are left out, and the file's people and occasions with them. */
+  const ownLeftOut = typeof file?.ownTab === 'number' && !ticks.has(file.ownTab);
+  const occasions = useMemo(() => {
+    if (!fileOccasions) return NO_OCCASIONS;
+    const index = matchOccasions(fileOccasions, appOccasions.data ?? []);
+    const rows = groups.flatMap((g) => g.tabs.flatMap((tab) => tab.table.rows));
+    return ownLeftOut ? onlyOccasionsOf(index, rows) : index;
+  }, [fileOccasions, appOccasions.data, ownLeftOut, groups]);
+  // With none to ask about, what was ticked for other tabs doesn't count.
+  const choices = occasions.entries.length > 0 ? allChoices : NO_CHOICES;
   const transactions = useMemo(
     () => review?.items.filter((i) => !i.settled) ?? NO_ITEMS,
     [review?.items],
@@ -181,7 +202,10 @@ export default function SheetImportScreen() {
   }, [review, occasions, choices, chosen.partial]);
   const summary = useMemo(() => (picked ? summarize(picked, context) : null), [picked, context]);
   const items = picked?.items ?? NO_ITEMS;
-  const newOccasions = useMemo(() => chosen.writes.create.map((o) => o.title), [chosen]);
+  const newOccasions = useMemo(
+    () => neededOccasions(occasions, chosen.writes.create, summary?.toAdd ?? NO_ITEMS),
+    [occasions, chosen, summary],
+  );
   const entries = useMemo(
     () =>
       reviewEntries(
@@ -197,6 +221,7 @@ export default function SheetImportScreen() {
     if (save.isPending) return true;
     if (step === 'columns') setStep('pick');
     else if (step === 'review') setStep('columns');
+    else if (step === 'pick' && edited) setLeaving('close');
     else router.back();
     return true;
   };
@@ -212,6 +237,7 @@ export default function SheetImportScreen() {
     setGroups([]);
     setReview(null);
     setReviewFor(null);
+    setEdited(false);
     setFilter('all');
     setDuplicateMode('add');
     setChoices(NO_CHOICES);
@@ -235,6 +261,7 @@ export default function SheetImportScreen() {
       let tabs: SheetTab[];
       let people: PeopleDetails | null = null;
       let readOccasions: FileOccasions | null = null;
+      let ownTab: number | null = null;
       if (looksLikeXlsx(bytes)) {
         // An Excel file (Nuqta's own export among them); its reader loads only here.
         /* eslint-disable @typescript-eslint/no-require-imports */
@@ -243,7 +270,7 @@ export default function SheetImportScreen() {
         const { workbookTables } =
           require('@/features/sheetImport/workbookTables') as typeof import('@/features/sheetImport/workbookTables');
         /* eslint-enable @typescript-eslint/no-require-imports */
-        ({ tabs, people, occasions: readOccasions } = workbookTables(readXlsx(bytes)));
+        ({ tabs, people, occasions: readOccasions, ownTab } = workbookTables(readXlsx(bytes)));
       } else {
         const text = await picked.result.text();
         if (hasUnreadableLetters(text)) {
@@ -268,12 +295,13 @@ export default function SheetImportScreen() {
         readableFileName(picked.result.uri) ??
         (/\.(csv|xlsx|txt)$/i.test(picked.result.name) ? picked.result.name : null) ??
         t('settings:sheetImport.pick.pickedFile');
-      setFile({ name, tabs, people, occasions: readOccasions });
+      setFile({ name, tabs, people, occasions: readOccasions, ownTab });
       setChoices(NO_CHOICES);
       setTicks(firstTicks(tabs));
       setGroups([]);
       setReview(null);
       setReviewFor(null);
+      setEdited(false);
     } catch {
       setReadError(t('settings:sheetImport.readFailed'));
     }
@@ -297,8 +325,9 @@ export default function SheetImportScreen() {
   const readRows = () => {
     const sig = signature(groups);
     if (!file || sig === reviewFor) return;
-    setReview(reviewTabs(groups, todayIso(), file.people));
+    setReview(reviewTabs(groups, todayIso(), ownLeftOut ? null : file.people));
     setReviewFor(sig);
+    setEdited(false);
     setFilter('all');
   };
 
@@ -313,24 +342,32 @@ export default function SheetImportScreen() {
   // With occasions in the file, they are picked first; matching them needs Nuqta's read.
   const afterColumns = () => {
     if (!file) return;
-    if (!file.occasions?.list.length) return toReview();
+    if (occasions.entries.length === 0) return toReview();
     readRows();
     setChoosing(true);
   };
 
   const add = () => {
-    if (!picked || !summary) return;
+    if (!picked || !summary || !review) return;
+    // Every ticked row is added, so the ones the filter hides come back to be seen first (Zaki, Jan 2).
+    if (filter !== 'all') {
+      return lock.run(() => {
+        setFilter('all');
+        setTimeout(lock.release, DOUBLE_TAP_MS);
+      });
+    }
     // Taken now: once saved, the new people are "existing" too, and the same rows would read skipped.
     const rows = resultRows(picked, context);
     const notes = occasionNotes(summary.toAdd);
+    const details = withEditedNames(file?.people ?? null, review.items);
     lock.run(() =>
       save.mutate(
         {
           items: summary.toAdd,
           addTo: duplicateMode === 'add' ? existing : undefined,
-          details: file?.people ?? undefined,
-          alone: settledPeople(summary.people, file?.people),
-          occasions: chosen.writes,
+          details: details ?? undefined,
+          alone: settledPeople(summary.people, details),
+          occasions: { ...chosen.writes, create: newOccasions },
         },
         {
           onSuccess: () => {
@@ -350,7 +387,7 @@ export default function SheetImportScreen() {
       notes.push(
         t(`settings:sheetImport.occasions.created.${countForm(newOccasions.length)}`, {
           n: newOccasions.length,
-          name: newOccasions[0],
+          name: newOccasions[0].title,
         }),
       );
     const into = added.flatMap((i) => {
@@ -425,7 +462,7 @@ export default function SheetImportScreen() {
           names: tabs.map((tab) => isolate(tab.name)).join(i18n.language === 'en' ? ', ' : '، '),
         });
   const unready = groups.find((g) => !columnsReady(g.columns));
-  const fileRows = file?.tabs[0].table.rows.length ?? 0;
+  const fileRows = file?.tabs[0].rows ?? 0;
   const editingItem = items.find((i) => i.id === editing) ?? null;
 
   return (
@@ -487,7 +524,7 @@ export default function SheetImportScreen() {
                   <Button
                     label={t('settings:sheetImport.pick.another')}
                     variant="secondary"
-                    onPress={() => void pick()}
+                    onPress={() => (edited ? setLeaving('pick') : void pick())}
                   />
                 </View>
               </View>
@@ -593,6 +630,7 @@ export default function SheetImportScreen() {
             onClose={() => setEditing(null)}
             onSave={(updated) => {
               updateItem(updated.id, updated);
+              setEdited(true);
               setEditing(null);
             }}
           />
@@ -641,6 +679,15 @@ export default function SheetImportScreen() {
         onChoices={setChoices}
         onClose={() => setChoosing(false)}
         onContinue={toReview}
+      />
+      <DiscardSheet
+        visible={leaving !== null}
+        onStay={() => setLeaving(null)}
+        onDiscard={() => {
+          setLeaving(null);
+          if (leaving === 'pick') void pick();
+          else router.back();
+        }}
       />
     </View>
   );

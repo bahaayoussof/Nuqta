@@ -1,6 +1,5 @@
-import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
-
 import {
+  addTotals,
   buildReview,
   columnsReady,
   detectColumns,
@@ -12,7 +11,6 @@ import {
   type ReviewData,
   settledItem,
   type SheetTable,
-  type SheetTotal,
 } from './plan';
 import type { PeopleDetails, PersonDetails } from './workbookTables';
 
@@ -240,45 +238,31 @@ export function reviewTabs(
   const own = peopleWithoutRows(people, items).map((person, i) => ({
     ...settledItem(`person:${i}`, NO_LINE, person.name, today),
     person,
+    note: person.notes ?? '',
   }));
   const totals = reviews.flatMap((r) => r.totals ?? []);
   return {
     items: [...items, ...own],
-    totals:
-      totals.length > 0 && totals.length === reviews.length
-        ? {
-            paidMinor: addTotals(totals.map((t) => t.paidMinor)),
-            receivedMinor: addTotals(totals.map((t) => t.receivedMinor)),
-          }
-        : null,
+    totals: totals.length > 0 && totals.length === reviews.length ? addTotals(totals) : null,
   };
-}
-
-/** A blank one leaves nothing to check against; one that can't be read never matches. */
-function addTotals(totals: readonly SheetTotal[]): SheetTotal {
-  if (totals.includes(null)) return null;
-  return totals.reduce<SheetTotal>(
-    (n, t) => (typeof n === 'bigint' && typeof t === 'bigint' ? n + t : 'unreadable'),
-    0n,
-  );
 }
 
 /**
  * The people of Nuqta's People tab who have no row among the transactions (by folded name, as the
- * import matches people), in the file's order. Names the app couldn't keep are left out. Nothing
- * for a CSV or someone else's sheet.
+ * import matches people), in the file's order. Nothing for a CSV or someone else's sheet.
  */
 export function peopleWithoutRows(
   people: PeopleDetails | null,
   items: readonly { name: string }[],
 ): PersonDetails[] {
   const have = new Set(items.map((i) => foldLabel(i.name)));
-  return [...(people ?? [])]
-    .filter(([key, p]) => !have.has(key) && p.name.length <= PERSON_NAME_MAX_LENGTH)
-    .map(([, p]) => p);
+  return [...(people ?? [])].filter(([key]) => !have.has(key)).map(([, p]) => p);
 }
 
-/** What the import saves of the people with no amount: the file's details, or the row's note. */
+/**
+ * What the import saves of the people with no amount: the file's details, or the row's note. The
+ * note of someone from the People tab is their notes there, which the user may have edited.
+ */
 export function settledPeople(
   items: readonly ImportItem[],
   people?: PeopleDetails | null,
@@ -289,7 +273,7 @@ export function settledPeople(
       name: item.name.trim(),
       phone: details?.phone ?? null,
       relationship: details?.relationship ?? null,
-      notes: details?.notes ?? (item.note.trim() || null),
+      notes: (item.person ? null : details?.notes) ?? (item.note.trim() || null),
     };
   });
 }

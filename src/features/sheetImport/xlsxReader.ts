@@ -1,10 +1,13 @@
 import { strFromU8, unzipSync } from 'fflate';
 
+import { isForeign } from './plan';
+
 /**
  * Reads the sheets of an .xlsx file into rows of text cells, for the sheet import (owner, Dec 25):
  * Nuqta's own export, and the same file after Excel or Google Sheets saved it again. Text from
  * the shared strings or inline, numbers as plain digits (`1500`, `125.5`), and date cells (a date
- * number format) as `YYYY-MM-DD`. Formulas give their saved result. Cells are not trimmed here.
+ * number format) as `YYYY-MM-DD`. A number Excel shows in another currency keeps its sign (`$ 100`),
+ * so that it isn't taken for pounds. Formulas give their saved result. Cells are not trimmed here.
  */
 
 export interface XlsxSheet {
@@ -21,7 +24,7 @@ export function unescapeXml(text: string): string {
       if (code[0] === '#') {
         const n =
           code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
-        return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+        return n <= 0x10ffff ? String.fromCodePoint(n) : m;
       }
       return ENTITIES[code.toLowerCase()] ?? m;
     })
@@ -49,6 +52,34 @@ export function isDateFormat(code: string): boolean {
   const bare = code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '').toLowerCase();
   return /[dy]/.test(bare) || (/m/.test(bare) && !/[hs]/.test(bare) && !/0/.test(bare));
 }
+
+/**
+ * Excel's own formats for money, which it shows in the currency of the phone or computer. A file
+ * should spell them out; one that doesn't says nothing of the currency, so they count as dollars.
+ */
+const BUILTIN_MONEY_FORMATS = new Set([5, 6, 7, 8, 42, 44]);
+
+/** The currency other than the Egyptian pound a number format shows beside the number, or `''`. */
+export function formatCurrency(code: string): string {
+  // In order: a gap as wide as a character, a repeated one, quoted text, an escaped character, a
+  // currency, a colour or condition, a currency's sign as it is, and the end of the first section
+  // (the others are for negatives and zero, with the same currency).
+  const parts = code.matchAll(
+    /_.|\*.|"([^"]*)"|\\(.)|\[\$([^\]-]*)[^\]]*\]|\[[^\]]*\]|(\p{Sc})|(;)/gu,
+  );
+  let text = '';
+  for (const m of parts) {
+    if (m[5]) break;
+    text += m[1] ?? m[2] ?? m[3] ?? m[4] ?? '';
+  }
+  const mark = text.trim();
+  return isForeign(mark) ? mark : '';
+}
+
+/** Excel's last day, 31 December 9999: a bigger number isn't a date, whatever its format. */
+const MAX_SERIAL = 2_958_465;
+/** How far the 1904 system of old Excel for Mac is from the 1900 one. */
+const DAYS_TO_1904 = 1462;
 
 /** Excel's day number (the 1900 system) as `YYYY-MM-DD`. */
 export function serialToIso(serial: number): string {
@@ -99,6 +130,10 @@ export function readXlsx(bytes: Uint8Array): XlsxSheet[] {
   const workbook = text('xl/workbook.xml');
   if (!workbook) throw new Error('not a workbook');
 
+  const from1904 = /^(1|true)$/.test(
+    attr(/<workbookPr\b[^>]*>/.exec(workbook)?.[0] ?? '', 'date1904') ?? '',
+  );
+
   const targets = new Map<string, string>();
   for (const m of (text('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\b[^>]*>/g)) {
     const id = attr(m[0], 'Id');
@@ -111,7 +146,7 @@ export function readXlsx(bytes: Uint8Array): XlsxSheet[] {
     ...(text('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g),
   ].map((m) => itemText(m[1] ?? ''));
 
-  // Which cell formats are dates.
+  // Which cell formats are dates, and which show another currency.
   const styles = text('xl/styles.xml') ?? '';
   const customFormats = new Map<number, string>();
   for (const m of styles.matchAll(/<numFmt\b[^>]*>/g)) {
@@ -120,11 +155,22 @@ export function readXlsx(bytes: Uint8Array): XlsxSheet[] {
     if (code !== null) customFormats.set(id, code);
   }
   const cellXfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles)?.[1] ?? '';
-  const dateStyle = [...cellXfs.matchAll(/<xf\b[^>]*>/g)].map((m) => {
+  const cellStyles = [...cellXfs.matchAll(/<xf\b[^>]*>/g)].map((m) => {
     const id = Number(attr(m[0], 'numFmtId') ?? 0);
     const custom = customFormats.get(id);
-    return custom !== undefined ? isDateFormat(custom) : BUILTIN_DATE_FORMATS.has(id);
+    return custom !== undefined
+      ? { date: isDateFormat(custom), currency: formatCurrency(custom) }
+      : {
+          date: BUILTIN_DATE_FORMATS.has(id),
+          currency: BUILTIN_MONEY_FORMATS.has(id) ? '$' : '',
+        };
   });
+  const numberCell = (v: string, style: (typeof cellStyles)[number] | undefined): string => {
+    const n = Number(v);
+    const day = from1904 ? n + DAYS_TO_1904 : n;
+    if (style?.date && n >= 0 && day <= MAX_SERIAL) return serialToIso(day);
+    return style?.currency && n !== 0 ? `${style.currency} ${numberText(v)}` : numberText(v);
+  };
 
   const sheets: XlsxSheet[] = [];
   for (const m of workbook.matchAll(/<sheet\b[^>]*>/g)) {
@@ -156,10 +202,7 @@ export function readXlsx(bytes: Uint8Array): XlsxSheet[] {
         else if (type === 's') value = shared[Number(v)] ?? '';
         else if (type === 'str' || type === 'e') value = unescapeXml(v);
         else if (type === 'b') value = v === '1' ? 'TRUE' : 'FALSE';
-        else {
-          const style = Number(attr(` ${tag}`, 's') ?? 0);
-          value = dateStyle[style] ? serialToIso(Number(v)) : numberText(v);
-        }
+        else value = numberCell(v, cellStyles[Number(attr(` ${tag}`, 's') ?? 0)]);
         while (cells.length < col) cells.push('');
         cells[col] = value;
       }

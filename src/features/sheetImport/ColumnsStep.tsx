@@ -166,6 +166,8 @@ function ColumnList({
     closeMenu();
   };
 
+  /** A column with no header goes by its place in the sheet. */
+  const columnName = (c: ImportColumn) => c.header || `${c.index + 1}`;
   const targetLabel = (c: ImportColumn) =>
     c.target === 'custom'
       ? (c.customName ?? c.header)
@@ -218,7 +220,7 @@ function ColumnList({
                   numberOfLines={1}
                   ellipsizeMode="middle"
                 >
-                  {c.header || `${c.index + 1}`}
+                  {columnName(c)}
                 </Text>
                 <Text style={[styles.caption, { color: colors.textMuted }]}>
                   {t(`settings:sheetImport.types.${c.type}`)}
@@ -231,7 +233,7 @@ function ColumnList({
                   setMenuFor(c.index);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`${c.header}, ${targetLabel(c)}`}
+                accessibilityLabel={`${columnName(c)}, ${targetLabel(c)}`}
                 hitSlop={spacing.space2}
                 style={[
                   styles.dropdown,
@@ -266,7 +268,9 @@ function ColumnList({
       <BottomSheet
         compact
         visible={column !== null}
-        title={typing ? t('settings:sheetImport.columns.customTitle') : (column?.header ?? '')}
+        title={
+          typing ? t('settings:sheetImport.columns.customTitle') : column ? columnName(column) : ''
+        }
         subtitle={column ? t(`settings:sheetImport.types.${column.type}`) : undefined}
         closeAccessibilityLabel={t('settings:sheetImport.close')}
         onClose={closeMenu}

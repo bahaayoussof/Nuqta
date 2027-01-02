@@ -1,11 +1,14 @@
-import { normalizeForSearch } from '@/features/persons/search';
 import { PERSON_NAME_MAX_LENGTH } from '@/features/persons/schemas';
 import { TRANSACTION_NOTE_MAX_LENGTH } from '@/features/transactions/schemas';
 import { parseIsoDate, toIsoDate } from '@/lib/dates';
 import { cleanName } from '@/lib/names';
 import { parseAmount } from '@/lib/money';
+import { foldLabel, LABEL_GAPS } from '@/lib/search';
+import { recordedKey } from '@/services/sheetImport/recordedKey';
 
 import type { PersonDetails } from './workbookTables';
+
+export { foldLabel, recordedKey };
 
 /**
  * Sheet import, pure part (owner spec, 2026-12-14). The sheet's columns are given a meaning
@@ -75,12 +78,6 @@ const TOTAL_QUALIFIERS = [
   ...['grand', 'overall', 'final', 'all', 'sub', 'amount', 'amounts', 'paid', 'received', 'year'],
 ];
 
-/** Header or name folded for comparing: Arabic letter forms, case, spaces and punctuation. */
-export function foldLabel(text: string): string {
-  return normalizeForSearch(text).replace(LABEL_GAPS, '');
-}
-const LABEL_GAPS = /[\s._\-:()/\\*#]+/g;
-
 const ALIAS_INDEX = new Map<string, ColumnTarget>(
   (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).flatMap((target) =>
     HEADER_ALIASES[target].map((a) => [foldLabel(a), target] as const),
@@ -111,8 +108,9 @@ const HEADER_SEARCH_ROWS = 10;
  * The headers: the first of the top rows that has a name column's header and another known one, or
  * else a name column's alone, or else the first row with more than one cell filled. What stands
  * above them is a title, not data. When that last one holds an amount or a date, the sheet has no
- * headers: every row is data, and that row's own values stand for the headers, only to tell the
- * columns apart. Empty rows are dropped. `null` when nothing is left.
+ * headers (unless its numbers are years: `isYears`): every row is data, and that row's own values
+ * stand for the headers, only to tell the columns apart. Empty rows are dropped. `null` when nothing
+ * is left.
  */
 export function toTable(cells: string[][]): SheetTable | null {
   const lines = cells
@@ -132,7 +130,8 @@ export function toTable(cells: string[][]): SheetTable | null {
       0,
     );
   const headers = lines[head].cells.map((h) => h.trim());
-  if (found || !headers.some(isValue)) return { headers, rows: lines.slice(head + 1) };
+  if (found || !headers.some(isValue) || isYears(headers))
+    return { headers, rows: lines.slice(head + 1) };
   const width = lines.reduce((n, { cells: row }) => Math.max(n, row.length), 0);
   return {
     headers: Array.from({ length: width }, (_, i) => headers[i] ?? ''),
@@ -152,6 +151,20 @@ function isValue(cell: string): boolean {
   return /\d/.test(bare) && !/\p{L}/u.test(bare);
 }
 
+/**
+ * A column for each year: "الشخص، 2024، 2025". ponytail: only years that follow each other, since
+ * 2000 and 2050 on a row are more likely two amounts. A single year, or ones with gaps, still read
+ * as amounts.
+ */
+function isYears(row: readonly string[]): boolean {
+  const years = row.filter(isValue).map((c) => toLatin(c.trim()));
+  const step = Number(years[1]) - Number(years[0]);
+  return (
+    Math.abs(step) === 1 &&
+    years.every((y, i) => /^(19|20)\d\d$/.test(y) && Number(y) === Number(years[0]) + i * step)
+  );
+}
+
 const DIGITS = /[٠-٩۰-۹]/g;
 const toLatin = (text: string) => text.replace(DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
 
@@ -168,8 +181,11 @@ export function parseSheetDate(cell: string): string | null {
   return parseIsoDate(iso) ? iso : null;
 }
 
-/** The Egyptian pound's signs and words around an amount. */
-const POUND = /ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E?£/gi;
+/** The Egyptian pound's signs and words around an amount. A lone £ isn't one (Zaki, Jan 2). */
+const POUND = /ج\.?\s*م\.?|جنيه|جنية|EGP|LE|L\.E\.?|E£/gi;
+
+/** What stands beside a number names something other than the Egyptian pound: "$", "ر.س", "USD". */
+export const isForeign = (mark: string): boolean => /[\p{L}\p{Sc}]/u.test(mark.replace(POUND, ''));
 
 type Amount = { ok: true; minor: number } | { ok: false; negative: boolean };
 
@@ -332,7 +348,8 @@ export interface ImportItem {
   /**
    * The date cell holds something that isn't a date (`date` is today until it is edited): the
    * item waits for an edit instead of being added with the wrong day (review Dec 24). A blank
-   * cell is not a problem: it takes today, as before.
+   * cell is not a problem: it takes today, as before. A `settled` person keeps it for when they get
+   * an amount.
    */
   dateProblem?: boolean;
   /** The sheet gives no date: `date` is only the day of the import, until the user picks one. */
@@ -350,6 +367,8 @@ export interface ImportItem {
   settled?: true;
   /** A `settled` person of the People tab of Nuqta's own file, with what it says about them. */
   person?: PersonDetails;
+  /** The name as the sheet has it, whatever it is edited to. */
+  sheetName?: string;
 }
 
 /** What keeps an item out until it is edited; `null` when it can be added. */
@@ -357,9 +376,10 @@ export function itemIssue(item: ImportItem): ItemIssue | null {
   const name = item.name.trim();
   if (name === '') return 'noName';
   if (name.length > PERSON_NAME_MAX_LENGTH) return 'nameTooLong';
-  if (item.settled) return null;
-  if (item.amountMinor === null) return item.amountProblem ?? 'badAmount';
-  if (item.dateProblem) return 'badDate';
+  if (!item.settled) {
+    if (item.amountMinor === null) return item.amountProblem ?? 'badAmount';
+    if (item.dateProblem) return 'badDate';
+  }
   if (item.note.trim().length > TRANSACTION_NOTE_MAX_LENGTH) return 'noteTooLong';
   return null;
 }
@@ -390,6 +410,48 @@ export function readTotal(cell: string): SheetTotal {
   return m ? BigInt(m[1]) * 100n + BigInt((m[2] ?? '').padEnd(2, '0')) : 'unreadable';
 }
 
+/** A blank one leaves nothing to check against; one that can't be read never matches. */
+export function addTotals(totals: readonly SheetTotals[]): SheetTotals {
+  const add = (column: readonly SheetTotal[]): SheetTotal =>
+    column.includes(null)
+      ? null
+      : column.reduce<SheetTotal>(
+          (n, t) => (typeof n === 'bigint' && typeof t === 'bigint' ? n + t : 'unreadable'),
+          0n,
+        );
+  return {
+    paidMinor: add(totals.map((t) => t.paidMinor)),
+    receivedMinor: add(totals.map((t) => t.receivedMinor)),
+  };
+}
+
+const sumOf = (items: readonly ImportItem[], direction: Direction): bigint =>
+  items.reduce((n, i) => (i.direction === direction ? n + BigInt(i.amountMinor ?? 0) : n), 0n);
+
+/** The items add up to the sheet's total. A blank cell isn't checked; an unreadable one never fits. */
+function fits(totals: SheetTotals, items: readonly ImportItem[]): boolean {
+  const same = (total: SheetTotal, sum: bigint) => total === null || total === sum;
+  return (
+    same(totals.paidMinor, sumOf(items, 'PAID')) &&
+    same(totals.receivedMinor, sumOf(items, 'RECEIVED'))
+  );
+}
+
+/**
+ * The total of the whole sheet, of its totals rows. The last one, unless it is only its own rows'
+ * subtotal: then all the subtotals together. One that runs on from block to block, or that has no
+ * rows of its own (a grand total), is the whole sheet's already.
+ */
+function sheetTotal(
+  rows: readonly { totals: SheetTotals; own: boolean }[],
+  items: readonly ImportItem[],
+): SheetTotals | null {
+  const last = rows.at(-1);
+  if (!last) return null;
+  if (!last.own || fits(last.totals, items)) return last.totals;
+  return addTotals(rows.filter((r) => r.own).map((r) => r.totals));
+}
+
 export interface ReviewData {
   items: ImportItem[];
   totals: SheetTotals | null;
@@ -417,7 +479,9 @@ export function buildReview(
     index === null ? '' : (cells[index] ?? '').trim();
 
   const items: ImportItem[] = [];
-  let totals: SheetTotals | null = null;
+  const totals: { totals: SheetTotals; own: boolean }[] = [];
+  /** How many items there were at the last totals row. */
+  let counted = 0;
 
   for (const { line, cells, title } of table.rows) {
     if (isTotalsRow(cells, nameIndex)) {
@@ -426,7 +490,11 @@ export function buildReview(
         if (col === null) return null;
         return readTotal(cell(cells, col));
       };
-      totals = { paidMinor: total('paid'), receivedMinor: total('received') };
+      totals.push({
+        totals: { paidMinor: total('paid'), receivedMinor: total('received') },
+        own: items.length > counted,
+      });
+      counted = items.length;
       continue;
     }
     const name = cleanName(cell(cells, nameIndex));
@@ -452,6 +520,7 @@ export function buildReview(
         id: `${line}:${column.target}`,
         line,
         name,
+        sheetName: name,
         direction: column.target === 'paid' ? 'PAID' : 'RECEIVED',
         amountMinor: amount.ok ? amount.minor : null,
         amountProblem: amount.ok ? null : amount.negative ? 'negativeAmount' : 'badAmount',
@@ -467,12 +536,13 @@ export function buildReview(
       items.push({
         ...settledItem(`${line}:settled`, line, name, date),
         direction: money[0].target === 'paid' ? 'PAID' : 'RECEIVED',
+        dateProblem,
         dateAssumed: sheetDate === null,
         note,
         included: title ? false : null,
       });
   }
-  return { items, totals };
+  return { items, totals: sheetTotal(totals, items) };
 }
 
 /** A person with no amount, as a review item. The direction is where its edit starts. */
@@ -480,6 +550,7 @@ export const settledItem = (id: string, line: number, name: string, date: string
   id,
   line,
   name,
+  sheetName: name,
   direction: 'PAID',
   amountMinor: null,
   amountProblem: null,
@@ -509,16 +580,6 @@ export interface ReviewContext {
   mode: DuplicateMode;
 }
 
-/** A transaction as far as an import can tell two of them apart; `null`: on any date. */
-export function recordedKey(
-  personId: string,
-  direction: Direction,
-  amountMinor: number,
-  date: string | null,
-): string {
-  return [personId, direction, amountMinor, date].join('|');
-}
-
 /** The review's groups, in the order they show. */
 export const REVIEW_GROUPS = ['fix', 'existing', 'new', 'noAmount'] as const;
 export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
@@ -545,10 +606,11 @@ export function itemState(
   item: ImportItem,
   { existing, recorded, mode }: ReviewContext,
 ): ItemState {
-  const issue = itemIssue(item);
   const person = existing.get(foldLabel(item.name));
+  // Nothing of them is added, so there is nothing to fix either.
+  const known = item.settled === true && person !== undefined;
+  const issue = known ? null : itemIssue(item);
   if (item.settled && !issue) {
-    const known = person !== undefined;
     const ticked = !known && (item.included ?? true);
     return { group: 'noAmount', issue, sharedName: false, recorded: null, known, ticked };
   }
@@ -615,21 +677,23 @@ export function summarize(review: ReviewData, context: ReviewContext): ReviewSum
   });
   const counts = { all: review.items.length, PAID: 0, RECEIVED: 0 };
   for (const item of review.items) if (!item.settled) counts[item.direction]++;
-  const sum = (direction: Direction) =>
-    toAdd.reduce((n, i) => (i.direction === direction ? n + BigInt(i.amountMinor!) : n), 0n);
-  const paidMinor = sum('PAID');
-  const receivedMinor = sum('RECEIVED');
-
   let totals: ReviewSummary['totals'] = 'none';
   if (review.totals) {
-    // A blank cell isn't checked; one that can't be read doesn't count as a match.
-    const fits = (sheet: SheetTotal, total: bigint) => sheet === null || sheet === total;
-    totals =
-      fits(review.totals.paidMinor, paidMinor) && fits(review.totals.receivedMinor, receivedMinor)
-        ? 'match'
-        : 'mismatch';
+    // The sheet's total has the transactions already in Nuqta too: leaving those out is no mistake.
+    const counted = review.items.filter((item) => {
+      const { ticked, recorded } = itemState(item, context);
+      return ticked || recorded !== null;
+    });
+    totals = fits(review.totals, counted) ? 'match' : 'mismatch';
   }
-  return { toAdd, people, paidMinor, receivedMinor, counts, totals };
+  return {
+    toAdd,
+    people,
+    paidMinor: sumOf(toAdd, 'PAID'),
+    receivedMinor: sumOf(toAdd, 'RECEIVED'),
+    counts,
+    totals,
+  };
 }
 
 /**

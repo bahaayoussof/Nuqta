@@ -1,18 +1,16 @@
 import { randomUUID } from 'expo-crypto';
 
-import {
-  type ExistingPeople,
-  foldLabel,
-  type ImportItem,
-  recordedKey,
-} from '@/features/sheetImport/plan';
+import type { ExistingPeople, ImportItem } from '@/features/sheetImport/plan';
 import type { AppOccasion, OccasionWrites } from '@/features/sheetImport/occasions';
 import type { PeopleDetails, PersonDetails } from '@/features/sheetImport/workbookTables';
 import { parsePhone, toE164 } from '@/lib/phone';
+import { foldLabel } from '@/lib/search';
 import { LocalStoreError } from '@/services/db/db';
 import { reportError } from '@/services/diagnostics/sentry';
 import { PERSON_NOTES_MAX_LENGTH, PERSON_RELATIONSHIP_MAX_LENGTH } from '@/types/persons';
 import { type Change, openLocalStore } from '@/services/db/localStore';
+
+import { recordedKey } from './recordedKey';
 
 /** A detail from the file, left out when it's longer than the app keeps (the form's own limit). */
 const fit = (value: string | null | undefined, max: number): string | null =>

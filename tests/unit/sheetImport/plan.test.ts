@@ -343,7 +343,6 @@ describe('what the sheet can get wrong without anyone noticing', () => {
   it('another currency is not an amount of pounds', () => {
     expect(readAmount('$100').ok).toBe(false);
     expect(readAmount('100 USD').ok).toBe(false);
-    expect(readAmount('E£100')).toEqual(readAmount('£100'));
     expect(readAmount('E£100')).toEqual({ ok: true, minor: 10000 });
     expect(readAmount('100 ج.م')).toEqual({ ok: true, minor: 10000 });
     const [item] = review('الاسم,دفعت\nسامي,$100').items;

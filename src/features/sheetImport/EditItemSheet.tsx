@@ -20,9 +20,13 @@ import { zodFormResolver } from '@/lib/zodFormResolver';
 
 import { amountInputText, type ImportItem } from './plan';
 
-/** The transaction form's checks, with a typed name in place of a chosen person. */
+/**
+ * The transaction form's checks, with a typed name in place of a chosen person. The date is empty
+ * while the sheet's can't be read: saved so, the row still waits for one.
+ */
 const rowSchema = z.object({
   ...receiptFields,
+  date: z.literal('').or(receiptFields.date),
   name: z
     .string()
     .transform(cleanName)
@@ -101,25 +105,24 @@ function RowSheet({
       direction: item.direction,
       amount: formatAmountInput(amountInputText(item.amountMinor)),
       name: item.name,
-      date: item.date,
+      date: item.dateProblem ? '' : item.date,
       note: item.note,
     },
   });
 
   const save = ({ direction, amount, name, date, note }: RowInput) =>
     onSave({
+      // The user's own tick stays as it is; without one the edited row is judged afresh.
       ...item,
       direction,
       amountMinor: amount,
       settled: amount === null ? true : undefined,
       amountProblem: null,
       name,
-      date,
-      dateProblem: false,
+      date: date || item.date,
+      dateProblem: item.dateProblem === true && date === '',
       dateAssumed: item.dateAssumed && !picked,
       note: note ?? '',
-      // Their own tick stays; else the edited row is judged afresh.
-      included: item.included || null,
     });
 
   return (

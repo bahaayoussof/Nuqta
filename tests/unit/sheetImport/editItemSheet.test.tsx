@@ -130,7 +130,7 @@ test('a row the file left unreadable: nothing is saved until it is right', async
     amountMinor: null,
     amountProblem: 'badAmount',
     dateProblem: true,
-    included: false,
+    included: null,
   };
   await show(sheet(bad));
   expect(tree.root.findByType(ReceiptAmountInput).props.value).toBe('');
@@ -186,6 +186,30 @@ test('closed without saving, the same row opens again as it was', async () => {
   expect(tree.root.findAllByType(BottomSheet)[0].props.visible).toBe(true);
   expect(row('person').findByType(RN.TextInput).props.value).toBe('أحمد');
   expect(onSave).not.toHaveBeenCalled();
+});
+
+// Spec 015, finding 1: today stood in the form as if the file said so, and saving cleared the problem.
+test('a date the file left unreadable is empty here, and stays a problem until one is picked', async () => {
+  const unread: ImportItem = { ...item, dateProblem: true, included: null };
+  await show(sheet(unread));
+  expect(row('date').props.value).toBeNull();
+  await type(t('transactions:form.person'), 'منى');
+  await save();
+  expect(onSave).toHaveBeenLastCalledWith({ ...unread, name: 'منى', dateProblem: true });
+  await act(async () => row('date').props.onPress());
+  await act(async () => tree.root.findByType(DatePickerSheet).props.onSelect('2026-02-01'));
+  await save();
+  expect(onSave).toHaveBeenLastCalledWith(
+    expect.objectContaining({ date: '2026-02-01', dateProblem: false }),
+  );
+});
+
+// Spec 015, finding 4 (Zaki, Jan 2).
+test.each([true, false, null])('an edit leaves the row’s tick as it was: %s', async (included) => {
+  await show(sheet({ ...item, included }));
+  await type(t('transactions:form.person'), 'منى');
+  await save();
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'منى', included }));
 });
 
 // Zaki, Jan 2: a person with no amount comes in settled; the pen can give them one.

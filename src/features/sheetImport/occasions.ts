@@ -193,6 +193,29 @@ export function chooseOccasions(
   return { writes: { create, byLine }, names, partial };
 }
 
+/**
+ * The new occasions worth making: the ones that get a transaction, and the ones the file has with
+ * none. Without the others an old file brought again would leave empty occasions.
+ */
+export function neededOccasions(
+  index: OccasionIndex,
+  create: readonly NewOccasion[],
+  added: readonly Pick<ImportItem, 'line'>[],
+): NewOccasion[] {
+  const withRows = new Set(index.byLine.values());
+  const used = new Set(added.map((item) => index.byLine.get(item.line)));
+  return create.filter(({ key }) => used.has(key) || !withRows.has(key));
+}
+
+/** Only the occasions of these rows: Nuqta's own transactions aren't being brought. */
+export function onlyOccasionsOf(
+  index: OccasionIndex,
+  items: readonly Pick<ImportItem, 'line'>[],
+): OccasionIndex {
+  const used = new Set(items.map((item) => index.byLine.get(item.line)));
+  return { ...index, entries: index.entries.filter((e) => used.has(e.key)) };
+}
+
 /** The items of what's ticked. */
 export function pickedItems<T extends Pick<ImportItem, 'line'>>(
   index: OccasionIndex,

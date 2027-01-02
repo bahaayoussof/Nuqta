@@ -35,3 +35,11 @@ export function matchesSearch(text: string, query: string): boolean {
 export function escapeLikePattern(normalized: string): string {
   return normalized.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
+
+/** What `foldLabel` takes out: spaces and punctuation. */
+export const LABEL_GAPS = /[\s._\-:()/\\*#]+/g;
+
+/** A name or a sheet's header folded for comparing: letter forms, case, spaces and punctuation. */
+export function foldLabel(text: string): string {
+  return normalizeForSearch(text).replace(LABEL_GAPS, '');
+}
