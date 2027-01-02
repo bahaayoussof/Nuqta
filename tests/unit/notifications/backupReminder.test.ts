@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 
 import {
-  bookedReminders,
+  plannedReminders,
   REMINDERS_AHEAD,
   reminderTestStepMs,
 } from '@/services/notifications/backupReminder';
@@ -19,7 +19,7 @@ const read = (ms: number) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 const times = (since: number, now: number, kind: 'pending' | 'failing' | 'unlinked') =>
-  bookedReminders(since, now, kind, null).map((r) => read(r.at));
+  plannedReminders(since, now, kind, null).map((r) => read(r.at));
 
 test.each([
   ['in the morning', at(1, 2, 9, 30)],
@@ -36,21 +36,16 @@ test.each([
 
 test('only what is still to come, and the days it counts stay a multiple of 7', () => {
   const since = at(1, 2, 9);
-  const before = bookedReminders(since, at(1, 9, 19, 59), 'pending', null);
+  const before = plannedReminders(since, at(1, 9, 19, 59), 'pending', null);
   expect([read(before[0].at), before[0].days]).toEqual(['1/9 20:00', 7]);
-  const after = bookedReminders(since, at(1, 9, 20), 'pending', null);
+  const after = plannedReminders(since, at(1, 9, 20), 'pending', null);
   expect([read(after[0].at), after[0].days]).toEqual(['1/16 20:00', 14]);
-  // Always the same 8 places, so a new booking replaces the old one, a released build's too.
-  for (const list of [before, after]) {
-    expect(list.map((r) => r.id)).toEqual(
-      Array.from({ length: REMINDERS_AHEAD }, (_, i) => `backup-reminder-${i + 1}`),
-    );
-  }
+  for (const list of [before, after]) expect(list).toHaveLength(REMINDERS_AHEAD);
 });
 
 test('with no account linked: weekly for the first 3, then every 30 days', () => {
   const since = at(1, 2, 9);
-  const booked = bookedReminders(since, since, 'unlinked', null);
+  const booked = plannedReminders(since, since, 'unlinked', null);
   expect(booked.map((r) => r.days)).toEqual([7, 14, 21, 51, 81, 111, 141, 171]);
   expect(booked.map((r) => read(r.at)).slice(2, 5)).toEqual([
     '1/23 20:00',
@@ -63,7 +58,7 @@ test('with no account linked: weekly for the first 3, then every 30 days', () =>
 
 test.each(['pending', 'failing'] as const)('linked (%s): every 7 days all along', (kind) => {
   const since = at(1, 2, 9);
-  expect(bookedReminders(since, since, kind, null).map((r) => r.days)).toEqual([
+  expect(plannedReminders(since, since, kind, null).map((r) => r.days)).toEqual([
     7, 14, 21, 28, 35, 42, 49, 56,
   ]);
 });
@@ -80,7 +75,7 @@ test('it stays 20:00 in the weeks after the clock changes', () => {
   });
   const script = `${outputText}
     const since = new Date(2027, 3, 10, 9).getTime();
-    const dates = exports.bookedReminders(since, since, 'pending', null).map((r) => new Date(r.at));
+    const dates = exports.plannedReminders(since, since, 'pending', null).map((r) => new Date(r.at));
     console.log(JSON.stringify(dates.map((d) => [d.getTimezoneOffset(), d.getHours()])));`;
   const out = execFileSync(process.execPath, ['-e', script], {
     env: { ...process.env, TZ: 'Africa/Cairo' },
@@ -100,7 +95,7 @@ describe('the debug setting', () => {
     const since = at(1, 2, 9);
     expect(reminderTestStepMs()).toBe(60_000);
     const minutes = (kind: 'pending' | 'unlinked') =>
-      bookedReminders(since, since, kind).map((r) => (r.at - since) / 60_000);
+      plannedReminders(since, since, kind).map((r) => (r.at - since) / 60_000);
     expect(minutes('pending')).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(minutes('unlinked').slice(0, 3)).toEqual([1, 2, 3]);
     expect(minutes('unlinked')[3]).toBeCloseTo(51 / 7);

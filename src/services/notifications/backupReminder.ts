@@ -14,10 +14,9 @@ export const WEEKLY_WHILE_UNLINKED = 3;
 export const MONTH_DAYS = 30;
 
 /**
- * How many reminders are booked ahead. The app books them again on every start and every time it
- * goes to the background, so this only covers a phone where Nuqta isn't opened for a long time:
- * 8 × 7 days is about two months (about six with no account linked), then it stops until the next
- * opening.
+ * How many reminders come while Nuqta isn't opened: 8 × 7 days is about two months (about six with
+ * no account linked), then they stop until the next opening. Android holds only the next one of them
+ * at a time (`bookings.ts`).
  */
 export const REMINDERS_AHEAD = 8;
 
@@ -40,16 +39,11 @@ export type ReminderKind =
   /** Linked, nothing failed, but these changes haven't gone to Drive yet. */
   | 'pending';
 
-export interface BookedReminder {
-  /** Its own id, so booking again replaces it instead of adding a second one. */
-  id: string;
+export interface PlannedReminder {
   at: number;
   /** The days counted in its title: 7, 14, 21… */
   days: number;
 }
-
-/** Released builds booked under these ids too, so a phone that updates replaces what it holds. */
-export const reminderId = (step: number) => `backup-reminder-${step}`;
 
 /** How many days after the first change the n-th reminder comes (n from 1). */
 function reminderDays(n: number, kind: ReminderKind): number {
@@ -67,25 +61,24 @@ function eveningAfter(since: number, days: number): number {
 }
 
 /**
- * The next `REMINDERS_AHEAD` reminders after `now`, counted from `since`. Their ids are the slots
- * 1…8, so booking again replaces the same eight. A `since` in the future (a wrong clock) counts as
- * now.
+ * The next `REMINDERS_AHEAD` reminders after `now`, counted from `since`. A `since` in the future (a
+ * wrong clock) counts as now.
  */
-export function bookedReminders(
+export function plannedReminders(
   since: number,
   now: number,
   kind: ReminderKind,
   testStepMs: number | null = reminderTestStepMs(),
-): BookedReminder[] {
+): PlannedReminder[] {
   const start = Math.min(since, now);
-  const out: BookedReminder[] = [];
+  const out: PlannedReminder[] = [];
   for (let n = 1; out.length < REMINDERS_AHEAD; n++) {
     const days = reminderDays(n, kind);
     const at =
       testStepMs === null
         ? eveningAfter(start, days)
         : start + (days / REMINDER_EVERY_DAYS) * testStepMs;
-    if (at > now) out.push({ id: reminderId(out.length + 1), at, days });
+    if (at > now) out.push({ at, days });
   }
   return out;
 }

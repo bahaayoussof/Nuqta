@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { loadLanguage } from '@/features/settings/language';
 import i18n from '@/i18n';
 import { countForm } from '@/lib/countForm';
 import { withSystemScreen } from '@/lib/systemScreen';
@@ -9,8 +10,15 @@ import { readBackupState } from '@/services/backup/deviceState';
 import { hasUnsavedChanges } from '@/services/backup/backupService';
 import { currentStoreOrNull } from '@/services/db/localStore';
 
-import { bookedReminders, type ReminderKind } from './backupReminder';
-import { cancelBookedReminders, inTurn, keepNewestReminder, removeReminders } from './bookings';
+import { plannedReminders, type ReminderKind } from './backupReminder';
+import {
+  bookedReminderIds,
+  cancelBookedReminders,
+  inTurn,
+  keepNewestReminder,
+  REMINDER_ID,
+  removeReminders,
+} from './bookings';
 import { loadNotificationPrefs, saveNotificationPrefs } from './notificationPrefs';
 
 /**
@@ -129,6 +137,12 @@ export function reminderContent(
   return { title, body, data: { target: 'backup' satisfies NotificationTarget } };
 }
 
+async function readKind(): Promise<ReminderKind> {
+  const state = await readBackupState();
+  if (!state.linkedEmail && !state.linkLost) return 'unlinked';
+  return state.lastError || state.linkLost ? 'failing' : 'pending';
+}
+
 /** What the reminders depend on: what waits for Drive, and why. */
 interface Waiting {
   unsaved: boolean;
@@ -142,22 +156,14 @@ interface Waiting {
 async function readWaiting(): Promise<Waiting | null> {
   if (!currentStoreOrNull()) return null;
   try {
-    const unsaved = await hasUnsavedChanges();
-    const state = await readBackupState();
-    const kind: ReminderKind =
-      !state.linkedEmail && !state.linkLost
-        ? 'unlinked'
-        : state.lastError || state.linkLost
-          ? 'failing'
-          : 'pending';
-    return { unsaved, kind };
+    return { unsaved: await hasUnsavedChanges(), kind: await readKind() };
   } catch {
     return null;
   }
 }
 
 /**
- * Books the backup reminders for what the notebook holds now, or removes them, the one on screen
+ * Books the next backup reminder for what the notebook holds now, or removes it, the one on screen
  * too: none while the switch is off, Android blocks notifications, or Drive already has everything.
  * Run once Home shows, each time the user leaves (after the automatic backup that leaving starts)
  * or returns, and when a backup, a restore or a change of account ends.
@@ -181,28 +187,56 @@ async function syncNow(now: number): Promise<void> {
   const linked = waiting.kind !== 'unlinked';
   const signedOut = prefs.linked === true && !linked;
   const unsavedSince = !waiting.unsaved ? null : signedOut ? now : (prefs.unsavedSince ?? now);
-  if (unsavedSince !== prefs.unsavedSince || linked !== prefs.linked) {
-    await saveNotificationPrefs({ unsavedSince, linked });
-  }
+  await saveNotificationPrefs({ unsavedSince, linked, plannedFrom: now });
   if (!active) return;
   if (unsavedSince === null) {
     await removeReminders();
     return;
   }
-  await setUpChannels();
+  await bookNext(unsavedSince, now, now, waiting.kind, await keepNewestReminder());
+}
+
+/** Books the first reminder still to come, in the place of the one on screen (`REMINDER_ID`). */
+async function bookNext(
+  since: number,
+  plannedFrom: number,
+  now: number,
+  kind: ReminderKind,
+  shown: string | undefined,
+): Promise<void> {
   await cancelBookedReminders();
-  for (const r of bookedReminders(unsavedSince, now, waiting.kind)) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: r.id,
-      content: reminderContent(waiting.kind, r.days),
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: r.at,
-        channelId: BACKUP_CHANNEL,
-      },
-    }).catch(() => undefined);
-  }
-  await keepNewestReminder();
+  const next = plannedReminders(since, plannedFrom, kind).find((r) => r.at > now);
+  if (!next) return;
+  await setUpChannels();
+  await Notifications.scheduleNotificationAsync({
+    identifier: shown ?? REMINDER_ID,
+    content: reminderContent(kind, next.days),
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: next.at,
+      channelId: BACKUP_CHANNEL,
+    },
+  }).catch(() => undefined);
+}
+
+/**
+ * The daily check's part, with the app closed and no notebook open: once a reminder has come, books
+ * the one after it, up to the 8 that follow the last opening. Nothing is saved while the app is
+ * closed, so what waited then still waits. One that is still to come stays as it is: Android can be
+ * late with it, and booking again would skip it.
+ */
+export function continueReminders(now = Date.now()): Promise<void> {
+  return inTurn(async () => {
+    const shown = await keepNewestReminder();
+    const { unsavedSince, plannedFrom } = await loadNotificationPrefs();
+    if (unsavedSince === null || !(await notificationsActive())) return;
+    const booked = await bookedReminderIds();
+    if (!booked) return;
+    // More than one, or one that would show beside the one on screen, is from 1.2.0.
+    if (booked.length === 1 && (!shown || booked[0] === shown)) return;
+    await loadLanguage();
+    await bookNext(unsavedSince, plannedFrom ?? unsavedSince, now, await readKind(), shown);
+  });
 }
 
 // ---------------------------------------------------------------------------

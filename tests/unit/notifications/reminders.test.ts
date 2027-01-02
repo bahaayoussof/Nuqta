@@ -46,8 +46,31 @@ const booked = () =>
     at: (trigger as { date: number }).date,
   }));
 const shown = () => [...notificationsState.shown.keys()];
-const title = (id: string) =>
-  (notificationsState.scheduled.get(id)!.content as { title: string }).title;
+const titleOf = (held: { content: unknown }) => (held.content as { title: string }).title;
+const title = (id: string) => titleOf(notificationsState.scheduled.get(id)!);
+const reminders = () => shown().filter((id) => id.startsWith('backup-reminder'));
+const dailyCheck = async (now: number) => {
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+  await notificationsState.definitions.get('nuqta-update-check')!();
+  clock.mockRestore();
+};
+/**
+ * The phone from day `from` to day `to` with Nuqta closed: each evening Android shows what is due,
+ * and the daily check runs the next morning unless the phone holds it back. Answers the days a
+ * reminder came on, its title, and how many were on screen that evening.
+ */
+async function appClosed(from: number, to: number, checks = true) {
+  const came: [day: number, title: string, onScreen: number][] = [];
+  for (let day = from; day <= to; day++) {
+    const due = booked().filter((b) => b.at <= evening(day));
+    deliverDue(evening(day));
+    for (const { id } of due) {
+      came.push([day, titleOf(notificationsState.shown.get(id)!), reminders().length]);
+    }
+    if (checks) await dailyCheck(evening(day) + 12 * 60 * 60 * 1000);
+  }
+  return came;
+}
 const everythingOnDrive = async () =>
   writeBackupState({ lastStamp: await h.store.changeStamp(), lastError: null });
 const link = () => writeBackupState({ linkedEmail: 'me@example.com' });
@@ -68,15 +91,13 @@ afterEach(() => {
   h.close();
 });
 
-test('changes that Drive lacks: 8 evenings are booked; once Drive has them, none', async () => {
+test('changes that Drive lacks: the next evening is booked; once Drive has them, none', async () => {
   await link();
   await syncBackupReminders(START);
-  expect(booked()).toHaveLength(8);
-  expect(booked()[0]).toEqual({ id: 'backup-reminder-1', at: evening(7) });
-  // Later looks replace them and keep the first date.
+  expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(7) }]);
+  // Later looks replace it and keep the first date.
   await syncBackupReminders(START + 3 * DAY);
-  expect(booked()).toHaveLength(8);
-  expect(booked()[0].at).toBe(evening(7));
+  expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(7) }]);
 
   await everythingOnDrive();
   await syncBackupReminders(START + 4 * DAY);
@@ -98,13 +119,97 @@ test('what 1.2.0 booked, at its own times, is replaced, and its count goes on', 
     });
   }
   await syncBackupReminders(START);
-  expect(booked()).toHaveLength(8);
-  for (const r of booked()) {
-    const d = new Date(r.at);
-    expect([d.getHours(), d.getMinutes()]).toEqual([20, 0]);
-  }
-  expect(booked()[0].at).toBe(evening(6));
+  expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(6) }]);
   expect((await loadNotificationPrefs()).unsavedSince).toBe(since);
+});
+
+describe('Nuqta stays closed: never two reminders on screen', () => {
+  test('linked: each takes the place of the one before, every 7 days, 8 in all', async () => {
+    await link();
+    await syncBackupReminders(START);
+    const came = await appClosed(0, 90);
+    expect(came).toEqual(
+      [7, 14, 21, 28, 35, 42, 49, 56].map((day) => [
+        day,
+        `${day} days of changes aren't backed up`,
+        1,
+      ]),
+    );
+    expect(booked()).toEqual([]);
+  });
+
+  test('no account: 3 weekly, then every 30 days, 8 in all', async () => {
+    await syncBackupReminders(START);
+    const came = await appClosed(0, 230);
+    expect(came.map(([day]) => day)).toEqual([7, 14, 21, 51, 81, 111, 141, 171]);
+    expect(came.every(([, , onScreen]) => onScreen === 1)).toBe(true);
+  });
+
+  test('a phone that holds the daily check back: the one on screen stays alone', async () => {
+    await link();
+    await syncBackupReminders(START);
+    expect(await appClosed(0, 30, false)).toHaveLength(1);
+    expect(reminders()).toHaveLength(1);
+    // The check runs at last, or the app is opened: the days go on from the same first change.
+    await dailyCheck(evening(30) + 1000);
+    expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(35) }]);
+  });
+
+  test('a reminder that Android is late with is not skipped', async () => {
+    await link();
+    await syncBackupReminders(START);
+    await dailyCheck(evening(7) + 1000);
+    expect(booked()[0].at).toBe(evening(7));
+  });
+
+  test('opening the app counts 8 more from there', async () => {
+    await link();
+    await syncBackupReminders(START);
+    await appClosed(0, 20);
+    await syncBackupReminders(START + 21 * DAY);
+    expect((await appClosed(21, 120)).map(([day]) => day)).toEqual([
+      21, 28, 35, 42, 49, 56, 63, 70,
+    ]);
+  });
+
+  test('the eight that 1.2.0 booked, one of them on screen, before the app is opened again', async () => {
+    await link();
+    await saveNotificationPrefs({ unsavedSince: START });
+    for (let i = 1; i <= 8; i++) {
+      notificationsState.scheduled.set(`backup-reminder-${i}`, {
+        content: { title: 'old' },
+        trigger: { type: 'date', date: START + i * 7 * DAY, channelId: 'backup' },
+      });
+    }
+    deliverDue(evening(8));
+    await dailyCheck(evening(8) + 1000);
+    expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(14) }]);
+    notificationsState.shown.clear();
+    notificationsState.shown.set('backup-reminder-3', { content: {}, date: evening(8) });
+    const came = await appClosed(9, 21);
+    expect(came[came.length - 1]).toEqual([21, "21 days of changes aren't backed up", 1]);
+  });
+
+  test('it speaks the saved language', async () => {
+    await link();
+    await syncBackupReminders(START);
+    deliverDue(evening(7));
+    await i18n.changeLanguage('ar');
+    await AsyncStorage.setItem('nuqta.language', 'en');
+    await dailyCheck(evening(8));
+    expect(title('backup-reminder-1')).toBe("14 days of changes aren't backed up");
+  });
+
+  test('the switch off, or nothing waiting: the check books nothing', async () => {
+    await link();
+    await syncBackupReminders(START);
+    deliverDue(evening(7));
+    await saveNotificationPrefs({ enabled: false });
+    await dailyCheck(evening(8));
+    await saveNotificationPrefs({ enabled: true, unsavedSince: null });
+    await dailyCheck(evening(9));
+    expect(booked()).toEqual([]);
+  });
 });
 
 describe('Finding 1: "Delete account"', () => {
@@ -112,9 +217,10 @@ describe('Finding 1: "Delete account"', () => {
     await syncUpdateCheck(true);
     await syncBackupReminders(START);
     deliverDue(evening(7));
+    await syncBackupReminders(evening(7) + 1000);
     notificationsState.shown.set('update-9.9.9', { content: {}, date: START });
     notificationsState.lastResponse = { notification: {} };
-    expect([booked().length, shown().length, notificationsState.tasks.size]).toEqual([7, 2, 1]);
+    expect([booked().length, shown().length, notificationsState.tasks.size]).toEqual([1, 2, 1]);
 
     await eraseDevice();
     expect(booked()).toEqual([]);
@@ -164,19 +270,21 @@ describe('Finding 2: what is on screen', () => {
     expect(booked()).toEqual([]);
   });
 
-  test('of three that came with the app closed, the daily check leaves the newest', async () => {
-    deliverDue(evening(21));
-    expect(shown()).toHaveLength(4);
-    await notificationsState.definitions.get('nuqta-update-check')!();
-    expect(shown()).toEqual(['update-9.9.9', 'backup-reminder-3']);
-  });
-
-  test('opening the app does too, while the changes still wait', async () => {
-    deliverDue(evening(14));
-    await syncBackupReminders(evening(14) + 1000);
-    expect(shown()).toEqual(['update-9.9.9', 'backup-reminder-2']);
-    expect(booked()[0].at).toBe(evening(21));
-  });
+  test.each(['the daily check', 'opening the app'])(
+    'of three that 1.2.0 left there, %s keeps the newest, and the next takes its place',
+    async (how) => {
+      for (const i of [1, 2, 3]) {
+        notificationsState.shown.set(`backup-reminder-${i}`, {
+          content: {},
+          date: evening(i * 7),
+        });
+      }
+      const now = evening(21) + 1000;
+      await (how === 'opening the app' ? syncBackupReminders(now) : dailyCheck(now));
+      expect(shown()).toEqual(['update-9.9.9', 'backup-reminder-3']);
+      expect(booked()).toEqual([{ id: 'backup-reminder-3', at: evening(28) }]);
+    },
+  );
 });
 
 describe('Finding 4: the app can’t tell whether changes wait', () => {
@@ -184,8 +292,7 @@ describe('Finding 4: the app can’t tell whether changes wait', () => {
     await syncBackupReminders(START);
   });
   const untouched = async () => {
-    expect(booked()).toHaveLength(8);
-    expect(booked()[0].at).toBe(evening(7));
+    expect(booked()).toEqual([{ id: 'backup-reminder-1', at: evening(7) }]);
     expect((await loadNotificationPrefs()).unsavedSince).toBe(START);
   };
 
@@ -210,10 +317,12 @@ describe('Finding 4: the app can’t tell whether changes wait', () => {
 });
 
 describe('DC-002: with no Google account', () => {
-  test('weekly three times, then every 30 days, and the same words each time', async () => {
+  test('the same words each time', async () => {
     await syncBackupReminders(START);
-    expect(booked().map((r) => r.at)).toEqual([7, 14, 21, 51, 81, 111, 141, 171].map(evening));
-    expect(title('backup-reminder-5')).toBe('Your notebook is only on this phone');
+    const came = await appClosed(0, 100);
+    expect(new Set(came.map(([, words]) => words))).toEqual(
+      new Set(['Your notebook is only on this phone']),
+    );
   });
 
   test('after a sign-out, the three count from that day, not from the first change', async () => {
@@ -222,10 +331,10 @@ describe('DC-002: with no Google account', () => {
     await syncBackupReminders(START + 40 * DAY);
     await writeBackupState({ linkedEmail: null });
     await syncBackupReminders(START + 40 * DAY);
-    expect(booked().map((r) => r.at)).toEqual([47, 54, 61, 91, 121, 151, 181, 211].map(evening));
     // Only the sign-out moves it: later looks keep that day.
     await syncBackupReminders(START + 42 * DAY);
-    expect(booked()[0].at).toBe(evening(47));
+    const came = await appClosed(42, 250);
+    expect(came.map(([day]) => day)).toEqual([47, 54, 61, 91, 121, 151, 181, 211]);
   });
 
   test('a phone signed out after a full backup counts from the sign-out too', async () => {
@@ -249,11 +358,11 @@ describe('DC-002: with no Google account', () => {
   });
 });
 
-test('several asked for at once: never more than the 8', async () => {
+test('several asked for at once: never more than one', async () => {
   await Promise.all([
     syncBackupReminders(START),
     syncBackupReminders(START),
     syncBackupReminders(START),
   ]);
-  expect(booked()).toHaveLength(8);
+  expect(booked()).toHaveLength(1);
 });

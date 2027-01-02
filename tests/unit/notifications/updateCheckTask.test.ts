@@ -1,6 +1,7 @@
 // The daily check for a new version (spec 020, US3): one notification for each version, none while
 // notifications are off or the version was already offered, in the app's saved language.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as BackgroundTask from 'expo-background-task';
 
 import i18n from '@/i18n';
 import {
@@ -115,4 +116,16 @@ test('it is registered while notifications are on, and only then', async () => {
   await syncUpdateCheck(false);
   await syncUpdateCheck(false);
   expect(notificationsState.tasks.size).toBe(0);
+});
+
+test('the reminders’ debug setting brings it every minute, or a phone test would wait a day', async () => {
+  const every = () =>
+    jest.mocked(BackgroundTask.registerTaskAsync).mock.lastCall![1]!.minimumInterval;
+  await syncUpdateCheck(true);
+  expect(every()).toBe(24 * 60);
+  await syncUpdateCheck(false);
+  process.env.EXPO_PUBLIC_BACKUP_REMINDER_MINUTES = '5';
+  await syncUpdateCheck(true);
+  delete process.env.EXPO_PUBLIC_BACKUP_REMINDER_MINUTES;
+  expect(every()).toBe(1);
 });

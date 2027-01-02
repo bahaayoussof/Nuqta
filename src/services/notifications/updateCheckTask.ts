@@ -13,9 +13,10 @@ import {
 } from '@/features/updates/apkUpdate';
 import { withTimeout } from '@/lib/timeout';
 
-import { inTurn, keepNewestReminder, stopUpdateCheck, UPDATE_CHECK_TASK } from './bookings';
+import { reminderTestStepMs } from './backupReminder';
+import { stopUpdateCheck, UPDATE_CHECK_TASK } from './bookings';
 import { loadNotificationPrefs, saveNotificationPrefs } from './notificationPrefs';
-import { notificationsActive, postUpdateNotification } from './notifications';
+import { continueReminders, notificationsActive, postUpdateNotification } from './notifications';
 
 /**
  * The background check for a new APK (1.2.0): Android runs it about once a day while the app is
@@ -25,11 +26,14 @@ import { notificationsActive, postUpdateNotification } from './notifications';
  *
  * Defined when the JS starts (index.ts imports this file first), because Android may start the JS
  * just to run it, with no screen. It is the only code of ours that runs while the app is closed, so
- * it also keeps the backup reminders on screen to the newest one.
+ * it also books the next backup reminder once one has come (`continueReminders`).
  */
 
 /** About once a day; Android treats it as the least wait, not a timetable. */
 export const UPDATE_CHECK_MINUTES = 24 * 60;
+
+/** With the debug setting that makes 7 days a few minutes, the check has to come between two. */
+const checkEveryMinutes = () => (reminderTestStepMs() === null ? UPDATE_CHECK_MINUTES : 1);
 
 /**
  * Debug builds only: `EXPO_PUBLIC_TEST_UPDATE_NOTIFICATION=1` lets the check run in a debug build
@@ -75,7 +79,7 @@ export async function runUpdateCheck(): Promise<void> {
 
 TaskManager.defineTask(UPDATE_CHECK_TASK, async () => {
   try {
-    await inTurn(keepNewestReminder);
+    await continueReminders().catch(() => undefined);
     await runUpdateCheck();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
@@ -90,7 +94,7 @@ export async function syncUpdateCheck(active: boolean): Promise<void> {
       await stopUpdateCheck();
     } else if (!(await TaskManager.isTaskRegisteredAsync(UPDATE_CHECK_TASK))) {
       await BackgroundTask.registerTaskAsync(UPDATE_CHECK_TASK, {
-        minimumInterval: UPDATE_CHECK_MINUTES,
+        minimumInterval: checkEveryMinutes(),
       });
     }
   } catch {
