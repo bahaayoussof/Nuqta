@@ -8,7 +8,7 @@ description: 'Task list for 020 Notifications (retroactive)'
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/notification-content.md](contracts/notification-content.md), [quickstart.md](quickstart.md)
 
-> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T019 to T028 are the ones the owner chose on 2027-01-02. T019 to T027 and T029 were done in #222, and only T028, on a phone, is open.
+> **Retroactive task list.** Tasks T001 to T018 describe work that is already on `master` at `f9e98ab`. They are grouped by user story, not in the order the work was done. `[x]` means the code exists. It does not mean the behaviour was tried on a phone: see "What was tried on a phone" below. T019 to T028 are the ones the owner chose on 2027-01-02. T019 to T027 were done in #222, and only T028, on a phone, is open.
 
 **Tests**: The test files named here exist, unless a task says that it adds one.
 
@@ -101,7 +101,7 @@ The details are in the spec's [Findings](spec.md#findings) and [decided changes]
 ### The findings
 
 - [x] T019 Finding 1: "Delete account" cancels the booked reminders, removes the shown notifications and stops the daily check, in `src/services/backup/eraseDevice.ts` and `src/services/notifications/bookings.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
-- [x] T020 Finding 2: remove a shown reminder when nothing is waiting or the switch is turned off, and keep only the newest on screen, in `src/services/notifications/notifications.ts`, `bookings.ts` and, with the app closed, `updateCheckTask.ts`, with tests in `tests/unit/notifications/reminders.test.ts`. Two could still be on screen until the next daily check (T029)
+- [x] T020 Finding 2: remove a shown reminder when nothing is waiting or the switch is turned off, and keep only the newest on screen, in `src/services/notifications/notifications.ts`, `bookings.ts` and, with the app closed, `updateCheckTask.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
 - [x] T021 [P] Finding 3: a refusal just given doesn't open Android's settings and leaves the choice off, in `src/features/notifications/useNotifications.ts`, with tests in `tests/integration/settings/notifications-toggle.test.tsx`
 - [x] T022 Finding 4: when the app can't tell whether changes are waiting, it leaves the reminders and the first date as they are, and for a closed notebook too, in `src/services/notifications/notifications.ts`, with tests in `tests/unit/notifications/reminders.test.ts`
 - [x] T023 Finding 5: book again when a backup, a restore or a new link ends, in `src/features/notifications/NotificationsRunner.tsx`, which follows the backup state that each of them writes, with a test in `tests/integration/settings/notifications-runner.test.tsx`
@@ -113,13 +113,13 @@ The details are in the spec's [Findings](spec.md#findings) and [decided changes]
 - [x] T026 [US1] DC-001: every reminder comes at 20:00 local time, in `src/services/notifications/backupReminder.ts`, with tests in `tests/unit/notifications/backupReminder.test.ts` that include a change noticed after 20:00 and a clock change. The debug setting that shortens the 7 days still works, and doesn't wait for 20:00
 - [x] T027 [US1] DC-002: with no account linked, weekly for the first 3 and then monthly; with one, every 7 days; after a sign-out the 3 count from that day. In `src/services/notifications/backupReminder.ts`, `notifications.ts` and `notificationPrefs.ts`, with tests in `tests/unit/notifications/`
 
-### Never two on screen
+### Left for the next APK
 
-- [x] T029 [US1] FR-010 and FR-012: book only the next reminder, under the id of the one on screen, and let the daily check book the one after it, in `src/services/notifications/notifications.ts` (`continueReminders`), `bookings.ts`, `backupReminder.ts`, `notificationPrefs.ts` (`plannedFrom`) and `updateCheckTask.ts`, with tests in `tests/unit/notifications/reminders.test.ts` that keep the app closed for months, hold the check back, and start from what 1.2.0 booked
+KI-001, two reminders on screen while the app is closed, has no task here. It needs native code, and has its own spec.
 
 ### On a phone
 
-- [ ] T028 Add to the tester's prompt: a reminder after a phone restart, a second reminder that takes the place of the first with the app closed, and both notifications on a released version, following [quickstart.md](quickstart.md) (Open question 1)
+- [ ] T028 Add to the tester's prompt: a reminder after a phone restart, and both notifications on a released version, following [quickstart.md](quickstart.md) (Open question 1)
 
 ---
 
@@ -136,8 +136,8 @@ The details are in the spec's [Findings](spec.md#findings) and [decided changes]
 ## Dependencies & Execution Order
 
 - T001 to T018 are done. Every story rests on the Setup and Foundational phases.
-- T019 to T027 and T029 are in one pull request (#222).
-- T019, T020, T022, T027 and T029 change `notifications.ts` and go in order.
+- T019 to T027 are in one pull request (#222).
+- T019, T020, T022 and T027 change `notifications.ts` and go in order.
 - T026 comes before T027: both change `backupReminder.ts`.
 - T023 and T024 both change `NotificationsRunner.tsx` and go in order.
 - T025 comes after the others, so that its tests describe the finished behaviour.

@@ -8,13 +8,12 @@ Everything here can show on a locked phone. The texts are in `src/i18n/locales/{
 
 | Id                       | Channel   | Title                                                             | Text                                                     | Filled in            | `target` |
 | ------------------------ | --------- | ----------------------------------------------------------------- | -------------------------------------------------------- | -------------------- | -------- |
-| `backup-reminder-1` (up to `8` from 1.2.0) | `backup`  | `backup.unlinkedTitle`, or `backup.daysTitle` in its count form   | `backup.unlinkedBody`, `failingBody` or `pendingBody`    | Number of days       | `backup` |
+| `backup-reminder-1`…`8`  | `backup`  | `backup.unlinkedTitle`, or `backup.daysTitle` in its count form   | `backup.unlinkedBody`, `failingBody` or `pendingBody`    | Number of days       | `backup` |
 | `update-<version>`       | `updates` | `update.title`                                                    | `update.body`, or `update.bodyNoSize`                    | Version, size in MB  | `home`   |
 
 - The days are a multiple of 7. With no account linked no number shows, so the monthly ones say the same as the weekly ones.
 - The size is rounded up, and left out when unknown.
 - `target` is the only hidden value.
-- There is never more than one reminder on screen: the next one has the same id, and takes its place.
 
 ## Never in a notification
 

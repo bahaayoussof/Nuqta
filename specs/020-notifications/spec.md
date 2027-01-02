@@ -57,7 +57,7 @@ The days, version and size are examples. The Arabic texts say the same. When the
 - **Every 7 days**, and fewer with no account linked, are the owner's choices (`src/services/notifications/backupReminder.ts`).
 - **The days count from the first change that Drive doesn't have**, not from the last backup, so a notebook that is backed up and unchanged never gets a reminder (`notifications.ts`, `syncBackupReminders`).
 - **A sheet comes before Android's prompt**, so that the prompt isn't spent on someone who says no to the sheet (`NotificationsAskSheet.tsx:19`).
-- **Eight reminders come while Nuqta isn't opened**, to cover a phone where that lasts a long time. After about two months, or six with no account linked, they stop until the app is opened (`backupReminder.ts`, `REMINDERS_AHEAD`).
+- **Eight reminders are booked ahead**, to cover a phone where Nuqta isn't opened for a long time. After about two months, or six with no account linked, they stop until the app is opened (`backupReminder.ts`, `REMINDERS_AHEAD`).
 - **They are set up after Home shows**, because 1.2.0 opened slowly (#178, `src/features/startup/afterHome.ts`).
 - **No server and no push**: constitution, Principle IX, and ADR-032.
 
@@ -74,7 +74,7 @@ The owner approved this spec and answered its questions. The app's code had not 
 - Q: Should someone who doesn't link Google Drive keep getting the reminder every week? → A: Every week for the first 3, then every month. A decided change. With a linked account it stays every 7 days.
 - Q: What do the first 3 count from after signing out of Google? → A: From the day of the sign-out.
 - Q: When are the findings fixed? → A: All 7, and both changes, in one later pull request (#222).
-- Q: Can two reminders be on screen while the app stays closed, until the next daily check? → A: No, never two. Their times and how often they come stay the same, and the fix goes out as a quick update on 1.2.0 (#222).
+- Q: With the app closed, can a phone that can't run the daily check miss a reminder, so that two are never on screen? → A: No. #222 goes out as a quick update on 1.2.0 with the reminders booked ahead, as before. Two on screen together while the app is closed is a [known issue](#known-issue) until the next APK, which fixes it in a feature of its own.
 
 ### Decided changes
 
@@ -82,6 +82,10 @@ Both were built in #222 and are part of FR-008 now.
 
 - **DC-001**: Every reminder MUST come at 20:00 local time. In 1.2.0 it came at the time of day the app first noticed the change.
 - **DC-002**: While no Google account is linked, a reminder MUST come every week for the first 3, and every month after that, counted from the day of the sign-out for someone who signed out. In 1.2.0 it came every 7 days. With a linked account it stays every 7 days. A month here is 30 days.
+
+### Known issue
+
+- **KI-001**: While the app stays closed, a new reminder can show beside the one before it, until the next daily check or the next opening. On a phone that is offline or holds the check back, more can gather, up to 8. Accepted by the owner for 1.2.0 and its quick updates. The fix needs native code, so it waits for the next APK and has its own spec.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -102,7 +106,6 @@ A user records gifts for weeks with no backup. A notification tells them, and a 
 5. **Given** an empty notebook that was never backed up, **When** time passes, **Then** no reminder comes.
 6. **Given** the app isn't opened for two months (six with no account linked), **When** the eighth reminder has come, **Then** no more come until the app is opened.
 7. **Given** the user signs out of Google, **When** time passes, **Then** the 3 weekly reminders count from that day.
-8. **Given** a reminder is on screen and the app stays closed, **When** the next one comes, **Then** it takes the place of the first, with the new number of days, and there is still only one.
 
 ---
 
@@ -176,8 +179,8 @@ Notifications, and their names in Android's settings, are in Arabic or English, 
 
 ### Edge Cases
 
-- **Phone restart**: the booked reminder is put back after the restart. One that was due while the phone was off is lost, and the next comes at its own time. The daily check also goes on.
-- **App update**: the booked reminder is put back after the new version installs. The eight that 1.2.0 booked, at its own times, are replaced by one the first time #222 runs, in the app or in the daily check, and the days go on from the same date.
+- **Phone restart**: booked reminders are put back after the restart. One that was due while the phone was off is lost, and the next comes at its own time. The daily check also goes on.
+- **App update**: booked reminders are put back after the new version installs. The ones that 1.2.0 booked, at its own times, are replaced the first time the app opens with #222, and the days go on from the same date.
 - **Sign-out from Google**: the whole notebook counts as not backed up again, so the reminders start again from that day, with "Your notebook is only on this phone". The switch stays as it was.
 - **"Delete account"**: the switch goes back to off, and the sheet can ask again after the next first transaction. The booked reminders, anything of Nuqta's on screen and the daily check go too.
 - **Restore or merge**: after a restore nothing is waiting, so the reminders stop as it ends. After a merge they stop only once the result is on Drive.
@@ -188,8 +191,7 @@ Notifications, and their names in Android's settings, are in Arabic or English, 
 - **A change noticed after 20:00**: its reminder comes at 20:00 on the seventh day, a few hours short of 7 full days.
 - **Summer time begins or ends**: a reminder booked before it still comes at 20:00. After a trip to another time zone, the booked ones keep the old zone's 20:00 until the app is next opened.
 - **The app can't tell whether changes wait** (a failed read, or a restore is replacing the notebook): the reminders and the first date stay as they are.
-- **Several reminders come with the app closed**: each takes the place of the one before it, so there are never two. Only one is booked at a time. The daily check books the next one after it comes, and has about 6 days to do it.
-- **The daily check can't run for a whole week with the app closed** (a phone with no connection, or one that stops apps in the background): the next reminder isn't booked in time, so that one doesn't come. The one on screen stays. The reminders go on at the next check or opening, with the right number of days.
+- **Several reminders come with the app closed**: the older ones go at the next daily check, or when the app is opened. Android runs no code of the app when one comes, so two can be on screen for about a day, or more of them on a phone that is offline or holds the check back (KI-001).
 - **"New version" tapped while a form is open**: the form stays as it is, and Home offers the version when the user is back there.
 - **Android 12 and later**: the app doesn't ask for exact alarms, so a reminder can come late.
 - **Battery saving, or the app was force-stopped**: Android can hold notifications back until the app is opened.
@@ -214,9 +216,9 @@ Notifications, and their names in Android's settings, are in Arabic or English, 
 
 - **FR-008**: While the notebook holds changes that Drive doesn't have, a reminder MUST come at 20:00 on the phone's clock, every 7 days from the day the app first noticed one. With no account linked it MUST come every 7 days for the first 3 and every 30 days after that, counted from the sign-out if there was one. The app looks at the moments in FR-010.
 - **FR-009**: With no such changes, or an empty notebook that was never backed up, no reminder MUST be booked, and one on screen MUST go. When the app can't tell, it MUST leave the reminders and the first date as they are.
-- **FR-010**: While the app stays closed, 8 reminders MUST come, and then none until it is opened. Only the next one MUST be booked at any time: the daily check books the one after it once it has come, and MUST NOT move one that is still to come. The app MUST book again after Home shows, each time the user leaves or returns, when the switch changes, and when a backup, a restore or a change of account ends. On leaving, this waits for the automatic backup.
+- **FR-010**: Reminders MUST be booked 8 ahead, and booked again after Home shows, each time the user leaves or returns, when the switch changes, and when a backup, a restore or a change of account ends. On leaving, this waits for the automatic backup.
 - **FR-011**: The text MUST match the state at the last booking: no account, a failed backup, or changes waiting.
-- **FR-012**: Booking again MUST replace the booked reminder, never add to it. There MUST never be two reminders on screen, also while the app stays closed: a new one MUST take the place of the one before it.
+- **FR-012**: Booking again MUST replace the booked reminders, never add to them. Of the reminders on screen only the newest MUST stay, from the next daily check or opening of the app. Until then KI-001 applies.
 
 **The new version**
 
@@ -247,8 +249,8 @@ Notifications, and their names in Android's settings, are in Arabic or English, 
 
 ### Key Entities
 
-- **Choices**: whether the user wants notifications, whether the sheet asked, the last version announced, the date of the first change that Drive doesn't have, and whether an account was linked at the last look, and when that look was. Kept on the phone, outside the notebook.
-- **Booked reminder**: the next one only, with a time and a text. Android holds it.
+- **Choices**: whether the user wants notifications, whether the sheet asked, the last version announced, the date of the first change that Drive doesn't have, and whether an account was linked at the last look. Kept on the phone, outside the notebook.
+- **Booked reminder**: one of 8 places, with a time and a text. Android holds it.
 - **Permission**: allowed, can still be asked, or blocked. Android holds it.
 
 ## Success Criteria *(mandatory)*
@@ -257,7 +259,7 @@ These outcomes were written from the finished feature. No targets were recorded 
 
 ### Measurable Outcomes
 
-- **SC-001**: A user with notifications on and changes not backed up gets a reminder on the seventh day after the first change, and one a week after that, for about two months. With no account linked, 3 come a week apart and the next 5 come 30 days apart. With the app closed, this needs the daily check to run at least once between two reminders. Never more than one is on screen.
+- **SC-001**: A user with notifications on and changes not backed up gets a reminder on the seventh day after the first change, and one a week after that, for about two months. With no account linked, 3 come a week apart and the next 5 come 30 days apart.
 - **SC-002**: A user whose notebook is fully backed up gets no reminder, and none stays on screen.
 - **SC-003**: Nobody gets a notification without having turned them on, or after "Delete account".
 - **SC-004**: No version is announced twice on one phone.
@@ -266,7 +268,7 @@ These outcomes were written from the finished feature. No targets were recorded 
 
 ## Assumptions
 
-- Android runs the daily check when it chooses. It can come hours late, and on some phones not until the app is opened (`updateCheckTask.ts`). Since #222 the reminders after the first one depend on it while the app is closed.
+- Android runs the daily check when it chooses. It can come hours late, and on some phones not until the app is opened (`updateCheckTask.ts:19`).
 - Android keeps the daily check across a restart, as its documentation says for this kind of job.
 - What shows on the lock screen depends on the phone's settings. The app doesn't set it.
 - The notification library behaves as in the version in use. An upgrade can change the restart and permission behaviour.
@@ -282,7 +284,7 @@ The other questions were answered on 2027-01-02 (see [Clarifications](#clarifica
 Findings 1, 3 and 4 were confirmed on 2027-01-02 by running the app's own code with a simulated Android side. The others were found by reading the app's code and, for 2, 3 and 6, the library's. None was tried on a phone. They are ordered by harm, and describe 1.2.0. All were fixed in #222, each with a test that fails without its fix; the line in italics says how.
 
 1. **"Delete account" leaves the booked reminders.** It clears the choices, but never cancels what Android holds (`src/services/backup/eraseDevice.ts`). The app is then on the start screen, where the code that cancels reminders doesn't run. Until someone starts a new notebook, up to 8 weekly reminders can still come about the deleted one, such as "Your notebook is only on this phone". A tap opens the start screen, and can then jump to the backup screen once a new notebook starts. Uninstalling the app ends them. *Fixed: the erase cancels what is booked, removes what is on screen, stops the daily check and forgets the last tap. It waits for a booking under way, so none comes back.*
-2. **Notifications already shown are never removed.** A backup cancels the coming reminders but not the one on screen, so "7 days of changes aren't backed up" stays after everything is on Drive. The booked reminders also have different ids, so if the app isn't opened they pile up: 7 days, 14 days, 21 days, up to 8. Turning the switch off and "Delete account" don't remove them either. Nothing in the app removes a shown notification; only a tap, a swipe or a phone restart does. *Fixed: a reminder on screen goes when nothing is waiting or the switch is turned off, and a new one takes the place of the one before it. The first fix left two on screen until the next daily check; now only one is booked at a time, under the id of the one on screen, so Android replaces it by itself.*
+2. **Notifications already shown are never removed.** A backup cancels the coming reminders but not the one on screen, so "7 days of changes aren't backed up" stays after everything is on Drive. The booked reminders also have different ids, so if the app isn't opened they pile up: 7 days, 14 days, 21 days, up to 8. Turning the switch off and "Delete account" don't remove them either. Nothing in the app removes a shown notification; only a tap, a swipe or a phone restart does. *Fixed: a reminder on screen goes when nothing is waiting or the switch is turned off, and only the newest stays. The app can't run when one comes, so an older one goes at the next daily check or opening, not at that moment (KI-001).*
 3. **Refusing can throw the user into Android's settings.** When a refusal is final, usually the second one, the app opens Android's settings for Nuqta at once (`src/features/notifications/useNotifications.ts:67`). The user just said no. From the library's code, closing the prompt without an answer can do the same. The choice is also kept as "on", so allowing notifications later for any reason starts both kinds. *Fixed: a refusal turns the choice off and opens nothing. Android's settings open only on a later tap, when Android can't ask.*
 4. **A failed read restarts the 7 days.** If the app can't tell whether there are unsaved changes, it acts as if there were none: it cancels the reminders and forgets the first date (`src/services/notifications/notifications.ts:146`). The same happens when it asks while the notebook is closed, as in a restore. The next booking counts from zero, so a reminder can come up to 7 days late. A phone where this keeps happening gets none, and it is not reported. *Fixed: when it can't tell, it changes nothing. It is still not reported.*
 5. **A reminder can come just after a backup.** Reminders are booked again only when the user leaves, returns or changes the switch, not when a backup, a restore or a new link ends. One that is due while the app is still open shows even though the changes are on Drive. #131 and ADR-032 say they are booked again after those actions. *Fixed: the reminders are booked again each time the backup state changes.*

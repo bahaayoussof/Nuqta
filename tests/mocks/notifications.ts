@@ -86,13 +86,6 @@ export const notificationsMock = {
     state.scheduled.delete(id);
   }),
   cancelAllScheduledNotificationsAsync: jest.fn(async () => state.scheduled.clear()),
-  getAllScheduledNotificationsAsync: jest.fn(async () =>
-    [...state.scheduled].map(([identifier, { content, trigger }]) => ({
-      identifier,
-      content,
-      trigger,
-    })),
-  ),
   getPresentedNotificationsAsync: jest.fn(async () =>
     [...state.shown].map(([identifier, { content, date }]) => ({
       date,

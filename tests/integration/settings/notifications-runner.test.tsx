@@ -178,7 +178,7 @@ test('Finding 5: a backup that ends with the app open takes the reminders away',
   await act(async () => markHomeShown());
   await settle();
   await settle();
-  expect(notificationsState.scheduled.size).toBe(1);
+  expect(notificationsState.scheduled.size).toBe(8);
 
   // As every backup, restore and link does when it ends: the state is written, then read again.
   await writeBackupState({ lastStamp: await h.store.changeStamp(), lastSuccessAt: Date.now() });

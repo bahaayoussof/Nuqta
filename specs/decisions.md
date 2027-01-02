@@ -702,9 +702,10 @@ changes had gone without a backup.
 - No push notifications and no server (constitution Principle IX keeps push out of scope).
 
 **Consequences**: Android decides when the daily check runs, so the notice can come late or only
-when the app is next opened. Eight reminders come while the app stays closed, which covers about two
-months (six with no account linked). Only the next one is booked, so that two are never on screen, and
-the daily check books the one after it: a phone that can't run the check for a week misses a reminder.
+when the app is next opened. Eight reminders are booked ahead, which covers about two months (six
+with no account linked), and booked again after a backup, a restore or an account change. Each has its
+own id, and Android runs none of our code when one comes with the app closed, so two can be on screen
+until the next daily check or opening. The owner accepts that until the next APK (spec 020, KI-001).
 
 ---
 

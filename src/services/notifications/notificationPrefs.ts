@@ -11,8 +11,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *   count their days from it. Null while everything is backed up.
  * - `linked`: whether a Google account was linked at the last look, so a sign-out is noticed and the
  *   days count from it. Null before the first look, and on a phone that had 1.2.0 before this.
- * - `plannedFrom`: the app's last look at the reminders while open. The 8 that come with the app
- *   closed are the 8 after it, and the daily check books them one by one. Null as for `linked`.
  */
 export interface NotificationPrefs {
   enabled: boolean;
@@ -20,7 +18,6 @@ export interface NotificationPrefs {
   lastUpdateVersion: string | null;
   unsavedSince: number | null;
   linked: boolean | null;
-  plannedFrom: number | null;
 }
 
 export const NOTIFICATION_PREFS_KEY = 'nuqta.notifications';
@@ -31,10 +28,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   lastUpdateVersion: null,
   unsavedSince: null,
   linked: null,
-  plannedFrom: null,
 };
-
-const timeOrNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Missing, unreadable or malformed → the defaults (switch off, never asked). */
 export function parseNotificationPrefs(raw: string | null): NotificationPrefs {
@@ -45,9 +39,11 @@ export function parseNotificationPrefs(raw: string | null): NotificationPrefs {
       enabled: v.enabled === true,
       asked: v.asked === true,
       lastUpdateVersion: typeof v.lastUpdateVersion === 'string' ? v.lastUpdateVersion : null,
-      unsavedSince: timeOrNull(v.unsavedSince),
+      unsavedSince:
+        typeof v.unsavedSince === 'number' && Number.isFinite(v.unsavedSince)
+          ? v.unsavedSince
+          : null,
       linked: typeof v.linked === 'boolean' ? v.linked : null,
-      plannedFrom: timeOrNull(v.plannedFrom),
     };
   } catch {
     return { ...DEFAULT_NOTIFICATION_PREFS };

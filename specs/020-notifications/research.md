@@ -10,10 +10,10 @@
 - **Rationale**: There is no server, and push is out of scope (ADR-032; constitution, Principle IX).
 - **Alternatives considered**: None recorded.
 
-## 2. Eight reminders while the app is closed
+## 2. Eight reminders booked ahead
 
-- **Decision**: 8 dated reminders. 1.2.0 booked all 8 ahead, in 8 fixed places; #222 books one at a time (13).
-- **Rationale**: They cover a phone where the app isn't opened for about two months (`backupReminder.ts`).
+- **Decision**: 8 dated notifications in 8 fixed places.
+- **Rationale**: They cover a phone where the app isn't opened for about two months. Fixed ids make a new booking replace the old one (`backupReminder.ts`).
 - **Alternatives considered**: None recorded.
 
 ## 3. Counting from the first change
@@ -78,14 +78,10 @@
 
 ## 13. At most one reminder on screen
 
-- **Decision**: Only the next reminder is booked, under the id of the one on screen. Once it has come, the daily check books the one after it.
-- **Rationale**: Read in the library's Android code (58.1.12). It shows a notification with its id as Android's tag, so a new one replaces the one on screen only when their ids are the same (`ExpoPresentationDelegate.kt`). It keeps one booking for each id (`SharedPreferencesNotificationsStore.kt`), so 8 booked ahead need 8 ids, and stand side by side. It runs none of the app's code when a booked one comes with the app closed (`ExpoHandlingDelegate.kt`). So with two booked, nothing in TypeScript can stop two from showing.
-- **Cost**: While the app is closed, the next reminder needs one daily check in the 7 days before it. A phone that is offline or holds the check back all week misses it, and keeps the one on screen.
-- **Alternatives considered**:
-  - 8 booked ahead, and the older ones removed by the daily check. This was the first fix in #222: two were on screen for about a day.
-  - One weekly repeating notification with one id. Its text is fixed, so the number of days would stay at 7. It can't turn monthly or stop after 8, and for a change noticed before 20:00 the first would come the same evening.
-  - Android's groups: the older ones would still be there, folded under one line.
-  - Removing the old one at a set time, or native code when one comes: the library offers neither, so it would need a new APK.
+- **Decision**: The older ones are removed by the daily check, and when the app is opened.
+- **Rationale**: Android replaces a notification on screen only with one that has the same id, and it holds one booking for each id. So 8 booked ahead need 8 ids.
+- **Limit**: The library runs none of the app's code when a booked reminder comes with the app closed (`ExpoHandlingDelegate.kt`, 58.1.12), so TypeScript alone can't remove the older one at that moment. The owner accepts this until the next APK (spec, KI-001).
+- **Alternatives considered**: Booking only the next reminder, and the one after it from the daily check. Tried in #222 and taken back: a phone that can't run the check for a week misses a reminder. One weekly repeating notification with one id. Its text is fixed, so the number of days would stay at 7, and it can't turn monthly. Android's groups: the older ones would still be there, folded under one line.
 
 ## 14. What a tap on "new version" does over a form
 

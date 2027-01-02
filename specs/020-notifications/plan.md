@@ -8,11 +8,11 @@
 
 ## Summary
 
-The app books the next backup reminder with Android, and books it again each time the user leaves or returns, or a backup ends. A daily background task books the one after it while the app is closed, and looks for a new version and announces it. One component in the app's layout runs all of it while the app is open.
+The app books the backup reminders with Android ahead of time, and books them again each time the user leaves or returns, or a backup ends. A daily background task looks for a new version and announces it. One component in the app's layout runs all of it while the app is open.
 
 | Topic              | How it works today                                                                             | Where                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Booking reminders  | One dated notification, the next, under the id of the one on screen; the daily check books the one after it | `src/services/notifications/notifications.ts`, `syncBackupReminders` and `continueReminders` |
+| Booking reminders  | 8 dated notifications with fixed ids, cancelled and booked again each time                     | `src/services/notifications/notifications.ts`, `syncBackupReminders`                 |
 | Their times        | 20:00 on day 7, 14, 21… from the first change seen; with no account, 7, 14, 21, 51, 81…; a pure function | `src/services/notifications/backupReminder.ts`                             |
 | Removing them      | What is booked and on screen, one change at a time; "Delete account" uses it too               | `src/services/notifications/bookings.ts`                                             |
 | New version        | A background task, at most about once a day, that reads GitHub's list of releases              | `src/services/notifications/updateCheckTask.ts`, loaded first by `index.ts`          |
@@ -44,7 +44,7 @@ The app books the next backup reminder with Android, and books it again each tim
 
 - No push service and no server (constitution, Principle IX).
 - Nothing from the notebook in a notification (Principle IV).
-- Android decides when the daily check runs, only with a connection, and can deliver a reminder late. It runs no code of the app when one comes.
+- Android decides when the daily check runs, and can deliver a reminder late.
 - The library, its icon and its colour are native: changing them needs a new APK. Texts, times and the rules for booking can go out in a quick update, to phones that have 1.2.0.
 
 **Scale/Scope**: 5 service files, 4 feature files, 2 kinds of notification, 4 texts in each language
@@ -125,13 +125,13 @@ tests/mocks/notifications.ts
 
 **Turning on**: the switch or the sheet → the choice is saved → Android's prompt, or its settings when it can't ask → the daily check starts and the reminders are booked, if Android allows them. A refusal saves the choice as off.
 
-**Leaving the app, returning, or a backup that ends**: are there changes that Drive doesn't have? → can't tell: change nothing. No: cancel the booked one, remove the one on screen and forget the first date. Yes: keep the first date (or take today, if the account was signed out since the last look), remember the time of this look, and book the next one again with the text for the current state.
+**Leaving the app, returning, or a backup that ends**: are there changes that Drive doesn't have? → can't tell: change nothing. No: cancel all 8, remove the one on screen and forget the first date. Yes: keep the first date (or take today, if the account was signed out since the last look), cancel all 8, book the next 8 with the text for the current state, and leave only the newest on screen.
 
 **"Delete account"**: wait for a booking under way → cancel everything booked, remove everything on screen, forget the last tap → stop the daily check → delete the choices with the rest.
 
-**A reminder**: Android shows it at its time, with no app code, in the place of the one on screen. Its text was fixed when it was booked.
+**A reminder**: Android shows it at its time, with no app code. Its text was fixed when it was booked.
 
-**The daily check**: Android starts the task → is a reminder still to come? Yes: leave it. No: book the next of the 8 that follow the last look, from the saved dates, with the notebook closed → is the switch on and the permission given? → read GitHub's list → newer, and not announced? → load the language, show it, and remember the version.
+**The daily check**: Android starts the task → leave only the newest reminder on screen → is the switch on and the permission given? → read GitHub's list → newer, and not announced? → load the language, show it, and remember the version.
 
 **A tap**: Android opens the app → the notebook opens → the runner reads the tap and forgets it → a reminder goes to the backup screen, and a new version goes back to Home, unless a screen that can hold typed text is open.
 
@@ -141,11 +141,10 @@ tests/mocks/notifications.ts
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
 | Reading whether there are unsaved changes    | Nothing changes: the reminders and the first date stay                           |
 | Reading Android's permission                 | Counts as blocked                                                               |
-| Booking the reminder                         | None is booked until the next daily check or look                                |
-| Reading what is booked, in the daily check   | Nothing changes, and the next run tries again                                   |
+| Booking one reminder                         | That one is skipped, and the others are booked                                  |
 | The saved choices can't be read              | Counts as off and never asked                                                   |
 | The daily check: no connection, or an error  | Nothing shows, and the next run tries again                                     |
-| The phone has no background tasks            | No daily check. Home still offers new versions, and only the first reminder comes while the app stays closed |
+| The phone has no background tasks            | No daily check. Home still offers new versions                                  |
 
 None of these is reported to Sentry.
 
@@ -154,7 +153,7 @@ None of these is reported to Sentry.
 | Deviation                          | Why it exists                                                             | Simpler alternative                          |
 | ---------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
 | Principle I: built without a spec  | No reason found. It was built through pull requests                       | None now; spec 020 records it                |
-| The daily check books reminders too | They must still come when the app isn't opened, and never two on screen (research.md, 13) | 8 booked ahead, which puts two on screen |
+| 8 reminders booked, not one        | They must still come when the app isn't opened (`backupReminder.ts:13`)   | One, which would stop after the first week   |
 | A background task                  | A new version was seen only on Home (#131, ADR-032)                       | Home's offer alone, as it was before         |
 
 ## Follow-up (done in #222)
@@ -166,8 +165,8 @@ These are the owner's decisions of 2027-01-02, done the same day as tasks T019 t
 
 How, where the decisions left it open:
 
-- **A month is 30 days**, so the days stay one rule with no short months, and the debug setting shortens both kinds of step alike. The 8 that come with the app closed cover about two months, and about six with no account linked.
+- **A month is 30 days**, so the days stay one rule with no short months, and the debug setting shortens both kinds of step alike. The 8 booked ahead cover about two months, and about six with no account linked.
 - **The days are calendar days**: a change noticed at 23:00 on a Friday is reminded about at 20:00 the next Friday. Waiting for 7 full days would make it Saturday.
 - **After a sign-out the first 3 count from that day** (owner, 2027-01-02). The choices keep whether an account was linked at the last look, so a sign-out is noticed wherever it happens.
-- **The ids of 1.2.0 are still known**, so the first booking after the update cancels the eight it booked, and takes the place of the one it left on screen.
-- **One reminder is booked at a time** (owner, 2027-01-02: never two on screen). The cost: with the app closed, a phone that can't run the daily check for a week misses the next reminder. Before, it came beside the old one.
+- **The ids stay the same**, so the first booking after the update replaces what 1.2.0 booked.
+- **Each reminder keeps its own id**, because Android holds one booking for each. Two can therefore be on screen until the daily check or the app removes the older one (spec, KI-001). Booking only the next one was tried in #222 and taken back: with the app closed, a phone that can't run the daily check for a week would have missed a reminder.
