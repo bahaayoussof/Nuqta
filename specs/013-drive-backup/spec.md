@@ -331,7 +331,7 @@ A linked user opens the Account screen. At the top they see whose account it is,
 
 - **FR-044**: The Account screen MUST show, in one header: the Google photo at the start (the right in Arabic), the name over the email beside it, and syncing as the last row. It MUST NOT put syncing in a card of its own, or the wordmark behind the account.
 - **FR-045**: The row MUST show the backup's state icon and when the last backup was. The one step needed now (FR-034) MUST stand at the other end of the same row, as a link in the colour of the primary button, without an underline.
-- **FR-046**: The header MUST be the same height with the link as without it.
+- **FR-046**: The header MUST be the same height with the link as without it. Only a reason or a warning (FR-047) adds lines.
 - **FR-047**: The reason for a failure, and the warning about two `Nuqta` folders, MUST stay inside the header, under the row.
 - **FR-048**: While a step runs, the link MUST show progress and MUST NOT take a second press.
 - **FR-049**: The row's title, "Sync", is not drawn, but a screen reader MUST still say it with the last backup and, when everything is saved, that it is synced.
@@ -361,7 +361,7 @@ These are written from the behaviour in the code, so that a later check has some
 - **SC-007**: After "Delete account" succeeds on a linked phone, no Nuqta backup is left in that Drive.
 
 - **SC-008**: On a 360 × 800 dp phone at the normal text size, a linked user sees the account, the last backup and the step needed without scrolling.
-- **SC-009**: The header does not change height when a backup finishes or when new data makes one needed.
+- **SC-009**: The header does not change height when a backup succeeds or when new data makes one needed.
 
 ## Assumptions
 

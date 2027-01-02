@@ -1125,7 +1125,7 @@ Rules:
   Account screen has the retry. Without Google it says how to link it
 - the row's cloud goes by changes, not by time (Zaki, Dec 25): green while everything here is
   on Drive, however old the last backup is; amber with data that is not there yet, as in the Account
-  screen's sync card; red after a failure
+  screen's sync row; red after a failure
 - canonical BottomNavigation
 
 ---

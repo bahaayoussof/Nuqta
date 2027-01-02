@@ -83,6 +83,7 @@ _Checked on 2027-01-02 against constitution 2.2.0, after the fact._
 specs/013-drive-backup/
 ├── spec.md
 ├── plan.md      # this file
+├── checklists/requirements.md   # the check of the update of 2027-01-02
 └── tasks.md
 ```
 
@@ -186,6 +187,8 @@ No new dependency, data, permission or text. It is TypeScript only, so it needs 
 | VI. Arabic/RTL   | Met              | Start and end follow the app's language.                                              |
 | VII. Tests       | Met              | `tests/integration/backup/backup-screen.test.tsx`.                                    |
 | X. Agent Safety  | Met              | Its own branch and pull request; merged only on the owner's word.                     |
+
+The other principles are not touched: no record, no permission and no layer changes.
 
 ### Decisions
 

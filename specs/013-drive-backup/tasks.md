@@ -12,7 +12,7 @@ description: 'Task list for 013 Google Drive Backup and Restore (retroactive)'
 
 ## Format: `[ID] [Story] Description (pull requests)`
 
-The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 conflict and merge, US5 warnings, US6 sign out and delete, US7 recovery.
+The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 conflict and merge, US5 warnings, US6 sign out and delete, US7 recovery, US8 the Account screen's header.
 
 ---
 
@@ -44,7 +44,7 @@ The stories are the spec's: US1 link, US2 restore, US3 automatic backup, US4 con
 - [x] T012 [US1] Link, then back up or offer the backup found: `linkDrive` and `enableDrive` in `src/services/backup/backupService.ts` (#39, `d854b17`)
 - [x] T013 [US1] One Google button that opens Google's window, with Android's account list behind it: `src/features/backup/GoogleButton.tsx`, `googleAuth.ts` (#110, #123, #154, #155)
 - [x] T014 [US1] Keep a name the user typed: `keepGoogleName` in `backupService.ts` (#124)
-- [x] T015 [US1] Account screen `src/app/(app)/backup.tsx` with `AccountHeroCard.tsx` and `SyncCard.tsx` (#39, #107, #126)
+- [x] T015 [US1] Account screen `src/app/(app)/backup.tsx` with `AccountHeroCard.tsx` and `SyncCard.tsx` (#39, #107, #126). T040 replaced the card
 - [x] T016 [US1] Home's "Link account" line: `LinkAccountCard.tsx`, `useLinkStripClose.ts` (#167, #171)
 - [x] T017 [US1] No app restart under Google's screens: `src/lib/systemScreen.ts` (#143, #144)
 - [x] T018 [US1] Tests: `tests/integration/backup/backup-screen.test.tsx`, `tests/integration/home/get-started.test.tsx`
@@ -126,12 +126,12 @@ Findings 3, 4 and 7 to 13 stay listed in the spec, with no fix planned.
 
 Added 2027-01-02. **Independent test**: see [User Story 8](spec.md).
 
-- [x] T039 [US8] Add the `link` variant in `src/components/Button.tsx` (#208)
-- [x] T040 [US8] Replace the sync card with `src/features/backup/SyncRow.tsx` (#208)
-- [x] T041 [US8] Lay out the header in `src/features/backup/AccountHeroCard.tsx` and pass it the row from `src/app/(app)/backup.tsx` (#208)
+- [x] T039 [US8] Add the `link` variant in `src/components/Button.tsx` (FR-045, FR-048) (#208)
+- [x] T040 [US8] Replace the sync card with `src/features/backup/SyncRow.tsx` (FR-045 to FR-049) (#208)
+- [x] T041 [US8] Lay out the header in `src/features/backup/AccountHeroCard.tsx` and pass it the row from `src/app/(app)/backup.tsx` (FR-044) (#208)
 - [x] T042 [US8] Cover the row, the link and the header in `tests/integration/backup/backup-screen.test.tsx` (#208)
 - [x] T043 [P] [US8] Update `specs/DESIGN.md` §36 (#208)
-- [ ] T044 [US8] Check it on a phone, as in [plan.md](plan.md) under "How to check"
+- [ ] T044 [US8] Check it on a phone, as in [plan.md](plan.md) under "How to check" (SC-008, SC-009)
 
 ---
 
