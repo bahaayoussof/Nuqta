@@ -31,12 +31,12 @@ The export reads every record from the notebook, arranges them as tables, writes
 
 **Storage**:
 
-| What              | Where                                                                        |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Records           | SQLite, read only                                                            |
-| Remembered folder | AsyncStorage, `nuqta.exportFolder`                                           |
-| Exported file     | The user's folder                                                            |
-| Share copy        | `notebook-share` in the app's cache, deleted at the next share or on closing |
+| What              | Where                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Records           | SQLite, read only                                                                                  |
+| Remembered folder | AsyncStorage, `nuqta.exportFolder`                                                                 |
+| Exported file     | The user's folder                                                                                  |
+| Share copy        | `notebook-share` in the app's cache, deleted at the next share, on closing, or by "Delete account" |
 
 **Testing**: Jest. The service tests run on real SQLite with a simulated folder, and read the file back through the import. Two fixtures were saved again by LibreOffice. The Kotlin module has no automated tests.
 
@@ -53,7 +53,7 @@ The export reads every record from the notebook, arranges them as tables, writes
 - The import reads this file, so a change to tab names or headers must be checked against `workbookTables.ts` and `plan.ts`.
 - A change to the folder-name module or `expo-sharing` needs a new APK. The TypeScript side can go out as an OTA update.
 
-**Scale/Scope**: 4 feature files, 1 service file, 1 native module, and one row in Settings
+**Scale/Scope**: 4 feature files, 2 service files, 1 native module, and one row in Settings
 
 ## Constitution Check
 

@@ -128,6 +128,8 @@ The user wants another folder, or the save failed and they need a way forward.
 2. **Given** the remembered folder is gone or no longer allowed, **When** the user exports, **Then** the folder picker opens again.
 3. **Given** saving in a folder they just picked fails, **When** the failed sheet shows, **Then** it names the folder when its name is known, and offers "Pick another folder" and "Try again". "Try again" uses the same folder.
 4. **Given** the notebook can't be read, **When** the failed sheet shows, **Then** it says nothing was saved and offers only "Try again".
+5. **Given** the phone is full, **When** the user exports, **Then** the failed sheet says so, the folder stays remembered, and no unfinished file is left in it (#213).
+6. **Given** the remembered folder is gone and the folder picker opened, **When** the user closes the picker, **Then** the failed sheet shows, offers only "Pick another folder", and can be closed (#213).
 
 ### Edge Cases
 

@@ -8,9 +8,10 @@
 
 ```sh
 npx jest tests/unit/sheetExport tests/integration/settings/notebook-sheet.test.tsx
+npx jest tests/unit/backup/eraseDevice.test.ts tests/unit/settings/privacyPolicy.test.ts
 ```
 
-Expected: every test passes. They cover the file, the folder handling, reading the file back, and the states of the sheet.
+Expected: every test passes. They cover the file, the folder handling, reading the file back, and the states of the sheet. The second command covers "Delete account" and the privacy policy.
 
 ## On a phone
 

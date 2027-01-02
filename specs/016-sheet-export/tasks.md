@@ -95,12 +95,12 @@ Done in #213. The details are in the spec's [Findings](spec.md#findings). Each f
 - [x] T020 Finding 1: a save that had started always ends with a result, also when the folder picker is closed, in `src/services/sheetExport/sheetExportService.ts`, with a test in `tests/unit/sheetExport/exportSheet.test.ts`
 - [x] T021 Finding 2: closing the picker leaves the failed sheet as it was, in `src/features/sheetExport/NotebookSheet.tsx`, with a test in `tests/integration/settings/notebook-sheet.test.tsx`
 - [x] T022 Finding 3: a full phone is named, its folder is kept, and no empty file is left behind, in `src/services/sheetExport/sheetExportService.ts`, `src/features/sheetExport/NotebookSheet.tsx` and `src/i18n/locales/{ar,en}/settings.json`, with tests in both files above
-- [x] T025 Finding 8: an unexpected failure is reported with nothing from the notebook and no file or folder name, in `src/services/sheetExport/sheetExportService.ts`, with tests in `tests/unit/sheetExport/exportSheet.test.ts`
+- [x] T025 Finding 8 (FR-027): an unexpected failure is reported with nothing from the notebook and no file or folder name, in `src/services/sheetExport/sheetExportService.ts`, with tests in `tests/unit/sheetExport/exportSheet.test.ts`
 
 ### Privacy
 
-- [x] T023 [P] Finding 5: the policy inside the app mentions the export, in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. Not its web page
-- [x] T024 [P] Finding 6: "Delete account" removes the share copy, in `src/services/backup/eraseDevice.ts` and `src/services/sheetExport/shareDir.ts`, with a test in `tests/unit/backup/eraseDevice.test.ts`
+- [x] T023 [P] Finding 5 (FR-026): the policy inside the app mentions the export, in both languages, in `src/features/settings/privacyPolicy.ts`, with a test in `tests/unit/settings/privacyPolicy.test.ts`. Not its web page
+- [x] T024 [P] Finding 6 (FR-025): "Delete account" removes the share copy, in `src/services/backup/eraseDevice.ts` and `src/services/sheetExport/shareDir.ts`, with a test in `tests/unit/backup/eraseDevice.test.ts`
 
 ---
 
