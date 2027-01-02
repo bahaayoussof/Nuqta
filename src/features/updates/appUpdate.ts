@@ -4,6 +4,7 @@ import { create } from 'zustand';
 
 import { systemScreenOpen } from '@/lib/systemScreen';
 import { TimeoutError, withTimeout } from '@/lib/timeout';
+import { workUnfinished } from '@/lib/unfinishedWork';
 import { colorsDark, colorsLight } from '@/theme/palette';
 
 import { NuqtaAppUpdater } from '../../../modules/app-updater';
@@ -19,6 +20,8 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  *   from one of the tabs. Leaving from a form or a pushed screen does not restart, so nothing they
  *   typed is lost; the next time they leave from a tab it does (see UpdateRunner). If the app is
  *   closed first, the downloaded update opens on the next start anyway.
+ * - A roll back to the code inside the APK (`eas update:roll-back-to-embedded`) is taken the same
+ *   way: nothing to download, and it applies on the next leave from a tab.
  * `checkAutomatically: 'NEVER'` in app.config.ts only means the native side does not do this by
  * itself; the JS here does it.
  *
@@ -35,7 +38,10 @@ import { NuqtaAppUpdater } from '../../../modules/app-updater';
  */
 export type AppUpdatePhase = 'idle' | 'large' | 'downloading' | 'ready' | 'failed';
 
-/** Checks again when the app comes back to the front, at most this often. */
+/**
+ * Checks again when the app comes back to the front, at most this often. A check that got no answer
+ * (no internet) doesn't count: the next return checks again.
+ */
 export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 /** On mobile data, updates up to this size download by themselves (Zaki, Dec 26). */
@@ -52,6 +58,7 @@ export const FETCH_TIMEOUT_MS = 10 * 60 * 1000;
 
 interface AppUpdateState {
   phase: AppUpdatePhase;
+  /** When the last check ended, answered or not: the APK check waits for the first one. */
   lastCheckAt: number | null;
   /** The last check got no answer (offline, or the update server didn't respond). */
   checkFailed: boolean;
@@ -125,8 +132,9 @@ export async function updateDownloadSize(manifest: unknown): Promise<number | nu
 }
 
 function downloaded(result: Updates.UpdateFetchResult): void {
-  // `isNew: false` means the server had nothing newer after all (for example it was rolled back).
-  const brought = result.isNew || result.isRollBackToEmbedded;
+  // `isNew: false` means the server had nothing newer after all (for example it was withdrawn). A
+  // roll back while the APK's own code is running is only recorded: a restart would change nothing.
+  const brought = result.isNew || (result.isRollBackToEmbedded && !Updates.isEmbeddedLaunch);
   // Unless a download we had stopped waiting for has come in meanwhile: it is on the phone.
   if (!brought && useAppUpdate.getState().phase === 'ready') return;
   useAppUpdate.setState({ phase: brought ? 'ready' : 'idle', approved: false });
@@ -180,8 +188,15 @@ async function checkAndDownload(now: number): Promise<void> {
     // Offline, unreachable or no answer in time: say nothing, try again on a later check.
   }
   useAppUpdate.setState({ lastCheckAt: now, checkFailed: check === null });
-  if (!check?.isAvailable) {
-    useAppUpdate.setState({ tapped: false });
+  // `isAvailable` is false for a roll back to the APK's own code, which `fetchUpdateAsync` takes.
+  if (!check?.isAvailable && !check?.isRollBackToEmbedded) {
+    // An answer of "nothing" also ends a failed download: that update was withdrawn, and its
+    // message would hold back the APK check until the app is closed.
+    const withdrawn = check !== null && useAppUpdate.getState().phase === 'failed';
+    useAppUpdate.setState({
+      tapped: false,
+      ...(withdrawn ? { phase: 'idle' as const, approved: false } : null),
+    });
     return;
   }
   if (!useAppUpdate.getState().approved && (await needsApproval(check.manifest))) return;
@@ -197,18 +212,19 @@ function run(task: () => Promise<void>): Promise<void> {
 
 /**
  * Checks for a newer update and, if there is one up to the size limit, downloads it in the
- * background. At most one run at a time, and at most hourly unless `force` (the sheet's Try
- * again).
+ * background. At most one run at a time, and at most hourly once the server has answered, unless
+ * `force` (the sheet's Try again).
  */
 export function updateInBackground(now: number = Date.now(), force = false): Promise<void> {
   if (!updatesEnabled()) return Promise.resolve();
   if (running) return running;
-  const { phase, lastCheckAt } = useAppUpdate.getState();
+  const { phase, lastCheckAt, checkFailed } = useAppUpdate.getState();
   // Downloaded already: the restart is all that is left.
   if (phase === 'ready') return Promise.resolve();
   // It waited for the user's tap on mobile data. On Wi-Fi now, it needs none (audit Dec 24, #21).
   if (phase === 'large') return isUnmetered() === true ? run(download) : Promise.resolve();
-  if (!force && lastCheckAt !== null && now - lastCheckAt < CHECK_INTERVAL_MS) {
+  const answeredAt = checkFailed ? null : lastCheckAt;
+  if (!force && answeredAt !== null && now - answeredAt < CHECK_INTERVAL_MS) {
     return Promise.resolve();
   }
   return run(() => checkAndDownload(now));
@@ -267,12 +283,17 @@ export function isSafeToRestart(pathname: string): boolean {
 }
 
 /**
- * The app is in the background now, on a tab. Asked right before a restart or an install, because
- * both wait for the backup first and the user may have come back to a form meanwhile (audit
- * Dec 24, #11).
+ * The app is in the background now, on a tab, with nothing half saved. Asked right before a restart
+ * or an install, because both wait for the backup first and the user may have come back to a form
+ * meanwhile (audit Dec 24, #11).
  */
 export function awayFromTab(pathname: string): boolean {
-  return !systemScreenOpen() && AppState.currentState !== 'active' && isSafeToRestart(pathname);
+  return (
+    !systemScreenOpen() &&
+    !workUnfinished() &&
+    AppState.currentState !== 'active' &&
+    isSafeToRestart(pathname)
+  );
 }
 
 /**

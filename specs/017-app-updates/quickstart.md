@@ -36,9 +36,9 @@ Needs an older release installed and a newer one published.
 
    The app reads only published releases of the real repository, so this can't be tried on a draft. To try it before publishing, use a test build that reads releases from another repository. Otherwise, try it right after publishing.
 
-## Known problems
+## Fixed in #211, not tried on a phone
 
-Today these end badly (spec, [Findings](spec.md#findings)):
+These need a released APK, because updates are off in debug builds and in Nuqta Dev:
 
-- **Finding 3**: refuse the install on Android 8 to 11, then close and open the app. Android's install screen opens by itself.
-- **Finding 5**: open the app with no connection, connect, and come back within the hour. No quick update is looked for.
+- **Finding 3**: refuse the install on Android 8 to 11, then close and open the app. Android's install screen doesn't open by itself; the "Update available" sheet offers it.
+- **Finding 5**: open the app with no connection, connect, and come back within the hour. A quick update is looked for.
